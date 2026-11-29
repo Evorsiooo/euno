@@ -4,6 +4,8 @@
 
 Do not assume or introduce a specific framework, styling system, database, or runtime until it is explicitly locked in `docs/decisions/`.
 
+- **Workspace Scope & Roadmap:** All active `euno` work lives exclusively in this `euno` repository following [`docs/roadmap.md`](docs/roadmap.md) (`Phase 1` through `Phase 6`), [`docs/features.md`](docs/features.md), and [`docs/decisions/`](docs/decisions/README.md). If sibling workspaces (`euno-radio`, `ftn-website`) are also open in the IDE, treat them as read-only references and never edit them.
+
 ## Hard Product Constraints
 
 - **Zero mandatory VPS:** Core operation (Auto-DJ, live browser studio, media management, public player) must run without a dedicated background server.
@@ -27,6 +29,12 @@ Do not assume or introduce a specific framework, styling system, database, or ru
 - **No invented specs:** If a technical requirement, quota, or constraint is unknown, state the gap or ask — never fabricate defaults or numbers.
 - **No blind agreement:** Challenge flawed premises or risky tradeoffs directly before building around them.
 - **Surgical scope:** Do not refactor unrelated code or remove subtle guards without understanding why they exist.
+- **5-step review and test loop (orchestrator workflow for every phase):**
+  1. *Pre-edit spec check:* Read `AGENTS.md`, `docs/roadmap.md`, `docs/features.md`, and relevant `docs/decisions/` records; confirm ambiguities before building.
+  2. *Scoped implementation:* Delegate focused vertical slices to implementation subagents within strict layer boundaries (`core/`, `platform/`, `modules/`, `app/`, `worker/`, `packages/`).
+  3. *Mechanical verification:* Run the verification toolchain (`typecheck`, `lint`, `lint:styles`, `test`, `test:mutation`, `build`, `build:no-modules`, `deploy:dry-run`, `test:e2e`) cleanly after the final edit.
+  4. *Isolated adversarial review:* Spawn a fresh, read-only `research` subagent (zero writer chat history) given only the spec, ADRs, and workspace files to falsify compliance (`BLOCK` / `WARN`).
+  5. *Remediate, re-verify & sync:* Fix every `BLOCK` (and actionable `WARN`), re-run verification after the final edit, obtain a clean adversarial re-review `PASS`, update docs/`docs/roadmap.md`, and keep local `main` fast-forwarded after PR merges.
 
 ## UI, Styling, UX & Accessibility
 
