@@ -1,0 +1,51 @@
+# 0004. Control Plane, Concurrency, Auth & Abuse Protection
+
+- **Status:** Accepted
+- **Date:** 2026-11-29
+
+## Context
+
+Auditing `ftn-website` surfaced major control-plane and security gaps:
+- Unauthenticated Auto-DJ timeline commits (`POST /api/radio/autodj`) allowing anonymous rotation bypasses and write spam.
+- Per-listener D1 writes on clock-sync and 60s SFU heartbeats, plus non-atomic KV rate limiting against a 1,000 writes/day ceiling.
+- Live Studio React unmount dropping active hosts on internal navigation, no DB uniqueness on live sessions, hardcoded JWT/AES fallback secrets, and tight Roblox OAuth / hardcoded global singleton (`'autodj'`) coupling.
+
+## Decision
+
+1. **Channel-Scoped Control Plane (Single-Station V1, Multi-Channel Ready):**
+   - Key timelines, edge manifests, schedules, and live DJ leases by `channelId` rather than global singletons.
+   - Ship V1 with a single default channel in the UI, while keeping the control plane ready for 2+ channels sharing the deduplicated object-storage library within combined free-tier quotas.
+
+2. **Authoritative Server-Driven Auto-DJ Progression & Zero-DB Clock Sync:**
+   - Listener clients **never** select tracks or submit timeline state.
+   - When zero listeners are active on a channel, deterministic schedule math derives current state with zero compute or DB writes.
+   - When active listeners observe low timeline lookahead, they call an idempotent `advance` trigger; the server (`Coordinator` + Worker) atomically computes the next track from the Admin `Prepare` index, updates the edge-cached manifest once, and ignores duplicate concurrent calls.
+   - Clock-sync endpoints remain **100% stateless (`0` DB writes)**. Optional listener/SFU metrics must aggregate in `Coordinator` or optional modules, never via hot-path per-listener D1 writes.
+
+3. **Live Broadcast Leases, Co-Hosting & Navigation Continuity:**
+   - Enforce at most one active live broadcast lease per `channelId` atomically via `Coordinator` (backed by DB constraints), supporting multiple co-hosts/speakers under that single show lease.
+   - Keep active Studio broadcast state above route-level UI views so navigating inside the app never ends a live show. Broadcasts end only via explicit **End Broadcast** (with confirmation), Admin force-takeover, or lease TTL expiry after a configurable disconnect grace window (handing cleanly back to Auto-DJ).
+
+4. **Authentication, Cross-Origin Role Sync, Per-Resource Authorization & Secrets Hygiene:**
+   - Provide built-in zero-config authentication (username/email + password via WebCrypto + signed `HttpOnly` session cookies + first-run Admin bootstrap) alongside a `platform/auth` `AuthProvider` hook for external OAuth/OIDC or **cross-origin signed JWT/SSO auth & role sync** with external websites (works identically across Cloudflare, Vercel, or traditional servers via standard web headers/tokens, with zero Roblox/FTN coupling).
+   - Enforce both authentication and per-resource/channel authorization across roles (`admin`, `dj`, `listener`) on every protected endpoint.
+   - Validate all required secrets at startup fail-fast; forbid hardcoded fallback secrets in every environment.
+   - For **MCP OAuth 2.1 (`modules/mcp`)**: use partitioned least-privilege scopes (`radio:read`, `library:write`, `schedule:write`, `studio:control`, `admin:danger`) rather than a single `"admin"` scope, validate every tool argument against strict schemas, redeem OAuth codes atomically (`DELETE ... RETURNING`), block SSRF/private IPs + cap streamed bytes on external fetches, and never claim server-side confirmation unless real approval tokens are enforced.
+
+5. **Free-Tier-Safe Abuse, Privacy & Rate Protection:**
+   - Gate auth, live join, MCP/OAuth routes, and public mutation routes (e.g., optional reactions/requests/reports) with `Coordinator` rate-limit counters (Durable Objects / atomic DB equivalents—never KV), optionally paired with `BotGuard` (e.g., Turnstile).
+   - **Privacy-by-design:** Never persist raw listener IP addresses in DB analytics or play logs; use truncated/anonymized or ephemeral salted hashes strictly for rate-limit windows.
+
+## Alternatives & Tradeoffs
+
+- **Listener-computed timeline commits (rejected):** Creates untrusted track-pick bypasses and concurrent `409` commit storms.
+- **External OAuth-only auth (rejected):** Breaks turnkey self-hosting for users without third-party OAuth apps.
+- **KV-backed rate limiting (rejected):** Races on read-modify-write and hits Cloudflare's 1,000 writes/day limit.
+
+## Consequences & Verification
+
+- **Required verification once implemented:**
+  - Concurrent `advance` and `goLive` requests allow exactly one atomic winner per `channelId`.
+  - Navigating within Admin/Public UI while broadcasting keeps the Studio lease alive until explicit end or disconnect TTL expiry.
+  - Unauthenticated, cross-role, and cross-channel mutations fail closed (`401`/`403`); missing secrets abort startup cleanly.
+  - Clock sync executes zero DB reads/writes.

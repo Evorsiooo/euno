@@ -1,0 +1,65 @@
+{
+  "extends": ["stylelint-config-standard"],
+  "ignoreFiles": [
+    "node_modules/**",
+    "dist/**",
+    ".wrangler/**",
+    ".stryker-tmp/**",
+    "playwright-report/**",
+    "test-results/**"
+  ],
+  "plugins": ["./scripts/stylelint-no-layout-keyframes.mjs"],
+  "rules": {
+    "euno/no-layout-keyframes": true,
+    "import-notation": null,
+    "at-rule-no-unknown": [
+      true,
+      {
+        "ignoreAtRules": [
+          "theme",
+          "source",
+          "utility",
+          "variant",
+          "custom-variant",
+          "plugin",
+          "layer"
+        ]
+      }
+    ],
+    "color-no-hex": true,
+    "color-named": "never",
+    "function-disallowed-list": [
+      "rgb",
+      "rgba",
+      "hsl",
+      "hsla",
+      "oklch",
+      "oklab",
+      "lch",
+      "lab",
+      "color"
+    ],
+    "declaration-property-value-disallowed-list": {
+      "transition": [
+        "/(^|[\\s,])all($|[\\s,])/i",
+        "/\\b(width|height|top|left|right|bottom|margin|margin-top|margin-right|margin-bottom|margin-left|padding|padding-top|padding-right|padding-bottom|padding-left)\\b/i"
+      ],
+      "transition-property": [
+        "/(^|[\\s,])all($|[\\s,])/i",
+        "/\\b(width|height|top|left|right|bottom|margin|margin-top|margin-right|margin-bottom|margin-left|padding|padding-top|padding-right|padding-bottom|padding-left)\\b/i"
+      ],
+      "animation": [
+        "/\\b(width|height|top|left|right|bottom|margin|margin-top|margin-right|margin-bottom|margin-left|padding|padding-top|padding-right|padding-bottom|padding-left)\\b/i"
+      ]
+    }
+  },
+  "overrides": [
+    {
+      "files": ["app/styles/tokens.css"],
+      "rules": {
+        "custom-property-pattern": "^([a-z][a-z0-9]*)(-[a-z0-9]+)*(-\\*)?$",
+        "function-disallowed-list": ["rgb", "rgba", "hsl", "hsla"]
+      }
+    }
+  ]
+}
