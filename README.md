@@ -1,2 +1,47 @@
-TODO
+# euno
 
+An open-source, serverless, browser-mixed webradio platform — combining an **"Icecast" audio/broadcast core** with an **"Azuracast" public player, schedule, live studio, and admin layer**.
+
+> **Status:** Phase 1 scaffold & mechanical guardrails complete; ready for Phase 2 core broadcast engine & `platform/` spine. See the [Build Roadmap](docs/roadmap.md).
+
+## Quick Verification Commands
+
+```bash
+npm run cf-typegen
+npm run typecheck
+npm run lint
+npm run lint:styles
+npm run test
+npm run test:mutation
+npm run build
+npm run build:no-modules
+npm run deploy:dry-run
+npm run test:e2e
+```
+
+## One-Click Cloudflare Deploy
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/euno-radio/euno)
+
+Required bindings declared in [wrangler.jsonc](wrangler.jsonc):
+- `DB` — Cloudflare D1 database (`migrations_dir: "drizzle/migrations"`)
+- `MEDIA_PRIMARY` — Cloudflare R2 bucket (primary zero-egress media storage)
+- `COORDINATOR` — SQLite-backed Durable Object (`ChannelCoordinator`, `new_sqlite_classes` Free-plan migration)
+- `ASSETS` — Workers Static Assets (`dist/client`, SPA fallback)
+- Optional secret: `IP_HASH_SALT` (`npx wrangler secret put IP_HASH_SALT`) for rotating anonymous rate-limit hashes.
+
+## Goals
+
+- **Zero mandatory VPS:** Auto-DJ, live browser-mixed studio, media management, and public playback run without a dedicated background server.
+- **$0 free-tier first:** Designed around Cloudflare's free tier, with clean adapter boundaries so storage, database, cache, and auth remain portable to comparable hosts.
+- **Universal client reliability:** Playback and broadcasting are engineered for desktop browsers, mobile browsers, in-app WebViews, backgrounded tabs, and flaky networks.
+- **Modular by design:** Optional features (reactions, lyrics, extra admin tools, etc.) plug into explicit contracts without coupling to the audio core.
+- **Consistent UI & UX:** Shared semantic design tokens, accessible keyboard-first components, and distinct visual density across listener, studio, and admin modes.
+
+## Documentation
+
+- [Feature Specification](docs/features.md) — Concrete V1 scope, optional modules, and Phase 6 boundaries.
+- [Build Roadmap](docs/roadmap.md) — Phased implementation order and exit gates.
+- [Architecture & System Invariants](docs/architecture.md) — Layer boundaries, control vs. data plane, and reliability rules.
+- [Contributing Guide](CONTRIBUTING.md) — Engineering, UI/UX, security, testing, and documentation standards for all changes.
+- [Architecture Decisions](docs/decisions/README.md) — Decision log (ADRs) for stack, protocol, and design choices.
