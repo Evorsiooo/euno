@@ -1,0 +1,22 @@
+# Dependencies & build output
+node_modules/
+dist/
+.wrangler/
+
+# Local secrets & environment files
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+
+# Test, mutation & verification artifacts
+coverage/
+playwright-report/
+test-results/
+reports/
+.stryker-tmp/
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+*.log

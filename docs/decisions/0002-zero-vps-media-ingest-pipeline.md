@@ -1,0 +1,50 @@
+# 0002. Zero-VPS Media Ingest, Codecs & Storage Pipeline
+
+- **Status:** Accepted
+- **Date:** 2026-11-29
+
+## Context
+
+Removing `euno-radio` eliminates any mandatory VPS for downloading, probing, or preparing audio. At the same time, prior failures in `ftn-website` and `euno-radio` showed three problems that the ingest pipeline must prevent:
+- Importing 1,000 tracks exhausting daily database limits via per-item roundtrips and sequential re-checks.
+- Raw `yt-dlp` / multi-container uploads (`ogg`, `opus`, `webm`, `wav`) breaking mobile/WebKit playback or wasting storage.
+- Worker memory exhaustion from buffering uploaded files, missing magic-byte verification, sequential single-threaded `Prepare` checks, and orphaned storage objects.
+
+## Decision
+
+1. **Universal Stored Formats & Browser Conversion:**
+   - Store only universally playable compressed audio formats: **`.m4a` (AAC-LC in MP4)** and **`.mp3`**.
+   - Uploaded `.mp3` files pass through without double-lossy re-encoding. Non-universal formats (`.wav`, `.flac`, `.ogg`, `.opus`, `.webm`) are transcoded client-side to `.m4a` in the Admin browser before upload.
+   - Strip bloated embedded artwork from audio payloads and resize/compress cover images client-side into web-ready artwork assets.
+   - Keep exact file size limits, encoding bitrates, and cover dimensions configurable rather than hardcoded in this decision.
+
+2. **Parallel Client-Side `Prepare` Pipeline:**
+   - All heavy media processing runs **100% client-side in the Admin browser** (or the optional local companion)—never on serverless edge compute.
+   - Run independent ingest tasks concurrently via a **Web Worker pool** (bounded to hardware concurrency): structural container probing, conditional transcoding, SHA-256 content hashing, exact integer-millisecond duration probing, absolute EBU R128 loudness (`integratedLufs`), BPM/beatgrid/cue analysis, artwork compression, and tag cleanup + public catalog metadata enrichment (so lyrics and artwork match reliably without YouTube Music scraping).
+
+3. **Write-Once Content-Addressed Upload & Single Verification Gate:**
+   - **Resumable deduped bulk flow:** Compute SHA-256 hashes client-side and check existing hashes in bulk before uploading; re-dropping a partially uploaded folder automatically skips finished tracks.
+   - **Presigned direct-to-storage PUTs:** Mint short-lived presigned upload URLs constrained by size/type/TTL so audio bytes never buffer in serverless compute memory. Each stored asset records its `storageTargetId` (for multi-bucket S3 routing), and content-addressed keys are **write-once** (create-if-absent so a client can never overwrite an existing hash).
+   - **Atomic `finalize` verification + batched DB commits:** A single `finalize` gate verifies object `HEAD` size, reads leading container bytes via range request to validate real MP4/MP3 magic bytes (never trusting extensions or MIME headers), validates strict metadata bounds, and commits tracks in chunked batch DB transactions.
+   - **Orphan & reference-counted cleanup:** Expired `pending` uploads are swept from their target bucket; track deletion removes stored audio/artwork from `storageTargetId` only when zero remaining DB tracks reference that `(storageTargetId, hash)`.
+
+4. **Playlist Imports, AzuraCast Migration & Optional Companion (`modules/importers`):**
+   - Core `euno` handles browser file/folder uploads (zero VPS), including importing **`.m3u` / `.pls` playlists** alongside audio folders so switchers keep existing playlist groupings.
+   - Expose an authenticated **Bulk Ingest API contract** (`modules/importers`) supporting:
+     - An **AzuraCast migration adapter** (backup/read-only API export mapping playlists, rotation rules, schedules/timezones, metadata, cues, LRC lyrics, and DJ accounts, flagging any unsupported VPS-only items clearly).
+     - An optional zero-VPS **local companion CLI/app** (running on the admin/DJ's own machine for YouTube video/playlist `yt-dlp` imports + `Prepare`, large CORS-locked migrations, and local Mixxx/BUTT DJ audio bridging) or an optional self-hosted importer.
+
+## Alternatives & Tradeoffs
+
+- **Re-encoding uploaded `.mp3` to `.m4a` (rejected):** Avoids double-lossy degradation and saves significant browser CPU during 1,000-track MP3 uploads; minor VBR MP3 seek variance is absorbed by the playback drift servo.
+- **Server-side Worker hashing/transcoding or embedded YouTube scraping (rejected):** Exceeds edge CPU/RAM ceilings and hits datacenter IP bot blocks.
+- **Unchecked extension validation / sequential upload checks (rejected):** Leaves security holes, fragmented error states, and slow single-threaded imports.
+
+## Consequences & Verification
+
+- **Deferred to `0003` and `0004`:** Concrete browser transcoding backend (WebCodecs vs. WASM fallback), storage/DB adapter interfaces, exact batch-size/quota budgets, and Ingest API auth tokens.
+- **Required verification once implemented:**
+  - Reject spoofed extensions and malformed headers at `finalize` via magic-byte range checks.
+  - Block overwrite attempts on existing content-addressed keys.
+  - Verify interrupted 1,000-track imports resume cleanly without duplicate objects or per-item DB write explosions.
+  - Verify orphan cleanup for abandoned `pending` uploads and reference-counted deletion when tracks share hashes.

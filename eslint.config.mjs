@@ -1,0 +1,509 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import boundaries from "eslint-plugin-boundaries";
+import reactHooks from "eslint-plugin-react-hooks";
+import tseslint from "typescript-eslint";
+import eunoPlugin from "./scripts/eslint-plugin-euno.mjs";
+
+const rootDir = path.dirname(fileURLToPath(import.meta.url));
+
+const VENDOR_SDK_PATTERNS = [
+  "cloudflare:*",
+  "@cloudflare/*",
+  "drizzle-orm",
+  "drizzle-orm/*",
+  "drizzle-kit",
+  "aws4fetch",
+  "@aws-sdk/*",
+  "@libsql/*",
+  "livekit-client",
+  "livekit-server-sdk",
+];
+
+const HONO_PATTERNS = ["hono", "hono/*"];
+
+const UI_NETWORK_BYPASS_SELECTORS = [
+  {
+    selector:
+      "MemberExpression[object.name=/^(window|globalThis|self)$/][property.name=/^(fetch|XMLHttpRequest|WebSocket|EventSource)$/]",
+    message:
+      "Direct network API access is forbidden in UI presentation layers; delegate through feature model/hooks or @euno/client.",
+  },
+  {
+    selector: "MemberExpression[property.name='sendBeacon']",
+    message: "Direct sendBeacon calls are forbidden in UI presentation layers.",
+  },
+];
+
+export default tseslint.config(
+  {
+    ignores: [
+      "dist/**",
+      "node_modules/**",
+      ".wrangler/**",
+      ".stryker-tmp/**",
+      "reports/**",
+      "playwright-report/**",
+      "test-results/**",
+      "worker-configuration.d.ts",
+      "scripts/**",
+      "eslint.config.mjs",
+      "stryker.config.mjs",
+    ],
+  },
+  ...tseslint.configs.recommendedTypeChecked,
+  {
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: rootDir,
+      },
+    },
+    plugins: {
+      boundaries,
+      euno: eunoPlugin,
+      "react-hooks": reactHooks,
+    },
+    settings: {
+      "import/resolver": {
+        typescript: {
+          alwaysTryTypes: true,
+          project: "./tsconfig.json",
+        },
+      },
+      "boundaries/root-path": rootDir,
+      "boundaries/legacy-warnings": false,
+      "boundaries/elements": [
+        { type: "core", pattern: ["core/*", "core"], partialMatch: false },
+        { type: "platform-contracts", pattern: "platform/contracts", partialMatch: false },
+        { type: "platform-db", pattern: "platform/db", partialMatch: false },
+        { type: "platform-adapters", pattern: "platform/adapters/*", partialMatch: false },
+        {
+          type: "modules-impl",
+          pattern: "modules/*",
+          capture: ["moduleName"],
+          partialMatch: false,
+        },
+        { type: "modules-meta", pattern: "modules/{types,registry}.ts", mode: "full" },
+        { type: "packages-client", pattern: "packages/client/src", partialMatch: false },
+        { type: "worker-http", pattern: ["worker/http/*", "worker/http"], partialMatch: false },
+        { type: "worker-routes", pattern: ["worker/routes/*", "worker/routes"], partialMatch: false },
+        { type: "worker-entry", pattern: "worker/*.ts", mode: "full" },
+        { type: "app-shared", pattern: "app/shared/*", partialMatch: false },
+        { type: "app-entities", pattern: ["app/entities/*", "app/entities"], partialMatch: false },
+        {
+          type: "app-features-model",
+          pattern: "app/features/*/model",
+          capture: ["featureName"],
+          partialMatch: false,
+        },
+        {
+          type: "app-features-ui",
+          pattern: "app/features/*/ui",
+          capture: ["featureName"],
+          partialMatch: false,
+        },
+        { type: "app-widgets", pattern: ["app/widgets/*", "app/widgets"], partialMatch: false },
+        { type: "app-navigation", pattern: ["app/navigation/*", "app/navigation"], partialMatch: false },
+        { type: "app-shells", pattern: ["app/shells/*", "app/shells"], partialMatch: false },
+        { type: "app-styles", pattern: ["app/styles/*", "app/styles"], partialMatch: false },
+        { type: "app-custom", pattern: ["app/custom/*", "app/custom"], partialMatch: false },
+        { type: "app-root", pattern: "app/*.{ts,tsx}", mode: "full" },
+        { type: "tests", pattern: ["tests/**/*.ts", "e2e/**/*.ts"], mode: "full" },
+        { type: "config", pattern: "*.{ts,tsx,js,mjs}", mode: "full" },
+      ],
+    },
+    rules: {
+      ...reactHooks.configs.recommended.rules,
+      "@typescript-eslint/no-explicit-any": "error",
+      "@typescript-eslint/ban-ts-comment": [
+        "error",
+        {
+          "ts-ignore": true,
+          "ts-expect-error": true,
+          "ts-nocheck": true,
+        },
+      ],
+      "@typescript-eslint/consistent-type-imports": [
+        "error",
+        { prefer: "type-imports", fixStyle: "inline-type-imports" },
+      ],
+      "@typescript-eslint/no-floating-promises": "error",
+      "@typescript-eslint/require-await": "off",
+      "no-empty": ["error", { allowEmptyCatch: false }],
+      "max-lines": ["error", { max: 300, skipBlankLines: true, skipComments: true }],
+      complexity: ["error", 12],
+      "boundaries/no-unknown-files": "error",
+      "boundaries/dependencies": [
+        "error",
+        {
+          default: "disallow",
+          checkInternals: true,
+          checkUnknownLocals: true,
+          policies: [
+            {
+              from: { element: { type: "core" } },
+              allow: { to: { element: { type: "core" } } },
+            },
+            {
+              from: { element: { type: "platform-contracts" } },
+              allow: { to: { element: { types: ["core", "platform-contracts"] } } },
+            },
+            {
+              from: { element: { type: "platform-db" } },
+              allow: { to: { element: { types: ["core", "platform-contracts", "platform-db"] } } },
+            },
+            {
+              from: { element: { type: "platform-adapters" } },
+              allow: {
+                to: {
+                  element: {
+                    types: ["core", "platform-contracts", "platform-db", "platform-adapters"],
+                  },
+                },
+              },
+            },
+            {
+              from: { element: { type: "modules-meta" } },
+              allow: { to: { element: { types: ["core", "platform-contracts", "modules-meta"] } } },
+            },
+            {
+              from: { element: { type: "modules-impl" } },
+              allow: [
+                { to: { element: { types: ["core", "platform-contracts", "modules-meta"] } } },
+                {
+                  to: {
+                    element: {
+                      type: "modules-impl",
+                      captured: { moduleName: "{{ from.element.captured.moduleName }}" },
+                    },
+                  },
+                },
+              ],
+            },
+            {
+              from: { element: { type: "packages-client" } },
+              allow: { to: { element: { types: ["core", "packages-client"] } } },
+            },
+            {
+              from: { element: { type: "worker-http" } },
+              allow: {
+                to: {
+                  element: {
+                    types: ["core", "platform-contracts", "worker-http"],
+                  },
+                },
+              },
+            },
+            {
+              from: { element: { type: "worker-routes" } },
+              allow: {
+                to: {
+                  element: {
+                    types: ["core", "platform-contracts", "modules-meta", "worker-http", "worker-routes"],
+                  },
+                },
+              },
+            },
+            {
+              from: { element: { type: "worker-entry" } },
+              allow: {
+                to: {
+                  element: {
+                    types: [
+                      "core",
+                      "platform-contracts",
+                      "platform-db",
+                      "platform-adapters",
+                      "modules-meta",
+                      "worker-http",
+                      "worker-routes",
+                      "worker-entry",
+                    ],
+                  },
+                },
+              },
+            },
+            {
+              from: { element: { type: "app-shared" } },
+              allow: { to: { element: { types: ["core", "app-shared"] } } },
+            },
+            {
+              from: { element: { type: "app-entities" } },
+              allow: {
+                to: { element: { types: ["core", "platform-contracts", "app-shared", "app-entities"] } },
+              },
+            },
+            {
+              from: { element: { type: "app-features-model" } },
+              allow: [
+                {
+                  to: {
+                    element: {
+                      types: [
+                        "core",
+                        "platform-contracts",
+                        "packages-client",
+                        "app-shared",
+                        "app-entities",
+                      ],
+                    },
+                  },
+                },
+                {
+                  to: {
+                    element: {
+                      type: "app-features-model",
+                      captured: { featureName: "{{ from.element.captured.featureName }}" },
+                    },
+                  },
+                },
+              ],
+            },
+            {
+              from: { element: { type: "app-features-ui" } },
+              allow: [
+                { to: { element: { types: ["core", "app-shared", "app-entities"] } } },
+                {
+                  to: {
+                    element: {
+                      types: ["app-features-model", "app-features-ui"],
+                      captured: { featureName: "{{ from.element.captured.featureName }}" },
+                    },
+                  },
+                },
+              ],
+            },
+            {
+              from: { element: { type: "app-widgets" } },
+              allow: {
+                to: {
+                  element: {
+                    types: [
+                      "core",
+                      "modules-meta",
+                      "app-shared",
+                      "app-entities",
+                      "app-features-model",
+                      "app-features-ui",
+                      "app-widgets",
+                    ],
+                  },
+                },
+              },
+            },
+            {
+              from: { element: { type: "app-navigation" } },
+              allow: { to: { element: { types: ["modules-meta", "app-navigation"] } } },
+            },
+            {
+              from: { element: { type: "app-shells" } },
+              allow: {
+                to: {
+                  element: {
+                    types: [
+                      "core",
+                      "modules-meta",
+                      "app-shared",
+                      "app-entities",
+                      "app-navigation",
+                      "app-widgets",
+                      "app-shells",
+                    ],
+                  },
+                },
+              },
+            },
+            {
+              from: { element: { type: "app-custom" } },
+              allow: {
+                to: {
+                  element: {
+                    types: ["core", "modules-meta", "app-shared", "app-entities", "app-custom"],
+                  },
+                },
+              },
+            },
+            {
+              from: { element: { type: "app-root" } },
+              allow: {
+                to: {
+                  element: {
+                    types: [
+                      "core",
+                      "modules-meta",
+                      "packages-client",
+                      "app-shared",
+                      "app-entities",
+                      "app-features-model",
+                      "app-features-ui",
+                      "app-widgets",
+                      "app-navigation",
+                      "app-shells",
+                      "app-styles",
+                      "app-custom",
+                      "app-root",
+                    ],
+                  },
+                },
+              },
+            },
+            {
+              from: { element: { type: "tests" } },
+              allow: {
+                to: {
+                  element: {
+                    types: [
+                      "core",
+                      "platform-contracts",
+                      "platform-db",
+                      "platform-adapters",
+                      "modules-meta",
+                      "modules-impl",
+                      "packages-client",
+                      "worker-http",
+                      "worker-routes",
+                      "worker-entry",
+                      "app-shared",
+                      "app-entities",
+                      "app-features-model",
+                      "app-features-ui",
+                      "app-widgets",
+                      "app-navigation",
+                      "app-shells",
+                      "app-styles",
+                      "app-custom",
+                      "app-root",
+                      "tests",
+                    ],
+                  },
+                },
+              },
+            },
+            {
+              from: { element: { type: "config" } },
+              allow: { to: { element: { types: ["platform-db", "config"] } } },
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["core/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            ...VENDOR_SDK_PATTERNS,
+            ...HONO_PATTERNS,
+            "react",
+            "react-dom",
+            "react/*",
+            "zod",
+          ],
+        },
+      ],
+      "no-restricted-globals": [
+        "error",
+        "window",
+        "document",
+        "navigator",
+        "localStorage",
+        "sessionStorage",
+        "HTMLElement",
+      ],
+    },
+  },
+  {
+    files: [
+      "platform/contracts/**/*.ts",
+      "modules/**/*.ts",
+      "modules/**/*.tsx",
+      "packages/**/*.ts",
+      "app/**/*.ts",
+      "app/**/*.tsx",
+      "worker/routes/**/*.ts",
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [...VENDOR_SDK_PATTERNS, ...HONO_PATTERNS],
+        },
+      ],
+    },
+  },
+  {
+    files: ["worker/http/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [...VENDOR_SDK_PATTERNS, ...HONO_PATTERNS],
+        },
+      ],
+    },
+  },
+  {
+    files: ["worker/http/defineRoute.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: VENDOR_SDK_PATTERNS,
+        },
+      ],
+    },
+  },
+  {
+    files: [
+      "app/shared/ui/**/*.ts",
+      "app/shared/ui/**/*.tsx",
+      "app/features/*/ui/**/*.ts",
+      "app/features/*/ui/**/*.tsx",
+      "app/widgets/**/*.ts",
+      "app/widgets/**/*.tsx",
+      "app/shells/**/*.ts",
+      "app/shells/**/*.tsx",
+    ],
+    rules: {
+      "no-restricted-globals": ["error", "fetch", "XMLHttpRequest", "WebSocket", "EventSource"],
+      "no-restricted-syntax": ["error", ...UI_NETWORK_BYPASS_SELECTORS],
+    },
+  },
+  {
+    files: [
+      "app/**/*.ts",
+      "app/**/*.tsx",
+      "modules/**/*.ts",
+      "modules/**/*.tsx",
+      "packages/**/*.ts",
+      "packages/**/*.tsx",
+    ],
+    rules: {
+      "euno/no-forbidden-classname": "error",
+    },
+  },
+  {
+    files: ["worker/**/*.ts"],
+    ignores: ["worker/http/defineRoute.ts"],
+    rules: {
+      "euno/no-raw-hono-routes": ["error", { forbidCallbackRouteCalls: true }],
+    },
+  },
+  {
+    files: ["worker/**/*.ts"],
+    ignores: ["worker/http/defineRoute.ts", "worker/index.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "NewExpression[callee.name='Hono']",
+          message: "Instantiating new Hono() is forbidden outside worker/index.ts.",
+        },
+      ],
+    },
+  },
+);

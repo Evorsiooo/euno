@@ -1,0 +1,197 @@
+# AGENTS.md
+
+`euno` is a reusable, open-source, serverless browser-mixed webradio ("Icecast" audio/broadcast core + "Azuracast" player, schedule, studio, and admin layer).
+
+Do not assume or introduce a specific framework, styling system, database, or runtime until it is explicitly locked in `docs/decisions/`.
+
+## Hard Product Constraints
+
+- **Zero mandatory VPS:** Core operation (Auto-DJ, live browser studio, media management, public player) must run without a dedicated background server.
+- **$0 free-tier discipline:** Design for Cloudflare's free tier first and keep portability to comparable hosts via adapter boundaries. Hot-path audio/asset delivery must rely on cacheable object/CDN reads, never per-listener database or metered compute calls.
+- **Universal client reliability:** Audio playback and core flows must work reliably across desktop engines, mobile browsers, in-app WebViews, backgrounded tabs, and network drops.
+- **Strict modularity:** Optional features (reactions, lyrics, extra admin tools, etc.) must plug in cleanly without core code depending on them.
+
+## Architectural Boundaries
+
+- **`core/`** — Audio engine, sync/timing math, playback state machine, studio mixer primitives. Zero UI framework coupling, zero vendor SDK imports, zero optional-module imports.
+- **`platform/`** — Thin interfaces and vendor adapters for database, multi-bucket object storage (overflow routing), coordinator/locks, quota circuit-breakers, voice SFU, and auth. Application code talks to interfaces, never raw provider SDKs directly.
+- **`modules/`** — Self-contained optional product features registered via explicit contracts (schemas, routes, UI slots). Core playback, scheduling, upload/`Prepare`, Live Studio, auth, quota safety, and infra-provider swapping/pooling belong in `core/`, `platform/`, or base `app/` — never `modules/`. Removing any module must leave `core/` and the base app working.
+- **`app/`** — Public player/schedule, live studio, and admin console consuming `core/`, `platform/`, and registered `modules/`.
+- **Control vs. Data Plane** — Keep infrequent control writes (now playing, schedule, live DJ leases) separated from high-volume cacheable media bytes.
+- *(Once `core/`, `platform/`, `modules/`, and `app/` directories exist, layer-specific rules below may move verbatim into directory-scoped `AGENTS.md` files — never into passive `docs/` files.)*
+
+## Collaboration & Verification
+
+- **Explicit sign-off on major choices:** Surface major stack, architecture, UX, or destructive tradeoffs explicitly for sign-off rather than assuming passive approval.
+- **Self-verify:** Do not rely on human review to catch bugs. Audit output against both the exact task request (no missed constraints, no unrequested extras) and this file, then run real checks after the final edit covering empty, invalid, error, timeout, concurrency, and teardown paths.
+- **No invented specs:** If a technical requirement, quota, or constraint is unknown, state the gap or ask — never fabricate defaults or numbers.
+- **No blind agreement:** Challenge flawed premises or risky tradeoffs directly before building around them.
+- **Surgical scope:** Do not refactor unrelated code or remove subtle guards without understanding why they exist.
+
+## UI, Styling, UX & Accessibility
+
+### Visual System & Design Tokens
+- **No generic template aesthetics:** Avoid gratuitous gradients, stacked blur/glassmorphism, nested card-inside-card layouts, and identical repetitive icon grids. Styling exists to clarify hierarchy and station identity.
+- **One-Surface Rule:** Separate containers using *one* primary cue (a surface tone shift *or* a subtle border), not stacked borders, heavy shadows, blurs, and gradients simultaneously.
+- **Semantic tokens only:** All colors, surfaces, borders, typography tiers, radii, shadows, and spacing must reference a closed set of semantic tokens on a consistent spacing grid. Do not scatter literal color values or arbitrary magic dimensions in feature components.
+- **Typographic hierarchy:** Differentiate levels using deliberate jumps across size, weight, line-height, and spacing — not weight alone. Enforce tight leading on display headings and readable leading on body copy.
+- **Verified contrast & tabular numerals:** Maintain accessible foreground/background contrast across every surface, state (hover, active, disabled, error), and theme without relying on visual guesswork. Use `tabular-nums` for ticking clocks, timers, BPM, and meters.
+- **Compositor-only motion & statically analyzable styling:** Keep token/variant mappings statically resolvable so production builds never strip dynamic styles. Animate only `transform` and `opacity` using closed motion tokens—never `transition: all` or layout properties (`width`, `height`, `top`, `left`, `margin`).
+
+### Layout, Responsiveness & Physical Ergonomics
+- **Mobile-first & continuous:** Build layouts from narrow mobile viewports upward and verify intermediate compact/tablet widths as well as desktop. Never rely on wide-screen layouts patched afterward with hidden mobile fallbacks.
+- **Anti-scrollbar & shrink invariants:** Reserve `scrollbar-gutter: stable`, enforce `box-sizing: border-box`, and allow flexible/grid children holding dynamic text or media to shrink (`min-width: 0`) and wrap or truncate cleanly without triggering horizontal overflow or unwanted scrollbars.
+- **Adversarial content stress-testing:** Every layout component must survive 3-character labels, 60-character unbroken strings, missing artwork, zero items, and large lists without overflow or overlapping actions.
+- **Dynamic viewport sizing:** Full-viewport shells must adapt to dynamic mobile browser chrome, safe-area insets, and virtual keyboards rather than assuming fixed screen-height percentages.
+- **Pointer-agnostic ergonomics:** Interactive controls must provide comfortable touch hit targets. Never lock essential actions or state behind hover-only interactions.
+
+### UX Architecture & Interaction Flows
+- **Pre-code IA & closed navigation registry:** Do not write UI code for a screen or feature until its placement in the flat navigation map and step-by-step task flow (minimizing clicks and covering all 4 async states) is specified. Register all navigation items and module UI slots through the central typed registry with capped top-level items—never scatter ad-hoc menus or buttons.
+- **Replaceable UI separation:** Separate `shared/ui/` primitives (built on accessible headless primitives), `entities/`, and `features/<name>/{model,ui}/` so any feature's UI can be deleted and rewritten without touching state logic, `core/`, or sibling features.
+- **Density matches mode:**
+  - *Public Listener UI:* Calm hierarchy, immediate playback clarity, zero administrative clutter.
+  - *Live Studio UI:* High-signal, low-friction controls, unmistakable on-air/off-air safety states, minimal visual noise.
+  - *Admin UI:* Scannable tables/forms, clear bulk/destructive guards, structured navigation.
+- **Zero-sum visual weight:** Only one primary action per visual region gets peak emphasis; secondary metadata and controls remain quiet.
+- **Four mandatory async states:** Every data-driven or async view must explicitly design and implement:
+  1. **Loading** (stable layout without jarring jumps).
+  2. **Empty** (distinguishing first-time setup from "no search/filter matches", with clear next-step guidance).
+  3. **Populated** (deterministic ordering across refreshes).
+  4. **Recoverable Error** (plain-language explanation + concrete retry or fallback action — never raw error codes or dead ends).
+- **Continuity & safety:**
+  - Persistent audio/player state must live in a shell that never unmounts during route navigation.
+  - Preserve deep-linkable/URL-addressable state and browser back-navigation expectations.
+  - Protect unsaved drafts and require explicit confirmation or undo for destructive/irreversible actions (such as ending a live broadcast or deleting media).
+- **Forms:** Group complex forms progressively, provide field-level hints and inline validation *before* submission, and match input types to appropriate device keyboards.
+
+### Accessibility as Structure
+- **Semantic controls:** Use native interactive elements for buttons, links, navigation, and form controls — never clickable generic containers.
+- **Visible keyboard focus:** Never suppress focus indicators without a high-contrast visible focus style. Every flow must be completable by keyboard alone (`Tab`, `Shift+Tab`, `Enter`, `Space`, `Escape`, arrow keys where expected).
+- **Labels & accessible names:** Every input needs a real programmatic label (never placeholder-only). Icon-only buttons need explicit accessible names; decorative graphics must be hidden from assistive tech.
+- **Overlay & live-region discipline:** Modals and drawers must trap focus while open, dismiss cleanly, and restore focus to their trigger on close. Dynamic status changes (track updates, live/off-air switches, form errors) must announce appropriately without stealing focus.
+- **Motion sensitivity:** Respect user reduced-motion preferences; keep functional transitions brief and disable non-essential motion when requested.
+
+## Client Runtime, Media & Resilience
+
+### Async Races & State Integrity
+- **Cancel or supersede stale work:** Any async request, media load, or subscription bound to changing inputs or transient views must support cancellation or monotonic sequence checks so slow older responses never overwrite newer state.
+- **Single source of truth:** Do not duplicate global, server, or player state into disconnected local copies that drift out of sync. Derive view values from canonical state.
+- **Idempotent user triggers:** Prevent double-submissions and overlapping state transitions (e.g., rapid play/pause, go-live clicks, or form submits) with explicit in-flight guards.
+
+### Lifecycle, Cleanup & Long-Session Stability
+- **Symmetric teardown:** Webradio tabs stay open for hours. Every timer, interval, global event listener, network stream, socket, media handle, audio node, and temporary object URL must be owned by a clear lifecycle scope and cleaned up deterministically on unmount, route switch, error, or reset.
+- **Bounded client caches/buffers:** Never let in-memory history lists, logs, decoded buffers, or segment queues grow unbounded over a long listening or broadcasting session.
+
+### UI Thread & Rendering Performance
+- **Constrained-device efficiency:** Design listener playback to run smoothly on low-end hardware (budget phones, cheap laptops, low-RAM tablets, throttled WebViews). Never run client-side ML, heavy DSP, or multi-track full decoding on listener devices by default.
+- **Keep heavy work off the UI thread:** Audio analysis, metadata parsing, image resizing, encoding, or large payload transforms must never freeze UI interaction or audio scheduling.
+- **Isolate high-frequency updates:** Rapidly changing values (playback progress, audio level meters, live timers) must update only lightweight leaf targets or compositor layers — never trigger full-tree re-renders or layout recalculations.
+- **No forced reflows or layout shifts:** Avoid interleaving layout reads and style writes in loops; reserve space for dynamic media/artwork so loading never causes visual jumps.
+
+### Hostile Client Runtimes & Media Pipelines
+- **Never assume desktop Chromium on AC power:** Account for differing browser media/codec capabilities, restricted in-app WebViews, mobile OS background throttling, hardware mute/audio-focus behavior, and autoplay gesture requirements.
+- **User-gesture audio unlock:** Create, resume, and unlock audio processing contexts strictly inside explicit user gestures — never in background effects or timers that silently stall on mobile/WebKit.
+- **No timer-driven playback continuity:** Mobile OSes throttle background timers aggressively. Playback continuity, preloading, and transitions must not depend on precise JS timers firing while a screen is locked or a tab is hidden.
+- **Hardware & route resilience:** Handle audio device/route changes (headphones connected/disconnected, mic changes, incoming calls/interruptions) cleanly without leaving silent or broken playback/studio states.
+- **CORS & media graph correctness:** Any media element connected to client audio processing/analysis must enforce consistent cross-origin headers and fallback behavior so a header mismatch never produces silent playback.
+
+### Client Networking & Timekeeping
+- **Explicit timeouts & cancellation:** Every network request needs an explicit timeout and abort path; never leave requests hanging indefinitely.
+- **Reconnect with backoff + jitter:** Never reconnect dropped channels/streams in tight fixed loops. Use exponential backoff with randomized jitter, cap retries cleanly, and surface clear recovery UI when offline.
+- **Detect zombie states:** Do not assume an idle stream or connection is healthy just because no error event fired. Use progress/heartbeat watchdogs and resync cleanly on tab wake or network recovery (`visibilitychange` / `online`).
+- **Separate clock roles:** Never trust client wall-clock time for synchronized playback or scheduling. Separate:
+  1. *Server-offset time* (for shared schedule/sync math),
+  2. *Monotonic elapsed timers* (for timeouts, watchdogs, and drift detection),
+  3. *Local display time* (for human UI).
+
+## Backend, Data, Security & Operability
+
+### Data Access & Integrity
+- **Bounded queries by default:** Never issue unbounded table scans or fetch entire collections into memory. Use explicit limits and cursor/keyset pagination for growing datasets.
+- **Design for real scale:** Index foreign keys and primary query patterns. Avoid per-item queries inside loops (N+1) and linear $O(n^2)$ scans hidden by tiny test fixtures.
+- **Atomic multi-step mutations:** Related writes must execute within atomic transactions with rollback on failure — never sequential independent writes that leave partial state.
+- **Cross-system consistency:** Operations spanning object storage and database metadata (e.g., track/artwork uploads or deletions) must define explicit ordering, idempotency, and orphan cleanup so failures do not leave broken references or leaked objects.
+- **Explicit concurrency control:** Protect shared state transitions (such as live DJ lock acquisition, schedule edits, or counters) with atomic conditional updates, leases/TTLs, or optimistic version checks — never unprotected read-modify-write sequences.
+
+### Serverless, Caching & Free-Tier Discipline
+- **Stateless compute:** Never store canonical application state, locks, or rate-limit counters in isolate/process memory.
+- **Control vs. Data Plane isolation:** Static/media bytes must flow through cacheable object storage/CDN edges directly where possible; never proxy bulk audio reads or run per-listener database writes on hot paths.
+- **Batched bulk operations & quota isolation:** Bulk imports or updates (e.g., adding 1,000 tracks) must use chunked batch mutations and incremental updates — never per-item DB roundtrips, full-table rebuilds, or background loops that exhaust daily quotas and break the public app.
+- **Storage deduplication & lean media footprints:** Deduplicate stored assets (e.g., content-addressed keys) and enforce web-compressed media footprints rather than keeping duplicate objects or uncompressed masters in free-tier storage.
+- **Match consistency to purpose:** Do not use eventually-consistent KV stores for instant locks or rapid state handoffs where stale reads cause split-brain bugs.
+- **Stampede protection:** Hot cacheable metadata (such as now-playing or schedule manifests) must avoid synchronized expiry storms across all listeners via lookahead payloads, edge caching, stale-while-revalidate, or coalescing.
+- **Smart retries & dead-letter safety:** Retry only transient failures, honor server retry hints, add randomized jitter to backoff, and enforce maximum retry bounds so malformed ("poison pill") jobs never loop forever.
+
+### Time, Precision & Boundary Inputs
+- **UTC at rest and in wire protocols:** Store and transmit timestamps in UTC. Apply explicit IANA timezones only for human calendar recurrence rules (respecting DST transitions) and presentation.
+- **Integer units for precision:** Accumulate durations, offsets, byte ranges, and counters in exact integer base units (milliseconds, samples, bytes) — never accumulate floating-point drift.
+- **Hostile text & file inputs:** Handle full Unicode properly, sanitize user-supplied filenames/keys before storage, validate uploaded media structurally rather than trusting file extensions/MIME headers, and keep all internal paths case-exact.
+
+### Security & Trust Boundaries
+- **AuthN != AuthZ & secure-by-default routes:** Every protected endpoint must verify *both* who the caller is and whether they own or hold permission for the specific target resource/action. Define all API endpoints through the typed route builder (requiring explicit auth policy, authorization, rate limit, and input schema)—never raw unguarded framework routes.
+- **Untrusted client boundary:** Validate input schemas, types, bounds, and state transitions server-side. Derive identity, timestamps, and permissions from trusted server/session context — never from client payloads.
+- **Injection & secret hygiene:** Use parameterized queries and safe output encoding strictly; never interpolate untrusted strings into queries, commands, or markup. Keep privileged keys and secrets strictly out of client-reachable bundles, logs, and default fallbacks.
+- **Abuse & rate protection:** Gate public write/mutation/upload endpoints with global rate/quota protections so a single abusive client cannot exhaust free-tier resources.
+- **Sanitized errors:** Return stable, safe, human-usable error codes externally; log full structured diagnostics internally with secrets and sensitive user data redacted.
+
+### Operability & Environment Parity
+- **Fail-fast startup config:** Validate required environment variables, bindings, and secrets at startup with clear diagnostics — never fall back silently to empty strings or local defaults.
+- **Idempotent, safe migrations:** Schema migrations and seed scripts must be safe to re-run and guard against destructive data loss.
+- **Dev/prod parity:** Keep CORS, CSP, range-request headers, caching headers, and runtime constraints consistent across local development and production edge environments.
+
+## Architecture, Testing & Human-Grade Documentation
+
+### Architecture & Code Quality
+- **Enforce boundaries mechanically:** Separate `core/`, `platform/`, `modules/`, and `app/` (plus feature slices inside `app/`) with explicit interfaces and automated import/dependency checks once the toolchain is wired — never rely on memory alone to keep layers decoupled.
+- **File & complexity ceilings:** Keep modules and components small and single-purpose; obey automated file-length and complexity lint caps instead of bolting new features onto oversized files.
+- **Balanced abstraction:** Extract shared helpers when real duplication or boundary isolation justifies it; avoid premature generic factories for single use cases and avoid copy-pasting business rules across files.
+- **Chesterton's Fence:** Never delete or simplify an unfamiliar guard, fallback, or edge-case check during a refactor without first understanding what failure mode it prevents.
+- **No silent integrity escapes:** Never silence type/compiler/lint errors with unchecked casts or disabled rules, and never swallow unexpected errors in empty catch blocks.
+- **Verify external dependencies & APIs:** Check real library documentation/source before calling unfamiliar APIs, and vet every external dependency or ported snippet for real existence, maintenance, license compatibility (e.g., GPL/AGPL vs. permissive), and bundle/runtime cost before adding it.
+- **Avoid context drift:** Follow existing repo patterns cleanly; never introduce a second competing pattern (e.g., two date helpers, two error envelopes, two styling mechanisms) for the same job.
+
+### Testing & Verification Discipline
+- **Avoid "Green Mirage" test theater:**
+  - Derive test fixtures from real schemas/contracts rather than inventing loose ad-hoc mock objects.
+  - Never compute expected test results using shared production helper logic (self-validating tests prove nothing).
+  - Test against real module boundaries and contracts wherever feasible rather than mocking away the behavior under test.
+- **Test all critical paths & negative security matrix:** Every meaningful feature or state machine must verify not only happy paths, but also **empty inputs, invalid inputs, timeouts, failure/error paths, concurrent/race edge cases, and resource cleanup**, plus automated `401`/`403` authorization checks across all non-public routes and a clean build/test pass with optional modules disabled.
+- **Property fuzzing & mutation testing (`core/` and backend invariants):** Use `fast-check` property tests for clock sync, DST schedules, integer timeline slots, step-down hysteresis, and sanitizers, and verify test-suite strength with `StrykerJS` mutation testing rather than relying on coverage numbers alone.
+- **Real runtime, chaos & browser geometry verification:** Static checks and unit tests do not catch layout overflow, unwanted scrollbars, misalignment, keyboard/focus traps, audio stalls, or browser quirks. Verify layout (`scrollWidth <= clientWidth`, `boundingBox()` alignment/overlap across `320px/375px/768px/1280px` under 3-char to 60-char stress text), accessibility, playback behavior, and **chaos fault injection** (`AudioContext` suspend/interrupt, network throttling/offline drops, tab hide/wake, concurrent race collisions) in real Chromium and WebKit engines.
+- **Isolated adversarial review (no self-grading):** Do not rely on the implementing session alone to certify compliance. After each major slice or phase, run a fresh, read-only adversarial reviewer subagent (with zero writer chat history) given only the spec, `AGENTS.md`, `docs/features.md`, `docs/decisions/`, and the `git diff` to actively falsify correctness before marking work done.
+- **Honest completion:** Only report checks as passing if they were actually run after the final edit and observed passing without skipped or weakened assertions.
+
+### Human-Readable Code & Documentation Craft
+People will read, audit, self-host, and contribute to this repository. Write code and docs for them — not like automated tutorial output.
+
+- **Clarity in code first:** Small, focused functions, domain-accurate names, shallow nesting, and early returns eliminate most reasons to write comments.
+- **Comments explain *why*, never *what*:**
+  - *Write comments for:* non-obvious invariants, ordering constraints, protocol/browser quirks, tradeoff decisions, and why a seemingly strange workaround is necessary.
+  - *Never write:* line-by-line narration of obvious syntax, conversational edit notes (`// fixed bug here`, `// updated for new API`), or ASCII section-divider banners (`// ===== HELPERS =====`).
+- **Lean, accurate boundary docs:** Exported modules, `platform/` interfaces, `modules/` contracts, and wire/storage schemas get concise docstrings stating guarantees, units, and error behavior. Do not generate bloated boilerplate docblocks restating obvious parameter names on internal helpers.
+- **Keep repo docs synchronized:** `README.md`, `CONTRIBUTING.md`, `docs/architecture.md`, and `docs/decisions/` records must be updated in the same change whenever behavior, bindings, standards, or boundaries change.
+- **Persist accepted decisions immediately:** Never leave an agreed product, architecture, or scope decision sitting only in chat; write it to `docs/decisions/` or `docs/roadmap.md` immediately upon agreement.
+
+## Toolchain & Repo Map
+
+- **Package manager & runtime:** `npm` (on Windows PowerShell where `npm.ps1` is restricted, use `npm.cmd` / `npx.cmd`), TypeScript `5.9` (`strict: true`, `noUncheckedIndexedAccess: true`), Vite `7` + `@cloudflare/vite-plugin`, React `19`, Tailwind CSS v4, Hono `4`, Drizzle ORM (`sqlite` dialect), Zod `4`, Wrangler `4`.
+- **Git worktree usage:** Because `.git` in this Antigravity worktree points outside the workspace sandbox, run `git` commands (`git status`, `git diff`, `git commit`) unsandboxed so repository history and diffs stay accurate across phases.
+- **Verified scripts:**
+  - `npm run cf-typegen` (`wrangler types`) — Regenerate `worker-configuration.d.ts` from `wrangler.jsonc`.
+  - `npm run dev` (`vite`) — Start local Vite + Cloudflare Workers (`workerd`) dev server.
+  - `npm run build` (`vite build`) / `npm run build:no-modules` (`node scripts/build-no-modules.mjs`) — Build client + Worker bundles with optional modules enabled or stripped.
+  - `npm run typecheck` (`tsc --noEmit && tsc -p tsconfig.core.json --noEmit`) — Typecheck full workspace and DOM-free `core/`.
+  - `npm run lint` (`eslint .`) — Enforce TypeScript strictness, complexity/length caps, `boundaries/dependencies`, and raw Hono route bans.
+  - `npm run lint:styles` (`stylelint "**/*.css" --allow-empty-input`) — Enforce semantic token usage, compositor-only transitions, and no-layout `@keyframes`.
+  - `npm run test` (`vitest run`) — Unit, `fast-check` property fuzzing, `401`/`403` negative AuthZ matrix, closed navigation registry, and firewall tests.
+  - `npm run test:mutation` (`node scripts/run-mutation.mjs`) — StrykerJS mutation testing over `core/` and `worker/http/defineRoute.ts`.
+  - `npm run test:e2e` (`node scripts/run-e2e.mjs`) — Playwright Chromium + WebKit geometry, stress-text (`3–60` chars), keyboard focus, and chaos tests.
+  - `npm run deploy:dry-run` (`wrangler deploy --dry-run`) — Verify built Worker + Static Assets + D1/R2/SQLite DO packaging.
+- **Directory map:**
+  - `core/` — Pure broadcast/clock/audio primitives (zero DOM, UI, vendor SDK, or module imports).
+  - `platform/contracts/` & `platform/adapters/` & `platform/db/` — Provider interfaces, Drizzle SQLite schema, and Cloudflare adapters (`ChannelCoordinator` SQLite Durable Object).
+  - `modules/` — Optional module contracts (`types.ts`), toggleable registry (`registry.ts`), and starter template (`_template/`).
+  - `packages/client/` — `@euno/client` headless external-site SDK.
+  - `worker/` — Hono control-plane entry (`index.ts`), secure-by-default `http/defineRoute.ts`, and `routes/`.
+  - `app/` — FSD frontend (`styles/tokens.css`, `navigation/registry.ts`, `shared/ui/`, `entities/`, `features/<name>/{model,ui}/`, `widgets/`, `shells/`, `custom/`).
+  - `tests/` & `e2e/` — Vitest unit/property/matrix/firewall suites and Playwright Chromium + WebKit suites.
