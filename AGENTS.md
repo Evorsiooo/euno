@@ -9,7 +9,10 @@ Do not assume or introduce a specific framework, styling system, database, or ru
 ## Hard Product Constraints
 
 - **Zero mandatory VPS:** Core operation (Auto-DJ, live browser studio, media management, public player) must run without a dedicated background server.
-- **$0 free-tier discipline:** Design for Cloudflare's free tier first and keep portability to comparable hosts via adapter boundaries. Hot-path audio/asset delivery must rely on cacheable object/CDN reads, never per-listener database or metered compute calls.
+- **Serverless by design, many hosts (ADR 0007):** Never require an always-on server. Target free tiers on Cloudflare (primary) and other hosts; no fixed host list, label hosts "tested on" vs "should work"; keep per-host code to a thin entry/config over one shared app.
+- **No hardcoded limits (ADR 0008):** Usage tracking is host-independent; limits are admin-configurable and can be switched off with auto-protection.
+- **Polling, no email (ADR 0010, 0011):** Chat and studio control use polling (no WebSockets/SSE). No email features.
+- **$0 free-tier discipline:** Design for Cloudflare's free tier first and keep portability to other hosts via adapter boundaries. Hot-path audio/asset delivery must rely on cacheable object/CDN reads, never per-listener database or metered compute calls.
 - **Universal client reliability:** Audio playback and core flows must work reliably across desktop engines, mobile browsers, in-app WebViews, backgrounded tabs, and network drops.
 - **Strict modularity:** Optional features (reactions, lyrics, extra admin tools, etc.) must plug in cleanly without core code depending on them.
 
@@ -167,6 +170,8 @@ Do not assume or introduce a specific framework, styling system, database, or ru
 - **Property fuzzing & mutation testing (`core/` and backend invariants):** Use `fast-check` property tests for clock sync, DST schedules, integer timeline slots, step-down hysteresis, and sanitizers, and verify test-suite strength with `StrykerJS` mutation testing rather than relying on coverage numbers alone.
 - **Real runtime, chaos & browser geometry verification:** Static checks and unit tests do not catch layout overflow, unwanted scrollbars, misalignment, keyboard/focus traps, audio stalls, or browser quirks. Verify layout (`scrollWidth <= clientWidth`, `boundingBox()` alignment/overlap across `320px/375px/768px/1280px` under 3-char to 60-char stress text), accessibility, playback behavior, and **chaos fault injection** (`AudioContext` suspend/interrupt, network throttling/offline drops, tab hide/wake, concurrent race collisions) in real Chromium and WebKit engines.
 - **Isolated adversarial review (no self-grading):** Do not rely on the implementing session alone to certify compliance. After each major slice or phase, run a fresh, read-only adversarial reviewer subagent (with zero writer chat history) given only the spec, `AGENTS.md`, `docs/features.md`, `docs/decisions/`, and the `git diff` to actively falsify correctness before marking work done.
+- **Phase 2 is in remediation (ADR 0013):** the playback machine is rewritten and the quota, voice, composition-root and auth pieces are redesigned. Do not build on the old versions.
+- **Real CI and stored reviews (ADR 0012):** Every phase exit gate needs a passing CI run and a stored independent review. Never claim "Phase N complete" before that. State no unverified numbers in docs.
 - **Honest completion:** Only report checks as passing if they were actually run after the final edit and observed passing without skipped or weakened assertions.
 
 ### Human-Readable Code & Documentation Craft

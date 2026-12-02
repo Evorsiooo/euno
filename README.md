@@ -2,7 +2,7 @@
 
 An open-source, serverless, browser-mixed webradio platform — combining an **"Icecast" audio/broadcast core** with an **"Azuracast" public player, schedule, live studio, and admin layer**.
 
-> **Status:** Phase 2 core broadcast engine & `platform/` spine complete; ready for Phase 3 pre-code UX spec, design tokens & empty shells. See the [Build Roadmap](docs/roadmap.md).
+> **Status:** Phase 2 (core broadcast engine & `platform/` spine) is **not complete: it is in remediation** after independent audits. Parts of it are being rewritten or redesigned ([ADR 0013](docs/decisions/0013-rewrite-playback-machine-and-redesign-platform-pieces.md)), and there is no CI yet. Phase 3 has not started. See the [Build Roadmap](docs/roadmap.md) and [Open Questions](docs/open-questions.md).
 
 ## Quick Verification Commands
 
@@ -31,7 +31,7 @@ Required bindings declared in [wrangler.jsonc](wrangler.jsonc):
 - After deploy, apply D1 migrations manually: `npx wrangler d1 migrations apply euno-db --remote`.
 - Current deploy scope: the Phase 1 placeholder shell plus `/api/health` and `/api/clock`; Phase 2 routes need `SESSION_SECRET` to authenticate.
 - Secrets (`npx wrangler secret put <NAME>`):
-  - `SESSION_SECRET` (minimum 32 characters; required for protected routes. A weak value makes every `/api` request fail loudly; unset logs an error and protected routes return 401)
+  - `SESSION_SECRET` (minimum 32 characters; required for protected routes. A weak value makes every `/api` request fail loudly; unset is non-fatal: it logs one error, protected routes return 401 and public routes work)
   - `CROSS_ORIGIN_SSO_SECRET` (optional; minimum 32 characters for signed external-site SSO handoff)
   - `IP_HASH_SALT` (optional; salts daily rotating anonymous rate-limit hashes)
 
@@ -41,8 +41,9 @@ The deploy button creates your own copy of the repository, so `euno` never updat
 
 ## Goals
 
-- **Zero mandatory VPS:** Auto-DJ, live browser-mixed studio, media management, and public playback run without a dedicated background server.
-- **$0 free-tier first:** Designed around Cloudflare's free tier, with clean adapter boundaries so storage, database, cache, and auth remain portable to comparable hosts.
+- **Zero mandatory VPS:** Auto-DJ, live browser-mixed studio, media management, and public playback run without a dedicated background server. `euno` is serverless by design and never requires a server.
+- **$0 free-tier, Cloudflare and other hosts:** Cloudflare is the primary, best-supported target. Any host that can run the standard build is a valid target, listed as *tested on* or *should work*; always-on hosts are valid extras. Only a thin per-host entry/config is allowed. Nothing is deployed off Cloudflare yet. See [ADR 0007](docs/decisions/0007-serverless-by-design-and-host-portability.md).
+- **Usage tracking, no hardcoded limits:** `euno` tracks its own usage on any host; limits are admin-configurable and can be turned off. Voice uses several providers with automatic switching (a brief reconnect, not seamless). Chat and studio control use polling. There is no email feature.
 - **Universal client reliability:** Playback and broadcasting are engineered for desktop browsers, mobile browsers, in-app WebViews, backgrounded tabs, and flaky networks.
 - **Modular by design:** Optional features (reactions, lyrics, extra admin tools, etc.) plug into explicit contracts without coupling to the audio core.
 - **Consistent UI & UX:** Shared semantic design tokens, accessible keyboard-first components, and distinct visual density across listener, studio, and admin modes.
@@ -54,3 +55,4 @@ The deploy button creates your own copy of the repository, so `euno` never updat
 - [Architecture & System Invariants](docs/architecture.md) — Layer boundaries, control vs. data plane, and reliability rules.
 - [Contributing Guide](CONTRIBUTING.md) — Engineering, UI/UX, security, testing, and documentation standards for all changes.
 - [Architecture Decisions](docs/decisions/README.md) — Decision log (ADRs) for stack, protocol, and design choices.
+- [Open Questions](docs/open-questions.md) — Items not decided yet.

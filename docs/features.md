@@ -1,8 +1,14 @@
 # Feature Specification (`euno`)
 
-This document defines the concrete capabilities of `euno` across **Core**, **Base Azuracast App**, **Built-in Optional Modules**, and **Phase 6 (Post-V1)**, derived from [Architecture & System Invariants](architecture.md), [ADRs 0001–0005](decisions/README.md), and the [Build Roadmap](roadmap.md).
+This document defines the concrete capabilities of `euno` across **Core**, **Base Azuracast App**, **Built-in Optional Modules**, and **Phase 6 (Post-V1)**, derived from [Architecture & System Invariants](architecture.md), [ADRs 0001–0012](decisions/README.md), and the [Build Roadmap](roadmap.md).
 
 Anything not listed in V1 (or marked `[Needs Sign-Off]`) is **out of V1 scope** unless explicitly approved and added here first.
+
+---
+
+## 0. Hosting Scope
+
+- **Serverless by design:** `euno` never requires an always-on server or VPS. Free tier on Cloudflare (primary, best supported) and other hosts; always-on hosts are valid extra targets. No fixed host list: each host is documented as **tested on** or **should work**, with thin per-host entry/config over one shared app. See [ADR 0007](decisions/0007-serverless-by-design-and-host-portability.md).
 
 ---
 
@@ -66,16 +72,18 @@ Anything not listed in V1 (or marked `[Needs Sign-Off]`) is **out of V1 scope** 
 
 ## 4. Live Broadcast Studio (`core/` + `app/`)
 
+- **Voice Providers & Automatic Switching ([ADR 0009](decisions/0009-multiple-voice-providers-and-auto-switching.md)):**
+  - Several voice providers behind one contract, with per-provider usage tracking. When the active provider nears its limit, `euno` switches to another, including mid-broadcast. Switching causes a brief reconnect and is **not seamless**. Admins configure thresholds and can turn automatic switching off. Cloudflare's voice service is the first provider; backups come later (which ones is open).
 - **Persistent Broadcast Controller:**
   - Lives above route-level UI views so navigating inside Admin/Public keeps the DJ live (with a persistent **"ON-AIR — Return to Studio"** bar).
   - Ends only on explicit **End Broadcast** confirmation, Admin force-takeover, or lease TTL expiry after a configurable disconnect grace window (seamlessly handing back to Auto-DJ).
 - **Pre-Flight Audio Setup:**
   - Input device selector, live input meter, WebAudio `VoiceLeveller` + compressor, speech vs. music/line-in processing toggle (disables echo cancellation/AGC for music feeds), user-gesture `AudioContext` unlock.
 - **Simple Mode (Voice-over-AutoDJ):**
-  - Mic mute/unmute, automatic voice ducking (`TalkDetector`), view/manage Auto-DJ queue (queue library tracks, skip, pause/resume), and co-host speaker voice room management via WebRTC SFU under one atomic `Coordinator` show lease (listener call-ins live in optional `modules/call-ins`).
+  - Mic mute/unmute, automatic voice ducking (`TalkDetector`), view/manage Auto-DJ queue (queue library tracks, skip, pause/resume), and co-host speaker voice room management through a voice provider (several supported, see [ADR 0009](decisions/0009-multiple-voice-providers-and-auto-switching.md)) under one atomic `Coordinator` show lease (listener call-ins live in optional `modules/call-ins`).
 - **DJ Desk Mode (Full Browser Mixer):**
   - Dual decks playing uploaded library tracks/clips, crossfader, per-deck gain/EQ, headphone PFL cue bus, and Soundboard/Jingle trigger pads.
-  - Streams deck/control commands + SFU voice so listeners mix locally from object storage (preserving separated tracks and low SFU bandwidth).
+  - Studio control commands travel by polling ([ADR 0010](decisions/0010-polling-transport-for-chat-and-studio-control.md)); voice goes through the active voice provider. Listeners mix locally from object storage (preserving separated tracks and low SFU bandwidth).
 - **Separated Replay Recording:**
   - Records host/co-host voice tracks + exact timeline/deck command log during live broadcasts; DJ/Admin can publish, edit title/description, unpublish, or delete replays.
 
@@ -93,14 +101,16 @@ Anything not listed in V1 (or marked `[Needs Sign-Off]`) is **out of V1 scope** 
   - Write-once two-phase presigned upload directly to storage, single atomic `finalize` magic-byte/size/bounds gate, chunked batch DB commits, and automatic sweep of expired `pending` uploads.
 - **Library Management:**
   - Cursor-paginated search/filter, inline tag/cue/jingle/`allowLoopMix` editing, batch playlist assignment, and reference-counted deletion (`(storageTargetId, hash)` check before deleting objects).
+- **Usage Tracking & Admin-Configurable Limits ([ADR 0008](decisions/0008-usage-tracking-and-admin-configurable-limits.md)):**
+  - Host-independent tracking of storage, database, request and voice usage shown in Admin. Limits are never hardcoded caps; admins set them and can turn limits and automatic protection off (for example to spend money deliberately). Works on any supported host.
 - **Multi-Bucket Storage & Quota Circuit-Breakers:**
   - Admin storage pool config supporting **multi-bucket overflow** (preferring Cloudflare R2 primary + Backblaze B2 behind CDN, with Tigris/S3 also supported) via `storageTargetId` soft caps.
-  - Quota visibility dashboard (`SUM(bytes)` exact storage + `Coordinator` request/write/SFU estimates) with configurable hard upload caps and graceful feature shedding before breaching host free-tier limits.
+  - Quota visibility dashboard (`SUM(bytes)` exact storage + `Coordinator` request/write/voice estimates) with admin-configurable caps (never hardcoded; can be switched off) and graceful feature shedding before breaching host free-tier limits.
 - **Update Notice (Admin only):**
   - Admin console shows an **"Update available"** notice with release notes when a newer non-prerelease `euno` GitHub release exists than the built-in deployed version. Cached for a few hours, via an unauthenticated public GitHub request with no new secrets and no station-identifying data; failures silently show no notice, and a setting disables the check entirely.
   - The deploy button creates the station's own copy of the repo, so the notice links to a **"sync your repo"** guide (sync upstream, review `app/custom/`, apply D1 migrations manually, redeploy) and never updates the site itself. Release notes are sanitized Markdown (no raw HTML). See [ADR 0006](decisions/0006-admin-update-notice-and-outbound-calls.md).
 - **Users, Roles, Privacy & Audit:**
-  - Built-in local auth (`admin` / `dj` / `listener`) + `AuthProvider` hooks, role/account management, and redacted `audit_log` viewing.
+  - Built-in local auth (username + password; **no email, no email reset or verification**, [ADR 0011](decisions/0011-no-email-feature.md)) with roles (`admin` / `dj` / `listener`) + `AuthProvider` hooks, role/account management, and redacted `audit_log` viewing.
   - **Privacy-by-design defaults (Core):** Zero raw listener IP addresses stored in DB analytics or play logs, and zero non-essential tracking cookies in core playback.
 
 ---
@@ -115,7 +125,7 @@ Every item below can be enabled or removed without breaking Sections 1–5:
 - **`modules/analytics`:** Privacy-safe listener metrics (estimated live count, peak concurrency, listening hours, coarse timezone/region breakdown with zero raw IP storage), feeding `adaptive-autodj` and `compliance` ATH exports when enabled.
 - **`modules/adaptive-autodj`:** Optional `TrackSelector` strategy weighting Auto-DJ rotation by aggregate listener reactions and coarse audience timezone peaks.
 - **`modules/call-ins`:** Optional live listener call-in queue promoting approved listeners briefly onto Studio voice via SFU, gated by `Coordinator` rate limits and host mute/drop controls.
-- **`modules/chat`:** Optional public live listener text chat with moderation, user muting, and `Coordinator` rate limits.
+- **`modules/chat`:** Optional public live listener text chat delivered by polling ([ADR 0010](decisions/0010-polling-transport-for-chat-and-studio-control.md)), with moderation, user muting, and `Coordinator` rate limits.
 - **`modules/webhooks`:** Outbound event notifications (`track.changed`, `show.started`, `show.ended`, `listener.milestone`, `track.added`) with Discord preset and jittered bounded retries.
 - **`modules/mcp`:** Stateless Streamable HTTP (`POST /mcp`) + OAuth 2.1 (`PKCE S256`, DCR + CIMD), partitioned scopes (`radio:read`, `library:write`, `schedule:write`, `studio:control`, `admin:danger`), strict Zod argument validation, `Coordinator` rate limits, `via: "ai"` redacted audit logs, `check_radio` diagnostics, and `ask_for_image` web upload handoff.
 - **`modules/compliance`:** Configurable artist/album consecutive separation caps, SoundExchange/PRO/PPL/SACEM play-log & Aggregate Tuning Hours (ATH) CSV/TSV/JSON exports, optional edge country geo-blocking, cookie-consent banner hook (when third-party tracking/analytics are added), and DMCA agent/takedown disable & counter-notice workflow.

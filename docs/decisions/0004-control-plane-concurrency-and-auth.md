@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-29
+- **Amended by:** [0011](0011-no-email-feature.md) (login is username + password, no email) and 2026-12-02 decision on missing `SESSION_SECRET` (below)
 
 ## Context
 
@@ -27,9 +28,9 @@ Auditing `ftn-website` surfaced major control-plane and security gaps:
    - Keep active Studio broadcast state above route-level UI views so navigating inside the app never ends a live show. Broadcasts end only via explicit **End Broadcast** (with confirmation), Admin force-takeover, or lease TTL expiry after a configurable disconnect grace window (handing cleanly back to Auto-DJ).
 
 4. **Authentication, Cross-Origin Role Sync, Per-Resource Authorization & Secrets Hygiene:**
-   - Provide built-in zero-config authentication (username/email + password via WebCrypto + signed `HttpOnly` session cookies + first-run Admin bootstrap) alongside a `platform/auth` `AuthProvider` hook for external OAuth/OIDC or **cross-origin signed JWT/SSO auth & role sync** with external websites (works identically across Cloudflare, Vercel, or traditional servers via standard web headers/tokens, with zero Roblox/FTN coupling).
+   - Provide built-in zero-config authentication (username + password via WebCrypto + signed `HttpOnly` session cookies + first-run Admin bootstrap) alongside a `platform/auth` `AuthProvider` hook for external OAuth/OIDC or **cross-origin signed JWT/SSO auth & role sync** with external websites (works identically across Cloudflare, Vercel, or traditional servers via standard web headers/tokens, with zero Roblox/FTN coupling).
    - Enforce both authentication and per-resource/channel authorization across roles (`admin`, `dj`, `listener`) on every protected endpoint.
-   - Validate all required secrets at startup fail-fast; forbid hardcoded fallback secrets in every environment.
+   - Validate secrets and forbid hardcoded fallback secrets in every environment. **A weak or malformed secret fails fast. A missing `SESSION_SECRET` is non-fatal** (amended 2026-12-02): protected routes return `401`, public routes keep working, and one error is logged. This lets the placeholder deploy run before secrets are set.
    - For **MCP OAuth 2.1 (`modules/mcp`)**: use partitioned least-privilege scopes (`radio:read`, `library:write`, `schedule:write`, `studio:control`, `admin:danger`) rather than a single `"admin"` scope, validate every tool argument against strict schemas, redeem OAuth codes atomically (`DELETE ... RETURNING`), block SSRF/private IPs + cap streamed bytes on external fetches, and never claim server-side confirmation unless real approval tokens are enforced.
 
 5. **Free-Tier-Safe Abuse, Privacy & Rate Protection:**
@@ -47,7 +48,7 @@ Auditing `ftn-website` surfaced major control-plane and security gaps:
 - **Required verification once implemented:**
   - Concurrent `advance` and `goLive` requests allow exactly one atomic winner per `channelId`.
   - Navigating within Admin/Public UI while broadcasting keeps the Studio lease alive until explicit end or disconnect TTL expiry.
-  - Unauthenticated, cross-role, and cross-channel mutations fail closed (`401`/`403`); missing secrets abort startup cleanly.
+  - Unauthenticated, cross-role, and cross-channel mutations fail closed (`401`/`403`); weak secrets abort cleanly, and a missing `SESSION_SECRET` yields `401` on protected routes while public routes work.
   - Clock sync executes zero DB reads/writes.
 
 ## Implementation Notes (Phase 2)
