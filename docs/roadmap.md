@@ -26,7 +26,7 @@ Short summary; each decision's full text is in one ADR:
 ## Phase 2 — Core Broadcast Engine ("Icecast") & `platform/` Spine *(NOT complete — in remediation)*
 - Clean-room `core/` (FSL): `ServerClock`, dual-deck playback state machine + Safari/Firefox drift servo, Automix transition planner/player + pluggable `TrackSelector`, gradual adaptive device tiering + optional AFK prompt hooks, and Live Studio WebAudio graph/command protocol.
 - `platform/` interfaces and initial adapters (`Database`, multi-bucket `ObjectStorage`, `Coordinator` + quota accounting/circuit-breakers, `VoiceTransport`, `Auth` + cross-origin signed SSO hook, optional `BotGuard`/`ScheduledCleanup`).
-- **Status:** In remediation (2026-12-02). Independent audits (`audit-core.md`, `audit-platform.md`, `audit-docs.md`) found the exit gate unmet. The Phase 2 code exists but is not verified as meeting it.
+- **Status:** In remediation (2026-12-02). Independent audits (`audit-core.md`, `audit-platform.md`, `audit-docs.md`) found the exit gate unmet. The Phase 2 code exists but is not verified as meeting it. Existing code and tests for the parts being rewritten are replaced, so their old passing results prove nothing about the new design.
 - **Remaining before this phase can be called complete (in this order, one task at a time: implement, CI, independent review, merge):**
   1. Generic-message rule: add the leaky-copy test that scans user-facing strings ([ADR 0004](decisions/0004-control-plane-concurrency-and-auth.md)).
   2. Contracts: usage-metric registry and `recordUsage`, provider-neutral voice join, `Database` migration helper ([ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md)).
