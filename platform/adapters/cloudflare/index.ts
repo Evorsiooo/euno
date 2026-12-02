@@ -17,10 +17,10 @@ export {
   type StorageTargetBinding,
 } from "./MultiBucketObjectStorage";
 export {
-  RealtimeVoiceTransport,
-  VoiceTransportError,
-  type RealtimeVoiceTransportOptions,
-} from "./RealtimeVoiceTransport";
+  RealtimeKitVoiceTransport,
+  type RealtimeKitPresets,
+  type RealtimeKitVoiceTransportOptions,
+} from "./RealtimeKitVoiceTransport";
 export {
   TurnstileBotGuard,
   type TurnstileBotGuardOptions,

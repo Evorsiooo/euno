@@ -30,7 +30,7 @@ Short summary; each decision's full text is in one ADR:
 - **Remaining before this phase can be called complete (in this order; one task at a time: implement, CI, independent review, merge):**
   1. Rewrite the `core/playback/` machine ([ADR 0001](decisions/0001-core-broadcast-architecture.md) decision 6): **rewritten; independent review found issues, fixed in the same PR, awaiting merge**. Still open in this step, each its own task: Web Locks tab ownership, studio snapshots and target time, dropping the mixer descriptor.
   2. Usage and limits model: metric registry, `recordUsage`, admin limits with off switches, dated preset files, counters written at real call sites; remove Cloudflare names and built-in Cloudflare numbers from generic layers ([ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md)).
-  3. Voice: provider-neutral contract and router, then the corrected Cloudflare adapter tested against its official API, then Daily, then LiveKit.
+  3. Voice: provider-neutral contract, router and Cloudflare RealtimeKit adapter **written, awaiting CI and independent review** (not yet wired into a route; no real-account run). Daily, then LiveKit, come later.
   4. Composition root: `createApp(services, config)` with checked config; move Cloudflare wiring to `hosts/cloudflare/worker.ts`.
   5. Auth and roles rewrite, self-migrating schema, generated secrets, first-admin setup with a setup code, drop `users.email`, and the generic-message string-scan test ([ADR 0004](decisions/0004-control-plane-concurrency-and-auth.md)).
   6. `SqlCoordinator` and the shared coordinator test suite (Durable Object, local SQLite, libSQL); lazy cleanup instead of cron; correct `Database` batch and transaction behaviour on D1.

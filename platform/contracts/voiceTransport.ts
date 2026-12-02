@@ -1,34 +1,85 @@
 /**
- * Realtime WebRTC SFU voice transport contract (ADR 0001, ADR 0003).
+ * Provider-neutral live voice contract (ADR 0003, decision 7).
  *
- * Abstracts Cloudflare Realtime SFU, LiveKit Cloud, or Daily so Live Studio
- * hosts, co-hosts, and optional call-in guests connect without vendor lock-in.
+ * One interface for every voice provider (Cloudflare first, then Daily, then
+ * LiveKit). Roles and permissions are Euno policy and are only mapped to a
+ * provider's own concepts inside an adapter. Adapters hold no state: the
+ * caller keeps the `roomRef` of each room in the polled studio state.
  */
 
+/** Euno role of a person in a live show. Policy lives in Euno, not in a provider. */
 export type ParticipantRole = "host" | "cohost" | "guest" | "listener";
 
-export interface VoiceRoomConfig {
-  readonly channelId: string;
-  readonly sessionId: string;
-  readonly maxPublishers: number;
+/** Stable lowercase id of a provider, for example `cloudflare`. Also used as the usage provider id. */
+export type VoiceProviderId = string;
+
+/** Neutral usage metric a provider is billed in (names match ADR 0003, decision 5). */
+export type VoiceUsageMetric = "voice.minutes" | "voice.egress_bytes";
+
+/** What a provider can do, so the router and Admin can compare providers. */
+export interface VoiceCapabilities {
+  readonly audioOnly: boolean;
+  /** Provider limit on people in one room, or `null` when unknown or unlimited. */
+  readonly maxParticipants: number | null;
+  /** The metric this provider's free allowance is measured in. */
+  readonly usageMetric: VoiceUsageMetric;
 }
 
-export interface ParticipantTokenRequest {
+/** Tells a browser which client library to load and what to pass it. */
+export interface JoinDescriptor {
+  readonly providerId: VoiceProviderId;
+  /** Which browser client to load (adapter-defined, for example `cloudflare-realtimekit`). */
+  readonly clientKind: string;
+  /** Server URL the client connects to, or `null` when the token alone is enough. */
+  readonly endpoint: string | null;
+  readonly token: string;
+  readonly expiresAtUtcMs: number;
+  readonly roomRef: string;
+}
+
+export interface OpenRoomRequest {
   readonly channelId: string;
   readonly sessionId: string;
+}
+
+export interface JoinRequest {
+  readonly roomRef: string;
   readonly participantId: string;
   readonly role: ParticipantRole;
   readonly ttlSeconds: number;
 }
 
-export interface ParticipantToken {
-  readonly token: string;
-  readonly roomId: string;
-  readonly expiresAtUtcMs: number;
+/** One provider. Safe to call concurrently; keeps no state between calls. */
+export interface VoiceTransport {
+  readonly providerId: VoiceProviderId;
+  readonly capabilities: VoiceCapabilities;
+  /** Creates a room for one live session and returns the provider's own reference to it. */
+  openRoom(request: OpenRoomRequest): Promise<{ readonly roomRef: string }>;
+  createJoin(request: JoinRequest): Promise<JoinDescriptor>;
+  /** Ends a room. Safe to call twice. Never throws for a room that is already gone. */
+  closeRoom(roomRef: string): Promise<void>;
 }
 
-export interface VoiceTransport {
-  ensureRoom(config: VoiceRoomConfig): Promise<{ readonly roomId: string }>;
-  mintParticipantToken(request: ParticipantTokenRequest): Promise<ParticipantToken>;
-  closeRoom(channelId: string, sessionId: string): Promise<void>;
+/** Why a voice call failed, with no provider detail (detail goes to logs only). */
+export type VoiceFailureKind = "invalid_request" | "unavailable" | "rejected" | "bad_response";
+
+/** One usage report for the shared usage model (the metric registry is owned elsewhere). */
+export interface VoiceUsageEvent {
+  readonly providerId: VoiceProviderId;
+  readonly metric: VoiceUsageMetric;
+  readonly amount: number;
+  readonly atUtcMs: number;
+}
+
+/** Receives voice usage. The app wires this to the shared `recordUsage`. */
+export interface VoiceUsageSink {
+  record(event: VoiceUsageEvent): void | Promise<void>;
+}
+
+/** How full a provider's admin-set limit is. Supplied by the shared limits evaluator. */
+export type VoiceBudgetState = "ok" | "prepare" | "switch" | "exhausted";
+
+/** Read-only view of remaining budget per provider. The limits evaluator implements this. */
+export interface VoiceBudgetView {
+  state(providerId: VoiceProviderId): Promise<VoiceBudgetState>;
 }

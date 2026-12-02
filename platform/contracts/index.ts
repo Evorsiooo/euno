@@ -55,9 +55,17 @@ export type {
   QuotaUsageSnapshot,
 } from "./quota";
 export type {
+  JoinDescriptor,
+  JoinRequest,
+  OpenRoomRequest,
   ParticipantRole,
-  ParticipantToken,
-  ParticipantTokenRequest,
-  VoiceRoomConfig,
+  VoiceBudgetState,
+  VoiceBudgetView,
+  VoiceCapabilities,
+  VoiceFailureKind,
+  VoiceProviderId,
   VoiceTransport,
+  VoiceUsageEvent,
+  VoiceUsageMetric,
+  VoiceUsageSink,
 } from "./voiceTransport";

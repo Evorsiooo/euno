@@ -1,10 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { AuthConfigError, WebCryptoAuthProvider } from "../../platform/adapters/auth/WebCryptoAuthProvider";
-import {
-  RealtimeVoiceTransport,
-  VoiceTransportError,
-} from "../../platform/adapters/cloudflare/RealtimeVoiceTransport";
 import { TurnstileBotGuard } from "../../platform/adapters/cloudflare/TurnstileBotGuard";
 import { LocalDatabase } from "../../platform/adapters/local/LocalDatabase";
 import { DEFAULT_QUOTA_THRESHOLDS, QuotaCircuitBreaker } from "../../platform/adapters/quota/QuotaCircuitBreaker";
@@ -269,35 +265,7 @@ describe("LocalDatabase", () => {
   });
 });
 
-describe("RealtimeVoiceTransport & TurnstileBotGuard", () => {
-  it("RealtimeVoiceTransport handles happy path, timeout abort, and HTTP 500 fail-closed", async () => {
-    const okTransport = new RealtimeVoiceTransport({
-      appId: "app-1",
-      apiToken: "tok-1",
-      nowFn: () => 1_700_000_000_000,
-      fetchFn: async (input, init) => {
-        const target = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-        if (init?.method === "DELETE") return new Response(null, { status: 404 });
-        if (target.endsWith("/rooms")) return Response.json({ success: true, result: { roomId: "ch-1:sess-1" } });
-        return Response.json({ success: true, result: { token: "sfu-jwt-1" } });
-      },
-    });
-    expect(await okTransport.ensureRoom({ channelId: "ch-1", sessionId: "sess-1", maxPublishers: 2 })).toEqual({ roomId: "ch-1:sess-1" });
-    expect(
-      await okTransport.mintParticipantToken({ channelId: "ch-1", sessionId: "sess-1", participantId: "host-1", role: "host", ttlSeconds: 120 }),
-    ).toEqual({ token: "sfu-jwt-1", roomId: "ch-1:sess-1", expiresAtUtcMs: 1_700_000_120_000 });
-    await expect(okTransport.closeRoom("ch-1", "sess-1")).resolves.toBeUndefined();
-
-    const timeoutTransport = new RealtimeVoiceTransport({ appId: "app-1", apiToken: "tok-1", timeoutMs: 15, fetchFn: createAbortAwareHangingFetch() });
-    await expect(timeoutTransport.ensureRoom({ channelId: "ch-1", sessionId: "sess-1", maxPublishers: 1 })).rejects.toThrow(VoiceTransportError);
-
-    const errTransport = new RealtimeVoiceTransport({ appId: "app-1", apiToken: "tok-1", fetchFn: async () => new Response("err", { status: 500 }) });
-    await expect(errTransport.ensureRoom({ channelId: "ch-1", sessionId: "sess-1", maxPublishers: 1 })).rejects.toMatchObject({
-      name: "VoiceTransportError",
-      statusCode: 500,
-    });
-  });
-
+describe("TurnstileBotGuard", () => {
   it("TurnstileBotGuard handles happy path, hostname mismatch, timeout abort, and HTTP 500 fail-closed", async () => {
     const okGuard = new TurnstileBotGuard({
       secretKey: "ts-secret",

@@ -1,94 +1,76 @@
 import type {
+  JoinDescriptor,
+  JoinRequest,
+  OpenRoomRequest,
   ParticipantRole,
-  ParticipantToken,
-  ParticipantTokenRequest,
-  VoiceRoomConfig,
+  VoiceCapabilities,
   VoiceTransport,
 } from "../../contracts";
+import { VoiceTransportError } from "../voice/VoiceTransportError";
 
-interface LocalVoiceRoom {
-  readonly roomId: string;
-  readonly channelId: string;
-  readonly sessionId: string;
-  readonly maxPublishers: number;
-}
+const ROLES = new Set<ParticipantRole>(["host", "cohost", "guest", "listener"]);
 
-const VALID_ROLES = new Set<ParticipantRole>(["host", "cohost", "guest", "listener"]);
-
-/** Configuration options for `LocalVoiceTransport`. */
 export interface LocalVoiceTransportOptions {
-  /** Optional clock source in UTC milliseconds for deterministic testing. */
+  /** Provider id to report, so tests can run several fake providers. Default `local`. */
+  readonly providerId?: string;
   readonly nowFn?: () => number;
 }
 
-function buildRoomId(channelId: string, sessionId: string): string {
-  const c = channelId.trim();
-  const s = sessionId.trim();
-  if (c.length === 0 || s.length === 0) {
-    throw new Error("channelId and sessionId must be non-empty strings");
-  }
-  return `${c}:${s}`;
-}
-
 /**
- * Deterministic in-memory `VoiceTransport` adapter for local tests and
- * vendor-free studio harness verification (ADR 0001, ADR 0003).
- *
- * Requires `ensureRoom` before `mintParticipantToken` and rejects token minting
- * once a room has been closed via `closeRoom`.
+ * In-memory `VoiceTransport` for tests and the vendor-free studio harness
+ * (ADR 0003). Its tokens are guessable: it must never serve a real show.
  */
 export class LocalVoiceTransport implements VoiceTransport {
-  private readonly rooms = new Map<string, LocalVoiceRoom>();
+  readonly providerId: string;
+  readonly capabilities: VoiceCapabilities = {
+    audioOnly: true,
+    maxParticipants: null,
+    usageMetric: "voice.minutes",
+  };
+
+  private readonly rooms = new Set<string>();
   private readonly nowFn: () => number;
-  private tokenSeq = 1;
+  private seq = 1;
 
   constructor(options: LocalVoiceTransportOptions = {}) {
+    this.providerId = options.providerId ?? "local";
     this.nowFn = options.nowFn ?? (() => Date.now());
   }
 
-  /** Creates or returns an active room keyed by `(config.channelId, config.sessionId)`. */
-  async ensureRoom(config: VoiceRoomConfig): Promise<{ readonly roomId: string }> {
-    if (!Number.isInteger(config.maxPublishers) || config.maxPublishers < 1) {
-      throw new RangeError("VoiceRoomConfig.maxPublishers must be an integer >= 1");
+  async openRoom(request: OpenRoomRequest): Promise<{ readonly roomRef: string }> {
+    const channel = request.channelId.trim();
+    const session = request.sessionId.trim();
+    if (channel.length === 0 || session.length === 0) {
+      throw new VoiceTransportError("invalid_request", "channelId and sessionId are required");
     }
-    const roomId = buildRoomId(config.channelId, config.sessionId);
-    if (!this.rooms.has(roomId)) {
-      this.rooms.set(roomId, {
-        roomId,
-        channelId: config.channelId.trim(),
-        sessionId: config.sessionId.trim(),
-        maxPublishers: config.maxPublishers,
-      });
-    }
-    return { roomId };
+    const roomRef = `${this.providerId}:${channel}:${session}`;
+    this.rooms.add(roomRef);
+    return { roomRef };
   }
 
-  /** Mints a deterministic participant token for an open voice room. */
-  async mintParticipantToken(request: ParticipantTokenRequest): Promise<ParticipantToken> {
-    const roomId = buildRoomId(request.channelId, request.sessionId);
-    if (!this.rooms.has(roomId)) {
-      throw new Error(`Voice room "${roomId}" does not exist or has been closed`);
+  async createJoin(request: JoinRequest): Promise<JoinDescriptor> {
+    if (!this.rooms.has(request.roomRef)) {
+      throw new VoiceTransportError("rejected", "room is not open");
     }
-    if (request.participantId.trim().length === 0) {
-      throw new Error("ParticipantTokenRequest.participantId must be a non-empty string");
-    }
-    if (!VALID_ROLES.has(request.role)) {
-      throw new Error(`Unsupported participant role: ${String(request.role)}`);
+    const participantId = request.participantId.trim();
+    if (participantId.length === 0 || !ROLES.has(request.role)) {
+      throw new VoiceTransportError("invalid_request", "participant or role invalid");
     }
     if (!Number.isFinite(request.ttlSeconds) || request.ttlSeconds <= 0) {
-      throw new RangeError("ParticipantTokenRequest.ttlSeconds must be a positive finite number");
+      throw new VoiceTransportError("invalid_request", "ttlSeconds must be positive");
     }
-
-    const expiresAtUtcMs =
-      Math.trunc(this.nowFn()) + Math.trunc(request.ttlSeconds * 1_000);
-    const seq = this.tokenSeq++;
-    const token = `local-voice.${roomId}.${request.participantId.trim()}.${request.role}.${seq}`;
-    return { token, roomId, expiresAtUtcMs };
+    const token = `local-voice.${request.roomRef}.${participantId}.${request.role}.${this.seq++}`;
+    return {
+      providerId: this.providerId,
+      clientKind: "local-test",
+      endpoint: null,
+      token,
+      expiresAtUtcMs: Math.trunc(this.nowFn()) + Math.trunc(request.ttlSeconds) * 1000,
+      roomRef: request.roomRef,
+    };
   }
 
-  /** Closes the voice room idempotently. */
-  async closeRoom(channelId: string, sessionId: string): Promise<void> {
-    const roomId = buildRoomId(channelId, sessionId);
-    this.rooms.delete(roomId);
+  async closeRoom(roomRef: string): Promise<void> {
+    this.rooms.delete(roomRef);
   }
 }
