@@ -1,12 +1,12 @@
 # Multi-host design: one app, many hosts
 
-- **Status:** Accepted design (recorded in [ADR 0014](../decisions/0014-multi-host-design.md) and [ADR 0015](../decisions/0015-generic-user-facing-messages.md)). No code is changed by this document.
+- **Status:** Accepted design. The decisions themselves are in [ADR 0003](../decisions/0003-runtime-stack-platform-adapters-and-portability.md) (hosts, coordinator, storage, usage, voice) and [ADR 0004](../decisions/0004-control-plane-concurrency-and-auth.md) (secrets, messages). This file is the detail behind ADR 0003. No code is changed by it.
 - **Date:** 2026-12-02
 - **Audience:** Adrien (owner) and anyone deploying or extending Euno.
 
-This is the single document that settles how Euno runs on more than one host. It replaces the scattered notes in ADRs 0003, 0007, 0008 and 0009 for *how*; those ADRs stay the record of *why*. Where this document and an older ADR disagree, this document and ADR 0014 win (ADR 0014 lists what it amends).
+This is the detail document that settles how Euno runs on more than one host. Read ADR 0003 first; read this only when working on hosts, storage, database, voice or usage. If this file and ADR 0003 ever disagree, fix both in the same change.
 
-**Labels.** Every outside fact is marked **VERIFIED** (read in the official docs, link given), **INFERRED** (reasoned from verified facts, not run) or **UNKNOWN** (not checked). Nothing here has been deployed or run on any host. "Tested on" means a recorded run exists (ADR 0007); today the list is empty.
+**Labels.** Every outside fact is marked **VERIFIED** (read in the official docs, link given), **INFERRED** (reasoned from verified facts, not run) or **UNKNOWN** (not checked). Nothing here has been deployed or run on any host. "Tested on" means a recorded run exists (ADR 0003); today the list is empty.
 
 ---
 
@@ -32,14 +32,14 @@ hosts/<other>/...            e.g. Vercel, Netlify: wraps createApp the same way
 
 Adding a host means writing one entry file and, at most, one new adapter for a service that host lacks. It never means touching `core/`, `modules/` or `app/`.
 
-**Config is read once, at start, into one checked object.** A missing service fails at start with a plain message, not on the first listener request (ADR 0013, item 7).
+**Config is read once, at start, into one checked object.** A missing service fails at start with a plain message, not on the first listener request (ADR 0003, decision 2).
 
 **Day-one hosts.**
 
 | Host | Label | Why |
 |---|---|---|
 | Cloudflare Workers + D1 + R2 + Durable Object | **Primary, to be tested first** | Everything Euno needs is one account; the code already targets it (`wrangler.jsonc`) |
-| Node in a container (SQLite file on a disk) | **To be tested second** | One entry covers Fly.io, Oracle Always Free, a home server and any Docker host; no extra service. Needs an always-on process, which Euno allows but never requires (ADR 0007) |
+| Node in a container (SQLite file on a disk) | **To be tested second** | One entry covers Fly.io, Oracle Always Free, a home server and any Docker host; no extra service. Needs an always-on process, which Euno allows but never requires (ADR 0003) |
 | Cloud Run, Vercel, Netlify, Render, anything else | **Should work** | Same Node entry (Cloud Run, Render) or a thin wrapper (Vercel, Netlify), with the database from section 3. Not tested |
 
 Nothing moves from "should work" to "tested on" without a recorded run. This answers open question 4.
@@ -74,7 +74,7 @@ Nothing moves from "should work" to "tested on" without a recorded run. This ans
 
 Euno needs four things from outside the code: a **place to run**, a **database**, **object storage** for audio, and (only for live shows) a **voice provider**.
 
-**Database (decided).** One dialect, SQLite (ADR 0003 stands). Three adapters behind `Database`:
+**Database (decided).** One dialect, SQLite (ADR 0003 decision 1 stands). Three adapters behind `Database`:
 
 1. `D1Database` (Cloudflare binding), exists.
 2. `LocalDatabase` (SQLite file via `node:sqlite`), exists. Always-on hosts.
@@ -104,7 +104,7 @@ So the honest minimum is **1 account on Cloudflare (R2 + Cloudflare voice), 0 to
 ### What is automated so the person does less
 
 - **No manual migrations.** The app applies its own migrations at start (first request on serverless), through the `Database` contract, using the bundled SQL files and a `schema_migrations` table. The same code path runs on every host. That DDL works through D1's binding is **INFERRED**; the fallback is the documented command `wrangler d1 migrations apply euno-db` in the deploy script.
-- **No generated-secret chores.** `SESSION_SECRET` and `IP_HASH_SALT` are optional. If unset, Euno generates strong values once and stores them in the database. Tradeoff, stated plainly: anyone who can read the database can then forge sessions, but such a person already holds the password hashes and sessions; the database is already the trust boundary. Setting the environment variable overrides this. This amends ADR 0004 (no fallback secrets) and ADR 0013's missing-secret behaviour: a persisted generated secret is not a weak fallback.
+- **No generated-secret chores.** `SESSION_SECRET` and `IP_HASH_SALT` are optional. If unset, Euno generates strong values once and stores them in the database. Tradeoff, stated plainly: anyone who can read the database can then forge sessions, but such a person already holds the password hashes and sessions; the database is already the trust boundary. Setting the environment variable overrides this. This amends ADR 0004 (no fallback secrets) and ADR 0001's missing-secret behaviour: a persisted generated secret is not a weak fallback.
 - **No cron anywhere.** Expired uploads and stale leases are swept lazily (a small share of admin and coordinator requests does the sweep). Auto-DJ already needs no cron (ADR 0004). Removes Cloud Scheduler, Vercel's daily cap and Cloudflare cron config from every setup.
 - **A setup script per host** (`scripts/setup/<host>.md` or a command) prints the exact manual steps left, so nothing is discovered by failure.
 - **Off by default:** Turnstile, extra storage buckets, extra voice providers. Rate limits are the main abuse defence (ADR 0004).
@@ -113,7 +113,7 @@ So the honest minimum is **1 account on Cloudflare (R2 + Cloudflare voice), 0 to
 
 ## 4. Voice
 
-**Contract (from ADR 0013, item 6).** `VoiceTransport` becomes provider-neutral:
+**Contract (ADR 0003, decision 7).** `VoiceTransport` becomes provider-neutral:
 
 - `capabilities`: audio only or audio+video, max participants, whether listeners can subscribe cheaply.
 - `createJoin(channelId, role, userId)`: returns a **join descriptor**: provider id, client kind (which browser library to load), endpoint, token, expiry. Roles and permissions stay in Euno, never in the provider.
@@ -128,20 +128,20 @@ So the honest minimum is **1 account on Cloudflare (R2 + Cloudflare voice), 0 to
 | 2 | **Daily** (first backup, built after #1 works) | 10,000 free minutes per month ([Daily pricing](https://www.daily.co/pricing/webrtc-infrastructure)); card requirement UNKNOWN | VERIFIED / UNKNOWN |
 | 3 | **LiveKit Cloud** (second backup) | $0, no card, hard cap, 100 concurrent participants ([limits](https://docs.livekit.io/deploy/admin/quotas-and-limits/)); minute or bandwidth allowance for the free plan UNKNOWN | VERIFIED / UNKNOWN |
 
-Which Cloudflare product the first adapter uses (raw SFU or RealtimeKit) is decided when the adapter is rewritten, against the official API reference, not here: the audit found the current adapter calls rooms and tokens endpoints that the SFU docs do not list (INFERRED, `audit-platform.md` B1). Its test must run against the documented API, not a self-written mock (ADR 0009). The unit differs (egress data versus participant-minutes), which the usage model handles per provider.
+Which Cloudflare product the first adapter uses (raw SFU or RealtimeKit) is decided when the adapter is rewritten, against the official API reference, not here: the audit found the current adapter calls rooms and tokens endpoints that the SFU docs do not list (INFERRED, `audit-platform.md` B1). Its test must run against the documented API, not a self-written mock (ADR 0003). The unit differs (egress data versus participant-minutes), which the usage model handles per provider.
 
 **Switching (as seamless as possible, decided by Adrien).** Euno does not move a call; it changes what clients are told to join. The design aims for the shortest possible audio gap:
 
-1. **Prepare early.** At a "prepare" threshold, lower than the switch threshold (both admin settings), the router names the next provider with budget and issues a backup join descriptor in the polled studio state (ADR 0010) with a new generation number.
+1. **Prepare early.** At a "prepare" threshold, lower than the switch threshold (both admin settings), the router names the next provider with budget and issues a backup join descriptor in the polled studio state (ADR 0001) with a new generation number.
 2. **Pre-warm.** The DJ's client joins the backup room and publishes there while still publishing to the active one. Listeners' clients join the backup and keep it silent. This overlap is short and costs both providers' budgets briefly; it is limited to the minutes around the switch.
 3. **Flip.** When the backup track is live and heard by the client, the client fades the old voice out and the new one in (a short crossfade), then leaves the old room.
 4. **Fallback.** If pre-warming is not possible (client library not yet loaded, device limits, or the backup's budget cannot cover the overlap), the client does a plain leave-and-join on the next poll.
-5. **What stays honest:** with pre-warm the gap should be a crossfade, without it about one poll interval plus join time. Both are **INFERRED**; the real gap is to be measured on the real providers before any wording like "seamless" is used in the product or docs (ADR 0009). Music is unaffected because it comes from storage, not the voice service. A DJ whose browser cannot publish to two providers at once falls back to step 4.
+5. **What stays honest:** with pre-warm the gap should be a crossfade, without it about one poll interval plus join time. Both are **INFERRED**; the real gap is to be measured on the real providers before any wording like "seamless" is used in the product or docs (ADR 0003). Music is unaffected because it comes from storage, not the voice service. A DJ whose browser cannot publish to two providers at once falls back to step 4.
 6. **No flapping:** after a switch Euno does not switch back during the same show; it re-evaluates at the next show.
 7. Euno never hard-cuts a call at its own threshold. The provider's own limit is the hard stop; the thresholds exist to switch before it.
 8. **No backup configured, or all near limits (decided by Adrien):** listeners keep hearing music and see "live voice paused"; the DJ's voice is never cut; a configured backup is always tried first. Admin can turn auto-switching and shedding off (section 5).
 
-Listener count drives voice usage (ADR 0001, open question 3). That budget question is the one product question in section 7.
+Listener count drives voice usage (ADR 0001). When the budget runs out, see the last point above.
 
 ---
 
@@ -157,28 +157,17 @@ Listener count drives voice usage (ADR 0001, open question 3). That budget quest
 **Behaviour.**
 - Soft limit: warn in Admin, shed optional heavy paths (uploads, extra voice joins, optional features) and trigger voice switching.
 - Hard limit: refuse that metric's action; essential paths (playback, login, health) are never refused.
-- **Off switches** (ADR 0008): one master switch for limits, one for automatic protection (shedding and voice switching). Both are explicit admin choices.
+- **Off switches** (ADR 0003): one master switch for limits, one for automatic protection (shedding and voice switching). Both are explicit admin choices.
 
 **No hardcoded caps.** Limits ship empty. Provider **presets** are data files, one per provider, each with the official source URL and the date checked, never applied silently. First-run setup asks the admin one question: "Free plan, paid plan, or custom?" Free applies the preset for the providers in use; paid turns protection off; custom opens the editor. Presets are editable and are not documented as facts beyond their cited date.
 
-**Honesty rule.** Euno counts its own calls; that is an estimate of what the provider bills. Admin shows it labelled "estimated by Euno". Reading provider analytics APIs is a later optional addition (ADR 0003 allows it). Until counters are written at real call sites, docs say "not wired" (ADR 0008, ADR 0012).
+**Honesty rule.** Euno counts its own calls; that is an estimate of what the provider bills. Admin shows it labelled "estimated by Euno". Reading provider analytics APIs is a later optional addition (ADR 0003 allows it). Until counters are written at real call sites, docs say "not wired" (ADR 0003, ADR 0005).
 
 ---
 
 ## 6. What changes in code and docs, in order
 
-Each item is one task in the phase loop (implement, CI, independent review, merge). No code in this PR.
-
-0. **Generic-message rule (ADR 0015):** add the leaky-copy review item and a test that scans user-facing strings (AGENTS.md and CONTRIBUTING.md carry the rule now).
-1. **Contracts first:** add `recordUsage`/metric registry, provider-neutral voice join and `Database` migration helper to `platform/contracts/` (ADR 0013 items 5, 6).
-2. **Composition root:** `createApp(services, config)` plus checked config; move `worker/index.ts` Cloudflare wiring to `hosts/cloudflare/worker.ts` (ADR 0013 item 7). Remove Cloudflare names from generic layers (`CLOUDFLARE_FREE_TIER_QUOTA_LIMITS`, `r2_class_a` in `LocalCoordinator`).
-3. **Self-migrating schema and generated secrets;** first-admin setup with the setup code (also needs the auth rewrite, ADR 0013 item 8). Drop `users.email` in the same migration (open question 7).
-4. **`SqlCoordinator` and the shared contract test suite**, run against Durable Object, SQL on `LocalDatabase`, and libSQL.
-5. **Usage and limits model** (section 5), with the first real call sites wired; delete the Cloudflare-numbers defaults, add preset files.
-6. **Lazy cleanup** replaces `CloudflareCleanup` cron assumptions.
-7. **`hosts/node/server.ts`** and a Dockerfile; first recorded test on Docker, then Fly. Then `LibsqlDatabase`, tested against a real Turso database.
-8. **Voice:** router and contract, then the corrected Cloudflare adapter tested against its official API, then Daily, then LiveKit.
-9. **Docs in step with each task:** README host section, `docs/architecture.md` (link to this file), `docs/roadmap.md`, per-host setup pages, ADR 0003/0004 "Amended by" lines (done in this PR), open questions list (done in this PR).
+The ordered task list lives in one place: [`../roadmap.md`](../roadmap.md), Phase 2 remediation. Each item is one task (implement, CI, independent review, merge). Docs are updated in step with each task.
 
 ---
 
@@ -187,14 +176,14 @@ Each item is one task in the phase loop (implement, CI, independent review, merg
 **Deferred (with reason):**
 - D1 over REST from other hosts: UNKNOWN limits; test first, adopt only if it removes an account.
 - Vercel Marketplace Postgres and Netlify Database: second dialect, small free limits.
-- Seamless voice failover: not required (ADR 0009).
+- Seamless voice failover: not required (ADR 0003).
 - Provider analytics APIs: later, optional.
 - Self-hosted SFU (LiveKit on a VM): heavy, needs open UDP ports; not a default.
 - Turnstile by default: rate limits first.
 - R2 card requirement, R2 public-access automation, deploy-button migration behaviour, Vercel Hobby terms, Cloud Run card: UNKNOWN, to be settled by a real deployment, never claimed before.
 
-**Product decisions made by Adrien (2026-12-02), recorded in ADR 0014:**
-1. **Voice budget:** when free voice runs out, listeners keep music and see "live voice paused"; the DJ's voice is never cut; a backup provider is tried first; the switch is as seamless as possible (section 4).
-2. **Accounts:** Turso is accepted as the database on hosts without a free SQLite; storage is any S3-compatible provider; voice is Cloudflare or another provider (Daily, LiveKit). More accounts on those hosts are accepted.
+**Product decisions already made by Adrien (2026-12-02), recorded in ADR 0003:**
+1. Voice budget: when free voice runs out, listeners keep music and see "live voice paused"; the DJ's voice is never cut; a backup is tried first; the switch is as seamless as possible (section 4).
+2. Accounts: Turso is accepted as the database on hosts without a free SQLite; storage is any S3-compatible provider; voice is Cloudflare or another provider (Daily, LiveKit). More accounts on those hosts are accepted.
 
-**Open product questions: none.** New rule recorded the same day: [ADR 0015](../decisions/0015-generic-user-facing-messages.md) (vague, generic user-facing messages; detail only in server logs).
+**Open product questions: none.**
