@@ -1,0 +1,137 @@
+/**
+ * Domain types and capability table for the gradual 4-tier adaptive device
+ * capability ladder.
+ */
+
+/** Ordered runtime performance tiers from richest to lightest. */
+export type DeviceTier =
+  | "full"
+  | "visual_trim"
+  | "lightweight_crossfade"
+  | "minimal";
+
+/** User/station preference overriding or constraining automatic tiering. */
+export type TierManualOverride = "auto" | "full" | "lite";
+
+/** Crossfade curve mode supported by a tier's audio pipeline. */
+export type TierCrossfadeMode = "equal_power" | "linear" | "cut";
+
+/** Feature capabilities granted by a specific `DeviceTier`. */
+export interface TierCapabilities {
+  /** Whether AudioWorklet beatmatched tempo stretching is allowed. */
+  readonly allowBeatmatchTimeStretch: boolean;
+  /** Whether full-track PCM RAM decoding for waveform/beatgrid servo is allowed. */
+  readonly allowFullPcmDecode: boolean;
+  /** Whether live client EQ/FX DSP nodes are enabled. */
+  readonly allowLiveEqFx: boolean;
+  /** Whether high-frequency visual meters and animations are enabled. */
+  readonly highFreqMeters: boolean;
+  /** Audio crossfade curve mode for transitions. */
+  readonly crossfadeMode: TierCrossfadeMode;
+}
+
+/** Runtime health sample measured on the client over a monitoring window. */
+export interface DeviceHealthSample {
+  /** Fraction of animation frames dropped in `[0, 1]`. */
+  readonly frameDropRatio: number;
+  /** Count of audio glitches / buffer underruns (`>= 0`). */
+  readonly audioGlitchCount: number;
+  /** Measured event-loop / main-thread lag in milliseconds (`>= 0`). */
+  readonly eventLoopLagMs: number;
+  /** Optional browser memory-pressure hint. */
+  readonly lowMemorySignal?: boolean;
+}
+
+/** Hysteresis thresholds and cooldown windows (all times in integer ms). */
+export interface TierLadderConfig {
+  readonly stepDownCooldownMs: number;
+  readonly stepUpCooldownMs: number;
+  readonly stepDownSampleCount: number;
+  readonly stepUpSampleCount: number;
+  readonly pressureFrameDropRatio: number;
+  readonly healthyFrameDropRatio: number;
+  readonly pressureAudioGlitchCount: number;
+  readonly healthyAudioGlitchCount: number;
+  readonly pressureEventLoopLagMs: number;
+  readonly healthyEventLoopLagMs: number;
+}
+
+/** Immutable state snapshot for the adaptive device tier state machine. */
+export interface DeviceTierLadderState {
+  /** Active audio-pipeline tier (never degraded mid-crossfade). */
+  readonly audioTier: DeviceTier;
+  /** Active visual/UI tier (updates immediately, even mid-crossfade). */
+  readonly visualTier: DeviceTier;
+  /** Deferred audio tier waiting for `isTransitionActive === false`. */
+  readonly pendingAudioTier: DeviceTier | null;
+  /** Manual override setting (`"auto" | "full" | "lite"`). */
+  readonly manualOverride: TierManualOverride;
+  /** Monotonic timestamp of the last downward step (`null` if never). */
+  readonly lastStepDownMonoMs: number | null;
+  /** Monotonic timestamp of the last upward step (`null` if never). */
+  readonly lastStepUpMonoMs: number | null;
+  /** Consecutive samples exceeding step-down pressure thresholds. */
+  readonly consecutivePressureSamples: number;
+  /** Consecutive samples meeting step-up healthy thresholds. */
+  readonly consecutiveHealthySamples: number;
+  /** Resolved hysteresis and cooldown configuration. */
+  readonly config: TierLadderConfig;
+}
+
+/** Ordered tier list from highest quality (index 0) to minimal (index 3). */
+export const DEVICE_TIER_ORDER: readonly DeviceTier[] = [
+  "full",
+  "visual_trim",
+  "lightweight_crossfade",
+  "minimal",
+];
+
+/** Default conservative hysteresis and cooldown settings (in ms / counts). */
+export const DEFAULT_TIER_LADDER_CONFIG: TierLadderConfig = {
+  stepDownCooldownMs: 15_000,
+  stepUpCooldownMs: 60_000,
+  stepDownSampleCount: 3,
+  stepUpSampleCount: 5,
+  pressureFrameDropRatio: 0.25,
+  healthyFrameDropRatio: 0.05,
+  pressureAudioGlitchCount: 1,
+  healthyAudioGlitchCount: 0,
+  pressureEventLoopLagMs: 80,
+  healthyEventLoopLagMs: 25,
+};
+
+const TIER_CAPABILITIES: Record<DeviceTier, TierCapabilities> = {
+  full: {
+    allowBeatmatchTimeStretch: true,
+    allowFullPcmDecode: true,
+    allowLiveEqFx: true,
+    highFreqMeters: true,
+    crossfadeMode: "equal_power",
+  },
+  visual_trim: {
+    allowBeatmatchTimeStretch: true,
+    allowFullPcmDecode: true,
+    allowLiveEqFx: true,
+    highFreqMeters: false,
+    crossfadeMode: "equal_power",
+  },
+  lightweight_crossfade: {
+    allowBeatmatchTimeStretch: false,
+    allowFullPcmDecode: false,
+    allowLiveEqFx: false,
+    highFreqMeters: false,
+    crossfadeMode: "linear",
+  },
+  minimal: {
+    allowBeatmatchTimeStretch: false,
+    allowFullPcmDecode: false,
+    allowLiveEqFx: false,
+    highFreqMeters: false,
+    crossfadeMode: "cut",
+  },
+};
+
+/** Returns the static runtime capability flags for the given `DeviceTier`. */
+export function getTierCapabilities(tier: DeviceTier): TierCapabilities {
+  return TIER_CAPABILITIES[tier];
+}

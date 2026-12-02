@@ -1,4 +1,4 @@
-import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 /**
  * Baseline SQLite schema shared across Cloudflare D1, Turso/libSQL, and local
@@ -12,3 +12,67 @@ export const channels = sqliteTable("channels", {
   createdAtUtcMs: integer("created_at_utc_ms").notNull(),
   updatedAtUtcMs: integer("updated_at_utc_ms").notNull(),
 });
+
+/** Built-in station user credentials and channel-scoped role permissions (ADR 0004). */
+export const users = sqliteTable("users", {
+  id: text("id").primaryKey(),
+  username: text("username").notNull().unique(),
+  email: text("email").unique(),
+  passwordHash: text("password_hash").notNull(),
+  role: text("role").notNull(),
+  allowedChannelIdsJson: text("allowed_channel_ids_json").notNull(),
+  createdAtUtcMs: integer("created_at_utc_ms").notNull(),
+  updatedAtUtcMs: integer("updated_at_utc_ms").notNull(),
+});
+
+/**
+ * Content-addressed and bucket-pinned object inventory supporting multi-bucket
+ * overflow routing and exact storage-byte quota tracking (ADR 0002, ADR 0003).
+ */
+export const storedObjects = sqliteTable(
+  "stored_objects",
+  {
+    id: text("id").primaryKey(),
+    targetId: text("target_id").notNull(),
+    objectKey: text("object_key").notNull(),
+    contentHashSha256: text("content_hash_sha256").notNull(),
+    bytes: integer("bytes").notNull(),
+    contentType: text("content_type").notNull(),
+    refCount: integer("ref_count").notNull().default(1),
+    createdAtUtcMs: integer("created_at_utc_ms").notNull(),
+  },
+  (table) => [
+    uniqueIndex("stored_objects_target_key_uidx").on(table.targetId, table.objectKey),
+    index("stored_objects_hash_idx").on(table.contentHashSha256),
+    index("stored_objects_target_idx").on(table.targetId),
+  ],
+);
+
+/** Short-lived upload reservations swept on expiry to prevent orphan storage leaks. */
+export const pendingUploads = sqliteTable(
+  "pending_uploads",
+  {
+    id: text("id").primaryKey(),
+    targetId: text("target_id").notNull(),
+    objectKey: text("object_key").notNull(),
+    expectedBytes: integer("expected_bytes").notNull(),
+    contentType: text("content_type").notNull(),
+    createdByUserId: text("created_by_user_id").notNull(),
+    expiresAtUtcMs: integer("expires_at_utc_ms").notNull(),
+    createdAtUtcMs: integer("created_at_utc_ms").notNull(),
+  },
+  (table) => [index("pending_uploads_expires_idx").on(table.expiresAtUtcMs)],
+);
+
+/** Authoritative DB mirror of per-channel live broadcast leases (ADR 0004). */
+export const channelLeases = sqliteTable(
+  "channel_leases",
+  {
+    channelId: text("channel_id").primaryKey(),
+    holderId: text("holder_id").notNull(),
+    sessionId: text("session_id").notNull(),
+    acquiredAtUtcMs: integer("acquired_at_utc_ms").notNull(),
+    expiresAtUtcMs: integer("expires_at_utc_ms").notNull(),
+  },
+  (table) => [index("channel_leases_expires_idx").on(table.expiresAtUtcMs)],
+);

@@ -2,7 +2,7 @@
 
 An open-source, serverless, browser-mixed webradio platform — combining an **"Icecast" audio/broadcast core** with an **"Azuracast" public player, schedule, live studio, and admin layer**.
 
-> **Status:** Phase 1 scaffold & mechanical guardrails complete; ready for Phase 2 core broadcast engine & `platform/` spine. See the [Build Roadmap](docs/roadmap.md).
+> **Status:** Phase 2 core broadcast engine & `platform/` spine complete; ready for Phase 3 pre-code UX spec, design tokens & empty shells. See the [Build Roadmap](docs/roadmap.md).
 
 ## Quick Verification Commands
 
@@ -21,14 +21,17 @@ npm run test:e2e
 
 ## One-Click Cloudflare Deploy
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/euno-radio/euno)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Evorsiooo/euno)
 
 Required bindings declared in [wrangler.jsonc](wrangler.jsonc):
 - `DB` — Cloudflare D1 database (`migrations_dir: "drizzle/migrations"`)
 - `MEDIA_PRIMARY` — Cloudflare R2 bucket (primary zero-egress media storage)
 - `COORDINATOR` — SQLite-backed Durable Object (`ChannelCoordinator`, `new_sqlite_classes` Free-plan migration)
 - `ASSETS` — Workers Static Assets (`dist/client`, SPA fallback)
-- Optional secret: `IP_HASH_SALT` (`npx wrangler secret put IP_HASH_SALT`) for rotating anonymous rate-limit hashes.
+- Secrets (`npx wrangler secret put <NAME>`):
+  - `SESSION_SECRET` (minimum 32 characters; required to enable authenticated session cookies)
+  - `CROSS_ORIGIN_SSO_SECRET` (optional; minimum 32 characters for signed external-site SSO handoff)
+  - `IP_HASH_SALT` (optional; salts daily rotating anonymous rate-limit hashes)
 
 ## Goals
 

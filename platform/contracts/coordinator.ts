@@ -34,5 +34,7 @@ export interface Coordinator {
   acquireLease(request: LeaseRequest): Promise<LeaseAcquireResult>;
   renewLease(request: LeaseRequest): Promise<LeaseAcquireResult>;
   releaseLease(channelId: string, holderId: string): Promise<boolean>;
+  /** Releases any active lease for `channelId` regardless of holder (admin override). */
+  forceReleaseLease(channelId: string): Promise<boolean>;
   checkAndIncrementRateLimit(request: RateLimitRequest): Promise<RateLimitResult>;
 }
