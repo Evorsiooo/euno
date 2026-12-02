@@ -211,7 +211,7 @@ export type PlaybackEvent =
   | { readonly type: "wake"; readonly now: MonoMs; readonly randomUnit: number };
 
 /** Why the machine asked for a new timeline. */
-export type TimelineRefreshReason = "lookahead_low" | "empty_timeline" | "wake_resync" | "live_exit";
+export type TimelineRefreshReason = "lookahead_low" | "empty_timeline" | "wake_resync";
 
 /** Why the machine asked for a clock resync. */
 export type ClockResyncReason = "wake" | "stale" | "suspend_gap";
