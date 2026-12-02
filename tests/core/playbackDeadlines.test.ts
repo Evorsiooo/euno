@@ -1,18 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-  createPlaybackState,
   mediaMs,
   monoMs,
   parseScheduledTimeline,
-  reducePlayback,
   utcMs,
-  type PlaybackEvent,
   type PlaybackMachineConfig,
-  type PlaybackState,
-  type PlaybackTransition,
-  type ScheduledTimelineItem,
 } from "../../core";
 import { makeItem, SERVER_OFFSET_MS } from "./support/playbackSim";
+import { Rig } from "./support/rig";
 
 /** Config with every deadline pushed far away except the ones a test cares about. */
 const FAR: PlaybackMachineConfig = {
@@ -24,29 +19,6 @@ const FAR: PlaybackMachineConfig = {
   timelineRefreshLeadMs: 0,
   preloadLeadMs: 0,
 };
-
-class Rig {
-  state: PlaybackState = createPlaybackState({ channelId: "ch-1" });
-  last: PlaybackTransition | null = null;
-  constructor(private readonly config: PlaybackMachineConfig) {}
-  send(event: PlaybackEvent): PlaybackTransition {
-    this.last = reducePlayback(this.state, event, this.config);
-    this.state = this.last.state;
-    return this.last;
-  }
-  start(items: readonly ScheduledTimelineItem[], at = 1_000): void {
-    this.send({ type: "user_play", now: monoMs(at) });
-    this.send({ type: "audio_unlocked", now: monoMs(at) });
-    this.send({ type: "timeline_loaded", now: monoMs(at), items: parseScheduledTimeline(items).items, serverNowUtcMs: utcMs(SERVER_OFFSET_MS + at) });
-  }
-  ready(deck: "A" | "B", at: number): PlaybackTransition {
-    const generation = this.state.decks[deck].slot?.generation ?? -1;
-    return this.send({ type: "deck_ready", now: monoMs(at), deck, generation, durationMs: 100_000 });
-  }
-  wake(): number | null {
-    return this.last?.nextWakeMono ?? null;
-  }
-}
 
 describe("playback machine: next wake time", () => {
   it("is null with nothing to do, and only a held-back refresh when stopped", () => {
