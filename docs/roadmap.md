@@ -25,10 +25,17 @@ These apply across phases and are recorded in their ADRs:
 - Wire mechanical enforcement: dependency-boundary firewall, `defineRoute` secure-by-default route builder, ESLint/Stylelint complexity/token/motion caps, closed navigation/slot registry skeleton, unit + `fast-check` + `StrykerJS` mutation testing, and Playwright (Chromium + WebKit) geometry & chaos harnesses.
 - **Exit gate:** Empty scaffold passes typecheck, lint/boundary/style checks, `defineRoute` enforcement, baseline Playwright geometry check, and isolated adversarial review.
 
-## Phase 2 — Core Broadcast Engine ("Icecast") & `platform/` Spine *(Marked complete; under audit review — see [open questions](open-questions.md))*
+## Phase 2 — Core Broadcast Engine ("Icecast") & `platform/` Spine *(NOT complete — in remediation)*
 - Clean-room `core/` (FSL): `ServerClock`, dual-deck playback state machine + Safari/Firefox drift servo, Automix transition planner/player + pluggable `TrackSelector`, gradual adaptive device tiering + optional AFK prompt hooks, and Live Studio WebAudio graph/command protocol.
 - `platform/` interfaces and initial adapters (`Database`, multi-bucket `ObjectStorage`, `Coordinator` + quota accounting/circuit-breakers, `VoiceTransport`, `Auth` + cross-origin signed SSO hook, optional `BotGuard`/`ScheduledCleanup`).
-- **Open gaps reported by the audits (not yet fixed):** voice adapter targets endpoints Cloudflare's docs do not list (ADR 0009); usage counters not wired and quota names/limits are Cloudflare-specific (ADR 0008); no CI (ADR 0012).
+- **Status:** In remediation (2026-12-02). Independent audits (`audit-core.md`, `audit-platform.md`, `audit-docs.md`) found the exit gate unmet. The Phase 2 code exists but is not verified as meeting it.
+- **Remaining before this phase can be called complete:**
+  - Rewrite the `core/playback/` machine; replace tab ownership with Web Locks; add studio protocol snapshots and target time; drop the mixer descriptor ([ADR 0013](decisions/0013-rewrite-playback-machine-and-redesign-platform-pieces.md)).
+  - Redesign quota/limits/usage tracking, the voice contract, the composition root and config, and the auth/roles model ([ADR 0013](decisions/0013-rewrite-playback-machine-and-redesign-platform-pieces.md), [0008](decisions/0008-usage-tracking-and-admin-configurable-limits.md), [0009](decisions/0009-multiple-voice-providers-and-auto-switching.md), [0007](decisions/0007-serverless-by-design-and-host-portability.md)).
+  - Fix the Cloudflare voice adapter against Cloudflare's real docs, with a real test (Cloudflare is the first voice provider).
+  - Wire the adapters that no route uses yet, and the usage counters that nothing increments.
+  - Add real CI and a stored independent review ([ADR 0012](decisions/0012-verification-ci-and-honest-completion.md)).
+  - Triage the audits' remaining findings.
 - **Exit gate:** Property (`fast-check`), `StrykerJS` mutation score, race/lease, stall/wake, step-down hysteresis, real-browser audio/network chaos tests, and isolated adversarial review pass before UI feature pages exist.
 
 ## Phase 3 — Pre-Code UX Spec, Design Tokens & Empty Shells

@@ -24,7 +24,7 @@ Dependencies may only flow inward toward `core/` and `platform/` interfaces:
 
 - **Serverless by design, many hosts:** `euno` never requires an always-on server. Cloudflare is primary; any host that can run the standard build is a valid target, labeled *tested on* or *should work*. Per-host code is a thin entry/config over one shared app ([ADR 0007](decisions/0007-serverless-by-design-and-host-portability.md)). The coordinator store off Cloudflare is an [open question](open-questions.md).
 - **Usage tracking:** host-independent, neutral metric names, admin-configurable limits, never hardcoded caps; admins can turn limits and auto-protection off ([ADR 0008](decisions/0008-usage-tracking-and-admin-configurable-limits.md)). Current Phase 2 code still uses Cloudflare-named metrics and built-in Cloudflare numbers, and counters are not yet wired; ADR 0008 amends that design.
-- **Voice:** several providers behind `VoiceTransport`, usage-based automatic switching including mid-broadcast (brief reconnect, not seamless). The existing Cloudflare adapter is unverified against Cloudflare's docs and must be fixed ([ADR 0009](decisions/0009-multiple-voice-providers-and-auto-switching.md)).
+- **Voice:** Cloudflare's voice service first, other providers as backups, behind one contract, usage-based automatic switching including mid-broadcast (brief reconnect, not seamless). The existing Cloudflare adapter is unverified against Cloudflare's docs and must be fixed ([ADR 0009](decisions/0009-multiple-voice-providers-and-auto-switching.md)).
 - **Transport:** chat and studio control use polling, not WebSockets or SSE ([ADR 0010](decisions/0010-polling-transport-for-chat-and-studio-control.md)).
 - **No email:** no reset, verification or notification email ([ADR 0011](decisions/0011-no-email-feature.md)).
 
@@ -47,7 +47,7 @@ A serverless webradio only stays within free-tier compute, database, and egress 
 
 ## Phase 2 Implementation Map
 
-*Phase 2 is marked complete but is under audit review ([ADR 0012](decisions/0012-verification-ci-and-honest-completion.md), [open questions](open-questions.md)). This map describes what exists, not that it is verified or wired: several adapters have no caller yet.*
+*Phase 2 is in remediation ([ADR 0012](decisions/0012-verification-ci-and-honest-completion.md), [ADR 0013](decisions/0013-rewrite-playback-machine-and-redesign-platform-pieces.md)). This map describes what exists, not that it is verified or wired: several adapters have no caller yet, and the playback machine, quota model, voice contract, composition root and auth model are being replaced.*
 
 - **`core/`** (pure TypeScript, no vendor/UI imports): `clock/` (`ServerClockTracker`, `AudioOutputClockAnchor`), `playback/` (dual-deck state machine, stall/zombie watchdog, jittered reconnect backoff, Safari/WebKit and Firefox drift servo, multi-tab ownership), `automix/` (`TrackSelector`, cue/beatmatch `transitionPlanner`, EBU R128 loudness), `tiering/` (device tier ladder with hysteresis and safe-boundary deferral), `studio/` (command protocol with bounded replay log, `TalkDetector`, voice leveller, EQ, crossfader, PFL cue routing).
 - **`platform/contracts/`**: `Database`, `ObjectStorage`, `Coordinator`, `VoiceTransport`, `Auth`, `Quota`. **`platform/adapters/`**: `cloudflare/` (D1, multi-bucket S3/R2 storage with WebCrypto SigV4, `ChannelCoordinator` Durable Object, Realtime voice, Turnstile, scheduled cleanup), `local/` (`node:sqlite` and filesystem equivalents), `auth/` (`WebCryptoAuthProvider`), `quota/` (`QuotaCircuitBreaker`).

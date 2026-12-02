@@ -26,6 +26,6 @@ Phases 0 to 2 were marked "Complete" in the roadmap and README. The independent 
 
 ## Consequences & Verification
 
-- The Phase 2 "Complete" mark is **under question**; whether to revise it is an open question and is not decided here. This PR leaves the existing marks in place and adds a visible note.
+- **Phase 2 is not complete: it is in remediation** (decided 2026-12-02). Roadmap and README say so, with the unmet exit gates listed. Phases 0 and 1 keep their marks, but note that no CI ever verified them.
 - ADR 0003's free-tier figures lack sources. They are not changed here, and must be re-verified or removed (decision 4).
 - The first CI workflow is its own change and must itself be verified by a real run.

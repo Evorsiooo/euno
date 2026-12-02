@@ -73,7 +73,7 @@ Anything not listed in V1 (or marked `[Needs Sign-Off]`) is **out of V1 scope** 
 ## 4. Live Broadcast Studio (`core/` + `app/`)
 
 - **Voice Providers & Automatic Switching ([ADR 0009](decisions/0009-multiple-voice-providers-and-auto-switching.md)):**
-  - Several voice providers behind one contract, with per-provider usage tracking. When the active provider nears its limit, `euno` switches to another, including mid-broadcast. Switching causes a brief reconnect and is **not seamless**. Admins configure thresholds and can turn automatic switching off. First providers to ship: open question.
+  - Several voice providers behind one contract, with per-provider usage tracking. When the active provider nears its limit, `euno` switches to another, including mid-broadcast. Switching causes a brief reconnect and is **not seamless**. Admins configure thresholds and can turn automatic switching off. Cloudflare's voice service is the first provider; backups come later (which ones is open).
 - **Persistent Broadcast Controller:**
   - Lives above route-level UI views so navigating inside Admin/Public keeps the DJ live (with a persistent **"ON-AIR — Return to Studio"** bar).
   - Ends only on explicit **End Broadcast** confirmation, Admin force-takeover, or lease TTL expiry after a configurable disconnect grace window (seamlessly handing back to Auto-DJ).
