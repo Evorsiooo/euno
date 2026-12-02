@@ -24,35 +24,48 @@ export {
   type ServerClockTrackerConfig,
 } from "./clock/outputClock";
 export {
+  mediaMs,
+  monoMs,
+  utcMs,
+  type ClockAnchor,
+  type MediaMs,
+  type MonoMs,
+  type UtcMs,
+} from "./clock/time";
+export {
+  type AudioState,
   type BrowserEngineProfile,
   type ClockResyncReason,
+  type DeckErrorCode,
   type DeckId,
-  type DeckSnapshot,
+  type DeckSlot,
+  type DeckState,
+  type FailureCode,
   type PlaybackCommand,
   type PlaybackEvent,
-  type PlaybackMode,
+  type PlaybackIntent,
+  type PlaybackSource,
   type PlaybackState,
   type PlaybackStatus,
+  type PlaybackTransition,
+  type PositionObservation,
   type ScheduledTimelineItem,
+  type TimelineItem,
   type TimelineRefreshReason,
+  type Transport,
 } from "./playback/types";
+export { parseScheduledTimeline } from "./playback/timeline";
+export { resolvePlaybackConfig, type PlaybackMachineConfig, type ResolvedPlaybackConfig } from "./playback/config";
+export { createPlaybackState, reducePlayback, type InitialPlaybackStateOptions } from "./playback/machine";
+export { computeReconnectDelayMs } from "./playback/recovery";
+export { derivePlaybackStatus } from "./playback/status";
 export {
-  computeExpectedMediaPositionMs,
   evaluatePlaybackDrift,
   type DeferSeekReason,
   type DriftCorrection,
   type DriftEvaluationInput,
   type DriftServoConfig,
 } from "./playback/driftServo";
-export {
-  computeReconnectDelayMs,
-  createInitialPlaybackState,
-  reducePlaybackState,
-  type InitialPlaybackStateOptions,
-  type PlaybackMachineConfig,
-  type PlaybackTransition,
-  type ReconnectConfig,
-} from "./playback/dualDeckMachine";
 export {
   createAfkGuardState,
   createTabOwnershipState,
@@ -103,10 +116,12 @@ export {
   MIN_BEATMATCH_TEMPO_RATIO,
   MINIMAL_TIER_MAX_CROSSFADE_MS,
   planAutomixTransition,
+  resolveTransitionExecution,
   type AutomixCurve,
   type AutomixTransitionPlan,
   type PlanAutomixTransitionInput,
   type PreparedTrackCueMeta,
+  type TransitionExecutionInput,
   type VirtualOnAirCursor,
   type VirtualScheduleItem,
 } from "./automix/transitionPlanner";
