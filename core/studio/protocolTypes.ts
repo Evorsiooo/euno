@@ -1,0 +1,156 @@
+/**
+ * Channel-scoped, versioned Live Studio command protocol types and constants.
+ */
+
+/** Current wire protocol version for Live Studio commands. */
+export const STUDIO_PROTOCOL_VERSION = 1 as const;
+
+/** Default maximum retained commands in a bounded replay log buffer. */
+export const DEFAULT_STUDIO_LOG_MAX_ENTRIES = 256;
+
+export type StudioDeckId = "A" | "B";
+export type StudioBroadcastMode = "voice_over_autodj" | "dj_desk";
+export type StudioCrossfadeCurve = "equal_power" | "linear" | "cut";
+
+/** Common channel-scoped, versioned envelope shared by all studio commands. */
+export interface StudioCommandEnvelope {
+  readonly version: typeof STUDIO_PROTOCOL_VERSION;
+  readonly channelId: string;
+  readonly sessionId: string;
+  /** Strictly increasing positive sequence number (`>= 1`). */
+  readonly seq: number;
+  /** UTC timestamp in exact integer milliseconds. */
+  readonly sentAtUtcMs: number;
+  readonly actorId: string;
+}
+
+export interface BroadcastStartCommand extends StudioCommandEnvelope {
+  readonly type: "broadcast.start";
+  readonly payload: { readonly mode: StudioBroadcastMode; readonly title?: string };
+}
+
+export interface BroadcastEndCommand extends StudioCommandEnvelope {
+  readonly type: "broadcast.end";
+  readonly payload: { readonly reason: "host_ended" | "admin_takeover" | "lease_expired" };
+}
+
+export interface DeckLoadCommand extends StudioCommandEnvelope {
+  readonly type: "deck.load";
+  readonly payload: { readonly deckId: StudioDeckId; readonly trackId: string; readonly cueInMs?: number };
+}
+
+export interface DeckPlayCommand extends StudioCommandEnvelope {
+  readonly type: "deck.play";
+  readonly payload: { readonly deckId: StudioDeckId; readonly positionMs?: number };
+}
+
+export interface DeckPauseCommand extends StudioCommandEnvelope {
+  readonly type: "deck.pause";
+  readonly payload: { readonly deckId: StudioDeckId; readonly positionMs: number };
+}
+
+export interface DeckSeekCommand extends StudioCommandEnvelope {
+  readonly type: "deck.seek";
+  readonly payload: { readonly deckId: StudioDeckId; readonly positionMs: number };
+}
+
+export interface DeckCueCommand extends StudioCommandEnvelope {
+  readonly type: "deck.cue";
+  readonly payload: { readonly deckId: StudioDeckId; readonly cueMs: number };
+}
+
+export interface DeckGainCommand extends StudioCommandEnvelope {
+  readonly type: "deck.gain";
+  readonly payload: { readonly deckId: StudioDeckId; readonly gainDb: number };
+}
+
+export interface DeckEqCommand extends StudioCommandEnvelope {
+  readonly type: "deck.eq";
+  readonly payload: { readonly deckId: StudioDeckId; readonly lowDb: number; readonly midDb: number; readonly highDb: number };
+}
+
+export interface DeckPflCommand extends StudioCommandEnvelope {
+  readonly type: "deck.pfl";
+  readonly payload: { readonly deckId: StudioDeckId; readonly enabled: boolean };
+}
+
+export interface CrossfaderSetCommand extends StudioCommandEnvelope {
+  readonly type: "crossfader.set";
+  readonly payload: { readonly position: number; readonly curve: StudioCrossfadeCurve };
+}
+
+export interface SoundboardTriggerCommand extends StudioCommandEnvelope {
+  readonly type: "soundboard.trigger";
+  readonly payload: { readonly padId: string; readonly clipTrackId: string; readonly gainDb?: number };
+}
+
+export interface MicMuteCommand extends StudioCommandEnvelope {
+  readonly type: "mic.mute";
+  readonly payload: { readonly hostId: string; readonly muted: boolean };
+}
+
+export interface AutodjDuckCommand extends StudioCommandEnvelope {
+  readonly type: "autodj.duck";
+  readonly payload: { readonly ducked: boolean; readonly targetGainLinear: number };
+}
+
+export interface AutodjQueueCommand extends StudioCommandEnvelope {
+  readonly type: "autodj.queue";
+  readonly payload: { readonly trackId: string; readonly position: "next" | "end" };
+}
+
+export interface AutodjSkipCommand extends StudioCommandEnvelope {
+  readonly type: "autodj.skip";
+  readonly payload: { readonly reason?: string };
+}
+
+export interface ReplayMarkerCommand extends StudioCommandEnvelope {
+  readonly type: "replay.marker";
+  readonly payload: { readonly label: string; readonly offsetMs: number; readonly kind: "chapter" | "highlight" | "track_change" };
+}
+
+/** Exhaustive discriminated union of all Live Studio control commands. */
+export type StudioCommand =
+  | BroadcastStartCommand
+  | BroadcastEndCommand
+  | DeckLoadCommand
+  | DeckPlayCommand
+  | DeckPauseCommand
+  | DeckSeekCommand
+  | DeckCueCommand
+  | DeckGainCommand
+  | DeckEqCommand
+  | DeckPflCommand
+  | CrossfaderSetCommand
+  | SoundboardTriggerCommand
+  | MicMuteCommand
+  | AutodjDuckCommand
+  | AutodjQueueCommand
+  | AutodjSkipCommand
+  | ReplayMarkerCommand;
+
+export type StudioCommandType = StudioCommand["type"];
+
+/** Result returned by `parseStudioCommand`. */
+export type ParseStudioCommandResult =
+  | { readonly ok: true; readonly command: StudioCommand }
+  | { readonly ok: false; readonly error: string };
+
+/** Bounded monotonic command log state for live sync and show replay capture. */
+export interface StudioCommandLogState {
+  readonly channelId: string;
+  readonly sessionId: string;
+  readonly lastSeq: number;
+  readonly maxEntries: number;
+  readonly entries: readonly StudioCommand[];
+}
+
+export type AppendStudioCommandError =
+  | "channel_mismatch"
+  | "session_mismatch"
+  | "non_monotonic_seq"
+  | "non_contiguous_seq";
+
+export type AppendStudioCommandResult =
+  | { readonly ok: true; readonly state: StudioCommandLogState }
+  | { readonly ok: false; readonly reason: AppendStudioCommandError };

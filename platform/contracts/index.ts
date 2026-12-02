@@ -8,7 +8,11 @@ export type {
   AuthProvider,
   AuthVerificationResult,
   CrossOriginSsoClaim,
+  CrossOriginSsoConfig,
+  PasswordHasher,
+  SessionCookieConfig,
   SessionPrincipal,
+  SignedSessionPayload,
   UserRole,
 } from "./auth";
 export type {
@@ -41,6 +45,15 @@ export type {
   StorageTargetId,
   StoredObjectHead,
 } from "./objectStorage";
+export type {
+  QuotaAccountant,
+  QuotaBudgetCheckRequest,
+  QuotaCircuitState,
+  QuotaGateDecision,
+  QuotaLimits,
+  QuotaMetricKey,
+  QuotaUsageSnapshot,
+} from "./quota";
 export type {
   ParticipantRole,
   ParticipantToken,
