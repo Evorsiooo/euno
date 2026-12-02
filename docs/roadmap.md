@@ -1,6 +1,6 @@
 # Build Roadmap
 
-This roadmap sequences work from our locked foundation ([`docs/decisions/`](decisions/README.md) `0001`–`0005`) through V1 and post-V1 modules. Each phase has an explicit exit gate that must pass before the next phase starts.
+This roadmap sequences work from our locked foundation ([`docs/decisions/`](decisions/README.md) `0001`–`0006`) through V1 and post-V1 modules. Each phase has an explicit exit gate that must pass before the next phase starts.
 
 ## Phase 0 — Rigid Base & ADRs *(Complete)*
 - `AGENTS.md`, `README.md`, `CONTRIBUTING.md`, `docs/architecture.md`, and ADRs `0001`–`0005`.
@@ -25,7 +25,8 @@ This roadmap sequences work from our locked foundation ([`docs/decisions/`](deci
 2. Media Library + parallel Web-Worker `Prepare` + `.m3u`/`.pls` playlist folder import + Jingle Mode + *Once per X* / sequential playlists + write-once two-phase presigned R2/B2 upload + orphan cleanup + quota circuit-breakers.
 3. DST-safe Schedule (weekly, biweekly, one-off + exception dates) & conflict engine + authoritative Auto-DJ `advance` + Public Player/Schedule UI + `@euno/client` headless SDK (`INTEGRATING.md`) + `CUSTOMIZING.md`.
 4. Live Studio (Voice-over-AutoDJ + DJ Desk + separated multi-track Replays).
-- **Exit gate:** Automated `401`/`403` AuthZ matrix across all non-public routes, 1,000-track batch quota check, live broadcast navigation survival, full Playwright E2E + chaos checks across Chromium + WebKit, and isolated adversarial review.
+5. Admin "update available" notice (per [ADR 0006](decisions/0006-admin-update-notice-and-outbound-calls.md)): cached, unauthenticated public GitHub Releases check against the built-in deployed version, shown only in Admin with sanitized release notes, graceful failure, opt-out, and a link to a documented **"sync your repo"** guide (sync with upstream, re-check `app/custom/`, apply D1 migrations, redeploy). It never updates the site itself.
+- **Exit gate:** Automated `401`/`403` AuthZ matrix across all non-public routes, 1,000-track batch quota check, live broadcast navigation survival, full Playwright E2E + chaos checks across Chromium + WebKit, and update-notice failure/opt-out/sanitization paths, and isolated adversarial review.
 
 ## Phase 5 — Built-in Optional Modules
 - Implement `modules/lyrics`, `modules/reactions`, `modules/requests` (per-playlist toggles & cooldowns), `modules/reports`, `modules/analytics` (privacy-safe listener/timezone/ATH aggregates), `modules/adaptive-autodj`, `modules/call-ins`, `modules/chat`, `modules/webhooks` (Discord, etc.), `modules/mcp` (stateless Streamable HTTP + OAuth 2.1, partitioned scopes, Zod validation, `Coordinator` rate limits, `via: "ai"` audit log, `check_radio` diagnostics, `ask_for_image` handoff), `modules/compliance` (artist/album separation rules, SoundExchange/PRO/PPL/SACEM play-log + ATH CSV exports, optional geo-blocking, cookie-consent hook, DMCA agent/takedown workflow), and `modules/importers` (AzuraCast migration) via versioned `ModuleManifest` contracts.

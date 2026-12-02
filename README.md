@@ -35,6 +35,10 @@ Required bindings declared in [wrangler.jsonc](wrangler.jsonc):
   - `CROSS_ORIGIN_SSO_SECRET` (optional; minimum 32 characters for signed external-site SSO handoff)
   - `IP_HASH_SALT` (optional; salts daily rotating anonymous rate-limit hashes)
 
+## Updating
+
+The deploy button creates your own copy of the repository, so `euno` never updates your site by itself. Once the Phase 4 Admin console ships, it will show an **Update available** notice (with release notes) when a newer release exists, and link to a "sync your repo" guide: sync your copy with upstream, re-check your `app/custom/` changes, apply any new D1 migrations (`npx wrangler d1 migrations apply euno-db --remote`), and redeploy. The check is a cached, unauthenticated request to GitHub's public Releases API that sends no station data and can be turned off. See [ADR 0006](docs/decisions/0006-admin-update-notice-and-outbound-calls.md).
+
 ## Goals
 
 - **Zero mandatory VPS:** Auto-DJ, live browser-mixed studio, media management, and public playback run without a dedicated background server.

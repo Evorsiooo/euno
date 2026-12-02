@@ -96,6 +96,9 @@ Anything not listed in V1 (or marked `[Needs Sign-Off]`) is **out of V1 scope** 
 - **Multi-Bucket Storage & Quota Circuit-Breakers:**
   - Admin storage pool config supporting **multi-bucket overflow** (preferring Cloudflare R2 primary + Backblaze B2 behind CDN, with Tigris/S3 also supported) via `storageTargetId` soft caps.
   - Quota visibility dashboard (`SUM(bytes)` exact storage + `Coordinator` request/write/SFU estimates) with configurable hard upload caps and graceful feature shedding before breaching host free-tier limits.
+- **Update Notice (Admin only):**
+  - Admin console shows an **"Update available"** notice with release notes when a newer non-prerelease `euno` GitHub release exists than the built-in deployed version. Cached for a few hours, via an unauthenticated public GitHub request with no new secrets and no station-identifying data; failures silently show no notice, and a setting disables the check entirely.
+  - The deploy button creates the station's own copy of the repo, so the notice links to a **"sync your repo"** guide (sync upstream, review `app/custom/`, apply D1 migrations manually, redeploy) and never updates the site itself. Release notes are sanitized Markdown (no raw HTML). See [ADR 0006](decisions/0006-admin-update-notice-and-outbound-calls.md).
 - **Users, Roles, Privacy & Audit:**
   - Built-in local auth (`admin` / `dj` / `listener`) + `AuthProvider` hooks, role/account management, and redacted `audit_log` viewing.
   - **Privacy-by-design defaults (Core):** Zero raw listener IP addresses stored in DB analytics or play logs, and zero non-essential tracking cookies in core playback.
