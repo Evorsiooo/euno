@@ -34,6 +34,7 @@ A serverless webradio only stays within free-tier compute, database, and egress 
 - **UTC & Integer Base Units:** Store and transmit timestamps in UTC; apply IANA timezones only for calendar recurrence rules (handling DST transitions) and human presentation. Accumulate durations, offsets, and byte ranges in exact integer units (milliseconds, samples, bytes).
 - **Atomic State & Cross-System Consistency:** Multi-step metadata updates require atomic transactions. Concurrent state handoffs (such as going live or editing schedules) require atomic conditional updates or TTL leases. Operations spanning object storage and database records require defined ordering, idempotency, and orphan cleanup.
 - **Persistent Playback Shell:** Public listener audio lives in a top-level shell that stays mounted across route navigation so browsing the schedule or station pages never interrupts playback.
+- **Outbound Calls from the Worker:** Worker-initiated third-party requests are exceptions that need an ADR. The only one so far is the Admin-only, cached, unauthenticated GitHub Releases check for the update notice ([ADR 0006](decisions/0006-admin-update-notice-and-outbound-calls.md)): it sits behind a `platform/` seam, never runs on listener-facing or hot paths, sends no station-identifying data, fails silently, and can be disabled.
 - **Hostile Runtime Assumption:** Assume restricted in-app WebViews, mobile OS background timer throttling, varying codec support, mid-session audio route changes, and sleep/wake network drops.
 
 ## Phase 2 Implementation Map
