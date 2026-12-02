@@ -129,6 +129,8 @@ describe("handlers record intent and observations", () => {
 
   it("spreads wake refreshes, keeps an earlier one, and always resyncs the clock", () => {
     const rig = new Rig({ ...FAR, refreshJitterMaxMs: 4_000 });
+    rig.send({ type: "user_play", now: t(50) });
+    rig.send({ type: "audio_unlocked", now: t(50) });
     rig.send({ type: "woke", now: t(100), randomUnit: 0.5 });
     expect(rig.state.refreshDueMono).toBe(2_100);
     expect(rig.state.lastClockResyncMono).toBe(100);
@@ -140,6 +142,22 @@ describe("handlers record intent and observations", () => {
     expect(of(flushed.commands, "request_timeline_refresh")).toEqual([{ type: "request_timeline_refresh", channelId: "ch-1", reason: "wake_resync" }]);
     expect(rig.state.refreshDueMono).toBeNull();
     expect(rig.state.lastRefreshMono).toBe(2_100);
+  });
+
+  it("does nothing on wake while the listener is not playing", () => {
+    const rig = new Rig(FAR);
+    const result = rig.send({ type: "woke", now: t(100), randomUnit: 0.5 });
+    expect(result.commands).toEqual([]);
+    expect(rig.state.refreshDueMono).toBeNull();
+  });
+
+  it("does not repeat suspend requests inside the cooldown", () => {
+    const rig = playing({ ...FAR, suspendGapMs: 5_000, stallThresholdMs: 1e9, timelineRefreshCooldownMs: 30_000 });
+    const first = rig.send({ type: "wake", now: t(40_000), randomUnit: 0.5 });
+    expect(of(first.commands, "resync_clock")).toHaveLength(1);
+    const second = rig.send({ type: "wake", now: t(50_000), randomUnit: 0.5 });
+    expect(of(second.commands, "resync_clock")).toHaveLength(0);
+    expect(rig.state.refreshDueMono).toBeNull();
   });
 
   it("does not send a held-back refresh early", () => {
@@ -185,7 +203,7 @@ describe("housekeeping", () => {
     const quiet = rig.send({ type: "wake", now: t(6_200), randomUnit: 0.5 });
     expect(of(quiet.commands, "resync_clock")).toHaveLength(0);
     expect(rig.state.transport.kind).toBe("recovering");
-    const live = playing({ ...FAR, suspendGapMs: 5_000, stallThresholdMs: 6_000 });
+    const live = playing({ ...FAR, suspendGapMs: 5_000, stallThresholdMs: 6_000, timelineRefreshCooldownMs: 1_000 });
     const result = live.send({ type: "wake", now: t(6_201), randomUnit: 0.5 });
     expect(of(result.commands, "resync_clock")).toEqual([{ type: "resync_clock", reason: "suspend_gap" }]);
     expect(live.state.decks.A.lastAdvanceAtMono).toBe(6_201);

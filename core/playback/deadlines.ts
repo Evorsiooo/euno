@@ -38,10 +38,14 @@ function lookaheadDeadline(state: PlaybackState, anchor: ClockAnchor, item: Time
   return state.lastRefreshMono === null ? due : laterMono(due, monoPlus(state.lastRefreshMono, cfg.timelineRefreshCooldownMs));
 }
 
+function stallDeadline(lastAdvance: MonoMs | null, cfg: ResolvedPlaybackConfig): MonoMs | null {
+  return lastAdvance === null ? null : monoPlus(lastAdvance, cfg.stallThresholdMs);
+}
+
 function playingDeadlines(state: PlaybackState, deck: DeckId, anchor: ClockAnchor | null, cfg: ResolvedPlaybackConfig): Deadlines {
   const deckState = state.decks[deck];
   const item = deckState.slot?.item;
-  const stall = deckState.lastAdvanceAtMono === null ? null : monoPlus(deckState.lastAdvanceAtMono, cfg.stallThresholdMs);
+  const stall = stallDeadline(deckState.lastAdvanceAtMono, cfg);
   if (item === undefined || anchor === null) {
     return [stall];
   }
@@ -80,7 +84,7 @@ function transportDeadlines(state: PlaybackState, anchor: ClockAnchor | null, no
     case "playing":
       return playingDeadlines(state, transport.deck, anchor, cfg);
     case "fading":
-      return [anchor === null ? null : monoAtUtc(anchor, transport.endsAtUtcMs)];
+      return [anchor === null ? null : monoAtUtc(anchor, transport.endsAtUtcMs), stallDeadline(state.decks[transport.from].lastAdvanceAtMono, cfg)];
     case "recovering":
       return [transport.retryAtMono];
     case "idle":

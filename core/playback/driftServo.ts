@@ -15,7 +15,7 @@ export interface DriftServoConfig {
   readonly deadbandMs?: number;
   /** Absolute drift (ms) above which a hard seek is preferred over rate nudging. */
   readonly hardSeekThresholdMs?: number;
-  /** WebKit guard: minimum ms after `loadedAtMonoMs` before allowing seeks. */
+  /** WebKit guard: minimum ms after load before allowing seeks. */
   readonly minSettleAfterLoadMs?: number;
   /** WebKit guard: minimum ms between consecutive seeks on the same deck. */
   readonly seekCooldownMs?: number;

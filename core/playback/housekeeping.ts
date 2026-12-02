@@ -62,6 +62,13 @@ export function recoverFromSuspend(run: Run): void {
   };
   forgive("A");
   forgive("B");
-  emit(run, { type: "resync_clock", reason: "suspend_gap" });
-  patch(run, { lastClockResyncMono: run.now, refreshDueMono: run.state.refreshDueMono ?? run.now });
+  // A host that only wakes the page rarely looks like a suspend on every wake, so both requests honour the cooldown.
+  const recentlyAsked = !cooldownElapsed(run.state.lastClockResyncMono, run.now, run.cfg.timelineRefreshCooldownMs);
+  if (!recentlyAsked) {
+    emit(run, { type: "resync_clock", reason: "suspend_gap" });
+    patch(run, { lastClockResyncMono: run.now });
+  }
+  if (cooldownElapsed(run.state.lastRefreshMono, run.now, run.cfg.timelineRefreshCooldownMs)) {
+    patch(run, { refreshDueMono: run.state.refreshDueMono ?? run.now });
+  }
 }

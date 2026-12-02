@@ -24,8 +24,14 @@ describe("playback machine: next wake time", () => {
   it("is null with nothing to do, and only a held-back refresh when stopped", () => {
     const rig = new Rig(FAR);
     expect(rig.send({ type: "wake", now: monoMs(5), randomUnit: 0.5 }).nextWakeMono).toBeNull();
+    // Nobody is listening, so waking the page asks for nothing.
     rig.send({ type: "woke", now: monoMs(10), randomUnit: 0.5 });
-    expect(rig.wake()).toBe(10 + 1_500);
+    expect(rig.wake()).toBeNull();
+    rig.send({ type: "user_play", now: monoMs(20) });
+    rig.send({ type: "audio_unlocked", now: monoMs(20) });
+    rig.send({ type: "woke", now: monoMs(30), randomUnit: 0.5 });
+    rig.send({ type: "user_pause", now: monoMs(40) });
+    expect(rig.wake()).toBe(30 + 1_500);
   });
 
   it("waits for the load timeout while loading", () => {

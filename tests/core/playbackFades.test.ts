@@ -41,6 +41,24 @@ describe("failures during fades and preloads", () => {
     expect(rig.state.decks.A.slot).toBeNull();
   });
 
+  it("an outgoing error before the fade starts is an ordinary failure with backoff", () => {
+    const rig = playing({ ...FAR, preloadLeadMs: 1e9 }, twoTracks);
+    rig.ready("B", 1_300);
+    const result = rig.send({ type: "deck_error", now: t(1_400), deck: "A", generation: gen(rig, "A"), code: "decode", randomUnit: 0.5 });
+    expect(of(result.commands, "cancel_transition")).toEqual([{ type: "cancel_transition", toDeck: "B" }]);
+    expect(rig.state.transport.kind).toBe("recovering");
+    expect(of(result.commands, "load_deck")).toHaveLength(0);
+  });
+
+  it("watches the outgoing deck for stalls while a fade is only scheduled", () => {
+    const rig = playing({ ...FAR, preloadLeadMs: 1e9, stallThresholdMs: 8_000 }, twoTracks);
+    rig.ready("B", 1_300);
+    expect(rig.state.transport.kind).toBe("fading");
+    expect(rig.wake()).toBe(1_200 + 8_000);
+    rig.send({ type: "wake", now: t(9_300), randomUnit: 0.5 });
+    expect(rig.state.transport.kind).toBe("recovering");
+  });
+
   it("counts standby failures per item and stops after the limit", () => {
     const rig = playing({ ...FAR, preloadLeadMs: 1e9, maxLoadAttempts: 2 }, twoTracks);
     rig.send({ type: "deck_error", now: t(1_300), deck: "B", generation: gen(rig, "B"), code: "network", randomUnit: 0.5 });

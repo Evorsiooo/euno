@@ -69,4 +69,10 @@ describe("core/playback/timeline", () => {
     expect(expectedPosition(a, at(300))).toBe(800);
     expect(expectedPosition(a, at(5_000))).toBe(1_600);
   });
+
+  it("drops a repeated item id, keeping the first", () => {
+    const parsed = parseScheduledTimeline([makeItem("a", 0, 1_000), makeItem("a", 5_000, 1_000), makeItem("b", 1_000, 1_000)]);
+    expect(parsed.items.map((item) => item.itemId)).toEqual(["a", "b"]);
+    expect(parsed.rejected).toBe(1);
+  });
 });

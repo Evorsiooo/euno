@@ -51,9 +51,12 @@ export function parseScheduledTimeline(items: readonly ScheduledTimelineItem[]):
   readonly rejected: number;
 } {
   const parsed: TimelineItem[] = [];
+  const seen = new Set<string>();
   for (const raw of items) {
     const item = toTimelineItem(raw);
-    if (item !== null) {
+    // The fade logic looks items up by id, so a repeated id is dropped.
+    if (item !== null && !seen.has(item.itemId)) {
+      seen.add(item.itemId);
       parsed.push(item);
     }
   }

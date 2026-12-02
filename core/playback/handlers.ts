@@ -2,9 +2,9 @@
  * Event handlers. Each one records what the event says (intent or observation)
  * and does nothing else; what to do about it is decided in `settle`.
  */
-import { emit, patch, releaseDeck, stopAll, type Run } from "./run";
+import { emit, isActive, patch, stopAll, type Run } from "./run";
 import { isCurrentGeneration, withDeck } from "./decks";
-import { recover } from "./recovery";
+import { outgoingDeckFailed, recover } from "./recovery";
 import { handleStandbyFailure } from "./transitions";
 import { type DeckId, type PlaybackEvent } from "./types";
 
@@ -90,8 +90,7 @@ export function onDeckError(run: Run, event: Of<"deck_error">): void {
     handleStandbyFailure(run, event.deck);
     patch(run, { transport: { kind: "playing", deck: transport.from } });
   } else if (transport.kind === "fading") {
-    releaseDeck(run, event.deck);
-    patch(run, { transport: { kind: "playing", deck: transport.to } });
+    outgoingDeckFailed(run, transport, event.code);
   } else if (activeDeckOf(run) === event.deck) {
     recover(run, event.code);
   } else {
@@ -143,6 +142,11 @@ export function onAfkResume(run: Run): void {
 
 /** The tab became visible or the network came back: refresh clock and timeline, spread over time. */
 export function onWoke(run: Run, event: Of<"woke">): void {
+  if (!isActive(run.state)) {
+    // Nobody is listening: nothing to resync until play is pressed.
+    patch(run, { randomUnit: event.randomUnit });
+    return;
+  }
   patch(run, {
     randomUnit: event.randomUnit,
     refreshDueMono: run.state.refreshDueMono ?? ((event.now + Math.round(event.randomUnit * run.cfg.refreshJitterMaxMs)) as typeof event.now),

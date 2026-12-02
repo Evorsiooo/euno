@@ -3,8 +3,9 @@
  * `recovering` or `failed`.
  */
 import { monoPlus } from "../clock/time";
-import { stopAll, patch, type Run } from "./run";
-import { type FailureCode } from "./types";
+import { withDeck } from "./decks";
+import { patch, releaseDeck, serverNowOf, stopAll, type Run } from "./run";
+import { type FailureCode, type Transport } from "./types";
 
 function assertDelayInputs(attempt: number, randomUnit: number, jitterRatio: number): void {
   if (!Number.isInteger(attempt) || attempt < 0) {
@@ -57,4 +58,20 @@ export function recover(run: Run, code: FailureCode): void {
     retryStreak: streak + 1,
     transport: { kind: "recovering", retryAtMono: monoPlus(run.now, delayMs), code },
   });
+}
+
+/**
+ * The outgoing deck failed while a fade is scheduled or running. Once the fade
+ * has started the incoming deck takes over. Before that the outgoing deck is
+ * still the one being heard, so this is an ordinary failure with backoff.
+ */
+export function outgoingDeckFailed(run: Run, transport: Extract<Transport, { kind: "fading" }>, code: FailureCode): void {
+  const serverNow = serverNowOf(run.state, run.now);
+  if (serverNow === null || serverNow < transport.startsAtUtcMs) {
+    recover(run, code);
+    return;
+  }
+  releaseDeck(run, transport.from);
+  run.state = withDeck(run.state, transport.to, { lastAdvanceAtMono: run.now });
+  patch(run, { transport: { kind: "playing", deck: transport.to } });
 }

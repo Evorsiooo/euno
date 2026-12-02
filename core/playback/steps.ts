@@ -6,7 +6,7 @@ import { evaluatePlaybackDrift } from "./driftServo";
 import { type UtcMs } from "../clock/time";
 import { loadDeck, observedPositionNow, withDeck } from "./decks";
 import { requestRefresh } from "./housekeeping";
-import { recover } from "./recovery";
+import { outgoingDeckFailed, recover } from "./recovery";
 import { emit, patch, releaseDeck, stopAll, type Run } from "./run";
 import { expectedPosition, itemAfter, itemAt } from "./timeline";
 import { prepareNext } from "./transitions";
@@ -143,6 +143,11 @@ export function fadingStep(run: Run, serverNow: UtcMs | null): void {
     emit(run, { type: "cancel_transition", toDeck: transport.to });
     releaseDeck(run, transport.to);
     patch(run, { transport: { kind: "playing", deck: transport.from } });
+    return;
+  }
+  const fromState = run.state.decks[transport.from];
+  if (fromState.lastAdvanceAtMono !== null && run.now - fromState.lastAdvanceAtMono >= run.cfg.stallThresholdMs) {
+    outgoingDeckFailed(run, transport, "stall");
     return;
   }
   if (serverNow !== null && serverNow >= transport.endsAtUtcMs) {
