@@ -2,6 +2,9 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-29
+- **Amended by:** [0007](0007-serverless-by-design-and-host-portability.md) (hosts), [0008](0008-usage-tracking-and-admin-configurable-limits.md) (quotas), [0009](0009-multiple-voice-providers-and-auto-switching.md) (voice), [0012](0012-verification-ci-and-honest-completion.md) (unverified figures)
+
+> **Note (2026-12-02):** The goal is free tier on Cloudflare *and* other hosts, never requiring a server (ADR 0007). The free-tier figures in this ADR cite no sources and are not confirmed; treat them as unverified until re-checked (ADR 0012). Limits are never hardcoded caps and are admin-configurable (ADR 0008).
 
 ## Context
 

@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-29
+- **Amended by:** [0009](0009-multiple-voice-providers-and-auto-switching.md) (several voice providers; the "WebRTC SFU" wording does not mean Cloudflare only)
 
 ## Context
 
