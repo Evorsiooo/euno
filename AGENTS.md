@@ -172,6 +172,7 @@ Do not assume or introduce a specific framework, styling system, database, or ru
 - **Isolated adversarial review (no self-grading):** Do not rely on the implementing session alone to certify compliance. After each major slice or phase, run a fresh, read-only adversarial reviewer subagent (with zero writer chat history) given only the spec, `AGENTS.md`, `docs/features.md`, `docs/decisions/`, and the `git diff` to actively falsify correctness before marking work done.
 - **Phase 2 is in remediation (ADR 0013):** the playback machine is rewritten and the quota, voice, composition-root and auth pieces are redesigned. Do not build on the old versions.
 - **Real CI and stored reviews (ADR 0012):** Every phase exit gate needs a passing CI run and a stored independent review. Never claim "Phase N complete" before that. State no unverified numbers in docs.
+- **Vague user-facing messages (ADR 0015):** error messages and UI text shown to visitors, listeners or signed-out people are generic. Never reveal internals, stack traces, routes, table names, secrets, vendor names, or hints that invite snooping (forbidden example: "Emergency Super-User Login" on an admin sign-in page). Detail goes only to server logs with a request id. Same message for unknown user and wrong password. Every review checks for leaky copy; a test scans user-facing strings.
 - **Honest completion:** Only report checks as passing if they were actually run after the final edit and observed passing without skipped or weakened assertions.
 
 ### Human-Readable Code & Documentation Craft
