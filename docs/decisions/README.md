@@ -4,7 +4,7 @@ Significant technical choices—runtime, framework, styling system, database, au
 
 ## Foundation Roadmap & Index
 
-The first five foundational decisions below were locked before repository scaffolding or feature planning began; later decisions are appended as needed. The 2026-12-02 decisions 0006 to 0013 amend some earlier ADRs, as noted in each:
+The first five foundational decisions below were locked before repository scaffolding or feature planning began; later decisions are appended as needed. The 2026-12-02 decisions 0006 to 0015 amend some earlier ADRs, as noted in each:
 
 - [0001. Core Broadcast & Studio Architecture](0001-core-broadcast-architecture.md) — **Accepted** (2026-11-29)
 - [0002. Zero-VPS Media Ingest, Codecs & Storage Pipeline](0002-zero-vps-media-ingest-pipeline.md) — **Accepted** (2026-11-29)
@@ -19,6 +19,8 @@ The first five foundational decisions below were locked before repository scaffo
 - [0011. No Email Feature](0011-no-email-feature.md) — **Accepted** (2026-12-02)
 - [0012. Verification Process: Real CI, Stored Reviews & Honest Completion](0012-verification-ci-and-honest-completion.md) — **Accepted** (2026-12-02)
 - [0013. Rewrite the Playback Machine & Redesign Audited Platform Pieces](0013-rewrite-playback-machine-and-redesign-platform-pieces.md) — **Accepted** (2026-12-02)
+- [0014. Multi-Host Design: Thin Host Entries, Coordinator in the App Database, Self-Setup](0014-multi-host-design.md) — **Accepted** (2026-12-02)
+- [0015. Vague, Generic User-Facing Messages](0015-generic-user-facing-messages.md) — **Accepted** (2026-12-02)
 
 Undecided items are listed in [`../open-questions.md`](../open-questions.md). Decisions amended later keep their original text and gain an "Amended by" line.
 

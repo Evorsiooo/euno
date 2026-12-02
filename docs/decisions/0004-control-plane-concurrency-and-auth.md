@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-29
+- **Amended by:** [0014](0014-multi-host-design.md) (generated persisted secrets replace required ones)
 - **Amended by:** [0011](0011-no-email-feature.md) (login is username + password, no email) and 2026-12-02 decision on missing `SESSION_SECRET` (below)
 
 ## Context
