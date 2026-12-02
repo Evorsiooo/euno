@@ -1,6 +1,6 @@
 # Multi-host design: one app, many hosts
 
-- **Status:** Accepted design (recorded in [ADR 0014](../decisions/0014-multi-host-design.md)). No code is changed by this document.
+- **Status:** Accepted design (recorded in [ADR 0014](../decisions/0014-multi-host-design.md) and [ADR 0015](../decisions/0015-generic-user-facing-messages.md)). No code is changed by this document.
 - **Date:** 2026-12-02
 - **Audience:** Adrien (owner) and anyone deploying or extending Euno.
 
@@ -25,7 +25,7 @@ This is the single document that settles how Euno runs on more than one host. It
 A **host entry point** is a small file that does only three things: read that host's settings, build the five services from them, and hand them to one shared function, `createApp(services, config)`. No routes, rules or screens live in an entry point.
 
 ```
-hosts/cloudflare/worker.ts   Workers: D1 binding, R2 binding, Durable Object, voice
+hosts/cloudflare/worker.ts   Workers: D1 binding, S3-compatible storage (R2 binding or any S3), Durable Object, voice
 hosts/node/server.ts         Node/Docker: SQLite file or libSQL, S3 storage, SQL coordinator
 hosts/<other>/...            e.g. Vercel, Netlify: wraps createApp the same way
 ```
@@ -84,7 +84,7 @@ Turso Free: 100 databases, 5 GB, 500M rows read and 10M rows written per month, 
 
 Not chosen, and why: Postgres from Vercel or Netlify (a second SQL dialect to maintain, rejected in ADR 0003; Netlify Database's free plan allows 48 compute units per database per period and sleeps after 5 idle minutes, [Netlify docs](https://docs.netlify.com/build/data-and-storage/netlify-database/billing-and-usage/), **VERIFIED**, and constant polling would exhaust that, **INFERRED**). D1 over its REST API from outside Cloudflare: **UNKNOWN** (rate limits and latency not stated in the docs read); it is **deferred** until someone tests it, because it would remove the Turso account only if it works.
 
-**Object storage (decided).** `ObjectStorage` speaks the S3 API with an endpoint and keys, already so for R2, B2 and Tigris (`MultiBucketObjectStorage`, `sigV4.ts`). Default is Cloudflare R2: 10 GB, 1M Class A, 10M Class B per month, free egress ([R2 pricing](https://developers.cloudflare.com/r2/pricing/), **VERIFIED**). Whether R2's free tier needs a card on file: **UNKNOWN** (the pricing page does not say; checked 2026-12-02). Always-on hosts may use a local-disk adapter instead (exists), at the cost of audio passing through the host's bandwidth.
+**Object storage (decided by Adrien, 2026-12-02): any S3-compatible provider.** `ObjectStorage` takes a generic S3 endpoint, region, bucket and credentials per storage target (several targets can be pooled, as `MultiBucketObjectStorage` already does). Nothing in the contract or config names a vendor. Cloudflare R2 is one option among others: R2 gives 10 GB, 1M Class A, 10M Class B per month and free egress ([R2 pricing](https://developers.cloudflare.com/r2/pricing/), **VERIFIED**); Backblaze B2 and Tigris were checked in the earlier hosting report (10 GB; 5 GB with a 100,000 GET cap; **VERIFIED** there). Whether R2's free tier needs a card on file: **UNKNOWN** (the pricing page does not say; checked 2026-12-02). Whether other S3 providers behave the same for ranged reads, conditional writes and presigned uploads is **UNKNOWN** until each is tested; the adapter's tests run against a recorded provider, not a mock. Always-on hosts may use a local-disk adapter (exists), at the cost of audio passing through the host's bandwidth.
 
 **Voice (decided in section 4).** Cloudflare first. Voice never blocks a host: the host only makes outbound HTTPS calls to the provider (**VERIFIED** in the earlier hosting report).
 
@@ -94,12 +94,12 @@ Common to all: a Git account if a deploy button is used (the Cloudflare button c
 
 | Host | Accounts | Secrets the person sets | Steps |
 |---|---|---|---|
-| **Cloudflare** | 1 (Cloudflare) + Git account | setup code; voice id and token only if live voice is wanted (INFERRED from the adapter) | Click the deploy button (D1, R2, Durable Object are created for them, **VERIFIED**: supported-resources list). Open the site, enter the setup code, create the admin. R2 public read access: how to enable it by script is **UNKNOWN** |
-| **Node container: Fly, Oracle, home server** | 0 to 1 (host) + Cloudflare if R2 or voice is used | setup code; storage keys if R2 | One `docker run` or `fly launch` with a volume. SQLite file created and migrated at start |
-| **Cloud Run / Render** | host + Turso + Cloudflare (R2 and voice) = 3; Cloud Run also needs a billing account ([Cloud Run pricing](https://cloud.google.com/run/pricing), wording **VERIFIED**, card requirement **INFERRED**) | setup code, Turso URL and token, R2 keys | Deploy the container, set 4 to 5 values |
-| **Vercel / Netlify** | host + Turso + Cloudflare = 3 | same | Deploy, set the same values. Vercel Hobby cron is once a day (**VERIFIED**, earlier report), which is why there is no cron (below) |
+| **Cloudflare** | 1 (Cloudflare) + Git account, if R2 storage and Cloudflare voice are used; +1 per other storage or voice provider chosen | setup code; voice id and token only if live voice is wanted (INFERRED from the adapter) | Click the deploy button (D1, R2, Durable Object are created for them, **VERIFIED**: supported-resources list). Open the site, enter the setup code, create the admin. R2 public read access: how to enable it by script is **UNKNOWN** |
+| **Node container: Fly, Oracle, home server** | 0 to 1 (host) + one S3 provider if not using local disk + one voice provider for live shows (the same Cloudflare account can serve R2 and voice) | setup code; S3 endpoint, region, bucket, keys if not local disk; voice values | One `docker run` or `fly launch` with a volume. SQLite file created and migrated at start |
+| **Cloud Run / Render** | host + Turso + any S3 provider + a voice provider = 3 to 4 (3 when R2 and Cloudflare voice share one Cloudflare account); Cloud Run also needs a billing account ([Cloud Run pricing](https://cloud.google.com/run/pricing), wording **VERIFIED**, card requirement **INFERRED**) | setup code, Turso URL and token, S3 endpoint/region/bucket/keys, voice values | Deploy the container, set the values |
+| **Vercel / Netlify** | host + Turso + S3 provider + voice provider = 3 to 4 (same sharing rule) | same | Deploy, set the same values. Vercel Hobby cron is once a day (**VERIFIED**, earlier report), which is why there is no cron (below) |
 
-So the honest minimum is **1 account on Cloudflare, 0 to 1 on an always-on host, 3 on other serverless hosts.** The 3 is the price of "no free SQLite there"; it is not hidden.
+So the honest minimum is **1 account on Cloudflare (R2 + Cloudflare voice), 0 to 1 on an always-on host with local disk, and 3 to 4 on other serverless hosts** (host, Turso, storage, voice; storage and voice can share one Cloudflare account). The extra accounts are the price of "no free SQLite or storage there"; they are not hidden. Adrien accepted Turso as the database on such hosts.
 
 ### What is automated so the person does less
 
@@ -130,15 +130,16 @@ So the honest minimum is **1 account on Cloudflare, 0 to 1 on an always-on host,
 
 Which Cloudflare product the first adapter uses (raw SFU or RealtimeKit) is decided when the adapter is rewritten, against the official API reference, not here: the audit found the current adapter calls rooms and tokens endpoints that the SFU docs do not list (INFERRED, `audit-platform.md` B1). Its test must run against the documented API, not a self-written mock (ADR 0009). The unit differs (egress data versus participant-minutes), which the usage model handles per provider.
 
-**Switching.** Euno does not move a call; it changes what it tells clients to join.
+**Switching (as seamless as possible, decided by Adrien).** Euno does not move a call; it changes what clients are told to join. The design aims for the shortest possible audio gap:
 
-1. The router checks the active provider's usage against the admin's switch threshold each time usage is flushed and each time a join is issued.
-2. Past the threshold, the router marks the provider "draining" and names the next provider with budget left.
-3. The studio state (polled, ADR 0010) carries the voice descriptor with a generation number. The DJ's and listeners' clients see the new generation on their next poll, leave the old room and join the new one.
-4. **Mid-broadcast this is a short reconnect, not seamless** (ADR 0009). The gap is about one poll interval plus join time (INFERRED; to be measured, not promised). Music is unaffected because it comes from storage, not the voice service.
-5. **No flapping:** after a switch, Euno does not switch back during the same show; it re-evaluates at the next show.
-6. Euno never hard-cuts a call at its own threshold. The provider's own limit is the hard stop; the threshold exists to switch before it.
-7. **No backup configured, or all near limits:** new voice joins for listeners are shed with a clear message and the station keeps playing music. The DJ keeps priority over listeners. Admin can turn auto-switching and shedding off (section 5).
+1. **Prepare early.** At a "prepare" threshold, lower than the switch threshold (both admin settings), the router names the next provider with budget and issues a backup join descriptor in the polled studio state (ADR 0010) with a new generation number.
+2. **Pre-warm.** The DJ's client joins the backup room and publishes there while still publishing to the active one. Listeners' clients join the backup and keep it silent. This overlap is short and costs both providers' budgets briefly; it is limited to the minutes around the switch.
+3. **Flip.** When the backup track is live and heard by the client, the client fades the old voice out and the new one in (a short crossfade), then leaves the old room.
+4. **Fallback.** If pre-warming is not possible (client library not yet loaded, device limits, or the backup's budget cannot cover the overlap), the client does a plain leave-and-join on the next poll.
+5. **What stays honest:** with pre-warm the gap should be a crossfade, without it about one poll interval plus join time. Both are **INFERRED**; the real gap is to be measured on the real providers before any wording like "seamless" is used in the product or docs (ADR 0009). Music is unaffected because it comes from storage, not the voice service. A DJ whose browser cannot publish to two providers at once falls back to step 4.
+6. **No flapping:** after a switch Euno does not switch back during the same show; it re-evaluates at the next show.
+7. Euno never hard-cuts a call at its own threshold. The provider's own limit is the hard stop; the thresholds exist to switch before it.
+8. **No backup configured, or all near limits (decided by Adrien):** listeners keep hearing music and see "live voice paused"; the DJ's voice is never cut; a configured backup is always tried first. Admin can turn auto-switching and shedding off (section 5).
 
 Listener count drives voice usage (ADR 0001, open question 3). That budget question is the one product question in section 7.
 
@@ -168,6 +169,7 @@ Listener count drives voice usage (ADR 0001, open question 3). That budget quest
 
 Each item is one task in the phase loop (implement, CI, independent review, merge). No code in this PR.
 
+0. **Generic-message rule (ADR 0015):** add the leaky-copy review item and a test that scans user-facing strings (AGENTS.md and CONTRIBUTING.md carry the rule now).
 1. **Contracts first:** add `recordUsage`/metric registry, provider-neutral voice join and `Database` migration helper to `platform/contracts/` (ADR 0013 items 5, 6).
 2. **Composition root:** `createApp(services, config)` plus checked config; move `worker/index.ts` Cloudflare wiring to `hosts/cloudflare/worker.ts` (ADR 0013 item 7). Remove Cloudflare names from generic layers (`CLOUDFLARE_FREE_TIER_QUOTA_LIMITS`, `r2_class_a` in `LocalCoordinator`).
 3. **Self-migrating schema and generated secrets;** first-admin setup with the setup code (also needs the auth rewrite, ADR 0013 item 8). Drop `users.email` in the same migration (open question 7).
@@ -191,6 +193,8 @@ Each item is one task in the phase loop (implement, CI, independent review, merg
 - Turnstile by default: rate limits first.
 - R2 card requirement, R2 public-access automation, deploy-button migration behaviour, Vercel Hobby terms, Cloud Run card: UNKNOWN, to be settled by a real deployment, never claimed before.
 
-**Product questions for Adrien (each with a recommendation):**
-1. **How many listeners should one live show serve on free voice limits, and what happens beyond that?** Recommendation: when the voice budget runs out, listeners keep hearing music and see "live voice paused"; the DJ's voice is never cut. This is what section 4 implements.
-2. **Is "3 accounts on Vercel/Netlify/Cloud Run" acceptable, or should those hosts wait until a one-account path is tested?** Recommendation: accept it for now; Cloudflare and Docker are the supported day-one paths and cover the "1 account" goal.
+**Product decisions made by Adrien (2026-12-02), recorded in ADR 0014:**
+1. **Voice budget:** when free voice runs out, listeners keep music and see "live voice paused"; the DJ's voice is never cut; a backup provider is tried first; the switch is as seamless as possible (section 4).
+2. **Accounts:** Turso is accepted as the database on hosts without a free SQLite; storage is any S3-compatible provider; voice is Cloudflare or another provider (Daily, LiveKit). More accounts on those hosts are accepted.
+
+**Open product questions: none.** New rule recorded the same day: [ADR 0015](../decisions/0015-generic-user-facing-messages.md) (vague, generic user-facing messages; detail only in server logs).
