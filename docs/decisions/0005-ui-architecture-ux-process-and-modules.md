@@ -41,7 +41,7 @@ Prose rules alone do not stop these regressions when adding features after the f
    - **Typed Module Registry & Built-in Optional Modules (`modules/`):**
      - **What counts as a `module/` vs. Core / Platform:**
        - If disabling a feature breaks listening/Auto-DJ playback, scheduling, media upload/`Prepare`, Live Studio, auth/roles, or free-tier quota circuit-breakers, it belongs in `core/`, `platform/`, or base `app/`—never `modules/`.
-       - Swapping or pooling infrastructure providers (e.g., multi-bucket R2/B2 storage failover, DBs, SFUs, auth providers) belongs in `platform/` adapters—never `modules/`.
+       - Swapping or pooling infrastructure providers (e.g., multi-bucket S3-compatible storage failover, databases, voice providers, auth providers) belongs in `platform/` adapters—never `modules/`.
        - True `modules/` are self-contained optional product capabilities (`lyrics`, `reactions` like/dislike, `requests` listener song requests, `reports`, `analytics` privacy-safe listener metrics, `adaptive-autodj`, `call-ins` live listener call queue, `chat` public live text chat, `webhooks` [e.g., Discord], `mcp` [stateless Streamable HTTP + OAuth 2.1 AI tools delegating to typed services with `via: "ai"` redacted audit logs], `compliance` [statutory artist/album play limits, SoundExchange/PRO/PPL/SACEM play-log & ATH CSV exports, optional country geo-blocking, cookie-consent hook, DMCA agent & takedown workflow], `importers` [AzuraCast/companion], deferred `.m3u8` / external DJ bridges, extra admin widgets) that communicate strictly through `ModuleManifest` hooks, API routes, and named `UiSlotId`s.
    - Every optional module exports a versioned **`ModuleManifest`** (`id`, version, capabilities/permissions, optional DB schema, Hono routes, named `UiSlotId` mounts) registered through one central module registry.
    - Designing around a clean versioned `ModuleManifest` prepares `euno` for a future **Public Module Registry** browsable from the Modules admin page (installed declaratively/at build time without executing untrusted dynamic third-party bundles inside Workers).
@@ -58,7 +58,7 @@ Prose rules alone do not stop these regressions when adding features after the f
    - Independent adversarial review records are **stored in the repository**, not only in chat (location: open question).
    - **No "Phase N complete" claim** until all exit-gate checks were run after the final edit and observed passing, plus a stored independent review. Phase 2 is **in remediation**, not complete.
    - **Docs state no unverified numbers.** Quotas, limits and prices appear only with a source and a VERIFIED / INFERRED / UNKNOWN label. Code that exists but is not wired is described as "not wired".
-   - **Decisions and docs are edited in place.** A change to a decision is made in the original ADR or doc, never by adding a new document that corrects an old one. A new ADR is only for a genuinely new decision (and the set stays at five unless the owner agrees).
+   - **Decisions and docs are edited in place** (rule and standard in `AGENTS.md`): never add a new document to correct an old one; the set stays at five ADRs unless the owner agrees.
    - A decision made in chat is not accepted until written to `docs/decisions/` or `docs/roadmap.md`.
 
 ## Alternatives & Tradeoffs
@@ -70,8 +70,7 @@ Prose rules alone do not stop these regressions when adding features after the f
 
 ## Consequences & Verification
 
-- All **5 foundation ADRs (`0001`–`0005`)** are now accepted; the project is ready for repository scaffolding, toolchain wiring, and mechanical enforcement setup before feature planning begins.
-- `AGENTS.md` and `CONTRIBUTING.md` will be updated alongside this ADR to reflect the pre-code IA gate and the 5 mechanical locks.
+- `AGENTS.md` and `CONTRIBUTING.md` carry the pre-code IA gate and the five mechanical locks.
 
 ## History
 

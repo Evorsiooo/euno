@@ -6,7 +6,7 @@
 
 ## Context
 
-`euno` must run at $0 on free tiers of Cloudflare **and other hosts**, must never require an always-on server, and must keep per-host code thin and setup short. Earlier versions of this ADR said "$0 on Cloudflare, portable elsewhere" and shipped free-tier figures with no sources; the project owner clarified the goal and the audits found the Phase 2 adapters Cloudflare-coupled and partly unverified (`audit-platform.md`). Nothing has been deployed or tested off Cloudflare yet.
+`euno` must run at $0 on free tiers of Cloudflare **and other hosts**, must never require an always-on server, and must keep per-host code thin and setup short. Earlier versions of this ADR said "$0 on Cloudflare, portable elsewhere" and shipped free-tier figures with no sources; the project owner clarified the goal and independent audits of Phase 2 found the adapters Cloudflare-coupled and partly unverified. Nothing has been deployed or tested off Cloudflare yet.
 
 ## Decision
 
@@ -23,7 +23,7 @@
 - Never *require* an always-on server, VPS or background process. Always-on hosts are valid extra targets.
 - **No fixed allow-list of hosts.** Each host is labelled **Tested on** (a recorded run exists) or **Should work**. Nothing is "tested on" without a recorded run.
 - **Day-one targets, in test order:** (1) Cloudflare Workers + D1 + R2 + Durable Object (primary; the repo is structured for the Cloudflare one-click deploy button, which creates D1, R2 and the Durable Object); (2) Node in a container with a SQLite file (covers Fly.io, Oracle, a home server, any Docker host). Cloud Run, Vercel, Netlify and others are "should work". Render's free tier sleeps and has an ephemeral disk (VERIFIED in the hosting reports), so it is demo-grade and needs an external database.
-- **Thin host entries:** one shared `createApp(services, config)`; each host has a small entry file that reads that host's settings, builds the `platform/` services and calls it (`hosts/cloudflare/worker.ts`, `hosts/node/server.ts`, …). Config is parsed once at start into one checked object; a missing service fails at start. No routes, rules or screens in an entry file.
+- **Thin host entries:** one shared `createApp(services, config)`; each host has a small entry file that reads that host's settings, builds the `platform/` services and calls it (`hosts/cloudflare/worker.ts`, `hosts/node/server.ts`, … : planned, these files do not exist yet). Config is parsed once at start into one checked object; a missing service fails at start. No routes, rules or screens in an entry file.
 - Provider-specific code stays behind `platform/` contracts, so adding a host means one entry file and at most one adapter.
 
 ### 3. `platform/` contracts
@@ -71,7 +71,7 @@ Lazy sweeps on admin and coordinator requests replace cron. Auto-DJ needs no cro
 ## Alternatives & Tradeoffs
 
 - **Cloudflare only (rejected):** conflicts with the owner's goal.
-- **Turso as a separate coordinator, or D1 as the Cloudflare coordinator (rejected):** an extra account, or the 100,000-rows-written-per-day free budget spent on rate-limit writes.
+- **Turso as a separate coordinator, or D1 as the Cloudflare coordinator (rejected):** an extra account, or the free daily rows-written budget of D1 spent on rate-limit writes (limit and source in `multi-host.md`, section 2).
 - **Postgres off Cloudflare (rejected):** second SQL dialect; Netlify's free database would be exhausted by polling (INFERRED).
 - **Next.js / SSR frameworks, Svelte, Postgres-only (rejected):** adapter complexity and CPU per page render; React's accessible primitives; Drizzle SQLite maps to D1 and Turso.
 - **Required `SESSION_SECRET` (rejected):** one more manual step; tradeoff stated in ADR 0004.
@@ -80,7 +80,7 @@ Lazy sweeps on admin and coordinator requests replace cron. Auto-DJ needs no cro
 ## Consequences & Verification
 
 - Free-tier figures appear only with a source and a VERIFIED / INFERRED / UNKNOWN label (see `multi-host.md`); the earlier unsourced figures were removed.
-- Unknowns that block claims until tested: non-R2 S3 providers' ranged reads and conditional writes, R2 card requirement and public-access automation, D1 DDL at runtime and `RETURNING` on D1/libSQL, deploy-button behaviour, pre-warm overlap cost and real switch gap.
+- Unknowns that block claims until tested: non-R2 S3 providers' ranged reads and conditional writes, R2 card requirement and public-access automation, D1 DDL at runtime and `RETURNING` on D1/libSQL, deploy-button behaviour, Vercel Hobby and Cloud Run terms, pre-warm overlap cost and real switch gap.
 - Required tests: shared coordinator contract suite on all stores; migrations from empty on all databases; first run with no secrets set; voice adapters against official API contracts; threshold crossing, switching disabled and mid-broadcast switch; limits honored, limits off, counters written by real call sites.
 - Lint rejects vendor SDK imports outside `platform/adapters/`; bundle inspection confirms listener bundles exclude Admin/Studio chunks.
 

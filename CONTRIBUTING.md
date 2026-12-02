@@ -13,7 +13,7 @@
 
 - **Respect layer boundaries:**
   - `core/` must never import UI frameworks, vendor SDKs, or optional modules.
-  - Application code talks to `platform/` interfaces, never raw database/storage/auth provider SDKs directly (provider pooling/failover such as multi-bucket R2/B2 storage also belongs in `platform/`).
+  - Application code talks to `platform/` interfaces, never raw database/storage/auth provider SDKs directly (provider pooling/failover such as multi-bucket S3-compatible storage also belongs in `platform/`).
   - `modules/` holds only optional product features that can be disabled without breaking core playback, scheduling, upload/`Prepare`, Live Studio, auth, or quota safety.
 - **Keep abstractions balanced:** Extract shared helpers when real duplication or boundary isolation warrants it. Avoid both copy-pasted business rules and premature generic factories for single use cases.
 - **No silent integrity escapes:** Never suppress type or lint errors with unchecked casts or rule disables, and never swallow unexpected errors in empty `catch` blocks.
@@ -43,7 +43,7 @@
 - **Serverless & free-tier discipline:** Never hold canonical state, locks, or rate limits in isolate memory. Keep hot-path media bytes on cacheable object/CDN reads, batch bulk operations (e.g., 1,000-track imports) with incremental updates rather than per-item DB loops or full-table rebuilds, deduplicate stored assets (content-addressed keys) in compressed web-ready formats, protect metadata endpoints against expiry stampedes, match store consistency to the use case, and enforce jittered transient-only retries with dead-letter limits.
 - **Time, precision & hostile input:** Store and transmit timestamps in UTC (using IANA timezones only for calendar rules and display) and accumulate durations/offsets/bytes in integer units. Validate uploaded media structurally rather than trusting extensions/MIME headers, handle full Unicode, sanitize storage keys, and keep internal paths case-exact.
 - **Security & operability:** Register every API endpoint through the typed route builder (requiring explicit auth, authorization, rate limit, and schema validation—never raw unguarded routes). Verify both authentication and per-resource authorization on every protected endpoint, validate all inputs and derive identity/time/permissions server-side, keep secrets out of client bundles/logs, rate-limit public mutation/upload routes, return sanitized error codes externally while logging redacted diagnostics internally, fail fast on missing startup config, keep migrations idempotent, and maintain dev/prod header/runtime parity.
-- **Vague user-facing messages (ADR 0004):** text shown to visitors, listeners and signed-out people is generic: no internals, stack traces, routes, table names, secrets, vendor names, or hints that invite snooping (for example never "Emergency Super-User Login"). Detail goes only to server logs with a request id. Review checklist item: look for leaky copy in every UI string and error body; a test scans user-facing strings.
+- **Vague user-facing messages:** full rule in [ADR 0004](docs/decisions/0004-control-plane-concurrency-and-auth.md), decision 6. Review checklist item: look for leaky copy in every UI string and error body.
 
 ## Testing & Verification
 
@@ -56,15 +56,14 @@
 
 GitHub Actions (`.github/workflows/`) runs these checks on every pull request and every push to `main`; a pull request should not merge while one fails:
 
-- `ci.yml`: `typecheck`, `lint`, `lint:styles`, `test`, `build`, `build:no-modules`, `deploy:dry-run`, and `test:e2e` on Chromium and WebKit (each browser is its own job). No job needs a secret. `deploy:dry-run` only packages the Worker and never contacts Cloudflare.
+- `ci.yml`: `typecheck`, `lint`, `lint:styles`, `test`, `build`, `build:no-modules`, `deploy:dry-run`, and `test:e2e` on Chromium and WebKit (each browser is its own job). No job needs a secret. `deploy:dry-run` only packages the Cloudflare Worker and never contacts Cloudflare.
 - `mutation.yml`: `test:mutation` (StrykerJS, break threshold 70). It is the slowest check, so it runs weekly, on demand, and on pushes to `main` that touch `core/`, `worker/http/defineRoute.ts`, or `tests/`, not on every pull request. Run `npm run test:mutation` locally before a change to `core/` and fix any drop below the threshold.
 
 Do not weaken a check, skip a test, or raise a threshold to turn CI green; fix the cause.
 
 ## Comments & Documentation
 
-- **Documentation standard:** write docs, ADRs, PR descriptions, reports and error/UI text for a human reader, not only for AI: plain and short, no unexplained jargon, one current source per topic, no stale or contradictory text, few files. A reader should be able to start after `AGENTS.md` plus one or two docs.
-- **Edit in place:** when a decision or fact changes, edit the original ADR or doc and every place that repeats it. Never add a new ADR or file whose purpose is to correct an older one. A new ADR is only for a genuinely new area, with the owner's agreement.
+- **Documentation and decisions:** follow the documentation standard in [`AGENTS.md`](AGENTS.md): plain language, one current source per topic, edit in place (never add an ADR to correct another), few files.
 
 - Write comments to explain **why** (non-obvious invariants, ordering constraints, protocol/browser quirks, tradeoffs)—never to narrate obvious syntax or leave edit-history notes.
 - Give exported modules, `platform/` interfaces, `modules/` contracts, and wire/storage schemas concise docstrings covering guarantees, units, and error behavior.

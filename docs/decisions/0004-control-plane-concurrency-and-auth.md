@@ -7,7 +7,7 @@
 
 Auditing `ftn-website` surfaced major control-plane and security gaps:
 - Unauthenticated Auto-DJ timeline commits (`POST /api/radio/autodj`) allowing anonymous rotation bypasses and write spam.
-- Per-listener D1 writes on clock-sync and 60s SFU heartbeats, plus non-atomic KV rate limiting against a 1,000 writes/day ceiling.
+- Per-listener D1 writes on clock-sync and 60s SFU heartbeats, plus non-atomic KV rate limiting against a very low free daily write cap (figure not re-verified).
 - Live Studio React unmount dropping active hosts on internal navigation, no DB uniqueness on live sessions, hardcoded JWT/AES fallback secrets, and tight Roblox OAuth / hardcoded global singleton (`'autodj'`) coupling.
 
 ## Decision
@@ -19,7 +19,7 @@ Auditing `ftn-website` surfaced major control-plane and security gaps:
 2. **Authoritative Server-Driven Auto-DJ Progression & Zero-DB Clock Sync:**
    - Listener clients **never** select tracks or submit timeline state.
    - When zero listeners are active on a channel, deterministic schedule math derives current state with zero compute or DB writes.
-   - When active listeners observe low timeline lookahead, they call an idempotent `advance` trigger; the server (`Coordinator` + Worker) atomically computes the next track from the Admin `Prepare` index, updates the edge-cached manifest once, and ignores duplicate concurrent calls.
+   - When active listeners observe low timeline lookahead, they call an idempotent `advance` trigger; the server (`Coordinator` + the app's server) atomically computes the next track from the Admin `Prepare` index, updates the edge-cached manifest once, and ignores duplicate concurrent calls.
    - Clock-sync endpoints remain **100% stateless (`0` DB writes)**. Optional listener/SFU metrics must aggregate in `Coordinator` or optional modules, never via hot-path per-listener D1 writes.
 
 3. **Live Broadcast Leases, Co-Hosting & Navigation Continuity:**
@@ -29,7 +29,7 @@ Auditing `ftn-website` surfaced major control-plane and security gaps:
 4. **Authentication, Cross-Origin Role Sync, Per-Resource Authorization & Secrets Hygiene:**
    - Provide built-in zero-config authentication (**username + password**, no email, via WebCrypto + signed `HttpOnly` session cookies + first-run Admin bootstrap with a one-time setup code) alongside a `platform/auth` `AuthProvider` hook for external OAuth/OIDC or **cross-origin signed JWT/SSO auth & role sync** with external websites (works identically across Cloudflare, Vercel, or traditional servers via standard web headers/tokens, with zero Roblox/FTN coupling).
    - Enforce both authentication and per-resource/channel authorization across roles (`admin`, `dj`, `listener`) on every protected endpoint. Principals carry permissions as scope strings with a typed channel scope (no magic `"*"`), checked by one helper on every route, with a user-store contract; the existing crypto helpers stay.
-   - **No email feature:** no reset, verification or notification email. Account recovery is an admin action (flow not yet designed). The unused `users.email` column is not part of the product and is removed by a migration.
+   - **No email feature:** no reset, verification or notification email, and docs never describe email as a login or contact field. Account recovery is an admin action (flow not yet designed). The unused `users.email` column is not part of the product and is removed by a migration.
    - **No hardcoded or weak secrets, and none required to start.** A weak or malformed secret (under 32 characters) fails fast. `SESSION_SECRET` and `IP_HASH_SALT` are optional: when unset, Euno generates a strong value once and stores it in the database (not a fallback: it is random and per-installation); an environment value overrides it. Tradeoff accepted: whoever can read the database could then forge sessions, but already holds the password hashes, so the database is already the trust boundary. Only one value is required of the person deploying: a setup code for the first admin.
    - For **MCP OAuth 2.1 (`modules/mcp`)**: use partitioned least-privilege scopes (`radio:read`, `library:write`, `schedule:write`, `studio:control`, `admin:danger`) rather than a single `"admin"` scope, validate every tool argument against strict schemas, redeem OAuth codes atomically (`DELETE ... RETURNING`), block SSRF/private IPs + cap streamed bytes on external fetches, and never claim server-side confirmation unless real approval tokens are enforced.
 
@@ -39,15 +39,15 @@ Auditing `ftn-website` surfaced major control-plane and security gaps:
 
 6. **User-facing messages are vague and generic.**
    - Anything a visitor, listener or signed-out person sees says only that something went wrong and what to do next ("Something went wrong. Try again."; "Sign-in failed."). Never shown: stack traces, file paths, route names, table or column names, SQL, library or vendor names, provider ids, environment or secret names, hints that a special or hidden path exists (for example "emergency", "super-user", "backdoor", "debug", "internal"), or whether an account exists (same message for unknown user and wrong password). Forbidden example: "Emergency Super-User Log In" on an admin sign-in page.
-   - Detail goes only to server logs with a request id the person can quote. Admin screens may show more detail only to authenticated admins, never secrets. Setup and admin copy follows the same rule (plain names such as "Sign in").
+   - Detail goes only to server logs with a request id the person can quote (so logs must be good: this makes problems harder to debug from the browser alone). Admin screens may show more detail only to authenticated admins, never secrets. Setup and admin copy follows the same rule (plain names such as "Sign in").
    - Enforced: the rule and a review checklist item live in `AGENTS.md` and `CONTRIBUTING.md`; every independent review looks for leaky copy; a test scans UI strings and API error bodies for the forbidden patterns.
 
-7. **Outbound calls from the Worker need a documented purpose, a `platform/` seam, caching, graceful failure and an opt-out.** The only one so far is the Admin update notice:
+7. **Outbound calls from the app's server need a documented purpose, a `platform/` seam, caching, graceful failure and an opt-out.** The only one so far is the Admin update notice:
    - **Admin-only notice.** The Admin console shows "Update available" (with release notes) when the latest GitHub release is newer than the build's version. Never on Public or Studio surfaces. Delivered in Phase 4.
    - **Version source.** The deployed version is a build-time constant, never read from the network. The latest is read from the public GitHub Releases API for the upstream repository (non-draft, non-prerelease, semver comparison). Repository coordinates are config so a fork can point to its own.
    - **Unauthenticated, no new secrets, not telemetry.** A plain public `fetch`, no token or cookies, generic `User-Agent`, no station URL, name, user or deployment identifier. Adding any station-identifying data needs a recorded decision here.
    - **Cached, off the hot path.** Result (including failure) cached for a few hours (named constant); called only from an authenticated Admin route, never from listener, `/api/clock` or Auto-DJ `advance` paths; no database write per page view.
-   - **Graceful failure.** Timeout, network error, `403`/`429`, non-`200` or malformed payload resolves to "no notice" with a short negative cache; never breaks Admin pages.
+   - **Graceful failure.** Timeout, network error, `403`/`429`, non-`200` or malformed payload resolves to "no notice" with a short negative cache; never breaks Admin pages. At most a muted "couldn't check" state is shown. GitHub sees only the server's IP address, as with any request.
    - **Untrusted release notes:** sanitizing Markdown renderer, raw HTML disabled, `https` links only, length cap.
    - **Opt-out:** a config setting disables the check (zero outbound calls).
    - **Portable seam:** behind a small `platform/` interface (provisionally `ReleaseFeed`) using only Web-standard `fetch`; the UI lives in base `app/` Admin, not `modules/`.
@@ -58,7 +58,7 @@ Auditing `ftn-website` surfaced major control-plane and security gaps:
 
 - **Listener-computed timeline commits (rejected):** Creates untrusted track-pick bypasses and concurrent `409` commit storms.
 - **External OAuth-only auth (rejected):** Breaks turnkey self-hosting for users without third-party OAuth apps.
-- **KV-backed rate limiting (rejected):** Races on read-modify-write and hits Cloudflare's 1,000 writes/day limit.
+- **KV-backed rate limiting (rejected):** Races on read-modify-write and hits Cloudflare KV's low free daily write cap (figure not re-verified).
 - **Email-based reset and verification (rejected):** needs an email provider on every host and another outbound dependency; any future email feature needs a decision recorded here.
 - **Verbose errors in production (rejected):** the request id in server logs gives support what it needs.
 
@@ -77,7 +77,7 @@ Auditing `ftn-website` surfaced major control-plane and security gaps:
 
 - `GET /api/clock` is stateless and performs zero DB or coordinator calls.
 - Studio lease routes derive the holder from the authenticated principal, never from client input; the current holder is redacted for non-admins; `force` release requires `admin`.
-- SSO bearer principals are namespaced `sso:<subject>` so they never collide with local user ids; cookies are `HttpOnly`; cross-origin SSO uses HS256 with `CROSS_ORIGIN_SSO_SECRET` (32+ characters).
+- SSO bearer principals are namespaced `sso:<subject>` so they never collide with local user ids; cookies are `HttpOnly`; cross-origin SSO uses HS256 with the optional `CROSS_ORIGIN_SSO_SECRET` (32+ characters).
 - Rate-limit counters live behind the `Coordinator` contract (ADR 0003), validated, with expired rows pruned.
 - Phase 2 remediation replaces the existing auth model and composition root; see the roadmap.
 
