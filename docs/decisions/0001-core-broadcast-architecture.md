@@ -1,8 +1,7 @@
 # 0001. Core Broadcast & Studio Architecture
 
 - **Status:** Accepted
-- **Date:** 2026-11-29
-- **Amended by:** [0009](0009-multiple-voice-providers-and-auto-switching.md) (several voice providers; the "WebRTC SFU" wording does not mean Cloudflare only)
+- **Date:** 2026-11-29 (edited in place 2026-12-02; single current source for the broadcast engine, playback machine, studio protocol and transport)
 
 ## Context
 
@@ -21,10 +20,10 @@ Auditing prior versions (`ftn-website` and `euno-radio`) surfaced critical block
 
 2. **Web UI Primary + Separated Multi-Track Architecture + Pluggable AutoDJ:**
    - Web UI playback is the primary listener interface.
-   - Music assets and jingles stream directly from cacheable object storage/CDN; live broadcasts and show replays stay separated as authoritative timeline/deck control events plus live/recorded voice tracks (via WebRTC SFU for live low-latency voice).
+   - Music assets and jingles stream directly from cacheable object storage/CDN; live broadcasts and show replays stay separated as authoritative timeline/deck control events plus live/recorded voice tracks (through a voice provider for live low-latency voice: Cloudflare first, other providers behind the same contract, see ADR 0003).
    - Live Studio uses browser-first workflows supporting both lightweight **Voice-over-AutoDJ** and full **Browser DJ Desk** modes (decks, crossfader, EQ, soundboard, headphone cueing). Tracks/clips played on air are uploaded to object storage before broadcast rather than streamed directly from an unlisted local disk path.
    - **Base `AutoDJ` + optional `Adaptive AutoDJ`:** Base `AutoDJ` is feature-complete (weighted general rotation, *Once per X Songs / Once per X Minutes* and sequential rules, **Jingle Mode** hiding station IDs/bumpers from Now Playing and play logs, repeat-window rules, harmonic/BPM/energy flow, scheduled overrides, fallbacks, beatmatched transitions) with a pluggable `TrackSelector` strategy so optional **`Adaptive AutoDJ`** (using aggregate listener reactions and coarse audience timezone peaks) layers on cleanly without altering core.
-   - **Privacy & AFK / Session Guards:** Core playback uses **zero non-essential tracking cookies** and **never logs raw listener IP addresses** to DB analytics. Support an optional station-configurable **"Are you still listening?"** idle timeout on Web UI playback (protecting metered SFU voice egress) and time-limited `.m3u8` session tokens.
+   - **Privacy & AFK / Session Guards:** Core playback uses **zero non-essential tracking cookies** and **never logs raw listener IP addresses** to DB analytics. Support an optional station-configurable **"Are you still listening?"** idle timeout on Web UI playback (protecting metered voice usage) and time-limited `.m3u8` session tokens.
 
 3. **Admin-Only `Prepare` + Adaptive Gradual Device Tiering:**
    - Heavy audio analysis (BPM, beatgrid, absolute EBU R128 loudness, cue points) runs **strictly during Admin ingest/`Prepare`**—never via listener-side ML/ONNX fallbacks or listener full-track decoding just to plan mixes.
@@ -39,10 +38,20 @@ Auditing prior versions (`ftn-website` and `euno-radio`) surfaced critical block
    - **External `.m3u8` Stream (Deferred Goal):** Target **Option 2 `.m3u8`** (Auto-DJ + Live mixed chunks) as a planned later module, keeping core timeline/studio contracts compatible without blocking V1. Playlists build on demand when listeners connect (CDN-cached, zero work when idle), support optional session timeouts to stop 48h AFK request/egress drain, and expose a **station-configurable Auto-DJ transition policy** (*Sync-Locked Segment Cuts* vs. *Play-to-Natural-End with Periodic Catch-Up*, accepting no Auto-DJ crossfades as inherent to flat `.m3u8`).
    - **External DJ Bridges (Deferred Modules):** Direct OBS WHIP or external Icecast/Mixxx/BUTT bridges are isolated as optional modules; V1 relies on browser Studio (with OS virtual audio cables for external local routing).
 
+5. **Chat and studio control use polling.** Public chat (`modules/chat`) and studio command traffic (deck, crossfader) move over client-initiated plain HTTP requests, which work on every host. No WebSockets or Server-Sent Events (host-dependent). Live voice audio is separate and stays on the voice providers. Polling costs more requests and some latency; the interval is chosen at implementation and its requests count in usage tracking (ADR 0003). Poll endpoints go through `defineRoute`, are rate-limited and are backoff-safe on the client.
+
+6. **The playback machine in `core/playback/` is rewritten, not patched** (Phase 2 audits found timing bugs rooted in its polling design). Direction: events plus explicit deadlines (the machine says when it needs to wake instead of deciding only on a tick); transitions scheduled in the command rather than started by a timer; state split so impossible states cannot be expressed; the machine keeps its own intent and timestamped observations rather than a copy of media-element state; every load command carries a generation id that results must echo, so stale results are ignored.
+
+7. **Tab ownership uses the Web Locks API**, with `BroadcastChannel` only for the fade handoff message; the timer-based election is removed. The fallback where Web Locks is unavailable (some in-app WebViews; support not verified) is an open question.
+
+8. **The studio protocol carries state snapshots and a target time:** a snapshot plus a delta stream so a listener joining mid-show starts from current state, and commands that say when to apply them. Decided before Phase 4 builds on it. The unused mixer descriptor is dropped; small pure DSP helpers stay, and the real audio graph is built in the app layer against actual WebAudio behaviour.
+
 ## Alternatives & Tradeoffs
 
 - **Flat single-stream server/DJ audio mixing (rejected as default):** Mixing music + voice into one flat stream forces high-bitrate music through metered WebRTC SFU or a VPS transcoder, bloats replay storage, and loses track-by-track replay/clip separation.
 - **Crowdsourced listener audio analysis (rejected):** Drains visitor devices and creates an untrusted data-poisoning vector.
+- **WebSockets or SSE for chat and studio control (rejected):** host-dependent; not every free host allows long-lived connections.
+- **Patching the old playback machine (rejected):** the timing bugs trace to its design.
 - **Upfront binary low-power cutoff (rejected in favor of gradual ladder):** Avoids prematurely stripping beatmatching on capable hardware while still protecting constrained devices when real runtime pressure appears.
 
 ## Consequences & Verification
@@ -52,4 +61,10 @@ Auditing prior versions (`ftn-website` and `euno-radio`) surfaced critical block
   - Zero listener-side ML execution or per-listener DB writes on playback hot paths.
   - Gradual tier step-down transitions verified without audible dropouts or timeline desync.
   - Cross-engine playback/wake/gesture verification across desktop, iOS WebKit, Android, and WebViews.
+  - Chat and studio control work with no WebSocket or SSE available.
+  - Playback timing tested in real browsers (stale load results ignored, wake from background, join mid-show from a snapshot).
   - Removing `modules/lyrics` (and future optional modules) leaves `core/` and the base app building and running cleanly.
+
+## History
+
+Edited in place on 2026-12-02. Absorbs former ADR 0010 (polling) and the core parts of 0013 (playback rewrite, Web Locks, studio snapshots). Those files remain as one-line pointers.

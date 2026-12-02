@@ -1,25 +1,61 @@
 # AGENTS.md
 
-`euno` is a reusable, open-source, serverless browser-mixed webradio ("Icecast" audio/broadcast core + "Azuracast" player, schedule, studio, and admin layer).
+`euno` is a reusable, open-source, serverless, browser-mixed webradio ("Icecast" audio/broadcast core + "Azuracast" player, schedule, studio and admin layer). **Read this file first. It should be enough to start; the map below says which one or two files to add for your area.**
 
-Do not assume or introduce a specific framework, styling system, database, or runtime until it is explicitly locked in `docs/decisions/`.
+Do not assume or introduce a framework, styling system, database or runtime that is not already in `docs/decisions/`. All active `euno` work lives in this repository; if the earlier prototypes `euno-radio` and `ftn-website` (the projects Euno was derived from) are also open, treat them as read-only references and never edit them.
 
-- **Workspace Scope & Roadmap:** All active `euno` work lives exclusively in this `euno` repository following [`docs/roadmap.md`](docs/roadmap.md) (`Phase 1` through `Phase 6`), [`docs/features.md`](docs/features.md), and [`docs/decisions/`](docs/decisions/README.md). If sibling workspaces (`euno-radio`, `ftn-website`) are also open in the IDE, treat them as read-only references and never edit them.
+## What to read for what
+
+| Your work | Read (in this order) |
+|---|---|
+| Anything, first | This file |
+| What to build next, phase gates | [`docs/roadmap.md`](docs/roadmap.md) |
+| Features and behaviour | [`docs/features.md`](docs/features.md) |
+| Playback, Auto-DJ, studio, chat/studio transport, device tiers | [ADR 0001](docs/decisions/0001-core-broadcast-architecture.md) |
+| Uploads, formats, `Prepare`, imports | [ADR 0002](docs/decisions/0002-zero-vps-media-ingest-pipeline.md) |
+| Hosts, database, storage, coordinator, usage limits, voice, setup | [ADR 0003](docs/decisions/0003-runtime-stack-platform-adapters-and-portability.md), then [`docs/architecture/multi-host.md`](docs/architecture/multi-host.md) for detail |
+| Routes, auth, secrets, rate limits, error text, update notice | [ADR 0004](docs/decisions/0004-control-plane-concurrency-and-auth.md) |
+| UI, modules, lint locks, CI, reviews | [ADR 0005](docs/decisions/0005-ui-architecture-ux-process-and-modules.md) |
+| Layers and code layout | [`docs/architecture.md`](docs/architecture.md) |
+| Not decided yet | [`docs/open-questions.md`](docs/open-questions.md) |
+
+`docs/decisions/0006` to `0015` are one-line pointers to the five ADRs above; do not read them.
+
+## The project in one page
+
+- **Goal:** a station owner deploys Euno on a free tier with very few accounts and steps, and never needs a server running. Auto-DJ, live browser studio, media management and public playback all work without a VPS.
+- **Hosts:** Cloudflare Workers (D1, R2, Durable Object) is tested first, then a Node container (covers Fly, Oracle, home servers). Cloud Run, Vercel, Netlify and others "should work" until a recorded run exists. One shared app; each host has only a thin entry file. Nothing is deployed off Cloudflare yet.
+- **Data:** one SQLite dialect (D1, local file, or Turso). Storage is any S3-compatible provider (R2 is one option). The coordinator (leases, rate limits, counters) lives in the app's own database; Cloudflare keeps its Durable Object. The app migrates itself; no cron; secrets are generated if unset; one setup code creates the first admin.
+- **Limits:** usage is tracked on every host with neutral metric names. Limits are admin settings, never hardcoded, and can be switched off. Presets are dated, sourced and never applied silently.
+- **Voice:** several providers behind one contract: Cloudflare first, then Daily, then LiveKit. Switching is designed to be as seamless as possible (prepare early, pre-warm, crossfade). When free voice runs out, listeners keep music, the DJ is never cut. Chat and studio control use polling (no WebSockets or SSE).
+- **Security and copy:** no email feature; username + password. User-facing errors and UI text are vague and generic and never reveal internals (ADR 0004, decision 6); detail goes only to server logs.
+- **Status:** Phases 0 and 1 are done. Phase 2 is **in remediation** (rewrites listed in the roadmap). Nothing is "complete" without CI passing and a stored independent review.
+- **Never state unverified facts.** Label outside facts VERIFIED / INFERRED / UNKNOWN with an official-docs link, or leave them out.
+
+**Words used:** the *server* is the app's backend (on Cloudflare it runs as a Worker); a *Durable Object* is Cloudflare's per-key coordinator; a *voice provider* is a hosted WebRTC service (SFU) for live voice; *libSQL/Turso* is hosted SQLite; *S3-compatible* means any storage speaking the S3 API; *Coordinator* is the app's lease, rate-limit and counter service.
+
+## Documentation standard (applies to everything written, by humans or AI)
+
+Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader, not only for AI.
+
+- **Plain and short.** Plain language, short sentences, no jargon without a one-line explanation.
+- **One current source per topic.** Do not repeat a decision in several files; link to it.
+- **Edit in place.** When a decision or fact changes, edit the original ADR or doc. Never add a new ADR or file whose job is to correct, supersede or patch an older one. A new ADR is only for a genuinely new area and needs the owner's agreement; the set stays at five.
+- **No stale or contradictory text.** Fix every place that says the old thing in the same change.
+- **Few files.** A reader should be able to start work after this file plus one or two docs. Do not add files that make readers open many more.
+- **Decisions land in the docs the same day**; a decision only in chat is not accepted.
 
 ## Hard Product Constraints
 
-- **Zero mandatory VPS:** Core operation (Auto-DJ, live browser studio, media management, public player) must run without a dedicated background server.
-- **Serverless by design, many hosts (ADR 0007):** Never require an always-on server. Target free tiers on Cloudflare (primary) and other hosts; no fixed host list, label hosts "tested on" vs "should work"; keep per-host code to a thin entry/config over one shared app.
-- **No hardcoded limits (ADR 0008):** Usage tracking is host-independent; limits are admin-configurable and can be switched off with auto-protection.
-- **Polling, no email (ADR 0010, 0011):** Chat and studio control use polling (no WebSockets/SSE). No email features.
-- **$0 free-tier discipline:** Design for Cloudflare's free tier first and keep portability to other hosts via adapter boundaries. Hot-path audio/asset delivery must rely on cacheable object/CDN reads, never per-listener database or metered compute calls.
-- **Universal client reliability:** Audio playback and core flows must work reliably across desktop engines, mobile browsers, in-app WebViews, backgrounded tabs, and network drops.
-- **Strict modularity:** Optional features (reactions, lyrics, extra admin tools, etc.) must plug in cleanly without core code depending on them.
+- **Zero mandatory VPS:** core operation (Auto-DJ, live browser studio, media management, public player) runs without a dedicated background server.
+- **$0 free-tier discipline:** hot-path audio and asset delivery use cacheable object/CDN reads, never per-listener database or metered compute calls.
+- **Universal client reliability:** audio and core flows work across desktop engines, mobile browsers, in-app WebViews, backgrounded tabs and network drops.
+- **Strict modularity:** optional features plug in without core code depending on them.
 
 ## Architectural Boundaries
 
 - **`core/`** — Audio engine, sync/timing math, playback state machine, studio mixer primitives. Zero UI framework coupling, zero vendor SDK imports, zero optional-module imports.
-- **`platform/`** — Thin interfaces and vendor adapters for database, multi-bucket object storage (overflow routing), coordinator/locks, quota circuit-breakers, voice SFU, and auth. Application code talks to interfaces, never raw provider SDKs directly.
+- **`platform/`** — Thin interfaces and vendor adapters for database, multi-bucket object storage (overflow routing), coordinator (leases, rate limits, usage counters), usage limits, live voice, and auth (the contracts are `Database`, `ObjectStorage`, `Coordinator`, `VoiceTransport`, `Auth`). Application code talks to interfaces, never raw provider SDKs directly.
 - **`modules/`** — Self-contained optional product features registered via explicit contracts (schemas, routes, UI slots). Core playback, scheduling, upload/`Prepare`, Live Studio, auth, quota safety, and infra-provider swapping/pooling belong in `core/`, `platform/`, or base `app/` — never `modules/`. Removing any module must leave `core/` and the base app working.
 - **`app/`** — Public player/schedule, live studio, and admin console consuming `core/`, `platform/`, and registered `modules/`.
 - **Control vs. Data Plane** — Keep infrequent control writes (now playing, schedule, live DJ leases) separated from high-volume cacheable media bytes.
@@ -33,11 +69,42 @@ Do not assume or introduce a specific framework, styling system, database, or ru
 - **No blind agreement:** Challenge flawed premises or risky tradeoffs directly before building around them.
 - **Surgical scope:** Do not refactor unrelated code or remove subtle guards without understanding why they exist.
 - **5-step review and test loop (orchestrator workflow for every phase):**
-  1. *Pre-edit spec check:* Read `AGENTS.md`, `docs/roadmap.md`, `docs/features.md`, and relevant `docs/decisions/` records; confirm ambiguities before building.
+  1. *Pre-edit spec check:* Read this file and the map row for your area (the one or two docs it points to); confirm ambiguities before building.
   2. *Scoped implementation:* Delegate focused vertical slices to implementation subagents within strict layer boundaries (`core/`, `platform/`, `modules/`, `app/`, `worker/`, `packages/`).
   3. *Mechanical verification:* Run the verification toolchain (`typecheck`, `lint`, `lint:styles`, `test`, `test:mutation`, `build`, `build:no-modules`, `deploy:dry-run`, `test:e2e`) cleanly after the final edit.
   4. *Isolated adversarial review:* Spawn a fresh, read-only `research` subagent (zero writer chat history) given only the spec, ADRs, and workspace files to falsify compliance (`BLOCK` / `WARN`).
   5. *Remediate, re-verify & sync:* Fix every `BLOCK` (and actionable `WARN`), re-run verification after the final edit, obtain a clean adversarial re-review `PASS`, update docs/`docs/roadmap.md`, and keep local `main` fast-forwarded after PR merges.
+
+## Toolchain & Repo Map
+
+- **Package manager & runtime:** `npm` (on Windows PowerShell with restricted scripts, use `npm.cmd` / `npx.cmd`), TypeScript `5.9` (`strict: true`, `noUncheckedIndexedAccess: true`), Vite `7` + `@cloudflare/vite-plugin`, React `19`, Tailwind CSS v4, Hono `4`, Drizzle ORM (`sqlite` dialect), Zod `4`, Wrangler `4`.
+- **Git in a sandbox:** if `.git` points outside the workspace sandbox, run `git` commands unsandboxed so history and diffs stay accurate.
+- **Verified scripts:**
+  - `npm run cf-typegen` (`wrangler types`) — Regenerate `worker-configuration.d.ts` from `wrangler.jsonc`.
+  - `npm run dev` (`vite`) — Start local Vite + Cloudflare Workers (`workerd`) dev server.
+  - `npm run build` (`vite build`) / `npm run build:no-modules` (`node scripts/build-no-modules.mjs`) — Build client + Worker bundles with optional modules enabled or stripped.
+  - `npm run typecheck` (`tsc --noEmit && tsc -p tsconfig.core.json --noEmit`) — Typecheck full workspace and DOM-free `core/`.
+  - `npm run lint` (`eslint .`) — Enforce TypeScript strictness, complexity/length caps, `boundaries/dependencies`, and raw Hono route bans.
+  - `npm run lint:styles` (`stylelint "**/*.css" --allow-empty-input`) — Enforce semantic token usage, compositor-only transitions, and no-layout `@keyframes`.
+  - `npm run test` (`vitest run`) — Unit, `fast-check` property fuzzing, `401`/`403` negative AuthZ matrix, closed navigation registry, and firewall tests.
+  - `npm run test:mutation` (`node scripts/run-mutation.mjs`) — StrykerJS mutation testing over `core/` and `worker/http/defineRoute.ts`.
+  - `npm run test:e2e` (`node scripts/run-e2e.mjs`) — Playwright Chromium + WebKit geometry, stress-text (`3–60` chars), keyboard focus, and chaos tests.
+  - `npm run deploy:dry-run` (`wrangler deploy --dry-run`) — Verify built Worker + Static Assets + D1/R2/SQLite DO packaging.
+  - CI (`.github/workflows/ci.yml`, `mutation.yml`) runs all of the above on pull requests and pushes to `main` (mutation tests weekly, on demand, and on pushes to `main` that touch mutated code). A phase exit gate needs a passing CI run.
+- **Directory map:**
+  - `core/` — Pure broadcast/clock/audio primitives (zero DOM, UI, vendor SDK, or module imports).
+  - `platform/contracts/` & `platform/adapters/` & `platform/db/` — Provider interfaces, Drizzle SQLite schema, and Cloudflare adapters (`ChannelCoordinator` SQLite Durable Object).
+  - `modules/` — Optional module contracts (`types.ts`), toggleable registry (`registry.ts`), and starter template (`_template/`).
+  - `packages/client/` — `@euno/client` headless external-site SDK.
+  - `worker/` — Hono control-plane entry (`index.ts`), secure-by-default `http/defineRoute.ts`, and `routes/`.
+  - `app/` — FSD frontend (`styles/tokens.css`, `navigation/registry.ts`, `shared/ui/`, `entities/`, `features/<name>/{model,ui}/`, `widgets/`, `shells/`, `custom/`).
+  - `tests/` & `e2e/` — Vitest unit/property/matrix/firewall suites and Playwright Chromium + WebKit suites.
+
+---
+
+# Detailed rules by area
+
+**Everything above is the start page. Everything below is detailed rules: read only the section for the area you are changing.** Sections: UI, Styling, UX & Accessibility; Client Runtime, Media & Resilience; Backend, Data, Security & Operability; Architecture, Testing & Human-Grade Documentation.
 
 ## UI, Styling, UX & Accessibility
 
@@ -170,9 +237,9 @@ Do not assume or introduce a specific framework, styling system, database, or ru
 - **Property fuzzing & mutation testing (`core/` and backend invariants):** Use `fast-check` property tests for clock sync, DST schedules, integer timeline slots, step-down hysteresis, and sanitizers, and verify test-suite strength with `StrykerJS` mutation testing rather than relying on coverage numbers alone.
 - **Real runtime, chaos & browser geometry verification:** Static checks and unit tests do not catch layout overflow, unwanted scrollbars, misalignment, keyboard/focus traps, audio stalls, or browser quirks. Verify layout (`scrollWidth <= clientWidth`, `boundingBox()` alignment/overlap across `320px/375px/768px/1280px` under 3-char to 60-char stress text), accessibility, playback behavior, and **chaos fault injection** (`AudioContext` suspend/interrupt, network throttling/offline drops, tab hide/wake, concurrent race collisions) in real Chromium and WebKit engines.
 - **Isolated adversarial review (no self-grading):** Do not rely on the implementing session alone to certify compliance. After each major slice or phase, run a fresh, read-only adversarial reviewer subagent (with zero writer chat history) given only the spec, `AGENTS.md`, `docs/features.md`, `docs/decisions/`, and the `git diff` to actively falsify correctness before marking work done.
-- **Phase 2 is in remediation (ADR 0013):** the playback machine is rewritten and the quota, voice, composition-root and auth pieces are redesigned. Do not build on the old versions.
-- **Real CI and stored reviews (ADR 0012):** Every phase exit gate needs a passing CI run and a stored independent review. Never claim "Phase N complete" before that. State no unverified numbers in docs.
-- **Vague user-facing messages (ADR 0015):** error messages and UI text shown to visitors, listeners or signed-out people are generic. Never reveal internals, stack traces, routes, table names, secrets, vendor names, or hints that invite snooping (forbidden example: "Emergency Super-User Login" on an admin sign-in page). Detail goes only to server logs with a request id. Same message for unknown user and wrong password. Every review checks for leaky copy; a test scans user-facing strings.
+- **Phase 2 is in remediation (see `docs/roadmap.md`):** the playback machine is rewritten and the quota, voice, composition-root and auth pieces are redesigned. Do not build on the old versions.
+- **Real CI and stored reviews (ADR 0005):** Every phase exit gate needs a passing CI run and a stored independent review. Never claim "Phase N complete" before that. State no unverified numbers in docs.
+- **Vague user-facing messages:** full rule in [ADR 0004](docs/decisions/0004-control-plane-concurrency-and-auth.md), decision 6. Every review checks for leaky copy.
 - **Honest completion:** Only report checks as passing if they were actually run after the final edit and observed passing without skipped or weakened assertions.
 
 ### Human-Readable Code & Documentation Craft
@@ -185,28 +252,3 @@ People will read, audit, self-host, and contribute to this repository. Write cod
 - **Lean, accurate boundary docs:** Exported modules, `platform/` interfaces, `modules/` contracts, and wire/storage schemas get concise docstrings stating guarantees, units, and error behavior. Do not generate bloated boilerplate docblocks restating obvious parameter names on internal helpers.
 - **Keep repo docs synchronized:** `README.md`, `CONTRIBUTING.md`, `docs/architecture.md`, and `docs/decisions/` records must be updated in the same change whenever behavior, bindings, standards, or boundaries change.
 - **Persist accepted decisions immediately:** Never leave an agreed product, architecture, or scope decision sitting only in chat; write it to `docs/decisions/` or `docs/roadmap.md` immediately upon agreement.
-
-## Toolchain & Repo Map
-
-- **Package manager & runtime:** `npm` (on Windows PowerShell where `npm.ps1` is restricted, use `npm.cmd` / `npx.cmd`), TypeScript `5.9` (`strict: true`, `noUncheckedIndexedAccess: true`), Vite `7` + `@cloudflare/vite-plugin`, React `19`, Tailwind CSS v4, Hono `4`, Drizzle ORM (`sqlite` dialect), Zod `4`, Wrangler `4`.
-- **Git worktree usage:** Because `.git` in this Antigravity worktree points outside the workspace sandbox, run `git` commands (`git status`, `git diff`, `git commit`) unsandboxed so repository history and diffs stay accurate across phases.
-- **Verified scripts:**
-  - `npm run cf-typegen` (`wrangler types`) — Regenerate `worker-configuration.d.ts` from `wrangler.jsonc`.
-  - `npm run dev` (`vite`) — Start local Vite + Cloudflare Workers (`workerd`) dev server.
-  - `npm run build` (`vite build`) / `npm run build:no-modules` (`node scripts/build-no-modules.mjs`) — Build client + Worker bundles with optional modules enabled or stripped.
-  - `npm run typecheck` (`tsc --noEmit && tsc -p tsconfig.core.json --noEmit`) — Typecheck full workspace and DOM-free `core/`.
-  - `npm run lint` (`eslint .`) — Enforce TypeScript strictness, complexity/length caps, `boundaries/dependencies`, and raw Hono route bans.
-  - `npm run lint:styles` (`stylelint "**/*.css" --allow-empty-input`) — Enforce semantic token usage, compositor-only transitions, and no-layout `@keyframes`.
-  - `npm run test` (`vitest run`) — Unit, `fast-check` property fuzzing, `401`/`403` negative AuthZ matrix, closed navigation registry, and firewall tests.
-  - `npm run test:mutation` (`node scripts/run-mutation.mjs`) — StrykerJS mutation testing over `core/` and `worker/http/defineRoute.ts`.
-  - `npm run test:e2e` (`node scripts/run-e2e.mjs`) — Playwright Chromium + WebKit geometry, stress-text (`3–60` chars), keyboard focus, and chaos tests.
-  - `npm run deploy:dry-run` (`wrangler deploy --dry-run`) — Verify built Worker + Static Assets + D1/R2/SQLite DO packaging.
-  - CI (`.github/workflows/ci.yml`, `mutation.yml`) runs all of the above on pull requests and pushes to `main` (mutation tests weekly, on demand, and on pushes to `main` that touch mutated code). A phase exit gate needs a passing CI run.
-- **Directory map:**
-  - `core/` — Pure broadcast/clock/audio primitives (zero DOM, UI, vendor SDK, or module imports).
-  - `platform/contracts/` & `platform/adapters/` & `platform/db/` — Provider interfaces, Drizzle SQLite schema, and Cloudflare adapters (`ChannelCoordinator` SQLite Durable Object).
-  - `modules/` — Optional module contracts (`types.ts`), toggleable registry (`registry.ts`), and starter template (`_template/`).
-  - `packages/client/` — `@euno/client` headless external-site SDK.
-  - `worker/` — Hono control-plane entry (`index.ts`), secure-by-default `http/defineRoute.ts`, and `routes/`.
-  - `app/` — FSD frontend (`styles/tokens.css`, `navigation/registry.ts`, `shared/ui/`, `entities/`, `features/<name>/{model,ui}/`, `widgets/`, `shells/`, `custom/`).
-  - `tests/` & `e2e/` — Vitest unit/property/matrix/firewall suites and Playwright Chromium + WebKit suites.

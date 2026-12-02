@@ -1,21 +1,19 @@
 # Build Roadmap
 
-This roadmap sequences work from our locked foundation ([`docs/decisions/`](decisions/README.md) `0001`–`0012`) through V1 and post-V1 modules. Each phase has an explicit exit gate that must pass before the next phase starts. Undecided items live in [`open-questions.md`](open-questions.md).
+This roadmap sequences work from our locked foundation ([`docs/decisions/`](decisions/README.md) `0001`–`0005`) through V1 and post-V1 modules. Each phase has an explicit exit gate that must pass before the next phase starts. Undecided items live in [`open-questions.md`](open-questions.md).
 
-## Rules for Every Phase ([ADR 0012](decisions/0012-verification-ci-and-honest-completion.md))
+## Rules for Every Phase ([ADR 0005](decisions/0005-ui-architecture-ux-process-and-modules.md), decision 6)
 
-- **Real CI is part of every exit gate.** The verification commands in `AGENTS.md` run in CI and pass. No CI exists today (no `.github/`), so no phase gate so far was CI-verified.
+- **Real CI is part of every exit gate.** The checks in `AGENTS.md` run in CI (`.github/workflows/`) and pass. Phases 0 and 1 were marked complete before CI existed.
 - **Independent adversarial review records are stored in the repository.** Location: open question.
-- **"Phase N complete" is claimed only after verification**, with checks run after the final edit and a stored review. Docs state no unverified numbers; code that exists but is not wired is described as "not wired".
+- **"Phase N complete" is claimed only after verification:** checks run after the final edit, plus a stored review. Docs state no unverified numbers; code that exists but is not wired is described as "not wired".
 
-## Cross-Cutting Decisions (2026-12-02)
+## Cross-Cutting Decisions
 
-These apply across phases and are recorded in their ADRs:
-- **Serverless by design, multi-host:** never require a server; free tier on Cloudflare and other hosts; "tested on" vs "should work"; thin per-host entry/config ([ADR 0007](decisions/0007-serverless-by-design-and-host-portability.md)).
-- **Usage tracking and limits:** host-independent tracking; admin-configurable limits; admin can turn limits and auto-protection off ([ADR 0008](decisions/0008-usage-tracking-and-admin-configurable-limits.md)).
-- **Voice:** multiple providers behind one contract, per-provider usage, automatic switching including mid-broadcast (brief reconnect, not seamless); the Cloudflare voice adapter must be fixed and tested against real docs ([ADR 0009](decisions/0009-multiple-voice-providers-and-auto-switching.md)).
-- **Chat and studio control use polling** ([ADR 0010](decisions/0010-polling-transport-for-chat-and-studio-control.md)).
-- **No email feature** ([ADR 0011](decisions/0011-no-email-feature.md)).
+Short summary; each decision's full text is in one ADR:
+- Serverless by design, many hosts, thin host entries, coordinator in the app's own database, Turso and any S3-compatible storage, usage limits, voice providers and switching: [ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md) (detail in [`architecture/multi-host.md`](architecture/multi-host.md)).
+- Chat and studio control use polling; playback machine rewrite: [ADR 0001](decisions/0001-core-broadcast-architecture.md).
+- No email, vague user-facing messages, update notice and secrets: [ADR 0004](decisions/0004-control-plane-concurrency-and-auth.md).
 
 ## Phase 0 — Rigid Base & ADRs *(Complete)*
 - `AGENTS.md`, `README.md`, `CONTRIBUTING.md`, `docs/architecture.md`, and ADRs `0001`–`0005`.
@@ -27,15 +25,17 @@ These apply across phases and are recorded in their ADRs:
 
 ## Phase 2 — Core Broadcast Engine ("Icecast") & `platform/` Spine *(NOT complete — in remediation)*
 - Clean-room `core/` (FSL): `ServerClock`, dual-deck playback state machine + Safari/Firefox drift servo, Automix transition planner/player + pluggable `TrackSelector`, gradual adaptive device tiering + optional AFK prompt hooks, and Live Studio WebAudio graph/command protocol.
-- `platform/` interfaces and initial adapters (`Database`, multi-bucket `ObjectStorage`, `Coordinator` + quota accounting/circuit-breakers, `VoiceTransport`, `Auth` + cross-origin signed SSO hook, optional `BotGuard`/`ScheduledCleanup`).
-- **Status:** In remediation (2026-12-02). Independent audits (`audit-core.md`, `audit-platform.md`, `audit-docs.md`) found the exit gate unmet. The Phase 2 code exists but is not verified as meeting it.
-- **Remaining before this phase can be called complete:**
-  - Rewrite the `core/playback/` machine; replace tab ownership with Web Locks; add studio protocol snapshots and target time; drop the mixer descriptor ([ADR 0013](decisions/0013-rewrite-playback-machine-and-redesign-platform-pieces.md)).
-  - Redesign quota/limits/usage tracking, the voice contract, the composition root and config, and the auth/roles model ([ADR 0013](decisions/0013-rewrite-playback-machine-and-redesign-platform-pieces.md), [0008](decisions/0008-usage-tracking-and-admin-configurable-limits.md), [0009](decisions/0009-multiple-voice-providers-and-auto-switching.md), [0007](decisions/0007-serverless-by-design-and-host-portability.md)).
-  - Fix the Cloudflare voice adapter against Cloudflare's real docs, with a real test (Cloudflare is the first voice provider).
-  - Wire the adapters that no route uses yet, and the usage counters that nothing increments.
-  - Add real CI and a stored independent review ([ADR 0012](decisions/0012-verification-ci-and-honest-completion.md)).
-  - Triage the audits' remaining findings.
+- `platform/` interfaces and initial adapters (`Database`, multi-bucket `ObjectStorage`, `Coordinator` + quota accounting/circuit-breakers, `VoiceTransport`, `Auth` + cross-origin signed SSO hook, optional `BotGuard`; expired-upload and stale-lease cleanup is done lazily, see ADR 0003).
+- **Status:** In remediation (2026-12-02). Three independent audits (core, platform, docs; 15 BLOCK, 62 WARN and 39 NOTE findings in total) found the exit gate unmet. The audit reports live in the project's shared files, not in this repo; the rewrites below address their design findings, and step 8 re-checks the rest. The Phase 2 code exists but is not verified as meeting it. Existing code and tests for the parts being rewritten are replaced, so their old passing results prove nothing about the new design.
+- **Remaining before this phase can be called complete (in this order; one task at a time: implement, CI, independent review, merge):**
+  1. Rewrite the `core/playback/` machine; Web Locks tab ownership; studio snapshots and target time; drop the mixer descriptor ([ADR 0001](decisions/0001-core-broadcast-architecture.md)).
+  2. Usage and limits model: metric registry, `recordUsage`, admin limits with off switches, dated preset files, counters written at real call sites; remove Cloudflare names and built-in Cloudflare numbers from generic layers ([ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md)).
+  3. Voice: provider-neutral contract and router, then the corrected Cloudflare adapter tested against its official API, then Daily, then LiveKit.
+  4. Composition root: `createApp(services, config)` with checked config; move Cloudflare wiring to `hosts/cloudflare/worker.ts`.
+  5. Auth and roles rewrite, self-migrating schema, generated secrets, first-admin setup with a setup code, drop `users.email`, and the generic-message string-scan test ([ADR 0004](decisions/0004-control-plane-concurrency-and-auth.md)).
+  6. `SqlCoordinator` and the shared coordinator test suite (Durable Object, local SQLite, libSQL); lazy cleanup instead of cron; correct `Database` batch and transaction behaviour on D1.
+  7. `hosts/node/server.ts` and a Dockerfile; first recorded test on Docker, then Fly; libSQL adapter tested against a real Turso database; generic S3 storage config.
+  8. Fix remaining warnings and missing tests, run a fresh independent audit of Phase 2, store its review in the repo, and update this roadmap.
 - **Exit gate:** Property (`fast-check`), `StrykerJS` mutation score, race/lease, stall/wake, step-down hysteresis, real-browser audio/network chaos tests, and isolated adversarial review pass before UI feature pages exist.
 
 ## Phase 3 — Pre-Code UX Spec, Design Tokens & Empty Shells
@@ -44,16 +44,16 @@ These apply across phases and are recorded in their ADRs:
 - **Exit gate:** Design showcase and empty shells pass Playwright Chromium + WebKit geometry checks (`scrollWidth <= clientWidth`, `boundingBox()` alignment/zero-overlap across `320px/375px/768px/1280px` under 3–60 char stress text), keyboard navigation, and isolated adversarial review.
 
 ## Phase 4 — Base Azuracast Workflows
-- Studio control commands use polling; voice runs on the multi-provider layer with usage-based switching (ADR 0009, ADR 0010); the Admin usage dashboard shows host-independent usage with admin-configurable limits that can be turned off (ADR 0008).
-1. Auth (username + password, no email; [ADR 0011](decisions/0011-no-email-feature.md)) + first-run Admin bootstrap + guided onboarding checklist + cross-origin auth/role sync + channel/branding/layout customization + privacy-by-design zero-IP-logging defaults.
-2. Media Library + parallel Web-Worker `Prepare` + `.m3u`/`.pls` playlist folder import + Jingle Mode + *Once per X* / sequential playlists + write-once two-phase presigned R2/B2 upload + orphan cleanup + quota circuit-breakers.
+- Studio control commands use polling; voice runs on the multi-provider layer with usage-based switching (ADR 0003, ADR 0001); the Admin usage dashboard shows host-independent usage with admin-configurable limits that can be turned off (ADR 0003).
+1. Auth (username + password, no email; [ADR 0004](decisions/0004-control-plane-concurrency-and-auth.md)) + first-run Admin bootstrap + guided onboarding checklist + cross-origin auth/role sync + channel/branding/layout customization + privacy-by-design zero-IP-logging defaults.
+2. Media Library + parallel Web-Worker `Prepare` + `.m3u`/`.pls` playlist folder import + Jingle Mode + *Once per X* / sequential playlists + write-once two-phase presigned S3-compatible upload + orphan cleanup + quota circuit-breakers.
 3. DST-safe Schedule (weekly, biweekly, one-off + exception dates) & conflict engine + authoritative Auto-DJ `advance` + Public Player/Schedule UI + `@euno/client` headless SDK (`INTEGRATING.md`) + `CUSTOMIZING.md`.
 4. Live Studio (Voice-over-AutoDJ + DJ Desk + separated multi-track Replays).
-5. Admin "update available" notice (per [ADR 0006](decisions/0006-admin-update-notice-and-outbound-calls.md)): cached, unauthenticated public GitHub Releases check against the built-in deployed version, shown only in Admin with sanitized release notes, graceful failure, opt-out, and a link to a documented **"sync your repo"** guide (sync with upstream, re-check `app/custom/`, apply D1 migrations, redeploy). It never updates the site itself.
+5. Admin "update available" notice (per [ADR 0004](decisions/0004-control-plane-concurrency-and-auth.md)): cached, unauthenticated public GitHub Releases check against the built-in deployed version, shown only in Admin with sanitized release notes, graceful failure, opt-out, and a link to a documented **"sync your repo"** guide (sync with upstream, re-check `app/custom/`, apply migrations if the host needs it, redeploy). It never updates the site itself.
 - **Exit gate:** Automated `401`/`403` AuthZ matrix across all non-public routes, 1,000-track batch quota check, live broadcast navigation survival, full Playwright E2E + chaos checks across Chromium + WebKit, and update-notice failure/opt-out/sanitization paths, and isolated adversarial review.
 
 ## Phase 5 — Built-in Optional Modules
-- Chat uses polling ([ADR 0010](decisions/0010-polling-transport-for-chat-and-studio-control.md)).
+- Chat uses polling ([ADR 0001](decisions/0001-core-broadcast-architecture.md)).
 - Implement `modules/lyrics`, `modules/reactions`, `modules/requests` (per-playlist toggles & cooldowns), `modules/reports`, `modules/analytics` (privacy-safe listener/timezone/ATH aggregates), `modules/adaptive-autodj`, `modules/call-ins`, `modules/chat`, `modules/webhooks` (Discord, etc.), `modules/mcp` (stateless Streamable HTTP + OAuth 2.1, partitioned scopes, Zod validation, `Coordinator` rate limits, `via: "ai"` audit log, `check_radio` diagnostics, `ask_for_image` handoff), `modules/compliance` (artist/album separation rules, SoundExchange/PRO/PPL/SACEM play-log + ATH CSV exports, optional geo-blocking, cookie-consent hook, DMCA agent/takedown workflow), and `modules/importers` (AzuraCast migration) via versioned `ModuleManifest` contracts.
 - **Exit gate:** Disabling or removing all optional modules leaves `core/` and Phases 1–4 building and passing cleanly, plus isolated adversarial review.
 
