@@ -1,0 +1,45 @@
+# Mutation testing (StrykerJS) over core/ and worker/http/defineRoute.ts.
+# The gate is the break threshold in stryker.config.mjs (70).
+#
+# Why not on every pull request: Stryker re-runs the unit suite once per
+# mutant, so it is the slowest check by a wide margin. It runs weekly, on
+# demand, and on pushes to main that touch the mutated code or its tests, so
+# a score regression is caught soon after merge without slowing each PR.
+name: Mutation tests
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "core/**"
+      - "worker/http/defineRoute.ts"
+      - "tests/**"
+      - "stryker.config.mjs"
+      - "scripts/run-mutation.mjs"
+      - "package-lock.json"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mutation:
+    name: Stryker (break at 70)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run test:mutation
