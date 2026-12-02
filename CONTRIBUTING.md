@@ -66,3 +66,4 @@ Do not weaken a check, skip a test, or raise a threshold to turn CI green; fix t
 - Write comments to explain **why** (non-obvious invariants, ordering constraints, protocol/browser quirks, tradeoffs)—never to narrate obvious syntax or leave edit-history notes.
 - Give exported modules, `platform/` interfaces, `modules/` contracts, and wire/storage schemas concise docstrings covering guarantees, units, and error behavior.
 - Update `README.md`, `docs/architecture.md`, and `docs/decisions/` in the same change whenever behavior, bindings, or boundaries change.
+
