@@ -5,7 +5,7 @@ This roadmap sequences work from our locked foundation ([`docs/decisions/`](deci
 ## Rules for Every Phase ([ADR 0005](decisions/0005-ui-architecture-ux-process-and-modules.md), decision 6)
 
 - **Real CI is part of every exit gate.** The checks in `AGENTS.md` run in CI (`.github/workflows/`) and pass. Phases 0 and 1 were marked complete before CI existed.
-- **Independent adversarial review records are stored in the repository.** Location: open question.
+- **Independent adversarial review records are stored in the repository.** One file per PR in [`docs/reviews/`](reviews/).
 - **"Phase N complete" is claimed only after verification:** checks run after the final edit, plus a stored review. Docs state no unverified numbers; code that exists but is not wired is described as "not wired".
 
 ## Cross-Cutting Decisions
