@@ -85,6 +85,12 @@ async function assertValidRangeResponse(res: Response, expectedBytes: number, la
     await cancelBodySafely(res);
     throw new Error(`S3 range GET expected 206 Partial Content but got ${res.status} for ${label}`);
   }
+  const contentRange = res.headers.get("content-range");
+  const rangeMatch = contentRange === null ? null : /^bytes (\d+)-(\d+)\/(?:\d+|\*)$/.exec(contentRange);
+  if (rangeMatch !== null && Number(rangeMatch[2]) - Number(rangeMatch[1]) + 1 > expectedBytes) {
+    await cancelBodySafely(res);
+    throw new Error(`S3 range GET content-range (${contentRange}) exceeds ${expectedBytes} bytes for ${label}`);
+  }
   const rawLength = res.headers.get("content-length");
   if (rawLength !== null) {
     const declared = Number(rawLength);

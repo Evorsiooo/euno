@@ -28,8 +28,10 @@ Required bindings declared in [wrangler.jsonc](wrangler.jsonc):
 - `MEDIA_PRIMARY` — Cloudflare R2 bucket (primary zero-egress media storage)
 - `COORDINATOR` — SQLite-backed Durable Object (`ChannelCoordinator`, `new_sqlite_classes` Free-plan migration)
 - `ASSETS` — Workers Static Assets (`dist/client`, SPA fallback)
+- After deploy, apply D1 migrations manually: `npx wrangler d1 migrations apply euno-db --remote`.
+- Current deploy scope: the Phase 1 placeholder shell plus `/api/health` and `/api/clock`; Phase 2 routes need `SESSION_SECRET` to authenticate.
 - Secrets (`npx wrangler secret put <NAME>`):
-  - `SESSION_SECRET` (minimum 32 characters; required to enable authenticated session cookies)
+  - `SESSION_SECRET` (minimum 32 characters; required for protected routes. A weak value makes every `/api` request fail loudly; unset logs an error and protected routes return 401)
   - `CROSS_ORIGIN_SSO_SECRET` (optional; minimum 32 characters for signed external-site SSO handoff)
   - `IP_HASH_SALT` (optional; salts daily rotating anonymous rate-limit hashes)
 
