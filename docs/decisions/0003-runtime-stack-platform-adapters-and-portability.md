@@ -57,3 +57,9 @@ Verified free-tier constraints that shape the stack:
   - Automated lint/dependency checks reject any vendor SDK imports (`@cloudflare/*`, `aws4fetch`, Turso/LiveKit SDKs, etc.) outside `platform/adapters/`.
   - Bundle inspection confirms public listener entry bundles exclude Admin/`Prepare`/Studio chunks.
   - API endpoints benchmark/profile well below Cloudflare's 10 ms CPU cap and verify operation on both Cloudflare bindings and local SQLite/storage adapters.
+
+## Implementation Notes (Phase 2)
+
+- Contracts live in `platform/contracts/`; Cloudflare adapters in `platform/adapters/cloudflare/`, portable local adapters in `platform/adapters/local/`, and the quota circuit-breaker in `platform/adapters/quota/`.
+- Object storage signs S3-compatible requests with WebCrypto SigV4 (no vendor SDK), validates that ranged reads return `206`, and cleanup uses at most 50 ids per `IN` chunk to stay inside D1 bound-parameter limits.
+- D1 migrations are not applied by the one-click deploy button; run `wrangler d1 migrations apply euno-db` after deploy.
