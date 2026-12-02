@@ -51,6 +51,7 @@ Auditing `ftn-website` surfaced major control-plane and security gaps:
    - **Untrusted release notes:** sanitizing Markdown renderer, raw HTML disabled, `https` links only, length cap.
    - **Opt-out:** a config setting disables the check (zero outbound calls).
    - **Portable seam:** behind a small `platform/` interface (provisionally `ReleaseFeed`) using only Web-standard `fetch`; the UI lives in base `app/` Admin, not `modules/`.
+   - **Scope:** modules that make outbound calls (for example `modules/webhooks`) keep their own scope under ADR 0005.
    - **Notice, not updater.** It links to a documented "sync your repo" guide (sync upstream, review `app/custom/`, apply migrations if the host needs it, redeploy) and never modifies the repo or deployment. Rejected: in-app self-update (needs a write token in the Worker), Dependabot or GitHub App (account setup), a hosted version endpoint (telemetry surface), checking from the admin browser (CORS, IP exposure, no shared cache), cron-driven check.
 
 ## Alternatives & Tradeoffs

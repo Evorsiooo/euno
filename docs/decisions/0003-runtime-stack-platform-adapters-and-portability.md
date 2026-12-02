@@ -22,18 +22,20 @@
 
 - Never *require* an always-on server, VPS or background process. Always-on hosts are valid extra targets.
 - **No fixed allow-list of hosts.** Each host is labelled **Tested on** (a recorded run exists) or **Should work**. Nothing is "tested on" without a recorded run.
-- **Day-one targets, in test order:** (1) Cloudflare Workers + D1 + R2 + Durable Object (primary, one-click deploy); (2) Node in a container with a SQLite file (covers Fly.io, Oracle, a home server, any Docker host). Cloud Run, Vercel, Netlify, Render and others are "should work".
+- **Day-one targets, in test order:** (1) Cloudflare Workers + D1 + R2 + Durable Object (primary; the repo is structured for the Cloudflare one-click deploy button, which creates D1, R2 and the Durable Object); (2) Node in a container with a SQLite file (covers Fly.io, Oracle, a home server, any Docker host). Cloud Run, Vercel, Netlify and others are "should work". Render's free tier sleeps and has an ephemeral disk (VERIFIED in the hosting reports), so it is demo-grade and needs an external database.
 - **Thin host entries:** one shared `createApp(services, config)`; each host has a small entry file that reads that host's settings, builds the `platform/` services and calls it (`hosts/cloudflare/worker.ts`, `hosts/node/server.ts`, …). Config is parsed once at start into one checked object; a missing service fails at start. No routes, rules or screens in an entry file.
 - Provider-specific code stays behind `platform/` contracts, so adding a host means one entry file and at most one adapter.
 
 ### 3. `platform/` contracts
 
-Application code talks only to these (never vendor SDKs; lint enforces it): `Database`, `ObjectStorage`, `Coordinator`, `VoiceTransport`, `Auth`, plus optional `BotGuard`. Cleanup is not a contract (see 6).
+Application code talks only to these (never vendor SDKs; lint enforces it): `Database`, `ObjectStorage`, `Coordinator`, `VoiceTransport`, `Auth`, plus optional `BotGuard` (for example Turnstile). Cleanup is not a contract (see 6).
 
-- **`Database`:** adapters for Cloudflare **D1**, a **local SQLite file** (`node:sqlite`, one process only), and **libSQL/Turso** over HTTP. Turso is the default on hosts with no free SQLite (Cloud Run, Vercel, Netlify, Render). Postgres (Vercel/Netlify marketplace) and D1-over-REST from other hosts are not used for now (second dialect; REST limits UNKNOWN).
-- **`ObjectStorage`:** **any S3-compatible provider**, configured per target by generic endpoint, region, bucket and credentials; targets can be pooled with failover by `storageTargetId`. No vendor name in the contract or config. Cloudflare R2 is one option and the Cloudflare-host default. A local-disk adapter exists for always-on hosts. Bulk audio never passes through app compute; it is served from cacheable storage/CDN.
+- **`Database`:** parameterized queries, chunked batch writes (kept inside each database's bound-parameter limits) and atomic transactions. Adapters for Cloudflare **D1**, a **local SQLite file** (`node:sqlite`, one process only), and **libSQL/Turso** over HTTP. Turso is the default on hosts with no free SQLite (Cloud Run, Vercel, Netlify, Render). Postgres (Vercel/Netlify marketplace) and D1-over-REST from other hosts are not used for now (second dialect; REST limits UNKNOWN).
+- **`ObjectStorage`:** **any S3-compatible provider**, configured per target by generic endpoint, region, bucket and credentials. Operations: presigned PUTs, `HEAD`, byte-range reads (a ranged read must return `206`), write-once conditional creates, deletes; requests are signed with WebCrypto SigV4, no vendor SDK. Targets can be pooled: each stored asset records its `storageTargetId`, new uploads go to the next target once a target reaches its admin-set soft cap, and existing assets keep serving from their original target. Storage bytes are counted exactly from the database (`SUM(bytes)`). No vendor name in the contract or config. Cloudflare R2 is one option and the Cloudflare-host default. A local-disk adapter exists for always-on hosts. Bulk audio never passes through app compute; it is served from cacheable storage/CDN.
 - **`Coordinator`** (leases, rate limits, usage counters): **lives in the app's own database**, no separate service. A `SqlCoordinator` implements each operation as one conditional SQL statement. Cloudflare keeps its Durable Object (own write budget, no setup). Both pass one shared contract test suite. A multi-process Node deployment must use libSQL/Turso, not a SQLite file. Never use KV for locks or counters.
+- **`VoiceTransport`:** live room/session creation, participant tokens and track lifecycle behind the provider-neutral contract in section 7.
 - **`Auth`:** see ADR 0004.
+- **Keep each request lean** so it fits the host's free-tier CPU limit; never use per-listener database writes on hot paths.
 
 ### 4. Setup burden: as few accounts, secrets and steps as possible
 
@@ -47,6 +49,7 @@ Application code talks only to these (never vendor SDKs; lint enforces it): `Dat
 ### 5. Usage tracking and admin-configurable limits (no hardcoded caps)
 
 - Euno tracks its own usage of storage, database, requests and voice on every host, shown in Admin as "estimated by Euno".
+- A **metric registry** that adapters declare into, and a per-scope **evaluator** that answers "is this metric or provider over its limit?".
 - **Neutral metric names** (for example `db.rows_written`, `storage.bytes`, `http.requests`, `voice.minutes`), each with a provider id and a UTC window; no vendor product names in the generic contract.
 - Counters live behind `Coordinator` and are **batched** so counting does not eat the budget it protects. Limits live in the app database as admin settings, cached briefly.
 - **Limits ship empty.** Provider **presets** are dated data files with the official source URL, never applied silently; first-run setup asks "free plan, paid plan or custom".
@@ -63,7 +66,7 @@ Lazy sweeps on admin and coordinator requests replace cron. Auto-DJ needs no cro
 - **Providers, in order:** Cloudflare first, then Daily, then LiveKit Cloud (backups built after the first works). Which Cloudflare product the adapter uses (raw SFU or RealtimeKit) is settled when the adapter is rewritten, against Cloudflare's official docs. The current adapter calls endpoints that the SFU docs do not list (INFERRED) and its test mocks an API written from the same assumption; it must be replaced and tested against the documented API.
 - **Switching is as seamless as possible.** At a "prepare" threshold Euno issues a backup join in the polled studio state; the DJ pre-warms the backup; clients crossfade; a plain reconnect is only the fallback. The real gap is measured before anything is called seamless. No switching back within a show.
 - **When free voice runs out:** listeners keep music and see "live voice paused"; the DJ's voice is never cut; a configured backup is always tried first. Thresholds and auto-switching are admin settings and can be turned off.
-- Live voice reaches listeners through the voice service, so listener count drives voice usage.
+- Live voice reaches listeners through the voice service, so listener count drives voice usage. Providers measure free limits differently (participant-minutes versus data volume), which the per-provider metrics must handle.
 
 ## Alternatives & Tradeoffs
 
