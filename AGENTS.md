@@ -200,6 +200,7 @@ People will read, audit, self-host, and contribute to this repository. Write cod
   - `npm run test:mutation` (`node scripts/run-mutation.mjs`) — StrykerJS mutation testing over `core/` and `worker/http/defineRoute.ts`.
   - `npm run test:e2e` (`node scripts/run-e2e.mjs`) — Playwright Chromium + WebKit geometry, stress-text (`3–60` chars), keyboard focus, and chaos tests.
   - `npm run deploy:dry-run` (`wrangler deploy --dry-run`) — Verify built Worker + Static Assets + D1/R2/SQLite DO packaging.
+  - CI (`.github/workflows/ci.yml`, `mutation.yml`) runs all of the above on pull requests and pushes to `main` (mutation tests weekly, on demand, and on pushes to `main` that touch mutated code). A phase exit gate needs a passing CI run.
 - **Directory map:**
   - `core/` — Pure broadcast/clock/audio primitives (zero DOM, UI, vendor SDK, or module imports).
   - `platform/contracts/` & `platform/adapters/` & `platform/db/` — Provider interfaces, Drizzle SQLite schema, and Cloudflare adapters (`ChannelCoordinator` SQLite Durable Object).
