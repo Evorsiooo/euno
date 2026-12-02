@@ -104,15 +104,42 @@ export interface VirtualOnAirCursor {
   readonly loopDurationMs: number;
 }
 
-function selectTransitionCurve(
-  outgoing: PreparedTrackCueMeta,
-  incoming: PreparedTrackCueMeta,
-  tierCapabilities: TierCapabilities,
-): AutomixCurve {
-  if (outgoing.isJingle || incoming.isJingle) {
-    return "cut";
+/** Inputs for {@link resolveTransitionExecution}. */
+export interface TransitionExecutionInput {
+  /** Overlap the schedule leaves between the two items, in integer ms. */
+  readonly overlapMs: number;
+  readonly outgoingIsJingle: boolean;
+  readonly incomingIsJingle: boolean;
+  readonly tierCapabilities: TierCapabilities;
+  /** Crossfade cap for the `"hard_cut"` tier mode. Defaults to {@link MINIMAL_TIER_MAX_CROSSFADE_MS}. */
+  readonly minimalMaxCrossfadeMs?: number;
+}
+
+/**
+ * The one place that decides how long a crossfade really is and which curve it
+ * uses on a given device. Used by the server-side planner and by the listener
+ * playback machine, so both always agree.
+ *
+ * - Jingles are always a hard cut with no overlap.
+ * - On the `"hard_cut"` tier mode the overlap is capped (default 250 ms).
+ */
+export function resolveTransitionExecution(input: TransitionExecutionInput): {
+  readonly fadeMs: number;
+  readonly curve: AutomixCurve;
+} {
+  if (input.outgoingIsJingle || input.incomingIsJingle) {
+    return { fadeMs: 0, curve: "hard_cut" };
   }
-  return tierCapabilities.crossfadeMode;
+  const overlapMs = Math.max(0, Math.round(input.overlapMs));
+  const curve = input.tierCapabilities.crossfadeMode;
+  if (curve === "hard_cut") {
+    return { fadeMs: Math.min(overlapMs, input.minimalMaxCrossfadeMs ?? MINIMAL_TIER_MAX_CROSSFADE_MS), curve };
+  }
+  return { fadeMs: overlapMs, curve };
+}
+
+function hasUsableBpm(meta: PreparedTrackCueMeta): meta is PreparedTrackCueMeta & { readonly bpm: number } {
+  return meta.bpm !== null && Number.isFinite(meta.bpm) && meta.bpm > 0;
 }
 
 function computeBeatmatchTempoRatio(
@@ -120,17 +147,7 @@ function computeBeatmatchTempoRatio(
   incoming: PreparedTrackCueMeta,
   allowBeatmatchTimeStretch: boolean,
 ): { readonly tempoRatio: number; readonly isBeatmatched: boolean; readonly bestIncomingBpm: number | null } {
-  if (
-    !allowBeatmatchTimeStretch ||
-    outgoing.isJingle ||
-    incoming.isJingle ||
-    outgoing.bpm === null ||
-    incoming.bpm === null ||
-    !Number.isFinite(outgoing.bpm) ||
-    !Number.isFinite(incoming.bpm) ||
-    outgoing.bpm <= 0 ||
-    incoming.bpm <= 0
-  ) {
+  if (!allowBeatmatchTimeStretch || outgoing.isJingle || incoming.isJingle || !hasUsableBpm(outgoing) || !hasUsableBpm(incoming)) {
     return { tempoRatio: 1, isBeatmatched: false, bestIncomingBpm: null };
   }
 
@@ -148,11 +165,12 @@ function computeBeatmatchTempoRatio(
   }
 
   const rawRatio = outgoing.bpm / bestIncomingBpm;
-  const clamped = Math.max(
-    MIN_BEATMATCH_TEMPO_RATIO,
-    Math.min(MAX_BEATMATCH_TEMPO_RATIO, rawRatio),
-  );
-  return { tempoRatio: clamped, isBeatmatched: true, bestIncomingBpm };
+  // A ratio outside the safe range cannot make the tempos match, so the pair is
+  // not beatmatched. Claiming it is would align beat phase on the wrong tempo.
+  if (rawRatio < MIN_BEATMATCH_TEMPO_RATIO || rawRatio > MAX_BEATMATCH_TEMPO_RATIO) {
+    return { tempoRatio: 1, isBeatmatched: false, bestIncomingBpm: null };
+  }
+  return { tempoRatio: rawRatio, isBeatmatched: true, bestIncomingBpm };
 }
 
 function positiveMod(value: number, modulus: number): number {
@@ -245,7 +263,7 @@ function resolveCrossfadeBounds(
  * Guarantees:
  * - Never enables beatmatch time-stretching for jingles, missing BPMs, or
  *   when `tierCapabilities.allowBeatmatchTimeStretch === false`.
- * - Clamps crossfade duration for `"minimal"` tier (`crossfadeMode === "cut"`).
+ * - Clamps crossfade duration for `"minimal"` tier (`crossfadeMode === "hard_cut"`).
  * - Throws `RangeError` if track durations or crossfade durations are invalid.
  */
 export function planAutomixTransition(input: PlanAutomixTransitionInput): AutomixTransitionPlan {
@@ -258,14 +276,13 @@ export function planAutomixTransition(input: PlanAutomixTransitionInput): Automi
   }
 
   const bounds = resolveCrossfadeBounds(outgoing, incoming);
-  const curve = selectTransitionCurve(outgoing, incoming, tierCapabilities);
-
-  let desiredMs = requestedCrossfadeMs;
-  if (outgoing.isJingle || incoming.isJingle) {
-    desiredMs = 0;
-  } else if (tierCapabilities.crossfadeMode === "cut") {
-    desiredMs = Math.min(desiredMs, minimalMaxMs);
-  }
+  const { fadeMs: desiredMs, curve } = resolveTransitionExecution({
+    overlapMs: requestedCrossfadeMs,
+    outgoingIsJingle: outgoing.isJingle,
+    incomingIsJingle: incoming.isJingle,
+    tierCapabilities,
+    minimalMaxCrossfadeMs: minimalMaxMs,
+  });
 
   const crossfadeMs = clampInteger(desiredMs, 0, bounds.maxAvailableCrossfadeMs);
   const outgoingFadeStartMs = bounds.outgoingCueOutMs - crossfadeMs;

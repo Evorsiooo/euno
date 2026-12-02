@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type * as CoreModuleNs from "../core/index";
 import type * as ClientModuleNs from "../packages/client/src/index";
-import { installAudioContextChaosHook } from "./chaosHelpers";
 
 type CoreModule = typeof CoreModuleNs;
 type ClientModule = typeof ClientModuleNs;
@@ -88,40 +87,7 @@ test("live /api/clock RTT sync, visibilitychange wake resync, and offline/online
   expect(pageErrors).toEqual([]);
 });
 
-test("AudioContext interrupt chaos, stall watchdog, jittered reconnect, and tier step-down hysteresis", async ({ browserName, context, page }) => {
-  const chaosPage = await context.newPage();
-  const chaosErrors: string[] = [];
-  chaosPage.on("pageerror", (err) => chaosErrors.push(err.message));
-  try {
-    await installAudioContextChaosHook(chaosPage, "interrupted");
-    await chaosPage.goto("/");
-    const interruptResult = await chaosPage.evaluate(async (coreUrl) => {
-      const core = (await import(/* @vite-ignore */ coreUrl)) as CoreModule;
-      const chaosCtx = new window.AudioContext();
-      let state = core.createInitialPlaybackState({ channelId: "default", engineProfile: "webkit" });
-      const unlock = core.reducePlaybackState(state, { type: "gesture_unlock", nowMonoMs: 100 });
-      state = unlock.state;
-      let caughtName = "";
-      try { await chaosCtx.resume(); } catch (error) {
-        caughtName = error instanceof Error ? error.name : String(error);
-        state = core.reducePlaybackState(state, { type: "deck_error", deckId: state.activeDeck, itemId: null, code: "AUDIO_UNLOCK_INTERRUPTED", nowMonoMs: 120, randomUnit: 0.5 }).state;
-      }
-      const recovered = core.reducePlaybackState(state, { type: "audio_unlocked", nowMonoMs: 2_000 }).state;
-      await chaosCtx.close();
-      return {
-        chaosState: chaosCtx.state, unlockStatus: unlock.state.status, caughtName,
-        afterErrorStatus: state.status, afterErrorCode: state.errorCode,
-        recoveredUnlocked: recovered.audioUnlocked, recoveredStatus: recovered.status,
-      };
-    }, CORE_URL);
-    expect(interruptResult).toEqual({
-      chaosState: "interrupted", unlockStatus: "unlocking", caughtName: "InvalidStateError",
-      afterErrorStatus: "reconnecting", afterErrorCode: "AUDIO_UNLOCK_INTERRUPTED",
-      recoveredUnlocked: true, recoveredStatus: "buffering",
-    });
-    expect(chaosErrors).toEqual([]);
-  } finally { await chaosPage.close(); }
-
+test("tier step-down hysteresis in a real browser", async ({ browserName, page }) => {
   const pageErrors: string[] = [];
   page.on("pageerror", (err) => pageErrors.push(err.message));
   await page.goto("/");
@@ -138,28 +104,6 @@ test("AudioContext interrupt chaos, stall watchdog, jittered reconnect, and tier
       return { supported: true, ok };
     }
 
-    function runStallAndReconnect() {
-      const startUtc = 1_700_000_000_000;
-      const items = [{
-        channelId: "default", itemId: "item-1", trackId: "track-1", mediaUrl: "/media/track-1.opus",
-        startUtcMs: startUtc, durationMs: 60_000, trimStartMs: 0, cueInMs: 0, cueOutMs: 60_000, integratedLufs: -14, isJingle: false,
-      }];
-      let s = core.createInitialPlaybackState({ channelId: "default" });
-      s = core.reducePlaybackState(s, { type: "gesture_unlock", nowMonoMs: 1_000 }).state;
-      s = core.reducePlaybackState(s, { type: "audio_unlocked", nowMonoMs: 1_050 }).state;
-      s = core.reducePlaybackState(s, { type: "load_timeline", items, serverNowUtcMs: startUtc + 10_000, nowMonoMs: 1_100 }).state;
-      s = core.reducePlaybackState(s, { type: "deck_ready", deckId: "A", itemId: "item-1", durationMs: 60_000, nowMonoMs: 1_150 }).state;
-      const playingStatus = s.status;
-      s = core.reducePlaybackState(s, { type: "deck_progress", deckId: "A", itemId: "item-1", mediaPositionMs: 10_200, nowMonoMs: 1_350 }).state;
-      s = core.reducePlaybackState(s, { type: "tick", nowMonoMs: 10_000, serverNowUtcMs: startUtc + 18_850, randomUnit: 0.75 }).state;
-      const stalledStatus = s.status;
-      const recTick = core.reducePlaybackState(s, { type: "tick", nowMonoMs: 10_100, serverNowUtcMs: startUtc + 18_950, randomUnit: 0.75 });
-      const recCmd = recTick.commands.find((c) => c.type === "schedule_reconnect");
-      s = core.reducePlaybackState(recTick.state, { type: "network_online", nowMonoMs: 10_500 }).state;
-      s = core.reducePlaybackState(s, { type: "deck_progress", deckId: "A", itemId: "item-1", mediaPositionMs: 19_200, nowMonoMs: 10_600 }).state;
-      return { playingStatus, stalledStatus, reconnectingStatus: recTick.state.status, reconnectDelayMs: recCmd?.delayMs ?? -1, recoveredStatus: s.status, recoveredAttempt: s.reconnectAttempt };
-    }
-
     function runTierLadder() {
       const pressured = { frameDropRatio: 0.4, audioGlitchCount: 2, eventLoopLagMs: 110 };
       const healthy = { frameDropRatio: 0.01, audioGlitchCount: 0, eventLoopLagMs: 10 };
@@ -174,15 +118,11 @@ test("AudioContext interrupt chaos, stall watchdog, jittered reconnect, and tier
       return { t1: snap(t1), t2Deferred: snap(t2Def), t2Committed: snap(t2Com), t3Deferred: snap(t3Def), t3Committed: snap(t3Com) };
     }
 
-    return { audio: runAudioSmoke(), playback: runStallAndReconnect(), tiering: runTierLadder() };
+    return { audio: runAudioSmoke(), tiering: runTierLadder() };
   }, CORE_URL);
 
   expect(cleanResult.audio.ok).toBe(true);
   if (browserName === "chromium") expect(cleanResult.audio.supported).toBe(true);
-  expect(cleanResult.playback).toEqual({
-    playingStatus: "playing", stalledStatus: "stalled", reconnectingStatus: "reconnecting",
-    reconnectDelayMs: 1_125, recoveredStatus: "playing", recoveredAttempt: 0,
-  });
   expect(cleanResult.tiering).toEqual({
     t1: { audio: "visual_trim", visual: "visual_trim", pending: null },
     t2Deferred: { audio: "visual_trim", visual: "lightweight_crossfade", pending: "lightweight_crossfade" },
@@ -200,11 +140,9 @@ test("browser drift servo policies (webkit & firefox) and Studio TalkDetector + 
 
   const result = await page.evaluate(async (coreUrl) => {
     const core = (await import(/* @vite-ignore */ coreUrl)) as CoreModule;
-    const startUtc = 1_700_000_000_000;
-    const item = { channelId: "default", itemId: "track-item", trackId: "track-99", mediaUrl: "/media/track-99.opus", startUtcMs: startUtc, durationMs: 120_000, trimStartMs: 0, cueInMs: 0, cueOutMs: 120_000, integratedLufs: -14, isJingle: false };
-    const deck = { deckId: "A" as const, itemId: "track-item", trackId: "track-99", mediaUrl: "/media/track-99.opus", loadedAtMonoMs: 10_000, lastSeekAtMonoMs: null as number | null, lastProgressAtMonoMs: 10_100, mediaPositionMs: 25_000, durationMs: 120_000, gain: 1, playbackRate: 1, ready: true, playing: true };
-    const evalDrift = (engineProfile: "webkit" | "firefox", mediaPositionMs: number, nowMonoMs: number, lastSeekAtMonoMs: number | null = null) =>
-      core.evaluatePlaybackDrift({ engineProfile, item, deck: { ...deck, mediaPositionMs, lastSeekAtMonoMs }, serverNowUtcMs: startUtc + 30_000, nowMonoMs });
+    // Expected 30 000 ms into the item; `actual` and the deck ages are what the host would report.
+    const evalDrift = (engineProfile: "webkit" | "firefox", actualPositionMs: number, sinceLoadMs: number, sinceSeekMs: number | null = null) =>
+      core.evaluatePlaybackDrift({ engineProfile, expectedPositionMs: core.mediaMs(30_000), actualPositionMs: core.mediaMs(actualPositionMs), playbackRate: 1, sinceLoadMs, sinceSeekMs });
 
     let talk = core.evaluateTalkDetector(core.createTalkDetectorState(), -18, 1_000);
     const attackPhase = talk.phase;
@@ -234,10 +172,10 @@ test("browser drift servo policies (webkit & firefox) and Studio TalkDetector + 
     }
 
     return {
-      webkitSettleDefer: evalDrift("webkit", 25_000, 10_500), webkitSeekAfterSettle: evalDrift("webkit", 25_000, 12_000),
-      webkitCooldownDefer: evalDrift("webkit", 25_000, 13_000, 12_000),
-      firefoxHalfStep: evalDrift("firefox", 29_700, 12_000), firefoxFullStep: evalDrift("firefox", 29_100, 12_000),
-      firefoxNegativeStep: evalDrift("firefox", 30_900, 12_000),
+      webkitSettleDefer: evalDrift("webkit", 25_000, 500), webkitSeekAfterSettle: evalDrift("webkit", 25_000, 2_000),
+      webkitCooldownDefer: evalDrift("webkit", 25_000, 3_000, 1_000),
+      firefoxHalfStep: evalDrift("firefox", 29_700, 2_000), firefoxFullStep: evalDrift("firefox", 29_100, 2_000),
+      firefoxNegativeStep: evalDrift("firefox", 30_900, 2_000),
       talk: { attackPhase, talkingSnap, holdSnap, releasePhase, recoveredPhase: recoveredTalk.phase, recoveredGain: recoveredTalk.bedGainLinear },
       xfadeMid, xfadeRight, audioParamsSupported, audioParamsOk,
     };

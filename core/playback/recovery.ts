@@ -1,0 +1,60 @@
+/**
+ * Failure handling: jittered exponential backoff, and the move into
+ * `recovering` or `failed`.
+ */
+import { monoPlus } from "../clock/time";
+import { stopAll, patch, type Run } from "./run";
+import { type FailureCode } from "./types";
+
+function assertDelayInputs(attempt: number, randomUnit: number, jitterRatio: number): void {
+  if (!Number.isInteger(attempt) || attempt < 0) {
+    throw new RangeError("attempt must be a non-negative integer");
+  }
+  if (!Number.isFinite(randomUnit) || randomUnit < 0 || randomUnit > 1) {
+    throw new RangeError("randomUnit must be a finite number in [0, 1]");
+  }
+  if (!Number.isFinite(jitterRatio) || jitterRatio < 0 || jitterRatio > 0.5) {
+    throw new RangeError("jitterRatio must be in [0, 0.5]");
+  }
+}
+
+/**
+ * Computes a jittered exponential-backoff delay in integer ms.
+ * `attempt` is zero-based; `randomUnit` must be in `[0, 1]`.
+ */
+export function computeReconnectDelayMs(
+  attempt: number,
+  randomUnit: number,
+  config: { readonly baseDelayMs?: number; readonly maxDelayMs?: number; readonly jitterRatio?: number } = {},
+): number {
+  assertDelayInputs(attempt, randomUnit, config.jitterRatio ?? 0.25);
+  const baseDelayMs = Math.max(1, Math.round(config.baseDelayMs ?? 1_000));
+  const maxDelayMs = Math.max(baseDelayMs, Math.round(config.maxDelayMs ?? 30_000));
+  const jitterRatio = config.jitterRatio ?? 0.25;
+  const expBase = Math.min(maxDelayMs, baseDelayMs * Math.pow(2, Math.min(attempt, 30)));
+  const factor = 1 + jitterRatio * (randomUnit * 2 - 1);
+  return Math.min(maxDelayMs, Math.max(baseDelayMs, Math.round(expBase * factor)));
+}
+
+/**
+ * Stops everything and schedules a retry, or gives up after the configured
+ * number of consecutive failures. The retry itself is a deadline the machine
+ * returns, not a timer the host has to manage.
+ */
+export function recover(run: Run, code: FailureCode): void {
+  const streak = run.state.retryStreak;
+  stopAll(run);
+  if (streak >= run.cfg.maxReconnectAttempts) {
+    patch(run, { transport: { kind: "failed", code } });
+    return;
+  }
+  const delayMs = computeReconnectDelayMs(streak, run.state.randomUnit, {
+    baseDelayMs: run.cfg.reconnectBaseDelayMs,
+    maxDelayMs: run.cfg.reconnectMaxDelayMs,
+    jitterRatio: run.cfg.reconnectJitterRatio,
+  });
+  patch(run, {
+    retryStreak: streak + 1,
+    transport: { kind: "recovering", retryAtMono: monoPlus(run.now, delayMs), code },
+  });
+}

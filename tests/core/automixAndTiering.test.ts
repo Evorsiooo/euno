@@ -136,16 +136,26 @@ describe("core/automix/transitionPlanner", () => {
       incoming: makeCueMeta({ bpm: 100 }),
       tierCapabilities: fullCaps,
     });
-    expect(clamped.incomingTempoRatio).toBe(1.08);
+    // 140 BPM into 100 BPM is far outside the safe range: not beatmatched.
+    expect(clamped.incomingTempoRatio).toBe(1);
+    expect(clamped.isBeatmatched).toBe(false);
+
+    const inRange = planAutomixTransition({
+      outgoing: makeCueMeta({ bpm: 120 }),
+      incoming: makeCueMeta({ bpm: 125 }),
+      tierCapabilities: fullCaps,
+    });
+    expect(inRange.isBeatmatched).toBe(true);
+    expect(inRange.incomingTempoRatio).toBeCloseTo(0.96, 5);
 
     const minPlan = planAutomixTransition({ outgoing: out, incoming: inc, tierCapabilities: minCaps, minimalMaxCrossfadeMs: 0 });
     expect(minPlan.crossfadeMs).toBe(0);
-    expect(minPlan.curve).toBe("cut");
+    expect(minPlan.curve).toBe("hard_cut");
     expect(minPlan.isBeatmatched).toBe(false);
 
     const jinglePlan = planAutomixTransition({ outgoing: out, incoming: makeCueMeta({ isJingle: true }), tierCapabilities: fullCaps });
     expect(jinglePlan.crossfadeMs).toBe(0);
-    expect(jinglePlan.curve).toBe("cut");
+    expect(jinglePlan.curve).toBe("hard_cut");
     expect(jinglePlan.isBeatmatched).toBe(false);
 
     expect(() => planAutomixTransition({ outgoing: makeCueMeta({ durationMs: 0 }), incoming: inc, tierCapabilities: fullCaps })).toThrow("Track durationMs must be > 0");
@@ -269,7 +279,7 @@ describe("core/tiering/deviceTierLadder", () => {
       allowBeatmatchTimeStretch: false, allowFullPcmDecode: false, allowLiveEqFx: false, highFreqMeters: false, crossfadeMode: "linear",
     });
     expect(getTierCapabilities("minimal")).toEqual({
-      allowBeatmatchTimeStretch: false, allowFullPcmDecode: false, allowLiveEqFx: false, highFreqMeters: false, crossfadeMode: "cut",
+      allowBeatmatchTimeStretch: false, allowFullPcmDecode: false, allowLiveEqFx: false, highFreqMeters: false, crossfadeMode: "hard_cut",
     });
 
     const init = createTierLadderState();

@@ -1,16 +1,13 @@
 /**
  * Clean-room playback drift servo with browser-engine-specific protections.
  *
- * Compares authoritative server schedule progress against observed deck media
- * position and emits safe rate-nudges, hard seeks, or deferred-seek decisions
+ * Compares authoritative server schedule progress against the deck's media
+ * position (already moved forward to "now" by the caller) and emits safe rate-nudges, hard seeks, or deferred-seek decisions
  * tailored to `standard`, `webkit`, and `firefox` media engines.
  */
-import { clampInteger, toSafeIntegerMs } from "../clock/serverClock";
-import {
-  type BrowserEngineProfile,
-  type DeckSnapshot,
-  type ScheduledTimelineItem,
-} from "./types";
+import { toSafeIntegerMs } from "../clock/serverClock";
+import { type MediaMs } from "../clock/time";
+import { type BrowserEngineProfile } from "./types";
 
 /** Tunable thresholds and rate-clamping bounds for {@link evaluatePlaybackDrift}. */
 export interface DriftServoConfig {
@@ -34,18 +31,24 @@ export interface DriftServoConfig {
   readonly conservativeRateMax?: number;
 }
 
-/** Input snapshot required to evaluate drift on a single deck. */
+/** Input required to evaluate drift on a single playing deck. */
 export interface DriftEvaluationInput {
   /** Active browser engine profile. */
   readonly engineProfile: BrowserEngineProfile;
-  /** Authoritative scheduled item expected on `deck`. */
-  readonly item: ScheduledTimelineItem;
-  /** Observed snapshot of the deck playing `item`. */
-  readonly deck: DeckSnapshot;
-  /** Estimated current server UTC time in integer ms. */
-  readonly serverNowUtcMs: number;
-  /** Current monotonic client timestamp in integer ms. */
-  readonly nowMonoMs: number;
+  /** Where the schedule says the deck should be right now. */
+  readonly expectedPositionMs: MediaMs;
+  /**
+   * Where the deck is right now: the last reported position moved forward by the
+   * time since that report, at the deck's rate. Comparing a stale report to the
+   * current schedule would read as drift on perfectly synced playback.
+   */
+  readonly actualPositionMs: MediaMs;
+  /** Rate currently set on the deck. */
+  readonly playbackRate: number;
+  /** Monotonic ms since the deck was loaded. */
+  readonly sinceLoadMs: number;
+  /** Monotonic ms since the last seek on this deck, or `null` if none. */
+  readonly sinceSeekMs: number | null;
 }
 
 /** Reason a seek was deferred instead of executed immediately. */
@@ -164,64 +167,33 @@ function clampRate(rate: number, minRate: number, maxRate: number): number {
   return Math.round(rate * 10_000) / 10_000;
 }
 
-/**
- * Computes the expected media playback offset in integer milliseconds for
- * `item` at `serverNowUtcMs`, clamped to `[trimStartMs, trimStartMs + durationMs]`.
- */
-export function computeExpectedMediaPositionMs(
-  item: ScheduledTimelineItem,
-  serverNowUtcMs: number,
-): number {
-  const nowUtc = toSafeIntegerMs(serverNowUtcMs, "serverNowUtcMs");
-  const startUtc = toSafeIntegerMs(item.startUtcMs, "item.startUtcMs");
-  const trimStart = toSafeIntegerMs(item.trimStartMs, "item.trimStartMs");
-  const duration = toSafeIntegerMs(item.durationMs, "item.durationMs");
-
-  if (trimStart < 0 || duration < 0) {
-    throw new RangeError("item trimStartMs and durationMs must be non-negative");
-  }
-
-  const rawPosition = nowUtc - startUtc + trimStart;
-  return clampInteger(rawPosition, trimStart, trimStart + duration);
-}
-
 function checkWebkitSeekGuard(
-  deck: DeckSnapshot,
-  nowMonoMs: number,
+  input: DriftEvaluationInput,
   driftMs: number,
   expectedPositionMs: number,
   cfg: ResolvedServoConfig,
 ): DriftCorrection | null {
-  if (deck.loadedAtMonoMs === null) {
+  // Assumption carried over from the first version, NOT yet verified against
+  // real WebKit: seeks right after load or right after another seek may be
+  // ignored or mis-applied, so they are spaced out and the caller retries later.
+  // The real-browser test for this is tracked in the roadmap.
+  if (input.sinceLoadMs < cfg.minSettleAfterLoadMs) {
     return {
       kind: "defer_seek",
       reason: "settling_after_load",
       driftMs,
       expectedPositionMs,
-      retryAfterMs: cfg.minSettleAfterLoadMs,
+      retryAfterMs: cfg.minSettleAfterLoadMs - input.sinceLoadMs,
     };
   }
-  const sinceLoadMs = Math.max(0, nowMonoMs - deck.loadedAtMonoMs);
-  if (sinceLoadMs < cfg.minSettleAfterLoadMs) {
+  if (input.sinceSeekMs !== null && input.sinceSeekMs < cfg.seekCooldownMs) {
     return {
       kind: "defer_seek",
-      reason: "settling_after_load",
+      reason: "seek_cooldown",
       driftMs,
       expectedPositionMs,
-      retryAfterMs: cfg.minSettleAfterLoadMs - sinceLoadMs,
+      retryAfterMs: cfg.seekCooldownMs - input.sinceSeekMs,
     };
-  }
-  if (deck.lastSeekAtMonoMs !== null) {
-    const sinceSeekMs = Math.max(0, nowMonoMs - deck.lastSeekAtMonoMs);
-    if (sinceSeekMs < cfg.seekCooldownMs) {
-      return {
-        kind: "defer_seek",
-        reason: "seek_cooldown",
-        driftMs,
-        expectedPositionMs,
-        retryAfterMs: cfg.seekCooldownMs - sinceSeekMs,
-      };
-    }
   }
   return null;
 }
@@ -274,19 +246,12 @@ export function evaluatePlaybackDrift(
   config: DriftServoConfig = {},
 ): DriftCorrection {
   const cfg = resolveConfig(config);
-  const nowMonoMs = toSafeIntegerMs(input.nowMonoMs, "nowMonoMs");
-  const expectedPositionMs = computeExpectedMediaPositionMs(input.item, input.serverNowUtcMs);
-
-  if (!input.deck.ready || !input.deck.playing || input.deck.itemId !== input.item.itemId) {
-    return { kind: "noop", driftMs: 0, expectedPositionMs };
-  }
-
-  const actualPositionMs = toSafeIntegerMs(input.deck.mediaPositionMs, "deck.mediaPositionMs");
-  const driftMs = expectedPositionMs - actualPositionMs;
+  const expectedPositionMs = input.expectedPositionMs;
+  const driftMs = expectedPositionMs - input.actualPositionMs;
   const absDriftMs = Math.abs(driftMs);
 
   if (absDriftMs <= cfg.deadbandMs) {
-    if (Math.abs(input.deck.playbackRate - 1) > 1e-6) {
+    if (Math.abs(input.playbackRate - 1) > 1e-6) {
       return { kind: "rate_nudge", playbackRate: 1, driftMs, expectedPositionMs };
     }
     return { kind: "noop", driftMs, expectedPositionMs };
@@ -297,16 +262,11 @@ export function evaluatePlaybackDrift(
   }
 
   if (input.engineProfile === "webkit") {
-    const deferred = checkWebkitSeekGuard(input.deck, nowMonoMs, driftMs, expectedPositionMs, cfg);
+    const deferred = checkWebkitSeekGuard(input, driftMs, expectedPositionMs, cfg);
     if (deferred !== null) {
       return deferred;
     }
   }
 
-  return {
-    kind: "seek",
-    positionMs: expectedPositionMs,
-    driftMs,
-    expectedPositionMs,
-  };
+  return { kind: "seek", positionMs: expectedPositionMs, driftMs, expectedPositionMs };
 }

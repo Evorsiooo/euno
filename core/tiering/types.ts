@@ -14,7 +14,7 @@ export type DeviceTier =
 export type TierManualOverride = "auto" | "full" | "lite";
 
 /** Crossfade curve mode supported by a tier's audio pipeline. */
-export type TierCrossfadeMode = "equal_power" | "linear" | "cut";
+export type TierCrossfadeMode = "equal_power" | "linear" | "hard_cut";
 
 /** Feature capabilities granted by a specific `DeviceTier`. */
 export interface TierCapabilities {
@@ -127,7 +127,7 @@ const TIER_CAPABILITIES: Record<DeviceTier, TierCapabilities> = {
     allowFullPcmDecode: false,
     allowLiveEqFx: false,
     highFreqMeters: false,
-    crossfadeMode: "cut",
+    crossfadeMode: "hard_cut",
   },
 };
 
