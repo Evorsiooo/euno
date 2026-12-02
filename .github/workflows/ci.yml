@@ -1,4 +1,4 @@
-# Runs the checks AGENTS.md requires (see docs/decisions/0012). Every job runs
+# Runs the checks AGENTS.md requires (see docs/decisions/0005, decision 6). Every job runs
 # on pull requests and on pushes to main. None needs a secret.
 name: CI
 
