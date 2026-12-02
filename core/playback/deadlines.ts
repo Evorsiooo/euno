@@ -105,7 +105,7 @@ function clockDeadline(state: PlaybackState, cfg: ResolvedPlaybackConfig): MonoM
  */
 export function nextWake(state: PlaybackState, now: MonoMs, cfg: ResolvedPlaybackConfig): MonoMs | null {
   const refresh = state.refreshDueMono;
-  const deadlines: Deadlines = isActive(state)
+  const deadlines: Deadlines = isActive(state) && state.transport.kind !== "failed"
     ? [
         refresh,
         clockDeadline(state, cfg),
