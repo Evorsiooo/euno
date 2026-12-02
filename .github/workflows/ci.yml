@@ -21,7 +21,40 @@ env:
   CI: "true"
 
 jobs:
+  # Docs-only pull requests (only *.md, docs/**, LICENSE) skip the heavy jobs.
+  # Anything else, including this workflow, pushes to main and manual runs,
+  # runs everything. A skipped job reports as skipped, not failed.
+  changes:
+    name: Detect docs-only change
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only "$BASE_SHA" HEAD)
+          echo "$changed"
+          if echo "$changed" | grep -Evq '^(.+\.md|docs/.*|LICENSE)$'; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
   static:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     name: Typecheck, lint, styles
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -39,6 +72,8 @@ jobs:
       - run: npm run lint:styles
 
   test:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     name: Unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -54,6 +89,8 @@ jobs:
       - run: npm test
 
   build:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     name: Build, no-modules build, deploy dry-run
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -75,6 +112,8 @@ jobs:
       - run: npm run deploy:dry-run
 
   e2e:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     name: E2E (${{ matrix.browser }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
