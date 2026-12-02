@@ -1,9 +1,18 @@
+import {
+  computeClockSnapshot,
+  selectBestClockSnapshot,
+  type ClockPingSample,
+  type ClockSyncSnapshot,
+} from "../../../core";
+
 /**
- * `@euno/client` headless TypeScript SDK skeleton (ADR 0003).
+ * `@euno/client` headless TypeScript SDK (ADR 0003).
  *
  * Enables external websites (Cloudflare, Vercel, or static hosts) to connect
  * to a CORS-enabled `euno` control plane with bounded timeouts and typed errors.
  */
+
+export type { ClockPingSample, ClockSyncSnapshot };
 
 export interface EunoClientConfig {
   readonly baseUrl: string;
@@ -15,6 +24,13 @@ export interface EunoClientConfig {
 export interface HealthStatusPayload {
   readonly ok: true;
   readonly service: "euno";
+  readonly channelId: string;
+  readonly serverTimeUtcMs: number;
+}
+
+/** Response shape returned by `GET /api/clock`. */
+export interface ClockPayload {
+  readonly ok: true;
   readonly channelId: string;
   readonly serverTimeUtcMs: number;
 }
@@ -37,21 +53,45 @@ export interface EunoClient {
   readonly baseUrl: string;
   readonly channelId: string;
   getHealth(signal?: AbortSignal): Promise<HealthStatusPayload>;
+  getClock(signal?: AbortSignal): Promise<ClockPayload>;
+  /**
+   * Samples `GET /api/clock` `sampleCount` times using monotonic `performance.now()`
+   * timing and returns the lowest-RTT `ClockSyncSnapshot`, or `null` if all samples fail.
+   */
+  syncClock(sampleCount?: number, signal?: AbortSignal): Promise<ClockSyncSnapshot | null>;
+}
+
+function readObjectFields(value: unknown): Map<string, unknown> | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return null;
+  }
+  return new Map<string, unknown>(Object.entries(value));
 }
 
 function isHealthPayload(value: unknown): value is HealthStatusPayload {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+  const fields = readObjectFields(value);
+  if (fields === null) {
     return false;
   }
-  const fields = new Map<string, unknown>(Object.entries(value));
-  const ok = fields.get("ok");
-  const service = fields.get("service");
-  const channelId = fields.get("channelId");
   const serverTimeUtcMs = fields.get("serverTimeUtcMs");
   return (
-    ok === true &&
-    service === "euno" &&
-    typeof channelId === "string" &&
+    fields.get("ok") === true &&
+    fields.get("service") === "euno" &&
+    typeof fields.get("channelId") === "string" &&
+    typeof serverTimeUtcMs === "number" &&
+    Number.isFinite(serverTimeUtcMs)
+  );
+}
+
+function isClockPayload(value: unknown): value is ClockPayload {
+  const fields = readObjectFields(value);
+  if (fields === null) {
+    return false;
+  }
+  const serverTimeUtcMs = fields.get("serverTimeUtcMs");
+  return (
+    fields.get("ok") === true &&
+    typeof fields.get("channelId") === "string" &&
     typeof serverTimeUtcMs === "number" &&
     Number.isFinite(serverTimeUtcMs)
   );
@@ -64,6 +104,45 @@ function resolveTimeoutMs(rawTimeoutMs: number | undefined): number {
   return Math.max(500, Math.trunc(rawTimeoutMs));
 }
 
+function classifyFetchError(
+  error: unknown,
+  label: string,
+  timedOut: boolean,
+  aborted: boolean,
+  timeoutMs: number,
+): EunoClientError {
+  if (error instanceof EunoClientError) {
+    return error;
+  }
+  if (timedOut) {
+    return new EunoClientError("TIMEOUT", `${label} request timed out after ${timeoutMs}ms`);
+  }
+  if (aborted) {
+    return new EunoClientError("ABORTED", `${label} request was aborted`);
+  }
+  return new EunoClientError("NETWORK", "Network error while contacting euno control plane");
+}
+
+async function parseValidatedJson<T>(
+  response: Response,
+  label: string,
+  guard: (value: unknown) => value is T,
+): Promise<T> {
+  if (!response.ok) {
+    throw new EunoClientError("HTTP", `${label} request failed (${response.status})`, response.status);
+  }
+  let json: unknown;
+  try {
+    json = await response.json();
+  } catch {
+    throw new EunoClientError("INVALID_RESPONSE", `Malformed JSON in ${label.toLowerCase()} response`, response.status);
+  }
+  if (!guard(json)) {
+    throw new EunoClientError("INVALID_RESPONSE", `Unexpected ${label.toLowerCase()} response shape`, response.status);
+  }
+  return json;
+}
+
 /**
  * Creates a headless `euno` client instance with bounded request timeouts.
  */
@@ -73,7 +152,16 @@ export function createEunoClient(config: EunoClientConfig): EunoClient {
   const timeoutMs = resolveTimeoutMs(config.timeoutMs);
   const fetchFn = config.fetchImpl ?? globalThis.fetch;
 
-  async function getHealth(externalSignal?: AbortSignal): Promise<HealthStatusPayload> {
+  async function fetchValidatedJson<T>(
+    url: string,
+    label: string,
+    guard: (value: unknown) => value is T,
+    externalSignal?: AbortSignal,
+  ): Promise<T> {
+    if (externalSignal?.aborted) {
+      throw new EunoClientError("ABORTED", "Request aborted before start");
+    }
+
     const controller = new AbortController();
     let timedOut = false;
     const timer = setTimeout(() => {
@@ -84,15 +172,7 @@ export function createEunoClient(config: EunoClientConfig): EunoClient {
     const onExternalAbort = (): void => {
       controller.abort();
     };
-    if (externalSignal) {
-      if (externalSignal.aborted) {
-        clearTimeout(timer);
-        throw new EunoClientError("ABORTED", "Request aborted before start");
-      }
-      externalSignal.addEventListener("abort", onExternalAbort, { once: true });
-    }
-
-    const url = `${normalizedBaseUrl}/api/health?channelId=${encodeURIComponent(channelId)}`;
+    externalSignal?.addEventListener("abort", onExternalAbort, { once: true });
 
     try {
       const response = await fetchFn(url, {
@@ -101,44 +181,76 @@ export function createEunoClient(config: EunoClientConfig): EunoClient {
         cache: "no-store",
         signal: controller.signal,
       });
-
-      if (!response.ok) {
-        throw new EunoClientError("HTTP", `Health request failed (${response.status})`, response.status);
-      }
-
-      let json: unknown;
-      try {
-        json = await response.json();
-      } catch {
-        throw new EunoClientError("INVALID_RESPONSE", "Malformed JSON in health response", response.status);
-      }
-
-      if (!isHealthPayload(json)) {
-        throw new EunoClientError("INVALID_RESPONSE", "Unexpected health response shape", response.status);
-      }
-      return json;
+      return await parseValidatedJson(response, label, guard);
     } catch (error) {
-      if (error instanceof EunoClientError) {
-        throw error;
-      }
-      if (timedOut) {
-        throw new EunoClientError("TIMEOUT", `Health request timed out after ${timeoutMs}ms`);
-      }
-      if (controller.signal.aborted) {
-        throw new EunoClientError("ABORTED", "Health request was aborted");
-      }
-      throw new EunoClientError("NETWORK", "Network error while contacting euno control plane");
+      throw classifyFetchError(error, label, timedOut, controller.signal.aborted, timeoutMs);
     } finally {
       clearTimeout(timer);
-      if (externalSignal) {
-        externalSignal.removeEventListener("abort", onExternalAbort);
+      externalSignal?.removeEventListener("abort", onExternalAbort);
+    }
+  }
+
+  function getHealth(externalSignal?: AbortSignal): Promise<HealthStatusPayload> {
+    const url = `${normalizedBaseUrl}/api/health?channelId=${encodeURIComponent(channelId)}`;
+    return fetchValidatedJson(url, "Health", isHealthPayload, externalSignal);
+  }
+
+  function getClock(externalSignal?: AbortSignal): Promise<ClockPayload> {
+    const url = `${normalizedBaseUrl}/api/clock?channelId=${encodeURIComponent(channelId)}`;
+    return fetchValidatedJson(url, "Clock", isClockPayload, externalSignal);
+  }
+
+  async function collectClockSample(externalSignal?: AbortSignal): Promise<ClockPingSample | null> {
+    try {
+      const clientSendMonoMs = Math.trunc(performance.now());
+      const payload = await getClock(externalSignal);
+      const clientReceiveMonoMs = Math.trunc(performance.now());
+      const sample: ClockPingSample = {
+        clientSendMonoMs,
+        clientReceiveMonoMs,
+        serverTimeUtcMs: payload.serverTimeUtcMs,
+      };
+      // Validate monotonicity and safe integer bounds immediately via core math.
+      computeClockSnapshot(sample);
+      return sample;
+    } catch (error) {
+      if (error instanceof EunoClientError && error.code === "ABORTED") {
+        throw error;
+      }
+      return null;
+    }
+  }
+
+  async function syncClock(
+    sampleCount = 3,
+    externalSignal?: AbortSignal,
+  ): Promise<ClockSyncSnapshot | null> {
+    if (externalSignal?.aborted) {
+      throw new EunoClientError("ABORTED", "Clock sync aborted before start");
+    }
+    if (!Number.isFinite(sampleCount)) {
+      return null;
+    }
+    const targetSamples = Math.trunc(sampleCount);
+    if (targetSamples <= 0) {
+      return null;
+    }
+
+    const samples: ClockPingSample[] = [];
+    for (let i = 0; i < targetSamples; i += 1) {
+      const sample = await collectClockSample(externalSignal);
+      if (sample !== null) {
+        samples.push(sample);
       }
     }
+    return selectBestClockSnapshot(samples);
   }
 
   return {
     baseUrl: normalizedBaseUrl,
     channelId,
     getHealth,
+    getClock,
+    syncClock,
   };
 }

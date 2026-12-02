@@ -49,3 +49,13 @@ Auditing `ftn-website` surfaced major control-plane and security gaps:
   - Navigating within Admin/Public UI while broadcasting keeps the Studio lease alive until explicit end or disconnect TTL expiry.
   - Unauthenticated, cross-role, and cross-channel mutations fail closed (`401`/`403`); missing secrets abort startup cleanly.
   - Clock sync executes zero DB reads/writes.
+
+## Implementation Notes (Phase 2)
+
+- `GET /api/clock` is stateless and performs zero DB or coordinator calls.
+- Studio lease routes derive the lease holder from the authenticated principal, never from client input. The current holder is redacted for non-admins, and `force` release requires the `admin` role.
+- `SESSION_SECRET` and `CROSS_ORIGIN_SSO_SECRET` must be at least 32 characters; weak values abort with `AuthConfigError`. The worker guard (`ensureAuthConfigured`) enforces this on every `/api/*` request. When `SESSION_SECRET` is unset, public routes still run (so the placeholder deploy and E2E work), an error is logged once per isolate, and protected routes return `401`. There is no fallback secret.
+- SSO bearer principals are namespaced as `sso:<subject>` so they can never collide with local user ids (and so never share a lease `holderId`).
+- Live leases are authoritative in the Durable Object. The D1 `channel_leases` table is a reserved mirror that nothing writes yet, so the cleanup sweep of it is a harmless no-op until a mirror writer exists.
+- Ranged S3 reads reject a `Content-Range` longer than the requested window as well as an oversized `Content-Length`. Session cookies are `HttpOnly`; cross-origin SSO uses HS256 with `CROSS_ORIGIN_SSO_SECRET`.
+- Rate-limit counters live in the `ChannelCoordinator` Durable Object, are validated, and expired rows are pruned on each check.
