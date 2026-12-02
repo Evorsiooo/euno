@@ -29,7 +29,7 @@ Anything not listed in V1 (or marked `[Needs Sign-Off]`) is **out of V1 scope** 
     3. *Lightweight Crossfade* (drops AudioWorklet time-stretching and PCM RAM decoding; preserves cue-aligned fades).
     4. *Minimal Mode* (clean gapless/simple fades, minimal timers).
 - **Multi-Tab & Idle Efficiency:**
-  - Single-owner tab playback coordination via `BroadcastChannel` with smooth crossfade handoff.
+  - Single-owner tab playback coordination using the Web Locks API for ownership (`BroadcastChannel` only carries the crossfade handoff message), with a smooth crossfade handoff.
   - Zero-compute idle mode when 0 listeners are active (`virtualOnAir(channelId)`), plus idempotent server-computed `advance` when active lookahead runs low.
 - **Channel Scoping:**
   - All timelines, schedules, manifests, and live DJ leases key by `channelId` (V1 UI defaults to one primary channel).
@@ -92,7 +92,7 @@ Anything not listed in V1 (or marked `[Needs Sign-Off]`) is **out of V1 scope** 
 ## 5. Admin Console, Media Library & Quota Safety (`app/` + `platform/`)
 
 - **Guided Onboarding & Settings:**
-  - First-run Admin bootstrap + interactive setup checklist (create Admin -> configure storage & secrets -> set station branding -> upload/prepare tracks -> set fallback playlist -> test broadcast).
+  - First-run Admin bootstrap + interactive setup checklist (create Admin -> configure storage -> set station branding -> upload/prepare tracks -> set fallback playlist -> test broadcast).
   - Station appearance & homepage layout customizer (`station.tokens.css`, typography presets, block order/visibility).
   - Built-in `CUSTOMIZING.md`, `modules/_template/`, and `app/custom/` for safe AI-assisted fork customization.
 - **Bulk Upload & Parallel `Prepare` Pipeline:**
@@ -104,7 +104,7 @@ Anything not listed in V1 (or marked `[Needs Sign-Off]`) is **out of V1 scope** 
 - **Usage Tracking & Admin-Configurable Limits ([ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md)):**
   - Host-independent tracking of storage, database, request and voice usage shown in Admin. Limits are never hardcoded caps; admins set them and can turn limits and automatic protection off (for example to spend money deliberately). Works on any supported host.
 - **Multi-Bucket Storage & Quota Circuit-Breakers:**
-  - Admin storage pool config supporting **multi-bucket overflow** (any S3-compatible provider; Cloudflare R2 is one option, Backblaze B2 and Tigris are others) via `storageTargetId` soft caps.
+  - Admin storage pool config supporting **multi-bucket overflow** (any S3-compatible provider; Cloudflare R2 is one option) via `storageTargetId` soft caps.
   - Quota visibility dashboard (`SUM(bytes)` exact storage + `Coordinator` request/write/voice estimates) with admin-configurable caps (never hardcoded; can be switched off) and graceful feature shedding before breaching host free-tier limits.
 - **Update Notice (Admin only):**
   - Admin console shows an **"Update available"** notice with release notes when a newer non-prerelease `euno` GitHub release exists than the built-in deployed version. Cached for a few hours, via an unauthenticated public GitHub request with no new secrets and no station-identifying data; failures silently show no notice, and a setting disables the check entirely.

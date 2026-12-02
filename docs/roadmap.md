@@ -25,19 +25,17 @@ Short summary; each decision's full text is in one ADR:
 
 ## Phase 2 — Core Broadcast Engine ("Icecast") & `platform/` Spine *(NOT complete — in remediation)*
 - Clean-room `core/` (FSL): `ServerClock`, dual-deck playback state machine + Safari/Firefox drift servo, Automix transition planner/player + pluggable `TrackSelector`, gradual adaptive device tiering + optional AFK prompt hooks, and Live Studio WebAudio graph/command protocol.
-- `platform/` interfaces and initial adapters (`Database`, multi-bucket `ObjectStorage`, `Coordinator` + quota accounting/circuit-breakers, `VoiceTransport`, `Auth` + cross-origin signed SSO hook, optional `BotGuard`/`ScheduledCleanup`).
-- **Status:** In remediation (2026-12-02). Independent audits (`audit-core.md`, `audit-platform.md`, `audit-docs.md`) found the exit gate unmet. The Phase 2 code exists but is not verified as meeting it. Existing code and tests for the parts being rewritten are replaced, so their old passing results prove nothing about the new design.
-- **Remaining before this phase can be called complete (in this order, one task at a time: implement, CI, independent review, merge):**
-  1. Generic-message rule: add the leaky-copy test that scans user-facing strings ([ADR 0004](decisions/0004-control-plane-concurrency-and-auth.md)).
-  2. Contracts: usage-metric registry and `recordUsage`, provider-neutral voice join, `Database` migration helper ([ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md)).
-  3. Composition root: `createApp(services, config)` with checked config; move Cloudflare wiring to `hosts/cloudflare/worker.ts`; remove Cloudflare names and built-in Cloudflare numbers from generic layers.
-  4. Self-migrating schema, generated secrets, first-admin setup with a setup code, auth and roles rewrite, drop `users.email` (ADR 0004).
-  5. `SqlCoordinator` and the shared coordinator test suite (Durable Object, local SQLite, libSQL).
-  6. Usage and limits model with real call sites wired, dated preset files, lazy cleanup instead of cron.
-  7. `hosts/node/server.ts` and a Dockerfile; first recorded test on Docker, then Fly; then the libSQL adapter tested against a real Turso database; generic S3 storage config.
-  8. Voice: router and contract, corrected Cloudflare adapter tested against its official API, then Daily, then LiveKit.
-  9. Rewrite the `core/playback/` machine; Web Locks tab ownership; studio snapshots and target time; drop the mixer descriptor ([ADR 0001](decisions/0001-core-broadcast-architecture.md)).
-  10. Triage the audits' remaining findings; stored independent review; update this roadmap.
+- `platform/` interfaces and initial adapters (`Database`, multi-bucket `ObjectStorage`, `Coordinator` + quota accounting/circuit-breakers, `VoiceTransport`, `Auth` + cross-origin signed SSO hook, optional `BotGuard`; expired-upload and stale-lease cleanup is done lazily, see ADR 0003).
+- **Status:** In remediation (2026-12-02). Three independent audits (core, platform, docs; 15 BLOCK, 62 WARN and 39 NOTE findings in total) found the exit gate unmet. The audit reports live in the project's shared files, not in this repo; the rewrites below address their design findings, and step 8 re-checks the rest. The Phase 2 code exists but is not verified as meeting it. Existing code and tests for the parts being rewritten are replaced, so their old passing results prove nothing about the new design.
+- **Remaining before this phase can be called complete (in this order; one task at a time: implement, CI, independent review, merge):**
+  1. Rewrite the `core/playback/` machine; Web Locks tab ownership; studio snapshots and target time; drop the mixer descriptor ([ADR 0001](decisions/0001-core-broadcast-architecture.md)).
+  2. Usage and limits model: metric registry, `recordUsage`, admin limits with off switches, dated preset files, counters written at real call sites; remove Cloudflare names and built-in Cloudflare numbers from generic layers ([ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md)).
+  3. Voice: provider-neutral contract and router, then the corrected Cloudflare adapter tested against its official API, then Daily, then LiveKit.
+  4. Composition root: `createApp(services, config)` with checked config; move Cloudflare wiring to `hosts/cloudflare/worker.ts`.
+  5. Auth and roles rewrite, self-migrating schema, generated secrets, first-admin setup with a setup code, drop `users.email`, and the generic-message string-scan test ([ADR 0004](decisions/0004-control-plane-concurrency-and-auth.md)).
+  6. `SqlCoordinator` and the shared coordinator test suite (Durable Object, local SQLite, libSQL); lazy cleanup instead of cron; correct `Database` batch and transaction behaviour on D1.
+  7. `hosts/node/server.ts` and a Dockerfile; first recorded test on Docker, then Fly; libSQL adapter tested against a real Turso database; generic S3 storage config.
+  8. Fix remaining warnings and missing tests, run a fresh independent audit of Phase 2, store its review in the repo, and update this roadmap.
 - **Exit gate:** Property (`fast-check`), `StrykerJS` mutation score, race/lease, stall/wake, step-down hysteresis, real-browser audio/network chaos tests, and isolated adversarial review pass before UI feature pages exist.
 
 ## Phase 3 — Pre-Code UX Spec, Design Tokens & Empty Shells
@@ -48,7 +46,7 @@ Short summary; each decision's full text is in one ADR:
 ## Phase 4 — Base Azuracast Workflows
 - Studio control commands use polling; voice runs on the multi-provider layer with usage-based switching (ADR 0003, ADR 0001); the Admin usage dashboard shows host-independent usage with admin-configurable limits that can be turned off (ADR 0003).
 1. Auth (username + password, no email; [ADR 0004](decisions/0004-control-plane-concurrency-and-auth.md)) + first-run Admin bootstrap + guided onboarding checklist + cross-origin auth/role sync + channel/branding/layout customization + privacy-by-design zero-IP-logging defaults.
-2. Media Library + parallel Web-Worker `Prepare` + `.m3u`/`.pls` playlist folder import + Jingle Mode + *Once per X* / sequential playlists + write-once two-phase presigned R2/B2 upload + orphan cleanup + quota circuit-breakers.
+2. Media Library + parallel Web-Worker `Prepare` + `.m3u`/`.pls` playlist folder import + Jingle Mode + *Once per X* / sequential playlists + write-once two-phase presigned S3-compatible upload + orphan cleanup + quota circuit-breakers.
 3. DST-safe Schedule (weekly, biweekly, one-off + exception dates) & conflict engine + authoritative Auto-DJ `advance` + Public Player/Schedule UI + `@euno/client` headless SDK (`INTEGRATING.md`) + `CUSTOMIZING.md`.
 4. Live Studio (Voice-over-AutoDJ + DJ Desk + separated multi-track Replays).
 5. Admin "update available" notice (per [ADR 0004](decisions/0004-control-plane-concurrency-and-auth.md)): cached, unauthenticated public GitHub Releases check against the built-in deployed version, shown only in Admin with sanitized release notes, graceful failure, opt-out, and a link to a documented **"sync your repo"** guide (sync with upstream, re-check `app/custom/`, apply migrations if the host needs it, redeploy). It never updates the site itself.
