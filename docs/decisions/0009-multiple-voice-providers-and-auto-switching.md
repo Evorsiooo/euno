@@ -1,0 +1,35 @@
+# 0009. Multiple Voice Providers & Automatic Switching
+
+- **Status:** Accepted
+- **Date:** 2026-12-02
+- **Amends:** [0001](0001-core-broadcast-architecture.md) and [0003](0003-runtime-stack-platform-adapters-and-portability.md) (`VoiceTransport`)
+
+## Context
+
+ADR 0003 defines one `VoiceTransport` contract and names Cloudflare Realtime, LiveKit Cloud and Daily as possible providers. Only a Cloudflare adapter exists. `audit-platform.md` (finding B1, `VERIFIED` against Cloudflare's official API description) reports that this adapter calls rooms and tokens endpoints that the raw Cloudflare SFU API does not list; rooms and participant tokens belong to a different Cloudflare product (RealtimeKit). Its test uses a mock written from the same invented API, so it proves nothing about Cloudflare.
+
+The owner asked whether all three provider kinds could be implemented, with usage tracking and automatic switching when one nears its limit, including during a broadcast.
+
+## Decision
+
+1. **Multiple voice providers behind the one `VoiceTransport` contract.** The three kinds under consideration:
+   - Cloudflare SFU;
+   - a RealtimeKit-style room provider;
+   - LiveKit or Daily.
+   Which ones ship first is **open** (see [`docs/open-questions.md`](../open-questions.md)).
+2. **Usage tracking per provider** (ADR 0008).
+3. **Automatic switching** to another provider when the active one nears its limit, **including in the middle of a broadcast**.
+4. **Mid-broadcast switching is not seamless.** A brief reconnect is accepted by the owner and must be documented as such. It must not be described as seamless.
+5. **Admin controls it.** Switching thresholds are admin-configurable and automatic switching can be turned off (ADR 0008).
+6. **The existing Cloudflare voice adapter must be fixed.** It is unverified and likely wrong against Cloudflare's docs. The fix must be verified against the official documentation, and its test must exercise the real API contract, not an invented mock. Which Cloudflare product it targets (raw SFU or RealtimeKit) is part of the open provider question; the `VoiceTransport` contract itself may need changes (the audit notes it lacks a `sessionId` source).
+
+## Alternatives & Tradeoffs
+
+- **One provider only (rejected):** A single provider's free allowance becomes a hard stop for live shows.
+- **Seamless failover (not promised):** Not required by the owner and not claimed.
+
+## Consequences & Verification
+
+- Needs a provider-neutral usage metric for voice (ADR 0008) and a switching policy owned by `platform/`, not by `modules/` (ADR 0005: pooling/swapping providers belongs in `platform/`).
+- Tests must cover: threshold crossing, switching disabled, reconnect behavior mid-broadcast, and the fixed Cloudflare adapter against the documented API.
+- Whether listeners receive live voice through the voice provider (which drives usage with listener count) is not settled by the current docs and affects usage planning; see open questions.
