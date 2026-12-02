@@ -1,7 +1,7 @@
 # 0005. UI Architecture, UX Process, Mechanical Locks & Modules
 
 - **Status:** Accepted
-- **Date:** 2026-11-29
+- **Date:** 2026-11-29 (edited in place 2026-12-02; single current source for UI rules, mechanical locks and the verification process)
 
 ## Context
 
@@ -53,13 +53,26 @@ Prose rules alone do not stop these regressions when adding features after the f
    4. **Type, File-Size & Style Ceilings:** TypeScript `strict` + `noUncheckedIndexedAccess` (zero `any`/`@ts-ignore`), ESLint file-length and complexity caps preventing 800-line bolt-on files, and Stylelint/Tailwind token rules.
    5. **Automated Browser Geometry & Module-Removal Gate:** Playwright tests in both **Chromium and WebKit** across `320px`, `375px`, `768px`, and `1280px` viewports assert `scrollWidth <= clientWidth` (no horizontal overflow or unwanted scrollbars), programmatic `boundingBox()` edge alignment and zero overlap under 3-char to 60-char stress text, keyboard navigation, visual stability (`animations: 'disabled'`), and clean build/test passes with all optional modules disabled.
 
+6. **Verification: real CI, stored reviews, honest completion.**
+   - Every phase exit gate includes a **passing CI run** of the `AGENTS.md` checks (typecheck, lint, styles, tests, mutation, build, no-modules build, deploy dry-run, e2e). CI is in `.github/workflows/`.
+   - Independent adversarial review records are **stored in the repository**, not only in chat (location: open question).
+   - **No "Phase N complete" claim** until all exit-gate checks were run after the final edit and observed passing, plus a stored independent review. Phase 2 is **in remediation**, not complete.
+   - **Docs state no unverified numbers.** Quotas, limits and prices appear only with a source and a VERIFIED / INFERRED / UNKNOWN label. Code that exists but is not wired is described as "not wired".
+   - **Decisions and docs are edited in place.** A change to a decision is made in the original ADR or doc, never by adding a new document that corrects an old one. A new ADR is only for a genuinely new decision (and the set stays at five unless the owner agrees).
+   - A decision made in chat is not accepted until written to `docs/decisions/` or `docs/roadmap.md`.
+
 ## Alternatives & Tradeoffs
 
 - **CSS Modules instead of Tailwind v4 (not chosen):** Offers strong scoping, but Tailwind v4 bound strictly to `tokens.css` variables paired with Stylelint/ESLint bans gives faster iteration with identical static analyzability and single-file re-theming.
 - **Per-feature/per-surface stylesheets (rejected):** Caused severe visual drift in `ftn-website`.
 - **Allowing raw Hono route definitions and relying on PR review (rejected):** Proven to leak unauthenticated endpoints when features are added later.
+- **Local-only verification or self-review only (rejected):** the Phase 2 audits showed it let gaps through.
 
 ## Consequences & Verification
 
 - All **5 foundation ADRs (`0001`–`0005`)** are now accepted; the project is ready for repository scaffolding, toolchain wiring, and mechanical enforcement setup before feature planning begins.
 - `AGENTS.md` and `CONTRIBUTING.md` will be updated alongside this ADR to reflect the pre-code IA gate and the 5 mechanical locks.
+
+## History
+
+Edited in place on 2026-12-02. Absorbs former ADR 0012 (verification process). That file remains as a one-line pointer.

@@ -4,7 +4,7 @@
 
 ## Before You Start
 
-1. Read [Architecture & System Invariants](docs/architecture.md) and check [`docs/decisions/`](docs/decisions/README.md) so your change respects layer boundaries and existing tradeoffs.
+1. Read [`AGENTS.md`](AGENTS.md) (it has a map of what to read for your area and a one-page summary of the project), then the one or two files it points to for your work. Check [`docs/decisions/`](docs/decisions/README.md) so your change respects layer boundaries and existing tradeoffs.
 2. **Do not introduce a new framework, library, styling mechanism, or competing pattern** (such as a second date helper or error format) without an approved decision record in `docs/decisions/`.
 3. **Vet new dependencies & ported code** before adding them: verify active maintenance, license compatibility (e.g., GPL/AGPL vs. permissive), bundle/runtime footprint, and whether existing utilities already solve the problem.
 4. Keep changes focused. Avoid unrelated refactors, and do not remove an unfamiliar guard, fallback, or edge-case check without understanding what failure mode it prevents.
@@ -43,7 +43,7 @@
 - **Serverless & free-tier discipline:** Never hold canonical state, locks, or rate limits in isolate memory. Keep hot-path media bytes on cacheable object/CDN reads, batch bulk operations (e.g., 1,000-track imports) with incremental updates rather than per-item DB loops or full-table rebuilds, deduplicate stored assets (content-addressed keys) in compressed web-ready formats, protect metadata endpoints against expiry stampedes, match store consistency to the use case, and enforce jittered transient-only retries with dead-letter limits.
 - **Time, precision & hostile input:** Store and transmit timestamps in UTC (using IANA timezones only for calendar rules and display) and accumulate durations/offsets/bytes in integer units. Validate uploaded media structurally rather than trusting extensions/MIME headers, handle full Unicode, sanitize storage keys, and keep internal paths case-exact.
 - **Security & operability:** Register every API endpoint through the typed route builder (requiring explicit auth, authorization, rate limit, and schema validation—never raw unguarded routes). Verify both authentication and per-resource authorization on every protected endpoint, validate all inputs and derive identity/time/permissions server-side, keep secrets out of client bundles/logs, rate-limit public mutation/upload routes, return sanitized error codes externally while logging redacted diagnostics internally, fail fast on missing startup config, keep migrations idempotent, and maintain dev/prod header/runtime parity.
-- **Vague user-facing messages (ADR 0015):** text shown to visitors, listeners and signed-out people is generic: no internals, stack traces, routes, table names, secrets, vendor names, or hints that invite snooping (for example never "Emergency Super-User Login"). Detail goes only to server logs with a request id. Review checklist item: look for leaky copy in every UI string and error body; a test scans user-facing strings.
+- **Vague user-facing messages (ADR 0004):** text shown to visitors, listeners and signed-out people is generic: no internals, stack traces, routes, table names, secrets, vendor names, or hints that invite snooping (for example never "Emergency Super-User Login"). Detail goes only to server logs with a request id. Review checklist item: look for leaky copy in every UI string and error body; a test scans user-facing strings.
 
 ## Testing & Verification
 
@@ -62,6 +62,9 @@ GitHub Actions (`.github/workflows/`) runs these checks on every pull request an
 Do not weaken a check, skip a test, or raise a threshold to turn CI green; fix the cause.
 
 ## Comments & Documentation
+
+- **Documentation standard:** write docs, ADRs, PR descriptions, reports and error/UI text for a human reader, not only for AI: plain and short, no unexplained jargon, one current source per topic, no stale or contradictory text, few files. A reader should be able to start after `AGENTS.md` plus one or two docs.
+- **Edit in place:** when a decision or fact changes, edit the original ADR or doc and every place that repeats it. Never add a new ADR or file whose purpose is to correct an older one. A new ADR is only for a genuinely new area, with the owner's agreement.
 
 - Write comments to explain **why** (non-obvious invariants, ordering constraints, protocol/browser quirks, tradeoffs)—never to narrate obvious syntax or leave edit-history notes.
 - Give exported modules, `platform/` interfaces, `modules/` contracts, and wire/storage schemas concise docstrings covering guarantees, units, and error behavior.

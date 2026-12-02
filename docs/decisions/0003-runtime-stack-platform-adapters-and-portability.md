@@ -1,68 +1,86 @@
-# 0003. Runtime Stack, Platform Adapters & Free-Tier Portability
+# 0003. Runtime Stack, Platform Adapters, Hosts, Usage & Voice
 
-- **Status:** Accepted
+- **Status:** Accepted (rewritten in place 2026-12-02; this is the single current source for stack, hosts, `platform/` contracts, usage limits and voice)
 - **Date:** 2026-11-29
-- **Amended by:** [0007](0007-serverless-by-design-and-host-portability.md) (hosts), [0008](0008-usage-tracking-and-admin-configurable-limits.md) (quotas), [0009](0009-multiple-voice-providers-and-auto-switching.md) (voice), [0012](0012-verification-ci-and-honest-completion.md) (unverified figures), [0014](0014-multi-host-design.md) (coordinator, cron)
-
-> **Note (2026-12-02):** The goal is free tier on Cloudflare *and* other hosts, never requiring a server (ADR 0007). The free-tier figures in this ADR cite no sources and are not confirmed; treat them as unverified until re-checked (ADR 0012). Limits are never hardcoded caps and are admin-configurable (ADR 0008).
+- **Detail:** the full multi-host design, per-host setup, sources and VERIFIED / INFERRED / UNKNOWN labels are in [`../architecture/multi-host.md`](../architecture/multi-host.md). Read this ADR first; read that file only when working on hosts, storage, database, voice or usage.
 
 ## Context
 
-`euno` must run at **\$0 on Cloudflare's free tier** while staying portable to comparable hosts via clean `platform/` boundaries.
-
-Verified free-tier constraints that shape the stack:
-- **Cloudflare Workers:** 100,000 requests/day, **10 ms active CPU per invocation**, 128 MB RAM, 50 subrequests, 64 MiB bundle (static assets served separately do not burn Worker CPU or daily requests).
-- **Cloudflare D1:** 500 MB/DB (5 GB total), 5,000,000 rows read/day, **100,000 rows written/day** (hard cutoff).
-- **Cloudflare Workers KV:** 100,000 reads/day, **1,000 writes/day** (unusable for rate limits, locks, or counters).
-- **Cloudflare R2:** 10 GB storage/month, 1,000,000 Class A writes/month, 10,000,000 Class B reads/month, **zero egress fees**.
-- **Cloudflare Durable Objects (Free plan):** SQLite-backed DOs included — 100,000 requests/day, 13,000 GB-seconds/day, 5 GB storage.
-- **Cloudflare Realtime SFU/TURN:** **1,000 GB egress/month free** (shared between SFU and TURN; ingress free).
-- **Competitor tradeoffs:** Deno Deploy (20 GiB/mo egress, sunsetting Apr 2027), Vercel Hobby (100 GB, non-commercial only), Netlify (~15 GB / 300 credits/mo), Render (5 GB/mo, sleeps after 15 min idle), Supabase Storage (1 GB / 5 GB egress, pauses after 7 days idle) all choke if audio flows through app hosting. For object storage overflow: **Backblaze B2** offers **10 GB free + 100% free Class A/B/C API requests** (3× avg storage free egress, or unlimited via Bandwidth Alliance CDNs like Cloudflare), whereas **Tigris** offers **5 GB + zero egress** with a tight **100,000 GET/mo** request cap (requiring aggressive CDN caching). DB swaps cleanly to **Turso (5 GB, 500M reads/mo, 10M writes/mo)** and voice SFU swaps via **LiveKit Cloud (5k min/mo, 50 GB)** or **Daily/100ms (10k min/mo)**.
+`euno` must run at $0 on free tiers of Cloudflare **and other hosts**, must never require an always-on server, and must keep per-host code thin and setup short. Earlier versions of this ADR said "$0 on Cloudflare, portable elsewhere" and shipped free-tier figures with no sources; the project owner clarified the goal and the audits found the Phase 2 adapters Cloudflare-coupled and partly unverified (`audit-platform.md`). Nothing has been deployed or tested off Cloudflare yet.
 
 ## Decision
 
-1. **Application & API Stack:**
-   - **Language:** Strict TypeScript across `core/`, `platform/`, `modules/`, and `app/`.
-   - **Control-Plane API:** **Hono** built purely on Web Standard `Request`/`Response`/`fetch`, running without framework lock-in across Cloudflare Workers, Node/Bun, Netlify Edge, or Vercel.
-   - **Frontend UI:** **React** with **Vite** as a client-routed SPA served from Static Assets (`0 ms` Worker CPU and zero Worker request consumption for static navigation), keeping the player shell permanently mounted across routes.
-   - **Strict Route Code-Splitting:** Admin, `Prepare`, and Live Studio views must be lazy-loaded in separate chunks so public listener devices never download studio/ingest code.
-   - **One-Click Deploy & Headless External-Site Support:** Structure the repository for single-command / one-click Cloudflare deployment (`Deploy to Cloudflare` + automated D1/R2/DO bootstrap). Expose CORS-enabled public/API endpoints, an embeddable **`<iframe>` player**, and a headless **`@euno/client` SDK** (with a dedicated `INTEGRATING.md` AI integration guide) so external websites on Cloudflare, Vercel, or traditional hosts can build custom UIs powered by `euno`. Keep schemas and configuration cleanly parameterized (`stationId` / `channelId`) so future hosted SaaS orchestration stays viable without core rewrites.
+### 1. Application stack
 
-2. **Database & Schema Layer:**
-   - **SQLite dialect with Drizzle ORM**, sharing a single schema across **Cloudflare D1**, **Turso/libSQL**, and local SQLite in development.
+- **Language:** strict TypeScript across `core/`, `platform/`, `modules/`, `app/`.
+- **API:** **Hono** on Web-standard `Request`/`Response`/`fetch`, framework-neutral.
+- **UI:** **React + Vite** client-routed SPA from static assets (no Worker CPU for static navigation); persistent player shell; Admin, `Prepare` and Studio views lazy-loaded so listeners never download studio code.
+- **Database:** **SQLite dialect with Drizzle ORM**, one schema for every host.
+- **Headless/embed:** CORS-enabled public API, embeddable `<iframe>` player and `@euno/client` SDK (`INTEGRATING.md`); parameterized by `stationId` / `channelId`.
 
-3. **Free-Tier Quota Rules, Multi-Bucket Failover & Self-Throttling:**
-   - Never proxy bulk audio bytes through app compute; serve media via zero-egress object storage/CDN (`R2`, `Tigris`, or `Backblaze B2` + Bandwidth Alliance CDN).
-   - Support **multi-bucket `ObjectStorage` pooling/failover** (preferring **Cloudflare R2 primary + Backblaze B2 behind CDN** for free Class A/B/C requests, with Tigris/S3 also supported): track `storageTargetId` per stored asset and route new uploads to the next configured target automatically once a bucket reaches its configured soft cap, while existing assets continue serving from their original bucket's public CDN URL.
-   - Include **built-in quota visibility & circuit-breakers** in Admin/Platform: track exact storage bytes from DB (`SUM(bytes)`) and lightweight app-level request/write/SFU estimates in `Coordinator` (with optional read-only provider analytics API integration later), allowing stations to enforce hard upload caps and gracefully disable heavy optional paths before breaching free-tier limits.
-   - Never use KV for locks, rate limits, or per-event writes; use `Coordinator` (SQLite Durable Objects on Cloudflare, or atomic DB/store equivalents elsewhere).
-   - Keep Worker API invocations lean to fit comfortably under the **10 ms CPU** free-tier ceiling.
+### 2. Serverless by design, many hosts
 
-4. **`platform/` Adapter Interfaces:**
-   All application, module, and service code talks exclusively to these `platform/` contracts (never raw vendor SDKs):
-   - `Database` — Parameterized queries, chunked batch mutations, atomic transactions.
-   - `ObjectStorage` — Multi-target S3/R2 pooling & failover, presigned PUTs, `HEAD`, byte-range reads, write-once conditional creates, deletions.
-   - `Coordinator` — Atomic locks/leases with TTLs and global rate-limit counters.
-   - `VoiceTransport` — Live SFU session/room creation, participant tokens, and track lifecycle.
-   - `Auth` — Generic station user/role/session verification (zero FTN/Roblox coupling).
-   - Optional `BotGuard` (anti-abuse verification such as Turnstile) and `ScheduledCleanup` (expired pending uploads and stale lease sweeps).
+- Never *require* an always-on server, VPS or background process. Always-on hosts are valid extra targets.
+- **No fixed allow-list of hosts.** Each host is labelled **Tested on** (a recorded run exists) or **Should work**. Nothing is "tested on" without a recorded run.
+- **Day-one targets, in test order:** (1) Cloudflare Workers + D1 + R2 + Durable Object (primary, one-click deploy); (2) Node in a container with a SQLite file (covers Fly.io, Oracle, a home server, any Docker host). Cloud Run, Vercel, Netlify, Render and others are "should work".
+- **Thin host entries:** one shared `createApp(services, config)`; each host has a small entry file that reads that host's settings, builds the `platform/` services and calls it (`hosts/cloudflare/worker.ts`, `hosts/node/server.ts`, …). Config is parsed once at start into one checked object; a missing service fails at start. No routes, rules or screens in an entry file.
+- Provider-specific code stays behind `platform/` contracts, so adding a host means one entry file and at most one adapter.
+
+### 3. `platform/` contracts
+
+Application code talks only to these (never vendor SDKs; lint enforces it): `Database`, `ObjectStorage`, `Coordinator`, `VoiceTransport`, `Auth`, plus optional `BotGuard`. Cleanup is not a contract (see 6).
+
+- **`Database`:** adapters for Cloudflare **D1**, a **local SQLite file** (`node:sqlite`, one process only), and **libSQL/Turso** over HTTP. Turso is the default on hosts with no free SQLite (Cloud Run, Vercel, Netlify, Render). Postgres (Vercel/Netlify marketplace) and D1-over-REST from other hosts are not used for now (second dialect; REST limits UNKNOWN).
+- **`ObjectStorage`:** **any S3-compatible provider**, configured per target by generic endpoint, region, bucket and credentials; targets can be pooled with failover by `storageTargetId`. No vendor name in the contract or config. Cloudflare R2 is one option and the Cloudflare-host default. A local-disk adapter exists for always-on hosts. Bulk audio never passes through app compute; it is served from cacheable storage/CDN.
+- **`Coordinator`** (leases, rate limits, usage counters): **lives in the app's own database**, no separate service. A `SqlCoordinator` implements each operation as one conditional SQL statement. Cloudflare keeps its Durable Object (own write budget, no setup). Both pass one shared contract test suite. A multi-process Node deployment must use libSQL/Turso, not a SQLite file. Never use KV for locks or counters.
+- **`Auth`:** see ADR 0004.
+
+### 4. Setup burden: as few accounts, secrets and steps as possible
+
+- Accounts: Cloudflare host 1 (R2 + Cloudflare voice share it); always-on host with local disk 0 to 1; other serverless hosts 3 to 4 (host, Turso, an S3 provider, a voice provider; the last two can be one Cloudflare account). Accepted by the owner and stated openly.
+- The app **migrates its own schema** at start through `Database` (fallback: documented `wrangler d1 migrations apply`).
+- `SESSION_SECRET` and `IP_HASH_SALT` are optional; if unset they are generated once and stored in the database (ADR 0004).
+- One required value everywhere: a **setup code** used once to create the first admin.
+- **No cron on any host:** expired uploads and stale leases are swept lazily.
+- A per-host setup script prints the manual steps left. Turnstile, extra buckets and extra voice providers are off by default.
+
+### 5. Usage tracking and admin-configurable limits (no hardcoded caps)
+
+- Euno tracks its own usage of storage, database, requests and voice on every host, shown in Admin as "estimated by Euno".
+- **Neutral metric names** (for example `db.rows_written`, `storage.bytes`, `http.requests`, `voice.minutes`), each with a provider id and a UTC window; no vendor product names in the generic contract.
+- Counters live behind `Coordinator` and are **batched** so counting does not eat the budget it protects. Limits live in the app database as admin settings, cached briefly.
+- **Limits ship empty.** Provider **presets** are dated data files with the official source URL, never applied silently; first-run setup asks "free plan, paid plan or custom".
+- Soft limit: warn and shed optional heavy paths (and trigger voice switching). Hard limit: refuse that action; playback, login and health are never refused.
+- **Admin can switch limits and automatic protection off** (master switches). Counters must be written at real call sites; until then docs say "not wired".
+
+### 6. Cleanup and scheduled work
+
+Lazy sweeps on admin and coordinator requests replace cron. Auto-DJ needs no cron (ADR 0004).
+
+### 7. Voice: several providers behind one contract
+
+- **Contract:** provider-neutral `VoiceTransport` with capabilities, a **join descriptor** (provider, client kind, endpoint, token, expiry), a usage hook, and a **router in `platform/`** that picks a provider by admin priority and remaining budget. Roles stay in Euno.
+- **Providers, in order:** Cloudflare first, then Daily, then LiveKit Cloud (backups built after the first works). Which Cloudflare product the adapter uses (raw SFU or RealtimeKit) is settled when the adapter is rewritten, against Cloudflare's official docs. The current adapter calls endpoints that the SFU docs do not list (INFERRED) and its test mocks an API written from the same assumption; it must be replaced and tested against the documented API.
+- **Switching is as seamless as possible.** At a "prepare" threshold Euno issues a backup join in the polled studio state; the DJ pre-warms the backup; clients crossfade; a plain reconnect is only the fallback. The real gap is measured before anything is called seamless. No switching back within a show.
+- **When free voice runs out:** listeners keep music and see "live voice paused"; the DJ's voice is never cut; a configured backup is always tried first. Thresholds and auto-switching are admin settings and can be turned off.
+- Live voice reaches listeners through the voice service, so listener count drives voice usage.
 
 ## Alternatives & Tradeoffs
 
-- **Next.js (`@cloudflare/next-on-pages` / OpenNext) or full-stack SSR frameworks (rejected):** Adds adapter complexity, consumes Worker CPU and daily request quotas on every page render, and complicates persistent audio across route transitions.
-- **Svelte 5 (considered for smaller UI runtime):** React selected for mature accessible headless primitives (focus traps, dialogs, roving keyboard navigation) and broader contributor familiarity, offset by keeping listener chunks lean and code-splitting Admin/Studio.
-- **Postgres-only schema (rejected as primary):** SQLite + Drizzle targets Cloudflare D1 natively and maps cleanly onto Turso's generous free tier without maintaining two SQL dialects.
+- **Cloudflare only (rejected):** conflicts with the owner's goal.
+- **Turso as a separate coordinator, or D1 as the Cloudflare coordinator (rejected):** an extra account, or the 100,000-rows-written-per-day free budget spent on rate-limit writes.
+- **Postgres off Cloudflare (rejected):** second SQL dialect; Netlify's free database would be exhausted by polling (INFERRED).
+- **Next.js / SSR frameworks, Svelte, Postgres-only (rejected):** adapter complexity and CPU per page render; React's accessible primitives; Drizzle SQLite maps to D1 and Turso.
+- **Required `SESSION_SECRET` (rejected):** one more manual step; tradeoff stated in ADR 0004.
+- **One voice provider (rejected):** its free allowance becomes a hard stop.
 
 ## Consequences & Verification
 
-- `AGENTS.md` `Toolchain & Repo Map` will be populated once `0004` and `0005` are accepted and the workspace is scaffolded.
-- **Required verification once implemented:**
-  - Automated lint/dependency checks reject any vendor SDK imports (`@cloudflare/*`, `aws4fetch`, Turso/LiveKit SDKs, etc.) outside `platform/adapters/`.
-  - Bundle inspection confirms public listener entry bundles exclude Admin/`Prepare`/Studio chunks.
-  - API endpoints benchmark/profile well below Cloudflare's 10 ms CPU cap and verify operation on both Cloudflare bindings and local SQLite/storage adapters.
+- Free-tier figures appear only with a source and a VERIFIED / INFERRED / UNKNOWN label (see `multi-host.md`); the earlier unsourced figures were removed.
+- Unknowns that block claims until tested: non-R2 S3 providers' ranged reads and conditional writes, R2 card requirement and public-access automation, D1 DDL at runtime and `RETURNING` on D1/libSQL, deploy-button behaviour, pre-warm overlap cost and real switch gap.
+- Required tests: shared coordinator contract suite on all stores; migrations from empty on all databases; first run with no secrets set; voice adapters against official API contracts; threshold crossing, switching disabled and mid-broadcast switch; limits honored, limits off, counters written by real call sites.
+- Lint rejects vendor SDK imports outside `platform/adapters/`; bundle inspection confirms listener bundles exclude Admin/Studio chunks.
 
-## Implementation Notes (Phase 2)
+## History
 
-- Contracts live in `platform/contracts/`; Cloudflare adapters in `platform/adapters/cloudflare/`, portable local adapters in `platform/adapters/local/`, and the quota circuit-breaker in `platform/adapters/quota/`.
-- Object storage signs S3-compatible requests with WebCrypto SigV4 (no vendor SDK), validates that ranged reads return `206`, and cleanup uses at most 50 ids per `IN` chunk to stay inside D1 bound-parameter limits.
-- D1 migrations are not applied by the one-click deploy button; run `wrangler d1 migrations apply euno-db` after deploy.
+Rewritten in place on 2026-12-02 from the Phase 0 text. Absorbs former ADRs 0007 (serverless and hosts), 0008 (usage limits), 0009 (voice providers), the platform parts of 0013 (quota, voice contract, composition root) and 0014 (multi-host design). Those files remain as one-line pointers.
