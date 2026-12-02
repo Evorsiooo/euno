@@ -33,7 +33,8 @@ function runTransportStep(run: Run): void {
     case "recovering":
       recoveringStep(run, serverNow);
       break;
-    case "failed":
+    default:
+      // `failed` waits for the listener to press play.
       break;
   }
 }
@@ -49,10 +50,7 @@ export function settle(run: Run): void {
   for (let step = 0; step < MAX_STEPS; step += 1) {
     const before = run.state.transport;
     runTransportStep(run);
-    // An idle machine with nothing to load stays idle; stop instead of retrying.
-    const unchanged = run.state.transport === before;
-    const stillIdle = run.state.transport.kind === "idle" && before.kind === "idle";
-    if (unchanged || stillIdle) {
+    if (run.state.transport === before) {
       break;
     }
   }
