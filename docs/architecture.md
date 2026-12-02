@@ -55,3 +55,5 @@ A serverless webradio only stays within free-tier compute, database, and egress 
 - **Schema**: Drizzle tables `users` (its `email` column is unused and not part of the product, ADR 0011), `stored_objects`, `pending_uploads`, `channel_leases`; D1 migrations live in `drizzle/migrations/` and are applied with `wrangler d1 migrations apply`.
 - **Secrets**: `SESSION_SECRET` (min 32 chars; weak values fail fast. A missing value is non-fatal: protected routes return `401`, public routes work, one error is logged; ADR 0004), optional `CROSS_ORIGIN_SSO_SECRET` (min 32 chars) and `IP_HASH_SALT`.
 - **Deploy scope**: the one-click deploy currently serves the Phase 1 placeholder shell plus `/api/health` and `/api/clock`. Product UI and the remaining workflows arrive in Phases 3 and 4.
+
+How Euno runs on several hosts (host entries, coordinator, database, voice, setup): see [`architecture/multi-host.md`](architecture/multi-host.md) and [ADR 0014](decisions/0014-multi-host-design.md).

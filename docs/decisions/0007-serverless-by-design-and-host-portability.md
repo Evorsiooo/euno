@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-02
+- **Amended by:** [0014](0014-multi-host-design.md) (coordinator store decided, day-one hosts)
 - **Amends:** [0003](0003-runtime-stack-platform-adapters-and-portability.md) (portability wording and the Cloudflare-first framing)
 
 ## Context
@@ -31,6 +32,6 @@ Two research reports back this decision with sources and `VERIFIED` / `INFERRED`
 ## Consequences & Verification
 
 - Cloudflare-named items in the generic layers (entry file, quota metric names, `LocalCoordinator` defaults) are known coupling to remove over time; see ADR 0008 for quota naming.
-- Off-Cloudflare operation needs a coordinator store, a database adapter and a voice adapter beyond what exists today. Which coordinator store to use is **open** (Turso/libSQL was suggested, not chosen).
+- Off-Cloudflare operation needs a coordinator store, a database adapter and a voice adapter beyond what exists today. The coordinator store is decided in [ADR 0014](0014-multi-host-design.md): the app's own database.
 - Each host claim must be backed by a recorded run before it is labeled "tested on".
 - `README.md`, `AGENTS.md`, `docs/architecture.md` and `docs/roadmap.md` are updated in the same change as this ADR.

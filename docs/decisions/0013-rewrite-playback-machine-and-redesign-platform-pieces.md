@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-02
+- **Amended by:** [0014](0014-multi-host-design.md) (missing-secret behaviour, composition root detail)
 - **Amends:** the Phase 2 implementation described in [0003](0003-runtime-stack-platform-adapters-and-portability.md) and [0004](0004-control-plane-concurrency-and-auth.md)
 
 ## Context
