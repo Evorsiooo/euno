@@ -90,6 +90,29 @@ export function assertAuthSecretsConfigured(env: Env): void {
   authProviderCache.set(env, provider);
 }
 
+const missingSecretWarned = new WeakSet<object>();
+
+/**
+ * Per-request startup guard (cheap after the first call per isolate env).
+ * A present-but-invalid secret aborts with `AuthConfigError` so a bad deploy fails loudly.
+ * A missing `SESSION_SECRET` keeps public routes (`/api/health`, `/api/clock`) available but logs an
+ * error once per isolate; protected routes stay closed (401).
+ */
+export function ensureAuthConfigured(env: Env): void {
+  if (authProviderCache.has(env)) {
+    return;
+  }
+  const sessionSecret = readEnvString(env, "SESSION_SECRET");
+  if (sessionSecret === undefined || sessionSecret.length === 0) {
+    if (!missingSecretWarned.has(env)) {
+      missingSecretWarned.add(env);
+      console.error("euno: SESSION_SECRET is not set; authenticated routes will return 401 until it is configured.");
+    }
+    return;
+  }
+  assertAuthSecretsConfigured(env);
+}
+
 function resolveAuthProvider(bindings: Env): WebCryptoAuthProvider | null {
   const cached = authProviderCache.get(bindings);
   if (cached !== undefined) {
@@ -161,7 +184,7 @@ async function authenticateWithProvider(
   return {
     authenticated: true,
     principal: {
-      userId: claim.externalSubject,
+      userId: `sso:${claim.externalSubject}`,
       role: claim.role,
       allowedChannelIds: claim.allowedChannelIds,
       issuedAtUtcMs: claim.issuedAtUtcMs,
@@ -240,6 +263,7 @@ export default {
     assertRequiredBindings(env);
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/")) {
+      ensureAuthConfigured(env);
       return app.fetch(request, env, ctx);
     }
     return env.ASSETS.fetch(request);

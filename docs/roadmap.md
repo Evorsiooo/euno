@@ -10,7 +10,7 @@ This roadmap sequences work from our locked foundation ([`docs/decisions/`](deci
 - Wire mechanical enforcement: dependency-boundary firewall, `defineRoute` secure-by-default route builder, ESLint/Stylelint complexity/token/motion caps, closed navigation/slot registry skeleton, unit + `fast-check` + `StrykerJS` mutation testing, and Playwright (Chromium + WebKit) geometry & chaos harnesses.
 - **Exit gate:** Empty scaffold passes typecheck, lint/boundary/style checks, `defineRoute` enforcement, baseline Playwright geometry check, and isolated adversarial review.
 
-## Phase 2 — Core Broadcast Engine ("Icecast") & `platform/` Spine
+## Phase 2 — Core Broadcast Engine ("Icecast") & `platform/` Spine *(Complete)*
 - Clean-room `core/` (FSL): `ServerClock`, dual-deck playback state machine + Safari/Firefox drift servo, Automix transition planner/player + pluggable `TrackSelector`, gradual adaptive device tiering + optional AFK prompt hooks, and Live Studio WebAudio graph/command protocol.
 - `platform/` interfaces and initial adapters (`Database`, multi-bucket `ObjectStorage`, `Coordinator` + quota accounting/circuit-breakers, `VoiceTransport`, `Auth` + cross-origin signed SSO hook, optional `BotGuard`/`ScheduledCleanup`).
 - **Exit gate:** Property (`fast-check`), `StrykerJS` mutation score, race/lease, stall/wake, step-down hysteresis, real-browser audio/network chaos tests, and isolated adversarial review pass before UI feature pages exist.

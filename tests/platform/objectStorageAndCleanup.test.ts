@@ -196,6 +196,9 @@ describe("MultiBucketObjectStorage & SigV4", () => {
         if (targetUrl.endsWith("/huge-hdr")) {
           return new Response(new Uint8Array([1, 2, 3, 4]), { status: 206, headers: { "content-length": "99" } });
         }
+        if (targetUrl.endsWith("/bad-range")) {
+          return new Response(new Uint8Array([1, 2, 3, 4]), { status: 206, headers: { "content-range": "bytes 0-99/200" } });
+        }
         if (targetUrl.endsWith("/huge-stream")) {
           return new Response(new ReadableStream({
             start(c) { c.enqueue(new Uint8Array([1, 2, 3])); c.enqueue(new Uint8Array([4, 5])); c.close(); },
@@ -221,9 +224,10 @@ describe("MultiBucketObjectStorage & SigV4", () => {
     await expect(storage.readRange("b2-overflow", "oob", { startByte: 0, endByte: 3 })).rejects.toThrow(/416/);
     await expect(storage.readRange("b2-overflow", "full-200", { startByte: 0, endByte: 3 })).rejects.toThrow(/206/);
     await expect(storage.readRange("b2-overflow", "huge-hdr", { startByte: 0, endByte: 3 })).rejects.toThrow(/content-length/);
+    await expect(storage.readRange("b2-overflow", "bad-range", { startByte: 0, endByte: 3 })).rejects.toThrow(/content-range/);
     await expect(storage.readRange("b2-overflow", "huge-stream", { startByte: 0, endByte: 3 })).rejects.toThrow(/exceeded expected 4 bytes/);
     await storage.delete("b2-overflow", "track.opus");
-    expect(fetchSpy).toHaveBeenCalledTimes(8);
+    expect(fetchSpy).toHaveBeenCalledTimes(9);
   });
 });
 

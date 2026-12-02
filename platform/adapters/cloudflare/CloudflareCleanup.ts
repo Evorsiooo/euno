@@ -63,18 +63,33 @@ export class CloudflareCleanup implements ScheduledCleanup {
     this.expiryGraceMs = expiryGraceMs;
   }
 
-  /** Sweeps expired `pending_uploads` (after grace window) and stale `channel_leases` as of `nowUtcMs`. */
+  /**
+   * Sweeps expired `pending_uploads` (after grace window) and stale `channel_leases` as of `nowUtcMs`.
+   * Note: live leases are authoritative in the `ChannelCoordinator` Durable Object's own SQLite, which
+   * expires them lazily on access. The D1 `channel_leases` table is a reserved mirror (ADR 0004) that
+   * the coordinator does not currently write, so the lease sweep is a cheap no-op until a mirror writer exists.
+   */
   async runSweep(nowUtcMs: number): Promise<CleanupSweepResult> {
     if (!Number.isFinite(nowUtcMs)) {
       throw new RangeError("nowUtcMs must be a finite epoch millisecond timestamp");
     }
     const cutoffUtcMs = Math.trunc(nowUtcMs);
     const uploadCutoffUtcMs = cutoffUtcMs - this.expiryGraceMs;
-    const expiredUploadsSwept = await this.sweepExpiredUploads(uploadCutoffUtcMs);
+    let uploadFailure: Error | null = null;
+    let expiredUploadsSwept = 0;
+    try {
+      expiredUploadsSwept = await this.sweepExpiredUploads(uploadCutoffUtcMs);
+    } catch (err) {
+      uploadFailure = err instanceof Error ? err : new Error(String(err));
+    }
+    // The lease sweep must still run when storage cleanup fails; rethrow afterwards so the failure surfaces.
     const leaseResult = await this.db.execute(
       "DELETE FROM channel_leases WHERE expires_at_utc_ms <= ?",
       [cutoffUtcMs],
     );
+    if (uploadFailure !== null) {
+      throw uploadFailure;
+    }
     return {
       expiredUploadsSwept,
       staleLeasesCleared: leaseResult.rowsWritten,
