@@ -51,6 +51,15 @@
 - Cover `core/` and backend math/state invariants with **property-based tests (`fast-check`)** and verify test strength via **`StrykerJS` mutation testing**.
 - Verify UI geometry (`scrollWidth <= clientWidth`, `boundingBox()` alignment and zero overlap across `320px/375px/768px/1280px`), keyboard navigation, audio playback, and **chaos fault injection** (`AudioContext` suspension, offline/throttled network drops, tab wake, concurrent races) in real Chromium and WebKit engines rather than relying solely on unit tests.
 
+### Continuous integration
+
+GitHub Actions (`.github/workflows/`) runs these checks on every pull request and every push to `main`; a pull request should not merge while one fails:
+
+- `ci.yml`: `typecheck`, `lint`, `lint:styles`, `test`, `build`, `build:no-modules`, `deploy:dry-run`, and `test:e2e` on Chromium and WebKit (each browser is its own job). No job needs a secret. `deploy:dry-run` only packages the Worker and never contacts Cloudflare.
+- `mutation.yml`: `test:mutation` (StrykerJS, break threshold 70). It is the slowest check, so it runs weekly, on demand, and on pushes to `main` that touch `core/`, `worker/http/defineRoute.ts`, or `tests/`, not on every pull request. Run `npm run test:mutation` locally before a change to `core/` and fix any drop below the threshold.
+
+Do not weaken a check, skip a test, or raise a threshold to turn CI green; fix the cause.
+
 ## Comments & Documentation
 
 - Write comments to explain **why** (non-obvious invariants, ordering constraints, protocol/browser quirks, tradeoffs)—never to narrate obvious syntax or leave edit-history notes.
