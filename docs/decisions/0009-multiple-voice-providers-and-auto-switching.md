@@ -32,4 +32,4 @@ The owner asked whether all three provider kinds could be implemented, with usag
 
 - Needs a provider-neutral usage metric for voice (ADR 0008) and a switching policy owned by `platform/`, not by `modules/` (ADR 0005: pooling/swapping providers belongs in `platform/`).
 - Tests must cover: threshold crossing, switching disabled, reconnect behavior mid-broadcast, and the fixed Cloudflare adapter against the documented API.
-- Whether listeners receive live voice through the voice provider (which drives usage with listener count) is not settled by the current docs and affects usage planning; see open questions.
+- Per ADR 0001 and `features.md`, live voice reaches listeners through the voice service (music does not), so listener count drives voice usage. Free limits are measured differently by provider type (participant-minutes versus data volume), which matters for provider choice. Provider choice and any per-listener budget are open; see open questions.
