@@ -1,8 +1,8 @@
 /**
  * Provider-neutral live voice contract (ADR 0003, decision 7).
  *
- * One interface for every voice provider (Cloudflare first, then Daily, then
- * LiveKit). Roles and permissions are Euno policy and are only mapped to a
+ * One interface for every voice provider (providers are listed in ADR 0003).
+ * Roles and permissions are Euno policy and are only mapped to a
  * provider's own concepts inside an adapter. Adapters hold no state: the
  * caller keeps the `roomRef` of each room in the polled studio state.
  */
@@ -10,7 +10,7 @@
 /** Euno role of a person in a live show. Policy lives in Euno, not in a provider. */
 export type ParticipantRole = "host" | "cohost" | "guest" | "listener";
 
-/** Stable lowercase id of a provider, for example `cloudflare`. Also used as the usage provider id. */
+/** Stable lowercase id of a provider. Also used as the usage provider id. */
 export type VoiceProviderId = string;
 
 /** Neutral usage metric a provider is billed in (names match ADR 0003, decision 5). */
@@ -28,7 +28,7 @@ export interface VoiceCapabilities {
 /** Tells a browser which client library to load and what to pass it. */
 export interface JoinDescriptor {
   readonly providerId: VoiceProviderId;
-  /** Which browser client to load (adapter-defined, for example `cloudflare-realtimekit`). */
+  /** Which browser client to load (defined by the adapter). */
   readonly clientKind: string;
   /** Server URL the client connects to, or `null` when the token alone is enough. */
   readonly endpoint: string | null;

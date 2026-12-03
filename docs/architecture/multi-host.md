@@ -127,7 +127,7 @@ So the honest minimum is **1 account on Cloudflare (R2 + Cloudflare voice), 0 to
 
 | Order | Provider | Free allowance | Label |
 |---|---|---|---|
-| 1 | **Cloudflare** | SFU: first 1,000 GB egress per month free, shared with TURN ([SFU pricing](https://developers.cloudflare.com/realtime/sfu/pricing/)); RealtimeKit: 10,000 audio participant-minutes per month ([pricing](https://developers.cloudflare.com/realtime/realtimekit/pricing/)) | VERIFIED |
+| 1 | **Cloudflare** | SFU: first 1,000 GB egress per month free, shared with TURN ([SFU pricing](https://developers.cloudflare.com/realtime/sfu/pricing/)); RealtimeKit: 10,000 audio participant-minutes per month ([pricing](https://developers.cloudflare.com/realtime/realtimekit/platform/pricing/)) | VERIFIED |
 | 2 | **Daily** (first backup, built after #1 works) | 10,000 free minutes per month ([Daily pricing](https://www.daily.co/pricing/webrtc-infrastructure)); card requirement UNKNOWN | VERIFIED / UNKNOWN |
 | 3 | **LiveKit Cloud** (second backup) | $0, no card, hard cap, 100 concurrent participants ([limits](https://docs.livekit.io/deploy/admin/quotas-and-limits/)); minute or bandwidth allowance for the free plan UNKNOWN | VERIFIED / UNKNOWN |
 

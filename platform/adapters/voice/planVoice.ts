@@ -18,9 +18,16 @@ export interface VoicePlan {
   readonly action: VoicePlanAction;
   /** Provider to use now. `null` only when no provider is configured. */
   readonly activeProviderId: VoiceProviderId | null;
-  /** Provider to pre-warm (action `prepare`) or move to (action `switch`). */
+  /**
+   * `prepare`: the provider to pre-warm. `switch`: the provider being left
+   * (`activeProviderId` is already the new one). Otherwise `null`.
+   */
   readonly backupProviderId: VoiceProviderId | null;
-  /** True when listeners get "live voice paused". Hosts and co-hosts are never cut. */
+  /**
+   * True when listeners get "live voice paused": the provider in use has no
+   * budget left. Hosts and co-hosts are never cut. With `autoSwitch` off
+   * (protection off) this stays false, so the admin spends deliberately.
+   */
   readonly listenersPaused: boolean;
 }
 
@@ -43,12 +50,14 @@ function planStart(input: VoicePlanInput): VoicePlan {
   // Nothing has room: the DJ still goes on the best provider (its own limit is the hard stop).
   const fallback =
     input.priority.find((id) => stateOf(input, id) !== "exhausted") ?? input.priority[0] ?? null;
-  return { action: "start", activeProviderId: fallback, backupProviderId: null, listenersPaused: true };
+  const paused = fallback === null || stateOf(input, fallback) === "exhausted";
+  return { action: "start", activeProviderId: fallback, backupProviderId: null, listenersPaused: paused };
 }
 
 /**
  * Decides which voice provider a live show uses, and when to prepare or
  * switch. Pure: all state comes in as arguments (ADR 0003, decision 7).
+ * `usedProviderIds` means "was the active provider", not "was pre-warmed".
  */
 export function planVoice(input: VoicePlanInput): VoicePlan {
   const active = input.activeProviderId;

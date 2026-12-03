@@ -1,6 +1,7 @@
 import type {
   JoinDescriptor,
   ParticipantRole,
+  VoiceBudgetState,
   VoiceBudgetView,
   VoiceProviderId,
   VoiceTransport,
@@ -25,6 +26,8 @@ export interface VoiceRouterOptions {
   readonly budget: VoiceBudgetView;
   readonly usage?: VoiceUsageSink;
   readonly nowFn?: () => number;
+  /** Receives failure detail for server logs. Never shown to visitors. */
+  readonly log?: (detail: string) => void;
 }
 
 export interface VoiceJoinRequest {
@@ -39,7 +42,13 @@ export type VoiceJoinResult =
 
 const DJ_ROLES: ReadonlySet<ParticipantRole> = new Set(["host", "cohost"]);
 
-/** Picks a provider per show by priority and remaining budget, and issues joins. */
+/**
+ * Picks a provider per show by priority and remaining budget, and issues joins.
+ * State is passed in and returned by value: the caller must serialise calls for
+ * one show (it holds the studio lease), or two first joins could open two rooms.
+ * If the budget view fails, every provider is treated as `ok` (fail open), so a
+ * broken limits store never cuts the DJ.
+ */
 export class VoiceRouter {
   private readonly byId = new Map<VoiceProviderId, VoiceTransport>();
   private readonly options: VoiceRouterOptions;
@@ -61,7 +70,7 @@ export class VoiceRouter {
   async plan(state: VoiceSessionState, autoSwitch: boolean): Promise<VoicePlan> {
     const priority = this.options.transports.map((t) => t.providerId);
     const entries = await Promise.all(
-      priority.map(async (id) => [id, await this.options.budget.state(id)] as const),
+      priority.map(async (id) => [id, await this.budgetOf(id)] as const),
     );
     return planVoice({
       priority,
@@ -83,25 +92,45 @@ export class VoiceRouter {
     if (plan.activeProviderId === null || (plan.listenersPaused && !isDj)) {
       return { kind: "paused", state };
     }
-    const order = [plan.activeProviderId];
-    if (isDj) {
-      const rest = this.options.transports.map((t) => t.providerId).filter((id) => id !== plan.activeProviderId);
-      order.push(...rest);
-    }
     let lastError: unknown = null;
-    for (const providerId of order) {
+    for (const providerId of this.candidates(plan.activeProviderId, isDj)) {
       try {
-        return await this.joinOn(state, providerId, request);
+        return await this.joinCommitted(state, providerId, request);
       } catch (err) {
         lastError = err;
+        this.options.log?.(`join on ${providerId} failed: ${err instanceof VoiceTransportError ? err.detail : "error"}`);
       }
     }
+    // Listeners and guests see "live voice paused" when no provider can serve them.
+    if (!isDj) return { kind: "paused", state };
     throw lastError instanceof VoiceTransportError
       ? lastError
       : new VoiceTransportError("unavailable", "join failed");
   }
 
-  /** Issues a join on one named provider, for example the backup being pre-warmed. */
+  /** Planned provider first; hosts and co-hosts may fall back to all the others. */
+  private candidates(planned: VoiceProviderId, isDj: boolean): VoiceProviderId[] {
+    if (!isDj) return [planned];
+    const rest = this.options.transports.map((t) => t.providerId).filter((id) => id !== planned);
+    return [planned, ...rest];
+  }
+
+  /** Joins, and records a move to a provider that was not the active one. */
+  private async joinCommitted(state: VoiceSessionState, providerId: VoiceProviderId, request: VoiceJoinRequest): Promise<VoiceJoinResult> {
+    const result = await this.joinOn(state, providerId, request);
+    return result.kind === "joined" && providerId !== state.activeProviderId
+      ? { ...result, state: this.commitSwitch(result.state, providerId) }
+      : result;
+  }
+
+  /** Makes `providerId` the active provider and records the one left as used. */
+  commitSwitch(state: VoiceSessionState, providerId: VoiceProviderId): VoiceSessionState {
+    const used = new Set([...state.usedProviderIds, providerId]);
+    if (state.activeProviderId !== null) used.add(state.activeProviderId);
+    return { ...state, activeProviderId: providerId, usedProviderIds: [...used] };
+  }
+
+  /** Issues a join on one named provider, for example the backup being pre-warmed. Does not change the active provider. */
   async joinOn(state: VoiceSessionState, providerId: VoiceProviderId, request: VoiceJoinRequest): Promise<VoiceJoinResult> {
     const transport = this.byId.get(providerId);
     if (transport === undefined) {
@@ -112,16 +141,14 @@ export class VoiceRouter {
       roomRef = (await transport.openRoom({ channelId: state.channelId, sessionId: state.sessionId })).roomRef;
     }
     const descriptor = await transport.createJoin({ roomRef, ...request });
-    const used = state.usedProviderIds.includes(providerId)
-      ? state.usedProviderIds
-      : [...state.usedProviderIds, providerId];
+    const first = state.activeProviderId === null;
     return {
       kind: "joined",
       descriptor,
       state: {
         ...state,
-        activeProviderId: state.activeProviderId ?? providerId,
-        usedProviderIds: used,
+        activeProviderId: first ? providerId : state.activeProviderId,
+        usedProviderIds: first ? [providerId] : state.usedProviderIds,
         rooms: { ...state.rooms, [providerId]: roomRef },
       },
     };
@@ -141,5 +168,14 @@ export class VoiceRouter {
       amount,
       atUtcMs: Math.trunc((this.options.nowFn ?? Date.now)()),
     });
+  }
+
+  private async budgetOf(providerId: VoiceProviderId): Promise<VoiceBudgetState> {
+    try {
+      return await this.options.budget.state(providerId);
+    } catch {
+      this.options.log?.(`budget read failed for ${providerId}`);
+      return "ok";
+    }
   }
 }

@@ -10,6 +10,8 @@ import { VoiceTransportError } from "../voice/VoiceTransportError";
 
 const API_BASE = "https://api.cloudflare.com/client/v4";
 const DEFAULT_TIMEOUT_MS = 10_000;
+/** The API reference limits a token window to 100 days. */
+const MAX_TTL_SECONDS = 100 * 24 * 60 * 60;
 const ROLES: readonly ParticipantRole[] = ["host", "cohost", "guest", "listener"];
 
 /**
@@ -105,8 +107,8 @@ export class RealtimeKitVoiceTransport implements VoiceTransport {
     if (preset === undefined) {
       throw new VoiceTransportError("invalid_request", `unknown role ${String(request.role)}`);
     }
-    if (!Number.isFinite(request.ttlSeconds) || request.ttlSeconds <= 0) {
-      throw new VoiceTransportError("invalid_request", "ttlSeconds must be positive");
+    if (!Number.isFinite(request.ttlSeconds) || request.ttlSeconds <= 0 || request.ttlSeconds > MAX_TTL_SECONDS) {
+      throw new VoiceTransportError("invalid_request", "ttlSeconds out of range");
     }
     const expiresAtUtcMs = Math.trunc(this.nowFn()) + Math.trunc(request.ttlSeconds) * 1000;
     const data = await this.call(

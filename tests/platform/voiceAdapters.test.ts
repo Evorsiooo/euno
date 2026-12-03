@@ -153,6 +153,12 @@ describe("RealtimeKitVoiceTransport", () => {
     await expect(t.createJoin({ roomRef: "r", participantId: "u", role: "host", ttlSeconds: 0 })).rejects.toMatchObject({
       kind: "invalid_request",
     });
+    // The API reference caps a token window at 100 days.
+    const hundredDays = 100 * 24 * 60 * 60;
+    await expect(t.createJoin({ roomRef: "r", participantId: "u", role: "host", ttlSeconds: hundredDays + 1 })).rejects.toMatchObject({
+      kind: "invalid_request",
+    });
+    await expect(t.createJoin({ roomRef: "r", participantId: "u", role: "host", ttlSeconds: hundredDays })).resolves.toBeDefined();
     await expect(
       t.createJoin({ roomRef: "r", participantId: "u", role: "admin" as "host", ttlSeconds: 5 }),
     ).rejects.toMatchObject({ kind: "invalid_request" });

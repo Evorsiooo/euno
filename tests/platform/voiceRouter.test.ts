@@ -25,7 +25,8 @@ describe("planVoice", () => {
 
   it("starts on the best non-exhausted provider and pauses listeners when nothing has room", () => {
     const plan = planVoice({ ...base, states: states("exhausted", "switch", "exhausted"), activeProviderId: null });
-    expect(plan).toMatchObject({ activeProviderId: "b", listenersPaused: true });
+    // "switch" is near the limit but not out: listeners keep voice until it is exhausted.
+    expect(plan).toMatchObject({ activeProviderId: "b", listenersPaused: false });
     const all = planVoice({ ...base, states: states("exhausted", "exhausted", "exhausted"), activeProviderId: null });
     expect(all).toMatchObject({ activeProviderId: "a", listenersPaused: true });
     expect(planVoice({ ...base, priority: [], states: {}, activeProviderId: null })).toMatchObject({
@@ -133,7 +134,8 @@ describe("VoiceRouter", () => {
     const dj = await r.join(SHOW, { ...REQ, role: "host" }, true);
     if (dj.kind !== "joined") throw new Error("expected join");
     expect(dj.descriptor.providerId).toBe("b");
-    await expect(r.join(SHOW, { ...REQ, role: "listener" }, true)).rejects.toMatchObject({ kind: "unavailable" });
+    // Listeners see "paused" on a provider failure, not an error.
+    expect((await r.join(SHOW, { ...REQ, role: "listener" }, true)).kind).toBe("paused");
     const allDown = router({ a: "ok", b: "ok" }, [], ["a", "b"]);
     await expect(allDown.join(SHOW, { ...REQ, role: "host" }, true)).rejects.toMatchObject({ message: "Voice is unavailable right now." });
   });
@@ -147,7 +149,8 @@ describe("VoiceRouter", () => {
     const warm = await r.joinOn(first.state, "b", { ...REQ, role: "host" });
     if (warm.kind !== "joined") throw new Error("expected join");
     expect(warm.state.activeProviderId).toBe("a");
-    expect(warm.state.usedProviderIds).toEqual(["a", "b"]);
+    // Warming a backup does not make it "used": it can still become the switch target.
+    expect(warm.state.usedProviderIds).toEqual(["a"]);
     await expect(r.joinOn(first.state, "zzz", { ...REQ, role: "host" })).rejects.toMatchObject({ kind: "invalid_request" });
   });
 
