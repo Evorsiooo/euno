@@ -1,5 +1,7 @@
-import type { UsageLimit, UsageSettings } from "../../contracts";
+import type { UsageIncrement, UsageLimit, UsageSettings } from "../../contracts";
 
+/** One settings change must fit one database batch (D1 commits each batch of 100 separately), so it stays atomic. */
+export const MAX_SETTINGS_CHANGE_STATEMENTS = 100;
 const MAX_SECONDS = 86_400;
 const MAX_LIMIT = Number.MAX_SAFE_INTEGER;
 
@@ -45,4 +47,16 @@ export function validateUsageLimit(limit: UsageLimit): UsageLimit {
     throw new RangeError("softLimit must not exceed hardLimit");
   }
   return { ...limit };
+}
+
+/** Validates increments the same way for every store. Throws before anything is written. */
+export function assertValidIncrements(increments: readonly UsageIncrement[]): void {
+  for (const item of increments) {
+    if (!Number.isInteger(item.amount) || item.amount < 0) {
+      throw new RangeError("Usage increment must be a non-negative whole number");
+    }
+    if (item.window !== "day" && item.window !== "month") {
+      throw new RangeError("Usage window must be day or month");
+    }
+  }
 }

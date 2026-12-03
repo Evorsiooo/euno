@@ -18,6 +18,7 @@ export interface BatchedUsageRecorderOptions {
 export class BatchedUsageRecorder implements UsageRecorder {
   private pending = new Map<string, UsageIncrement>();
   private lastFlushAtMs = Number.NEGATIVE_INFINITY;
+  private flushedTotals = new Map<string, number>();
   private flushing: Promise<boolean> | null = null;
   private readonly nowFn: () => number;
 
@@ -55,6 +56,10 @@ export class BatchedUsageRecorder implements UsageRecorder {
     return total;
   }
 
+  flushedAmount(metric: string, provider: string): number {
+    return this.flushedTotals.get(`${provider}\u0000${metric}`) ?? 0;
+  }
+
   /** Flushes when the interval has passed since the last attempt. Resolves `true` if nothing is left pending. */
   flushIfDue(): Promise<boolean> {
     if (this.nowFn() - this.lastFlushAtMs < this.options.flushIntervalMs()) {
@@ -82,6 +87,10 @@ export class BatchedUsageRecorder implements UsageRecorder {
     this.pending = new Map();
     try {
       await this.options.store.addUsage([...batch.values()], this.lastFlushAtMs);
+      for (const item of batch.values()) {
+        const totalKey = `${item.provider}\u0000${item.metric}`;
+        this.flushedTotals.set(totalKey, (this.flushedTotals.get(totalKey) ?? 0) + item.amount);
+      }
       return true;
     } catch {
       this.restore(batch);

@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
+import { CLOUDFLARE_USAGE_PRESETS } from "../../platform/adapters/cloudflare/usagePresets";
 import { declareCloudflareUsage } from "../../platform/adapters/cloudflare/usageSources";
 import {
   CachedUsageEvaluator,
@@ -7,7 +8,6 @@ import {
   MemoryUsageStore,
   MetricRegistry,
   findUsagePreset,
-  listUsagePresets,
   presetToLimits,
 } from "../../platform/adapters/usage";
 import type { SessionPrincipal } from "../../platform/contracts";
@@ -29,8 +29,8 @@ function build(who: SessionPrincipal | null, withServices = true) {
   const evaluator = new CachedUsageEvaluator({ registry, store, settingsStore, nowFn: () => NOW });
   const admin: UsageAdminServices = {
     evaluator, settingsStore,
-    listPresets: () => listUsagePresets().map(({ id, name, provider, checkedOn, sourceUrl }) => ({ id, name, provider, checkedOn, sourceUrl })),
-    presetLimits: (id) => { const p = findUsagePreset(id); return p === undefined ? null : presetToLimits(p, registry); },
+    listPresets: () => CLOUDFLARE_USAGE_PRESETS.map(({ id, name, provider, checkedOn, sourceUrl }) => ({ id, name, provider, checkedOn, sourceUrl })),
+    presetLimits: (id) => { const p = findUsagePreset(CLOUDFLARE_USAGE_PRESETS, id); return p === undefined ? null : presetToLimits(p, registry); },
   };
   const deps: RouteRuntimeDeps<Bindings> = {
     authenticate: () => Promise.resolve({ authenticated: who !== null, principal: who }),
@@ -89,7 +89,7 @@ describe("admin usage routes behaviour", () => {
     expect(body.presets.map((p) => p.id)).toContain("cloudflare-d1-free");
   });
 
-  it("PUT saves switches and limits, and the next GET sees them at once despite the cache", async () => {
+  it("PUT saves switches and limits, and the next GET sees them at once despite the cache (in this process; other instances catch up when their cache expires)", async () => {
     const { app } = build(admin);
     await call(app, ["GET", "/api/admin/usage", undefined]);
     const change = {
@@ -112,7 +112,8 @@ describe("admin usage routes behaviour", () => {
       { upsertLimits: [{ ...lim, softLimit: 3 }] }, { upsertLimits: [{ ...lim, hardLimit: -1 }] }, { upsertLimits: [{ ...lim, hardLimit: 1.5 }] },
       { upsertLimits: [{ ...lim, enabled: "yes" }] }, { settings: { limitsEnabled: true } },
       { settings: { limitsEnabled: true, protectionEnabled: true, cacheSeconds: -1, flushIntervalSeconds: 10 } },
-      { unknown: 1 }, { upsertLimits: Array.from({ length: 201 }, () => lim) },
+      { unknown: 1 }, { upsertLimits: Array.from({ length: 101 }, () => lim) },
+      { upsertLimits: Array.from({ length: 60 }, () => lim), deleteLimits: Array.from({ length: 41 }, () => ({ scope: "site", provider: "p", metric: "a.b" })) },
     ];
     for (const body of bad) {
       const res = await call(app, ["PUT", "/api/admin/usage", body]);

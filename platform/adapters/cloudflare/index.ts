@@ -32,3 +32,4 @@ export {
   CLOUDFLARE_WORKERS_PROVIDER,
   declareCloudflareUsage,
 } from "./usageSources";
+export { CLOUDFLARE_USAGE_PRESETS } from "./usagePresets";

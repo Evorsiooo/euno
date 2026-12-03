@@ -1,6 +1,4 @@
 import type { UsageLimit, UsageWindow } from "../../contracts";
-import cloudflareD1Free from "./presets/cloudflare-d1-free.json";
-import cloudflareWorkersFree from "./presets/cloudflare-workers-free.json";
 import type { MetricRegistry } from "./registry";
 import { DEFAULT_USAGE_SCOPE } from "./UsageEvaluator";
 
@@ -20,14 +18,9 @@ export interface UsagePreset {
   readonly limits: readonly { readonly metric: string; readonly window: UsageWindow; readonly hardLimit: number }[];
 }
 
-const PRESETS: readonly UsagePreset[] = [cloudflareWorkersFree, cloudflareD1Free] as readonly UsagePreset[];
-
-export function listUsagePresets(): readonly UsagePreset[] {
-  return PRESETS;
-}
-
-export function findUsagePreset(id: string): UsagePreset | undefined {
-  return PRESETS.find((preset) => preset.id === id);
+/** Finds a preset by id in the list a host supplies (presets live with the adapter that owns the provider). */
+export function findUsagePreset(presets: readonly UsagePreset[], id: string): UsagePreset | undefined {
+  return presets.find((preset) => preset.id === id);
 }
 
 /**

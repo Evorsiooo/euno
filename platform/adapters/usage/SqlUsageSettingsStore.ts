@@ -6,7 +6,7 @@ import type {
   UsageSettingsChange,
   UsageSettingsStore,
 } from "../../contracts";
-import { validateUsageLimit, validateUsageSettings } from "./validate";
+import { MAX_SETTINGS_CHANGE_STATEMENTS, validateUsageLimit, validateUsageSettings } from "./validate";
 
 const SETTINGS_KEY = "usage";
 
@@ -93,6 +93,9 @@ export class SqlUsageSettingsStore implements UsageSettingsStore {
         sql: "DELETE FROM usage_limits WHERE scope = ? AND provider = ? AND metric = ?",
         params: [gone.scope, gone.provider, gone.metric],
       });
+    }
+    if (statements.length > MAX_SETTINGS_CHANGE_STATEMENTS) {
+      throw new RangeError("Too many changes in one request");
     }
     if (statements.length > 0) {
       await this.db.batch(statements);

@@ -53,6 +53,8 @@ export interface UsageRecorder {
   recordUsage(metric: string, provider: string, amount: number): void;
   /** Amount counted in this process and not yet flushed. */
   pendingAmount(metric: string, provider: string): number;
+  /** Amount this process has written to the store since it started. Only grows. */
+  flushedAmount(metric: string, provider: string): number;
   /** Writes pending counts to the store now. Resolves `false` if the store failed (counts are kept). */
   flush(): Promise<boolean>;
 }

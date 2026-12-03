@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CloudflareD1Database } from "../../platform/adapters/cloudflare/D1Database";
+import { CLOUDFLARE_USAGE_PRESETS } from "../../platform/adapters/cloudflare/usagePresets";
 import { declareCloudflareUsage } from "../../platform/adapters/cloudflare/usageSources";
 import { LocalDatabase } from "../../platform/adapters/local";
 import {
@@ -12,7 +13,6 @@ import {
   MetricRegistry,
   SqlUsageSettingsStore,
   findUsagePreset,
-  listUsagePresets,
   presetToLimits,
 } from "../../platform/adapters/usage";
 import type { UsageLimit, UsageSettingsStore, UsageStore } from "../../platform/contracts";
@@ -51,6 +51,15 @@ describe.each(settingsStoreCases())("$name", ({ make }) => {
     await store.saveChange({ upsertLimits: [limit({ hardLimit: 200 })], deleteLimits: [{ scope: "site", provider: "db-b", metric: "db.rows_written" }] });
     expect(await store.listLimits()).toEqual([limit({ hardLimit: 200 })]);
     expect((await store.loadSettings())?.cacheSeconds).toBe(5);
+  });
+
+  it("refuses a change that is too big for one atomic batch and applies nothing", async () => {
+    const store = make();
+    const many = Array.from({ length: 101 }, (_, i) => limit({ metric: `a.m${i}` }));
+    await expect(store.saveChange({ upsertLimits: many })).rejects.toThrow(RangeError);
+    expect(await store.listLimits()).toEqual([]);
+    await store.saveChange({ upsertLimits: many.slice(0, 100) });
+    expect(await store.listLimits()).toHaveLength(100);
   });
 
   it("rejects invalid values and applies nothing from that change", async () => {
@@ -106,6 +115,43 @@ describe("CachedUsageEvaluator", () => {
     expect(await evaluator.check(key)).toMatchObject({ state: "ok", used: 4 });
     expect(await evaluator.check({ ...key, amount: 1 })).toMatchObject({ state: "soft", used: 4 });
     await expect(evaluator.check({ ...key, amount: -1 })).rejects.toThrow(RangeError);
+  });
+
+  it("keeps counting what this process flushed after the snapshot was loaded", async () => {
+    const { evaluator, settingsStore, recorder } = setup();
+    await settingsStore.saveChange({ upsertLimits: [limit({ hardLimit: 100, softLimit: 80 })] });
+    expect((await evaluator.check(key)).used).toBe(0);
+    recorder.recordUsage("db.rows_written", "db-a", 50);
+    await recorder.flush();
+    expect((await evaluator.check(key)).used).toBe(50);
+    recorder.recordUsage("db.rows_written", "db-a", 5);
+    expect((await evaluator.check(key)).used).toBe(55);
+    evaluator.invalidate();
+    expect((await evaluator.check(key)).used).toBe(55);
+    recorder.recordUsage("db.rows_written", "db-a", 1);
+    await recorder.flush();
+    expect((await evaluator.check(key)).used).toBe(56);
+  });
+
+  it("does not hit a failing store on every call while it serves the last good data", async () => {
+    let reads = 0;
+    let broken = false;
+    let now = T0;
+    const store = new MemoryUsageStore();
+    const evaluator = new CachedUsageEvaluator({
+      registry: makeRegistry(),
+      store: { addUsage: (i, a) => store.addUsage(i, a), readCurrentUsage: (a) => { reads += 1; return broken ? Promise.reject(new Error("down")) : store.readCurrentUsage(a); } },
+      settingsStore: new MemoryUsageSettingsStore(),
+      nowFn: () => now,
+    });
+    await evaluator.check(key);
+    broken = true;
+    now += 31_000;
+    for (let i = 0; i < 5; i += 1) await evaluator.check(key);
+    expect(reads).toBe(2);
+    now += 31_000;
+    await evaluator.check(key);
+    expect(reads).toBe(3);
   });
 
   it("caches settings and counters for the admin-set time, and invalidate() reloads at once", async () => {
@@ -177,8 +223,8 @@ describe("presets", () => {
   it("every shipped preset names declared Cloudflare sources over the matching window, with a source and a date", () => {
     const registry = new MetricRegistry();
     declareCloudflareUsage(registry);
-    expect(listUsagePresets().length).toBeGreaterThan(0);
-    for (const preset of listUsagePresets()) {
+    expect(CLOUDFLARE_USAGE_PRESETS.length).toBeGreaterThan(0);
+    for (const preset of CLOUDFLARE_USAGE_PRESETS) {
       expect(preset.sourceUrl).toMatch(/^https:\/\/developers\.cloudflare\.com\//);
       expect(preset.checkedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       const limits = presetToLimits(preset, registry);
@@ -198,8 +244,8 @@ describe("presets", () => {
     expect(() => presetToLimits({ ...preset, limits: [{ metric: "db.rows_written", window: "month", hardLimit: 1 }] }, registry)).toThrow("window");
     expect(() => presetToLimits({ ...preset, limits: [{ metric: "db.rows_read", window: "day", hardLimit: 1 }] }, registry)).toThrow("not declared");
     for (const softPercent of [0, -1, 101, Number.NaN]) expect(() => presetToLimits({ ...preset, softPercent }, registry)).toThrow(RangeError);
-    expect(findUsagePreset("nope")).toBeUndefined();
-    expect(findUsagePreset("cloudflare-d1-free")?.provider).toBe("cloudflare-d1");
+    expect(findUsagePreset(CLOUDFLARE_USAGE_PRESETS, "nope")).toBeUndefined();
+    expect(findUsagePreset(CLOUDFLARE_USAGE_PRESETS, "cloudflare-d1-free")?.provider).toBe("cloudflare-d1");
   });
 });
 

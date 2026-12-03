@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import type { LeaseAcquireResult, LeaseRequest, RateLimitRequest, RateLimitResult, UsageIncrement, UsageReading } from "../../contracts";
-import { assertValidIncrements } from "../usage/MemoryUsageStore";
+import { assertValidIncrements } from "../usage/validate";
 import { currentWindowKeys, usageWindowKey } from "../usage/windows";
 
 interface LeaseRow extends Record<string, SqlStorageValue> {

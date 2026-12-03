@@ -1,17 +1,6 @@
 import type { UsageIncrement, UsageReading, UsageStore } from "../../contracts";
+import { assertValidIncrements } from "./validate";
 import { currentWindowKeys, usageWindowKey } from "./windows";
-
-/** Validates increments the same way for every store. Throws before anything is written. */
-export function assertValidIncrements(increments: readonly UsageIncrement[]): void {
-  for (const item of increments) {
-    if (!Number.isInteger(item.amount) || item.amount < 0) {
-      throw new RangeError("Usage increment must be a non-negative whole number");
-    }
-    if (item.window !== "day" && item.window !== "month") {
-      throw new RangeError("Usage window must be day or month");
-    }
-  }
-}
 
 /** In-memory `UsageStore` for tests and single-process use. */
 export class MemoryUsageStore implements UsageStore {

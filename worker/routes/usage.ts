@@ -55,13 +55,17 @@ const settingsSchema = z.object({
   flushIntervalSeconds: z.number().int().min(1).max(86_400),
 });
 
+const MAX_CHANGES = 100;
+
 const changeSchema = z
   .object({
     settings: settingsSchema.optional(),
-    upsertLimits: z.array(limitSchema).max(200).optional(),
-    deleteLimits: z.array(keySchema).max(200).optional(),
+    upsertLimits: z.array(limitSchema).max(MAX_CHANGES).optional(),
+    deleteLimits: z.array(keySchema).max(MAX_CHANGES).optional(),
   })
-  .strict();
+  .strict()
+  // One request is one atomic database batch, so it is capped at the batch size.
+  .refine((c) => (c.settings === undefined ? 0 : 1) + (c.upsertLimits?.length ?? 0) + (c.deleteLimits?.length ?? 0) <= MAX_CHANGES);
 
 const presetSchema = z.object({ presetId: idSchema }).strict();
 

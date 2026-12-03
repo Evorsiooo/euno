@@ -5,6 +5,7 @@ import {
 } from "../platform/adapters/auth";
 import {
   CLOUDFLARE_D1_PROVIDER,
+  CLOUDFLARE_USAGE_PRESETS,
   CLOUDFLARE_WORKERS_PROVIDER,
   CloudflareCoordinator,
   CloudflareD1Database,
@@ -16,7 +17,6 @@ import {
   MetricRegistry,
   SqlUsageSettingsStore,
   findUsagePreset,
-  listUsagePresets,
   presetToLimits,
 } from "../platform/adapters/usage";
 import type {
@@ -189,9 +189,9 @@ function resolveUsageRuntime(bindings: Env): UsageRuntime | null {
       evaluator: created,
       settingsStore,
       listPresets: () =>
-        listUsagePresets().map(({ id, name, provider, checkedOn, sourceUrl }) => ({ id, name, provider, checkedOn, sourceUrl })),
+        CLOUDFLARE_USAGE_PRESETS.map(({ id, name, provider, checkedOn, sourceUrl }) => ({ id, name, provider, checkedOn, sourceUrl })),
       presetLimits: (id) => {
-        const preset = findUsagePreset(id);
+        const preset = findUsagePreset(CLOUDFLARE_USAGE_PRESETS, id);
         return preset === undefined ? null : presetToLimits(preset, usageRegistry);
       },
     },
