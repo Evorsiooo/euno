@@ -25,7 +25,12 @@ export default {
     "core/**/*.ts",
     "!core/index.ts",
     "worker/http/defineRoute.ts",
-    "platform/adapters/usage/{evaluate,registry,validate,windows,UsageRecorder,UsageEvaluator}.ts",
+    "platform/adapters/usage/evaluate.ts",
+    "platform/adapters/usage/registry.ts",
+    "platform/adapters/usage/validate.ts",
+    "platform/adapters/usage/windows.ts",
+    "platform/adapters/usage/UsageRecorder.ts",
+    "platform/adapters/usage/UsageEvaluator.ts",
   ],
   reporters: ["clear-text", "progress"],
   thresholds: {
