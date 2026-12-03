@@ -162,6 +162,49 @@ describe("CachedUsageEvaluator", () => {
     expect((await evaluator.check(key)).hardLimit).toBe(7);
   });
 
+  it("does not let a caller join a load that started before invalidate()", async () => {
+    const inner = new MemoryUsageSettingsStore();
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    let first = true;
+    const settingsStore: UsageSettingsStore = {
+      loadSettings: async () => { const old = await inner.loadSettings(); if (first) { first = false; await gate; } return old; },
+      listLimits: () => inner.listLimits(),
+      saveChange: (c) => inner.saveChange(c),
+    };
+    const evaluator = new CachedUsageEvaluator({ registry: makeRegistry(), store: new MemoryUsageStore(), settingsStore, nowFn: () => T0 });
+    const a = evaluator.check(key);
+    await inner.saveChange({ upsertLimits: [limit({ hardLimit: 7, softLimit: 3 })] });
+    evaluator.invalidate();
+    const b = evaluator.check(key);
+    release();
+    expect((await b).hardLimit).toBe(7);
+    expect((await a).hardLimit).toBe(7);
+    expect((await evaluator.check(key)).hardLimit).toBe(7);
+  });
+
+  it("backs off a failing store even with no snapshot, and refuses a snapshot from an earlier UTC day", async () => {
+    let reads = 0;
+    let now = T0;
+    const store = new MemoryUsageStore();
+    let broken = true;
+    const evaluator = new CachedUsageEvaluator({
+      registry: makeRegistry(),
+      store: { addUsage: (i, a) => store.addUsage(i, a), readCurrentUsage: (a) => { reads += 1; return broken ? Promise.reject(new Error("down")) : store.readCurrentUsage(a); } },
+      settingsStore: new MemoryUsageSettingsStore(),
+      nowFn: () => now,
+    });
+    for (let i = 0; i < 4; i += 1) await expect(evaluator.check(key)).rejects.toThrow("down");
+    expect(reads).toBe(1);
+    broken = false;
+    now += 31_000;
+    await evaluator.check(key);
+    expect(reads).toBe(2);
+    broken = true;
+    now += 86_400_000;
+    await expect(evaluator.check(key)).rejects.toThrow("down");
+  });
+
   it("does not hit a failing store on every call while it serves the last good data", async () => {
     let reads = 0;
     let broken = false;

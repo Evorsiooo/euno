@@ -53,7 +53,8 @@ function usageKey(reading: Pick<UsageReading, "provider" | "metric">): string {
  */
 export class CachedUsageEvaluator implements UsageEvaluator {
   private snapshot: Snapshot | null = null;
-  private loading: Promise<Snapshot> | null = null;
+  private loading: { readonly generation: number; readonly promise: Promise<Snapshot> } | null = null;
+  private lastError: unknown = null;
   private retryNotBeforeMs = 0;
   private generation = 0;
   private readonly nowFn: () => number;
@@ -109,9 +110,12 @@ export class CachedUsageEvaluator implements UsageEvaluator {
     });
   }
 
+  private sameWindows(snap: Snapshot, now: number): boolean {
+    return usageWindowKey("day", now) === snap.dayKey && usageWindowKey("month", now) === snap.monthKey;
+  }
+
   private isFresh(snap: Snapshot, now: number): boolean {
-    const sameWindows = usageWindowKey("day", now) === snap.dayKey && usageWindowKey("month", now) === snap.monthKey;
-    return sameWindows && now - snap.loadedAtMs < snap.settings.cacheSeconds * 1_000;
+    return this.sameWindows(snap, now) && now - snap.loadedAtMs < snap.settings.cacheSeconds * 1_000;
   }
 
   private async current(): Promise<Snapshot> {
@@ -120,30 +124,43 @@ export class CachedUsageEvaluator implements UsageEvaluator {
     if (cached !== null && this.isFresh(cached, now)) {
       return cached;
     }
-    if (cached !== null && now < this.retryNotBeforeMs) {
-      return cached;
+    if (now < this.retryNotBeforeMs) {
+      return this.fallback(cached, now, this.lastError);
     }
     const generation = this.generation;
-    this.loading ??= this.load(now).finally(() => {
-      this.loading = null;
-    });
+    // Never join a load that started before the last invalidate(): its data may predate the change.
+    if (this.loading === null || this.loading.generation !== generation) {
+      const promise = this.load(now).finally(() => {
+        if (this.loading?.promise === promise) {
+          this.loading = null;
+        }
+      });
+      this.loading = { generation, promise };
+    }
     let loaded: Snapshot;
     try {
-      loaded = await this.loading;
+      loaded = await this.loading.promise;
     } catch (error) {
-      if (cached !== null && generation === this.generation) {
-        // Keep serving the last good data and do not hit a failing store on every call.
-        this.retryNotBeforeMs = now + Math.max(cached.settings.cacheSeconds, 5) * 1_000;
-        return cached;
+      if (generation !== this.generation) {
+        return this.current();
       }
-      throw error;
+      this.lastError = error;
+      this.retryNotBeforeMs = now + Math.max(cached?.settings.cacheSeconds ?? DEFAULT_USAGE_SETTINGS.cacheSeconds, 5) * 1_000;
+      return this.fallback(cached, now, error);
     }
     if (generation !== this.generation) {
-      // invalidate() ran while this load was in flight: its data may predate the change, so load again.
       return this.current();
     }
     this.snapshot = loaded;
     return loaded;
+  }
+
+  /** On a failing store: serve the last good data only if it is from the current UTC windows, else surface the error. */
+  private fallback(cached: Snapshot | null, now: number, error: unknown): Snapshot {
+    if (cached !== null && this.sameWindows(cached, now)) {
+      return cached;
+    }
+    throw error;
   }
 
   private async load(now: number): Promise<Snapshot> {
