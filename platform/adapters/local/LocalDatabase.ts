@@ -52,7 +52,7 @@ export class LocalDatabase implements Database {
     this.db.exec(sql);
   }
 
-  /** Closes the underlying SQLite connection deterministically. */
+  /** Closes the connection. Calls queued before `close()` that have not started reject as closed; do not close with a transaction still running. */
   close(): void {
     if (!this.closed) {
       this.closed = true;
@@ -96,7 +96,8 @@ export class LocalDatabase implements Database {
     });
   }
 
-  /** Executes `fn` inside a `BEGIN IMMEDIATE` / `COMMIT` / `ROLLBACK` scope. Local only: other hosts have no equivalent. */
+  /** Executes `fn` inside a `BEGIN IMMEDIATE` / `COMMIT` / `ROLLBACK` scope. Local only: other hosts have no equivalent.
+   * Use `tx`, never the outer `LocalDatabase`, inside `fn`: outer calls queue behind this transaction and hang. */
   transaction<T>(fn: (tx: LocalTransaction) => Promise<T>): Promise<T> {
     return this.enqueue(async () => {
       this.db.exec("BEGIN IMMEDIATE");

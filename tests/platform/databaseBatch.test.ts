@@ -61,8 +61,12 @@ async function count(db: Database): Promise<number> {
   return (await db.query<{ n: number }>("SELECT COUNT(*) AS n FROM items")).rows[0]?.n ?? -1;
 }
 
-const adapters: [string, () => { db: Database; cleanup: () => void }][] = [
-  ["CloudflareD1Database", () => ({ db: makeD1(3).db, cleanup: () => undefined })],
+type Made = { db: Database; cleanup: () => void; calls?: { batch: number } };
+const adapters: [string, () => Made][] = [
+  ["CloudflareD1Database", () => {
+    const d1 = makeD1(3);
+    return { db: d1.db, cleanup: () => undefined, calls: d1.calls };
+  }],
   ["LocalDatabase", () => {
     const db = makeLocal(3);
     return { db, cleanup: () => db.close() };
@@ -103,7 +107,7 @@ describe.each(adapters)("Database.batch contract: %s", (_name, make) => {
   });
 
   it("rejects a batch over maxBatchSize before running anything, and accepts one at the limit", async () => {
-    const { db, cleanup } = make();
+    const { db, cleanup, calls } = make();
     try {
       expect(db.maxBatchSize).toBe(3);
       const stmts = (n: number) =>
@@ -112,6 +116,7 @@ describe.each(adapters)("Database.batch contract: %s", (_name, make) => {
       expect(err).toBeInstanceOf(DatabaseBatchLimitError);
       expect(err).toMatchObject({ statementCount: 4, maxBatchSize: 3 });
       expect(await count(db)).toBe(0);
+      expect(calls?.batch ?? 0).toBe(0);
       expect(await db.batch(stmts(3))).toHaveLength(3);
       expect(await count(db)).toBe(3);
     } finally {
@@ -166,13 +171,18 @@ describe("LocalDatabase", () => {
       const gate = new Promise<void>((resolve) => {
         release = resolve;
       });
+      let started: () => void = () => undefined;
+      const inTx = new Promise<void>((resolve) => {
+        started = resolve;
+      });
       const tx = db.transaction(async (inner) => {
         await inner.execute(INSERT, ["in-tx", true]);
+        started();
         await gate;
         throw new Error("abort");
       });
+      await inTx;
       const plain = db.execute(INSERT, ["plain", true]);
-      await Promise.resolve();
       release();
       await expect(tx).rejects.toThrow("abort");
       await plain;
