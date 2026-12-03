@@ -187,14 +187,14 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
 ### Data Access & Integrity
 - **Bounded queries by default:** Never issue unbounded table scans or fetch entire collections into memory. Use explicit limits and cursor/keyset pagination for growing datasets.
 - **Design for real scale:** Index foreign keys and primary query patterns. Avoid per-item queries inside loops (N+1) and linear $O(n^2)$ scans hidden by tiny test fixtures.
-- **Atomic multi-step mutations:** Related writes must execute within atomic transactions with rollback on failure — never sequential independent writes that leave partial state.
+- **Atomic multi-step mutations:** Related writes must run as one `Database.batch()` (atomic: all apply or none, at most `maxBatchSize` statements) — never sequential independent writes that leave partial state.
 - **Cross-system consistency:** Operations spanning object storage and database metadata (e.g., track/artwork uploads or deletions) must define explicit ordering, idempotency, and orphan cleanup so failures do not leave broken references or leaked objects.
 - **Explicit concurrency control:** Protect shared state transitions (such as live DJ lock acquisition, schedule edits, or counters) with atomic conditional updates, leases/TTLs, or optimistic version checks — never unprotected read-modify-write sequences.
 
 ### Serverless, Caching & Free-Tier Discipline
 - **Stateless compute:** Never store canonical application state, locks, or rate-limit counters in isolate/process memory.
 - **Control vs. Data Plane isolation:** Static/media bytes must flow through cacheable object storage/CDN edges directly where possible; never proxy bulk audio reads or run per-listener database writes on hot paths.
-- **Batched bulk operations & quota isolation:** Bulk imports or updates (e.g., adding 1,000 tracks) must use chunked batch mutations and incremental updates — never per-item DB roundtrips, full-table rebuilds, or background loops that exhaust daily quotas and break the public app.
+- **Batched bulk operations & quota isolation:** Bulk imports or updates (e.g., adding 1,000 tracks) must be split by the caller into batches of at most `maxBatchSize` statements and use incremental updates — never per-item DB roundtrips, full-table rebuilds, or background loops that exhaust daily quotas and break the public app.
 - **Storage deduplication & lean media footprints:** Deduplicate stored assets (e.g., content-addressed keys) and enforce web-compressed media footprints rather than keeping duplicate objects or uncompressed masters in free-tier storage.
 - **Match consistency to purpose:** Do not use eventually-consistent KV stores for instant locks or rapid state handoffs where stale reads cause split-brain bugs.
 - **Stampede protection:** Hot cacheable metadata (such as now-playing or schedule manifests) must avoid synchronized expiry storms across all listeners via lookahead payloads, edge caching, stale-while-revalidate, or coalescing.
