@@ -56,6 +56,8 @@ describe("parseAppConfig", () => {
 
   it("rejects a bad session lifetime and a bad cookie flag by name", () => {
     expect(() => parseAppConfig({ SESSION_TTL_SECONDS: "0" })).toThrow("SESSION_TTL_SECONDS");
+    expect(() => parseAppConfig({ SESSION_TTL_SECONDS: "31536001" })).toThrow("at most 31536000");
+    expect(parseAppConfig({ SESSION_TTL_SECONDS: "31536000" }).session.ttlSeconds).toBe(31_536_000);
     expect(() => parseAppConfig({ SESSION_COOKIE_SECURE: "yes" })).toThrow('SESSION_COOKIE_SECURE must be "true" or "false"');
   });
 

@@ -32,14 +32,14 @@ hosts/<other>/...            (planned) e.g. Vercel, Netlify: wraps createApp the
 
 Adding a host means writing one entry file and, at most, one new adapter for a service that host lacks. It never means touching `core/`, `modules/` or `app/`.
 
-**Config is read once, at start, into one checked object.** A missing service or a bad setting fails at start with a plain message, not on the first listener request (ADR 0003, decision 2). Code: `worker/config.ts` (`parseAppConfig`, the same names on every host), `worker/app.ts` (`createApp`), `worker/services.ts` (the shared builders for usage and voice). On Workers there is no start hook, so "at start" means the first request of an isolate: a bad setting then fails that request and every later one until it is fixed (VERIFIED by `tests/hosts/cloudflareWorker.test.ts`).
+**Config is read once, at start, into one checked object.** A missing service or a bad setting fails at start with a plain message, not on the first listener request (ADR 0003, decision 2). Code: `worker/config.ts` (`parseAppConfig`, the same names on every host), `worker/app.ts` (`createApp`), `worker/services.ts` (the shared builders for usage and voice). On Workers there is no start hook, so "at start" means the first request of an isolate: a bad setting then fails that request and every later one until it is fixed (VERIFIED by `tests/hosts/cloudflareWorker.test.ts`, which checks static pages too and two failing requests in a row).
 
-**Settings read at start** (a blank value counts as unset; every one is optional unless marked):
+**Settings read at start** (every value, secrets included, is trimmed of surrounding spaces, and a blank value counts as unset, so a blank `CROSS_ORIGIN_SSO_SECRET` means SSO is off; every setting is optional):
 
 | Setting | Meaning | Default |
 |---|---|---|
 | `SESSION_SECRET` | Signs sessions. At least 32 characters; a weaker value fails at start. Unset: protected routes return 401, public routes stay up, one error is logged (until ADR 0004's generated secret is built) | unset |
-| `SESSION_COOKIE_NAME`, `SESSION_TTL_SECONDS`, `SESSION_COOKIE_SECURE` | Session cookie name, lifetime (whole seconds, at least 1) and the `Secure` flag (`true` or `false`) | `euno_session`, 86400, `true` |
+| `SESSION_COOKIE_NAME`, `SESSION_TTL_SECONDS`, `SESSION_COOKIE_SECURE` | Session cookie name, lifetime (whole seconds, 1 to 31,536,000, a safety bound) and the `Secure` flag (`true` or `false`) | `euno_session`, 86400, `true` |
 | `CROSS_ORIGIN_SSO_SECRET`, `_ISSUER`, `_AUDIENCE` | Signed hand-off from an external site. Secret at least 32 characters | off; issuer `euno`, audience `euno-api` |
 | `IP_HASH_SALT` | Salt for hashed anonymous rate-limit keys | random per start |
 | `DB_MAX_BATCH_SIZE` | Largest database batch the plan allows (whole number, at least 1) | the adapter's own default |

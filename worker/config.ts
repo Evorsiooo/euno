@@ -61,6 +61,8 @@ export interface AppConfig {
 
 const DEFAULT_SESSION_COOKIE_NAME = "euno_session";
 const DEFAULT_SESSION_TTL_SECONDS = 86_400;
+/** A safety bound on the setting (one year), so a typo cannot create sessions that never expire. */
+const MAX_SESSION_TTL_SECONDS = 31_536_000;
 
 function read(source: ConfigSource, key: string): string | null {
   const value = source[key]?.trim();
@@ -77,6 +79,14 @@ function readPositiveInt(source: ConfigSource, key: string): number | null {
     throw new ConfigError(`${key} must be a whole number of at least 1`);
   }
   return parsed;
+}
+
+function readSessionTtl(source: ConfigSource): number {
+  const ttl = readPositiveInt(source, "SESSION_TTL_SECONDS") ?? DEFAULT_SESSION_TTL_SECONDS;
+  if (ttl > MAX_SESSION_TTL_SECONDS) {
+    throw new ConfigError(`SESSION_TTL_SECONDS must be at most ${MAX_SESSION_TTL_SECONDS}`);
+  }
+  return ttl;
 }
 
 function readBoolean(source: ConfigSource, key: string, fallback: boolean): boolean {
@@ -145,7 +155,7 @@ export function parseAppConfig(source: ConfigSource): AppConfig {
     session: {
       secret: read(source, "SESSION_SECRET"),
       cookieName: read(source, "SESSION_COOKIE_NAME") ?? DEFAULT_SESSION_COOKIE_NAME,
-      ttlSeconds: readPositiveInt(source, "SESSION_TTL_SECONDS") ?? DEFAULT_SESSION_TTL_SECONDS,
+      ttlSeconds: readSessionTtl(source),
       secure: readBoolean(source, "SESSION_COOKIE_SECURE", true),
     },
     crossOriginSso: parseSso(source),

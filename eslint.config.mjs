@@ -506,14 +506,33 @@ export default tseslint.config(
     },
   },
   {
-    files: ["worker/**/*.ts"],
+    files: ["worker/**/*.ts", "hosts/**/*.ts"],
     ignores: ["worker/http/defineRoute.ts"],
     rules: {
       "euno/no-raw-hono-routes": ["error", { forbidCallbackRouteCalls: true }],
     },
   },
   {
-    files: ["worker/**/*.ts"],
+    // The shared app files must stay host-neutral: no vendor SDKs, and not the Cloudflare adapter barrel
+    // (it pulls in the Durable Object, which only exists on Workers). Import single adapter files instead.
+    files: ["worker/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            { group: VENDOR_SDK_PATTERNS },
+            {
+              regex: "/adapters/cloudflare(/index)?$",
+              message: "Import single adapter files, not the Cloudflare barrel, so shared code stays host-neutral.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["worker/**/*.ts", "hosts/**/*.ts"],
     ignores: ["worker/http/defineRoute.ts", "worker/app.ts"],
     rules: {
       "no-restricted-syntax": [

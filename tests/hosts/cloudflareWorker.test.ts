@@ -88,11 +88,28 @@ describe("Cloudflare host entry", () => {
     } finally {
       errorSpy.mockRestore();
     }
-    await host.fetch(new Request("https://euno.test/api/health"), env, makeCtx().ctx);
+    expect((await host.fetch(new Request("https://euno.test/api/health"), env, makeCtx().ctx)).status).toBe(200);
   });
 
-  it("only passes plain-text settings through, so bindings are never read as settings", async () => {
-    const { env } = makeEnv({ SESSION_SECRET: STRONG_SESSION_SECRET, CROSS_ORIGIN_SSO_SECRET: "short" });
-    await expect(host.fetch(new Request("https://euno.test/api/health"), env, makeCtx().ctx)).rejects.toThrow(AuthConfigError);
+  it("only passes plain-text settings through: a binding that shares a setting's name is ignored", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const { env } = makeEnv({ SESSION_SECRET: {} as unknown as string });
+      const res = await host.fetch(new Request("https://euno.test/api/admin/ping"), env, makeCtx().ctx);
+      expect(res.status).toBe(401);
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      errorSpy.mockRestore();
+    }
+    const { env: ssoWeak } = makeEnv({ SESSION_SECRET: STRONG_SESSION_SECRET, CROSS_ORIGIN_SSO_SECRET: "short" });
+    await expect(host.fetch(new Request("https://euno.test/api/health"), ssoWeak, makeCtx().ctx)).rejects.toThrow(AuthConfigError);
+  });
+
+  it("a bad setting stops static pages too, and keeps failing until it is fixed", async () => {
+    const { env, assets } = makeEnv({ SESSION_COOKIE_SECURE: "maybe" });
+    for (let i = 0; i < 2; i += 1) {
+      await expect(host.fetch(new Request("https://euno.test/listen"), env, makeCtx().ctx)).rejects.toThrow(ConfigError);
+    }
+    expect(assets).not.toHaveBeenCalled();
   });
 });

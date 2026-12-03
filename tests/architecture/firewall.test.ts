@@ -147,6 +147,24 @@ describe("mechanical dependency & style firewall", () => {
     );
     expect(entryCallbackRoute.some((m) => m.ruleId === "euno/no-raw-hono-routes")).toBe(true);
 
+    const hostRoute = await lintExistingLayerFile(
+      `import { Hono } from "hono";\nconst web = new Hono();\nweb.get("/api/bypass", () => new Response("ok"));\nexport default web;\n`,
+      "hosts/cloudflare/worker.ts",
+    );
+    expect(hostRoute.some((m) => m.ruleId === "euno/no-raw-hono-routes")).toBe(true);
+    expect(hostRoute.some((m) => m.ruleId === "no-restricted-syntax")).toBe(true);
+
+    const sharedAppVendor = await lintExistingLayerFile(
+      `import { DurableObject } from "cloudflare:workers";\nexport const d = DurableObject;\n`,
+      "worker/services.ts",
+    );
+    expect(sharedAppVendor.some((m) => m.ruleId === "no-restricted-imports")).toBe(true);
+    const sharedAppBarrel = await lintExistingLayerFile(
+      `import { ChannelCoordinator } from "../platform/adapters/cloudflare";\nexport const c = ChannelCoordinator;\n`,
+      "worker/services.ts",
+    );
+    expect(sharedAppBarrel.some((m) => m.ruleId === "no-restricted-imports")).toBe(true);
+
     const newHonoMessages = await lintExistingLayerFile(
       `import { Hono } from "hono";\nexport const r = new Hono();\n`,
       "worker/routes/health.ts",
