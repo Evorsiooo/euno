@@ -150,18 +150,19 @@ Listener count drives voice usage (ADR 0001). When the budget runs out, see the 
 **Metrics have neutral names**, registered by the adapter that causes them, never by vendor product. Starting set: `db.rows_read`, `db.rows_written`, `storage.bytes`, `storage.writes`, `storage.reads`, `http.requests`, `voice.minutes`, `voice.egress_bytes`. Each metric carries a **provider id** (which database, bucket or voice provider) and a **window** (day or month, UTC).
 
 **Where it is stored.**
-- Counters (additive increments) live behind `Coordinator` (`recordUsage`): Durable Object on Cloudflare, SQL table elsewhere. Same contract, same shared tests.
-- Limits live in the app database in `usage_limits(scope, provider, metric, window, soft_limit, hard_limit, enabled)`, cached in memory for about 30 seconds (the cache time is itself a setting).
-- Counting is **batched**: each instance accumulates in memory and flushes at most once per flush interval (admin setting) and after the response, so counting does not eat the very write budget it protects.
+- Counters (additive increments) are a `UsageStore`: the Durable Object on Cloudflare (`usage_counters`), the in-memory store for tests. A SQL-table store for other hosts comes with `SqlCoordinator`. Code counts with `recordUsage(metric, provider, amount)`, which only adds to memory.
+- Limits live in the app database in `usage_limits(scope, provider, metric, soft_limit, hard_limit, enabled)`; master switches and timings in `app_settings` under the key `usage`. The window (day or month) belongs to the source, declared by the adapter, because providers differ (D1 counts per day, Turso per month). Settings and counters are cached in memory for 30 seconds by default (an admin setting).
+- Counting is **batched**: each instance accumulates in memory and flushes at most once per flush interval (admin setting, 10 seconds by default). There are no timers; the host entry flushes after the response (`waitUntil` on Cloudflare), so counting does not eat the write budget it protects.
 
 **Behaviour.**
-- Soft limit: warn in Admin, shed optional heavy paths (uploads, extra voice joins, optional features) and trigger voice switching.
+- A **source** is one metric for one provider (`cloudflare-d1` + `db.rows_written`). `check({metric, provider, amount, optional})` answers for that source only, so a full database budget never sheds voice. A limit counts as reached when used plus the amount about to be used is at or above it.
+- Soft limit: warn in Admin, shed optional heavy paths (uploads, extra voice joins, optional features) and trigger voice switching (`shedOptional` in the answer).
 - Hard limit: refuse that metric's action; essential paths (playback, login, health) are never refused.
-- **Off switches** (ADR 0003): one master switch for limits, one for automatic protection (shedding and voice switching). Both are explicit admin choices.
+- **Off switches** (ADR 0003): one master switch for limits (nothing is warned, shed or refused; counting continues), one for automatic protection (soft limits stop shedding and voice switching; hard limits still refuse), and one switch per limit. All are explicit admin choices.
 
-**No hardcoded caps.** Limits ship empty. Provider **presets** are data files, one per provider, each with the official source URL and the date checked, never applied silently. First-run setup asks the admin one question: "Free plan, paid plan, or custom?" Free applies the preset for the providers in use; paid turns protection off; custom opens the editor. Presets are editable and are not documented as facts beyond their cited date.
+**No hardcoded caps.** Limits ship empty. Provider **presets** are data files, one per provider, each with the official source URL and the date checked, never applied silently. Presets ship for Cloudflare Workers and D1 free plans (checked 2026-12-02, sources in the files); other providers get a preset when their adapter exists. First-run setup (not built yet) asks the admin one question: "Free plan, paid plan, or custom?" Free applies the preset for the providers in use; paid turns protection off; custom opens the editor. Presets are editable and are not documented as facts beyond their cited date.
 
-**Honesty rule.** Euno counts its own calls; that is an estimate of what the provider bills. Admin shows it labelled "estimated by Euno". Reading provider analytics APIs is a later optional addition (ADR 0003 allows it). Until counters are written at real call sites, docs say "not wired" (ADR 0003, ADR 0005).
+**Honesty rule.** Euno counts its own calls; that is an estimate of what the provider bills. Admin shows it labelled "estimated by Euno". Reading provider analytics APIs is a later optional addition (ADR 0003 allows it). **Wired today (VERIFIED by tests):** Worker requests (`http.requests`) and D1 rows read and written. **Not wired:** storage, Durable Object, Turso and voice counters, and any caller that sheds or refuses on a limit (ADR 0003, ADR 0005).
 
 ---
 

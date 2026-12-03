@@ -1,0 +1,48 @@
+import type { UsageLimit, UsageSettings } from "../../contracts";
+
+const MAX_SECONDS = 86_400;
+const MAX_LIMIT = Number.MAX_SAFE_INTEGER;
+
+/** Defaults when an admin has never saved settings. Limits themselves ship empty. */
+export const DEFAULT_USAGE_SETTINGS: UsageSettings = {
+  limitsEnabled: true,
+  protectionEnabled: true,
+  cacheSeconds: 30,
+  flushIntervalSeconds: 10,
+};
+
+function assertSeconds(name: string, value: number, min: number): void {
+  if (!Number.isInteger(value) || value < min || value > MAX_SECONDS) {
+    throw new RangeError(`${name} must be a whole number of seconds between ${min} and ${MAX_SECONDS}`);
+  }
+}
+
+function assertLimitValue(name: string, value: number | null): void {
+  if (value === null) {
+    return;
+  }
+  if (!Number.isInteger(value) || value < 0 || value > MAX_LIMIT) {
+    throw new RangeError(`${name} must be a non-negative whole number or null`);
+  }
+}
+
+export function validateUsageSettings(settings: UsageSettings): UsageSettings {
+  if (typeof settings.limitsEnabled !== "boolean" || typeof settings.protectionEnabled !== "boolean") {
+    throw new TypeError("Master switches must be true or false");
+  }
+  assertSeconds("cacheSeconds", settings.cacheSeconds, 0);
+  assertSeconds("flushIntervalSeconds", settings.flushIntervalSeconds, 1);
+  return { ...settings };
+}
+
+export function validateUsageLimit(limit: UsageLimit): UsageLimit {
+  if (limit.scope.trim() === "" || limit.provider.trim() === "" || limit.metric.trim() === "") {
+    throw new RangeError("Limit scope, provider and metric must be non-empty");
+  }
+  assertLimitValue("softLimit", limit.softLimit);
+  assertLimitValue("hardLimit", limit.hardLimit);
+  if (limit.softLimit !== null && limit.hardLimit !== null && limit.softLimit > limit.hardLimit) {
+    throw new RangeError("softLimit must not exceed hardLimit");
+  }
+  return { ...limit };
+}

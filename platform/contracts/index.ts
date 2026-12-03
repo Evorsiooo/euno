@@ -46,14 +46,24 @@ export type {
   StoredObjectHead,
 } from "./objectStorage";
 export type {
-  QuotaAccountant,
-  QuotaBudgetCheckRequest,
-  QuotaCircuitState,
-  QuotaGateDecision,
-  QuotaLimits,
-  QuotaMetricKey,
-  QuotaUsageSnapshot,
-} from "./quota";
+  UsageCheckRequest,
+  UsageDecision,
+  UsageEvaluator,
+  UsageIncrement,
+  UsageKey,
+  UsageLimit,
+  UsageOverview,
+  UsageOverviewRow,
+  UsageReading,
+  UsageRecorder,
+  UsageSettings,
+  UsageSettingsChange,
+  UsageSettingsStore,
+  UsageSource,
+  UsageState,
+  UsageStore,
+  UsageWindow,
+} from "./usage";
 export type {
   ParticipantRole,
   ParticipantToken,

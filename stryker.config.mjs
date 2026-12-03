@@ -10,7 +10,7 @@ export default {
   symlinkNodeModules: false,
   coverageAnalysis: "perTest",
   concurrency: 2,
-  disableTypeChecks: "{core,worker,tests}/**/*.ts",
+  disableTypeChecks: "{core,worker,platform,tests}/**/*.ts",
   ignorePatterns: [
     ".stryker-tmp",
     "worker-configuration.d.ts",
@@ -25,6 +25,7 @@ export default {
     "core/**/*.ts",
     "!core/index.ts",
     "worker/http/defineRoute.ts",
+    "platform/adapters/usage/{evaluate,registry,validate,windows,UsageRecorder,UsageEvaluator}.ts",
   ],
   reporters: ["clear-text", "progress"],
   thresholds: {

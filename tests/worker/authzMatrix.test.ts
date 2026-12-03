@@ -10,7 +10,6 @@ vi.mock("cloudflare:workers", () => ({
 
 import { AuthConfigError, WebCryptoAuthProvider } from "../../platform/adapters/auth";
 import { LocalCoordinator } from "../../platform/adapters/local";
-import { CLOUDFLARE_FREE_TIER_QUOTA_LIMITS, evaluateQuotaBudget } from "../../platform/adapters/quota";
 import type { RateLimitRequest, SessionPrincipal } from "../../platform/contracts";
 import { assertAuthSecretsConfigured, createWorkerApp, createWorkerRuntimeDeps, type ChannelCoordinator } from "../../worker";
 import { defineRoute, registerRoutes, type RegisteredRoute, type RouteRuntimeDeps } from "../../worker/http/defineRoute";
@@ -53,8 +52,7 @@ function buildTestApp(options: {
   const routes = options.omitServices
     ? createApiRoutes<TestBindings>()
     : createApiRoutes<TestBindings>({
-        resolveCoordinator: () => coordinator, resolveQuotaAccountant: () => coordinator,
-        evaluateQuota: (snapshot) => evaluateQuotaBudget(CLOUDFLARE_FREE_TIER_QUOTA_LIMITS, snapshot),
+        resolveCoordinator: () => coordinator,
       });
   registerRoutes(app, routes, deps);
   return { app, routes, coordinator };
@@ -106,9 +104,10 @@ async function verifyProtectedRoute(
 
 describe("worker/http/defineRoute AuthZ matrix & security guards", () => {
   it("enforces 401, 403, and 200 across every non-public route with real contracts", async () => {
-    const protectedRoutes = createApiRoutes<TestBindings>().filter((route) => route.auth.mode === "required");
+    // The site-wide usage routes need an admin with access to every channel; tests/worker/usageRoutes.test.ts covers them.
+    const protectedRoutes = createApiRoutes<TestBindings>().filter((route) => route.auth.mode === "required" && !route.path.startsWith("/api/admin/usage"));
     expect(protectedRoutes.map((route) => `${route.method} ${route.path}`)).toEqual([
-      "GET /api/admin/ping", "GET /api/admin/quota",
+      "GET /api/admin/ping",
       "POST /api/studio/lease/acquire", "POST /api/studio/lease/renew", "POST /api/studio/lease/release",
     ]);
     const adminCoordinator = new LocalCoordinator();
@@ -208,21 +207,6 @@ describe("worker/http/defineRoute AuthZ matrix & security guards", () => {
 
     await expectError(await postAs(djB, "/api/studio/lease/acquire", { channelId: "studio-1", ttlSeconds: 4 }), 400, "INVALID_INPUT");
     await expectError(await postAs(djB, "/api/studio/lease/renew", { channelId: "studio-1", ttlSeconds: 301 }), 400, "INVALID_INPUT");
-  });
-
-  it("returns quota snapshot and decision from GET /api/admin/quota and 503 when unconfigured", async () => {
-    const coordinator = new LocalCoordinator();
-    await coordinator.recordUsage("do_requests", 12_500);
-    const { app } = buildTestApp({ principal: makePrincipal("admin", ["default"]), coordinator });
-
-    const okRes = await app.request("http://localhost/api/admin/quota?channelId=default");
-    expect(okRes.status).toBe(200);
-    const body = await okRes.json<{ ok: boolean; channelId: string; snapshot: { counts: { do_requests: number } }; decision: { state: string; allowed: boolean }; serverTimeUtcMs: number }>();
-    expect(body).toMatchObject({ ok: true, channelId: "default", snapshot: { counts: { do_requests: 12_500 } }, decision: { state: "normal", allowed: true } });
-    expect(Number.isFinite(body.serverTimeUtcMs)).toBe(true);
-
-    const unconfigured = buildTestApp({ principal: makePrincipal("admin", ["default"]), omitServices: true }).app;
-    await expectError(await unconfigured.request("http://localhost/api/admin/quota?channelId=default"), 503, "SERVICE_UNAVAILABLE", "Quota accountant unavailable");
   });
 
   it("validates auth secrets fail-fast and authenticates valid HttpOnly session cookies", async () => {

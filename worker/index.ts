@@ -3,12 +3,22 @@ import {
   WebCryptoAuthProvider,
   type WebCryptoAuthProviderOptions,
 } from "../platform/adapters/auth";
-import { CloudflareCoordinator } from "../platform/adapters/cloudflare";
 import {
-  CLOUDFLARE_FREE_TIER_QUOTA_LIMITS,
-  QuotaCircuitBreaker,
-  evaluateQuotaBudget,
-} from "../platform/adapters/quota";
+  CLOUDFLARE_D1_PROVIDER,
+  CLOUDFLARE_WORKERS_PROVIDER,
+  CloudflareCoordinator,
+  CloudflareD1Database,
+  declareCloudflareUsage,
+} from "../platform/adapters/cloudflare";
+import {
+  BatchedUsageRecorder,
+  CachedUsageEvaluator,
+  MetricRegistry,
+  SqlUsageSettingsStore,
+  findUsagePreset,
+  listUsagePresets,
+  presetToLimits,
+} from "../platform/adapters/usage";
 import type {
   AuthVerificationResult,
   CrossOriginSsoConfig,
@@ -17,7 +27,7 @@ import type {
   SessionPrincipal,
 } from "../platform/contracts";
 import { registerRoutes, type RouteRuntimeDeps } from "./http/defineRoute";
-import { createApiRoutes } from "./routes";
+import { createApiRoutes, type UsageAdminServices } from "./routes";
 
 export { ChannelCoordinator } from "../platform/adapters/cloudflare/ChannelCoordinator";
 
@@ -28,6 +38,16 @@ const DEFAULT_SESSION_TTL_SECONDS = 86_400;
 
 const authProviderCache = new WeakMap<object, WebCryptoAuthProvider>();
 const coordinatorCache = new WeakMap<object, CloudflareCoordinator>();
+
+interface UsageRuntime {
+  readonly recorder: BatchedUsageRecorder;
+  readonly admin: UsageAdminServices;
+}
+
+// Declared once per isolate. Adapters declare what they count; limits are admin settings, never code.
+const usageRegistry = new MetricRegistry();
+declareCloudflareUsage(usageRegistry);
+const usageRuntimeCache = new WeakMap<object, UsageRuntime>();
 
 function assertRequiredBindings(env: Env): void {
   const missing: string[] = [];
@@ -138,12 +158,46 @@ function resolveCoordinator(bindings: Env): CloudflareCoordinator | null {
   if (cached !== undefined) {
     return cached;
   }
-  const coordinator = new CloudflareCoordinator({
-    namespace: bindings.COORDINATOR,
-    quotaLimits: CLOUDFLARE_FREE_TIER_QUOTA_LIMITS,
-  });
+  const coordinator = new CloudflareCoordinator({ namespace: bindings.COORDINATOR });
   coordinatorCache.set(bindings, coordinator);
   return coordinator;
+}
+
+function resolveUsageRuntime(bindings: Env): UsageRuntime | null {
+  const cached = usageRuntimeCache.get(bindings);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const store = resolveCoordinator(bindings);
+  if (store === null || !bindings.DB) {
+    return null;
+  }
+  let evaluator: CachedUsageEvaluator | null = null;
+  const recorder = new BatchedUsageRecorder({
+    registry: usageRegistry,
+    store,
+    flushIntervalMs: () => (evaluator?.cachedSettings().flushIntervalSeconds ?? 10) * 1_000,
+  });
+  const settingsStore = new SqlUsageSettingsStore(
+    new CloudflareD1Database(bindings.DB, { usage: { recorder, provider: CLOUDFLARE_D1_PROVIDER } }),
+  );
+  const created = new CachedUsageEvaluator({ registry: usageRegistry, store, settingsStore, recorder });
+  evaluator = created;
+  const runtime: UsageRuntime = {
+    recorder,
+    admin: {
+      evaluator: created,
+      settingsStore,
+      listPresets: () =>
+        listUsagePresets().map(({ id, name, provider, checkedOn, sourceUrl }) => ({ id, name, provider, checkedOn, sourceUrl })),
+      presetLimits: (id) => {
+        const preset = findUsagePreset(id);
+        return preset === undefined ? null : presetToLimits(preset, usageRegistry);
+      },
+    },
+  };
+  usageRuntimeCache.set(bindings, runtime);
+  return runtime;
 }
 
 function extractBearerToken(headerValue: string | null): string | null {
@@ -245,12 +299,9 @@ export function createWorkerApp(
   deps: RouteRuntimeDeps<Env> = createWorkerRuntimeDeps(),
 ): Hono<{ Bindings: Env }> {
   const app = new Hono<{ Bindings: Env }>();
-  const quotaBreaker = new QuotaCircuitBreaker(CLOUDFLARE_FREE_TIER_QUOTA_LIMITS);
   const routes = createApiRoutes<Env>({
     resolveCoordinator,
-    resolveQuotaAccountant: resolveCoordinator,
-    evaluateQuota: (snapshot) =>
-      evaluateQuotaBudget(quotaBreaker.getLimits(), snapshot, undefined, quotaBreaker.getThresholds()),
+    resolveUsageAdmin: (bindings) => resolveUsageRuntime(bindings)?.admin ?? null,
   });
   registerRoutes(app, routes, deps);
   return app;
@@ -261,6 +312,12 @@ const app = createWorkerApp();
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     assertRequiredBindings(env);
+    // Every invocation of this Worker is billed, so each one is counted; the count is flushed after the response.
+    const usage = resolveUsageRuntime(env);
+    if (usage !== null) {
+      usage.recorder.recordUsage("http.requests", CLOUDFLARE_WORKERS_PROVIDER, 1);
+      ctx.waitUntil(usage.recorder.flushIfDue());
+    }
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/")) {
       ensureAuthConfigured(env);

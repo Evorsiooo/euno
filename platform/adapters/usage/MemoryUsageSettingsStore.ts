@@ -1,0 +1,40 @@
+import type {
+  UsageLimit,
+  UsageSettings,
+  UsageSettingsChange,
+  UsageSettingsStore,
+} from "../../contracts";
+import { validateUsageLimit, validateUsageSettings } from "./validate";
+
+function limitKey(limit: Pick<UsageLimit, "scope" | "provider" | "metric">): string {
+  return [limit.scope, limit.provider, limit.metric].join("\u0000");
+}
+
+/** In-memory settings store for tests and single-process use. */
+export class MemoryUsageSettingsStore implements UsageSettingsStore {
+  private settings: UsageSettings | null = null;
+  private readonly limits = new Map<string, UsageLimit>();
+
+  loadSettings(): Promise<UsageSettings | null> {
+    return Promise.resolve(this.settings === null ? null : { ...this.settings });
+  }
+
+  listLimits(): Promise<readonly UsageLimit[]> {
+    return Promise.resolve([...this.limits.values()].map((limit) => ({ ...limit })));
+  }
+
+  async saveChange(change: UsageSettingsChange): Promise<void> {
+    // Validate everything first so a bad entry changes nothing (atomic like the SQL store).
+    const settings = change.settings === undefined ? null : validateUsageSettings(change.settings);
+    const upserts = (change.upsertLimits ?? []).map(validateUsageLimit);
+    if (settings !== null) {
+      this.settings = settings;
+    }
+    for (const limit of upserts) {
+      this.limits.set(limitKey(limit), limit);
+    }
+    for (const gone of change.deleteLimits ?? []) {
+      this.limits.delete(limitKey(gone));
+    }
+  }
+}

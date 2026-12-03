@@ -1,4 +1,3 @@
-import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { AuthConfigError, WebCryptoAuthProvider } from "../../platform/adapters/auth/WebCryptoAuthProvider";
 import {
@@ -7,8 +6,6 @@ import {
 } from "../../platform/adapters/cloudflare/RealtimeVoiceTransport";
 import { TurnstileBotGuard } from "../../platform/adapters/cloudflare/TurnstileBotGuard";
 import { LocalDatabase } from "../../platform/adapters/local/LocalDatabase";
-import { DEFAULT_QUOTA_THRESHOLDS, QuotaCircuitBreaker } from "../../platform/adapters/quota/QuotaCircuitBreaker";
-import type { QuotaLimits, QuotaUsageSnapshot } from "../../platform/contracts";
 
 const SESSION_SECRET = "euno-test-session-secret-0123456789abcdef";
 const SSO_SECRET = "euno-test-sso-secret-0123456789abcdef0123";
@@ -183,49 +180,6 @@ describe("WebCryptoAuthProvider", () => {
     ];
     for (const token of badCases) expect(await provider.verifyCrossOriginToken(token)).toBeNull();
     expect(await makeAuthProvider(() => nowMs, false).verifyCrossOriginToken(validJwt)).toBeNull();
-  });
-});
-
-describe("QuotaCircuitBreaker", () => {
-  const limits: QuotaLimits = { d1_reads: 1_000, d1_writes: 100, r2_class_a: 1_000, r2_class_b: 1_000, sfu_egress_bytes: 1_000, do_requests: 1_000 };
-  const snap = (overrides: Partial<QuotaUsageSnapshot["counts"]> = {}): QuotaUsageSnapshot => ({
-    windowDayUtc: "2026-04-01",
-    windowMonthUtc: "2026-04",
-    capturedAtUtcMs: 1_700_000_000_000,
-    counts: { d1_reads: 0, d1_writes: 0, r2_class_a: 0, r2_class_b: 0, sfu_egress_bytes: 0, do_requests: 0, ...overrides },
-  });
-
-  it("transitions across normal, warn, shed_optional, and hard_cap boundaries", () => {
-    const breaker = new QuotaCircuitBreaker(limits);
-    expect(breaker.evaluate(snap({ d1_writes: 69 }), { optional: true })).toMatchObject({ state: "normal", allowed: true, shedOptional: false });
-    expect(breaker.evaluate(snap({ d1_writes: 70 }), { optional: true })).toMatchObject({ state: "warn", allowed: true, shedOptional: false });
-    expect(breaker.evaluate(snap({ d1_writes: 85 }), { optional: true })).toMatchObject({ state: "shed_optional", allowed: false, shedOptional: true });
-    expect(breaker.evaluate(snap({ d1_writes: 85 }), { optional: false })).toMatchObject({ state: "shed_optional", allowed: true, shedOptional: true });
-    expect(breaker.evaluate(snap({ d1_writes: 95 }), { metric: "d1_writes", delta: 5, optional: false })).toMatchObject({
-      state: "hard_cap",
-      allowed: false,
-      shedOptional: true,
-      exceededMetrics: ["d1_writes"],
-    });
-  });
-
-  it("satisfies threshold monotonicity invariants under fast-check fuzzing", () => {
-    fc.assert(
-      fc.property(fc.integer({ min: 10, max: 10_000 }), fc.integer({ min: 0, max: 12_000 }), fc.boolean(), (limit, count, optional) => {
-        const decision = new QuotaCircuitBreaker({ ...limits, d1_reads: limit }).evaluate(snap({ d1_reads: count }), { optional });
-        const ratio = count / limit;
-        const expectedState =
-          ratio >= DEFAULT_QUOTA_THRESHOLDS.hardCapRatio
-            ? "hard_cap"
-            : ratio >= DEFAULT_QUOTA_THRESHOLDS.shedOptionalRatio
-              ? "shed_optional"
-              : ratio >= DEFAULT_QUOTA_THRESHOLDS.warnRatio
-                ? "warn"
-                : "normal";
-        expect(decision.state).toBe(expectedState);
-        expect(decision.allowed).toBe(expectedState !== "hard_cap" && !(expectedState === "shed_optional" && optional));
-      }),
-    );
   });
 });
 

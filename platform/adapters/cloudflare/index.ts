@@ -26,3 +26,9 @@ export {
   type TurnstileBotGuardOptions,
 } from "./TurnstileBotGuard";
 export type { S3SigV4Config } from "./sigV4";
+export {
+  CLOUDFLARE_D1_PROVIDER,
+  CLOUDFLARE_USAGE_SOURCES,
+  CLOUDFLARE_WORKERS_PROVIDER,
+  declareCloudflareUsage,
+} from "./usageSources";

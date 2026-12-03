@@ -4,6 +4,7 @@ import type {
   QueryResult,
   SqlParam,
   SqlStatement,
+  UsageRecorder,
 } from "../../contracts";
 
 const DEFAULT_MAX_BATCH_SIZE = 100;
@@ -12,6 +13,8 @@ const DEFAULT_MAX_BATCH_SIZE = 100;
 export interface CloudflareD1DatabaseOptions {
   /** Maximum statements per D1 `batch()` call (`>= 1`, defaults to `100`). */
   readonly maxBatchSize?: number;
+  /** Counts billed rows (`db.rows_read`, `db.rows_written`) under `provider`; both must be declared in the registry. */
+  readonly usage?: { readonly recorder: UsageRecorder; readonly provider: string };
 }
 
 function bindSqlParams(params: readonly SqlParam[]): unknown[] {
@@ -20,6 +23,10 @@ function bindSqlParams(params: readonly SqlParam[]): unknown[] {
 
 function extractRowsWritten(meta: D1Meta): number {
   return meta.changes ?? meta.rows_written ?? 0;
+}
+
+function billedRows(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0;
 }
 
 /**
@@ -32,6 +39,7 @@ function extractRowsWritten(meta: D1Meta): number {
 export class CloudflareD1Database implements Database {
   private readonly db: D1Database;
   private readonly maxBatchSize: number;
+  private readonly usage: CloudflareD1DatabaseOptions["usage"];
 
   constructor(db: D1Database, options: CloudflareD1DatabaseOptions = {}) {
     if (!db) {
@@ -43,6 +51,16 @@ export class CloudflareD1Database implements Database {
     }
     this.db = db;
     this.maxBatchSize = maxBatchSize;
+    this.usage = options.usage;
+  }
+
+  /** Counts the rows D1 reports as read and written for one statement. */
+  private countUsage(meta: D1Meta): void {
+    if (this.usage === undefined) {
+      return;
+    }
+    this.usage.recorder.recordUsage("db.rows_read", this.usage.provider, billedRows(meta.rows_read));
+    this.usage.recorder.recordUsage("db.rows_written", this.usage.provider, billedRows(meta.rows_written));
   }
 
   /** Executes a parameterized SQL query and returns typed rows plus `rowsWritten`. */
@@ -79,6 +97,7 @@ export class CloudflareD1Database implements Database {
       );
       const results = await this.db.batch(prepared);
       for (const item of results) {
+        this.countUsage(item.meta);
         outcomes.push({ rowsWritten: extractRowsWritten(item.meta) });
       }
     }
@@ -113,6 +132,7 @@ export class CloudflareD1Database implements Database {
   ): Promise<QueryResult<TRow>> {
     const stmt = runner.prepare(sql).bind(...bindSqlParams(params));
     const result = await stmt.all<TRow>();
+    this.countUsage(result.meta);
     return {
       rows: result.results,
       rowsWritten: extractRowsWritten(result.meta),
@@ -126,6 +146,7 @@ export class CloudflareD1Database implements Database {
   ): Promise<{ readonly rowsWritten: number }> {
     const stmt = runner.prepare(sql).bind(...bindSqlParams(params));
     const result = await stmt.run();
+    this.countUsage(result.meta);
     return { rowsWritten: extractRowsWritten(result.meta) };
   }
 }
