@@ -1,6 +1,6 @@
 import type { UsageIncrement, UsageLimit, UsageSettings } from "../../contracts";
 
-/** One settings change must fit one database batch (D1 commits each batch of 100 separately), so it stays atomic. */
+/** One settings change must fit one database batch (a larger batch is rejected by the `Database` contract), so it stays atomic. */
 export const MAX_SETTINGS_CHANGE_STATEMENTS = 100;
 const MAX_SECONDS = 86_400;
 const MAX_LIMIT = Number.MAX_SAFE_INTEGER;
