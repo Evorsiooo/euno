@@ -113,22 +113,31 @@ So the honest minimum is **1 account on Cloudflare (R2 + Cloudflare voice), 0 to
 
 ## 4. Voice
 
-**Contract (ADR 0003, decision 7).** `VoiceTransport` becomes provider-neutral:
+**Contract (ADR 0003, decision 7).** `VoiceTransport` is provider-neutral (`platform/contracts/voiceTransport.ts`):
 
-- `capabilities`: audio only or audio+video, max participants, whether listeners can subscribe cheaply.
-- `createJoin(channelId, role, userId)`: returns a **join descriptor**: provider id, client kind (which browser library to load), endpoint, token, expiry. Roles and permissions stay in Euno, never in the provider.
-- `report(usage)`: every join and leave feeds the usage counters (section 5).
-- A **router** in `platform/` picks the provider for each join by admin-set priority and remaining budget (not `modules/`, per ADR 0005).
+- `capabilities`: audio only, maximum participants (or unknown), and the metric the free allowance is measured in.
+- `openRoom(channelId, sessionId)` returns the provider's own room reference. The caller stores it in the polled studio state; adapters keep no state.
+- `createJoin(roomRef, participantId, role, ttl)` returns a **join descriptor**: provider id, client kind (which browser library to load), endpoint, token, expiry, room reference. Roles and permissions stay in Euno; an adapter only maps a role to its own concept (for Cloudflare, a preset name).
+- `closeRoom(roomRef)`, safe to call twice.
+- Usage: the router sends measured usage to a `VoiceUsageSink` with the provider's neutral metric. A `VoiceBudgetView` (implemented by the shared limits evaluator) tells the router if a provider is `ok`, `prepare`, `switch` or `exhausted`.
+- Errors carry a kind and a generic message; provider detail goes to logs only (ADR 0004).
+- The **router** (`platform/adapters/voice/`) picks the provider by admin priority and remaining budget. `planVoice` is a pure function of priority, budget states, the active provider, the providers already used in this show and the auto-switch setting. Not wired into a route yet.
 
 **Providers.**
 
 | Order | Provider | Free allowance | Label |
 |---|---|---|---|
-| 1 | **Cloudflare** | SFU: first 1,000 GB egress per month free, shared with TURN ([SFU pricing](https://developers.cloudflare.com/realtime/sfu/pricing/)); RealtimeKit: 10,000 audio participant-minutes per month ([pricing](https://developers.cloudflare.com/realtime/realtimekit/pricing/)) | VERIFIED |
+| 1 | **Cloudflare** | SFU: first 1,000 GB egress per month free, shared with TURN ([SFU pricing](https://developers.cloudflare.com/realtime/sfu/pricing/)); RealtimeKit: 10,000 audio participant-minutes per month ([pricing](https://developers.cloudflare.com/realtime/realtimekit/platform/pricing/)) | VERIFIED |
 | 2 | **Daily** (first backup, built after #1 works) | 10,000 free minutes per month ([Daily pricing](https://www.daily.co/pricing/webrtc-infrastructure)); card requirement UNKNOWN | VERIFIED / UNKNOWN |
 | 3 | **LiveKit Cloud** (second backup) | $0, no card, hard cap, 100 concurrent participants ([limits](https://docs.livekit.io/deploy/admin/quotas-and-limits/)); minute or bandwidth allowance for the free plan UNKNOWN | VERIFIED / UNKNOWN |
 
-Which Cloudflare product the first adapter uses (raw SFU or RealtimeKit) is decided when the adapter is rewritten, against the official API reference, not here: the audit found the current adapter calls rooms and tokens endpoints that the SFU docs do not list (INFERRED; an independent audit raised it, and the adapter's own test only mocks the same assumed API). Its test must run against the documented API, not a self-written mock (ADR 0003). The unit differs (egress data versus participant-minutes), which the usage model handles per provider.
+**Cloudflare adapter: RealtimeKit (decided 2026-12-02).** The raw SFU API lists sessions and tracks only, with no rooms or participant tokens (VERIFIED, [API spec](https://developers.cloudflare.com/realtime/static/realtime-api-2024-05-21.yaml)). RealtimeKit has them: create a meeting (`POST /accounts/{account_id}/realtime/kit/{app_id}/meetings`) and add a participant (`POST .../meetings/{meeting_id}/participants`, body `custom_participant_id`, `preset_name`, optional token window), which returns `data.token` (VERIFIED, [add a participant](https://developers.cloudflare.com/api/resources/realtime_kit/subresources/meetings/methods/add_participant)). Auth is a Cloudflare API token.
+
+- Pricing page (VERIFIED, fetched 2026-12-02): 10,000 audio-only participant-minutes included each month for all accounts, including Free ([pricing](https://developers.cloudflare.com/realtime/realtimekit/platform/pricing/)). Whether a participant counts as audio-only is set by the preset's meeting type.
+- Setup: the admin creates four audio-only presets in the RealtimeKit app and gives Euno their names. Whether Cloudflare ships ready-made audio-only presets, or lets the API create them, is UNKNOWN.
+- The API reference lists no call that ends a meeting; a session ends shortly after the last participant leaves ([concepts](https://developers.cloudflare.com/realtime/realtimekit/concepts/)), so `closeRoom` does nothing.
+- Listeners who receive voice are participants and use minutes (INFERRED). Whether a cheaper listen-only or livestream path exists is UNKNOWN.
+- Tests check the documented request and response shapes with the examples from the reference. No run against a real account yet (UNKNOWN until recorded). The unit differs between providers (minutes versus egress data), which each adapter's usage metric handles.
 
 **Switching (as seamless as possible, decided by the owner).** Euno does not move a call; it changes what clients are told to join. The design aims for the shortest possible audio gap:
 
@@ -139,7 +148,8 @@ Which Cloudflare product the first adapter uses (raw SFU or RealtimeKit) is deci
 5. **What stays honest:** with pre-warm the gap should be a crossfade, without it about one poll interval plus join time. Both are **INFERRED**; the real gap is to be measured on the real providers before any wording like "seamless" is used in the product or docs (ADR 0003). Music is unaffected because it comes from storage, not the voice service. A DJ whose browser cannot publish to two providers at once falls back to step 4.
 6. **No flapping:** after a switch Euno does not switch back during the same show; it re-evaluates at the next show.
 7. Euno never hard-cuts a call at its own threshold. The provider's own limit is the hard stop; the thresholds exist to switch before it.
-8. **No backup configured, or all near limits (decided by the owner):** listeners keep hearing music and see "live voice paused"; the DJ's voice is never cut; a configured backup is always tried first. Admin can turn auto-switching and shedding off (section 5).
+8. **If the limits store cannot be read,** the router treats every provider as having budget (and logs it), so a broken store never cuts the DJ; listeners may then overspend until it recovers. **If the DJ's provider fails to join,** the router tries unused providers first, then already-used ones: the DJ is never cut, even if that means going back within a show.
+9. **No backup configured, or all near limits (decided by the owner):** listeners keep hearing music and see "live voice paused"; the DJ's voice is never cut; a configured backup is always tried first. Admin can turn auto-switching and shedding off (section 5).
 
 Listener count drives voice usage (ADR 0001). When the budget runs out, see the last point above.
 

@@ -18,7 +18,7 @@ Anything not listed in V1 (or marked `[Needs Sign-Off]`) is **out of V1 scope** 
   - Stateless server time pings with RTT-filtered monotonic offset (`performance.now()`) and `AudioContext` hardware output timestamp mapping.
   - Immediate clock/mapping resync on tab wake (`visibilitychange`) and network recovery (`online`).
 - **Dual-Deck Playback & Automix:**
-  - Gapless dual-deck playback and cue-aligned crossfades (tempo matching on listener devices is not built yet, open question 8) using pre-computed Admin `Prepare` metadata (no listener-side ML or full-track decoding just to plan transitions).
+  - Gapless dual-deck playback and cue-aligned crossfades (tempo matching on listener devices is not built yet, open question 7) using pre-computed Admin `Prepare` metadata (no listener-side ML or full-track decoding just to plan transitions).
   - Absolute EBU R128 loudness leveling against a configurable station target LUFS.
   - Browser-specific drift servo protections (WebKit premature-seek guards, Firefox coarse rate-nudging, user-gesture `AudioContext` unlock, `audioSession = 'playback'`, Media Session API lock-screen controls).
   - Progress/stall watchdogs and jittered exponential-backoff recovery on drops.

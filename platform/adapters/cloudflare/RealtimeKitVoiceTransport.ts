@@ -1,0 +1,182 @@
+import type {
+  JoinDescriptor,
+  JoinRequest,
+  OpenRoomRequest,
+  ParticipantRole,
+  VoiceCapabilities,
+  VoiceTransport,
+} from "../../contracts";
+import { VoiceTransportError } from "../voice/VoiceTransportError";
+
+const API_BASE = "https://api.cloudflare.com/client/v4";
+const DEFAULT_TIMEOUT_MS = 10_000;
+/** The API reference limits a token window to 100 days. */
+const MAX_TTL_SECONDS = 100 * 24 * 60 * 60;
+const ROLES: readonly ParticipantRole[] = ["host", "cohost", "guest", "listener"];
+
+/**
+ * Preset names created in the RealtimeKit app, one per Euno role. Each preset
+ * must be an audio-only meeting type, which decides the audio-only rate
+ * (https://developers.cloudflare.com/realtime/realtimekit/platform/pricing/).
+ */
+export type RealtimeKitPresets = Readonly<Record<ParticipantRole, string>>;
+
+export interface RealtimeKitVoiceTransportOptions {
+  readonly accountId: string;
+  readonly appId: string;
+  /** Cloudflare API token with the Realtime permission. */
+  readonly apiToken: string;
+  readonly presets: RealtimeKitPresets;
+  readonly timeoutMs?: number;
+  readonly fetchFn?: typeof fetch;
+  readonly nowFn?: () => number;
+}
+
+function nonEmpty(value: string, field: string): string {
+  const trimmed = value.trim();
+  if (trimmed.length === 0) {
+    throw new VoiceTransportError("invalid_request", `${field} is empty`);
+  }
+  return trimmed;
+}
+
+function record(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function str(obj: Record<string, unknown>, key: string): string | null {
+  const v = obj[key];
+  return typeof v === "string" && v.trim().length > 0 ? v : null;
+}
+
+/**
+ * Cloudflare RealtimeKit adapter. A room is a RealtimeKit meeting; a join is a
+ * participant whose `token` the browser SDK uses. Request and response shapes
+ * follow the official API reference (create a meeting, add a participant,
+ * https://developers.cloudflare.com/api/resources/realtime_kit/subresources/meetings/).
+ */
+export class RealtimeKitVoiceTransport implements VoiceTransport {
+  readonly providerId = "cloudflare";
+  readonly capabilities: VoiceCapabilities = {
+    audioOnly: true,
+    maxParticipants: null,
+    usageMetric: "voice.minutes",
+  };
+
+  private readonly meetingsUrl: string;
+  private readonly apiToken: string;
+  private readonly presets: RealtimeKitPresets;
+  private readonly timeoutMs: number;
+  private readonly fetchFn: typeof fetch;
+  private readonly nowFn: () => number;
+
+  constructor(options: RealtimeKitVoiceTransportOptions) {
+    const account = encodeURIComponent(nonEmpty(options.accountId, "accountId"));
+    const app = encodeURIComponent(nonEmpty(options.appId, "appId"));
+    this.meetingsUrl = `${API_BASE}/accounts/${account}/realtime/kit/${app}/meetings`;
+    this.apiToken = nonEmpty(options.apiToken, "apiToken");
+    for (const role of ROLES) {
+      nonEmpty(options.presets[role], `preset ${role}`);
+    }
+    this.presets = options.presets;
+    const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+      throw new VoiceTransportError("invalid_request", "timeoutMs must be positive");
+    }
+    this.timeoutMs = timeoutMs;
+    this.fetchFn = options.fetchFn ?? ((input, init) => fetch(input, init));
+    this.nowFn = options.nowFn ?? (() => Date.now());
+  }
+
+  async openRoom(request: OpenRoomRequest): Promise<{ readonly roomRef: string }> {
+    const title = `${nonEmpty(request.channelId, "channelId")}:${nonEmpty(request.sessionId, "sessionId")}`;
+    const data = await this.call(this.meetingsUrl, "POST", { title });
+    const id = str(data, "id");
+    if (id === null) {
+      throw new VoiceTransportError("bad_response", "create meeting: data.id missing");
+    }
+    return { roomRef: id };
+  }
+
+  async createJoin(request: JoinRequest): Promise<JoinDescriptor> {
+    const roomRef = nonEmpty(request.roomRef, "roomRef");
+    const participantId = nonEmpty(request.participantId, "participantId");
+    const preset = this.presets[request.role];
+    if (preset === undefined) {
+      throw new VoiceTransportError("invalid_request", `unknown role ${String(request.role)}`);
+    }
+    if (!Number.isFinite(request.ttlSeconds) || request.ttlSeconds <= 0 || request.ttlSeconds > MAX_TTL_SECONDS) {
+      throw new VoiceTransportError("invalid_request", "ttlSeconds out of range");
+    }
+    const expiresAtUtcMs = Math.trunc(this.nowFn()) + Math.trunc(request.ttlSeconds) * 1000;
+    const data = await this.call(
+      `${this.meetingsUrl}/${encodeURIComponent(roomRef)}/participants`,
+      "POST",
+      {
+        custom_participant_id: participantId,
+        preset_name: preset,
+        token: { expires_on: new Date(expiresAtUtcMs).toISOString() },
+      },
+    );
+    const token = str(data, "token");
+    if (token === null) {
+      throw new VoiceTransportError("bad_response", "add participant: data.token missing");
+    }
+    return {
+      providerId: this.providerId,
+      clientKind: "cloudflare-realtimekit",
+      endpoint: null,
+      token,
+      expiresAtUtcMs,
+      roomRef,
+    };
+  }
+
+  /**
+   * RealtimeKit ends a session shortly after the last participant leaves
+   * (https://developers.cloudflare.com/realtime/realtimekit/concepts/), and the
+   * API reference lists no call that ends a meeting, so there is nothing to do.
+   */
+  async closeRoom(roomRef: string): Promise<void> {
+    nonEmpty(roomRef, "roomRef");
+  }
+
+  private async call(
+    url: string,
+    method: "POST",
+    body: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    try {
+      const response = await this.fetchFn(url, {
+        method,
+        headers: {
+          authorization: `Bearer ${this.apiToken}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+      if (!response.ok) {
+        const kind = response.status >= 500 || response.status === 429 ? "unavailable" : "rejected";
+        throw new VoiceTransportError(kind, `HTTP ${response.status}`);
+      }
+      // The timer stays armed until the body is read, so a stalled body is bounded.
+      const parsed = record(await response.json());
+      const data = parsed === null ? null : record(parsed.data);
+      if (parsed === null || parsed.success !== true || data === null) {
+        throw new VoiceTransportError("bad_response", "envelope without success and data");
+      }
+      return data;
+    } catch (err) {
+      if (err instanceof VoiceTransportError) throw err;
+      const reason = err instanceof Error ? err.name : "error";
+      throw new VoiceTransportError("unavailable", `request failed: ${reason}`);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
