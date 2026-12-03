@@ -2,7 +2,7 @@ export {
   LocalCoordinator,
   type LocalCoordinatorOptions,
 } from "./LocalCoordinator";
-export { LocalDatabase } from "./LocalDatabase";
+export { LocalDatabase, type LocalDatabaseOptions, type LocalTransaction } from "./LocalDatabase";
 export {
   LocalObjectStorage,
   type LocalObjectStorageOptions,

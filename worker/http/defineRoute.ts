@@ -91,7 +91,7 @@ export interface RouteRuntimeDeps<TBindings> {
   ) => Promise<string>;
 }
 
-function jsonError(status: number, code: string, message: string, extraHeaders?: HeadersInit): Response {
+export function jsonError(status: number, code: string, message: string, extraHeaders?: HeadersInit): Response {
   const headers = new Headers(extraHeaders);
   headers.set("content-type", "application/json; charset=utf-8");
   return new Response(JSON.stringify({ ok: false, error: { code, message } }), {

@@ -15,6 +15,13 @@
       "when": 1795993400638,
       "tag": "0001_dapper_harry_osborn",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796253300176,
+      "tag": "0002_tidy_goblin_queen",
+      "breakpoints": true
     }
   ]
 }

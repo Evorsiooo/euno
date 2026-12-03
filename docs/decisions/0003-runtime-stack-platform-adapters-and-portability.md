@@ -16,7 +16,7 @@
 - **API:** **Hono** on Web-standard `Request`/`Response`/`fetch`, framework-neutral.
 - **UI:** **React + Vite** client-routed SPA from static assets (no Worker CPU for static navigation); persistent player shell; Admin, `Prepare` and Studio views lazy-loaded so listeners never download studio code.
 - **Database:** **SQLite dialect with Drizzle ORM**, one schema for every host.
-- **Headless/embed:** CORS-enabled public API, embeddable `<iframe>` player and `@euno/client` SDK (`INTEGRATING.md`); parameterized by `stationId` / `channelId`.
+- **Headless/embed:** public API served with the cross-origin policy in ADR 0004 (decision 5; **not built yet**, see the roadmap), embeddable `<iframe>` player and `@euno/client` SDK (`INTEGRATING.md`); parameterized by `stationId` / `channelId`.
 
 ### 2. Serverless by design, many hosts
 
@@ -30,7 +30,7 @@
 
 Application code talks only to these (never vendor SDKs; lint enforces it): `Database`, `ObjectStorage`, `Coordinator`, `VoiceTransport`, `Auth`, plus optional `BotGuard` (for example Turnstile). Cleanup is not a contract (see 6).
 
-- **`Database`:** parameterized queries, chunked batch writes (kept inside each database's bound-parameter limits) and atomic transactions. Adapters for Cloudflare **D1**, a **local SQLite file** (`node:sqlite`, one process only), and **libSQL/Turso** over HTTP. Turso is the default on hosts with no free SQLite (Cloud Run, Vercel, Netlify, Render). Postgres (Vercel/Netlify marketplace) and D1-over-REST from other hosts are not used for now (second dialect; REST limits UNKNOWN).
+- **`Database`:** parameterized queries, one atomic `batch()` (all statements apply or none). A batch over the adapter's `maxBatchSize` is rejected, not split, so callers split bulk work themselves; the cap is set in config, not hardcoded. There is no interactive transaction in the contract, because D1 cannot give one. Adapters for Cloudflare **D1**, a **local SQLite file** (`node:sqlite`, one process only), and **libSQL/Turso** over HTTP. Turso is the default on hosts with no free SQLite (Cloud Run, Vercel, Netlify, Render). Postgres (Vercel/Netlify marketplace) and D1-over-REST from other hosts are not used for now (second dialect; REST limits UNKNOWN).
 - **`ObjectStorage`:** **any S3-compatible provider**, configured per target by generic endpoint, region, bucket and credentials. Operations: presigned PUTs, `HEAD`, byte-range reads (a ranged read must return `206`), write-once conditional creates, deletes; requests are signed with WebCrypto SigV4, no vendor SDK. Targets can be pooled: each stored asset records its `storageTargetId`, new uploads go to the next target once a target reaches its admin-set soft cap, and existing assets keep serving from their original target. Storage bytes are counted exactly from the database (`SUM(bytes)`). No vendor name in the contract or config. Cloudflare R2 is one option and the Cloudflare-host default. A local-disk adapter exists for always-on hosts. Bulk audio never passes through app compute; it is served from cacheable storage/CDN.
 - **`Coordinator`** (leases, rate limits, usage counters): **lives in the app's own database**, no separate service. A `SqlCoordinator` implements each operation as one conditional SQL statement. Cloudflare keeps its Durable Object (own write budget, no setup). Both pass one shared contract test suite. A multi-process Node deployment must use libSQL/Turso, not a SQLite file. Never use KV for locks or counters.
 - **`VoiceTransport`:** live room/session creation, participant tokens and track lifecycle behind the provider-neutral contract in section 7.
@@ -49,7 +49,7 @@ Application code talks only to these (never vendor SDKs; lint enforces it): `Dat
 ### 5. Usage tracking and admin-configurable limits (no hardcoded caps)
 
 - Euno tracks its own usage of storage, database, requests and voice on every host, shown in Admin as "estimated by Euno".
-- A **metric registry** that adapters declare into, and a per-scope **evaluator** that answers "is this metric or provider over its limit?".
+- A **metric registry** that adapters declare into (one entry per metric and provider, with its window), and a cached **evaluator** that answers "is this metric of this provider over its limit?". Code: `platform/adapters/usage/`; contract: `platform/contracts/usage.ts`.
 - **Neutral metric names** (for example `db.rows_written`, `storage.bytes`, `http.requests`, `voice.minutes`), each with a provider id and a UTC window; no vendor product names in the generic contract.
 - Counters live behind `Coordinator` and are **batched** so counting does not eat the budget it protects. Limits live in the app database as admin settings, cached briefly.
 - **Limits ship empty.** Provider **presets** are dated data files with the official source URL, never applied silently; first-run setup asks "free plan, paid plan or custom".

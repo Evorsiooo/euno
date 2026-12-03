@@ -1,0 +1,9 @@
+{
+  "id": "cloudflare-workers-free",
+  "name": "Cloudflare Workers, free plan",
+  "provider": "cloudflare-workers",
+  "checkedOn": "2026-12-02",
+  "sourceUrl": "https://developers.cloudflare.com/workers/platform/limits/",
+  "softPercent": 80,
+  "limits": [{ "metric": "http.requests", "window": "day", "hardLimit": 100000 }]
+}

@@ -48,7 +48,7 @@ Anything not listed in V1 (or marked `[Needs Sign-Off]`) is **out of V1 scope** 
   - **Show Replays View:** Published separated multi-track replays (recorded voice tracks synced over Auto-DJ/deck timeline), allowing tracklist jumping unless restricted by station compliance settings.
 - **Embeds & External-Site Integration:**
   - **Drop-in `<iframe>` player widget** configurable with station origin/theme.
-  - **`@euno/client` headless TypeScript SDK** + dedicated **`INTEGRATING.md` AI guide** for external sites (Cloudflare, Vercel, or traditional hosts) building custom player UIs over CORS-enabled endpoints.
+  - **`@euno/client` headless TypeScript SDK** + dedicated **`INTEGRATING.md` AI guide** for external sites (Cloudflare, Vercel, or traditional hosts) building custom player UIs over cross-origin endpoints (CORS is planned and not built yet, see the roadmap; today a browser on another origin is blocked).
   - **Cross-origin Auth/Role Sync:** Standard signed JWT/SSO handoff allowing external sites to pass verified user identity/roles into `euno`.
 
 ---
@@ -98,14 +98,14 @@ Anything not listed in V1 (or marked `[Needs Sign-Off]`) is **out of V1 scope** 
 - **Bulk Upload & Parallel `Prepare` Pipeline:**
   - Multi-file/folder drag-and-drop plus **`.m3u` / `.pls` playlist import** preserving existing playlist groupings.
   - Parallel Web Worker pool running in the Admin browser: container/codec probing, client transcode (`.wav`/`.flac`/`.ogg`/`.opus`/`.webm` -> `.m4a`; `.mp3` pass-through), SHA-256 resumable dedup, integer ms duration, absolute EBU R128 `integratedLufs`, BPM/beatgrid/cue detection, cover art extraction/compression, and tag cleanup + public catalog metadata enrichment.
-  - Write-once two-phase presigned upload directly to storage, single atomic `finalize` magic-byte/size/bounds gate, chunked batch DB commits, and automatic sweep of expired `pending` uploads.
+  - Write-once two-phase presigned upload directly to storage, single atomic `finalize` magic-byte/size/bounds gate, batched DB commits, and automatic sweep of expired `pending` uploads.
 - **Library Management:**
   - Cursor-paginated search/filter, inline tag/cue/jingle/`allowLoopMix` editing, batch playlist assignment, and reference-counted deletion (`(storageTargetId, hash)` check before deleting objects).
 - **Usage Tracking & Admin-Configurable Limits ([ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md)):**
   - Host-independent tracking of storage, database, request and voice usage shown in Admin. Limits are never hardcoded caps; admins set them and can turn limits and automatic protection off (for example to spend money deliberately). Works on any supported host.
 - **Multi-Bucket Storage & Quota Circuit-Breakers:**
   - Admin storage pool config supporting **multi-bucket overflow** (any S3-compatible provider; Cloudflare R2 is one option) via `storageTargetId` soft caps.
-  - Quota visibility dashboard (`SUM(bytes)` exact storage + `Coordinator` request/write/voice estimates) with admin-configurable caps (never hardcoded; can be switched off) and graceful feature shedding before breaching host free-tier limits.
+  - Usage dashboard (`SUM(bytes)` exact storage + counted requests, rows and voice, shown as "estimated by Euno"; the API exists, the screen is Phase 4) with admin-configurable caps (never hardcoded; can be switched off) and graceful feature shedding before breaching host free-tier limits.
 - **Update Notice (Admin only):**
   - Admin console shows an **"Update available"** notice with release notes when a newer non-prerelease `euno` GitHub release exists than the built-in deployed version. Cached for a few hours, via an unauthenticated public GitHub request with no new secrets and no station-identifying data; failures silently show no notice, and a setting disables the check entirely.
   - The deploy button creates the station's own copy of the repo, so the notice links to a **"sync your repo"** guide (sync upstream, review `app/custom/`, apply migrations if the host needs it, redeploy) and never updates the site itself. Release notes are sanitized Markdown (no raw HTML). See [ADR 0004](decisions/0004-control-plane-concurrency-and-auth.md).
