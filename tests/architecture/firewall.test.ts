@@ -165,6 +165,16 @@ describe("mechanical dependency & style firewall", () => {
     );
     expect(sharedAppBarrel.some((m) => m.ruleId === "no-restricted-imports")).toBe(true);
 
+    for (const spelling of ["../platform/adapters/cloudflare/", "../platform/adapters/cloudflare/index.js", "../platform/adapters/cloudflare/ChannelCoordinator", "../platform/adapters/cloudflare/ChannelCoordinator.ts"]) {
+      const bypass = await lintExistingLayerFile(`import * as c from "${spelling}";\nexport const x = c;\n`, "worker/services.ts");
+      expect(bypass.some((m) => m.ruleId === "no-restricted-imports"), spelling).toBe(true);
+    }
+    const singleFile = await lintExistingLayerFile(
+      `import { RealtimeKitVoiceTransport } from "../platform/adapters/cloudflare/RealtimeKitVoiceTransport";\nexport const x = RealtimeKitVoiceTransport;\n`,
+      "worker/services.ts",
+    );
+    expect(singleFile.some((m) => m.ruleId === "no-restricted-imports")).toBe(false);
+
     const newHonoMessages = await lintExistingLayerFile(
       `import { Hono } from "hono";\nexport const r = new Hono();\n`,
       "worker/routes/health.ts",

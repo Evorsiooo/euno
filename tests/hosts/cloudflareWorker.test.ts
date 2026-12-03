@@ -6,7 +6,7 @@ vi.mock("cloudflare:workers", () => ({
   },
 }));
 
-import { AuthConfigError } from "../../platform/adapters/auth";
+import { AuthConfigError, WebCryptoAuthProvider } from "../../platform/adapters/auth";
 import { ConfigError } from "../../worker/config";
 import host from "../../hosts/cloudflare/worker";
 
@@ -75,6 +75,22 @@ describe("Cloudflare host entry", () => {
     await settle();
     expect(JSON.stringify(usageAdds)).toContain("cloudflare-workers");
     expect(JSON.stringify(usageAdds)).toContain("http.requests");
+  });
+
+  it("counts static-page invocations too", async () => {
+    const { env, usageAdds } = makeEnv({ SESSION_SECRET: STRONG_SESSION_SECRET });
+    const { ctx, settle } = makeCtx();
+    await host.fetch(new Request("https://euno.test/listen"), env, ctx);
+    await settle();
+    expect(JSON.stringify(usageAdds)).toContain("http.requests");
+  });
+
+  it("uses the configured session cookie name", async () => {
+    const { env } = makeEnv({ SESSION_SECRET: STRONG_SESSION_SECRET, SESSION_COOKIE_NAME: "custom_session" });
+    const provider = new WebCryptoAuthProvider({ session: { cookieName: "custom_session", sessionSecret: STRONG_SESSION_SECRET, ttlSeconds: 60, secure: true, sameSite: "Lax", path: "/" } });
+    const cookie = (await provider.issueSessionCookie({ userId: "a", role: "admin", allowedChannelIds: ["*"] })).split(";")[0] ?? "";
+    const res = await host.fetch(new Request("https://euno.test/api/admin/ping", { headers: { cookie } }), env, makeCtx().ctx);
+    expect(res.status).toBe(200);
   });
 
   it("builds its services once per environment", async () => {

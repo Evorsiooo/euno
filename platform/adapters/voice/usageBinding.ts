@@ -45,11 +45,15 @@ export function createVoiceBudgetView(
   };
 }
 
-/** Sends measured voice usage to the shared recorder under the provider's own id. */
+/**
+ * Sends measured voice usage to the shared recorder under the provider's own id.
+ * The recorder counts whole units, so a fractional amount is rounded up (a short
+ * report is never lost, and a limit errs toward switching early).
+ */
 export function createVoiceUsageSink(recorder: UsageRecorder): VoiceUsageSink {
   return {
     record(event) {
-      recorder.recordUsage(event.metric, event.providerId, event.amount);
+      recorder.recordUsage(event.metric, event.providerId, Math.ceil(event.amount));
     },
   };
 }

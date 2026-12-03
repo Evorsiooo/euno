@@ -61,6 +61,12 @@ describe("voice usage sink", () => {
     expect(recorder.pendingAmount("voice.minutes", "voice-a")).toBe(7);
   });
 
+  it("rounds a fractional report up so a short one is never lost", () => {
+    const recorder = new BatchedUsageRecorder({ registry: makeRegistry(), store: new MemoryUsageStore(), flushIntervalMs: () => 0 });
+    void createVoiceUsageSink(recorder).record({ providerId: "voice-a", metric: "voice.minutes", amount: 0.2, atUtcMs: T0 });
+    expect(recorder.pendingAmount("voice.minutes", "voice-a")).toBe(1);
+  });
+
   it("rejects a metric no adapter declared, so a mis-wired provider is noticed", async () => {
     const recorder = new BatchedUsageRecorder({ registry: makeRegistry(), store: new MemoryUsageStore(), flushIntervalMs: () => 0 });
     expect(() => createVoiceUsageSink(recorder).record({ providerId: "unknown", metric: "voice.minutes", amount: 1, atUtcMs: T0 })).toThrow();

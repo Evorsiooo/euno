@@ -12,6 +12,13 @@ Reviewers: fresh, read-only, no writer history. They ran typecheck, lint and the
 - WARN, fixed: a host test did not check what its name said, and one fetch had no assertion. Both rewritten.
 - WARN, fixed: a doc said "VERIFIED by tests" for more than the test covered; roadmap step 5 still named the deleted `worker/index.ts`.
 
+## Round 2: PASS (0 BLOCK, 5 WARN)
+- WARN, fixed (VERIFIED): the lint ban on the Cloudflare barrel could be bypassed with a trailing slash, `index.js` or a direct `ChannelCoordinator` import. Pattern widened; firewall tests cover each spelling and confirm single adapter files still pass.
+- WARN, fixed: Cloudflare voice on a host that did not declare its usage source would silently ignore limits (the router fails open). `createVoiceRouter` now throws at start if a transport's source is undeclared (tested).
+- WARN, fixed: fractional voice minutes were truncated to 0 by the recorder. The sink now rounds up (tested). Nothing reports minutes yet.
+- WARN, partly fixed: added tests that static pages are counted and that the configured cookie name is used. NOT covered: that the host reads the visitor address from `cf-connecting-ip` (UNKNOWN to test): no route applies the anonymous rate limit yet, so it cannot be exercised through the app. Revisit when one does.
+- WARN, fixed: roadmap pointer to this report.
+
 ## Checked and clean (round 1)
 Auth order and `sso:` principals, missing-secret behaviour, anonymous rate-limit key hashing, per-invocation `http.requests` counting and flush, required-binding check, `/api/` versus static routing, usage runtime wiring, `DB_MAX_BATCH_SIZE` validation, partial voice config, voice budget mapping (DJ never cut, fails open), voice source id, `wrangler.jsonc`, `worker-configuration.d.ts` and `tsconfig.json` agreement, docs consistency.
 

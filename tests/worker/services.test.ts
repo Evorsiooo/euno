@@ -62,6 +62,14 @@ describe("createVoiceRouter", () => {
     expect(createVoiceRouter({ config: { cloudflare: null }, usage, log: () => undefined })).toBeNull();
   });
 
+  it("fails at start when the host did not declare the voice source, instead of ignoring limits", () => {
+    const services = makeServices();
+    const bare = new MetricRegistry();
+    expect(() =>
+      createVoiceRouter({ config: parseAppConfig(VOICE_ENV).voice, usage: { ...services.usage, registry: bare }, log: () => undefined }),
+    ).toThrow();
+  });
+
   it("builds a router for Cloudflare that joins through the provider API and counts under the provider id", async () => {
     const calls: string[] = [];
     const fetchFn = vi.fn((input: RequestInfo | URL) => {

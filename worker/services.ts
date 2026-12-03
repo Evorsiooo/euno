@@ -15,6 +15,7 @@ import type { UsageAdminServices } from "./routes";
 
 /** The usage pieces one running app shares: counting, checking, and what the admin routes need. */
 export interface UsageRuntime {
+  readonly registry: MetricRegistry;
   readonly recorder: BatchedUsageRecorder;
   readonly evaluator: CachedUsageEvaluator;
   readonly admin: UsageAdminServices;
@@ -50,6 +51,7 @@ export function createUsageRuntime(options: UsageRuntimeOptions): UsageRuntime {
   const created = new CachedUsageEvaluator({ registry, store, settingsStore, recorder });
   evaluator = created;
   return {
+    registry,
     recorder,
     evaluator: created,
     admin: {
@@ -94,6 +96,10 @@ export function createVoiceRouter(options: VoiceRuntimeOptions): VoiceRouter | n
   }
   if (transports.length === 0) {
     return null;
+  }
+  // Fail at start, not silently open: every transport's usage source must be declared by the host.
+  for (const transport of transports) {
+    usage.registry.require({ metric: transport.capabilities.usageMetric, provider: transport.providerId });
   }
   return new VoiceRouter({
     transports,

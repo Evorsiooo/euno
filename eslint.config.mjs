@@ -523,7 +523,7 @@ export default tseslint.config(
           patterns: [
             { group: VENDOR_SDK_PATTERNS },
             {
-              regex: "/adapters/cloudflare(/index)?$",
+              regex: "/adapters/cloudflare(/(index|ChannelCoordinator)?(\\.[jt]s)?)?$",
               message: "Import single adapter files, not the Cloudflare barrel, so shared code stays host-neutral.",
             },
           ],
