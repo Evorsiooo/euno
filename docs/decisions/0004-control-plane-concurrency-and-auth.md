@@ -80,7 +80,7 @@ Auditing `ftn-website` surfaced major control-plane and security gaps:
 - Studio lease routes derive the holder from the authenticated principal, never from client input; the current holder is redacted for non-admins; `force` release requires `admin`.
 - SSO bearer principals are namespaced `sso:<subject>` so they never collide with local user ids; cookies are `HttpOnly`; cross-origin SSO uses HS256 with the optional `CROSS_ORIGIN_SSO_SECRET` (32+ characters).
 - Rate-limit counters live behind the `Coordinator` contract (ADR 0003), validated, with expired rows pruned.
-- Phase 2 remediation replaces the existing auth model and composition root; see the roadmap.
+- Phase 2 remediation replaces the existing auth model; see the roadmap.
 
 ## History
 

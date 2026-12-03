@@ -7,3 +7,4 @@ export {
   type VoiceSessionState,
 } from "./VoiceRouter";
 export { VoiceTransportError } from "./VoiceTransportError";
+export { createVoiceBudgetView, createVoiceUsageSink } from "./usageBinding";

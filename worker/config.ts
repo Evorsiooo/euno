@@ -1,0 +1,156 @@
+/**
+ * The app's checked configuration (ADR 0003, decision 2).
+ *
+ * A host reads its own settings into a plain name-to-string map and calls
+ * `parseAppConfig` once at start. The result is one checked object; a bad
+ * value fails at start with a plain message that names the setting, never on
+ * the first listener request. Messages go to server logs only.
+ */
+
+/** Settings as plain strings. A missing or blank value counts as not set. */
+export type ConfigSource = Readonly<Record<string, string | undefined>>;
+
+export class ConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ConfigError";
+  }
+}
+
+export interface SessionConfig {
+  /** Null keeps public routes open and every protected route closed (401). */
+  readonly secret: string | null;
+  readonly cookieName: string;
+  readonly ttlSeconds: number;
+  readonly secure: boolean;
+}
+
+export interface CrossOriginSsoSettings {
+  readonly secret: string;
+  readonly issuer: string;
+  readonly audience: string;
+}
+
+/** Cloudflare RealtimeKit values. Works from any host (outbound HTTPS only). */
+export interface CloudflareVoiceConfig {
+  readonly accountId: string;
+  readonly appId: string;
+  readonly apiToken: string;
+  readonly presets: {
+    readonly host: string;
+    readonly cohost: string;
+    readonly guest: string;
+    readonly listener: string;
+  };
+}
+
+export interface VoiceConfig {
+  readonly cloudflare: CloudflareVoiceConfig | null;
+}
+
+export interface AppConfig {
+  readonly session: SessionConfig;
+  readonly crossOriginSso: CrossOriginSsoSettings | null;
+  /** Salt for anonymous rate-limit keys. Null makes the app use a random one per start. */
+  readonly ipHashSalt: string | null;
+  /** Largest `Database.batch()` the host's plan allows. Null keeps the adapter's own default. */
+  readonly databaseMaxBatchSize: number | null;
+  /** Null when no voice provider is set up: live voice is simply unavailable. */
+  readonly voice: VoiceConfig | null;
+}
+
+const DEFAULT_SESSION_COOKIE_NAME = "euno_session";
+const DEFAULT_SESSION_TTL_SECONDS = 86_400;
+
+function read(source: ConfigSource, key: string): string | null {
+  const value = source[key]?.trim();
+  return value === undefined || value.length === 0 ? null : value;
+}
+
+function readPositiveInt(source: ConfigSource, key: string): number | null {
+  const value = read(source, key);
+  if (value === null) {
+    return null;
+  }
+  const parsed = Number(value);
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(parsed) || parsed < 1) {
+    throw new ConfigError(`${key} must be a whole number of at least 1`);
+  }
+  return parsed;
+}
+
+function readBoolean(source: ConfigSource, key: string, fallback: boolean): boolean {
+  const value = read(source, key);
+  if (value === null) {
+    return fallback;
+  }
+  if (value === "true") {
+    return true;
+  }
+  if (value === "false") {
+    return false;
+  }
+  throw new ConfigError(`${key} must be "true" or "false"`);
+}
+
+function parseSso(source: ConfigSource): CrossOriginSsoSettings | null {
+  const secret = read(source, "CROSS_ORIGIN_SSO_SECRET");
+  if (secret === null) {
+    return null;
+  }
+  return {
+    secret,
+    issuer: read(source, "CROSS_ORIGIN_SSO_ISSUER") ?? "euno",
+    audience: read(source, "CROSS_ORIGIN_SSO_AUDIENCE") ?? "euno-api",
+  };
+}
+
+const CLOUDFLARE_VOICE_KEYS = [
+  "CLOUDFLARE_VOICE_ACCOUNT_ID",
+  "CLOUDFLARE_VOICE_APP_ID",
+  "CLOUDFLARE_VOICE_API_TOKEN",
+  "CLOUDFLARE_VOICE_PRESET_HOST",
+  "CLOUDFLARE_VOICE_PRESET_COHOST",
+  "CLOUDFLARE_VOICE_PRESET_GUEST",
+  "CLOUDFLARE_VOICE_PRESET_LISTENER",
+] as const;
+
+/** All seven values or none. A half-set provider is a start error, not a silent "no voice". */
+function parseCloudflareVoice(source: ConfigSource): CloudflareVoiceConfig | null {
+  const missing = CLOUDFLARE_VOICE_KEYS.filter((key) => read(source, key) === null);
+  if (missing.length === CLOUDFLARE_VOICE_KEYS.length) {
+    return null;
+  }
+  if (missing.length > 0) {
+    throw new ConfigError(`Cloudflare voice is partly set up; also set: ${missing.join(", ")}`);
+  }
+  const value = (key: (typeof CLOUDFLARE_VOICE_KEYS)[number]): string => read(source, key) ?? "";
+  return {
+    accountId: value("CLOUDFLARE_VOICE_ACCOUNT_ID"),
+    appId: value("CLOUDFLARE_VOICE_APP_ID"),
+    apiToken: value("CLOUDFLARE_VOICE_API_TOKEN"),
+    presets: {
+      host: value("CLOUDFLARE_VOICE_PRESET_HOST"),
+      cohost: value("CLOUDFLARE_VOICE_PRESET_COHOST"),
+      guest: value("CLOUDFLARE_VOICE_PRESET_GUEST"),
+      listener: value("CLOUDFLARE_VOICE_PRESET_LISTENER"),
+    },
+  };
+}
+
+/** Reads and checks every setting. Throws `ConfigError` with a plain message on the first bad value. */
+export function parseAppConfig(source: ConfigSource): AppConfig {
+  const cloudflare = parseCloudflareVoice(source);
+  return {
+    session: {
+      secret: read(source, "SESSION_SECRET"),
+      cookieName: read(source, "SESSION_COOKIE_NAME") ?? DEFAULT_SESSION_COOKIE_NAME,
+      ttlSeconds: readPositiveInt(source, "SESSION_TTL_SECONDS") ?? DEFAULT_SESSION_TTL_SECONDS,
+      secure: readBoolean(source, "SESSION_COOKIE_SECURE", true),
+    },
+    crossOriginSso: parseSso(source),
+    ipHashSalt: read(source, "IP_HASH_SALT"),
+    databaseMaxBatchSize: readPositiveInt(source, "DB_MAX_BATCH_SIZE"),
+    voice: cloudflare === null ? null : { cloudflare },
+  };
+}

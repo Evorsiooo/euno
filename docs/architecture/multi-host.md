@@ -25,14 +25,27 @@ This is the detail document that settles how Euno runs on more than one host. Re
 A **host entry point** is a small file that does only three things: read that host's settings, build the five services from them, and hand them to one shared function, `createApp(services, config)`. No routes, rules or screens live in an entry point.
 
 ```
-hosts/cloudflare/worker.ts   (planned) Workers: D1 binding, S3-compatible storage (R2 binding or any S3), Durable Object, voice
+hosts/cloudflare/worker.ts   (exists) Workers: D1 binding, Durable Object coordinator, usage counting per invocation, voice from settings; R2 storage is not wired yet
 hosts/node/server.ts         (planned) Node/Docker: SQLite file or libSQL, S3 storage, SQL coordinator
 hosts/<other>/...            (planned) e.g. Vercel, Netlify: wraps createApp the same way
 ```
 
 Adding a host means writing one entry file and, at most, one new adapter for a service that host lacks. It never means touching `core/`, `modules/` or `app/`.
 
-**Config is read once, at start, into one checked object.** A missing service fails at start with a plain message, not on the first listener request (ADR 0003, decision 2).
+**Config is read once, at start, into one checked object.** A missing service or a bad setting fails at start with a plain message, not on the first listener request (ADR 0003, decision 2). Code: `worker/config.ts` (`parseAppConfig`, the same names on every host), `worker/app.ts` (`createApp`), `worker/services.ts` (the shared builders for usage and voice). On Workers there is no start hook, so "at start" means the first request of an isolate: a bad setting then fails that request and every later one until it is fixed (VERIFIED by `tests/hosts/cloudflareWorker.test.ts`).
+
+**Settings read at start** (a blank value counts as unset; every one is optional unless marked):
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `SESSION_SECRET` | Signs sessions. At least 32 characters; a weaker value fails at start. Unset: protected routes return 401, public routes stay up, one error is logged (until ADR 0004's generated secret is built) | unset |
+| `SESSION_COOKIE_NAME`, `SESSION_TTL_SECONDS`, `SESSION_COOKIE_SECURE` | Session cookie name, lifetime (whole seconds, at least 1) and the `Secure` flag (`true` or `false`) | `euno_session`, 86400, `true` |
+| `CROSS_ORIGIN_SSO_SECRET`, `_ISSUER`, `_AUDIENCE` | Signed hand-off from an external site. Secret at least 32 characters | off; issuer `euno`, audience `euno-api` |
+| `IP_HASH_SALT` | Salt for hashed anonymous rate-limit keys | random per start |
+| `DB_MAX_BATCH_SIZE` | Largest database batch the plan allows (whole number, at least 1) | the adapter's own default |
+| `CLOUDFLARE_VOICE_ACCOUNT_ID`, `_APP_ID`, `_API_TOKEN`, `_PRESET_HOST`, `_PRESET_COHOST`, `_PRESET_GUEST`, `_PRESET_LISTENER` | Cloudflare RealtimeKit voice. All seven or none; a partial set fails at start | no voice |
+
+The host also supplies what only it knows: its bindings, and how to read the visitor's address (`cf-connecting-ip` on Cloudflare). `DB_MAX_BATCH_SIZE` reaches the D1 adapter only; the local adapter has no cap setting yet (UNKNOWN whether it needs one).
 
 **Day-one hosts.**
 
@@ -119,9 +132,9 @@ So the honest minimum is **1 account on Cloudflare (R2 + Cloudflare voice), 0 to
 - `openRoom(channelId, sessionId)` returns the provider's own room reference. The caller stores it in the polled studio state; adapters keep no state.
 - `createJoin(roomRef, participantId, role, ttl)` returns a **join descriptor**: provider id, client kind (which browser library to load), endpoint, token, expiry, room reference. Roles and permissions stay in Euno; an adapter only maps a role to its own concept (for Cloudflare, a preset name).
 - `closeRoom(roomRef)`, safe to call twice.
-- Usage: the router sends measured usage to a `VoiceUsageSink` with the provider's neutral metric. A `VoiceBudgetView` (implemented by the shared limits evaluator) tells the router if a provider is `ok`, `prepare`, `switch` or `exhausted`.
+- Usage: the router sends measured usage to a `VoiceUsageSink` with the provider's neutral metric. A `VoiceBudgetView` (implemented over the shared limits evaluator in `platform/adapters/voice/usageBinding.ts`) tells the router if a provider is `ok`, `prepare`, `switch` or `exhausted`. Today it answers `exhausted` at the hard limit, `switch` at the soft limit while automatic protection is on, and `ok` otherwise (limits off, limit off or none set). It never answers `prepare`: that needs the admin threshold below the soft limit, which is not built (roadmap, Phase 2 step 3), so a switch starts at the soft limit with no early backup join.
 - Errors carry a kind and a generic message; provider detail goes to logs only (ADR 0004).
-- The **router** (`platform/adapters/voice/`) picks the provider by admin priority and remaining budget. `planVoice` is a pure function of priority, budget states, the active provider, the providers already used in this show and the auto-switch setting. Not wired into a route yet.
+- The **router** (`platform/adapters/voice/`) picks the provider by admin priority and remaining budget. `planVoice` is a pure function of priority, budget states, the active provider, the providers already used in this show and the auto-switch setting. The composition root builds the router from the voice settings above, with the Cloudflare provider and the shared limits and usage counting; no route uses it yet.
 
 **Providers.**
 
@@ -172,7 +185,7 @@ Listener count drives voice usage (ADR 0001). When the budget runs out, see the 
 
 **No hardcoded caps.** Limits ship empty. Provider **presets** are data files, one per provider, each with the official source URL and the date checked, never applied silently. Presets ship for Cloudflare Workers and D1 free plans (checked 2026-12-02, sources in the files); other providers get a preset when their adapter exists. First-run setup (not built yet) asks the admin one question: "Free plan, paid plan, or custom?" Free applies the preset for the providers in use; paid turns protection off; custom opens the editor. Presets are editable and are not documented as facts beyond their cited date.
 
-**Honesty rule.** Euno counts its own calls; that is an estimate of what the provider bills. Admin shows it labelled "estimated by Euno". Reading provider analytics APIs is a later optional addition (ADR 0003 allows it). **Wired today (VERIFIED by tests):** Worker requests (`http.requests`) and D1 rows read and written. **Not wired:** storage, Durable Object, Turso and voice counters, and any caller that sheds or refuses on a limit (ADR 0003, ADR 0005).
+**Honesty rule.** Euno counts its own calls; that is an estimate of what the provider bills. Admin shows it labelled "estimated by Euno". Reading provider analytics APIs is a later optional addition (ADR 0003 allows it). **Wired today (VERIFIED by tests):** Worker requests (`http.requests`) and D1 rows read and written. **Not wired:** storage, Durable Object, Turso counters, and any caller that sheds or refuses on a limit (ADR 0003, ADR 0005). Voice: the `voice.minutes` source for Cloudflare is declared and the router's usage sink and budget view use it, but nothing reports minutes yet because no voice route exists.
 
 ---
 

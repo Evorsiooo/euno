@@ -83,7 +83,7 @@ describe("admin usage routes behaviour", () => {
     }>();
     expect(body.ok).toBe(true);
     expect(body.overview.settings.limitsEnabled).toBe(true);
-    expect(body.overview.rows).toHaveLength(3);
+    expect(body.overview.rows).toHaveLength(4);
     expect(body.overview.rows.find((r) => r.source.provider === "cloudflare-workers")?.decision).toMatchObject({ used: 12, enforced: false });
     expect(body.limits).toEqual([]);
     expect(body.presets.map((p) => p.id)).toContain("cloudflare-d1-free");

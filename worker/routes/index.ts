@@ -8,7 +8,7 @@ export type { StudioLeaseRouteServices } from "./studioLease";
 export type { UsageAdminServices, UsagePresetInfo, UsageRouteServices } from "./usage";
 
 /**
- * Optional service resolvers injected by the Worker entrypoint (`worker/index.ts`)
+ * Optional service resolvers injected by the host entry (`hosts/<host>/`)
  * so route definitions stay decoupled from cloud vendor adapters.
  */
 export interface WorkerRouteServices<TBindings>

@@ -1,0 +1,104 @@
+import { RealtimeKitVoiceTransport } from "../platform/adapters/cloudflare/RealtimeKitVoiceTransport";
+import {
+  BatchedUsageRecorder,
+  CachedUsageEvaluator,
+  SqlUsageSettingsStore,
+  findUsagePreset,
+  presetToLimits,
+  type MetricRegistry,
+  type UsagePreset,
+} from "../platform/adapters/usage";
+import { VoiceRouter, createVoiceBudgetView, createVoiceUsageSink } from "../platform/adapters/voice";
+import type { Database, UsageRecorder, UsageStore } from "../platform/contracts";
+import type { VoiceConfig } from "./config";
+import type { UsageAdminServices } from "./routes";
+
+/** The usage pieces one running app shares: counting, checking, and what the admin routes need. */
+export interface UsageRuntime {
+  readonly recorder: BatchedUsageRecorder;
+  readonly evaluator: CachedUsageEvaluator;
+  readonly admin: UsageAdminServices;
+}
+
+export interface UsageRuntimeOptions {
+  /** Metrics the host's adapters count, declared by the host. */
+  readonly registry: MetricRegistry;
+  /** Where counters are kept (the host's coordinator). */
+  readonly store: UsageStore;
+  /** Dated provider presets the admin can pick from. Never applied silently. */
+  readonly presets: readonly UsagePreset[];
+  /**
+   * Opens the app database. Gets the recorder so the adapter can count its own
+   * rows; the settings are stored in this same database.
+   */
+  readonly openDatabase: (recorder: UsageRecorder) => Database;
+}
+
+/** Defaults used only until the first settings load; admin settings replace them. */
+const FIRST_FLUSH_INTERVAL_SECONDS = 10;
+
+export function createUsageRuntime(options: UsageRuntimeOptions): UsageRuntime {
+  const { registry, store, presets } = options;
+  let evaluator: CachedUsageEvaluator | null = null;
+  const recorder = new BatchedUsageRecorder({
+    registry,
+    store,
+    flushIntervalMs: () =>
+      (evaluator?.cachedSettings().flushIntervalSeconds ?? FIRST_FLUSH_INTERVAL_SECONDS) * 1_000,
+  });
+  const settingsStore = new SqlUsageSettingsStore(options.openDatabase(recorder));
+  const created = new CachedUsageEvaluator({ registry, store, settingsStore, recorder });
+  evaluator = created;
+  return {
+    recorder,
+    evaluator: created,
+    admin: {
+      evaluator: created,
+      settingsStore,
+      listPresets: () =>
+        presets.map(({ id, name, provider, checkedOn, sourceUrl }) => ({ id, name, provider, checkedOn, sourceUrl })),
+      presetLimits: (id) => {
+        const preset = findUsagePreset(presets, id);
+        return preset === undefined ? null : presetToLimits(preset, registry);
+      },
+    },
+  };
+}
+
+export interface VoiceRuntimeOptions {
+  readonly config: VoiceConfig | null;
+  readonly usage: UsageRuntime;
+  /** Receives failure detail for server logs. Never shown to visitors. */
+  readonly log: (detail: string) => void;
+  readonly fetchFn?: typeof fetch;
+}
+
+/**
+ * Builds the voice router from config, or `null` when no provider is set up.
+ * Providers are in priority order, best first. Daily and LiveKit join the list
+ * here when their adapters exist.
+ */
+export function createVoiceRouter(options: VoiceRuntimeOptions): VoiceRouter | null {
+  const { config, usage } = options;
+  if (config === null) {
+    return null;
+  }
+  const transports = [];
+  if (config.cloudflare !== null) {
+    transports.push(
+      new RealtimeKitVoiceTransport({
+        ...config.cloudflare,
+        ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
+      }),
+    );
+  }
+  if (transports.length === 0) {
+    return null;
+  }
+  return new VoiceRouter({
+    transports,
+    budget: createVoiceBudgetView(usage.evaluator, transports),
+    usage: createVoiceUsageSink(usage.recorder),
+    log: options.log,
+  });
+}

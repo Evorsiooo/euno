@@ -2,36 +2,22 @@ import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-vi.mock("cloudflare:workers", () => ({
-  DurableObject: class DurableObject<TEnv = unknown> {
-    constructor(protected readonly ctx: DurableObjectState, protected readonly env: TEnv) {}
-  },
-}));
-
-import { AuthConfigError, WebCryptoAuthProvider } from "../../platform/adapters/auth";
+import { WebCryptoAuthProvider } from "../../platform/adapters/auth";
 import { LocalCoordinator } from "../../platform/adapters/local";
 import type { RateLimitRequest, SessionPrincipal } from "../../platform/contracts";
-import { assertAuthSecretsConfigured, createWorkerApp, createWorkerRuntimeDeps, type ChannelCoordinator } from "../../worker";
+import { createRuntimeDeps } from "../../worker/app";
+import { parseAppConfig } from "../../worker/config";
 import { defineRoute, registerRoutes, type RegisteredRoute, type RouteRuntimeDeps } from "../../worker/http/defineRoute";
 import { createApiRoutes } from "../../worker/routes";
+import { makeServices } from "./support/services";
 
 type TestBindings = Record<string, never>;
 const STRONG_SESSION_SECRET = "euno-session-secret-0123456789abcdef";
-const STRONG_SSO_SECRET = "euno-cross-origin-sso-0123456789abcdef";
 const NOOP_RATE_LIMIT = async () => ({ allowed: true, remaining: 1, resetAtUtcMs: Date.now() });
 const UNAUTH_FN = async () => ({ authenticated: false, principal: null });
 
 function makePrincipal(role: SessionPrincipal["role"], allowedChannelIds: readonly string[] = ["default"], userId = `user-${role}`): SessionPrincipal {
   return { userId, role, allowedChannelIds, issuedAtUtcMs: 1_700_000_000_000, expiresAtUtcMs: 1_700_003_600_000 };
-}
-
-function makeTestEnv(vars: Record<string, string> = {}): Env {
-  const base: Env = {
-    DB: {} as D1Database, MEDIA_PRIMARY: {} as R2Bucket,
-    COORDINATOR: {} as DurableObjectNamespace<ChannelCoordinator>,
-    ASSETS: { fetch: async () => new Response("ok") } as unknown as Fetcher,
-  };
-  return Object.assign(base, vars);
 }
 
 function buildTestApp(options: {
@@ -209,30 +195,25 @@ describe("worker/http/defineRoute AuthZ matrix & security guards", () => {
     await expectError(await postAs(djB, "/api/studio/lease/renew", { channelId: "studio-1", ttlSeconds: 301 }), 400, "INVALID_INPUT");
   });
 
-  it("validates auth secrets fail-fast and authenticates valid HttpOnly session cookies", async () => {
-    expect(() => assertAuthSecretsConfigured(makeTestEnv({}))).toThrow(AuthConfigError);
-    expect(() => assertAuthSecretsConfigured(makeTestEnv({ SESSION_SECRET: "too-short" }))).toThrow(AuthConfigError);
-    expect(() => assertAuthSecretsConfigured(makeTestEnv({ SESSION_SECRET: STRONG_SESSION_SECRET, CROSS_ORIGIN_SSO_SECRET: "short-sso" }))).toThrow(AuthConfigError);
-    expect(() => assertAuthSecretsConfigured(makeTestEnv({ SESSION_SECRET: STRONG_SESSION_SECRET, CROSS_ORIGIN_SSO_SECRET: STRONG_SSO_SECRET }))).not.toThrow();
-
-    const deps = createWorkerRuntimeDeps();
+  it("authenticates valid HttpOnly session cookies and fails closed without a session secret", async () => {
+    const withSecret = createRuntimeDeps(makeServices(), parseAppConfig({ SESSION_SECRET: STRONG_SESSION_SECRET }));
     const provider = new WebCryptoAuthProvider({
       session: { cookieName: "euno_session", sessionSecret: STRONG_SESSION_SECRET, ttlSeconds: 86_400, secure: true, sameSite: "Lax", path: "/" },
     });
     const setCookie = await provider.issueSessionCookie({ userId: "dj-1", role: "dj", allowedChannelIds: ["studio-1"] });
-    const cookiePair = setCookie.split(";")[0] ?? "";
+    const cookieRequest = () => new Request("https://euno.test/api/studio/lease/acquire", { headers: { cookie: setCookie.split(";")[0] ?? "" } });
 
-    expect(await deps.authenticate(new Request("https://euno.test/api/studio/lease/acquire", { headers: { cookie: cookiePair } }), makeTestEnv({}))).toEqual({ authenticated: false, principal: null });
-    const validAuth = await deps.authenticate(new Request("https://euno.test/api/studio/lease/acquire", { headers: { cookie: cookiePair } }), makeTestEnv({ SESSION_SECRET: STRONG_SESSION_SECRET }));
+    const validAuth = await withSecret.authenticate(cookieRequest(), {});
     expect(validAuth.authenticated).toBe(true);
     expect(validAuth.principal).toMatchObject({ userId: "dj-1", role: "dj", allowedChannelIds: ["studio-1"] });
 
-    // CROSS_ORIGIN_SSO_SECRET without SESSION_SECRET fails closed without 500 on public routes.
-    const workerApp = createWorkerApp(deps);
-    const ssoOnlyEnv = makeTestEnv({ CROSS_ORIGIN_SSO_SECRET: STRONG_SSO_SECRET });
-    const publicHealth = await workerApp.request("https://euno.test/api/health", {}, ssoOnlyEnv);
-    expect(publicHealth.status).toBe(200);
-    await expectError(await workerApp.request("https://euno.test/api/admin/ping", {}, ssoOnlyEnv), 401, "UNAUTHORIZED");
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const noSecret = createRuntimeDeps(makeServices(), parseAppConfig({}));
+      expect(await noSecret.authenticate(cookieRequest(), {})).toEqual({ authenticated: false, principal: null });
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 
   it("returns 429 with accurate retry-after when coordinator rate limit is exhausted", async () => {

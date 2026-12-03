@@ -137,13 +137,13 @@ describe("mechanical dependency & style firewall", () => {
 
     const indirectHonoBypass = await lintExistingLayerFile(
       `import { Hono } from "hono";\nconst web = new Hono();\nconst p = "/api/bypass";\nweb.get(p, () => new Response("ok"));\n`,
-      "worker/index.ts",
+      "worker/app.ts",
     );
     expect(indirectHonoBypass.some((m) => m.ruleId === "euno/no-raw-hono-routes")).toBe(true);
 
     const entryCallbackRoute = await lintExistingLayerFile(
       `declare const someRouter: { get: (p: string, fn: () => Response) => void };\ndeclare const dynamicPath: string;\nsomeRouter.get(dynamicPath, () => new Response("ok"));\n`,
-      "worker/index.ts",
+      "worker/app.ts",
     );
     expect(entryCallbackRoute.some((m) => m.ruleId === "euno/no-raw-hono-routes")).toBe(true);
 

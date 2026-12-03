@@ -89,6 +89,7 @@ export default tseslint.config(
         { type: "worker-http", pattern: ["worker/http/*", "worker/http"], partialMatch: false },
         { type: "worker-routes", pattern: ["worker/routes/*", "worker/routes"], partialMatch: false },
         { type: "worker-entry", pattern: "worker/*.ts", mode: "full" },
+        { type: "host-entry", pattern: "hosts/*/*.ts", mode: "full" },
         { type: "app-shared", pattern: "app/shared/*", partialMatch: false },
         { type: "app-entities", pattern: ["app/entities/*", "app/entities"], partialMatch: false },
         {
@@ -219,6 +220,23 @@ export default tseslint.config(
                       "worker-http",
                       "worker-routes",
                       "worker-entry",
+                    ],
+                  },
+                },
+              },
+            },
+            {
+              from: { element: { type: "host-entry" } },
+              allow: {
+                to: {
+                  element: {
+                    types: [
+                      "core",
+                      "platform-contracts",
+                      "platform-db",
+                      "platform-adapters",
+                      "worker-entry",
+                      "host-entry",
                     ],
                   },
                 },
@@ -364,6 +382,7 @@ export default tseslint.config(
                       "worker-http",
                       "worker-routes",
                       "worker-entry",
+                      "host-entry",
                       "app-shared",
                       "app-entities",
                       "app-features-model",
@@ -495,13 +514,13 @@ export default tseslint.config(
   },
   {
     files: ["worker/**/*.ts"],
-    ignores: ["worker/http/defineRoute.ts", "worker/index.ts"],
+    ignores: ["worker/http/defineRoute.ts", "worker/app.ts"],
     rules: {
       "no-restricted-syntax": [
         "error",
         {
           selector: "NewExpression[callee.name='Hono']",
-          message: "Instantiating new Hono() is forbidden outside worker/index.ts.",
+          message: "Instantiating new Hono() is forbidden outside worker/app.ts.",
         },
       ],
     },
