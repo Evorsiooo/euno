@@ -2,24 +2,13 @@ import type {
   Coordinator,
   LeaseAcquireResult,
   LeaseRequest,
-  QuotaAccountant,
-  QuotaBudgetCheckRequest,
-  QuotaGateDecision,
-  QuotaLimits,
-  QuotaMetricKey,
-  QuotaUsageSnapshot,
   RateLimitRequest,
   RateLimitResult,
+  UsageIncrement,
+  UsageReading,
+  UsageStore,
 } from "../../contracts";
-import {
-  CLOUDFLARE_FREE_TIER_QUOTA_LIMITS,
-  QUOTA_METRIC_KEYS,
-  QuotaCircuitBreaker,
-  getMetricWindowKey,
-  getUtcDayWindow,
-  getUtcMonthWindow,
-  type QuotaCircuitThresholds,
-} from "../quota";
+import { MemoryUsageStore } from "../usage/MemoryUsageStore";
 
 interface LocalLeaseRecord {
   holderId: string;
@@ -33,8 +22,6 @@ interface LocalRateLimitRecord {
 
 /** Configuration options for `LocalCoordinator`. */
 export interface LocalCoordinatorOptions {
-  readonly quotaLimits?: QuotaLimits;
-  readonly quotaThresholds?: Partial<QuotaCircuitThresholds>;
   /** Optional clock source in UTC milliseconds for deterministic testing. */
   readonly nowFn?: () => number;
 }
@@ -68,26 +55,17 @@ function validateRateLimitInput(request: RateLimitRequest): { maxRequests: numbe
   };
 }
 
-function isKnownQuotaMetric(metric: QuotaMetricKey): boolean {
-  return (QUOTA_METRIC_KEYS as readonly string[]).includes(metric);
-}
-
 /**
- * Deterministic in-memory `Coordinator` and `QuotaAccountant` for local tests
+ * Deterministic in-memory `Coordinator` and `UsageStore` for local tests
  * and non-Cloudflare single-process development (ADR 0003, ADR 0004).
  */
-export class LocalCoordinator implements Coordinator, QuotaAccountant {
+export class LocalCoordinator implements Coordinator, UsageStore {
   private readonly leases = new Map<string, LocalLeaseRecord>();
   private readonly rateLimits = new Map<string, LocalRateLimitRecord>();
-  private readonly quotaCounts = new Map<string, number>();
-  private readonly breaker: QuotaCircuitBreaker;
+  private readonly usage = new MemoryUsageStore();
   private readonly nowFn: () => number;
 
   constructor(options: LocalCoordinatorOptions = {}) {
-    this.breaker = new QuotaCircuitBreaker(
-      options.quotaLimits ?? CLOUDFLARE_FREE_TIER_QUOTA_LIMITS,
-      options.quotaThresholds,
-    );
     this.nowFn = options.nowFn ?? (() => Date.now());
   }
 
@@ -231,51 +209,13 @@ export class LocalCoordinator implements Coordinator, QuotaAccountant {
     };
   }
 
-  /** Records non-negative integer quota usage for `metric` in the active UTC window. */
-  async recordUsage(
-    metric: QuotaMetricKey,
-    amount: number,
-    nowUtcMs?: number,
-  ): Promise<void> {
-    if (!isKnownQuotaMetric(metric)) {
-      throw new Error(`Unsupported quota metric: ${String(metric)}`);
-    }
-    if (!Number.isFinite(amount) || amount < 0) {
-      throw new RangeError("Quota usage amount must be a non-negative finite number");
-    }
-    const timestampUtcMs = Math.trunc(nowUtcMs ?? this.nowFn());
-    const windowKey = getMetricWindowKey(metric, timestampUtcMs);
-    const compoundKey = `${metric}:${windowKey}`;
-    const current = this.quotaCounts.get(compoundKey) ?? 0;
-    this.quotaCounts.set(compoundKey, current + Math.trunc(amount));
+  /** Adds usage increments to the in-memory counters. */
+  addUsage(increments: readonly UsageIncrement[], nowUtcMs: number): Promise<void> {
+    return this.usage.addUsage(increments, nowUtcMs);
   }
 
-  /** Returns active UTC day and month quota counters as a `QuotaUsageSnapshot`. */
-  async getSnapshot(nowUtcMs?: number): Promise<QuotaUsageSnapshot> {
-    const capturedAtUtcMs = Math.trunc(nowUtcMs ?? this.nowFn());
-    const windowDayUtc = getUtcDayWindow(capturedAtUtcMs);
-    const windowMonthUtc = getUtcMonthWindow(capturedAtUtcMs);
-
-    const counts: Record<QuotaMetricKey, number> = {
-      d1_reads: this.quotaCounts.get(`d1_reads:${windowDayUtc}`) ?? 0,
-      d1_writes: this.quotaCounts.get(`d1_writes:${windowDayUtc}`) ?? 0,
-      r2_class_a: this.quotaCounts.get(`r2_class_a:${windowMonthUtc}`) ?? 0,
-      r2_class_b: this.quotaCounts.get(`r2_class_b:${windowMonthUtc}`) ?? 0,
-      sfu_egress_bytes: this.quotaCounts.get(`sfu_egress_bytes:${windowMonthUtc}`) ?? 0,
-      do_requests: this.quotaCounts.get(`do_requests:${windowDayUtc}`) ?? 0,
-    };
-
-    return {
-      windowDayUtc,
-      windowMonthUtc,
-      capturedAtUtcMs,
-      counts,
-    };
-  }
-
-  /** Evaluates active quota counters (plus optional projected delta) via `QuotaCircuitBreaker`. */
-  async checkBudget(request?: QuotaBudgetCheckRequest): Promise<QuotaGateDecision> {
-    const snapshot = await this.getSnapshot(request?.nowUtcMs);
-    return this.breaker.evaluate(snapshot, request);
+  /** Returns every counter in the day and month windows that contain `nowUtcMs`. */
+  readCurrentUsage(nowUtcMs: number): Promise<readonly UsageReading[]> {
+    return this.usage.readCurrentUsage(nowUtcMs);
   }
 }

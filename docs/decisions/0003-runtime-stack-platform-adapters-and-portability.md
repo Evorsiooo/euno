@@ -49,7 +49,7 @@ Application code talks only to these (never vendor SDKs; lint enforces it): `Dat
 ### 5. Usage tracking and admin-configurable limits (no hardcoded caps)
 
 - Euno tracks its own usage of storage, database, requests and voice on every host, shown in Admin as "estimated by Euno".
-- A **metric registry** that adapters declare into, and a per-scope **evaluator** that answers "is this metric or provider over its limit?".
+- A **metric registry** that adapters declare into (one entry per metric and provider, with its window), and a cached **evaluator** that answers "is this metric of this provider over its limit?". Code: `platform/adapters/usage/`; contract: `platform/contracts/usage.ts`.
 - **Neutral metric names** (for example `db.rows_written`, `storage.bytes`, `http.requests`, `voice.minutes`), each with a provider id and a UTC window; no vendor product names in the generic contract.
 - Counters live behind `Coordinator` and are **batched** so counting does not eat the budget it protects. Limits live in the app database as admin settings, cached briefly.
 - **Limits ship empty.** Provider **presets** are dated data files with the official source URL, never applied silently; first-run setup asks "free plan, paid plan or custom".

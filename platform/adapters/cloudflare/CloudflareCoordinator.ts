@@ -2,16 +2,12 @@ import type {
   Coordinator,
   LeaseAcquireResult,
   LeaseRequest,
-  QuotaAccountant,
-  QuotaBudgetCheckRequest,
-  QuotaGateDecision,
-  QuotaLimits,
-  QuotaMetricKey,
-  QuotaUsageSnapshot,
   RateLimitRequest,
   RateLimitResult,
+  UsageIncrement,
+  UsageReading,
+  UsageStore,
 } from "../../contracts";
-import { QuotaCircuitBreaker, type QuotaCircuitThresholds } from "../quota";
 import type { ChannelCoordinator } from "./ChannelCoordinator";
 
 const GLOBAL_COORDINATOR_NAME = "global-rate-limit";
@@ -19,27 +15,23 @@ const GLOBAL_COORDINATOR_NAME = "global-rate-limit";
 /** Configuration for `CloudflareCoordinator`. */
 export interface CloudflareCoordinatorOptions {
   readonly namespace: DurableObjectNamespace<ChannelCoordinator>;
-  readonly quotaLimits: QuotaLimits;
-  readonly quotaThresholds?: Partial<QuotaCircuitThresholds>;
 }
 
 /**
  * Strongly consistent Cloudflare Durable Object implementation of `Coordinator`
- * and `QuotaAccountant` (ADR 0003, ADR 0004).
+ * and `UsageStore` (ADR 0003, ADR 0004).
  *
  * Routes channel leases to `channel:<channelId>` and global rate limits plus
- * quota counters to the `global-rate-limit` coordinator instance.
+ * usage counters to the `global-rate-limit` coordinator instance.
  */
-export class CloudflareCoordinator implements Coordinator, QuotaAccountant {
+export class CloudflareCoordinator implements Coordinator, UsageStore {
   private readonly namespace: DurableObjectNamespace<ChannelCoordinator>;
-  private readonly breaker: QuotaCircuitBreaker;
 
   constructor(options: CloudflareCoordinatorOptions) {
     if (!options.namespace) {
       throw new Error("CloudflareCoordinator requires a COORDINATOR DurableObjectNamespace");
     }
     this.namespace = options.namespace;
-    this.breaker = new QuotaCircuitBreaker(options.quotaLimits, options.quotaThresholds);
   }
 
   /** Atomically acquires a live-broadcast lease for `request.channelId`. */
@@ -67,20 +59,14 @@ export class CloudflareCoordinator implements Coordinator, QuotaAccountant {
     return this.getGlobalStub().checkAndIncrementRateLimit(request);
   }
 
-  /** Records non-negative quota usage on the global coordinator Durable Object. */
-  recordUsage(metric: QuotaMetricKey, amount: number, nowUtcMs?: number): Promise<void> {
-    return this.getGlobalStub().recordQuotaUsage(metric, amount, nowUtcMs);
+  /** Adds usage increments on the global coordinator Durable Object. */
+  addUsage(increments: readonly UsageIncrement[], nowUtcMs: number): Promise<void> {
+    return this.getGlobalStub().addUsage(increments, nowUtcMs);
   }
 
-  /** Reads the active UTC day and month quota counters from the global coordinator. */
-  getSnapshot(nowUtcMs?: number): Promise<QuotaUsageSnapshot> {
-    return this.getGlobalStub().getQuotaSnapshot(nowUtcMs);
-  }
-
-  /** Evaluates current quota usage (plus optional candidate delta) against circuit limits. */
-  async checkBudget(request?: QuotaBudgetCheckRequest): Promise<QuotaGateDecision> {
-    const snapshot = await this.getSnapshot(request?.nowUtcMs);
-    return this.breaker.evaluate(snapshot, request);
+  /** Reads the current UTC day and month counters from the global coordinator. */
+  readCurrentUsage(nowUtcMs: number): Promise<readonly UsageReading[]> {
+    return this.getGlobalStub().readCurrentUsage(nowUtcMs);
   }
 
   private getChannelStub(channelId: string): DurableObjectStub<ChannelCoordinator> {

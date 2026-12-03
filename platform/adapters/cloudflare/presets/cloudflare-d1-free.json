@@ -1,0 +1,12 @@
+{
+  "id": "cloudflare-d1-free",
+  "name": "Cloudflare D1, free plan",
+  "provider": "cloudflare-d1",
+  "checkedOn": "2026-12-02",
+  "sourceUrl": "https://developers.cloudflare.com/d1/platform/pricing/",
+  "softPercent": 80,
+  "limits": [
+    { "metric": "db.rows_read", "window": "day", "hardLimit": 5000000 },
+    { "metric": "db.rows_written", "window": "day", "hardLimit": 100000 }
+  ]
+}

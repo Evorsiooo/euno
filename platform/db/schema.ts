@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 /**
  * Baseline SQLite schema shared across Cloudflare D1, Turso/libSQL, and local
@@ -27,7 +27,7 @@ export const users = sqliteTable("users", {
 
 /**
  * Content-addressed and bucket-pinned object inventory supporting multi-bucket
- * overflow routing and exact storage-byte quota tracking (ADR 0002, ADR 0003).
+ * overflow routing and exact storage-byte usage tracking (ADR 0002, ADR 0003).
  */
 export const storedObjects = sqliteTable(
   "stored_objects",
@@ -75,4 +75,26 @@ export const channelLeases = sqliteTable(
     expiresAtUtcMs: integer("expires_at_utc_ms").notNull(),
   },
   (table) => [index("channel_leases_expires_idx").on(table.expiresAtUtcMs)],
+);
+
+/** Admin-editable settings as JSON per key (for example `usage`: master switches and timings, ADR 0003). */
+export const appSettings = sqliteTable("app_settings", {
+  key: text("key").primaryKey(),
+  valueJson: text("value_json").notNull(),
+  updatedAtUtcMs: integer("updated_at_utc_ms").notNull(),
+});
+
+/** Admin limits per usage source; no rows by default, so nothing is limited until an admin sets it (ADR 0003). */
+export const usageLimits = sqliteTable(
+  "usage_limits",
+  {
+    scope: text("scope").notNull(),
+    provider: text("provider").notNull(),
+    metric: text("metric").notNull(),
+    softLimit: integer("soft_limit"),
+    hardLimit: integer("hard_limit"),
+    enabled: integer("enabled").notNull().default(1),
+    updatedAtUtcMs: integer("updated_at_utc_ms").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.scope, table.provider, table.metric] })],
 );

@@ -15,8 +15,7 @@ vi.mock("cloudflare:workers", () => ({
 import { ChannelCoordinator } from "../../platform/adapters/cloudflare/ChannelCoordinator";
 import { CloudflareCoordinator } from "../../platform/adapters/cloudflare/CloudflareCoordinator";
 import { LocalCoordinator } from "../../platform/adapters/local/LocalCoordinator";
-import { CLOUDFLARE_FREE_TIER_QUOTA_LIMITS } from "../../platform/adapters/quota";
-import type { Coordinator, QuotaMetricKey, QuotaUsageSnapshot } from "../../platform/contracts";
+import type { Coordinator, UsageIncrement, UsageReading } from "../../platform/contracts";
 
 function createSqliteCursor<T extends Record<string, SqlStorageValue>>(
   rows: T[],
@@ -93,8 +92,8 @@ function createFakeDoState(): { state: DurableObjectState; db: DatabaseSync } {
 
 interface CoordinatorHarness {
   readonly coord: Coordinator;
-  readonly recordQuotaUsage: (metric: QuotaMetricKey, amount: number, nowUtcMs?: number) => Promise<void>;
-  readonly getQuotaSnapshot: (nowUtcMs?: number) => Promise<QuotaUsageSnapshot>;
+  readonly addUsage: (increments: readonly UsageIncrement[], nowUtcMs: number) => Promise<void>;
+  readonly readCurrentUsage: (nowUtcMs: number) => Promise<readonly UsageReading[]>;
   readonly getRateLimitCount: () => number;
   readonly cleanup: () => void;
 }
@@ -106,8 +105,8 @@ const COORDINATOR_CASES: readonly { readonly name: string; readonly create: () =
       const local = new LocalCoordinator();
       return {
         coord: local,
-        recordQuotaUsage: (m, amt, now) => local.recordUsage(m, amt, now),
-        getQuotaSnapshot: (now) => local.getSnapshot(now),
+        addUsage: (inc, now) => local.addUsage(inc, now),
+        readCurrentUsage: (now) => local.readCurrentUsage(now),
         getRateLimitCount: () => local.getRateLimitBucketCount(),
         cleanup: () => {},
       };
@@ -120,8 +119,8 @@ const COORDINATOR_CASES: readonly { readonly name: string; readonly create: () =
       const channelDo = new ChannelCoordinator(state, {} as Env);
       return {
         coord: channelDo,
-        recordQuotaUsage: (m, amt, now) => channelDo.recordQuotaUsage(m, amt, now),
-        getQuotaSnapshot: (now) => channelDo.getQuotaSnapshot(now),
+        addUsage: (inc, now) => channelDo.addUsage(inc, now),
+        readCurrentUsage: (now) => channelDo.readCurrentUsage(now),
         getRateLimitCount: () =>
           Number((db.prepare("SELECT COUNT(*) AS cnt FROM rate_limits").get() as { cnt: number }).cnt),
         cleanup: () => db.close(),
@@ -130,7 +129,7 @@ const COORDINATOR_CASES: readonly { readonly name: string; readonly create: () =
   },
 ];
 
-describe("platform coordinator, lease, rate-limit, and quota counters", () => {
+describe("platform coordinator, lease, rate-limit, and usage counters", () => {
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -250,33 +249,33 @@ describe("platform coordinator, lease, rate-limit, and quota counters", () => {
       }
     });
 
-    it("records quota usage across daily/monthly UTC windows and rejects invalid inputs", async () => {
+    it("counts usage per provider across UTC day and month windows and rejects invalid increments", async () => {
       const harness = create();
       try {
         const day1 = Date.UTC(2026, 2, 15, 23, 59, 0);
         const day2 = Date.UTC(2026, 2, 16, 0, 1, 0);
         const nextMonth = Date.UTC(2026, 3, 1, 0, 0, 0);
+        const reads = { metric: "db.rows_read", provider: "db-a", window: "day" } as const;
+        const egress = { metric: "voice.egress_bytes", provider: "voice-a", window: "month" } as const;
+        const byKey = (rows: readonly UsageReading[]) =>
+          Object.fromEntries(rows.map((r) => [`${r.provider}/${r.metric}`, r.used]));
 
-        await harness.recordQuotaUsage("d1_reads", 120, day1);
-        await harness.recordQuotaUsage("d1_reads", 30, day1);
-        await harness.recordQuotaUsage("r2_class_a", 500, day1);
+        await harness.addUsage([{ ...reads, amount: 120 }, { ...egress, amount: 500 }], day1);
+        await harness.addUsage([{ ...reads, amount: 30 }, { ...reads, provider: "db-b", amount: 7 }], day1);
+        expect(byKey(await harness.readCurrentUsage(day1))).toEqual({
+          "db-a/db.rows_read": 150,
+          "db-b/db.rows_read": 7,
+          "voice-a/voice.egress_bytes": 500,
+        });
+        expect(byKey(await harness.readCurrentUsage(day2))).toEqual({ "voice-a/voice.egress_bytes": 500 });
+        expect(await harness.readCurrentUsage(nextMonth)).toEqual([]);
 
-        const snapDay1 = await harness.getQuotaSnapshot(day1);
-        expect(snapDay1.windowDayUtc).toBe("2026-03-15");
-        expect(snapDay1.windowMonthUtc).toBe("2026-03");
-        expect(snapDay1.counts.d1_reads).toBe(150);
-        expect(snapDay1.counts.r2_class_a).toBe(500);
-
-        const snapDay2 = await harness.getQuotaSnapshot(day2);
-        expect(snapDay2.counts.d1_reads).toBe(0);
-        expect(snapDay2.counts.r2_class_a).toBe(500);
-
-        const snapNextMonth = await harness.getQuotaSnapshot(nextMonth);
-        expect(snapNextMonth.windowMonthUtc).toBe("2026-04");
-        expect(snapNextMonth.counts.r2_class_a).toBe(0);
-
-        await expect(harness.recordQuotaUsage("d1_reads", -1, day1)).rejects.toThrow(RangeError);
-        await expect(harness.recordQuotaUsage("d1_reads", Number.NaN, day1)).rejects.toThrow(RangeError);
+        await expect(harness.addUsage([{ ...reads, amount: -1 }], day1)).rejects.toThrow(RangeError);
+        await expect(harness.addUsage([{ ...reads, amount: 1.5 }], day1)).rejects.toThrow(RangeError);
+        await expect(harness.addUsage([{ ...reads, amount: Number.NaN }], day1)).rejects.toThrow(RangeError);
+        // A bad increment in a batch writes nothing, not even the valid ones before it.
+        await expect(harness.addUsage([{ ...egress, amount: 9 }, { ...reads, amount: -1 }], day1)).rejects.toThrow(RangeError);
+        expect(byKey(await harness.readCurrentUsage(day1))["voice-a/voice.egress_bytes"]).toBe(500);
         await expect(harness.coord.acquireLease({ channelId: " ", holderId: "dj", ttlSeconds: 10 })).rejects.toThrow();
         await expect(harness.coord.acquireLease({ channelId: "ch", holderId: "dj", ttlSeconds: 0 })).rejects.toThrow(RangeError);
         await expect(harness.coord.releaseLease("", "dj")).rejects.toThrow();
@@ -303,13 +302,14 @@ describe("platform coordinator, lease, rate-limit, and quota counters", () => {
     } as unknown as DurableObjectNamespace<ChannelCoordinator>;
 
     try {
-      const cfCoord = new CloudflareCoordinator({ namespace, quotaLimits: CLOUDFLARE_FREE_TIER_QUOTA_LIMITS });
+      const cfCoord = new CloudflareCoordinator({ namespace });
       const lease = await cfCoord.acquireLease({ channelId: "radio-1", holderId: "dj-live", ttlSeconds: 60 });
       expect(lease.acquired).toBe(true);
-      await cfCoord.recordUsage("do_requests", 86_000);
-      const decision = await cfCoord.checkBudget({ optional: true });
-      expect(decision.state).toBe("shed_optional");
-      expect(decision.allowed).toBe(false);
+      await cfCoord.addUsage([{ metric: "http.requests", provider: "host-a", window: "day", amount: 86_000 }], Date.now());
+      expect(await cfCoord.readCurrentUsage(Date.now())).toEqual([
+        { metric: "http.requests", provider: "host-a", window: "day", used: 86_000 },
+      ]);
+      expect(instances.has("channel:radio-1")).toBe(true);
       expect(await instances.get("channel:radio-1")?.coordinator.healthCheck()).toEqual({
         ok: true,
         storageEngine: "sqlite",

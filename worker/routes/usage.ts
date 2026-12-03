@@ -1,0 +1,140 @@
+import { z } from "zod";
+import type {
+  SessionPrincipal,
+  UsageEvaluator,
+  UsageLimit,
+  UsageSettingsStore,
+} from "../../platform/contracts";
+import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
+
+/** Public facts about a preset, safe to show in Admin. */
+export interface UsagePresetInfo {
+  readonly id: string;
+  readonly name: string;
+  readonly provider: string;
+  readonly checkedOn: string;
+  readonly sourceUrl: string;
+}
+
+/** Everything the admin usage routes need, supplied by the host entry. */
+export interface UsageAdminServices {
+  readonly evaluator: UsageEvaluator;
+  readonly settingsStore: UsageSettingsStore;
+  readonly listPresets: () => readonly UsagePresetInfo[];
+  /** Limits a preset would set, or `null` for an unknown preset id. */
+  readonly presetLimits: (presetId: string) => readonly UsageLimit[] | null;
+}
+
+/** Service resolver for the admin usage and limits routes. */
+export interface UsageRouteServices<TBindings> {
+  readonly resolveUsageAdmin?: (bindings: TBindings) => UsageAdminServices | null;
+}
+
+const RATE_LIMIT = { mode: "coordinator", maxRequests: 60, windowSeconds: 60 } as const;
+
+function isSiteAdmin(principal: SessionPrincipal | null): boolean {
+  return principal !== null && principal.role === "admin" && principal.allowedChannelIds.includes("*");
+}
+
+function unavailable(): Response {
+  return jsonError(503, "SERVICE_UNAVAILABLE", "Service unavailable");
+}
+
+const idSchema = z.string().trim().min(1).max(64);
+const limitValue = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullable();
+const keySchema = z.object({ scope: idSchema, provider: idSchema, metric: idSchema });
+
+const limitSchema = keySchema
+  .extend({ softLimit: limitValue, hardLimit: limitValue, enabled: z.boolean() })
+  .refine((l) => l.softLimit === null || l.hardLimit === null || l.softLimit <= l.hardLimit);
+
+const settingsSchema = z.object({
+  limitsEnabled: z.boolean(),
+  protectionEnabled: z.boolean(),
+  cacheSeconds: z.number().int().min(0).max(86_400),
+  flushIntervalSeconds: z.number().int().min(1).max(86_400),
+});
+
+const MAX_CHANGES = 100;
+
+const changeSchema = z
+  .object({
+    settings: settingsSchema.optional(),
+    upsertLimits: z.array(limitSchema).max(MAX_CHANGES).optional(),
+    deleteLimits: z.array(keySchema).max(MAX_CHANGES).optional(),
+  })
+  .strict()
+  // One request is one atomic database batch, so it is capped at the batch size.
+  .refine((c) => (c.settings === undefined ? 0 : 1) + (c.upsertLimits?.length ?? 0) + (c.deleteLimits?.length ?? 0) <= MAX_CHANGES);
+
+const presetSchema = z.object({ presetId: idSchema }).strict();
+
+/**
+ * Admin usage and limits routes (site-wide, so admins with access to every channel only):
+ * `GET /api/admin/usage` shows counters, decisions, settings and presets;
+ * `PUT /api/admin/usage` saves master switches, timings and limits in one atomic change;
+ * `POST /api/admin/usage/preset` applies a provider preset as ordinary editable limits.
+ */
+export function createAdminUsageRoutes<TBindings>(
+  services?: UsageRouteServices<TBindings>,
+): readonly RegisteredRoute<TBindings>[] {
+  const resolve = (bindings: TBindings): UsageAdminServices | null =>
+    services?.resolveUsageAdmin ? services.resolveUsageAdmin(bindings) : null;
+
+  return [
+    defineRoute({
+      method: "GET",
+      path: "/api/admin/usage",
+      auth: { mode: "required" },
+      authorize: ({ principal }) => isSiteAdmin(principal),
+      rateLimit: { ...RATE_LIMIT, scope: "admin.usage.read" },
+      inputSchema: z.object({}),
+      handler: async ({ bindings }) => {
+        const admin = resolve(bindings);
+        if (admin === null) {
+          return unavailable();
+        }
+        const [overview, limits] = await Promise.all([admin.evaluator.overview(), admin.settingsStore.listLimits()]);
+        return Response.json({ ok: true, overview, limits, presets: admin.listPresets() });
+      },
+    }),
+    defineRoute({
+      method: "PUT",
+      path: "/api/admin/usage",
+      auth: { mode: "required" },
+      authorize: ({ principal }) => isSiteAdmin(principal),
+      rateLimit: { ...RATE_LIMIT, scope: "admin.usage.write" },
+      inputSchema: changeSchema,
+      handler: async ({ bindings, input }) => {
+        const admin = resolve(bindings);
+        if (admin === null) {
+          return unavailable();
+        }
+        await admin.settingsStore.saveChange(input);
+        admin.evaluator.invalidate();
+        return Response.json({ ok: true });
+      },
+    }),
+    defineRoute({
+      method: "POST",
+      path: "/api/admin/usage/preset",
+      auth: { mode: "required" },
+      authorize: ({ principal }) => isSiteAdmin(principal),
+      rateLimit: { ...RATE_LIMIT, scope: "admin.usage.preset" },
+      inputSchema: presetSchema,
+      handler: async ({ bindings, input }) => {
+        const admin = resolve(bindings);
+        if (admin === null) {
+          return unavailable();
+        }
+        const limits = admin.presetLimits(input.presetId);
+        if (limits === null) {
+          return jsonError(404, "NOT_FOUND", "Not found");
+        }
+        await admin.settingsStore.saveChange({ upsertLimits: limits });
+        admin.evaluator.invalidate();
+        return Response.json({ ok: true, applied: limits.length });
+      },
+    }),
+  ];
+}

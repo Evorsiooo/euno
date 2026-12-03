@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
-import type { LeaseAcquireResult, LeaseRequest, QuotaMetricKey, QuotaUsageSnapshot, RateLimitRequest, RateLimitResult } from "../../contracts";
-import { QUOTA_METRIC_KEYS, getMetricWindowKey, getUtcDayWindow, getUtcMonthWindow, isDailyQuotaMetric } from "../quota";
+import type { LeaseAcquireResult, LeaseRequest, RateLimitRequest, RateLimitResult, UsageIncrement, UsageReading } from "../../contracts";
+import { assertValidIncrements } from "../usage/validate";
+import { currentWindowKeys, usageWindowKey } from "../usage/windows";
 
 interface LeaseRow extends Record<string, SqlStorageValue> {
   holder_id: string;
@@ -12,10 +13,11 @@ interface RateLimitRow extends Record<string, SqlStorageValue> {
   reset_at_utc_ms: number;
 }
 
-interface QuotaCounterRow extends Record<string, SqlStorageValue> {
-  metric_key: string;
-  window_key: string;
-  count: number;
+interface UsageCounterRow extends Record<string, SqlStorageValue> {
+  provider: string;
+  metric: string;
+  window_kind: string;
+  used: number;
 }
 
 function validateLeaseRequest(request: LeaseRequest): number {
@@ -47,15 +49,11 @@ function validateRateLimitRequest(request: RateLimitRequest): { maxRequests: num
   };
 }
 
-function isQuotaMetricKey(value: string): value is QuotaMetricKey {
-  return (QUOTA_METRIC_KEYS as readonly string[]).includes(value);
-}
-
 /**
  * Per-channel SQLite-backed Durable Object coordinator (ADR 0003, ADR 0004).
  *
  * Deployed on Cloudflare's Free plan via `new_sqlite_classes` migration so
- * atomic live-DJ leases, rate-limit counters, and quota usage counters stay
+ * atomic live-DJ leases, rate-limit counters, and usage counters stay
  * strongly consistent without consuming Workers KV's 1,000 writes/day limit.
  */
 export class ChannelCoordinator extends DurableObject<Env> {
@@ -75,12 +73,14 @@ export class ChannelCoordinator extends DurableObject<Env> {
           reset_at_utc_ms INTEGER NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_rate_limits_reset ON rate_limits (reset_at_utc_ms);
-        CREATE TABLE IF NOT EXISTS quota_counters (
-          metric_key TEXT NOT NULL,
+        CREATE TABLE IF NOT EXISTS usage_counters (
+          provider TEXT NOT NULL,
+          metric TEXT NOT NULL,
+          window_kind TEXT NOT NULL,
           window_key TEXT NOT NULL,
-          count INTEGER NOT NULL,
+          used INTEGER NOT NULL,
           updated_at_utc_ms INTEGER NOT NULL,
-          PRIMARY KEY (metric_key, window_key)
+          PRIMARY KEY (provider, metric, window_kind, window_key)
         );
       `);
     });
@@ -250,78 +250,49 @@ export class ChannelCoordinator extends DurableObject<Env> {
   }
 
   /**
-   * Records non-negative integer quota usage for `metric` in the active UTC
-   * day or month window. Rejects negative or non-finite increments.
+   * Adds increments to the counters of the UTC window that contains `nowUtcMs`.
+   * All increments are validated first and written in one transaction.
    */
-  async recordQuotaUsage(
-    metric: QuotaMetricKey,
-    amount: number,
-    nowUtcMs?: number,
-  ): Promise<void> {
-    if (!isQuotaMetricKey(metric)) {
-      throw new Error(`Unsupported quota metric: ${String(metric)}`);
-    }
-    if (!Number.isFinite(amount) || amount < 0) {
-      throw new RangeError("Quota usage amount must be a non-negative finite number");
-    }
-    const timestampUtcMs = Math.trunc(nowUtcMs ?? Date.now());
-    const windowKey = getMetricWindowKey(metric, timestampUtcMs);
-    const delta = Math.trunc(amount);
-
-    this.ctx.storage.sql.exec(
-      `INSERT INTO quota_counters (metric_key, window_key, count, updated_at_utc_ms)
-       VALUES (?, ?, ?, ?)
-       ON CONFLICT(metric_key, window_key) DO UPDATE SET
-         count = count + excluded.count,
-         updated_at_utc_ms = excluded.updated_at_utc_ms`,
-      metric,
-      windowKey,
-      delta,
-      timestampUtcMs,
-    );
+  async addUsage(increments: readonly UsageIncrement[], nowUtcMs: number): Promise<void> {
+    assertValidIncrements(increments);
+    const timestampUtcMs = Math.trunc(nowUtcMs);
+    this.ctx.storage.transactionSync(() => {
+      for (const item of increments) {
+        this.ctx.storage.sql.exec(
+          `INSERT INTO usage_counters (provider, metric, window_kind, window_key, used, updated_at_utc_ms)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(provider, metric, window_kind, window_key) DO UPDATE SET
+             used = used + excluded.used,
+             updated_at_utc_ms = excluded.updated_at_utc_ms`,
+          item.provider,
+          item.metric,
+          item.window,
+          usageWindowKey(item.window, timestampUtcMs),
+          item.amount,
+          timestampUtcMs,
+        );
+      }
+    });
   }
 
-  /** Returns active UTC day and month quota counters as a `QuotaUsageSnapshot`. */
-  async getQuotaSnapshot(nowUtcMs?: number): Promise<QuotaUsageSnapshot> {
-    const capturedAtUtcMs = Math.trunc(nowUtcMs ?? Date.now());
-    const windowDayUtc = getUtcDayWindow(capturedAtUtcMs);
-    const windowMonthUtc = getUtcMonthWindow(capturedAtUtcMs);
-
+  /** Returns every counter in the day and month windows that contain `nowUtcMs`. */
+  async readCurrentUsage(nowUtcMs: number): Promise<readonly UsageReading[]> {
+    const keys = currentWindowKeys(Math.trunc(nowUtcMs));
     const rows = this.ctx.storage.sql
-      .exec<QuotaCounterRow>(
-        "SELECT metric_key, window_key, count FROM quota_counters WHERE window_key IN (?, ?)",
-        windowDayUtc,
-        windowMonthUtc,
+      .exec<UsageCounterRow>(
+        `SELECT provider, metric, window_kind, used FROM usage_counters
+         WHERE (window_kind = 'day' AND window_key = ?) OR (window_kind = 'month' AND window_key = ?)`,
+        keys.day,
+        keys.month,
       )
       .toArray();
-
-    const counts: Record<QuotaMetricKey, number> = {
-      d1_reads: 0,
-      d1_writes: 0,
-      r2_class_a: 0,
-      r2_class_b: 0,
-      sfu_egress_bytes: 0,
-      do_requests: 0,
-    };
-
+    const readings: UsageReading[] = [];
     for (const row of rows) {
-      if (!isQuotaMetricKey(row.metric_key)) {
-        continue;
-      }
-      const expectedWindow = isDailyQuotaMetric(row.metric_key)
-        ? windowDayUtc
-        : windowMonthUtc;
-      if (row.window_key === expectedWindow) {
-        counts[row.metric_key] = row.count;
+      if (row.window_kind === "day" || row.window_kind === "month") {
+        readings.push({ provider: row.provider, metric: row.metric, window: row.window_kind, used: row.used });
       }
     }
-
-    return {
-      windowDayUtc,
-      windowMonthUtc,
-      capturedAtUtcMs,
-      counts,
-    };
+    return readings;
   }
 
   private readLeaseRow(channelId: string): LeaseRow | undefined {
