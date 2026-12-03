@@ -17,6 +17,8 @@ export interface BatchedUsageRecorderOptions {
  */
 export class BatchedUsageRecorder implements UsageRecorder {
   private pending = new Map<string, UsageIncrement>();
+  /** The batch being written. Still counted as pending until the write ends, so a check never misses it. */
+  private inFlight = new Map<string, UsageIncrement>();
   private lastFlushAtMs = Number.NEGATIVE_INFINITY;
   private flushedTotals = new Map<string, number>();
   private flushing: Promise<boolean> | null = null;
@@ -48,7 +50,7 @@ export class BatchedUsageRecorder implements UsageRecorder {
 
   pendingAmount(metric: string, provider: string): number {
     let total = 0;
-    for (const item of this.pending.values()) {
+    for (const item of [...this.pending.values(), ...this.inFlight.values()]) {
       if (item.metric === metric && item.provider === provider) {
         total += item.amount;
       }
@@ -85,14 +87,17 @@ export class BatchedUsageRecorder implements UsageRecorder {
     }
     const batch = this.pending;
     this.pending = new Map();
+    this.inFlight = batch;
     try {
       await this.options.store.addUsage([...batch.values()], this.lastFlushAtMs);
       for (const item of batch.values()) {
         const totalKey = `${item.provider}\u0000${item.metric}`;
         this.flushedTotals.set(totalKey, (this.flushedTotals.get(totalKey) ?? 0) + item.amount);
       }
+      this.inFlight = new Map();
       return true;
     } catch {
+      this.inFlight = new Map();
       this.restore(batch);
       return false;
     }

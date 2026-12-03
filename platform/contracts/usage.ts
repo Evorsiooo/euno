@@ -37,8 +37,8 @@ export interface UsageReading extends UsageKey {
 }
 
 /**
- * Durable additive counters. Implementations: Durable Object (Cloudflare),
- * a SQL table (other hosts), memory (tests and single-process use).
+ * Durable additive counters. Implementations: a coordinator object,
+ * a SQL table, or memory (tests and single-process use).
  * Increments are non-negative integers and are summed per UTC window.
  */
 export interface UsageStore {

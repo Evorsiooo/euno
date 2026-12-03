@@ -13,6 +13,7 @@ import type {
 import { evaluateUsage } from "./evaluate";
 import type { MetricRegistry } from "./registry";
 import { DEFAULT_USAGE_SETTINGS } from "./validate";
+import { usageWindowKey } from "./windows";
 
 export const DEFAULT_USAGE_SCOPE = "site";
 
@@ -27,6 +28,9 @@ export interface CachedUsageEvaluatorOptions {
 
 interface Snapshot {
   readonly loadedAtMs: number;
+  /** The UTC windows the counters were read in; a snapshot from an earlier window is stale. */
+  readonly dayKey: string;
+  readonly monthKey: string;
   readonly settings: UsageSettings;
   readonly limits: ReadonlyMap<string, UsageLimit>;
   readonly usage: ReadonlyMap<string, number>;
@@ -51,6 +55,7 @@ export class CachedUsageEvaluator implements UsageEvaluator {
   private snapshot: Snapshot | null = null;
   private loading: Promise<Snapshot> | null = null;
   private retryNotBeforeMs = 0;
+  private generation = 0;
   private readonly nowFn: () => number;
 
   constructor(private readonly options: CachedUsageEvaluatorOptions) {
@@ -58,6 +63,8 @@ export class CachedUsageEvaluator implements UsageEvaluator {
   }
 
   invalidate(): void {
+    this.generation += 1;
+    this.retryNotBeforeMs = 0;
     this.snapshot = null;
   }
 
@@ -102,28 +109,41 @@ export class CachedUsageEvaluator implements UsageEvaluator {
     });
   }
 
+  private isFresh(snap: Snapshot, now: number): boolean {
+    const sameWindows = usageWindowKey("day", now) === snap.dayKey && usageWindowKey("month", now) === snap.monthKey;
+    return sameWindows && now - snap.loadedAtMs < snap.settings.cacheSeconds * 1_000;
+  }
+
   private async current(): Promise<Snapshot> {
     const cached = this.snapshot;
     const now = this.nowFn();
-    if (cached !== null && now - cached.loadedAtMs < cached.settings.cacheSeconds * 1_000) {
+    if (cached !== null && this.isFresh(cached, now)) {
       return cached;
     }
     if (cached !== null && now < this.retryNotBeforeMs) {
       return cached;
     }
+    const generation = this.generation;
     this.loading ??= this.load(now).finally(() => {
       this.loading = null;
     });
+    let loaded: Snapshot;
     try {
-      return await this.loading;
+      loaded = await this.loading;
     } catch (error) {
-      if (cached !== null) {
+      if (cached !== null && generation === this.generation) {
         // Keep serving the last good data and do not hit a failing store on every call.
         this.retryNotBeforeMs = now + Math.max(cached.settings.cacheSeconds, 5) * 1_000;
         return cached;
       }
       throw error;
     }
+    if (generation !== this.generation) {
+      // invalidate() ran while this load was in flight: its data may predate the change, so load again.
+      return this.current();
+    }
+    this.snapshot = loaded;
+    return loaded;
   }
 
   private async load(now: number): Promise<Snapshot> {
@@ -137,14 +157,14 @@ export class CachedUsageEvaluator implements UsageEvaluator {
       this.options.settingsStore.listLimits(),
       this.options.store.readCurrentUsage(now),
     ]);
-    const next: Snapshot = {
+    return {
       flushedAtLoad,
       loadedAtMs: now,
+      dayKey: usageWindowKey("day", now),
+      monthKey: usageWindowKey("month", now),
       settings: settings ?? DEFAULT_USAGE_SETTINGS,
       limits: new Map(limits.map((limit) => [key(limit.scope, limit.provider, limit.metric), limit])),
       usage: new Map(readings.map((reading) => [usageKey(reading), reading.used])),
     };
-    this.snapshot = next;
-    return next;
   }
 }
