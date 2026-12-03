@@ -148,7 +148,8 @@ So the honest minimum is **1 account on Cloudflare (R2 + Cloudflare voice), 0 to
 5. **What stays honest:** with pre-warm the gap should be a crossfade, without it about one poll interval plus join time. Both are **INFERRED**; the real gap is to be measured on the real providers before any wording like "seamless" is used in the product or docs (ADR 0003). Music is unaffected because it comes from storage, not the voice service. A DJ whose browser cannot publish to two providers at once falls back to step 4.
 6. **No flapping:** after a switch Euno does not switch back during the same show; it re-evaluates at the next show.
 7. Euno never hard-cuts a call at its own threshold. The provider's own limit is the hard stop; the thresholds exist to switch before it.
-8. **No backup configured, or all near limits (decided by the owner):** listeners keep hearing music and see "live voice paused"; the DJ's voice is never cut; a configured backup is always tried first. Admin can turn auto-switching and shedding off (section 5).
+8. **If the limits store cannot be read,** the router treats every provider as having budget (and logs it), so a broken store never cuts the DJ; listeners may then overspend until it recovers. **If the DJ's provider fails to join,** the router tries unused providers first, then already-used ones: the DJ is never cut, even if that means going back within a show.
+9. **No backup configured, or all near limits (decided by the owner):** listeners keep hearing music and see "live voice paused"; the DJ's voice is never cut; a configured backup is always tried first. Admin can turn auto-switching and shedding off (section 5).
 
 Listener count drives voice usage (ADR 0001). When the budget runs out, see the last point above.
 

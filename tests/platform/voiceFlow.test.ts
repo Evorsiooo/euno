@@ -113,4 +113,19 @@ describe("voice router failure handling", () => {
     expect(res.state).toMatchObject({ activeProviderId: "b", usedProviderIds: ["b"] });
     expect(logs).toContain("join on a failed: HTTP 503");
   });
+
+  it("tries unused providers before used ones when the DJ's provider fails", async () => {
+    const b = new LocalVoiceTransport({ providerId: "b" });
+    b.createJoin = async () => {
+      throw new VoiceTransportError("unavailable", "HTTP 503");
+    };
+    const router = new VoiceRouter({
+      transports: [new LocalVoiceTransport({ providerId: "a" }), b, new LocalVoiceTransport({ providerId: "c" })],
+      budget: { state: async () => "ok" },
+    });
+    const state: VoiceSessionState = { ...SHOW, activeProviderId: "b", usedProviderIds: ["a", "b"] };
+    const res = await router.join(state, DJ, true);
+    if (res.kind !== "joined") throw new Error("expected join");
+    expect(res.descriptor.providerId).toBe("c");
+  });
 });

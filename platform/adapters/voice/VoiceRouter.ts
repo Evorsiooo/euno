@@ -44,8 +44,10 @@ const DJ_ROLES: ReadonlySet<ParticipantRole> = new Set(["host", "cohost"]);
 
 /**
  * Picks a provider per show by priority and remaining budget, and issues joins.
- * State is passed in and returned by value: the caller must serialise calls for
- * one show (it holds the studio lease), or two first joins could open two rooms.
+ * State is passed in and returned by value. The caller must serialise calls for
+ * one show (including listener joins, which do not hold the studio lease), or
+ * two first joins could open two rooms. `plan` changes nothing by itself: a
+ * switch is recorded when a join lands on the new provider, or by `commitSwitch`.
  * If the budget view fails, every provider is treated as `ok` (fail open), so a
  * broken limits store never cuts the DJ.
  */
@@ -93,7 +95,7 @@ export class VoiceRouter {
       return { kind: "paused", state };
     }
     let lastError: unknown = null;
-    for (const providerId of this.candidates(plan.activeProviderId, isDj)) {
+    for (const providerId of this.candidates(plan.activeProviderId, isDj, state.usedProviderIds)) {
       try {
         return await this.joinCommitted(state, providerId, request);
       } catch (err) {
@@ -108,11 +110,15 @@ export class VoiceRouter {
       : new VoiceTransportError("unavailable", "join failed");
   }
 
-  /** Planned provider first; hosts and co-hosts may fall back to all the others. */
-  private candidates(planned: VoiceProviderId, isDj: boolean): VoiceProviderId[] {
+  /**
+   * Planned provider first. Hosts and co-hosts may fall back to the others:
+   * unused providers first, then ones already left, because the DJ is never cut
+   * even if that means going back within a show.
+   */
+  private candidates(planned: VoiceProviderId, isDj: boolean, used: readonly VoiceProviderId[]): VoiceProviderId[] {
     if (!isDj) return [planned];
     const rest = this.options.transports.map((t) => t.providerId).filter((id) => id !== planned);
-    return [planned, ...rest];
+    return [planned, ...rest.filter((id) => !used.includes(id)), ...rest.filter((id) => used.includes(id))];
   }
 
   /** Joins, and records a move to a provider that was not the active one. */
