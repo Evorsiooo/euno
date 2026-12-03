@@ -57,6 +57,7 @@ export class CachedUsageEvaluator implements UsageEvaluator {
   private lastError: unknown = null;
   private retryNotBeforeMs = 0;
   private generation = 0;
+  private lastSettings: UsageSettings = DEFAULT_USAGE_SETTINGS;
   private readonly nowFn: () => number;
 
   constructor(private readonly options: CachedUsageEvaluatorOptions) {
@@ -69,9 +70,9 @@ export class CachedUsageEvaluator implements UsageEvaluator {
     this.snapshot = null;
   }
 
-  /** Settings from the last load, or the defaults before any load. Never reads the store. */
+  /** Settings from the last successful load (kept across invalidate()), or the defaults before any load. Never reads the store. */
   cachedSettings(): UsageSettings {
-    return this.snapshot?.settings ?? DEFAULT_USAGE_SETTINGS;
+    return this.lastSettings;
   }
 
   async check(request: UsageCheckRequest): Promise<UsageDecision> {
@@ -145,13 +146,14 @@ export class CachedUsageEvaluator implements UsageEvaluator {
         return this.current();
       }
       this.lastError = error;
-      this.retryNotBeforeMs = now + Math.max(cached?.settings.cacheSeconds ?? DEFAULT_USAGE_SETTINGS.cacheSeconds, 5) * 1_000;
+      this.retryNotBeforeMs = now + Math.min(Math.max(cached?.settings.cacheSeconds ?? DEFAULT_USAGE_SETTINGS.cacheSeconds, 5), 60) * 1_000;
       return this.fallback(cached, now, error);
     }
     if (generation !== this.generation) {
       return this.current();
     }
     this.snapshot = loaded;
+    this.lastSettings = loaded.settings;
     return loaded;
   }
 

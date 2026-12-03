@@ -205,6 +205,34 @@ describe("CachedUsageEvaluator", () => {
     await expect(evaluator.check(key)).rejects.toThrow("down");
   });
 
+  it("keeps the admin's timings after invalidate(), and retries a failing store after the default wait when there is no snapshot", async () => {
+    let now = T0;
+    let broken = false;
+    let reads = 0;
+    const store = new MemoryUsageStore();
+    const settingsStore = new MemoryUsageSettingsStore();
+    await settingsStore.saveChange({ settings: settings({ cacheSeconds: 3_600, flushIntervalSeconds: 77 }) });
+    const evaluator = new CachedUsageEvaluator({
+      registry: makeRegistry(),
+      store: { addUsage: (i, a) => store.addUsage(i, a), readCurrentUsage: (a) => { reads += 1; return broken ? Promise.reject(new Error("down")) : store.readCurrentUsage(a); } },
+      settingsStore,
+      nowFn: () => now,
+    });
+    await evaluator.check(key);
+    evaluator.invalidate();
+    expect(evaluator.cachedSettings().flushIntervalSeconds).toBe(77);
+    broken = true;
+    now += 3_601_000;
+    await expect(evaluator.check(key)).rejects.toThrow("down");
+    expect(reads).toBe(2);
+    now += 29_000;
+    await expect(evaluator.check(key)).rejects.toThrow("down");
+    expect(reads).toBe(2);
+    now += 2_000;
+    await expect(evaluator.check(key)).rejects.toThrow("down");
+    expect(reads).toBe(3);
+  });
+
   it("does not hit a failing store on every call while it serves the last good data", async () => {
     let reads = 0;
     let broken = false;
