@@ -22,9 +22,9 @@ export type {
   RateLimitRequest,
   RateLimitResult,
 } from "./coordinator";
+export { DatabaseBatchLimitError } from "./database";
 export type {
   Database,
-  DatabaseTransaction,
   QueryResult,
   SqlParam,
   SqlStatement,

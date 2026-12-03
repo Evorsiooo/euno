@@ -1,11 +1,21 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
-import type {
-  Database,
-  DatabaseTransaction,
-  QueryResult,
-  SqlParam,
-  SqlStatement,
-} from "../../contracts";
+import { DatabaseBatchLimitError } from "../../contracts";
+import type { Database, QueryResult, SqlParam, SqlStatement } from "../../contracts";
+
+/** Statement runner handed to `LocalDatabase.transaction()`. Local only: not part of the `Database` contract. */
+export interface LocalTransaction {
+  query<TRow extends Record<string, unknown>>(
+    sql: string,
+    params?: readonly SqlParam[],
+  ): Promise<QueryResult<TRow>>;
+  execute(sql: string, params?: readonly SqlParam[]): Promise<{ readonly rowsWritten: number }>;
+}
+
+/** Configuration options for `LocalDatabase`. */
+export interface LocalDatabaseOptions {
+  /** Maximum statements per `batch()`. Defaults to no limit. */
+  readonly maxBatchSize?: number;
+}
 
 function toSqliteParams(params: readonly SqlParam[]): SQLInputValue[] {
   return params.map((value) => (typeof value === "boolean" ? (value ? 1 : 0) : value));
@@ -15,18 +25,24 @@ function toSqliteParams(params: readonly SqlParam[]): SQLInputValue[] {
  * Vendor-free local SQLite implementation of `Database` backed by Node's built-in
  * `node:sqlite` (`DatabaseSync`) engine (ADR 0003).
  *
- * Serializes `batch()` and `transaction()` calls through an internal promise queue
- * so concurrent callers on the same connection never collide on `BEGIN IMMEDIATE`.
+ * Every call (`query`, `execute`, `batch`, `transaction`) goes through one promise queue,
+ * so a plain call can never run inside another caller's open transaction.
  */
 export class LocalDatabase implements Database {
+  readonly maxBatchSize: number;
   private readonly db: DatabaseSync;
-  private txQueue: Promise<void> = Promise.resolve();
+  private queue: Promise<void> = Promise.resolve();
   private closed = false;
 
-  constructor(filename = ":memory:") {
+  constructor(filename = ":memory:", options: LocalDatabaseOptions = {}) {
     if (typeof filename !== "string" || filename.trim().length === 0) {
       throw new Error("LocalDatabase filename must be a non-empty string");
     }
+    const maxBatchSize = options.maxBatchSize ?? Number.POSITIVE_INFINITY;
+    if (!(maxBatchSize >= 1)) {
+      throw new RangeError("maxBatchSize must be >= 1");
+    }
+    this.maxBatchSize = maxBatchSize;
     this.db = new DatabaseSync(filename, { enableForeignKeyConstraints: true });
   }
 
@@ -45,32 +61,29 @@ export class LocalDatabase implements Database {
   }
 
   /** Executes a parameterized SQL query and returns matching rows. */
-  async query<TRow extends Record<string, unknown>>(
+  query<TRow extends Record<string, unknown>>(
     sql: string,
     params: readonly SqlParam[] = [],
   ): Promise<QueryResult<TRow>> {
-    this.assertOpen();
-    const stmt = this.db.prepare(sql);
-    const rows = stmt.all(...toSqliteParams(params)) as TRow[];
-    return { rows, rowsWritten: 0 };
+    return this.enqueue(async () => this.runQuery<TRow>(sql, params));
   }
 
   /** Executes a parameterized SQL mutation and returns affected `rowsWritten`. */
-  async execute(
+  execute(
     sql: string,
     params: readonly SqlParam[] = [],
   ): Promise<{ readonly rowsWritten: number }> {
-    this.assertOpen();
-    const stmt = this.db.prepare(sql);
-    const result = stmt.run(...toSqliteParams(params));
-    return { rowsWritten: Number(result.changes) };
+    return this.enqueue(async () => this.runExecute(sql, params));
   }
 
-  /** Executes all `statements` atomically inside a single SQLite transaction. */
+  /** Executes all `statements` atomically inside one SQLite transaction. */
   async batch(
     statements: readonly SqlStatement[],
   ): Promise<readonly { readonly rowsWritten: number }[]> {
     this.assertOpen();
+    if (statements.length > this.maxBatchSize) {
+      throw new DatabaseBatchLimitError(statements.length, this.maxBatchSize);
+    }
     if (statements.length === 0) {
       return [];
     }
@@ -83,15 +96,13 @@ export class LocalDatabase implements Database {
     });
   }
 
-  /** Executes `fn` inside a serialized `BEGIN IMMEDIATE` / `COMMIT` / `ROLLBACK` scope. */
-  async transaction<T>(fn: (tx: DatabaseTransaction) => Promise<T>): Promise<T> {
-    this.assertOpen();
-    const run = async (): Promise<T> => {
-      this.assertOpen();
+  /** Executes `fn` inside a `BEGIN IMMEDIATE` / `COMMIT` / `ROLLBACK` scope. Local only: other hosts have no equivalent. */
+  transaction<T>(fn: (tx: LocalTransaction) => Promise<T>): Promise<T> {
+    return this.enqueue(async () => {
       this.db.exec("BEGIN IMMEDIATE");
-      const tx: DatabaseTransaction = {
-        query: (sql, params) => this.query(sql, params),
-        execute: (sql, params) => this.execute(sql, params),
+      const tx: LocalTransaction = {
+        query: async (sql, params = []) => this.runQuery(sql, params),
+        execute: async (sql, params = []) => this.runExecute(sql, params),
       };
       try {
         const result = await fn(tx);
@@ -101,14 +112,33 @@ export class LocalDatabase implements Database {
         this.safeRollback();
         throw err;
       }
-    };
+    });
+  }
 
-    const next = this.txQueue.then(run, run);
-    this.txQueue = next.then(
+  private enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const run = async (): Promise<T> => {
+      this.assertOpen();
+      return task();
+    };
+    const next = this.queue.then(run, run);
+    this.queue = next.then(
       () => undefined,
       () => undefined,
     );
     return next;
+  }
+
+  private runQuery<TRow extends Record<string, unknown>>(
+    sql: string,
+    params: readonly SqlParam[],
+  ): QueryResult<TRow> {
+    const rows = this.db.prepare(sql).all(...toSqliteParams(params)) as TRow[];
+    return { rows, rowsWritten: 0 };
+  }
+
+  private runExecute(sql: string, params: readonly SqlParam[]): { readonly rowsWritten: number } {
+    const result = this.db.prepare(sql).run(...toSqliteParams(params));
+    return { rowsWritten: Number(result.changes) };
   }
 
   private assertOpen(): void {

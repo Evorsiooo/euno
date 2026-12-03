@@ -1,16 +1,11 @@
-import type {
-  Database,
-  DatabaseTransaction,
-  QueryResult,
-  SqlParam,
-  SqlStatement,
-} from "../../contracts";
+import { DatabaseBatchLimitError } from "../../contracts";
+import type { Database, QueryResult, SqlParam, SqlStatement } from "../../contracts";
 
 const DEFAULT_MAX_BATCH_SIZE = 100;
 
 /** Configuration options for `CloudflareD1Database`. */
 export interface CloudflareD1DatabaseOptions {
-  /** Maximum statements per D1 `batch()` call (`>= 1`, defaults to `100`). */
+  /** Maximum statements per `batch()` (`>= 1`, defaults to `100`). Set it from the plan's real limit. */
   readonly maxBatchSize?: number;
 }
 
@@ -25,13 +20,14 @@ function extractRowsWritten(meta: D1Meta): number {
 /**
  * Cloudflare D1 implementation of the `Database` contract (ADR 0003).
  *
- * Normalizes boolean bindings to SQLite integers (`0`/`1`), chunks large `batch()`
- * mutations to stay within free-tier batch limits, and anchors `transaction()`
- * to a `first-primary` `D1DatabaseSession` for sequential consistency.
+ * `batch()` is the only atomic unit: D1 runs one `db.batch()` call as a single
+ * transaction. A batch over `maxBatchSize` is rejected instead of split, because
+ * splitting would silently give up atomicity. D1 has no interactive transaction,
+ * so the contract has none either. Booleans are bound as `0`/`1`.
  */
 export class CloudflareD1Database implements Database {
+  readonly maxBatchSize: number;
   private readonly db: D1Database;
-  private readonly maxBatchSize: number;
 
   constructor(db: D1Database, options: CloudflareD1DatabaseOptions = {}) {
     if (!db) {
@@ -50,7 +46,8 @@ export class CloudflareD1Database implements Database {
     sql: string,
     params: readonly SqlParam[] = [],
   ): Promise<QueryResult<TRow>> {
-    return this.runQuery<TRow>(this.db, sql, params);
+    const result = await this.bind(sql, params).all<TRow>();
+    return { rows: result.results, rowsWritten: extractRowsWritten(result.meta) };
   }
 
   /** Executes a parameterized SQL mutation and returns affected `rowsWritten`. */
@@ -58,74 +55,25 @@ export class CloudflareD1Database implements Database {
     sql: string,
     params: readonly SqlParam[] = [],
   ): Promise<{ readonly rowsWritten: number }> {
-    return this.runExecute(this.db, sql, params);
+    const result = await this.bind(sql, params).run();
+    return { rowsWritten: extractRowsWritten(result.meta) };
   }
 
-  /**
-   * Executes statements in D1 `batch()` chunks of up to `maxBatchSize`.
-   * Each chunk executes inside an atomic D1 SQLite transaction.
-   */
+  /** Runs all statements in one D1 `batch()` call: all writes apply or none. */
   async batch(
     statements: readonly SqlStatement[],
   ): Promise<readonly { readonly rowsWritten: number }[]> {
+    if (statements.length > this.maxBatchSize) {
+      throw new DatabaseBatchLimitError(statements.length, this.maxBatchSize);
+    }
     if (statements.length === 0) {
       return [];
     }
-    const outcomes: { readonly rowsWritten: number }[] = [];
-    for (let offset = 0; offset < statements.length; offset += this.maxBatchSize) {
-      const chunk = statements.slice(offset, offset + this.maxBatchSize);
-      const prepared = chunk.map((stmt) =>
-        this.db.prepare(stmt.sql).bind(...bindSqlParams(stmt.params)),
-      );
-      const results = await this.db.batch(prepared);
-      for (const item of results) {
-        outcomes.push({ rowsWritten: extractRowsWritten(item.meta) });
-      }
-    }
-    return outcomes;
+    const results = await this.db.batch(statements.map((stmt) => this.bind(stmt.sql, stmt.params)));
+    return results.map((item) => ({ rowsWritten: extractRowsWritten(item.meta) }));
   }
 
-  /**
-   * Runs `fn` against a `first-primary` `D1DatabaseSession` so reads observe
-   * preceding writes in order. Note: D1 forbids SQL `BEGIN`/`ROLLBACK` statements;
-   * multi-statement atomic rollback on D1 should use `batch()`.
-   */
-  async transaction<T>(fn: (tx: DatabaseTransaction) => Promise<T>): Promise<T> {
-    const runner =
-      typeof this.db.withSession === "function"
-        ? this.db.withSession("first-primary")
-        : this.db;
-    const tx: DatabaseTransaction = {
-      query: <TRow extends Record<string, unknown>>(
-        sql: string,
-        params: readonly SqlParam[] = [],
-      ) => this.runQuery<TRow>(runner, sql, params),
-      execute: (sql: string, params: readonly SqlParam[] = []) =>
-        this.runExecute(runner, sql, params),
-    };
-    return fn(tx);
-  }
-
-  private async runQuery<TRow extends Record<string, unknown>>(
-    runner: Pick<D1Database, "prepare">,
-    sql: string,
-    params: readonly SqlParam[],
-  ): Promise<QueryResult<TRow>> {
-    const stmt = runner.prepare(sql).bind(...bindSqlParams(params));
-    const result = await stmt.all<TRow>();
-    return {
-      rows: result.results,
-      rowsWritten: extractRowsWritten(result.meta),
-    };
-  }
-
-  private async runExecute(
-    runner: Pick<D1Database, "prepare">,
-    sql: string,
-    params: readonly SqlParam[],
-  ): Promise<{ readonly rowsWritten: number }> {
-    const stmt = runner.prepare(sql).bind(...bindSqlParams(params));
-    const result = await stmt.run();
-    return { rowsWritten: extractRowsWritten(result.meta) };
+  private bind(sql: string, params: readonly SqlParam[]): D1PreparedStatement {
+    return this.db.prepare(sql).bind(...bindSqlParams(params));
   }
 }

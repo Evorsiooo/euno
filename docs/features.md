@@ -98,7 +98,7 @@ Anything not listed in V1 (or marked `[Needs Sign-Off]`) is **out of V1 scope** 
 - **Bulk Upload & Parallel `Prepare` Pipeline:**
   - Multi-file/folder drag-and-drop plus **`.m3u` / `.pls` playlist import** preserving existing playlist groupings.
   - Parallel Web Worker pool running in the Admin browser: container/codec probing, client transcode (`.wav`/`.flac`/`.ogg`/`.opus`/`.webm` -> `.m4a`; `.mp3` pass-through), SHA-256 resumable dedup, integer ms duration, absolute EBU R128 `integratedLufs`, BPM/beatgrid/cue detection, cover art extraction/compression, and tag cleanup + public catalog metadata enrichment.
-  - Write-once two-phase presigned upload directly to storage, single atomic `finalize` magic-byte/size/bounds gate, chunked batch DB commits, and automatic sweep of expired `pending` uploads.
+  - Write-once two-phase presigned upload directly to storage, single atomic `finalize` magic-byte/size/bounds gate, batched DB commits, and automatic sweep of expired `pending` uploads.
 - **Library Management:**
   - Cursor-paginated search/filter, inline tag/cue/jingle/`allowLoopMix` editing, batch playlist assignment, and reference-counted deletion (`(storageTargetId, hash)` check before deleting objects).
 - **Usage Tracking & Admin-Configurable Limits ([ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md)):**
