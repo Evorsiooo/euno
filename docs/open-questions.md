@@ -2,7 +2,7 @@
 
 Items that are **not decided**. Do not treat anything here as a decision. When one is decided, record it in an ADR (`docs/decisions/`) and remove it from this list.
 
-1. **Docker and Fly tests in Phase 2 step 8.** Decided: Cloudflare is the main test target for the whole site, and other hosts (Cloud Run, Vercel, Netlify and others) are tested only after the whole site is built ([ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md)). Roadmap Phase 2 step 8 still lists a first recorded test on Docker, then Fly. Not decided: whether that test also waits until the site is built, or stays in step 8.
+1. **Docker and Fly tests in Phase 2 step 8.** Context: Cloudflare is the main test target for the whole site, and other hosts (Cloud Run, Vercel, Netlify and others) are tested only after the whole site is built ([ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md)). Roadmap Phase 2 step 8 still lists a first recorded test on Docker, then Fly. Not decided: whether that test also waits until the site is built, or stays in step 8.
 2. **Measured voice switch gap.** The switch is designed to be as seamless as possible (ADR 0003); the real gap with pre-warming is not measured and must not be called seamless until it is.
 3. **Tab ownership fallback.** Ownership uses Web Locks ([ADR 0001](decisions/0001-core-broadcast-architecture.md)); what to do where Web Locks is unavailable (some in-app WebViews, support not verified) is not decided.
 4. **Voice usage metric and limit defaults.** Neutral metric names are required (ADR 0003); the specific names and any starting values are not set.
