@@ -58,7 +58,8 @@ function readConfigSource(env: Env): ConfigSource {
 }
 
 function buildRuntime(env: Env): HostRuntime {
-  const config = parseAppConfig(readConfigSource(env));
+  // Workers allow at most 100,000 PBKDF2 rounds (ADR 0003); a deploy may set a lower ceiling.
+  const config = parseAppConfig({ PBKDF2_ITERATIONS_CEILING: "100000", ...readConfigSource(env) });
   const coordinator = new CloudflareCoordinator({ namespace: env.COORDINATOR });
   const registry = new MetricRegistry();
   declareCloudflareUsage(registry);
@@ -66,6 +67,7 @@ function buildRuntime(env: Env): HostRuntime {
     registry,
     store: coordinator,
     presets: CLOUDFLARE_USAGE_PRESETS,
+    log: (detail) => console.error(`euno: ${detail}`),
     openDatabase: (recorder) =>
       new CloudflareD1Database(env.DB, {
         ...(config.databaseMaxBatchSize === null ? {} : { maxBatchSize: config.databaseMaxBatchSize }),
@@ -75,6 +77,7 @@ function buildRuntime(env: Env): HostRuntime {
   const services: AppServices = {
     coordinator,
     usage,
+    settings: usage.settings,
     voice: createVoiceRouter({
       config: config.voice,
       usage,

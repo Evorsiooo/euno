@@ -27,7 +27,8 @@ function makeEnv(vars: Record<string, string> = {}, omit: readonly string[] = []
     checkAndIncrementRateLimit: async () => ({ allowed: true, remaining: 1, resetAtUtcMs: Date.now() + 1_000 }),
   };
   const full: Record<string, unknown> = {
-    DB: {},
+    // An empty database: no saved settings, so every setting keeps its seed default.
+    DB: { prepare: () => ({ bind: () => ({ all: async () => ({ results: [], meta: {} }), run: async () => ({ meta: {} }) }) }) },
     MEDIA_PRIMARY: {},
     COORDINATOR: { getByName: () => stub },
     ASSETS: { fetch: assets },

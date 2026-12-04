@@ -7,6 +7,9 @@ import type {
   VoiceTransport,
   VoiceUsageSink,
 } from "../../contracts";
+import { VOICE_GROUP } from "../../settings";
+
+const DEFAULT_VOICE_SETTINGS = VOICE_GROUP.defaults;
 
 /**
  * Answers the router's "how full is this provider" from the shared limits
@@ -15,16 +18,18 @@ import type {
  * - Not enforced (limits off, or no limit set for that source): `ok`.
  * - Hard limit reached: `exhausted`.
  * - Soft limit reached while automatic protection is on: `switch`.
+ * - Used amount at or above `prepareAtPercent` of the hard limit (admin setting, default 70):
+ *   `prepare`, so the next provider can be warmed up before the switch. Needs a hard limit;
+ *   with none set there is nothing to measure against, so `prepare` is not returned.
  * - Otherwise `ok`.
  *
- * `prepare` is never returned. It needs its own admin threshold below the soft
- * limit, which does not exist yet (see the roadmap), so a switch starts at the
- * soft limit with no early backup join.
  * An unknown provider id is `exhausted`, so the router never picks it.
  */
 export function createVoiceBudgetView(
   evaluator: UsageEvaluator,
   transports: readonly Pick<VoiceTransport, "providerId" | "capabilities">[],
+  /** Percent of the hard limit at which `prepare` starts (the `voice` setting). Read on every call. */
+  prepareAtPercent: () => number | Promise<number> = () => DEFAULT_VOICE_SETTINGS.prepareAtPercent,
 ): VoiceBudgetView {
   const metricOf = new Map(transports.map((t) => [t.providerId, t.capabilities.usageMetric] as const));
   return {
@@ -40,7 +45,11 @@ export function createVoiceBudgetView(
       if (decision.state === "hard") {
         return "exhausted";
       }
-      return decision.shedOptional ? "switch" : "ok";
+      if (decision.state !== "ok") {
+        return decision.shedOptional ? "switch" : "ok";
+      }
+      const percent = await prepareAtPercent();
+      return decision.hardLimit !== null && decision.used >= (decision.hardLimit * percent) / 100 ? "prepare" : "ok";
     },
   };
 }

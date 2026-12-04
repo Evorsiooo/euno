@@ -10,7 +10,7 @@ import {
   type TierCapabilities,
   type TierCrossfadeMode,
 } from "../tiering/deviceTierLadder";
-import { computeLoudnessGainLinear, DEFAULT_TARGET_LUFS } from "./loudness";
+import { computeLoudnessGainLinear, DEFAULT_TARGET_LUFS, type LoudnessLimits } from "./loudness";
 
 /** Default crossfade overlap duration in integer milliseconds. */
 export const DEFAULT_CROSSFADE_MS = 4_000;
@@ -54,6 +54,11 @@ export interface PlanAutomixTransitionInput {
   readonly defaultCrossfadeMs?: number;
   /** Optional override for minimal-tier crossfade cap in ms. Defaults to `250` ms. */
   readonly minimalMaxCrossfadeMs?: number;
+  /** Station limits for tempo matching. Default {@link MIN_BEATMATCH_TEMPO_RATIO} and {@link MAX_BEATMATCH_TEMPO_RATIO}. */
+  readonly minTempoRatio?: number;
+  readonly maxTempoRatio?: number;
+  /** Station loudness limits; each defaults to the loudness module's default. */
+  readonly loudnessLimits?: LoudnessLimits;
 }
 
 /** Deterministic transition execution plan in exact integer milliseconds. */
@@ -142,10 +147,21 @@ function hasUsableBpm(meta: PreparedTrackCueMeta): meta is PreparedTrackCueMeta 
   return meta.bpm !== null && Number.isFinite(meta.bpm) && meta.bpm > 0;
 }
 
+/** Station-set limits for how far a track may be sped up or slowed to match tempo. */
+export interface TempoRatioLimits {
+  readonly min?: number;
+  readonly max?: number;
+}
+
+function withinTempoLimits(ratio: number, limits: TempoRatioLimits): boolean {
+  return ratio >= (limits.min ?? MIN_BEATMATCH_TEMPO_RATIO) && ratio <= (limits.max ?? MAX_BEATMATCH_TEMPO_RATIO);
+}
+
 function computeBeatmatchTempoRatio(
   outgoing: PreparedTrackCueMeta,
   incoming: PreparedTrackCueMeta,
   allowBeatmatchTimeStretch: boolean,
+  limits: TempoRatioLimits = {},
 ): { readonly tempoRatio: number; readonly isBeatmatched: boolean; readonly bestIncomingBpm: number | null } {
   if (!allowBeatmatchTimeStretch || outgoing.isJingle || incoming.isJingle || !hasUsableBpm(outgoing) || !hasUsableBpm(incoming)) {
     return { tempoRatio: 1, isBeatmatched: false, bestIncomingBpm: null };
@@ -167,7 +183,7 @@ function computeBeatmatchTempoRatio(
   const rawRatio = outgoing.bpm / bestIncomingBpm;
   // A ratio outside the safe range cannot make the tempos match, so the pair is
   // not beatmatched. Claiming it is would align beat phase on the wrong tempo.
-  if (rawRatio < MIN_BEATMATCH_TEMPO_RATIO || rawRatio > MAX_BEATMATCH_TEMPO_RATIO) {
+  if (!withinTempoLimits(rawRatio, limits)) {
     return { tempoRatio: 1, isBeatmatched: false, bestIncomingBpm: null };
   }
   return { tempoRatio: rawRatio, isBeatmatched: true, bestIncomingBpm };
@@ -290,6 +306,7 @@ export function planAutomixTransition(input: PlanAutomixTransitionInput): Automi
     outgoing,
     incoming,
     tierCapabilities.allowBeatmatchTimeStretch,
+    { ...(input.minTempoRatio === undefined ? {} : { min: input.minTempoRatio }), ...(input.maxTempoRatio === undefined ? {} : { max: input.maxTempoRatio }) },
   );
   const maxCueBoundMs = Math.min(bounds.inWindowEndMs - crossfadeMs, bounds.inDurationMs - 1);
   const beatPhaseOffsetMs = computeBeatPhaseOffsetMs({
@@ -305,8 +322,8 @@ export function planAutomixTransition(input: PlanAutomixTransitionInput): Automi
     outgoingFadeStartMs, outgoingCueOutMs: bounds.outgoingCueOutMs,
     incomingCueInMs, incomingFadeEndMs, crossfadeMs, curve,
     incomingTempoRatio: tempoRatio, isBeatmatched, beatPhaseOffsetMs,
-    outgoingGainLinear: computeLoudnessGainLinear({ integratedLufs: outgoing.integratedLufs, truePeakDb: outgoing.truePeakDb, targetLufs }),
-    incomingGainLinear: computeLoudnessGainLinear({ integratedLufs: incoming.integratedLufs, truePeakDb: incoming.truePeakDb, targetLufs }),
+    outgoingGainLinear: computeLoudnessGainLinear({ integratedLufs: outgoing.integratedLufs, truePeakDb: outgoing.truePeakDb, targetLufs, ...input.loudnessLimits }),
+    incomingGainLinear: computeLoudnessGainLinear({ integratedLufs: incoming.integratedLufs, truePeakDb: incoming.truePeakDb, targetLufs, ...input.loudnessLimits }),
   };
 }
 

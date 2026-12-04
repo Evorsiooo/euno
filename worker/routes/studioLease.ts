@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { hasPermission, type Coordinator, type LeaseAcquireResult, type SessionPrincipal } from "../../platform/contracts";
-import { defineRoute, type RegisteredRoute } from "../http/defineRoute";
+import { STUDIO_LEASE_GROUP } from "../../platform/settings";
+import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
+import type { SettingsRouteServices } from "./settings";
 
 /** Service resolver injecting strongly consistent lease coordination into studio routes. */
-export interface StudioLeaseRouteServices<TBindings> {
+export interface StudioLeaseRouteServices<TBindings> extends SettingsRouteServices<TBindings> {
   readonly resolveCoordinator?: (bindings: TBindings) => Coordinator | null;
 }
 
@@ -14,7 +16,8 @@ const channelIdSchema = z
   .max(64)
   .regex(/^[a-zA-Z0-9_-]+$/);
 
-const ttlSecondsSchema = z.number().int().min(5).max(300);
+/** Shape only. The allowed range and the default are the admin's `studioLease` settings. */
+const ttlSecondsSchema = z.number().int().positive().optional();
 
 const leaseAcquireOrRenewSchema = z.object({
   channelId: channelIdSchema,
@@ -25,6 +28,17 @@ const leaseReleaseSchema = z.object({
   channelId: channelIdSchema,
   force: z.boolean().optional(),
 });
+
+/** The lease lifetime to use, or `null` when the caller asked for one outside the admin's bounds. */
+async function resolveTtlSeconds<TBindings>(
+  bindings: TBindings,
+  requested: number | undefined,
+  services?: StudioLeaseRouteServices<TBindings>,
+): Promise<number | null> {
+  const lease = (await services?.resolveSettings?.(bindings)?.get("studioLease")) ?? STUDIO_LEASE_GROUP.defaults;
+  const ttl = requested ?? lease.defaultTtlSeconds;
+  return ttl >= lease.minTtlSeconds && ttl <= lease.maxTtlSeconds ? ttl : null;
+}
 
 function resolveCoordinator<TBindings>(
   bindings: TBindings,
@@ -106,10 +120,14 @@ function createAcquireLeaseRoute<TBindings>(
       if (coordinator === null) {
         return coordinatorUnavailableResponse();
       }
+      const ttlSeconds = await resolveTtlSeconds(bindings, input.ttlSeconds, services);
+      if (ttlSeconds === null) {
+        return jsonError(400, "INVALID_INPUT", "Invalid request parameters");
+      }
       const lease = await coordinator.acquireLease({
         channelId: input.channelId,
         holderId: principal.userId,
-        ttlSeconds: input.ttlSeconds,
+        ttlSeconds,
       });
       if (!lease.acquired) {
         return leaseConflictResponse("Channel lease held by another host", lease, principal, input.channelId);
@@ -146,10 +164,14 @@ function createRenewLeaseRoute<TBindings>(
       if (coordinator === null) {
         return coordinatorUnavailableResponse();
       }
+      const ttlSeconds = await resolveTtlSeconds(bindings, input.ttlSeconds, services);
+      if (ttlSeconds === null) {
+        return jsonError(400, "INVALID_INPUT", "Invalid request parameters");
+      }
       const lease = await coordinator.renewLease({
         channelId: input.channelId,
         holderId: principal.userId,
-        ttlSeconds: input.ttlSeconds,
+        ttlSeconds,
       });
       if (!lease.acquired) {
         const message =

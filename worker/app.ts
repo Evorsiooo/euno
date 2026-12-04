@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { CleanupSettingsStore } from "../platform/adapters/cleanup";
+import type { SettingsRuntime } from "./routes";
 import { WebCryptoAuthProvider } from "../platform/adapters/auth";
 import type { VoiceRouter } from "../platform/adapters/voice";
 import {
@@ -31,6 +32,11 @@ export interface AppServices {
    * studio requests; it decides on its own whether a sweep is due.
    */
   readonly cleanup: CleanupServices | null;
+  /**
+   * The admin setting groups (rate limits, lease lifetime, timings, auth tuning and the rest), or
+   * null: every setting then keeps its seed default and the settings routes answer 503.
+   */
+  readonly settings?: SettingsRuntime | null;
   /** The visitor's network address as this host sees it, or null. Used only to derive a hashed key. */
   readonly clientAddress: (request: Request) => string | null;
 }
@@ -65,7 +71,7 @@ async function sha256Hex(value: string): Promise<string> {
  * `SESSION_SECRET` returns `null`: public routes stay available and protected
  * routes stay closed (401), and one error line is logged.
  */
-function createAuth(config: AppConfig): WebCryptoAuthProvider | null {
+function createAuth(config: AppConfig, settings: SettingsRuntime | null): WebCryptoAuthProvider | null {
   if (config.session.secret === null) {
     console.error("euno: SESSION_SECRET is not set; authenticated routes will return 401 until it is configured.");
     return null;
@@ -80,6 +86,19 @@ function createAuth(config: AppConfig): WebCryptoAuthProvider | null {
       path: "/",
     },
     ...(config.crossOriginSso === null ? {} : { crossOriginSso: config.crossOriginSso }),
+    ...(config.pbkdf2IterationsCeiling === null ? {} : { pbkdf2IterationsCeiling: config.pbkdf2IterationsCeiling }),
+    ...(settings === null
+      ? {}
+      : {
+          tuning: async () => {
+            const [security, server] = await Promise.all([settings.get("security"), settings.get("server")]);
+            return {
+              pbkdf2Iterations: security.pbkdf2Iterations,
+              pbkdf2MaxAcceptedIterations: security.pbkdf2MaxAcceptedIterations,
+              tokenClockSkewSeconds: server.tokenClockSkewSeconds,
+            };
+          },
+        }),
   });
 }
 
@@ -89,7 +108,7 @@ function createAuth(config: AppConfig): WebCryptoAuthProvider | null {
  * visitors (ADR 0004 privacy rule: no raw address is stored or logged).
  */
 export function createRuntimeDeps(services: AppServices, config: AppConfig): RouteRuntimeDeps<AppBindings> {
-  const auth = createAuth(config);
+  const auth = createAuth(config, services.settings ?? null);
   // Random per start when no salt is configured; it then also changes whenever the app restarts.
   const salt = config.ipHashSalt ?? crypto.randomUUID();
   return {
@@ -116,6 +135,15 @@ export function createRuntimeDeps(services: AppServices, config: AppConfig): Rou
           expiresAtUtcMs: claim.expiresAtUtcMs,
         }),
       };
+    },
+    resolveRateLimit: async (scope, seed) => {
+      try {
+        const table: Readonly<Record<string, typeof seed>> | undefined = await services.settings?.get("rateLimits");
+        return table?.[scope] ?? seed;
+      } catch {
+        // A settings failure must not close the routes: the route's own seed limit applies.
+        return seed;
+      }
     },
     checkRateLimit: (request: RateLimitRequest): Promise<RateLimitResult> =>
       services.coordinator.checkAndIncrementRateLimit(request),
@@ -146,6 +174,7 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
   const { cleanup } = services;
   const routes = createApiRoutes<AppBindings>({
     resolveCoordinator: () => services.coordinator,
+    resolveSettings: () => services.settings ?? null,
     resolveUsageAdmin: () => services.usage.admin,
     resolveCleanupAdmin: () =>
       cleanup === null ? null : { settingsStore: cleanup.settingsStore, invalidate: cleanup.invalidate },

@@ -79,7 +79,7 @@ Auditing `ftn-website` surfaced major control-plane and security gaps:
 - `GET /api/clock` is stateless and performs zero DB or coordinator calls.
 - Studio lease routes derive the holder from the authenticated principal, never from client input; the current holder is redacted for non-admins; `force` release requires `admin`.
 - SSO bearer principals are namespaced `sso:<subject>` so they never collide with local user ids; cookies are `HttpOnly`; cross-origin SSO uses HS256 with the optional `CROSS_ORIGIN_SSO_SECRET` (32+ characters).
-- Rate-limit counters live behind the `Coordinator` contract (ADR 0003), validated, with expired rows pruned.
+- Rate-limit counters live behind the `Coordinator` contract (ADR 0003), validated, with expired rows pruned. The limit for each route scope (requests and window) is an admin setting (group `rateLimits`); the number written in a route is only its fallback.
 - Phase 2 remediation replaces the existing auth model; see the roadmap.
 
 ## History

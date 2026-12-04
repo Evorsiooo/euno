@@ -1,5 +1,5 @@
 import type { Database, ObjectStorage } from "../../contracts";
-import type { CleanupSettings } from "./settings";
+import { DEFAULT_CLEANUP_SETTINGS, type CleanupSettings } from "./settings";
 
 /** What one sweep removed. */
 export interface CleanupSweepResult {
@@ -7,8 +7,6 @@ export interface CleanupSweepResult {
   readonly staleLeasesCleared: number;
 }
 
-const DEFAULT_SWEEP_BATCH_SIZE = 100;
-const DEFAULT_EXPIRY_GRACE_MS = 5_000;
 const MAX_SQL_IN_PARAMS = 50;
 
 interface ExpiredUploadRow extends Record<string, unknown> {
@@ -71,8 +69,8 @@ export class ExpiredDataSweeper {
     }
     this.retryDelayMs = integerAtLeast(options.retryDelayMs, 0, 0, "retryDelayMs");
     this.maxBatches = integerAtLeast(options.maxBatches, Number.MAX_SAFE_INTEGER, 1, "maxBatches");
-    this.batchSize = integerAtLeast(options.batchSize, DEFAULT_SWEEP_BATCH_SIZE, 1, "batchSize");
-    this.expiryGraceMs = integerAtLeast(options.expiryGraceMs, DEFAULT_EXPIRY_GRACE_MS, 0, "expiryGraceMs");
+    this.batchSize = integerAtLeast(options.batchSize, DEFAULT_CLEANUP_SETTINGS.batchSize, 1, "batchSize");
+    this.expiryGraceMs = integerAtLeast(options.expiryGraceMs, DEFAULT_CLEANUP_SETTINGS.expiryGraceSeconds * 1_000, 0, "expiryGraceMs");
     this.db = options.db;
     this.storage = options.storage;
   }

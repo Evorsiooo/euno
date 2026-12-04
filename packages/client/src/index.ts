@@ -17,9 +17,21 @@ export type { ClockPingSample, ClockSyncSnapshot };
 export interface EunoClientConfig {
   readonly baseUrl: string;
   readonly channelId?: string;
+  /** Request timeout in ms (default {@link DEFAULT_CLIENT_TIMEOUT_MS}). */
   readonly timeoutMs?: number;
+  /** Smallest request timeout accepted, in ms (default {@link DEFAULT_CLIENT_MIN_TIMEOUT_MS}). */
+  readonly minTimeoutMs?: number;
+  /** Clock pings per `syncClock()` call when none is given (default {@link DEFAULT_CLIENT_CLOCK_SAMPLES}). */
+  readonly clockSamples?: number;
+  /** Pings slower than this round trip are dropped, in ms (default is the core clock default). */
+  readonly maxClockRttMs?: number;
   readonly fetchImpl?: typeof fetch;
 }
+
+/** Starting values for the options above. A station's `clocks` settings (`GET /api/station-settings`) replace them. */
+export const DEFAULT_CLIENT_TIMEOUT_MS = 8_000;
+export const DEFAULT_CLIENT_MIN_TIMEOUT_MS = 500;
+export const DEFAULT_CLIENT_CLOCK_SAMPLES = 3;
 
 export interface HealthStatusPayload {
   readonly ok: true;
@@ -33,6 +45,16 @@ export interface ClockPayload {
   readonly ok: true;
   readonly channelId: string;
   readonly serverTimeUtcMs: number;
+}
+
+/**
+ * Response shape returned by `GET /api/station-settings`: the station's playback and sound
+ * settings, one object per group (`playback`, `driftServo`, `deviceTiers`, `transitions`,
+ * `loudness`, `voiceBed`, `clocks`, `studioProtocol`). Group fields are listed in `platform/settings`.
+ */
+export interface StationSettingsPayload {
+  readonly ok: true;
+  readonly settings: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 }
 
 export type ClientErrorCode = "TIMEOUT" | "ABORTED" | "NETWORK" | "HTTP" | "INVALID_RESPONSE";
@@ -54,6 +76,8 @@ export interface EunoClient {
   readonly channelId: string;
   getHealth(signal?: AbortSignal): Promise<HealthStatusPayload>;
   getClock(signal?: AbortSignal): Promise<ClockPayload>;
+  /** The station's admin-set playback and sound values (`GET /api/station-settings`). */
+  getStationSettings(signal?: AbortSignal): Promise<StationSettingsPayload>;
   /**
    * Samples `GET /api/clock` `sampleCount` times using monotonic `performance.now()`
    * timing and returns the lowest-RTT `ClockSyncSnapshot`, or `null` if all samples fail.
@@ -66,6 +90,11 @@ function readObjectFields(value: unknown): Map<string, unknown> | null {
     return null;
   }
   return new Map<string, unknown>(Object.entries(value));
+}
+
+function isStationSettingsPayload(value: unknown): value is StationSettingsPayload {
+  const fields = readObjectFields(value);
+  return fields !== null && fields.get("ok") === true && readObjectFields(fields.get("settings")) !== null;
 }
 
 function isHealthPayload(value: unknown): value is HealthStatusPayload {
@@ -97,11 +126,11 @@ function isClockPayload(value: unknown): value is ClockPayload {
   );
 }
 
-function resolveTimeoutMs(rawTimeoutMs: number | undefined): number {
+function resolveTimeoutMs(rawTimeoutMs: number | undefined, minTimeoutMs: number): number {
   if (rawTimeoutMs === undefined || !Number.isFinite(rawTimeoutMs)) {
-    return 8_000;
+    return Math.max(minTimeoutMs, DEFAULT_CLIENT_TIMEOUT_MS);
   }
-  return Math.max(500, Math.trunc(rawTimeoutMs));
+  return Math.max(minTimeoutMs, Math.trunc(rawTimeoutMs));
 }
 
 function classifyFetchError(
@@ -149,7 +178,8 @@ async function parseValidatedJson<T>(
 export function createEunoClient(config: EunoClientConfig): EunoClient {
   const normalizedBaseUrl = config.baseUrl.replace(/\/+$/, "");
   const channelId = config.channelId ?? "default";
-  const timeoutMs = resolveTimeoutMs(config.timeoutMs);
+  const timeoutMs = resolveTimeoutMs(config.timeoutMs, config.minTimeoutMs ?? DEFAULT_CLIENT_MIN_TIMEOUT_MS);
+  const defaultClockSamples = config.clockSamples ?? DEFAULT_CLIENT_CLOCK_SAMPLES;
   const fetchFn = config.fetchImpl ?? globalThis.fetch;
 
   async function fetchValidatedJson<T>(
@@ -200,6 +230,10 @@ export function createEunoClient(config: EunoClientConfig): EunoClient {
     return fetchValidatedJson(url, "Clock", isClockPayload, externalSignal);
   }
 
+  function getStationSettings(externalSignal?: AbortSignal): Promise<StationSettingsPayload> {
+    return fetchValidatedJson(`${normalizedBaseUrl}/api/station-settings`, "Station settings", isStationSettingsPayload, externalSignal);
+  }
+
   async function collectClockSample(externalSignal?: AbortSignal): Promise<ClockPingSample | null> {
     try {
       const clientSendMonoMs = Math.trunc(performance.now());
@@ -222,7 +256,7 @@ export function createEunoClient(config: EunoClientConfig): EunoClient {
   }
 
   async function syncClock(
-    sampleCount = 3,
+    sampleCount = defaultClockSamples,
     externalSignal?: AbortSignal,
   ): Promise<ClockSyncSnapshot | null> {
     if (externalSignal?.aborted) {
@@ -243,7 +277,9 @@ export function createEunoClient(config: EunoClientConfig): EunoClient {
         samples.push(sample);
       }
     }
-    return selectBestClockSnapshot(samples);
+    return config.maxClockRttMs === undefined
+      ? selectBestClockSnapshot(samples)
+      : selectBestClockSnapshot(samples, config.maxClockRttMs);
   }
 
   return {
@@ -251,6 +287,7 @@ export function createEunoClient(config: EunoClientConfig): EunoClient {
     channelId,
     getHealth,
     getClock,
+    getStationSettings,
     syncClock,
   };
 }
