@@ -144,6 +144,22 @@ So the honest minimum is **1 account on Cloudflare (R2 + Cloudflare voice), 0 to
 | 2 | **Daily** (first backup, built after #1 works) | 10,000 free minutes per month ([Daily pricing](https://www.daily.co/pricing/webrtc-infrastructure)); card requirement UNKNOWN | VERIFIED / UNKNOWN |
 | 3 | **LiveKit Cloud** (second backup) | $0, no card, hard cap, 100 concurrent participants ([limits](https://docs.livekit.io/deploy/admin/quotas-and-limits/)); minute or bandwidth allowance for the free plan UNKNOWN | VERIFIED / UNKNOWN |
 
+**Voice starting values (decided 2026-12-04).** These are seed defaults only. They ship as dated preset data with the source and the date checked, like the D1 and Workers presets, and the admin can change every one. None is a constant in code.
+
+| Setting | Cloudflare (`cloudflare`) | Daily | LiveKit Cloud |
+|---|---|---|---|
+| Metric | `voice.minutes`, counted per provider, per month | same | none yet (see below) |
+| Hard limit | 10,000 (RealtimeKit free tier, audio-only participant-minutes) | 10,000 (free minutes per month) | UNKNOWN |
+| Source label | VERIFIED 2026-12-02 ([pricing](https://developers.cloudflare.com/realtime/realtimekit/platform/pricing/)) | VERIFIED ([pricing](https://www.daily.co/pricing/webrtc-infrastructure)); whether a card is needed is UNKNOWN | only the 100 concurrent participants cap is VERIFIED ([limits](https://docs.livekit.io/deploy/admin/quotas-and-limits/)) |
+
+- **Switch (soft limit):** 80% of the hard limit, the same as the D1 and Workers presets.
+- **Prepare threshold:** 70% of the hard limit. This is a choice made for Euno, not a provider figure.
+- **Auto-switch:** on by default. Provider order: Cloudflare, Daily, LiveKit.
+- **At 100%:** listeners keep music and see "live voice paused". The DJ's voice is never cut.
+- **LiveKit** has no minutes default because its free allowance is UNKNOWN. Its cap is on concurrent participants, so it needs its own metric (for example `voice.peak_participants`). The metric registry does not have it yet; adding it is a Phase 2 voice task.
+- **Cloudflare SFU egress is not used:** the adapter uses RealtimeKit, so the 1,000 GB SFU figure does not apply to it.
+- **Not built yet (VERIFIED by the hardcoded-values audit, 2026-12-04):** no voice figure or voice preset exists in code, and there are no stored settings for the prepare threshold, auto-switch, provider priority or the pause rule. All are Phase 2 voice tasks (roadmap, Phase 2 step 3).
+
 **Cloudflare adapter: RealtimeKit (decided 2026-12-02).** The raw SFU API lists sessions and tracks only, with no rooms or participant tokens (VERIFIED, [API spec](https://developers.cloudflare.com/realtime/static/realtime-api-2024-05-21.yaml)). RealtimeKit has them: create a meeting (`POST /accounts/{account_id}/realtime/kit/{app_id}/meetings`) and add a participant (`POST .../meetings/{meeting_id}/participants`, body `custom_participant_id`, `preset_name`, optional token window), which returns `data.token` (VERIFIED, [add a participant](https://developers.cloudflare.com/api/resources/realtime_kit/subresources/meetings/methods/add_participant)). Auth is a Cloudflare API token.
 
 - Pricing page (VERIFIED, fetched 2026-12-02): 10,000 audio-only participant-minutes included each month for all accounts, including Free ([pricing](https://developers.cloudflare.com/realtime/realtimekit/platform/pricing/)). Whether a participant counts as audio-only is set by the preset's meeting type.
@@ -183,7 +199,7 @@ Listener count drives voice usage (ADR 0001). When the budget runs out, see the 
 - Hard limit: refuse that metric's action; essential paths (playback, login, health) are never refused.
 - **Off switches** (ADR 0003): one master switch for limits (nothing is warned, shed or refused; counting continues), one for automatic protection (soft limits stop shedding and voice switching; hard limits still refuse), and one switch per limit. All are explicit admin choices.
 
-**No hardcoded caps.** Limits ship empty. Provider **presets** are data files, one per provider, each with the official source URL and the date checked, never applied silently. Presets ship for Cloudflare Workers and D1 free plans (checked 2026-12-02, sources in the files); other providers get a preset when their adapter exists. First-run setup (not built yet) asks the admin one question: "Free plan, paid plan, or custom?" Free applies the preset for the providers in use; paid turns protection off; custom opens the editor. Presets are editable and are not documented as facts beyond their cited date.
+**No hardcoded caps.** Limits ship empty. Provider **presets** are data files, one per provider, each with the official source URL and the date checked, never applied silently. Presets ship for Cloudflare Workers and D1 free plans (checked 2026-12-02, sources in the files); other providers get a preset when their adapter exists (the voice starting values are in section 4). First-run setup (not built yet) asks the admin one question: "Free plan, paid plan, or custom?" Free applies the preset for the providers in use; paid turns protection off; custom opens the editor. Presets are editable and are not documented as facts beyond their cited date.
 
 **Honesty rule.** Euno counts its own calls; that is an estimate of what the provider bills. Admin shows it labelled "estimated by Euno". Reading provider analytics APIs is a later optional addition (ADR 0003 allows it). **Wired today (VERIFIED by tests):** Worker requests (`http.requests`) and D1 rows read and written. **Not wired:** storage, Durable Object, Turso counters, and any caller that sheds or refuses on a limit (ADR 0003, ADR 0005). Voice: the `voice.minutes` source for Cloudflare is declared and the router's usage sink and budget view use it, but nothing reports minutes yet because no voice route exists.
 
