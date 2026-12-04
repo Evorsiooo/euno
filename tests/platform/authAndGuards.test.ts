@@ -73,7 +73,7 @@ describe("WebCryptoAuthProvider", () => {
       ).toThrow(AuthConfigError);
     }
     expect(() => new WebCryptoAuthProvider({ session: { ...baseSession, path: "bad" } })).toThrow(AuthConfigError);
-    expect(() => new WebCryptoAuthProvider({ session: baseSession, pbkdf2Iterations: 100_001 })).toThrow(AuthConfigError);
+    expect(() => new WebCryptoAuthProvider({ session: baseSession, pbkdf2Iterations: 0 })).toThrow(AuthConfigError);
   });
 
   it("hashes and verifies passwords via PBKDF2-SHA256 and rejects malformed hashes", async () => {
@@ -94,7 +94,7 @@ describe("WebCryptoAuthProvider", () => {
     expect(defaultHash.startsWith("pbkdf2_sha256$100000$")).toBe(true);
     expect(await defaultProvider.verifyPassword("pw-100k", defaultHash)).toBe(true);
 
-    for (const bad of ["bad", "argon2id$1$a$b", "pbkdf2_sha256$0$a$b", "pbkdf2_sha256$100001$a$b", "pbkdf2_sha256$1000$*$b", "pbkdf2_sha256$1000$$b"]) {
+    for (const bad of ["bad", "argon2id$1$a$b", "pbkdf2_sha256$0$a$b", "pbkdf2_sha256$10000001$a$b", "pbkdf2_sha256$1000$*$b", "pbkdf2_sha256$1000$$b"]) {
       expect(await provider.verifyPassword("correct-horse-battery", bad)).toBe(false);
     }
   });

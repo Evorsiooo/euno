@@ -1,14 +1,17 @@
 import type { BotGuard, BotGuardVerificationResult } from "../../contracts";
+import { SERVER_GROUP } from "../../settings";
 
 const DEFAULT_TURNSTILE_VERIFY_URL =
   "https://challenges.cloudflare.com/turnstile/v0/siteverify";
-const DEFAULT_TIMEOUT_MS = 5_000;
 
 /** Configuration options for `TurnstileBotGuard`. */
 export interface TurnstileBotGuardOptions {
   readonly secretKey: string;
   readonly verifyUrl?: string;
+  /** Fixed timeout in ms when no `timeoutMsFn` is given (default: the `server` seed default). */
   readonly timeoutMs?: number;
+  /** Admin setting (`server.turnstileTimeoutMs`), read on every check. */
+  readonly timeoutMsFn?: () => Promise<number>;
   readonly expectedHostname?: string;
   readonly fetchFn?: typeof fetch;
 }
@@ -51,7 +54,7 @@ async function parseTurnstilePayload(
 export class TurnstileBotGuard implements BotGuard {
   private readonly secretKey: string;
   private readonly verifyUrl: string;
-  private readonly timeoutMs: number;
+  private readonly timeoutMsFn: () => Promise<number>;
   private readonly expectedHostname: string | null;
   private readonly fetchFn: typeof fetch;
 
@@ -64,13 +67,13 @@ export class TurnstileBotGuard implements BotGuard {
     if (parsedUrl.protocol !== "https:" && parsedUrl.protocol !== "http:") {
       throw new Error("TurnstileBotGuard verifyUrl must use http or https");
     }
-    const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    const timeoutMs = options.timeoutMs ?? SERVER_GROUP.defaults.turnstileTimeoutMs;
     if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
       throw new RangeError("TurnstileBotGuard timeoutMs must be a positive finite number");
     }
     this.secretKey = options.secretKey;
     this.verifyUrl = verifyUrl;
-    this.timeoutMs = timeoutMs;
+    this.timeoutMsFn = options.timeoutMsFn ?? (() => Promise.resolve(timeoutMs));
     this.expectedHostname = options.expectedHostname ?? null;
     this.fetchFn = options.fetchFn ?? ((input, init) => fetch(input, init));
   }
@@ -108,7 +111,7 @@ export class TurnstileBotGuard implements BotGuard {
       response: token,
     });
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    const timer = setTimeout(() => controller.abort(), await this.timeoutMsFn());
     try {
       return await this.fetchFn(this.verifyUrl, {
         method: "POST",

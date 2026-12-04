@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { hasPermission } from "../../platform/contracts";
 import { defineRoute, type RegisteredRoute } from "../http/defineRoute";
+import { SERVER_GROUP, publicCacheControl } from "../../platform/settings";
+import type { SettingsRouteServices } from "./settings";
 
 const healthInputSchema = z.object({
   channelId: z
@@ -22,7 +24,7 @@ const adminPingInputSchema = z.object({
     .default("default"),
 });
 
-export function createHealthRoute<TBindings>(): RegisteredRoute<TBindings> {
+export function createHealthRoute<TBindings>(services?: SettingsRouteServices<TBindings>): RegisteredRoute<TBindings> {
   return defineRoute({
     method: "GET",
     path: "/api/health",
@@ -30,16 +32,26 @@ export function createHealthRoute<TBindings>(): RegisteredRoute<TBindings> {
     authorize: () => true,
     rateLimit: {
       mode: "cacheable-read",
-      cacheControl: "public, max-age=5, stale-while-revalidate=10",
+      cacheControl: publicCacheControl(SERVER_GROUP.defaults),
     },
     inputSchema: healthInputSchema,
-    handler: ({ input }) =>
-      Response.json({
-        ok: true,
-        service: "euno",
-        channelId: input.channelId,
-        serverTimeUtcMs: Date.now(),
-      }),
+    handler: async ({ bindings, input }) => {
+      // The cache time is an admin setting; the policy above is only the seed default.
+      const server = await services?.resolveSettings?.(bindings)?.get("server");
+      return Response.json(
+        {
+          ok: true,
+          service: "euno",
+          channelId: input.channelId,
+          serverTimeUtcMs: Date.now(),
+        },
+        server === undefined
+          ? undefined
+          : {
+              headers: { "cache-control": publicCacheControl(server) },
+            },
+      );
+    },
   });
 }
 

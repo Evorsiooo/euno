@@ -57,6 +57,11 @@ export interface AppConfig {
   readonly databaseMaxBatchSize: number | null;
   /** Null when no voice provider is set up: live voice is simply unavailable. */
   readonly voice: VoiceConfig | null;
+  /**
+   * The host's own ceiling on password-hashing rounds (Cloudflare Workers allow at most 100,000),
+   * applied on top of the admin's `security` setting. Null means the host has no ceiling.
+   */
+  readonly pbkdf2IterationsCeiling: number | null;
 }
 
 const DEFAULT_SESSION_COOKIE_NAME = "euno_session";
@@ -162,5 +167,6 @@ export function parseAppConfig(source: ConfigSource): AppConfig {
     ipHashSalt: read(source, "IP_HASH_SALT"),
     databaseMaxBatchSize: readPositiveInt(source, "DB_MAX_BATCH_SIZE"),
     voice: cloudflare === null ? null : { cloudflare },
+    pbkdf2IterationsCeiling: readPositiveInt(source, "PBKDF2_ITERATIONS_CEILING"),
   };
 }

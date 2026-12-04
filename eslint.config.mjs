@@ -75,6 +75,7 @@ export default tseslint.config(
         { type: "core", pattern: ["core/*", "core"], partialMatch: false },
         { type: "platform-contracts", pattern: "platform/contracts", partialMatch: false },
         { type: "platform-db", pattern: "platform/db", partialMatch: false },
+        { type: "platform-settings", pattern: "platform/settings", partialMatch: false },
         { type: "platform-adapters", pattern: "platform/adapters/*", partialMatch: false },
         {
           type: "modules-impl",
@@ -148,6 +149,10 @@ export default tseslint.config(
               allow: { to: { element: { types: ["core", "platform-contracts"] } } },
             },
             {
+              from: { element: { type: "platform-settings" } },
+              allow: { to: { element: { types: ["core", "platform-settings"] } } },
+            },
+            {
               from: { element: { type: "platform-db" } },
               allow: { to: { element: { types: ["core", "platform-contracts", "platform-db"] } } },
             },
@@ -156,7 +161,7 @@ export default tseslint.config(
               allow: {
                 to: {
                   element: {
-                    types: ["core", "platform-contracts", "platform-db", "platform-adapters"],
+                    types: ["core", "platform-contracts", "platform-db", "platform-settings", "platform-adapters"],
                   },
                 },
               },
@@ -198,7 +203,14 @@ export default tseslint.config(
               allow: {
                 to: {
                   element: {
-                    types: ["core", "platform-contracts", "modules-meta", "worker-http", "worker-routes"],
+                    types: [
+                      "core",
+                      "platform-contracts",
+                      "platform-settings",
+                      "modules-meta",
+                      "worker-http",
+                      "worker-routes",
+                    ],
                   },
                 },
               },
@@ -212,6 +224,7 @@ export default tseslint.config(
                       "core",
                       "platform-contracts",
                       "platform-db",
+                      "platform-settings",
                       "platform-adapters",
                       "modules-meta",
                       "worker-http",
@@ -231,6 +244,7 @@ export default tseslint.config(
                       "core",
                       "platform-contracts",
                       "platform-db",
+                      "platform-settings",
                       "platform-adapters",
                       "worker-entry",
                       "host-entry",
@@ -372,6 +386,7 @@ export default tseslint.config(
                       "core",
                       "platform-contracts",
                       "platform-db",
+                      "platform-settings",
                       "platform-adapters",
                       "modules-meta",
                       "modules-impl",

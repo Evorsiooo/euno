@@ -27,6 +27,7 @@ The full text is in [ADR 0003](decisions/0003-runtime-stack-platform-adapters-an
 - **Serverless by design, many hosts:** never require an always-on server. Cloudflare first, then a Node container; others "should work" until tested. Per-host code is a thin entry over one shared app.
 - **Coordinator lives in the app's own database** (Cloudflare keeps its Durable Object). Database: D1, local SQLite file or Turso. Storage: any S3-compatible provider.
 - **Usage tracking:** host-independent, admin-configurable limits, never hardcoded, can be switched off. Neutral metric names, a registry the adapters declare into, batched counters and a per-source limits check are in `platform/adapters/usage/`. Counters are wired for Worker requests and D1 rows only; no feature consumes the limits yet (ADR 0003, decision 5).
+- **Admin settings:** every tuning number lives in `platform/settings/` as a seed default with safety bounds, is stored in the app database, and is edited at `/api/admin/settings/<group>`. The browser reads the playback and sound groups from `GET /api/station-settings`. Details: [`architecture/multi-host.md`](architecture/multi-host.md), "Admin settings".
 - **Voice:** Cloudflare first, Daily and LiveKit as backups, one contract, usage-based switching designed to be as seamless as possible.
 - **Transport:** chat and studio control use polling ([ADR 0001](decisions/0001-core-broadcast-architecture.md)).
 - **No email** and **vague user-facing messages** ([ADR 0004](decisions/0004-control-plane-concurrency-and-auth.md)).
