@@ -88,7 +88,7 @@ describe("Cloudflare host entry", () => {
   it("uses the configured session cookie name", async () => {
     const { env } = makeEnv({ SESSION_SECRET: STRONG_SESSION_SECRET, SESSION_COOKIE_NAME: "custom_session" });
     const provider = new WebCryptoAuthProvider({ session: { cookieName: "custom_session", sessionSecret: STRONG_SESSION_SECRET, ttlSeconds: 60, secure: true, sameSite: "Lax", path: "/" } });
-    const cookie = (await provider.issueSessionCookie({ userId: "a", role: "admin", allowedChannelIds: ["*"] })).split(";")[0] ?? "";
+    const cookie = (await provider.issueSessionCookie({ userId: "a", role: "admin", channels: { kind: "all" } })).split(";")[0] ?? "";
     const res = await host.fetch(new Request("https://euno.test/api/admin/ping", { headers: { cookie } }), env, makeCtx().ctx);
     expect(res.status).toBe(200);
   });

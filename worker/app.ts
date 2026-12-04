@@ -1,12 +1,13 @@
 import { Hono } from "hono";
 import { WebCryptoAuthProvider } from "../platform/adapters/auth";
 import type { VoiceRouter } from "../platform/adapters/voice";
-import type {
-  AuthVerificationResult,
-  Coordinator,
-  RateLimitRequest,
-  RateLimitResult,
-  SessionPrincipal,
+import {
+  makePrincipal,
+  type AuthVerificationResult,
+  type Coordinator,
+  type RateLimitRequest,
+  type RateLimitResult,
+  type SessionPrincipal,
 } from "../platform/contracts";
 import type { AppConfig } from "./config";
 import { registerRoutes, type RouteRuntimeDeps } from "./http/defineRoute";
@@ -92,13 +93,13 @@ export function createRuntimeDeps(services: AppServices, config: AppConfig): Rou
       }
       return {
         authenticated: true,
-        principal: {
+        principal: makePrincipal({
           userId: `sso:${claim.externalSubject}`,
           role: claim.role,
-          allowedChannelIds: claim.allowedChannelIds,
+          channels: claim.channels,
           issuedAtUtcMs: claim.issuedAtUtcMs,
           expiresAtUtcMs: claim.expiresAtUtcMs,
-        },
+        }),
       };
     },
     checkRateLimit: (request: RateLimitRequest): Promise<RateLimitResult> =>

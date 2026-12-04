@@ -1,12 +1,14 @@
-import type {
-  AuthProvider,
-  AuthVerificationResult,
-  CrossOriginSsoClaim,
-  CrossOriginSsoConfig,
-  PasswordHasher,
-  SessionCookieConfig,
-  SignedSessionPayload,
-  UserRole,
+import {
+  channelScopeToWire,
+  type AuthProvider,
+  type AuthVerificationResult,
+  type ChannelScope,
+  type CrossOriginSsoClaim,
+  type CrossOriginSsoConfig,
+  type PasswordHasher,
+  type SessionCookieConfig,
+  type SignedSessionPayload,
+  type UserRole,
 } from "../../contracts";
 import {
   constantTimeEqualBytes,
@@ -44,7 +46,7 @@ export class AuthConfigError extends Error {
 export interface SessionCookieIssueInput {
   readonly userId: string;
   readonly role: UserRole;
-  readonly allowedChannelIds: readonly string[];
+  readonly channels: ChannelScope;
 }
 
 /** Options configuring `WebCryptoAuthProvider`. */
@@ -168,7 +170,7 @@ export class WebCryptoAuthProvider implements AuthProvider, PasswordHasher {
     const payload: SignedSessionPayload = {
       sub: input.userId,
       role: input.role,
-      allowedChannelIds: [...input.allowedChannelIds],
+      channels: channelScopeToWire(input.channels),
       issuedAtUtcMs: issuedAt,
       expiresAtUtcMs: issuedAt + ttlSeconds * 1_000,
       jti: crypto.randomUUID(),
