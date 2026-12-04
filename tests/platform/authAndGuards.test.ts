@@ -102,7 +102,7 @@ describe("WebCryptoAuthProvider", () => {
   it("issues signed HttpOnly cookies and enforces signature, expiry, and secret checks", async () => {
     let now = 1_700_000_000_000;
     const provider = makeAuthProvider(() => now);
-    const setCookie = await provider.issueSessionCookie({ userId: "dj-42", role: "dj", allowedChannelIds: ["main", "chill"] });
+    const setCookie = await provider.issueSessionCookie({ userId: "dj-42", role: "dj", channels: { kind: "channels", channelIds: ["main", "chill"] } });
     expect(setCookie).toContain("HttpOnly");
     expect(setCookie).toContain("SameSite=Lax");
     expect(setCookie).toContain("Secure");
@@ -113,7 +113,7 @@ describe("WebCryptoAuthProvider", () => {
       await provider.verifyRequest(new Request("https://radio.example.com/api/ping", { headers: { cookie: `other=1; ${cookiePair}` } })),
     ).toEqual({
       authenticated: true,
-      principal: { userId: "dj-42", role: "dj", allowedChannelIds: ["main", "chill"], issuedAtUtcMs: 1_700_000_000_000, expiresAtUtcMs: 1_700_000_300_000 },
+      principal: { userId: "dj-42", role: "dj", permissions: ["radio:read", "studio:control"], channels: { kind: "channels", channelIds: ["main", "chill"] }, issuedAtUtcMs: 1_700_000_000_000, expiresAtUtcMs: 1_700_000_300_000 },
     });
 
     expect(await provider.verifyRequest(new Request("https://radio.example.com"))).toEqual({ authenticated: false, principal: null });
@@ -149,7 +149,7 @@ describe("WebCryptoAuthProvider", () => {
       aud: ["other", "euno-radio"],
       sub: "ext-user-7",
       role: "admin",
-      allowedChannelIds: ["main"],
+      channels: ["main"],
       iat: nowSec - 10,
       nbf: nowSec - 5,
       exp: nowSec + 120,
@@ -159,7 +159,7 @@ describe("WebCryptoAuthProvider", () => {
     expect(await provider.verifyCrossOriginToken(validJwt)).toEqual({
       externalSubject: "ext-user-7",
       role: "admin",
-      allowedChannelIds: ["main"],
+      channels: { kind: "channels", channelIds: ["main"] },
       issuedAtUtcMs: (nowSec - 10) * 1_000,
       expiresAtUtcMs: (nowSec + 120) * 1_000,
     });
@@ -170,7 +170,10 @@ describe("WebCryptoAuthProvider", () => {
       await mintHs256Jwt({ ...validClaims, iss: "https://evil.example.com" }, SSO_SECRET),
       await mintHs256Jwt({ ...validClaims, aud: "wrong-audience" }, SSO_SECRET),
       await mintHs256Jwt({ ...validClaims, role: "superadmin" }, SSO_SECRET),
-      await mintHs256Jwt({ ...validClaims, allowedChannelIds: [""] }, SSO_SECRET),
+      await mintHs256Jwt({ ...validClaims, channels: ["*"] }, SSO_SECRET),
+      await mintHs256Jwt({ ...validClaims, channels: "everything" }, SSO_SECRET),
+      await mintHs256Jwt({ ...validClaims, channels: undefined }, SSO_SECRET),
+      await mintHs256Jwt({ ...validClaims, channels: [""] }, SSO_SECRET),
       await mintHs256Jwt(validClaims, SSO_SECRET, { alg: "none", typ: "JWT" }),
       "malformed.token",
     ];

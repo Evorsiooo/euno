@@ -7,11 +7,32 @@
 
 export type UserRole = "admin" | "dj" | "listener";
 
+/**
+ * Partitioned permission scopes (ADR 0004, decision 4). A role is a named set of
+ * these; routes check the permission they need, never the role name.
+ */
+export type Permission =
+  | "radio:read"
+  | "library:write"
+  | "schedule:write"
+  | "studio:control"
+  | "admin:danger";
+
+/** Which channels a permission applies to: every channel, or an explicit list. No magic `"*"` value. */
+export type ChannelScope =
+  | { readonly kind: "all" }
+  | { readonly kind: "channels"; readonly channelIds: readonly string[] };
+
+/** Stored and signed form of a scope: the string `"all"`, or a list of channel ids. */
+export type ChannelScopeWire = "all" | readonly string[];
+
 /** Verified caller identity attached to authenticated Worker route contexts. */
 export interface SessionPrincipal {
   readonly userId: string;
   readonly role: UserRole;
-  readonly allowedChannelIds: readonly string[];
+  /** Always the role's permission set; never taken from a cookie or token. */
+  readonly permissions: readonly Permission[];
+  readonly channels: ChannelScope;
   readonly issuedAtUtcMs: number;
   readonly expiresAtUtcMs: number;
 }
@@ -26,7 +47,7 @@ export interface AuthVerificationResult {
 export interface CrossOriginSsoClaim {
   readonly externalSubject: string;
   readonly role: UserRole;
-  readonly allowedChannelIds: readonly string[];
+  readonly channels: ChannelScope;
   readonly issuedAtUtcMs: number;
   readonly expiresAtUtcMs: number;
 }
@@ -68,7 +89,7 @@ export interface CrossOriginSsoConfig {
 export interface SignedSessionPayload {
   readonly sub: string;
   readonly role: UserRole;
-  readonly allowedChannelIds: readonly string[];
+  readonly channels: ChannelScopeWire;
   readonly issuedAtUtcMs: number;
   readonly expiresAtUtcMs: number;
   readonly jti: string;
@@ -78,4 +99,26 @@ export interface SignedSessionPayload {
 export interface AuthProvider {
   verifyRequest(request: Request): Promise<AuthVerificationResult>;
   verifyCrossOriginToken?(token: string): Promise<CrossOriginSsoClaim | null>;
+}
+
+/** A stored station account. There is no email: sign-in is username and password only (ADR 0004). */
+export interface UserRecord {
+  readonly id: string;
+  readonly username: string;
+  readonly passwordHash: string;
+  readonly role: UserRole;
+  readonly channels: ChannelScope;
+  readonly createdAtUtcMs: number;
+  readonly updatedAtUtcMs: number;
+}
+
+/** Fields needed to create an account. The caller hashes the password first. */
+export type NewUser = Pick<UserRecord, "id" | "username" | "passwordHash" | "role" | "channels">;
+
+/** Account storage contract. Implemented over the app's own database. */
+export interface UserStore {
+  findById(id: string): Promise<UserRecord | null>;
+  findByUsername(username: string): Promise<UserRecord | null>;
+  /** `"username_taken"` when the username (exact match) already exists; nothing is written then. */
+  create(user: NewUser): Promise<"created" | "username_taken">;
 }

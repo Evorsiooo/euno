@@ -10,16 +10,17 @@ import {
   findUsagePreset,
   presetToLimits,
 } from "../../platform/adapters/usage";
-import type { SessionPrincipal } from "../../platform/contracts";
+import { makePrincipal, type SessionPrincipal } from "../../platform/contracts";
 import { registerRoutes, type RouteRuntimeDeps } from "../../worker/http/defineRoute";
 import { createApiRoutes, type UsageAdminServices } from "../../worker/routes";
 
 type Bindings = Record<string, never>;
 const NOW = Date.UTC(2026, 5, 10, 12);
 
-const principal = (role: SessionPrincipal["role"], allowedChannelIds: readonly string[]): SessionPrincipal => ({
-  userId: `u-${role}`, role, allowedChannelIds, issuedAtUtcMs: NOW, expiresAtUtcMs: NOW + 3_600_000,
-});
+const principal = (role: SessionPrincipal["role"], channelIds: readonly string[] | "all"): SessionPrincipal =>
+  makePrincipal({
+    userId: `u-${role}`, role, channels: channelIds === "all" ? { kind: "all" } : { kind: "channels", channelIds }, issuedAtUtcMs: NOW, expiresAtUtcMs: NOW + 3_600_000,
+  });
 
 function build(who: SessionPrincipal | null, withServices = true) {
   const registry = new MetricRegistry();
@@ -55,16 +56,16 @@ describe("admin usage routes access", () => {
   it("answers 401 to anonymous callers and 403 to everyone except an admin with access to every channel", async () => {
     for (const req of REQUESTS) {
       expect((await call(build(null).app, req)).status).toBe(401);
-      for (const who of [principal("listener", ["*"]), principal("dj", ["*"]), principal("admin", ["default"])]) {
+      for (const who of [principal("listener", "all"), principal("dj", "all"), principal("admin", ["default"])]) {
         expect((await call(build(who).app, req)).status).toBe(403);
       }
-      expect((await call(build(principal("admin", ["*"])).app, req)).status).toBe(200);
+      expect((await call(build(principal("admin", "all")).app, req)).status).toBe(200);
     }
   });
 
   it("answers a generic 503 when the services are not configured", async () => {
     for (const req of REQUESTS) {
-      const res = await call(build(principal("admin", ["*"]), false).app, req);
+      const res = await call(build(principal("admin", "all"), false).app, req);
       expect(res.status).toBe(503);
       expect(await res.json()).toEqual({ ok: false, error: { code: "SERVICE_UNAVAILABLE", message: "Service unavailable" } });
     }
@@ -72,7 +73,7 @@ describe("admin usage routes access", () => {
 });
 
 describe("admin usage routes behaviour", () => {
-  const admin = principal("admin", ["*"]);
+  const admin = principal("admin", "all");
 
   it("GET shows every declared source, the settings in force, saved limits and the presets", async () => {
     const { app, store } = build(admin);
