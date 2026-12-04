@@ -209,4 +209,4 @@ The ordered task list lives in one place: [`../roadmap.md`](../roadmap.md), Phas
 1. Voice budget: when free voice runs out, listeners keep music and see "live voice paused"; the DJ's voice is never cut; a backup is tried first; the switch is as seamless as possible (section 4).
 2. Accounts: Turso is accepted as the database on hosts without a free SQLite; storage is any S3-compatible provider; voice is Cloudflare or another provider (Daily, LiveKit). More accounts on those hosts are accepted.
 
-**Open product questions:** none block this design. One remains in [`../open-questions.md`](../open-questions.md) (per-listener voice cap or opt-in voice).
+**Open product questions:** none block this design. See [`../open-questions.md`](../open-questions.md) for undecided items.
