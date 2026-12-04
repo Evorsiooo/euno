@@ -52,7 +52,7 @@ The host also supplies what only it knows: its bindings, and how to read the vis
 | Host | Label | Why |
 |---|---|---|
 | Cloudflare Workers + D1 + R2 + Durable Object | **Primary, to be tested first** | Everything Euno needs is one account; the code already targets it (`wrangler.jsonc`) |
-| Node in a container (SQLite file on a disk) | **Tested after Cloudflare** (timing: [open question 1](../open-questions.md)) | One entry covers Fly.io, Oracle Always Free, a home server and any Docker host; no extra service. Needs an always-on process, which Euno allows but never requires (ADR 0003) |
+| Node in a container (SQLite file on a disk) | **Tested after Cloudflare** (after the whole site is built; order: [open question 1](../open-questions.md)) | One entry covers Fly.io, Oracle Always Free, a home server and any Docker host; no extra service. Needs an always-on process, which Euno allows but never requires (ADR 0003) |
 | Cloud Run, Vercel, Netlify, Render, anything else | **Should work** | Same Node entry (Cloud Run, Render) or a thin wrapper (Vercel, Netlify), with the database from section 3. Not tested |
 
 Nothing moves from "should work" to "tested on" without a recorded run.
