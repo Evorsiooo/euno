@@ -16,6 +16,7 @@ Prose rules alone do not stop these regressions when adding features after the f
 ## Decision
 
 1. **Pre-Code Information Architecture (IA) & Task-Flow Gate:**
+   - **All UI work belongs in Phase 3 or later** (decided 2026-12-04); Phase 2 builds none.
    - No UI screen or feature is coded until a written IA & task-flow spec defines:
      - Canonical placement in one flat navigation tree (max 2–3 levels deep; every control has one logical home).
      - Audited step-by-step user flows (removing unnecessary clicks/steps) covering **loading, guided empty, populated, and recoverable error** states upfront.
