@@ -16,7 +16,7 @@ Auditing prior versions (`ftn-website` and `euno-radio`) surfaced critical block
 
 1. **Clean-Room Core Under FSL (Functional Source License):**
    - Implement clock synchronization, playback state management, Automix transitions, and Studio mixing cleanly from scratch without copying GPL/AGPL BitChord or Orchard source files.
-   - License under **FSL** (free self-hosting, embeds, and internal use; blocks competing commercial hosted SaaS until each release converts to MIT/Apache-2.0 after 2 years; CLA-ready for outside PRs). Vet all external dependencies for permissive compatibility.
+   - License under **FSL** (free self-hosting, embeds, and internal use; blocks competing commercial hosted SaaS until each release converts to MIT after 2 years, per the `LICENSE` file, FSL-1.1-MIT; whether outside contributions need a CLA is open, no CLA exists yet, see open question 10). Vet all external dependencies for permissive compatibility.
 
 2. **Web UI Primary + Separated Multi-Track Architecture + Pluggable AutoDJ:**
    - Web UI playback is the primary listener interface.

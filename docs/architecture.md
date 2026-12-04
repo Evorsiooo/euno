@@ -36,7 +36,7 @@ The full text is in [ADR 0003](decisions/0003-runtime-stack-platform-adapters-an
 A serverless webradio only stays within free-tier compute, database, and egress limits if high-volume bytes and low-volume state are strictly separated:
 
 - **Data Plane (High Volume, Cacheable):** Content-addressed audio assets, stream segments, and artwork flow through cacheable object storage and CDN edge reads. Hot-path listener audio delivery must never trigger per-listener database queries or metered compute proxies.
-- **Control Plane (Low Volume, Consistent):** Channel-scoped (`channelId`) schedule definitions, authoritative timeline progression, and atomic live DJ leases write infrequently on state changes through a secure-by-default typed route builder, serving listeners via edge-cached/coalesced metadata with stampede protection.
+- **Control Plane (Low Volume, Consistent):** Channel-scoped (`channelId`) schedule definitions, authoritative timeline progression, and atomic live DJ leases write infrequently on state changes through a secure-by-default typed route builder, serving listeners from one shared manifest. Caching in front of it is not built; how it works per host is not decided, and every host must work without an edge cache.
 - **Zero-VPS Ingest:** Media preparation, structural validation, and metadata work that cannot fit within serverless request limits must happen client-side in the studio/admin browser or via direct object storage workflows—never by requiring a dedicated background VPS.
 
 ## Cross-Cutting System Invariants

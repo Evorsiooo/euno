@@ -13,13 +13,13 @@ Auditing `ftn-website` surfaced major control-plane and security gaps:
 ## Decision
 
 1. **Channel-Scoped Control Plane (Single-Station V1, Multi-Channel Ready):**
-   - Key timelines, edge manifests, schedules, and live DJ leases by `channelId` rather than global singletons.
+   - Key timelines, manifests, schedules, and live DJ leases by `channelId` rather than global singletons.
    - Ship V1 with a single default channel in the UI, while keeping the control plane ready for 2+ channels sharing the deduplicated object-storage library within combined free-tier quotas.
 
 2. **Authoritative Server-Driven Auto-DJ Progression & Zero-DB Clock Sync:**
    - Listener clients **never** select tracks or submit timeline state.
    - When zero listeners are active on a channel, deterministic schedule math derives current state with zero compute or DB writes.
-   - When active listeners observe low timeline lookahead, they call an idempotent `advance` trigger; the server (`Coordinator` + the app's server) atomically computes the next track from the Admin `Prepare` index, updates the edge-cached manifest once, and ignores duplicate concurrent calls.
+   - When active listeners observe low timeline lookahead, they call an idempotent `advance` trigger; the server (`Coordinator` + the app's server) atomically computes the next track from the Admin `Prepare` index, updates the manifest once, and ignores duplicate concurrent calls.
    - Clock-sync endpoints remain **100% stateless (`0` DB writes)**. Optional listener/SFU metrics must aggregate in `Coordinator` or optional modules, never via hot-path per-listener D1 writes.
 
 3. **Live Broadcast Leases, Co-Hosting & Navigation Continuity:**
