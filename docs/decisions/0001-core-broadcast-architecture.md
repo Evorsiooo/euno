@@ -28,9 +28,9 @@ Auditing prior versions (`ftn-website` and `euno-radio`) surfaced critical block
 3. **Admin-Only `Prepare` + Adaptive Gradual Device Tiering:**
    - Heavy audio analysis (BPM, beatgrid, absolute EBU R128 loudness, cue points) runs **strictly during Admin ingest/`Prepare`**—never via listener-side ML/ONNX fallbacks or listener full-track decoding just to plan mixes.
    - Listener playback uses **gradual runtime adaptation** with cooldown/hysteresis and a manual `Auto / Full / Lite` setting:
-     1. *Full Quality:* Full beatmatched/tempo-aligned Automix transitions + live EQ/FX + full visual meters + synced lyrics.
+     1. *Full Quality:* Full beatmatched/tempo-aligned Automix transitions (decision 9) + live EQ/FX + full visual meters + synced lyrics.
      2. *Visual Trim:* Reduce high-frequency UI/meter animation while preserving full audio & Automix.
-     3. *Lightweight Crossfade:* Skip AudioWorklet time-stretching and full-track PCM RAM decoding; preserve cue-aligned volume crossfades on the same timeline.
+     3. *Lightweight Crossfade:* Skip tempo matching (decision 9) and full-track PCM RAM decoding; preserve cue-aligned volume crossfades on the same timeline.
      4. *Minimal Mode:* Gapless / simple fade playback with minimal timers and static progress updates to avoid dropping audio under extreme constraints.
 
 4. **Pluggable Optional Modules & Deferred External Stream Targets:**
@@ -52,17 +52,28 @@ Auditing prior versions (`ftn-website` and `euno-radio`) surfaced critical block
    - **Preload.** The next item starts loading 90 s before it starts (tunable). This is long on purpose: a background tab may wake its timers only once a minute, so the load must begin on the first wake inside the window.
    - **Failures.** A failing standby deck never touches the audible one and is tried at most twice. A failing or stalled active deck goes to `recovering` with jittered backoff, then `failed` after the retry limit. A deck paused by the system (call, headphones) is treated as a listener pause (status `idle`), and pressing play resyncs to live. A failing or stalled outgoing deck during a fade is handled too: before the fade starts it is an ordinary failure with backoff, afterwards the incoming deck takes over. A suspended page is detected by a long gap between runs: stall timers are forgiven and the clock and timeline are refreshed, each at most once per cooldown. The reference host in the e2e tests runs `schedule_transition` on a JS timer; running it on the audio clock is not demonstrated yet.
    - **Idle guard.** The guard decides when to prompt and pause; the machine obeys `afk_pause` and `afk_resume` and records the result as `intent.afkPaused`. `afkGuard.ts` still keeps its own play and pause flags; merging them into one owner is open work.
-   - **Not done yet:** executing the planner's beatmatch tempo ratio on air (the machine fades and aligns cues only; see [open questions](../open-questions.md)), and real-WebKit checks of the seek guard.
+   - **Not done yet:** executing the planner's beatmatch tempo ratio on air (the machine fades and aligns cues only; design in decision 9), and real-WebKit checks of the seek guard.
 
 7. **Tab ownership uses the Web Locks API** (decided; the old timer-based code in `core/playback/tabOwnership.ts` is still in place until its own task replaces it), with `BroadcastChannel` only for the fade handoff message; the timer-based election is removed. The fallback where Web Locks is unavailable (some in-app WebViews; support not verified) is an open question.
 
 8. **The studio protocol carries state snapshots and a target time:** a snapshot plus a delta stream so a listener joining mid-show starts from current state, and commands that say when to apply them. Decided before Phase 4 builds on it. The unused mixer descriptor is dropped; small pure DSP helpers stay, and the real audio graph is built in the app layer against actual WebAudio behaviour.
+
+9. **Tempo matching is a media-element `playbackRate` change on the incoming deck, with pitch preserved.** Decided 2026-12-04 (design only; nothing below is built). Tiers that may do it are in decision 3; this decision says how.
+   - **Mechanism.** The host sets `playbackRate` on the incoming deck's `<audio>` element and `preservesPitch = true` (the default). The element's output keeps feeding the existing Web Audio graph, so loudness, fades and EQ are unchanged. No AudioWorklet and no PCM decoding. The planner already limits the ratio to 0.92 to 1.08 (`MIN_`/`MAX_BEATMATCH_TEMPO_RATIO`), which is inside the range browsers play with sound (Firefox mutes outside 0.25 to 4, VERIFIED on MDN). Without pitch preservation 8% is 1.33 semitones (arithmetic), clearly audible, so a host where `preservesPitch` is missing does not tempo-match: it plays the plain cue-aligned fade instead.
+   - **Which deck, and for how long.** Only the incoming deck changes tempo; the outgoing deck stays as it is. The incoming deck plays at the ratio from its start through the end of the overlap, so the beats stay aligned for the whole fade. Then the rate eases linearly back to 1 over `tempoReturnMs` (tuning default 20 s, set by the server planner and sent in the timeline). A new transition is not beatmatched if the outgoing deck has not finished returning to 1 by its fade start.
+   - **Timeline contract change.** A timeline item gets optional `tempoRatio` and `tempoReturnMs` (absent means rate 1). `core/playback/timeline.ts` gets one pure function giving the planned rate at any UTC time and the media position as the integral of that rate. The item's `durationMs` stays wall-clock time on air, computed by the server planner from the same function.
+   - **Drift servo.** Today `expectedPosition` assumes rate 1 and the servo nudges back toward 1, so a deck at 1.05 would be fought and then hard-seeked. Both change: the expected position comes from the planned-rate function, and nudges are applied on top of the planned rate, not on top of 1. During the overlap the servo makes no nudge and no seek on the incoming deck (a seek during a fade is audible and breaks beat phase); it resumes after the overlap. The existing nudge limits stay.
+   - **Commands.** `set_deck_rate` sets the constant rate when the standby deck is loaded. A new `ramp_deck_rate` command (deck, from, to, start UTC, duration) lets the host run the return; the machine does not step the rate on wakes, because a background tab wakes about once a minute. If the host misses steps, the planned-rate function still gives the right expected position and the servo corrects.
+   - **Tiers.** `full` and `visual_trim` may tempo-match. `lightweight_crossfade` and `minimal` use ratio 1 (the planner already does this from `allowBeatmatchTimeStretch`; the flag name mentions time-stretching and should be renamed when this is built). A step-down during a ramp lets that ramp finish and takes effect from the next transition.
+   - **Why not an AudioWorklet stretcher.** It would need decoded audio (against the PCM rule of tier 3 and the memory rule for listener devices), stretching code written clean-room or from a permissive library (the well-known libraries SoundTouch and Rubber Band are LGPL and GPL, INFERRED, not checked here, and FSL needs permissive dependencies), and more CPU than the browser's own element stretcher on weak phones. `AudioBufferSourceNode.playbackRate` is rejected too: it changes pitch.
+   - **UNKNOWN until tested on real devices (Chrome Android, iOS Safari and WebViews, Firefox, low-end hardware):** whether two elements play at once on iOS with one stretched; whether the stretch is audibly clean on percussive music at the ends of the 0.92 to 1.08 range; how closely the reported position follows the planned rate; whether rate steps glitch; CPU and battery cost on low-end devices (this sets whether `full` stays the right tier for it); `preservesPitch` behaviour in each in-app WebView; how ramps run in a throttled background tab. The first implementation task must record these results in `docs/reviews/`, and no doc may call tempo matching verified before then.
 
 ## Alternatives & Tradeoffs
 
 - **Flat single-stream server/DJ audio mixing (rejected as default):** Mixing music + voice into one flat stream forces high-bitrate music through metered WebRTC SFU or a VPS transcoder, bloats replay storage, and loses track-by-track replay/clip separation.
 - **Crowdsourced listener audio analysis (rejected):** Drains visitor devices and creates an untrusted data-poisoning vector.
 - **WebSockets or SSE for chat and studio control (rejected):** host-dependent; not every free host allows long-lived connections.
+- **AudioWorklet time-stretching for tempo matching (rejected):** see decision 9.
 - **Patching the old playback machine (rejected):** the timing bugs trace to its design.
 - **Upfront binary low-power cutoff (rejected in favor of gradual ladder):** Avoids prematurely stripping beatmatching on capable hardware while still protecting constrained devices when real runtime pressure appears.
 
@@ -80,3 +91,5 @@ Auditing prior versions (`ftn-website` and `euno-radio`) surfaced critical block
 ## History
 
 Edited in place on 2026-12-02. Absorbs former ADR 0010 (polling) and the core parts of 0013 (playback rewrite, Web Locks, studio snapshots). Those files remain as one-line pointers.
+
+Edited in place on 2026-12-04: decision 9 (tempo matching design); decision 3 and decision 6 reworded to point to it.
