@@ -46,3 +46,6 @@ Findings:
 2. NOTE, step 3 describes the real-account run only for Cloudflare and the switch gap for Cloudflare to Daily. Nothing says LiveKit needs its own real-account run before its adapter is called working; the general "UNKNOWN until recorded" rule covers it, so no change required.
 3. NOTE, multi-host.md line 145 / ADR 0003: LiveKit "no card" and the 100 participants cap are labelled VERIFIED / UNKNOWN correctly (only the cap is VERIFIED); no unverified claim was added by this commit.
 4. NOTE, first-round line 9 said LiveKit is in the Future list; now marked "(superseded in second round)". Line 16 of the first round remains correct.
+
+## Follow-up
+The multi-station switcher was only in `docs/features.md` (out of V1), not in the roadmap's Future list. It is now listed there. Docs-only, no new decision.

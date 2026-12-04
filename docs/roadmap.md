@@ -76,3 +76,4 @@ Cloudflare is the main test target for the whole site; other hosts are tested on
 
 ## Future (not scheduled, written down so it is not forgotten)
 - **Per-listener voice cap, or opt-in voice,** per show, to protect the free voice allowance. Not built; first measure real voice usage ([ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md)).
+- **Multi-station switcher UI** (decided 2026-12-04: not scheduled). The backend schemas already key by `stationId` and `channelId`; no UI or phase is planned yet. Listed in [features.md](features.md) as out of V1.
