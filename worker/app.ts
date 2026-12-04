@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import type { CleanupSettingsStore } from "../platform/adapters/cleanup";
 import { WebCryptoAuthProvider } from "../platform/adapters/auth";
 import type { VoiceRouter } from "../platform/adapters/voice";
 import {
@@ -24,8 +25,22 @@ export interface AppServices {
   readonly usage: UsageRuntime;
   /** Null when no voice provider is set up. Built at start; no route uses it yet. */
   readonly voice: VoiceRouter | null;
+  /**
+   * Lazy cleanup (ADR 0003, decision 6), or null when the host cannot run it yet
+   * (for example, no object storage is wired). The app pokes it on admin and
+   * studio requests; it decides on its own whether a sweep is due.
+   */
+  readonly cleanup: CleanupServices | null;
   /** The visitor's network address as this host sees it, or null. Used only to derive a hashed key. */
   readonly clientAddress: (request: Request) => string | null;
+}
+
+export interface CleanupServices {
+  readonly settingsStore: CleanupSettingsStore;
+  /** Starts a sweep if one is due. Never throws. */
+  readonly poke: () => Promise<void>;
+  /** Drops remembered settings after an admin save. */
+  readonly invalidate: () => void;
 }
 
 /** The app does not read bindings; hosts pass whatever they like to `fetch`. */
@@ -104,6 +119,12 @@ export function createRuntimeDeps(services: AppServices, config: AppConfig): Rou
     },
     checkRateLimit: (request: RateLimitRequest): Promise<RateLimitResult> =>
       services.coordinator.checkAndIncrementRateLimit(request),
+    afterRoute: async ({ path, status }): Promise<void> => {
+      // Admin and studio requests prove someone is running the station; a failed request proves nothing.
+      if (services.cleanup !== null && status < 400 && /^\/api\/(admin|studio)\//.test(path)) {
+        await services.cleanup.poke();
+      }
+    },
     deriveActorKey: async (request: Request, principal: SessionPrincipal | null): Promise<string> => {
       if (principal !== null) {
         return `user:${principal.userId}`;
@@ -122,9 +143,12 @@ export function createRuntimeDeps(services: AppServices, config: AppConfig): Rou
  */
 export function createApp(services: AppServices, config: AppConfig): Hono<{ Bindings: AppBindings }> {
   const app = new Hono<{ Bindings: AppBindings }>();
+  const { cleanup } = services;
   const routes = createApiRoutes<AppBindings>({
     resolveCoordinator: () => services.coordinator,
     resolveUsageAdmin: () => services.usage.admin,
+    resolveCleanupAdmin: () =>
+      cleanup === null ? null : { settingsStore: cleanup.settingsStore, invalidate: cleanup.invalidate },
   });
   registerRoutes(app, routes, createRuntimeDeps(services, config));
   return app;

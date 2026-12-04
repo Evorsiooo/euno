@@ -47,8 +47,6 @@ export type {
 export type {
   BotGuard,
   BotGuardVerificationResult,
-  CleanupSweepResult,
-  ScheduledCleanup,
 } from "./guards";
 export type {
   ByteRange,

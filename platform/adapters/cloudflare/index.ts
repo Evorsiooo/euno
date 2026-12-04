@@ -1,9 +1,5 @@
 export { ChannelCoordinator } from "./ChannelCoordinator";
 export {
-  CloudflareCleanup,
-  type CloudflareCleanupOptions,
-} from "./CloudflareCleanup";
-export {
   CloudflareCoordinator,
   type CloudflareCoordinatorOptions,
 } from "./CloudflareCoordinator";
