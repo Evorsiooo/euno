@@ -57,7 +57,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
 - **`core/`** — Audio engine, sync/timing math, playback state machine, studio mixer primitives. Zero UI framework coupling, zero vendor SDK imports, zero optional-module imports.
 - **`platform/`** — Thin interfaces and vendor adapters for database, multi-bucket object storage (overflow routing), coordinator (leases, rate limits, usage counters), usage limits, live voice, and auth (the contracts are `Database`, `ObjectStorage`, `Coordinator`, `VoiceTransport`, `Auth`). Application code talks to interfaces, never raw provider SDKs directly.
 - **`modules/`** — Self-contained optional product features registered via explicit contracts (schemas, routes, UI slots). Core playback, scheduling, upload/`Prepare`, Live Studio, auth, quota safety, and infra-provider swapping/pooling belong in `core/`, `platform/`, or base `app/` — never `modules/`. Removing any module must leave `core/` and the base app working.
-- **`app/`** — Public player/schedule, live studio, and admin console consuming `core/`, `platform/`, and registered `modules/`.
+- **`app/`** — *(Phase 3, not built yet.)* Public player/schedule, live studio, and admin console consuming `core/`, `platform/`, and registered `modules/`.
 - **Control vs. Data Plane** — Keep infrequent control writes (now playing, schedule, live DJ leases) separated from high-volume cacheable media bytes.
 - *(Once `core/`, `platform/`, `modules/`, and `app/` directories exist, layer-specific rules below may move verbatim into directory-scoped `AGENTS.md` files — never into passive `docs/` files.)*
 
@@ -77,7 +77,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
 
 ## Toolchain & Repo Map
 
-- **Package manager & runtime:** `npm` (on Windows PowerShell with restricted scripts, use `npm.cmd` / `npx.cmd`), TypeScript `5.9` (`strict: true`, `noUncheckedIndexedAccess: true`), Vite `7` + `@cloudflare/vite-plugin`, React `19`, Tailwind CSS v4, Hono `4`, Drizzle ORM (`sqlite` dialect), Zod `4`, Wrangler `4`.
+- **Package manager & runtime:** `npm` (on Windows PowerShell with restricted scripts, use `npm.cmd` / `npx.cmd`), TypeScript `5.9` (`strict: true`, `noUncheckedIndexedAccess: true`), Vite `7` + `@cloudflare/vite-plugin`, Hono `4`, Drizzle ORM (`sqlite` dialect), Zod `4`, Wrangler `4`.
 - **Git in a sandbox:** if `.git` points outside the workspace sandbox, run `git` commands unsandboxed so history and diffs stay accurate.
 - **Verified scripts:**
   - `npm run cf-typegen` (`wrangler types`) — Regenerate `worker-configuration.d.ts` from `wrangler.jsonc`.
@@ -86,9 +86,9 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
   - `npm run typecheck` (`tsc --noEmit && tsc -p tsconfig.core.json --noEmit`) — Typecheck full workspace and DOM-free `core/`.
   - `npm run lint` (`eslint .`) — Enforce TypeScript strictness, complexity/length caps, `boundaries/dependencies`, and raw Hono route bans.
   - `npm run lint:styles` (`stylelint "**/*.css" --allow-empty-input`) — Enforce semantic token usage, compositor-only transitions, and no-layout `@keyframes`.
-  - `npm run test` (`vitest run`) — Unit, `fast-check` property fuzzing, `401`/`403` negative AuthZ matrix, closed navigation registry, and firewall tests.
+  - `npm run test` (`vitest run`) — Unit, `fast-check` property fuzzing, `401`/`403` negative AuthZ matrix, and firewall tests.
   - `npm run test:mutation` (`node scripts/run-mutation.mjs`) — StrykerJS mutation testing over `core/` and `worker/http/defineRoute.ts`.
-  - `npm run test:e2e` (`node scripts/run-e2e.mjs`) — Playwright Chromium + WebKit geometry, stress-text (`3–60` chars), keyboard focus, and chaos tests.
+  - `npm run test:e2e` (`node scripts/run-e2e.mjs`) — Playwright Chromium + WebKit real-browser audio, network and chaos tests. Geometry, stress-text and keyboard tests arrive with the UI in Phase 3.
   - `npm run deploy:dry-run` (`wrangler deploy --dry-run`) — Verify built Worker + Static Assets + D1/R2/SQLite DO packaging.
   - CI (`.github/workflows/ci.yml`, `mutation.yml`) runs all of the above on pull requests and pushes to `main` (mutation tests weekly, on demand, and on pushes to `main` that touch mutated code). A phase exit gate needs a passing CI run.
 - **Directory map:**
@@ -98,7 +98,8 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
   - `packages/client/` — `@euno/client` headless external-site SDK.
   - `worker/` — shared app: `config.ts` (checked settings), `app.ts` (`createApp(services, config)`), `services.ts` (usage and voice builders), secure-by-default `http/defineRoute.ts`, and `routes/`.
   - `hosts/` — one thin entry per host (`cloudflare/worker.ts` today): reads that host's bindings and settings, builds the services, calls `createApp`. No routes or rules.
-  - `app/` — FSD frontend (`styles/tokens.css`, `navigation/registry.ts`, `shared/ui/`, `entities/`, `features/<name>/{model,ui}/`, `widgets/`, `shells/`, `custom/`).
+  - `app/` — does not exist yet; the UI starts in Phase 3 (planned layout: FSD frontend with `styles/tokens.css`, `navigation/registry.ts`, `shared/ui/`, `entities/`, `features/<name>/{model,ui}/`, `widgets/`, `shells/`, `custom/`, on React and Tailwind v4). The lint rules for it are already active.
+  - `index.html` — test-only blank page the browser tests load. Phase 3 replaces it.
   - `tests/` & `e2e/` — Vitest unit/property/matrix/firewall suites and Playwright Chromium + WebKit suites.
 
 ---

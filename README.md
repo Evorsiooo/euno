@@ -29,7 +29,7 @@ Required bindings declared in [wrangler.jsonc](wrangler.jsonc):
 - `COORDINATOR` — SQLite-backed Durable Object (`ChannelCoordinator`, `new_sqlite_classes` Free-plan migration)
 - `ASSETS` — Workers Static Assets (`dist/client`, SPA fallback)
 - The app applies its own migrations at start (ADR 0003). Until that is built (Phase 2 remediation), apply them manually: `npx wrangler d1 migrations apply euno-db --remote`.
-- Current deploy scope: the Phase 1 placeholder shell plus `/api/health` and `/api/clock`; Phase 2 routes need `SESSION_SECRET` to authenticate.
+- Current deploy scope: a blank page (the UI starts in Phase 3) plus `/api/health` and `/api/clock`; Phase 2 routes need `SESSION_SECRET` to authenticate.
 - Secrets (`npx wrangler secret put <NAME>`):
   - `SESSION_SECRET` (today: minimum 32 characters, needed for protected routes; unset logs one error and protected routes return 401. Decided: it becomes optional and is generated and stored in the database when unset, see ADR 0004)
   - `CROSS_ORIGIN_SSO_SECRET` (optional; minimum 32 characters for signed external-site SSO handoff)
