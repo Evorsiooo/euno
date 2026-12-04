@@ -25,7 +25,7 @@ This is the detail document that settles how Euno runs on more than one host. Re
 A **host entry point** is a small file that does only three things: read that host's settings, build the five services from them, and hand them to one shared function, `createApp(services, config)`. No routes, rules or screens live in an entry point.
 
 ```
-hosts/cloudflare/worker.ts   (exists) Workers: D1 binding, Durable Object coordinator, usage counting per invocation, voice from settings; R2 storage is not wired yet
+hosts/cloudflare/worker.ts   (exists) Workers: D1 binding, Durable Object coordinator, usage counting per invocation, voice built in code (provider order not yet a setting); R2 storage is not wired yet
 hosts/node/server.ts         (planned) Node/Docker: SQLite file or libSQL, S3 storage, SQL coordinator
 hosts/<other>/...            (planned) e.g. Vercel, Netlify: wraps createApp the same way
 ```
@@ -134,7 +134,7 @@ So the honest minimum is **1 account on Cloudflare (R2 + Cloudflare voice), 0 to
 - `closeRoom(roomRef)`, safe to call twice.
 - Usage: the router sends measured usage to a `VoiceUsageSink` with the provider's neutral metric. A `VoiceBudgetView` (implemented over the shared limits evaluator in `platform/adapters/voice/usageBinding.ts`) tells the router if a provider is `ok`, `prepare`, `switch` or `exhausted`. Today it answers `exhausted` at the hard limit, `switch` at the soft limit while automatic protection is on, and `ok` otherwise (limits off, limit off or none set). It never answers `prepare`: that needs the admin threshold below the soft limit, which is not built (roadmap, Phase 2 step 3), so a switch starts at the soft limit with no early backup join.
 - Errors carry a kind and a generic message; provider detail goes to logs only (ADR 0004).
-- The **router** (`platform/adapters/voice/`) picks the provider by admin priority and remaining budget. `planVoice` is a pure function of priority, budget states, the active provider, the providers already used in this show and the auto-switch setting. The composition root builds the router from the voice settings above, with the Cloudflare provider and the shared limits and usage counting; no route uses it yet.
+- The **router** (`platform/adapters/voice/`) picks the provider by priority and remaining budget (today the order is fixed in `worker/services.ts`; the admin priority setting is a Phase 2 task). `planVoice` is a pure function of priority, budget states, the active provider, the providers already used in this show and the auto-switch flag (an argument today, not a stored setting). The composition root builds the router, with the Cloudflare provider and the shared limits and usage counting; no route uses it yet.
 
 **Providers.**
 
@@ -158,7 +158,7 @@ So the honest minimum is **1 account on Cloudflare (R2 + Cloudflare voice), 0 to
 - **At 100%:** listeners keep music and see "live voice paused". The DJ's voice is never cut.
 - **LiveKit** has no minutes default because its free allowance is UNKNOWN. Its cap is on concurrent participants, so it needs its own metric (for example `voice.peak_participants`). The metric registry does not have it yet; adding it is a Phase 2 voice task.
 - **Cloudflare SFU egress is not used:** the adapter uses RealtimeKit, so the 1,000 GB SFU figure does not apply to it.
-- **Not built yet (VERIFIED by the hardcoded-values audit, 2026-12-04):** no voice figure or voice preset exists in code, and there are no stored settings for the prepare threshold, auto-switch, provider priority or the pause rule. All are Phase 2 voice tasks (roadmap, Phase 2 step 3).
+- **Not built yet (VERIFIED by a search of the code, 2026-12-04):** no voice figure or voice preset exists in code, and there are no stored settings for the prepare threshold, auto-switch, provider priority or the pause rule (the pause behaviour itself exists in code; only its stored setting is missing). All are Phase 2 voice tasks (roadmap, Phase 2 step 3).
 
 **Cloudflare adapter: RealtimeKit (decided 2026-12-02).** The raw SFU API lists sessions and tracks only, with no rooms or participant tokens (VERIFIED, [API spec](https://developers.cloudflare.com/realtime/static/realtime-api-2024-05-21.yaml)). RealtimeKit has them: create a meeting (`POST /accounts/{account_id}/realtime/kit/{app_id}/meetings`) and add a participant (`POST .../meetings/{meeting_id}/participants`, body `custom_participant_id`, `preset_name`, optional token window), which returns `data.token` (VERIFIED, [add a participant](https://developers.cloudflare.com/api/resources/realtime_kit/subresources/meetings/methods/add_participant)). Auth is a Cloudflare API token.
 
