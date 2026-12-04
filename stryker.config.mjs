@@ -31,6 +31,7 @@ export default {
     "platform/adapters/usage/windows.ts",
     "platform/adapters/usage/UsageRecorder.ts",
     "platform/adapters/usage/UsageEvaluator.ts",
+    "platform/contracts/objectKey.ts",
   ],
   reporters: ["clear-text", "progress"],
   thresholds: {

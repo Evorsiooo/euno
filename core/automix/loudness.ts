@@ -5,13 +5,16 @@
  * (LUFS, dB, dBTP, and linear amplitude ratios) and zero platform globals.
  */
 
-/** Default broadcast loudness target in LUFS. */
+/**
+ * Default loudness target in LUFS. UNVALIDATED: -14 is a common streaming-service
+ * level, not the EBU R128 broadcast reference (-23 LUFS). Stations set their own.
+ */
 export const DEFAULT_TARGET_LUFS = -14;
 
-/** Default maximum positive gain boost in dB. */
+/** Default maximum positive gain boost in dB (UNVALIDATED starting value). */
 export const DEFAULT_MAX_BOOST_DB = 12;
 
-/** Default maximum negative gain cut in dB. */
+/** Default maximum negative gain cut in dB (UNVALIDATED starting value). */
 export const DEFAULT_MAX_CUT_DB = 24;
 
 /** Default true-peak ceiling in dBTP to preserve inter-sample headroom. */

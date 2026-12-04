@@ -61,6 +61,12 @@ export interface TrackCandidate {
   readonly lastPlayedUtcMs?: number | null;
 }
 
+/** Sort key of a track inside a sequential playlist. */
+export interface SequentialCursor {
+  readonly orderIndex: number;
+  readonly trackId: string;
+}
+
 /** Playlist rotation configuration and runtime trigger state. */
 export interface PlaylistRule {
   readonly playlistId: string;
@@ -77,8 +83,12 @@ export interface PlaylistRule {
   readonly lastTriggeredTrackCount?: number;
   /** UTC timestamp (integer ms) when this playlist last fired. */
   readonly lastTriggeredUtcMs?: number | null;
-  /** Cursor index for `"sequential"` rotation. */
-  readonly nextSequentialIndex?: number;
+  /**
+   * Position of the last track served by a `"sequential"` playlist. Keyed by
+   * the track's order and id, not by a list index, so adding, removing or
+   * making tracks unplayable never skips or repeats a track.
+   */
+  readonly sequentialCursor?: SequentialCursor | null;
   /** Active flag for `"scheduled_override"` playlists. */
   readonly isActiveSchedule?: boolean;
 }
@@ -122,7 +132,7 @@ export interface TrackSelectionResult {
   /** Computed harmonic/BPM/energy compatibility score in `[0, 1]`. */
   readonly flowScore: number;
   /** Updated sequential cursor when `mode === "sequential"`. */
-  readonly nextSequentialIndex?: number;
+  readonly sequentialCursor?: SequentialCursor;
 }
 
 /** Pluggable selector contract shared by Base Auto-DJ and optional modules. */
@@ -184,6 +194,20 @@ function selectActivePlaylist(
   return null;
 }
 
+/** Plain code-unit comparison: the same order on every runtime and locale. */
+function compareIds(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
+function compareSequentialKeys(a: SequentialCursor, b: SequentialCursor): number {
+  return a.orderIndex - b.orderIndex || compareIds(a.trackId, b.trackId);
+}
+
+function sequentialKey(track: TrackCandidate): SequentialCursor {
+  return { orderIndex: track.orderIndex ?? 0, trackId: track.trackId };
+}
+
 function selectSequentialTrack(
   playlist: PlaylistRule,
   pool: readonly TrackCandidate[],
@@ -192,12 +216,13 @@ function selectSequentialTrack(
   nowUtcMs: number,
   currentTrack: TrackCandidate | null,
 ): TrackSelectionResult {
-  const sorted = [...pool].sort(
-    (a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0) || a.trackId.localeCompare(b.trackId),
-  );
+  const sorted = [...pool].sort((a, b) => compareSequentialKeys(sequentialKey(a), sequentialKey(b)));
   const len = sorted.length;
-  const rawIdx = playlist.nextSequentialIndex ?? 0;
-  const startIdx = ((rawIdx % len) + len) % len;
+  const cursor = playlist.sequentialCursor ?? null;
+  // Start at the first track after the cursor. If the cursor's track is gone,
+  // this is still the right neighbour. With no cursor or past the end, wrap.
+  const firstAfter = cursor === null ? -1 : sorted.findIndex((t) => compareSequentialKeys(sequentialKey(t), cursor) > 0);
+  const startIdx = firstAfter === -1 ? 0 : firstAfter;
   const levels: readonly SeparationRelaxationLevel[] = [
     "strict",
     "relaxed_album",
@@ -207,8 +232,7 @@ function selectSequentialTrack(
 
   for (const level of levels) {
     for (let offset = 0; offset < len; offset += 1) {
-      const idx = (startIdx + offset) % len;
-      const candidate = sorted[idx] as TrackCandidate;
+      const candidate = sorted[(startIdx + offset) % len] as TrackCandidate;
       if (passesSeparation(candidate, maps, separation, nowUtcMs, level)) {
         return {
           track: candidate,
@@ -216,7 +240,7 @@ function selectSequentialTrack(
           mode: playlist.mode,
           relaxationLevel: level,
           flowScore: computeFlowScore(currentTrack, candidate),
-          nextSequentialIndex: (idx + 1) % len,
+          sequentialCursor: sequentialKey(candidate),
         };
       }
     }
@@ -229,7 +253,7 @@ function selectSequentialTrack(
     mode: playlist.mode,
     relaxationLevel: "relaxed_all",
     flowScore: computeFlowScore(currentTrack, fallbackTrack),
-    nextSequentialIndex: (startIdx + 1) % len,
+    sequentialCursor: sequentialKey(fallbackTrack),
   };
 }
 
