@@ -8,14 +8,29 @@ export { sanitizeObjectKey } from "./objectKey";
 export type {
   AuthProvider,
   AuthVerificationResult,
+  ChannelScope,
+  ChannelScopeWire,
   CrossOriginSsoClaim,
   CrossOriginSsoConfig,
+  NewUser,
   PasswordHasher,
+  Permission,
   SessionCookieConfig,
   SessionPrincipal,
   SignedSessionPayload,
+  UserRecord,
   UserRole,
+  UserStore,
 } from "./auth";
+export {
+  channelScopeToWire,
+  hasPermission,
+  isUserRole,
+  makePrincipal,
+  parseChannelScope,
+  permissionsForRole,
+  scopeCoversChannel,
+} from "./permissions";
 export type {
   Coordinator,
   LeaseAcquireResult,
@@ -33,8 +48,6 @@ export type {
 export type {
   BotGuard,
   BotGuardVerificationResult,
-  CleanupSweepResult,
-  ScheduledCleanup,
 } from "./guards";
 export type {
   ByteRange,

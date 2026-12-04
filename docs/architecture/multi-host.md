@@ -118,7 +118,7 @@ So the honest minimum is **1 account on Cloudflare (R2 + Cloudflare voice), 0 to
 
 - **No manual migrations.** The app applies its own migrations at start (first request on serverless), through the `Database` contract, using the bundled SQL files and a `schema_migrations` table. The same code path runs on every host. That DDL works through D1's binding is **INFERRED**; the fallback is the documented command `wrangler d1 migrations apply euno-db` in the deploy script.
 - **No generated-secret chores.** `SESSION_SECRET` and `IP_HASH_SALT` are optional. If unset, Euno generates strong values once and stores them in the database. Tradeoff, stated plainly: anyone who can read the database can then forge sessions, but such a person already holds the password hashes and sessions; the database is already the trust boundary. Setting the environment variable overrides this.
-- **No cron anywhere.** Expired uploads and stale leases are swept lazily (a small share of admin and coordinator requests does the sweep). Auto-DJ already needs no cron (ADR 0004). Removes Cloud Scheduler, Vercel's daily cap and Cloudflare cron config from every setup.
+- **No cron anywhere.** Expired uploads and stale leases are swept lazily: after a successful admin or studio request the app starts a sweep if the admin's interval has passed (ADR 0003, decision 6). Auto-DJ already needs no cron (ADR 0004). Removes Cloud Scheduler, Vercel's daily cap and Cloudflare cron config from every setup.
 - **A setup script per host** (`scripts/setup/<host>.md` or a command) prints the exact manual steps left, so nothing is discovered by failure.
 - **Off by default:** Turnstile, extra storage buckets, extra voice providers. Rate limits are the main abuse defence (ADR 0004).
 

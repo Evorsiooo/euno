@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { CloudflareCleanup } from "../../platform/adapters/cloudflare/CloudflareCleanup";
+import { ExpiredDataSweeper } from "../../platform/adapters/cleanup/ExpiredDataSweeper";
 import { LocalDatabase } from "../../platform/adapters/local/LocalDatabase";
 import { LocalObjectStorage } from "../../platform/adapters/local/LocalObjectStorage";
 import type { StorageTargetConfig } from "../../platform/contracts";
@@ -16,7 +16,7 @@ function applyBaselineMigrations(db: LocalDatabase): void {
   }
 }
 
-describe("CloudflareCleanup failure isolation", () => {
+describe("ExpiredDataSweeper failure isolation", () => {
   it("still clears stale leases when an upload storage delete fails, then surfaces the failure", async () => {
     const db = new LocalDatabase();
     applyBaselineMigrations(db);
@@ -31,7 +31,7 @@ describe("CloudflareCleanup failure isolation", () => {
         "INSERT INTO channel_leases (channel_id, holder_id, session_id, acquired_at_utc_ms, expires_at_utc_ms) VALUES (?, ?, ?, ?, ?)",
         ["stale", "dj-1", "s-1", now - 90_000, now - 60_000],
       );
-      await expect(new CloudflareCleanup({ db, storage }).runSweep(now)).rejects.toThrow(AggregateError);
+      await expect(new ExpiredDataSweeper({ db, storage }).runSweep(now)).rejects.toThrow(AggregateError);
       const leases = (await db.query<{ channel_id: string }>("SELECT channel_id FROM channel_leases")).rows;
       expect(leases).toEqual([]);
     } finally {

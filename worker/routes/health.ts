@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { hasPermission } from "../../platform/contracts";
 import { defineRoute, type RegisteredRoute } from "../http/defineRoute";
 
 const healthInputSchema = z.object({
@@ -47,11 +48,7 @@ export function createAdminPingRoute<TBindings>(): RegisteredRoute<TBindings> {
     method: "GET",
     path: "/api/admin/ping",
     auth: { mode: "required" },
-    authorize: ({ principal, input }) =>
-      principal !== null &&
-      principal.role === "admin" &&
-      (principal.allowedChannelIds.includes("*") ||
-        principal.allowedChannelIds.includes(input.channelId)),
+    authorize: ({ principal, input }) => hasPermission(principal, "admin:danger", input.channelId),
     rateLimit: {
       mode: "coordinator",
       scope: "admin.ping",

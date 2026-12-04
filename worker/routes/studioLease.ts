@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Coordinator, LeaseAcquireResult, SessionPrincipal } from "../../platform/contracts";
+import { hasPermission, type Coordinator, type LeaseAcquireResult, type SessionPrincipal } from "../../platform/contracts";
 import { defineRoute, type RegisteredRoute } from "../http/defineRoute";
 
 /** Service resolver injecting strongly consistent lease coordination into studio routes. */
@@ -25,20 +25,6 @@ const leaseReleaseSchema = z.object({
   channelId: channelIdSchema,
   force: z.boolean().optional(),
 });
-
-function isAuthorizedStudioOperator(
-  principal: SessionPrincipal | null,
-  channelId: string,
-): boolean {
-  if (principal === null) {
-    return false;
-  }
-  const hasOperatorRole = principal.role === "admin" || principal.role === "dj";
-  const hasChannelAccess =
-    principal.allowedChannelIds.includes("*") ||
-    principal.allowedChannelIds.includes(channelId);
-  return hasOperatorRole && hasChannelAccess;
-}
 
 function resolveCoordinator<TBindings>(
   bindings: TBindings,
@@ -76,11 +62,12 @@ function coordinatorUnavailableResponse(): Response {
 function leaseConflictResponse(
   message: string,
   lease: LeaseAcquireResult,
-  role: SessionPrincipal["role"],
+  principal: SessionPrincipal,
+  channelId: string,
 ): Response {
   // Only admins may inspect which DJ currently holds a conflicting channel lease.
   const sanitizedLease =
-    role === "admin"
+    hasPermission(principal, "admin:danger", channelId)
       ? lease
       : { acquired: lease.acquired, expiresAtUtcMs: lease.expiresAtUtcMs };
   return Response.json(
@@ -103,7 +90,7 @@ function createAcquireLeaseRoute<TBindings>(
     method: "POST",
     path: "/api/studio/lease/acquire",
     auth: { mode: "required" },
-    authorize: ({ principal, input }) => isAuthorizedStudioOperator(principal, input.channelId),
+    authorize: ({ principal, input }) => hasPermission(principal, "studio:control", input.channelId),
     rateLimit: {
       mode: "coordinator",
       scope: "studio.lease.acquire",
@@ -125,7 +112,7 @@ function createAcquireLeaseRoute<TBindings>(
         ttlSeconds: input.ttlSeconds,
       });
       if (!lease.acquired) {
-        return leaseConflictResponse("Channel lease held by another host", lease, principal.role);
+        return leaseConflictResponse("Channel lease held by another host", lease, principal, input.channelId);
       }
       return Response.json({
         ok: true,
@@ -143,7 +130,7 @@ function createRenewLeaseRoute<TBindings>(
     method: "POST",
     path: "/api/studio/lease/renew",
     auth: { mode: "required" },
-    authorize: ({ principal, input }) => isAuthorizedStudioOperator(principal, input.channelId),
+    authorize: ({ principal, input }) => hasPermission(principal, "studio:control", input.channelId),
     rateLimit: {
       mode: "coordinator",
       scope: "studio.lease.renew",
@@ -169,7 +156,7 @@ function createRenewLeaseRoute<TBindings>(
           lease.currentHolderId === null
             ? "Channel lease expired or not held"
             : "Channel lease held by another host";
-        return leaseConflictResponse(message, lease, principal.role);
+        return leaseConflictResponse(message, lease, principal, input.channelId);
       }
       return Response.json({
         ok: true,
@@ -188,8 +175,8 @@ function createReleaseLeaseRoute<TBindings>(
     path: "/api/studio/lease/release",
     auth: { mode: "required" },
     authorize: ({ principal, input }) =>
-      isAuthorizedStudioOperator(principal, input.channelId) &&
-      (input.force !== true || principal?.role === "admin"),
+      hasPermission(principal, "studio:control", input.channelId) &&
+      (input.force !== true || hasPermission(principal, "admin:danger", input.channelId)),
     rateLimit: {
       mode: "coordinator",
       scope: "studio.lease.release",
@@ -205,7 +192,7 @@ function createReleaseLeaseRoute<TBindings>(
       if (coordinator === null) {
         return coordinatorUnavailableResponse();
       }
-      if (principal.role === "admin" && input.force === true) {
+      if (hasPermission(principal, "admin:danger", input.channelId) && input.force === true) {
         const released = await coordinator.forceReleaseLease(input.channelId);
         return Response.json({
           ok: true,

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { CloudflareCleanup } from "../../platform/adapters/cloudflare/CloudflareCleanup";
+import { ExpiredDataSweeper } from "../../platform/adapters/cleanup/ExpiredDataSweeper";
 import { MultiBucketObjectStorage } from "../../platform/adapters/cloudflare/MultiBucketObjectStorage";
 import type { S3SigV4Config } from "../../platform/adapters/cloudflare/sigV4";
 import { LocalDatabase } from "../../platform/adapters/local/LocalDatabase";
@@ -231,7 +231,7 @@ describe("MultiBucketObjectStorage & SigV4", () => {
   });
 });
 
-describe("CloudflareCleanup (ScheduledCleanup)", () => {
+describe("ExpiredDataSweeper", () => {
   it("sweeps expired pending_uploads, preserves committed objects and active leases, and cleans stale leases", async () => {
     const db = new LocalDatabase();
     applyBaselineMigrations(db);
@@ -264,7 +264,7 @@ describe("CloudflareCleanup (ScheduledCleanup)", () => {
         },
       ]);
 
-      const cleanup = new CloudflareCleanup({ db, storage, batchSize: 2, expiryGraceMs: 0 });
+      const cleanup = new ExpiredDataSweeper({ db, storage, batchSize: 2, expiryGraceMs: 0 });
       expect(await cleanup.runSweep(now)).toEqual({ expiredUploadsSwept: 3, staleLeasesCleared: 1 });
 
       expect(await storage.head("r2-primary", "orphans/1.opus")).toBeNull();
@@ -308,14 +308,14 @@ describe("CloudflareCleanup (ScheduledCleanup)", () => {
       await db.batch(stmts);
 
       // Even when batchSize=2 encounters an all-poison first batch, cursor advances and sweeps all 55 healthy rows.
-      await expect(new CloudflareCleanup({ db, storage, batchSize: 2 }).runSweep(now)).rejects.toThrow(AggregateError);
+      await expect(new ExpiredDataSweeper({ db, storage, batchSize: 2 }).runSweep(now)).rejects.toThrow(AggregateError);
       expect(maxInParams).toBeGreaterThan(0);
       expect(maxInParams).toBeLessThanOrEqual(50);
 
       // Also verify <= 50 IN-clause chunking when batchSize > 50 returns > 50 deletable rows in one batch.
       await db.batch(stmts);
       maxInParams = 0;
-      await expect(new CloudflareCleanup({ db, storage, batchSize: 100 }).runSweep(now)).rejects.toThrow(AggregateError);
+      await expect(new ExpiredDataSweeper({ db, storage, batchSize: 100 }).runSweep(now)).rejects.toThrow(AggregateError);
       expect(maxInParams).toBe(50);
 
       const remaining = (await db.query<{ id: string }>("SELECT id FROM pending_uploads ORDER BY id ASC")).rows.map((r) => r.id);

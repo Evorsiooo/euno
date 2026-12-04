@@ -4,3 +4,4 @@ export {
   type SessionCookieIssueInput,
   type WebCryptoAuthProviderOptions,
 } from "./WebCryptoAuthProvider";
+export { SqlUserStore } from "./SqlUserStore";

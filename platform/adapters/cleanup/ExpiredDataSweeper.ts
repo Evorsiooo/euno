@@ -1,9 +1,11 @@
-import type {
-  CleanupSweepResult,
-  Database,
-  ObjectStorage,
-  ScheduledCleanup,
-} from "../../contracts";
+import type { Database, ObjectStorage } from "../../contracts";
+import type { CleanupSettings } from "./settings";
+
+/** What one sweep removed. */
+export interface CleanupSweepResult {
+  readonly expiredUploadsSwept: number;
+  readonly staleLeasesCleared: number;
+}
 
 const DEFAULT_SWEEP_BATCH_SIZE = 100;
 const DEFAULT_EXPIRY_GRACE_MS = 5_000;
@@ -22,45 +24,57 @@ interface SweepCursor {
   readonly id: string;
 }
 
-/** Configuration options for `CloudflareCleanup`. */
-export interface CloudflareCleanupOptions {
+function integerAtLeast(value: number | undefined, fallback: number, min: number, name: string): number {
+  const chosen = value ?? fallback;
+  if (!Number.isInteger(chosen) || chosen < min) {
+    throw new RangeError(`ExpiredDataSweeper ${name} must be an integer >= ${min}`);
+  }
+  return chosen;
+}
+
+/** Configuration options for `ExpiredDataSweeper`. */
+export interface ExpiredDataSweeperOptions {
   readonly db: Database;
   readonly storage: ObjectStorage;
   /** Maximum expired `pending_uploads` rows processed per chunk (defaults to `100`). */
   readonly batchSize?: number;
   /** Grace period (ms) subtracted from `nowUtcMs` before sweeping `pending_uploads` (defaults to `5_000`). */
   readonly expiryGraceMs?: number;
+  /** Most chunks one sweep processes (defaults to no cap). Leftovers wait for the next sweep. */
+  readonly maxBatches?: number;
+  /**
+   * When an object cannot be deleted, its reservation is moved this far into the future so
+   * one stubborn row cannot keep blocking the rows behind it (defaults to `0`: leave it).
+   */
+  readonly retryDelayMs?: number;
 }
 
 /**
- * Scheduled orphan and stale-lease sweeper implementing `ScheduledCleanup` (ADR 0002, ADR 0003).
+ * Orphan and stale-lease sweeper (ADR 0002, ADR 0003). Works on any host: it only uses
+ * the `Database` and `ObjectStorage` contracts. `CleanupTrigger` decides when it runs.
  *
  * Deletes orphaned objects from `ObjectStorage` before removing their `pending_uploads`
  * reservations (skipping storage deletion if a `stored_objects` record already references
  * `(target_id, object_key)`), and purges expired `channel_leases` rows.
  */
-export class CloudflareCleanup implements ScheduledCleanup {
+export class ExpiredDataSweeper {
   private readonly db: Database;
   private readonly storage: ObjectStorage;
   private readonly batchSize: number;
   private readonly expiryGraceMs: number;
+  private readonly maxBatches: number;
+  private readonly retryDelayMs: number;
 
-  constructor(options: CloudflareCleanupOptions) {
+  constructor(options: ExpiredDataSweeperOptions) {
     if (!options.db || !options.storage) {
-      throw new Error("CloudflareCleanup requires db and storage dependencies");
+      throw new Error("ExpiredDataSweeper requires db and storage dependencies");
     }
-    const batchSize = options.batchSize ?? DEFAULT_SWEEP_BATCH_SIZE;
-    if (!Number.isInteger(batchSize) || batchSize < 1) {
-      throw new RangeError("CloudflareCleanup batchSize must be an integer >= 1");
-    }
-    const expiryGraceMs = options.expiryGraceMs ?? DEFAULT_EXPIRY_GRACE_MS;
-    if (!Number.isInteger(expiryGraceMs) || expiryGraceMs < 0) {
-      throw new RangeError("CloudflareCleanup expiryGraceMs must be an integer >= 0");
-    }
+    this.retryDelayMs = integerAtLeast(options.retryDelayMs, 0, 0, "retryDelayMs");
+    this.maxBatches = integerAtLeast(options.maxBatches, Number.MAX_SAFE_INTEGER, 1, "maxBatches");
+    this.batchSize = integerAtLeast(options.batchSize, DEFAULT_SWEEP_BATCH_SIZE, 1, "batchSize");
+    this.expiryGraceMs = integerAtLeast(options.expiryGraceMs, DEFAULT_EXPIRY_GRACE_MS, 0, "expiryGraceMs");
     this.db = options.db;
     this.storage = options.storage;
-    this.batchSize = batchSize;
-    this.expiryGraceMs = expiryGraceMs;
   }
 
   /**
@@ -78,7 +92,7 @@ export class CloudflareCleanup implements ScheduledCleanup {
     let uploadFailure: Error | null = null;
     let expiredUploadsSwept = 0;
     try {
-      expiredUploadsSwept = await this.sweepExpiredUploads(uploadCutoffUtcMs);
+      expiredUploadsSwept = await this.sweepExpiredUploads(uploadCutoffUtcMs, cutoffUtcMs);
     } catch (err) {
       uploadFailure = err instanceof Error ? err : new Error(String(err));
     }
@@ -96,13 +110,15 @@ export class CloudflareCleanup implements ScheduledCleanup {
     };
   }
 
-  private async sweepExpiredUploads(uploadCutoffUtcMs: number): Promise<number> {
+  private async sweepExpiredUploads(uploadCutoffUtcMs: number, nowUtcMs: number): Promise<number> {
     let totalSwept = 0;
     const errors: Error[] = [];
     const failedUploadIds = new Set<string>();
     let cursor: SweepCursor | null = null;
+    let batches = 0;
 
-    while (true) {
+    while (batches < this.maxBatches) {
+      batches += 1;
       const rows = await this.queryExpiredBatch(uploadCutoffUtcMs, cursor);
       const lastRow = rows.at(-1);
       if (lastRow === undefined) {
@@ -111,6 +127,7 @@ export class CloudflareCleanup implements ScheduledCleanup {
       cursor = { expiresAtUtcMs: lastRow.expires_at_utc_ms, id: lastRow.id };
 
       const deletedIds = await this.deleteOrphanObjects(rows, failedUploadIds, errors);
+      await this.postponeFailed(rows.filter((r) => failedUploadIds.has(r.id)).map((r) => r.id), nowUtcMs);
       totalSwept += await this.deletePendingRowsChunked(deletedIds);
 
       if (rows.length < this.batchSize) {
@@ -171,6 +188,19 @@ export class CloudflareCleanup implements ScheduledCleanup {
     return deleted;
   }
 
+  private async postponeFailed(ids: readonly string[], nowUtcMs: number): Promise<void> {
+    if (this.retryDelayMs === 0) {
+      return;
+    }
+    for (let offset = 0; offset < ids.length; offset += MAX_SQL_IN_PARAMS) {
+      const chunk = ids.slice(offset, offset + MAX_SQL_IN_PARAMS);
+      await this.db.execute(
+        `UPDATE pending_uploads SET expires_at_utc_ms = ? WHERE id IN (${chunk.map(() => "?").join(", ")})`,
+        [nowUtcMs + this.retryDelayMs, ...chunk],
+      );
+    }
+  }
+
   private async deleteOrphanObjects(
     rows: readonly ExpiredUploadRow[],
     failedUploadIds: Set<string>,
@@ -195,4 +225,21 @@ export class CloudflareCleanup implements ScheduledCleanup {
     }
     return deletableIds;
   }
+}
+
+/** Builds the sweep function `CleanupTrigger` calls, applying the admin settings to each run. */
+export function createSweepRunner(
+  db: Database,
+  storage: ObjectStorage,
+): (nowUtcMs: number, settings: CleanupSettings) => Promise<CleanupSweepResult> {
+  return (nowUtcMs, settings) =>
+    new ExpiredDataSweeper({
+      db,
+      storage,
+      batchSize: settings.batchSize,
+      maxBatches: settings.maxBatchesPerRun,
+      expiryGraceMs: settings.expiryGraceSeconds * 1_000,
+      // A row whose object cannot be deleted waits one interval, so it cannot block the rows behind it.
+      retryDelayMs: settings.intervalSeconds * 1_000,
+    }).runSweep(nowUtcMs);
 }
