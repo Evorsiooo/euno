@@ -280,7 +280,20 @@ function runInBackground(c: Context, task: Promise<void>): void {
     c.executionCtx.waitUntil(task);
   } catch {
     // This host has no execution context; the task is already running and is not awaited.
-    void task;
+    task.catch(() => undefined);
+  }
+}
+
+/** Starts the after-route work without ever changing the answer, even if the hook throws at once. */
+function startAfterRoute(
+  c: Context,
+  afterRoute: NonNullable<RouteRuntimeDeps<never>["afterRoute"]>,
+  event: { readonly path: string; readonly status: number },
+): void {
+  try {
+    runInBackground(c, afterRoute(event));
+  } catch (error) {
+    console.error(JSON.stringify({ event: "after_route_error", error: error instanceof Error ? error.message : "unknown_error" }));
   }
 }
 
@@ -304,7 +317,7 @@ export function registerRoutes<TBindings extends object>(
     app.on(route.method, route.path, async (c) => {
       const response = await route.dispatch(c.env, c.req.raw, deps);
       if (deps.afterRoute !== undefined) {
-        runInBackground(c, deps.afterRoute({ path: route.path, status: response.status }));
+        startAfterRoute(c, deps.afterRoute, { path: route.path, status: response.status });
       }
       return response;
     });

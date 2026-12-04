@@ -42,6 +42,11 @@ export interface ExpiredDataSweeperOptions {
   readonly expiryGraceMs?: number;
   /** Most chunks one sweep processes (defaults to no cap). Leftovers wait for the next sweep. */
   readonly maxBatches?: number;
+  /**
+   * When an object cannot be deleted, its reservation is moved this far into the future so
+   * one stubborn row cannot keep blocking the rows behind it (defaults to `0`: leave it).
+   */
+  readonly retryDelayMs?: number;
 }
 
 /**
@@ -58,11 +63,13 @@ export class ExpiredDataSweeper {
   private readonly batchSize: number;
   private readonly expiryGraceMs: number;
   private readonly maxBatches: number;
+  private readonly retryDelayMs: number;
 
   constructor(options: ExpiredDataSweeperOptions) {
     if (!options.db || !options.storage) {
       throw new Error("ExpiredDataSweeper requires db and storage dependencies");
     }
+    this.retryDelayMs = integerAtLeast(options.retryDelayMs, 0, 0, "retryDelayMs");
     this.maxBatches = integerAtLeast(options.maxBatches, Number.MAX_SAFE_INTEGER, 1, "maxBatches");
     this.batchSize = integerAtLeast(options.batchSize, DEFAULT_SWEEP_BATCH_SIZE, 1, "batchSize");
     this.expiryGraceMs = integerAtLeast(options.expiryGraceMs, DEFAULT_EXPIRY_GRACE_MS, 0, "expiryGraceMs");
@@ -85,7 +92,7 @@ export class ExpiredDataSweeper {
     let uploadFailure: Error | null = null;
     let expiredUploadsSwept = 0;
     try {
-      expiredUploadsSwept = await this.sweepExpiredUploads(uploadCutoffUtcMs);
+      expiredUploadsSwept = await this.sweepExpiredUploads(uploadCutoffUtcMs, cutoffUtcMs);
     } catch (err) {
       uploadFailure = err instanceof Error ? err : new Error(String(err));
     }
@@ -103,7 +110,7 @@ export class ExpiredDataSweeper {
     };
   }
 
-  private async sweepExpiredUploads(uploadCutoffUtcMs: number): Promise<number> {
+  private async sweepExpiredUploads(uploadCutoffUtcMs: number, nowUtcMs: number): Promise<number> {
     let totalSwept = 0;
     const errors: Error[] = [];
     const failedUploadIds = new Set<string>();
@@ -120,6 +127,7 @@ export class ExpiredDataSweeper {
       cursor = { expiresAtUtcMs: lastRow.expires_at_utc_ms, id: lastRow.id };
 
       const deletedIds = await this.deleteOrphanObjects(rows, failedUploadIds, errors);
+      await this.postponeFailed(rows.filter((r) => failedUploadIds.has(r.id)).map((r) => r.id), nowUtcMs);
       totalSwept += await this.deletePendingRowsChunked(deletedIds);
 
       if (rows.length < this.batchSize) {
@@ -180,6 +188,19 @@ export class ExpiredDataSweeper {
     return deleted;
   }
 
+  private async postponeFailed(ids: readonly string[], nowUtcMs: number): Promise<void> {
+    if (this.retryDelayMs === 0) {
+      return;
+    }
+    for (let offset = 0; offset < ids.length; offset += MAX_SQL_IN_PARAMS) {
+      const chunk = ids.slice(offset, offset + MAX_SQL_IN_PARAMS);
+      await this.db.execute(
+        `UPDATE pending_uploads SET expires_at_utc_ms = ? WHERE id IN (${chunk.map(() => "?").join(", ")})`,
+        [nowUtcMs + this.retryDelayMs, ...chunk],
+      );
+    }
+  }
+
   private async deleteOrphanObjects(
     rows: readonly ExpiredUploadRow[],
     failedUploadIds: Set<string>,
@@ -218,5 +239,7 @@ export function createSweepRunner(
       batchSize: settings.batchSize,
       maxBatches: settings.maxBatchesPerRun,
       expiryGraceMs: settings.expiryGraceSeconds * 1_000,
+      // A row whose object cannot be deleted waits one interval, so it cannot block the rows behind it.
+      retryDelayMs: settings.intervalSeconds * 1_000,
     }).runSweep(nowUtcMs);
 }

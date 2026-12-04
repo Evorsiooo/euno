@@ -21,7 +21,7 @@ export interface CleanupAdminServices {
     load(): Promise<CleanupSettingsView>;
     save(settings: CleanupSettingsView): Promise<void>;
   };
-  /** Called after a save so the new settings apply on the next request. */
+  /** Called after a save so this instance reloads at once; other instances reload within a minute. */
   readonly invalidate: () => void;
 }
 

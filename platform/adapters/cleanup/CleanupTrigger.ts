@@ -50,9 +50,20 @@ export class CleanupTrigger {
     try {
       await this.runIfDue();
     } catch (err) {
-      this.options.log(`cleanup failed: ${err instanceof Error ? err.message : String(err)}`);
+      // Back off like a normal pass, so a failing database is not hit again by every request.
+      this.nextCheckAtMs = Math.trunc(this.nowFn()) + SETTINGS_REFRESH_MS;
+      this.report(err);
     } finally {
       this.running = false;
+    }
+  }
+
+  /** Logging must never make `poke()` reject. */
+  private report(err: unknown): void {
+    try {
+      this.options.log(`cleanup failed: ${err instanceof Error ? err.message : String(err)}`);
+    } catch {
+      // The log sink itself failed; there is nowhere left to report to.
     }
   }
 

@@ -224,3 +224,47 @@ describe("cleanup settings", () => {
     expect(validateCleanupSettings({ ...d, intervalSeconds: 2_592_000, batchSize: 1_000, maxBatchesPerRun: 1_000, expiryGraceSeconds: 86_400 })).toBeTruthy();
   });
 });
+
+describe("cleanup robustness", () => {
+  it("backs off after a database failure instead of retrying on every call", async () => {
+    const nowRef = { now: T0 };
+    const { trigger, db } = build({ nowRef });
+    const query = vi.spyOn(db, "query").mockRejectedValue(new Error("db gone"));
+    await trigger.poke();
+    for (let i = 0; i < 10; i += 1) {
+      nowRef.now += 1_000;
+      await trigger.poke();
+    }
+    expect(query).toHaveBeenCalledTimes(1);
+    nowRef.now = T0 + 60_000;
+    await trigger.poke();
+    expect(query).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not reject when the log callback throws", async () => {
+    const nowRef = { now: T0 };
+    const sweep = vi.fn(async (): Promise<CleanupSweepResult> => { throw new Error("x"); });
+    const { trigger } = build({ nowRef, sweep, log: () => { throw new Error("log broke"); } });
+    await expect(trigger.poke()).resolves.toBeUndefined();
+  });
+
+  it("a stubborn object cannot block healthy rows behind it across sweeps", async () => {
+    const db = openDb();
+    const storage = new LocalObjectStorage({ targets: [TARGET] });
+    // Poison rows point at a target the storage does not know, so their delete always throws.
+    for (let i = 0; i < 3; i += 1) {
+      await db.execute(
+        "INSERT INTO pending_uploads (id, target_id, object_key, expected_bytes, content_type, created_by_user_id, expires_at_utc_ms, created_at_utc_ms) VALUES (?, 'unknown', ?, 1, 'audio/ogg', 'u', ?, 1)",
+        [`bad${i}`, `k/bad${i}`, T0 - 100_000 + i],
+      );
+    }
+    await storage.putObject("t1", "k/good", new Uint8Array([1]));
+    await addExpired(db, "good", T0 - 50_000);
+    const run = (now: number) =>
+      new ExpiredDataSweeper({ db, storage, batchSize: 2, maxBatches: 1, expiryGraceMs: 0, retryDelayMs: 3_600_000 }).runSweep(now).catch(() => null);
+    await run(T0);
+    await run(T0 + 1_000);
+    expect(await storage.head("t1", "k/good")).toBeNull();
+    expect(await pendingCount(db)).toBe(3);
+  });
+});

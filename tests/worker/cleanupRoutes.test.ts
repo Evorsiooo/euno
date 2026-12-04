@@ -156,3 +156,19 @@ describe("createCleanupServices", () => {
     services.invalidate();
   });
 });
+
+describe("afterRoute hook safety", () => {
+  it("keeps the answer when the hook throws at once or rejects", async () => {
+    const hook = (impl: () => Promise<void>): RouteRuntimeDeps<Bindings> => ({
+      authenticate: () => Promise.resolve({ authenticated: false, principal: null }),
+      checkRateLimit: () => Promise.resolve({ allowed: true, remaining: 1, resetAtUtcMs: NOW }),
+      deriveActorKey: () => Promise.resolve("actor"),
+      afterRoute: impl,
+    });
+    for (const impl of [() => { throw new Error("sync"); }, () => Promise.reject(new Error("async"))]) {
+      const app = new Hono<{ Bindings: Bindings }>();
+      registerRoutes(app, createApiRoutes<Bindings>(), hook(impl));
+      expect((await app.request("http://localhost/api/health")).status).toBe(200);
+    }
+  });
+});
