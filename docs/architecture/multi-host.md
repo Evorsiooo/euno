@@ -52,7 +52,7 @@ The host also supplies what only it knows: its bindings, and how to read the vis
 | Host | Label | Why |
 |---|---|---|
 | Cloudflare Workers + D1 + R2 + Durable Object | **Primary, to be tested first** | Everything Euno needs is one account; the code already targets it (`wrangler.jsonc`) |
-| Node in a container (SQLite file on a disk) | **To be tested second** | One entry covers Fly.io, Oracle Always Free, a home server and any Docker host; no extra service. Needs an always-on process, which Euno allows but never requires (ADR 0003) |
+| Node in a container (SQLite file on a disk) | **Tested after Cloudflare** (after the whole site is built; order: [open question 1](../open-questions.md)) | One entry covers Fly.io, Oracle Always Free, a home server and any Docker host; no extra service. Needs an always-on process, which Euno allows but never requires (ADR 0003) |
 | Cloud Run, Vercel, Netlify, Render, anything else | **Should work** | Same Node entry (Cloud Run, Render) or a thin wrapper (Vercel, Netlify), with the database from section 3. Not tested |
 
 Nothing moves from "should work" to "tested on" without a recorded run.
@@ -209,4 +209,4 @@ The ordered task list lives in one place: [`../roadmap.md`](../roadmap.md), Phas
 1. Voice budget: when free voice runs out, listeners keep music and see "live voice paused"; the DJ's voice is never cut; a backup is tried first; the switch is as seamless as possible (section 4).
 2. Accounts: Turso is accepted as the database on hosts without a free SQLite; storage is any S3-compatible provider; voice is Cloudflare or another provider (Daily, LiveKit). More accounts on those hosts are accepted.
 
-**Open product questions:** none block this design. One remains in [`../open-questions.md`](../open-questions.md) (per-listener voice cap or opt-in voice).
+**Open product questions:** none block this design. See [`../open-questions.md`](../open-questions.md) for undecided items.
