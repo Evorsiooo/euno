@@ -2,8 +2,9 @@ import type {
   ByteRange, ObjectStorage, PresignedPutRequest, PresignedPutResult,
   StorageTargetConfig, StorageTargetId, StoredObjectHead,
 } from "../../contracts";
+import { sanitizeObjectKey } from "../../contracts";
 import {
-  createSigV4PresignedPut, encodeS3Path, sanitizeObjectKey,
+  createSigV4PresignedPut, encodeS3Path,
   signSigV4HeaderRequest, validateS3Config, type S3SigV4Config,
 } from "./sigV4";
 

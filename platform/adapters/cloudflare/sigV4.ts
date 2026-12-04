@@ -1,3 +1,4 @@
+import { sanitizeObjectKey } from "../../contracts";
 const textEncoder = new TextEncoder();
 
 /** S3-compatible endpoint and credentials for WebCrypto SigV4 signing (zero AWS SDK). */
@@ -27,23 +28,6 @@ export interface SigV4HeaderSignParams {
   readonly key: string;
   readonly rangeHeader?: string;
   readonly nowUtcMs: number;
-}
-
-/** Validates and normalizes an object key, rejecting traversal and control bytes. */
-export function sanitizeObjectKey(key: string): string {
-  if (typeof key !== "string" || key.length === 0 || key.startsWith("/") || key.includes("\\")) {
-    throw new Error("Invalid object key: must be a non-empty relative path");
-  }
-  for (let i = 0; i < key.length; i += 1) {
-    if (key.charCodeAt(i) < 32) {
-      throw new Error("Invalid object key: control characters are forbidden");
-    }
-  }
-  const segments = key.split("/");
-  if (segments.some((seg) => seg.length === 0 || seg === "." || seg === "..")) {
-    throw new Error("Invalid object key: empty or traversal segments are forbidden");
-  }
-  return key;
 }
 
 /** RFC 3986 URI encoding required by AWS SigV4 canonicalization. */

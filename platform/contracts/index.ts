@@ -4,6 +4,7 @@
  * Application code, modules, and Worker services depend exclusively on these
  * interfaces rather than cloud provider SDKs directly.
  */
+export { sanitizeObjectKey } from "./objectKey";
 export type {
   AuthProvider,
   AuthVerificationResult,

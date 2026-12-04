@@ -18,19 +18,19 @@ Anything not listed in V1 (or marked `[Needs Sign-Off]`) is **out of V1 scope** 
   - Stateless server time pings with RTT-filtered monotonic offset (`performance.now()`) and `AudioContext` hardware output timestamp mapping.
   - Immediate clock/mapping resync on tab wake (`visibilitychange`) and network recovery (`online`).
 - **Dual-Deck Playback & Automix:**
-  - Gapless dual-deck playback and cue-aligned crossfades (tempo matching on listener devices is not built yet, open question 7) using pre-computed Admin `Prepare` metadata (no listener-side ML or full-track decoding just to plan transitions).
+  - Gapless dual-deck playback and cue-aligned crossfades (tempo matching on listener devices is not built yet, open question 6) using pre-computed Admin `Prepare` metadata (no listener-side ML or full-track decoding just to plan transitions).
   - Absolute EBU R128 loudness leveling against a configurable station target LUFS.
-  - Browser-specific drift servo protections (WebKit premature-seek guards, Firefox coarse rate-nudging, user-gesture `AudioContext` unlock, `audioSession = 'playback'`, Media Session API lock-screen controls).
+  - Browser-specific drift servo protections (WebKit premature-seek guards, Firefox coarse rate-nudging, user-gesture `AudioContext` unlock). `audioSession = 'playback'` (feature-detected, not available in every browser) and Media Session lock-screen controls belong to the player shell and are not built yet (Phase 3).
   - Progress/stall watchdogs and jittered exponential-backoff recovery on drops.
 - **Gradual Adaptive Device Tiering:**
-  - Runtime health ladder with cooldown/hysteresis (stepping down cleanly at safe boundaries) plus manual listener override (`Auto / Full / Lite`):
+  - Runtime health ladder with cooldown/hysteresis (stepping down cleanly at safe boundaries; samples from a hidden or throttled tab are ignored) plus manual listener override (`Auto / Full / Lite`):
     1. *Full Quality* (beatmatched/tempo-aligned Automix + live EQ/FX + full meters).
     2. *Visual Trim* (reduced high-frequency meter/UI animations; full audio untouched).
     3. *Lightweight Crossfade* (drops AudioWorklet time-stretching and PCM RAM decoding; preserves cue-aligned fades).
     4. *Minimal Mode* (clean gapless/simple fades, minimal timers).
 - **Multi-Tab & Idle Efficiency:**
   - Single-owner tab playback coordination using the Web Locks API for ownership (`BroadcastChannel` only carries the crossfade handoff message), with a smooth crossfade handoff.
-  - Zero-compute idle mode when 0 listeners are active (`virtualOnAir(channelId)`), plus idempotent server-computed `advance` when active lookahead runs low.
+  - Zero-compute idle mode when 0 listeners are active (`virtualOnAir(channelId)`), plus idempotent server-computed `advance` when active lookahead runs low. Not built yet; both arrive with the Auto-DJ server in Phase 4.
 - **Channel Scoping:**
   - All timelines, schedules, manifests, and live DJ leases key by `channelId` (V1 UI defaults to one primary channel).
 

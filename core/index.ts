@@ -106,6 +106,7 @@ export {
   type SeparationRules,
   type TrackCandidate,
   type TrackSelectionContext,
+  type SequentialCursor,
   type TrackSelectionResult,
   type TrackSelector,
 } from "./automix/trackSelector";
@@ -143,6 +144,8 @@ export {
   appendStudioCommand,
   createStudioCommandLog,
   DEFAULT_STUDIO_LOG_MAX_ENTRIES,
+  STUDIO_MAX_ID_LENGTH,
+  STUDIO_MAX_TEXT_LENGTH,
   parseStudioCommand,
   STUDIO_PROTOCOL_VERSION,
   type AppendStudioCommandError,

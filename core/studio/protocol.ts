@@ -7,6 +7,8 @@
 import { toSafeIntegerMs } from "../clock/serverClock";
 import {
   DEFAULT_STUDIO_LOG_MAX_ENTRIES,
+  STUDIO_MAX_ID_LENGTH,
+  STUDIO_MAX_TEXT_LENGTH,
   STUDIO_PROTOCOL_VERSION,
   type AppendStudioCommandError,
   type AppendStudioCommandResult,
@@ -39,6 +41,8 @@ import {
 
 export {
   DEFAULT_STUDIO_LOG_MAX_ENTRIES,
+  STUDIO_MAX_ID_LENGTH,
+  STUDIO_MAX_TEXT_LENGTH,
   STUDIO_PROTOCOL_VERSION,
   type AppendStudioCommandError,
   type AppendStudioCommandResult,
@@ -73,12 +77,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function asNonEmptyStr(v: unknown): string | null {
+function asNonEmptyStr(v: unknown, maxLength: number = STUDIO_MAX_ID_LENGTH): string | null {
   if (typeof v !== "string") {
     return null;
   }
   const trimmed = v.trim();
-  return trimmed.length > 0 ? trimmed : null;
+  return trimmed.length > 0 && trimmed.length <= maxLength ? trimmed : null;
 }
 
 function asNonNegInt(v: unknown): number | null {
@@ -102,7 +106,7 @@ type PayloadValidator = (raw: Record<string, unknown>) => StudioCommand["payload
 const PAYLOAD_VALIDATORS: Record<StudioCommandType, PayloadValidator> = {
   "broadcast.start": (p) => {
     const mode = asEnum<StudioBroadcastMode>(p["mode"], ["voice_over_autodj", "dj_desk"]);
-    const title = p["title"] === undefined ? undefined : asNonEmptyStr(p["title"]);
+    const title = p["title"] === undefined ? undefined : asNonEmptyStr(p["title"], STUDIO_MAX_TEXT_LENGTH);
     return mode !== null && title !== null ? { mode, ...(title !== undefined ? { title } : {}) } : null;
   },
   "broadcast.end": (p) => {
@@ -186,11 +190,11 @@ const PAYLOAD_VALIDATORS: Record<StudioCommandType, PayloadValidator> = {
     return trackId && position ? { trackId, position } : null;
   },
   "autodj.skip": (p) => {
-    const reason = p["reason"] === undefined ? undefined : asNonEmptyStr(p["reason"]);
+    const reason = p["reason"] === undefined ? undefined : asNonEmptyStr(p["reason"], STUDIO_MAX_TEXT_LENGTH);
     return reason !== null ? { ...(reason !== undefined ? { reason } : {}) } : null;
   },
   "replay.marker": (p) => {
-    const label = asNonEmptyStr(p["label"]);
+    const label = asNonEmptyStr(p["label"], STUDIO_MAX_TEXT_LENGTH);
     const offsetMs = asNonNegInt(p["offsetMs"]);
     const kind = asEnum(p["kind"], ["chapter", "highlight", "track_change"]);
     return label && offsetMs !== null && kind ? { label, offsetMs, kind } : null;
@@ -213,6 +217,13 @@ function parseEnvelope(raw: Record<string, unknown>): StudioCommandEnvelope | nu
 /**
  * Validates and parses an untrusted payload into a typed `StudioCommand`.
  * Never throws on malformed inputs; returns `{ ok: false, error }`.
+ *
+ * Trust: `actorId` and `sentAtUtcMs` here are what the client claimed. The
+ * server route that receives a command must overwrite both from the
+ * authenticated session and its own clock, and must check that the sender
+ * holds the studio lease, before the command is appended or broadcast.
+ * The route also caps the raw request size before parsing; this parser caps
+ * each text field (`STUDIO_MAX_ID_LENGTH`, `STUDIO_MAX_TEXT_LENGTH`).
  */
 export function parseStudioCommand(raw: unknown): ParseStudioCommandResult {
   if (!isRecord(raw)) {

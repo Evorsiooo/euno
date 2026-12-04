@@ -84,7 +84,6 @@ export function createTierLadderState(
 
 function isSamplePressured(sample: DeviceHealthSample, config: TierLadderConfig): boolean {
   return (
-    sample.lowMemorySignal === true ||
     sample.frameDropRatio >= config.pressureFrameDropRatio ||
     sample.audioGlitchCount >= config.pressureAudioGlitchCount ||
     sample.eventLoopLagMs >= config.pressureEventLoopLagMs
@@ -93,7 +92,6 @@ function isSamplePressured(sample: DeviceHealthSample, config: TierLadderConfig)
 
 function isSampleHealthy(sample: DeviceHealthSample, config: TierLadderConfig): boolean {
   return (
-    sample.lowMemorySignal !== true &&
     sample.frameDropRatio <= config.healthyFrameDropRatio &&
     sample.audioGlitchCount <= config.healthyAudioGlitchCount &&
     sample.eventLoopLagMs <= config.healthyEventLoopLagMs
@@ -258,6 +256,10 @@ export function evaluateDeviceTierStep(
   const overridden = resolveOverrideTransition(flushed, isTransitionActive);
   if (overridden !== null) {
     return overridden;
+  }
+
+  if (sample.tabHidden === true) {
+    return { ...flushed, consecutivePressureSamples: 0, consecutiveHealthySamples: 0 };
   }
 
   if (isSamplePressured(sample, flushed.config)) {
