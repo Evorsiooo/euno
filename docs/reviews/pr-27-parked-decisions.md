@@ -6,7 +6,7 @@ The reviewed change is commit `64202fc` (8 files). The three-dot diff against `o
 
 ## Checked (VERIFIED)
 - CLA terms say the same thing in CONTRIBUTING.md, `docs/roadmap.md` and ADR 0001 decision 1: contributors keep copyright, grant the right to distribute under FSL-1.1-MIT including the conversion to MIT, no wider relicensing right unless the owner later adds it, no special rights, bot on the first pull request, no paper signing. The text and the bot are marked as a later task and no outside pull request is accepted until then. No legal text was added.
-- Daily adapter: a Phase 2 task in roadmap step 3, ADR 0003 and `multi-host.md` (table row 2). The switch-gap check is part of the real-account run in step 3. LiveKit: moved to the roadmap Future list, "after the site is built", with both reasons (one backup is enough, allowance UNKNOWN). `multi-host.md` row 3, ADR 0003 and the "Not part of Phase 2" line agree.
+- Daily adapter: a Phase 2 task in roadmap step 3, ADR 0003 and `multi-host.md` (table row 2). The switch-gap check is part of the real-account run in step 3. LiveKit: moved to the roadmap Future list, "after the site is built", with both reasons (one backup is enough, allowance UNKNOWN) (superseded in second round). `multi-host.md` row 3, ADR 0003 and the "Not part of Phase 2" line agree.
 - Real-WebKit playback run: in the Phase 2 exit gate. The Phase 3 WebKit layout check stays in Phase 3 (Phase 3 exit gate, ADR 0005 decision 5). The open question about it is rewritten as decided.
 - New Phase 2 step 11 lists exactly the 16 groups you named, in your order. The old step 11 is now 12.
 - Stale "step 11" and "step 12" references: grepped the whole repo (docs, AGENTS.md, README, CONTRIBUTING, code comments, scripts, config). All current references are correct: AGENTS.md line 90 (step 12), roadmap exit gate (step 12), roadmap Phase 4 item 1 (step 12), step 12's own text. The only "step 11" left outside the roadmap is in the old review `pr-24-roadmap-placement.md`, which is a record of that PR and is correct for its time.
@@ -30,3 +30,19 @@ Nothing needed. No BLOCK. This review file is the only file written.
 - NOTE 2: removed the extra Phase 4 sentence from the Phase 3 line (not part of the decision).
 - NOTE 3: CONTRIBUTING.md now says in plain words that the project may not relicense contributions under other terms without a later CLA change.
 - WARN: kept as is. The audit file is in the project's shared files and the step names it; each group gets verified in code when its task starts.
+
+## Second round (LiveKit moved into Phase 2 step 3)
+Verdict: PASS, no BLOCK. Reviewed commit 7f35358 (3 files: roadmap.md, ADR 0003, multi-host.md).
+
+Checked (VERIFIED by grep -ri "livekit" over all .md files, then reading each hit):
+- roadmap.md step 3: LiveKit adapter is a task in the step, after the Daily adapter; no minutes default (allowance UNKNOWN); `voice.peak_participants` comes with it; admin sets limits once known. The Future list (line 77 on) no longer has LiveKit; "Not part of Phase 2" now lists only the voice admin screen.
+- ADR 0003 (providers line and starting values), multi-host.md (table row 3, auto-switch order, LiveKit paragraph, line 226 account list): all say Phase 2 task after Daily, no minutes default.
+- AGENTS.md, README, docs/features.md, docs/architecture.md, open-questions.md: no text saying LiveKit is later, parked, after the site, or in a Future list. AGENTS.md "Cloudflare first, then Daily, then LiveKit" is only an order and still true. README and open-questions.md do not mention LiveKit.
+- `worker/services.ts` comment ("Daily and LiveKit join the list here when their adapters exist") still true. No "host-tests" section mentions LiveKit.
+- The added lines contain no names, emails or session links.
+
+Findings:
+1. NOTE, naming: roadmap step 3 fixes the metric name `voice.peak_participants`; multi-host.md line 159 says "for example `voice.peak_participants`". Harmless, but the name is either decided or an example; make both say the same.
+2. NOTE, step 3 describes the real-account run only for Cloudflare and the switch gap for Cloudflare to Daily. Nothing says LiveKit needs its own real-account run before its adapter is called working; the general "UNKNOWN until recorded" rule covers it, so no change required.
+3. NOTE, multi-host.md line 145 / ADR 0003: LiveKit "no card" and the 100 participants cap are labelled VERIFIED / UNKNOWN correctly (only the cap is VERIFIED); no unverified claim was added by this commit.
+4. NOTE, first-round line 9 said LiveKit is in the Future list; now marked "(superseded in second round)". Line 16 of the first round remains correct.
