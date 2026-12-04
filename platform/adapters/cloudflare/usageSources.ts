@@ -4,6 +4,8 @@ import type { MetricRegistry } from "../usage/registry";
 /** Provider ids Cloudflare adapters count under. Admin limits for them are matched by these ids. */
 export const CLOUDFLARE_WORKERS_PROVIDER = "cloudflare-workers";
 export const CLOUDFLARE_D1_PROVIDER = "cloudflare-d1";
+/** Same id as the RealtimeKit voice transport, so the router counts and checks one source. */
+export const CLOUDFLARE_VOICE_PROVIDER = "cloudflare";
 
 export const CLOUDFLARE_USAGE_SOURCES: readonly UsageSource[] = [
   {
@@ -26,6 +28,13 @@ export const CLOUDFLARE_USAGE_SOURCES: readonly UsageSource[] = [
     unit: "rows",
     window: "day",
     label: "Database rows written",
+  },
+  {
+    provider: CLOUDFLARE_VOICE_PROVIDER,
+    metric: "voice.minutes",
+    unit: "minutes",
+    window: "month",
+    label: "Voice minutes",
   },
 ];
 

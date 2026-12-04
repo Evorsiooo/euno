@@ -26,6 +26,7 @@
     "modules/**/*.tsx",
     "packages/**/*.ts",
     "worker/**/*.ts",
+    "hosts/**/*.ts",
     "app/**/*.ts",
     "app/**/*.tsx",
     "tests/**/*.ts",

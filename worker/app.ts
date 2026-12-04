@@ -1,0 +1,130 @@
+import { Hono } from "hono";
+import { WebCryptoAuthProvider } from "../platform/adapters/auth";
+import type { VoiceRouter } from "../platform/adapters/voice";
+import type {
+  AuthVerificationResult,
+  Coordinator,
+  RateLimitRequest,
+  RateLimitResult,
+  SessionPrincipal,
+} from "../platform/contracts";
+import type { AppConfig } from "./config";
+import { registerRoutes, type RouteRuntimeDeps } from "./http/defineRoute";
+import { createApiRoutes } from "./routes";
+import type { UsageRuntime } from "./services";
+
+/**
+ * What a host hands to `createApp`. Each host builds these from its own
+ * bindings and settings; nothing here names a vendor.
+ */
+export interface AppServices {
+  /** Leases, rate limits and usage counters. */
+  readonly coordinator: Coordinator;
+  readonly usage: UsageRuntime;
+  /** Null when no voice provider is set up. Built at start; no route uses it yet. */
+  readonly voice: VoiceRouter | null;
+  /** The visitor's network address as this host sees it, or null. Used only to derive a hashed key. */
+  readonly clientAddress: (request: Request) => string | null;
+}
+
+/** The app does not read bindings; hosts pass whatever they like to `fetch`. */
+export type AppBindings = Record<string, unknown>;
+
+function extractBearerToken(headerValue: string | null): string | null {
+  if (headerValue === null || !headerValue.slice(0, 7).toLowerCase().startsWith("bearer ")) {
+    return null;
+  }
+  const token = headerValue.slice(7).trim();
+  return token.length > 0 ? token : null;
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Builds the session provider from checked config. A present-but-weak secret
+ * throws `AuthConfigError` so a bad deploy fails at start. A missing
+ * `SESSION_SECRET` returns `null`: public routes stay available and protected
+ * routes stay closed (401), and one error line is logged.
+ */
+function createAuth(config: AppConfig): WebCryptoAuthProvider | null {
+  if (config.session.secret === null) {
+    console.error("euno: SESSION_SECRET is not set; authenticated routes will return 401 until it is configured.");
+    return null;
+  }
+  return new WebCryptoAuthProvider({
+    session: {
+      cookieName: config.session.cookieName,
+      sessionSecret: config.session.secret,
+      ttlSeconds: config.session.ttlSeconds,
+      secure: config.session.secure,
+      sameSite: "Lax",
+      path: "/",
+    },
+    ...(config.crossOriginSso === null ? {} : { crossOriginSso: config.crossOriginSso }),
+  });
+}
+
+/**
+ * The route layer's runtime dependencies: cookie or bearer authentication, the
+ * coordinator's rate limit, and a daily-rotating hashed key for anonymous
+ * visitors (ADR 0004 privacy rule: no raw address is stored or logged).
+ */
+export function createRuntimeDeps(services: AppServices, config: AppConfig): RouteRuntimeDeps<AppBindings> {
+  const auth = createAuth(config);
+  // Random per start when no salt is configured; it then also changes whenever the app restarts.
+  const salt = config.ipHashSalt ?? crypto.randomUUID();
+  return {
+    authenticate: async (request): Promise<AuthVerificationResult> => {
+      if (auth === null) {
+        return { authenticated: false, principal: null };
+      }
+      const cookieAuth = await auth.verifyRequest(request);
+      if (cookieAuth.authenticated) {
+        return cookieAuth;
+      }
+      const bearerToken = extractBearerToken(request.headers.get("authorization"));
+      const claim = bearerToken === null ? null : await auth.verifyCrossOriginToken(bearerToken);
+      if (claim === null) {
+        return { authenticated: false, principal: null };
+      }
+      return {
+        authenticated: true,
+        principal: {
+          userId: `sso:${claim.externalSubject}`,
+          role: claim.role,
+          allowedChannelIds: claim.allowedChannelIds,
+          issuedAtUtcMs: claim.issuedAtUtcMs,
+          expiresAtUtcMs: claim.expiresAtUtcMs,
+        },
+      };
+    },
+    checkRateLimit: (request: RateLimitRequest): Promise<RateLimitResult> =>
+      services.coordinator.checkAndIncrementRateLimit(request),
+    deriveActorKey: async (request: Request, principal: SessionPrincipal | null): Promise<string> => {
+      if (principal !== null) {
+        return `user:${principal.userId}`;
+      }
+      const address = services.clientAddress(request) ?? "anonymous";
+      const dayBucket = new Date().toISOString().slice(0, 10);
+      const digest = await sha256Hex(`${salt}:${dayBucket}:${address}`);
+      return `anon:${digest.slice(0, 16)}`;
+    },
+  };
+}
+
+/**
+ * The one shared app: routes, rules and error handling for every host.
+ * Fails at start (throws) on a weak secret; never on a listener request.
+ */
+export function createApp(services: AppServices, config: AppConfig): Hono<{ Bindings: AppBindings }> {
+  const app = new Hono<{ Bindings: AppBindings }>();
+  const routes = createApiRoutes<AppBindings>({
+    resolveCoordinator: () => services.coordinator,
+    resolveUsageAdmin: () => services.usage.admin,
+  });
+  registerRoutes(app, routes, createRuntimeDeps(services, config));
+  return app;
+}

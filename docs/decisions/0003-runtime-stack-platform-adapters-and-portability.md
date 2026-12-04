@@ -23,7 +23,7 @@
 - Never *require* an always-on server, VPS or background process. Always-on hosts are valid extra targets.
 - **No fixed allow-list of hosts.** Each host is labelled **Tested on** (a recorded run exists) or **Should work**. Nothing is "tested on" without a recorded run.
 - **Day-one targets, in test order:** (1) Cloudflare Workers + D1 + R2 + Durable Object (primary; the repo is structured for the Cloudflare one-click deploy button, which creates D1, R2 and the Durable Object); (2) Node in a container with a SQLite file (covers Fly.io, Oracle, a home server, any Docker host). Cloud Run, Vercel, Netlify and others are "should work". Render's free tier sleeps and has an ephemeral disk (VERIFIED in the hosting reports), so it is demo-grade and needs an external database.
-- **Thin host entries:** one shared `createApp(services, config)`; each host has a small entry file that reads that host's settings, builds the `platform/` services and calls it (`hosts/cloudflare/worker.ts`, `hosts/node/server.ts`, … : planned, these files do not exist yet). Config is parsed once at start into one checked object; a missing service fails at start. No routes, rules or screens in an entry file.
+- **Thin host entries:** one shared `createApp(services, config)`; each host has a small entry file that reads that host's settings, builds the `platform/` services and calls it (`hosts/cloudflare/worker.ts` exists; `hosts/node/server.ts` and others are planned). Config is parsed once at start into one checked object; a missing service fails at start. No routes, rules or screens in an entry file.
 - Provider-specific code stays behind `platform/` contracts, so adding a host means one entry file and at most one adapter.
 
 ### 3. `platform/` contracts

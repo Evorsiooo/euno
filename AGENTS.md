@@ -96,7 +96,8 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
   - `platform/contracts/` & `platform/adapters/` & `platform/db/` — Provider interfaces, Drizzle SQLite schema, and Cloudflare adapters (`ChannelCoordinator` SQLite Durable Object).
   - `modules/` — Optional module contracts (`types.ts`), toggleable registry (`registry.ts`), and starter template (`_template/`).
   - `packages/client/` — `@euno/client` headless external-site SDK.
-  - `worker/` — Hono control-plane entry (`index.ts`), secure-by-default `http/defineRoute.ts`, and `routes/`.
+  - `worker/` — shared app: `config.ts` (checked settings), `app.ts` (`createApp(services, config)`), `services.ts` (usage and voice builders), secure-by-default `http/defineRoute.ts`, and `routes/`.
+  - `hosts/` — one thin entry per host (`cloudflare/worker.ts` today): reads that host's bindings and settings, builds the services, calls `createApp`. No routes or rules.
   - `app/` — FSD frontend (`styles/tokens.css`, `navigation/registry.ts`, `shared/ui/`, `entities/`, `features/<name>/{model,ui}/`, `widgets/`, `shells/`, `custom/`).
   - `tests/` & `e2e/` — Vitest unit/property/matrix/firewall suites and Playwright Chromium + WebKit suites.
 
@@ -237,7 +238,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
 - **Property fuzzing & mutation testing (`core/` and backend invariants):** Use `fast-check` property tests for clock sync, DST schedules, integer timeline slots, step-down hysteresis, and sanitizers, and verify test-suite strength with `StrykerJS` mutation testing rather than relying on coverage numbers alone.
 - **Real runtime, chaos & browser geometry verification:** Static checks and unit tests do not catch layout overflow, unwanted scrollbars, misalignment, keyboard/focus traps, audio stalls, or browser quirks. Verify layout (`scrollWidth <= clientWidth`, `boundingBox()` alignment/overlap across `320px/375px/768px/1280px` under 3-char to 60-char stress text), accessibility, playback behavior, and **chaos fault injection** (`AudioContext` suspend/interrupt, network throttling/offline drops, tab hide/wake, concurrent race collisions) in real Chromium and WebKit engines.
 - **Isolated adversarial review (no self-grading):** Do not rely on the implementing session alone to certify compliance. After each major slice or phase, run a fresh, read-only adversarial reviewer subagent (with zero writer chat history) given only the spec, `AGENTS.md`, `docs/features.md`, `docs/decisions/`, and the `git diff` to actively falsify correctness before marking work done.
-- **Phase 2 is in remediation (see `docs/roadmap.md`):** the playback machine is rewritten and the quota, voice, composition-root and auth pieces are redesigned. Do not build on the old versions.
+- **Phase 2 is in remediation (see `docs/roadmap.md`):** the playback machine, usage limits, voice contract and composition root are rewritten; the auth model is still the old one. Do not build on the old versions.
 - **Real CI and stored reviews (ADR 0005):** Every phase exit gate needs a passing CI run and a stored independent review. Never claim "Phase N complete" before that. Store each review as one file per PR in `docs/reviews/` (`pr-<number>-<topic>.md`): verdict, findings labelled VERIFIED / INFERRED / UNKNOWN, and what was fixed. State no unverified numbers in docs.
 - **Vague user-facing messages:** full rule in [ADR 0004](docs/decisions/0004-control-plane-concurrency-and-auth.md), decision 6. Every review checks for leaky copy.
 - **Honest completion:** Only report checks as passing if they were actually run after the final edit and observed passing without skipped or weakened assertions.

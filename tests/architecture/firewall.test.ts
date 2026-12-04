@@ -137,15 +137,43 @@ describe("mechanical dependency & style firewall", () => {
 
     const indirectHonoBypass = await lintExistingLayerFile(
       `import { Hono } from "hono";\nconst web = new Hono();\nconst p = "/api/bypass";\nweb.get(p, () => new Response("ok"));\n`,
-      "worker/index.ts",
+      "worker/app.ts",
     );
     expect(indirectHonoBypass.some((m) => m.ruleId === "euno/no-raw-hono-routes")).toBe(true);
 
     const entryCallbackRoute = await lintExistingLayerFile(
       `declare const someRouter: { get: (p: string, fn: () => Response) => void };\ndeclare const dynamicPath: string;\nsomeRouter.get(dynamicPath, () => new Response("ok"));\n`,
-      "worker/index.ts",
+      "worker/app.ts",
     );
     expect(entryCallbackRoute.some((m) => m.ruleId === "euno/no-raw-hono-routes")).toBe(true);
+
+    const hostRoute = await lintExistingLayerFile(
+      `import { Hono } from "hono";\nconst web = new Hono();\nweb.get("/api/bypass", () => new Response("ok"));\nexport default web;\n`,
+      "hosts/cloudflare/worker.ts",
+    );
+    expect(hostRoute.some((m) => m.ruleId === "euno/no-raw-hono-routes")).toBe(true);
+    expect(hostRoute.some((m) => m.ruleId === "no-restricted-syntax")).toBe(true);
+
+    const sharedAppVendor = await lintExistingLayerFile(
+      `import { DurableObject } from "cloudflare:workers";\nexport const d = DurableObject;\n`,
+      "worker/services.ts",
+    );
+    expect(sharedAppVendor.some((m) => m.ruleId === "no-restricted-imports")).toBe(true);
+    const sharedAppBarrel = await lintExistingLayerFile(
+      `import { ChannelCoordinator } from "../platform/adapters/cloudflare";\nexport const c = ChannelCoordinator;\n`,
+      "worker/services.ts",
+    );
+    expect(sharedAppBarrel.some((m) => m.ruleId === "no-restricted-imports")).toBe(true);
+
+    for (const spelling of ["../platform/adapters/cloudflare/", "../platform/adapters/cloudflare/index.js", "../platform/adapters/cloudflare/ChannelCoordinator", "../platform/adapters/cloudflare/ChannelCoordinator.ts"]) {
+      const bypass = await lintExistingLayerFile(`import * as c from "${spelling}";\nexport const x = c;\n`, "worker/services.ts");
+      expect(bypass.some((m) => m.ruleId === "no-restricted-imports"), spelling).toBe(true);
+    }
+    const singleFile = await lintExistingLayerFile(
+      `import { RealtimeKitVoiceTransport } from "../platform/adapters/cloudflare/RealtimeKitVoiceTransport";\nexport const x = RealtimeKitVoiceTransport;\n`,
+      "worker/services.ts",
+    );
+    expect(singleFile.some((m) => m.ruleId === "no-restricted-imports")).toBe(false);
 
     const newHonoMessages = await lintExistingLayerFile(
       `import { Hono } from "hono";\nexport const r = new Hono();\n`,
