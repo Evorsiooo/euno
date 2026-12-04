@@ -27,7 +27,6 @@ export default {
     "worker/http/defineRoute.ts",
     "platform/contracts/permissions.ts",
     "platform/adapters/auth/SqlUserStore.ts",
-    "platform/adapters/auth/tokenParsers.ts",
     "platform/adapters/usage/evaluate.ts",
     "platform/adapters/usage/registry.ts",
     "platform/adapters/usage/validate.ts",
