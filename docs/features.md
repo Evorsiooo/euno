@@ -18,9 +18,9 @@ Anything not listed in V1 (or marked `[Needs Sign-Off]`) is **out of V1 scope** 
   - Stateless server time pings with RTT-filtered monotonic offset (`performance.now()`) and `AudioContext` hardware output timestamp mapping.
   - Immediate clock/mapping resync on tab wake (`visibilitychange`) and network recovery (`online`).
 - **Dual-Deck Playback & Automix:**
-  - Gapless dual-deck playback and cue-aligned crossfades (tempo matching on listener devices is not built yet, open question 7) using pre-computed Admin `Prepare` metadata (no listener-side ML or full-track decoding just to plan transitions).
+  - Gapless dual-deck playback and cue-aligned crossfades (tempo matching on listener devices is not built yet, open question 5) using pre-computed Admin `Prepare` metadata (no listener-side ML or full-track decoding just to plan transitions).
   - Absolute EBU R128 loudness leveling against a configurable station target LUFS.
-  - Browser-specific drift servo protections (WebKit premature-seek guards, Firefox coarse rate-nudging, user-gesture `AudioContext` unlock). `audioSession = 'playback'` (feature-detected, not available in every browser) and Media Session lock-screen controls belong to the player shell and are not built yet (Phase 3).
+  - Browser-specific drift servo protections (WebKit premature-seek guards, Firefox coarse rate-nudging, user-gesture `AudioContext` unlock). `audioSession = 'playback'` (feature-detected, not available in every browser) and Media Session lock-screen controls belong to the player shell and are not built yet (no roadmap phase names them).
   - Progress/stall watchdogs and jittered exponential-backoff recovery on drops.
 - **Gradual Adaptive Device Tiering:**
   - Runtime health ladder with cooldown/hysteresis (stepping down cleanly at safe boundaries; samples from a hidden or throttled tab are ignored) plus manual listener override (`Auto / Full / Lite`):
