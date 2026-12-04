@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { SessionPrincipal } from "../../platform/contracts";
+import { hasPermission, type SessionPrincipal } from "../../platform/contracts";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
 
 const settingsSchema = z
@@ -33,7 +33,7 @@ export interface CleanupRouteServices<TBindings> {
 const RATE_LIMIT = { mode: "coordinator", maxRequests: 60, windowSeconds: 60 } as const;
 
 function isSiteAdmin(principal: SessionPrincipal | null): boolean {
-  return principal !== null && principal.role === "admin" && principal.allowedChannelIds.includes("*");
+  return hasPermission(principal, "admin:danger");
 }
 
 /**

@@ -1,5 +1,3 @@
-import type { UserRole } from "../../contracts";
-
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 
@@ -128,24 +126,4 @@ export async function derivePbkdf2Bits(
     byteLength * 8,
   );
   return new Uint8Array(bits);
-}
-
-/** Validates whether an untrusted value is a valid `UserRole`. */
-export function isUserRole(value: unknown): value is UserRole {
-  return value === "admin" || value === "dj" || value === "listener";
-}
-
-/** Extracts a validated array of non-empty channel ID strings, or `null` on invalid input. */
-export function parseChannelIdList(value: unknown): readonly string[] | null {
-  if (!Array.isArray(value)) {
-    return null;
-  }
-  const result: string[] = [];
-  for (const item of value) {
-    if (typeof item !== "string" || item.length === 0) {
-      return null;
-    }
-    result.push(item);
-  }
-  return result;
 }

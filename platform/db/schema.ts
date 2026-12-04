@@ -1,4 +1,5 @@
-import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
+import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 /**
  * Baseline SQLite schema shared across Cloudflare D1, Turso/libSQL, and local
@@ -13,17 +14,23 @@ export const channels = sqliteTable("channels", {
   updatedAtUtcMs: integer("updated_at_utc_ms").notNull(),
 });
 
-/** Built-in station user credentials and channel-scoped role permissions (ADR 0004). */
-export const users = sqliteTable("users", {
-  id: text("id").primaryKey(),
-  username: text("username").notNull().unique(),
-  email: text("email").unique(),
-  passwordHash: text("password_hash").notNull(),
-  role: text("role").notNull(),
-  allowedChannelIdsJson: text("allowed_channel_ids_json").notNull(),
-  createdAtUtcMs: integer("created_at_utc_ms").notNull(),
-  updatedAtUtcMs: integer("updated_at_utc_ms").notNull(),
-});
+/**
+ * Built-in station accounts (ADR 0004): username + password, no email. `role` is one of
+ * `admin`, `dj`, `listener`. `channels_json` is `"all"` or a JSON list of channel ids.
+ */
+export const users = sqliteTable(
+  "users",
+  {
+    id: text("id").primaryKey(),
+    username: text("username").notNull().unique(),
+    passwordHash: text("password_hash").notNull(),
+    role: text("role").notNull(),
+    channelsJson: text("channels_json").notNull(),
+    createdAtUtcMs: integer("created_at_utc_ms").notNull(),
+    updatedAtUtcMs: integer("updated_at_utc_ms").notNull(),
+  },
+  (table) => [check("users_role_check", sql`${table.role} IN ('admin', 'dj', 'listener')`)],
+);
 
 /**
  * Content-addressed and bucket-pinned object inventory supporting multi-bucket

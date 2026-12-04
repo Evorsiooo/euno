@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import { WebCryptoAuthProvider } from "../../platform/adapters/auth";
 import { DEFAULT_CLEANUP_SETTINGS, SqlCleanupSettingsStore } from "../../platform/adapters/cleanup";
-import type { SessionPrincipal } from "../../platform/contracts";
+import { makePrincipal, type SessionPrincipal } from "../../platform/contracts";
 import { createApp } from "../../worker/app";
 import { parseAppConfig } from "../../worker/config";
 import { registerRoutes, type RouteRuntimeDeps } from "../../worker/http/defineRoute";
@@ -24,9 +24,10 @@ type Bindings = Record<string, never>;
 const NOW = Date.UTC(2026, 5, 10, 12);
 const SECRET = "euno-session-secret-0123456789abcdef";
 
-const principal = (role: SessionPrincipal["role"], allowedChannelIds: readonly string[]): SessionPrincipal => ({
-  userId: `u-${role}`, role, allowedChannelIds, issuedAtUtcMs: NOW, expiresAtUtcMs: NOW + 3_600_000,
-});
+const principal = (role: SessionPrincipal["role"], channelIds: readonly string[] | "all"): SessionPrincipal =>
+  makePrincipal({
+    userId: `u-${role}`, role, channels: channelIds === "all" ? { kind: "all" } : { kind: "channels", channelIds }, issuedAtUtcMs: NOW, expiresAtUtcMs: NOW + 3_600_000,
+  });
 
 function build(who: SessionPrincipal | null, withServices = true) {
   const settingsStore = new SqlCleanupSettingsStore(openTestDatabase());
@@ -42,13 +43,13 @@ function build(who: SessionPrincipal | null, withServices = true) {
 }
 
 const put = (body: unknown) => ({ method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-const admin = principal("admin", ["*"]);
+const admin = principal("admin", "all");
 
 describe("admin cleanup routes", () => {
   it("answers 401 to anonymous callers and 403 to everyone except an admin with access to every channel", async () => {
     for (const init of [{ method: "GET" }, put(DEFAULT_CLEANUP_SETTINGS)]) {
       expect((await build(null).app.request("http://localhost/api/admin/cleanup", init)).status).toBe(401);
-      for (const who of [principal("listener", ["*"]), principal("dj", ["*"]), principal("admin", ["default"])]) {
+      for (const who of [principal("listener", "all"), principal("dj", "all"), principal("admin", ["default"])]) {
         expect((await build(who).app.request("http://localhost/api/admin/cleanup", init)).status).toBe(403);
       }
       expect((await build(admin).app.request("http://localhost/api/admin/cleanup", init)).status).toBe(200);
@@ -92,7 +93,7 @@ async function sessionCookie(role: "admin" | "dj" | "listener"): Promise<string>
   const provider = new WebCryptoAuthProvider({
     session: { cookieName: "euno_session", sessionSecret: SECRET, ttlSeconds: 86_400, secure: true, sameSite: "Lax", path: "/" },
   });
-  const header = await provider.issueSessionCookie({ userId: `u-${role}`, role, allowedChannelIds: role === "admin" ? ["*"] : ["default"] });
+  const header = await provider.issueSessionCookie({ userId: `u-${role}`, role, channels: role === "admin" ? { kind: "all" } : { kind: "channels", channelIds: ["default"] } });
   return header.split(";")[0] ?? "";
 }
 

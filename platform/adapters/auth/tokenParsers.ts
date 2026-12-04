@@ -1,9 +1,12 @@
-import type {
-  CrossOriginSsoClaim,
-  CrossOriginSsoConfig,
-  SessionPrincipal,
+import {
+  isUserRole,
+  makePrincipal,
+  parseChannelScope,
+  type CrossOriginSsoClaim,
+  type CrossOriginSsoConfig,
+  type SessionPrincipal,
 } from "../../contracts";
-import { decodeBase64Url, isUserRole, parseChannelIdList } from "./cryptoHelpers";
+import { decodeBase64Url } from "./cryptoHelpers";
 
 const DEFAULT_CLOCK_SKEW_SECONDS = 30;
 const PASSWORD_HASH_PREFIX = "pbkdf2_sha256";
@@ -64,8 +67,8 @@ export function parseSessionPayload(
   nowUtcMs: number,
   clockSkewMs: number,
 ): SessionPrincipal | null {
-  const { sub, role, allowedChannelIds, issuedAtUtcMs, expiresAtUtcMs, jti } = raw;
-  const channels = parseChannelIdList(allowedChannelIds);
+  const { sub, role, channels: rawChannels, issuedAtUtcMs, expiresAtUtcMs, jti } = raw;
+  const channels = parseChannelScope(rawChannels);
   if (
     !isNonEmptyString(sub) ||
     !isUserRole(role) ||
@@ -79,13 +82,7 @@ export function parseSessionPayload(
   if (expiresAtUtcMs <= nowUtcMs || issuedAtUtcMs > nowUtcMs + clockSkewMs) {
     return null;
   }
-  return {
-    userId: sub,
-    role,
-    allowedChannelIds: channels,
-    issuedAtUtcMs,
-    expiresAtUtcMs,
-  };
+  return makePrincipal({ userId: sub, role, channels, issuedAtUtcMs, expiresAtUtcMs });
 }
 
 function matchesAudience(audClaim: unknown, expectedAudience: string): boolean {
@@ -121,8 +118,8 @@ export function parseSsoPayload(
   config: CrossOriginSsoConfig,
   nowUtcMs: number,
 ): CrossOriginSsoClaim | null {
-  const { iss, aud, sub, role, allowedChannelIds, exp, iat, nbf } = raw;
-  const channels = parseChannelIdList(allowedChannelIds);
+  const { iss, aud, sub, role, channels: rawChannels, exp, iat, nbf } = raw;
+  const channels = parseChannelScope(rawChannels);
   if (
     iss !== config.issuer ||
     !matchesAudience(aud, config.audience) ||
@@ -141,7 +138,7 @@ export function parseSsoPayload(
   return {
     externalSubject: sub,
     role,
-    allowedChannelIds: channels,
+    channels,
     issuedAtUtcMs: Math.trunc(iat * 1_000),
     expiresAtUtcMs: Math.trunc(exp * 1_000),
   };

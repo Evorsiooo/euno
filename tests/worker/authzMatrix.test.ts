@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { WebCryptoAuthProvider } from "../../platform/adapters/auth";
 import { LocalCoordinator } from "../../platform/adapters/local";
-import type { RateLimitRequest, SessionPrincipal } from "../../platform/contracts";
+import { makePrincipal, type RateLimitRequest, type SessionPrincipal } from "../../platform/contracts";
 import { createRuntimeDeps } from "../../worker/app";
 import { parseAppConfig } from "../../worker/config";
 import { defineRoute, registerRoutes, type RegisteredRoute, type RouteRuntimeDeps } from "../../worker/http/defineRoute";
@@ -16,8 +16,9 @@ const STRONG_SESSION_SECRET = "euno-session-secret-0123456789abcdef";
 const NOOP_RATE_LIMIT = async () => ({ allowed: true, remaining: 1, resetAtUtcMs: Date.now() });
 const UNAUTH_FN = async () => ({ authenticated: false, principal: null });
 
-function makePrincipal(role: SessionPrincipal["role"], allowedChannelIds: readonly string[] = ["default"], userId = `user-${role}`): SessionPrincipal {
-  return { userId, role, allowedChannelIds, issuedAtUtcMs: 1_700_000_000_000, expiresAtUtcMs: 1_700_003_600_000 };
+function principalFor(role: SessionPrincipal["role"], channelIds: readonly string[] | "all" = ["default"], userId = `user-${role}`): SessionPrincipal {
+  const channels = channelIds === "all" ? ({ kind: "all" } as const) : ({ kind: "channels", channelIds } as const);
+  return makePrincipal({ userId, role, channels, issuedAtUtcMs: 1_700_000_000_000, expiresAtUtcMs: 1_700_003_600_000 });
 }
 
 function buildTestApp(options: {
@@ -67,22 +68,22 @@ async function verifyProtectedRoute(
   const unauthRes = await sendRouteRequest(buildTestApp({ principal: null }).app, route);
   expect(unauthRes.headers.get("content-type")).toBe("application/json; charset=utf-8");
   await expectError(unauthRes, 401, "UNAUTHORIZED", "Authentication required");
-  await expectError(await sendRouteRequest(buildTestApp({ principal: makePrincipal("listener") }).app, route), 403, "FORBIDDEN", "Insufficient permissions");
+  await expectError(await sendRouteRequest(buildTestApp({ principal: principalFor("listener") }).app, route), 403, "FORBIDDEN", "Insufficient permissions");
   const isStudioRoute = route.path.startsWith("/api/studio/");
   if (!isStudioRoute) {
-    await expectError(await sendRouteRequest(buildTestApp({ principal: makePrincipal("dj") }).app, route), 403, "FORBIDDEN");
+    await expectError(await sendRouteRequest(buildTestApp({ principal: principalFor("dj") }).app, route), 403, "FORBIDDEN");
   }
   for (const role of ["admin", "dj"] as const) {
-    await expectError(await sendRouteRequest(buildTestApp({ principal: makePrincipal(role, ["other-channel"]) }).app, route, "default"), 403, "FORBIDDEN");
+    await expectError(await sendRouteRequest(buildTestApp({ principal: principalFor(role, ["other-channel"]) }).app, route, "default"), 403, "FORBIDDEN");
   }
   const scope = route.rateLimit.mode === "coordinator" ? route.rateLimit.scope : "";
   const adminSeen: RateLimitRequest[] = [];
-  const adminOk = await sendRouteRequest(buildTestApp({ principal: makePrincipal("admin", ["default"]), seenRateLimits: adminSeen, coordinator: adminCoordinator }).app, route);
+  const adminOk = await sendRouteRequest(buildTestApp({ principal: principalFor("admin", ["default"]), seenRateLimits: adminSeen, coordinator: adminCoordinator }).app, route);
   expect(adminOk.status).toBe(200);
   expect(adminSeen[0]?.key).toBe(`route:${scope}:actor:user:user-admin`);
   if (isStudioRoute) {
     const djSeen: RateLimitRequest[] = [];
-    const djOk = await sendRouteRequest(buildTestApp({ principal: makePrincipal("dj", ["default"]), seenRateLimits: djSeen, coordinator: djCoordinator }).app, route);
+    const djOk = await sendRouteRequest(buildTestApp({ principal: principalFor("dj", ["default"]), seenRateLimits: djSeen, coordinator: djCoordinator }).app, route);
     expect(djOk.status).toBe(200);
     expect(djSeen[0]?.key).toBe(`route:${scope}:actor:user:user-dj`);
   }
@@ -150,9 +151,9 @@ describe("worker/http/defineRoute AuthZ matrix & security guards", () => {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
       });
-    const djA = makePrincipal("dj", ["studio-1"], "dj-a");
-    const djB = makePrincipal("dj", ["studio-1"], "dj-b");
-    const admin = makePrincipal("admin", ["*"]);
+    const djA = principalFor("dj", ["studio-1"], "dj-a");
+    const djB = principalFor("dj", ["studio-1"], "dj-b");
+    const admin = principalFor("admin", "all");
 
     const acqA = await postAs(djA, "/api/studio/lease/acquire", { channelId: "studio-1", holderId: "spoofed", ttlSeconds: 30 });
     expect(acqA.status).toBe(200);
@@ -200,12 +201,12 @@ describe("worker/http/defineRoute AuthZ matrix & security guards", () => {
     const provider = new WebCryptoAuthProvider({
       session: { cookieName: "euno_session", sessionSecret: STRONG_SESSION_SECRET, ttlSeconds: 86_400, secure: true, sameSite: "Lax", path: "/" },
     });
-    const setCookie = await provider.issueSessionCookie({ userId: "dj-1", role: "dj", allowedChannelIds: ["studio-1"] });
+    const setCookie = await provider.issueSessionCookie({ userId: "dj-1", role: "dj", channels: { kind: "channels", channelIds: ["studio-1"] } });
     const cookieRequest = () => new Request("https://euno.test/api/studio/lease/acquire", { headers: { cookie: setCookie.split(";")[0] ?? "" } });
 
     const validAuth = await withSecret.authenticate(cookieRequest(), {});
     expect(validAuth.authenticated).toBe(true);
-    expect(validAuth.principal).toMatchObject({ userId: "dj-1", role: "dj", allowedChannelIds: ["studio-1"] });
+    expect(validAuth.principal).toMatchObject({ userId: "dj-1", role: "dj", channels: { kind: "channels", channelIds: ["studio-1"] } });
 
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
@@ -217,7 +218,7 @@ describe("worker/http/defineRoute AuthZ matrix & security guards", () => {
   });
 
   it("returns 429 with accurate retry-after when coordinator rate limit is exhausted", async () => {
-    const { app } = buildTestApp({ principal: makePrincipal("admin", ["*"]), allowRateLimit: false, rateLimitResetMs: Date.now() + 5_000 });
+    const { app } = buildTestApp({ principal: principalFor("admin", "all"), allowRateLimit: false, rateLimitResetMs: Date.now() + 5_000 });
     const res = await app.request("http://localhost/api/admin/ping");
     await expectError(res, 429, "RATE_LIMITED", "Too many requests");
     const retryAfter = Number(res.headers.get("retry-after"));
@@ -245,7 +246,7 @@ describe("worker/http/defineRoute AuthZ matrix & security guards", () => {
       });
       const app = new Hono<{ Bindings: TestBindings }>();
       registerRoutes(app, [postRoute, deleteRoute], {
-        authenticate: async () => ({ authenticated: true, principal: makePrincipal("admin", ["*"]) }),
+        authenticate: async () => ({ authenticated: true, principal: principalFor("admin", "all") }),
         checkRateLimit: NOOP_RATE_LIMIT, deriveActorKey: async () => "user:test",
       });
 

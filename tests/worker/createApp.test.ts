@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { AuthConfigError, WebCryptoAuthProvider } from "../../platform/adapters/auth";
 import { LocalCoordinator } from "../../platform/adapters/local";
+import { makePrincipal } from "../../platform/contracts";
 import { createApp, createRuntimeDeps } from "../../worker/app";
 import { parseAppConfig } from "../../worker/config";
 import { makeServices } from "./support/services";
@@ -25,7 +26,7 @@ const b64 = (v: string | Uint8Array): string =>
 async function ssoToken(secret: string, claims: Record<string, unknown> = {}): Promise<string> {
   const nowSec = Math.trunc(Date.now() / 1_000);
   const input = `${b64(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${b64(JSON.stringify({
-    iss: "euno", aud: "euno-api", sub: "dj-1", role: "dj", allowedChannelIds: ["default"], iat: nowSec - 5, nbf: nowSec - 5, exp: nowSec + 120, ...claims,
+    iss: "euno", aud: "euno-api", sub: "dj-1", role: "dj", channels: ["default"], iat: nowSec - 5, nbf: nowSec - 5, exp: nowSec + 120, ...claims,
   }))}`;
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return `${input}.${b64(new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(input))))}`;
@@ -35,7 +36,7 @@ async function sessionCookie(role: "admin" | "dj", userId = "u-1"): Promise<stri
   const provider = new WebCryptoAuthProvider({
     session: { cookieName: "euno_session", sessionSecret: STRONG_SESSION_SECRET, ttlSeconds: 86_400, secure: true, sameSite: "Lax", path: "/" },
   });
-  const header = await provider.issueSessionCookie({ userId, role, allowedChannelIds: role === "admin" ? ["*"] : ["default"] });
+  const header = await provider.issueSessionCookie({ userId, role, channels: role === "admin" ? { kind: "all" } : { kind: "channels", channelIds: ["default"] } });
   return header.split(";")[0] ?? "";
 }
 
@@ -105,7 +106,7 @@ describe("anonymous rate-limit keys", () => {
 
   it("uses the signed-in user for people who are signed in", async () => {
     const deps = createRuntimeDeps(makeServices(), parseAppConfig(SESSION));
-    const principal = { userId: "u-7", role: "dj", allowedChannelIds: [], issuedAtUtcMs: 0, expiresAtUtcMs: 1 } as const;
+    const principal = makePrincipal({ userId: "u-7", role: "dj", channels: { kind: "channels", channelIds: [] }, issuedAtUtcMs: 0, expiresAtUtcMs: 1 });
     expect(await deps.deriveActorKey(new Request("https://euno.test/"), principal, {})).toBe("user:u-7");
   });
 
