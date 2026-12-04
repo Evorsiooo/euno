@@ -9,3 +9,6 @@ Docs-only PR. Reviewer: one fresh, read-only reviewer with no writer history, ch
 - WARN, accepted: ADR 0001 and 0004 wording edits are factual corrections to match `LICENSE` and the code (no CLA exists; no edge cache is built). `AGENTS.md` still lists edge caching as a general stampede method, which is a rule for future code, not a claim about what exists.
 - WARN, fixed: step 9 now names the audit files (they live in the project's shared files, not in the repo).
 - WARN, fixed: Phase 4 step 1 is labelled as a split of a task named in two places, not a new decision.
+
+## Round 2: PASS (0 BLOCK, 0 WARN)
+- Round 1 fixes checked against `stryker.config.mjs`, `LICENSE`, `playwright.config.ts`, `git log` and the code. Nit: record this round, done here.
