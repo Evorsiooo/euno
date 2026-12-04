@@ -284,6 +284,23 @@ describe("core/studio/protocol — size limits and properties", () => {
     );
   });
 
+  it("property: a command is accepted exactly when its ids and text fit the limits", () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: STUDIO_MAX_ID_LENGTH + 20 }),
+        fc.integer({ min: 0, max: STUDIO_MAX_TEXT_LENGTH + 20 }),
+        (idLen, textLen) => {
+          const id = "x".repeat(idLen);
+          const text = "y".repeat(textLen);
+          const byId = parseStudioCommand(rawCmd("deck.load", { deckId: "A", trackId: id }));
+          expect(byId.ok).toBe(idLen >= 1 && idLen <= STUDIO_MAX_ID_LENGTH);
+          const byText = parseStudioCommand(rawCmd("autodj.skip", { reason: text }));
+          expect(byText.ok).toBe(textLen >= 1 && textLen <= STUDIO_MAX_TEXT_LENGTH);
+        },
+      ),
+    );
+  });
+
   it("keeps the log bounded, ordered and monotonic for any append order", () => {
     fc.assert(
       fc.property(
