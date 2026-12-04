@@ -17,7 +17,7 @@ Dependencies may only flow inward toward `core/` and `platform/` interfaces:
   - Application and service code depend on `platform/` interfaces—never raw provider SDKs—so Cloudflare remains the primary \$0 target without locking out other hosts ([ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md)).
 - **`modules/`** — Optional product features (e.g., reactions, lyrics, reports, importers) registered via versioned `ModuleManifest` contracts (schemas, routes, named UI slots).
   - *Core vs. Module Litmus Test:* If disabling it breaks Auto-DJ playback, scheduling, media ingest/`Prepare`, Live Studio, auth/roles, or quota safety—or if it swaps/pools infra providers like storage buckets or DBs—it belongs in `core/`, `platform/`, or base `app/`, not `modules/`. Removing or disabling any module must leave `core/` and the base application building and operating cleanly.
-- **`app/`** — Public player/schedule, live studio, and admin console composing `core/`, `platform/`, and registered `modules/`.
+- **`app/`** — *(Phase 3, not built yet.)* Public player/schedule, live studio, and admin console composing `core/`, `platform/`, and registered `modules/`.
   - Organized into replaceable slices (`shared/ui/` primitives, `entities/`, `features/<name>/{model,ui}/`, `widgets/`, and `shells/`) with a closed central navigation/UI-slot registry and mechanical dependency boundaries.
 
 ## Hosting, Usage & Transport (summary)
@@ -58,4 +58,4 @@ A serverless webradio only stays within free-tier compute, database, and egress 
 - **Control-plane routes (`worker/routes/`)**: `GET /api/clock` (stateless, `no-store`, zero DB/coordinator calls), `POST /api/studio/lease/{acquire,renew,release}` (lease `holderId` is always the authenticated principal; `force` release is admin-only), `GET` and `PUT /api/admin/usage` and `POST /api/admin/usage/preset` (site-wide admin only). Every route is declared through `defineRoute`.
 - **Schema**: Drizzle tables `users` (username and password only, no email; role and channel scope, ADR 0004), `stored_objects`, `pending_uploads`, `channel_leases`; migrations live in `drizzle/migrations/` (applied manually today; the app will apply them itself, ADR 0003).
 - **Secrets**: `SESSION_SECRET` (min 32 chars; weak values fail at start; today a missing value makes protected routes return `401`; it becomes optional and generated, ADR 0004), optional `CROSS_ORIGIN_SSO_SECRET` (min 32 chars) and `IP_HASH_SALT`. Other settings: see multi-host.md, "Settings read at start".
-- **Deploy scope**: the one-click deploy currently serves the Phase 1 placeholder shell plus `/api/health` and `/api/clock`. Product UI and the remaining workflows arrive in Phases 3 and 4.
+- **Deploy scope**: the one-click deploy currently serves a blank page plus `/api/health` and `/api/clock`. All UI starts in Phase 3; the remaining workflows arrive in Phase 4.

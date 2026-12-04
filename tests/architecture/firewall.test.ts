@@ -9,8 +9,15 @@ const eslint = new ESLint({
   overrideConfig: {
     languageOptions: {
       parserOptions: {
+        // The app/ files below do not exist yet (the UI arrives in Phase 3). The rules are
+        // already live, so these paths are linted as if they existed.
         projectService: {
+          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 16,
           allowDefaultProject: [
+            "app/features/station-status/ui/StationStatusCard.tsx",
+            "app/shared/ui/Button.tsx",
+            "app/shells/BaseShell.tsx",
+            "app/App.tsx",
             "app/features/station-status/ui/helper.ts",
             "app/features/station-status/helper.ts",
             "worker/services/x.ts",

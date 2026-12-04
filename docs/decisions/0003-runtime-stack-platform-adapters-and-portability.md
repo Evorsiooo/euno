@@ -14,7 +14,7 @@
 
 - **Language:** strict TypeScript across `core/`, `platform/`, `modules/`, `app/`.
 - **API:** **Hono** on Web-standard `Request`/`Response`/`fetch`, framework-neutral.
-- **UI:** **React + Vite** client-routed SPA from static assets (no Worker CPU for static navigation); persistent player shell; Admin, `Prepare` and Studio views lazy-loaded so listeners never download studio code.
+- **UI (planned, Phase 3; none built yet):** **React + Vite** client-routed SPA from static assets (no Worker CPU for static navigation); persistent player shell; Admin, `Prepare` and Studio views lazy-loaded so listeners never download studio code.
 - **Database:** **SQLite dialect with Drizzle ORM**, one schema for every host.
 - **Headless/embed:** public API served with the cross-origin policy in ADR 0004 (decision 5; **not built yet**, see the roadmap), embeddable `<iframe>` player and `@euno/client` SDK (`INTEGRATING.md`); parameterized by `stationId` / `channelId`.
 

@@ -20,9 +20,9 @@ Short summary; each decision's full text is in one ADR:
 - `AGENTS.md`, `README.md`, `CONTRIBUTING.md`, `docs/architecture.md`, and ADRs `0001`–`0005`.
 
 ## Phase 1 — Repo Scaffold & Mechanical Guardrails *(Complete)*
-- Single-deployable workspace layout (`core/`, `platform/`, `modules/`, `app/` with FSD slices + `app/custom/`, `@euno/client` SDK package, `modules/_template/`, one-click Cloudflare deploy config), strict TypeScript config, Vite + React + Tailwind v4 (`tokens.css`), Hono + Drizzle + Cloudflare/local bindings.
-- Wire mechanical enforcement: dependency-boundary firewall, `defineRoute` secure-by-default route builder, ESLint/Stylelint complexity/token/motion caps, closed navigation/slot registry skeleton, unit + `fast-check` + `StrykerJS` mutation testing, and Playwright (Chromium + WebKit) geometry & chaos harnesses.
-- **Exit gate:** Empty scaffold passes typecheck, lint/boundary/style checks, `defineRoute` enforcement, baseline Playwright geometry check, and isolated adversarial review.
+- Single-deployable workspace layout (`core/`, `platform/`, `modules/`, `@euno/client` SDK package, `modules/_template/`, one-click Cloudflare deploy config), strict TypeScript config, Vite, Hono + Drizzle + Cloudflare/local bindings.
+- Wire mechanical enforcement: dependency-boundary firewall, `defineRoute` secure-by-default route builder, ESLint/Stylelint complexity/token/motion caps, module registry skeleton, unit + `fast-check` + `StrykerJS` mutation testing, and Playwright (Chromium + WebKit) browser harnesses. There is no UI in Phase 1: the Phase 3 UI layout rules (`app/` boundaries, token and class lints) are already in the lint config, but no `app/` code exists yet.
+- **Exit gate:** Empty scaffold passes typecheck, lint/boundary/style checks, `defineRoute` enforcement, and isolated adversarial review.
 
 ## Phase 2 — Core Broadcast Engine ("Icecast") & `platform/` Spine *(NOT complete — in remediation)*
 - Clean-room `core/` (FSL): `ServerClock`, dual-deck playback state machine + Safari/Firefox drift servo, Automix transition planner/player + pluggable `TrackSelector`, gradual adaptive device tiering + optional AFK prompt hooks, and Live Studio WebAudio graph/command protocol.
@@ -45,6 +45,7 @@ Short summary; each decision's full text is in one ADR:
 
 ## Phase 3 — Pre-Code UX Spec, Design Tokens & Empty Shells
 - Written Information Architecture (IA) & task-flow spec covering Public (including customizable blocks), Studio, and Admin (including guided onboarding) flows.
+- Start the UI here; no UI code exists before this phase (the first-commit placeholder shell was removed). Add React and Tailwind v4 (they were removed with it), `app/` with its FSD slices and `app/custom/`, a real `index.html` entry (the current one is a blank page the browser tests load), the geometry and keyboard Playwright specs, and a decision on whether `build:no-modules` stays.
 - Build `tokens.css` (+ customizable `station.tokens.css`), `app/shared/ui/` primitives (on accessible headless primitives), closed navigation/slot registry, embeddable `<iframe>` shell, and the 3 empty layout shells (Public, Studio, Admin) under persistent top-level Player and Studio session controllers.
 - **Exit gate:** Design showcase and empty shells pass Playwright Chromium + WebKit geometry checks (`scrollWidth <= clientWidth`, `boundingBox()` alignment/zero-overlap across `320px/375px/768px/1280px` under 3–60 char stress text), keyboard navigation, and isolated adversarial review.
 

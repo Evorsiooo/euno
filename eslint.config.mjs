@@ -1,7 +1,6 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import boundaries from "eslint-plugin-boundaries";
-import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 import eunoPlugin from "./scripts/eslint-plugin-euno.mjs";
 
@@ -62,7 +61,6 @@ export default tseslint.config(
     plugins: {
       boundaries,
       euno: eunoPlugin,
-      "react-hooks": reactHooks,
     },
     settings: {
       "import/resolver": {
@@ -115,7 +113,6 @@ export default tseslint.config(
       ],
     },
     rules: {
-      ...reactHooks.configs.recommended.rules,
       "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/ban-ts-comment": [
         "error",
