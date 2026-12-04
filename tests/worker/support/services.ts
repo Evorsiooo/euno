@@ -25,5 +25,5 @@ export function makeServices(overrides: Partial<AppServices> = {}): AppServices 
     presets: CLOUDFLARE_USAGE_PRESETS,
     openDatabase: openTestDatabase,
   });
-  return { coordinator, local: coordinator, usage, voice: null, clientAddress: () => null, ...overrides };
+  return { coordinator, local: coordinator, usage, voice: null, cleanup: null, clientAddress: () => null, ...overrides };
 }

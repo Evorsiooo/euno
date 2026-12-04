@@ -1,4 +1,4 @@
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 import type { z } from "zod";
 import type {
   AuthVerificationResult,
@@ -89,6 +89,11 @@ export interface RouteRuntimeDeps<TBindings> {
     principal: SessionPrincipal | null,
     bindings: TBindings,
   ) => Promise<string>;
+  /**
+   * Optional work to start after a route has answered (for example lazy cleanup). It runs
+   * after the response where the host allows it, must not throw, and never delays the answer.
+   */
+  readonly afterRoute?: (event: { readonly path: string; readonly status: number }) => Promise<void>;
 }
 
 export function jsonError(status: number, code: string, message: string, extraHeaders?: HeadersInit): Response {
@@ -269,6 +274,16 @@ export function defineRoute<
   };
 }
 
+/** Runs `task` after the response where the host allows it (Workers `waitUntil`), else just lets it run. */
+function runInBackground(c: Context, task: Promise<void>): void {
+  try {
+    c.executionCtx.waitUntil(task);
+  } catch {
+    // This host has no execution context; the task is already running and is not awaited.
+    void task;
+  }
+}
+
 /**
  * Mounts typed routes onto a Hono app. This is the sole file permitted to call
  * Hono route registration methods directly.
@@ -286,6 +301,12 @@ export function registerRoutes<TBindings extends object>(
     }
     seen.add(key);
 
-    app.on(route.method, route.path, (c) => route.dispatch(c.env, c.req.raw, deps));
+    app.on(route.method, route.path, async (c) => {
+      const response = await route.dispatch(c.env, c.req.raw, deps);
+      if (deps.afterRoute !== undefined) {
+        runInBackground(c, deps.afterRoute({ path: route.path, status: response.status }));
+      }
+      return response;
+    });
   }
 }

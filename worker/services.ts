@@ -1,3 +1,8 @@
+import {
+  CleanupTrigger,
+  SqlCleanupSettingsStore,
+  createSweepRunner,
+} from "../platform/adapters/cleanup";
 import { RealtimeKitVoiceTransport } from "../platform/adapters/cloudflare/RealtimeKitVoiceTransport";
 import {
   BatchedUsageRecorder,
@@ -9,7 +14,8 @@ import {
   type UsagePreset,
 } from "../platform/adapters/usage";
 import { VoiceRouter, createVoiceBudgetView, createVoiceUsageSink } from "../platform/adapters/voice";
-import type { Database, UsageRecorder, UsageStore } from "../platform/contracts";
+import type { Database, ObjectStorage, UsageRecorder, UsageStore } from "../platform/contracts";
+import type { CleanupServices } from "./app";
 import type { VoiceConfig } from "./config";
 import type { UsageAdminServices } from "./routes";
 
@@ -107,4 +113,25 @@ export function createVoiceRouter(options: VoiceRuntimeOptions): VoiceRouter | n
     usage: createVoiceUsageSink(usage.recorder),
     log: options.log,
   });
+}
+
+export interface CleanupRuntimeOptions {
+  readonly db: Database;
+  readonly storage: ObjectStorage;
+  /** Receives failure detail for server logs. Never shown to visitors. */
+  readonly log: (detail: string) => void;
+  readonly nowFn?: () => number;
+}
+
+/** Lazy cleanup for any host that has a database and object storage (ADR 0003, decision 6). No cron. */
+export function createCleanupServices(options: CleanupRuntimeOptions): CleanupServices {
+  const settingsStore = new SqlCleanupSettingsStore(options.db, options.nowFn);
+  const trigger = new CleanupTrigger({
+    db: options.db,
+    settings: settingsStore,
+    sweep: createSweepRunner(options.db, options.storage),
+    log: options.log,
+    ...(options.nowFn === undefined ? {} : { nowFn: options.nowFn }),
+  });
+  return { settingsStore, poke: () => trigger.poke(), invalidate: () => trigger.invalidate() };
 }

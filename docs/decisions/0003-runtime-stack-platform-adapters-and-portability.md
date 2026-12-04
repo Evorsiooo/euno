@@ -60,6 +60,10 @@ Application code talks only to these (never vendor SDKs; lint enforces it): `Dat
 
 Lazy sweeps on admin and coordinator requests replace cron. Auto-DJ needs no cron (ADR 0004).
 
+- **How it works:** the shared app calls a `CleanupTrigger` after each successful admin or studio request. The trigger starts a sweep only if the admin's interval has passed since the last sweep anywhere. The time of the last sweep is kept in the app's database and claimed with one conditional write, so many isolates or processes racing still start one sweep per interval. Memory only limits how often one instance looks (at most once a minute). A failed sweep is logged and retried at the next interval.
+- **Admin settings** (stored in the database, with defaults until saved): on/off, interval, chunk size, chunks per run, grace time after an upload reservation expires. Nothing is hardcoded as a limit.
+- **Hosts:** the trigger and sweeper work on any host that has a database and object storage. A host that cannot supply storage yet passes no cleanup service and nothing runs.
+
 ### 7. Voice: several providers behind one contract
 
 - **Contract:** provider-neutral `VoiceTransport` (`platform/contracts/voiceTransport.ts`): capabilities, `openRoom`, `createJoin` returning a **join descriptor** (provider, client kind, endpoint, token, expiry, room reference) and `closeRoom`. Adapters keep no state; the caller keeps each provider's room reference in the polled studio state. Usage goes through a `VoiceUsageSink` and budgets come in through a read-only `VoiceBudgetView`, which the shared limits evaluator implements. The **router** (`platform/adapters/voice/`) picks a provider by admin priority and remaining budget; its decision logic is one pure function (`planVoice`). Roles stay in Euno. Not wired into a route yet.

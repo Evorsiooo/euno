@@ -1,9 +1,11 @@
 import type { RegisteredRoute } from "../http/defineRoute";
+import { createAdminCleanupRoutes, type CleanupRouteServices } from "./cleanup";
 import { createClockRoute } from "./clock";
 import { createAdminPingRoute, createHealthRoute } from "./health";
 import { createStudioLeaseRoutes, type StudioLeaseRouteServices } from "./studioLease";
 import { createAdminUsageRoutes, type UsageRouteServices } from "./usage";
 
+export type { CleanupAdminServices, CleanupRouteServices } from "./cleanup";
 export type { StudioLeaseRouteServices } from "./studioLease";
 export type { UsageAdminServices, UsagePresetInfo, UsageRouteServices } from "./usage";
 
@@ -13,7 +15,8 @@ export type { UsageAdminServices, UsagePresetInfo, UsageRouteServices } from "./
  */
 export interface WorkerRouteServices<TBindings>
   extends StudioLeaseRouteServices<TBindings>,
-    UsageRouteServices<TBindings> {}
+    UsageRouteServices<TBindings>,
+    CleanupRouteServices<TBindings> {}
 
 /** Builds the complete ordered list of typed Worker API routes. */
 export function createApiRoutes<TBindings>(
@@ -24,6 +27,7 @@ export function createApiRoutes<TBindings>(
     createClockRoute<TBindings>(),
     createAdminPingRoute<TBindings>(),
     ...createAdminUsageRoutes<TBindings>(services),
+    ...createAdminCleanupRoutes<TBindings>(services),
     ...createStudioLeaseRoutes<TBindings>(services),
   ];
 }

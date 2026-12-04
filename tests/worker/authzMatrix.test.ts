@@ -90,8 +90,8 @@ async function verifyProtectedRoute(
 
 describe("worker/http/defineRoute AuthZ matrix & security guards", () => {
   it("enforces 401, 403, and 200 across every non-public route with real contracts", async () => {
-    // The site-wide usage routes need an admin with access to every channel; tests/worker/usageRoutes.test.ts covers them.
-    const protectedRoutes = createApiRoutes<TestBindings>().filter((route) => route.auth.mode === "required" && !route.path.startsWith("/api/admin/usage"));
+    // The site-wide usage routes need an admin with access to every channel; tests/worker/usageRoutes.test.ts and cleanupRoutes.test.ts cover them.
+    const protectedRoutes = createApiRoutes<TestBindings>().filter((route) => route.auth.mode === "required" && !route.path.startsWith("/api/admin/usage") && !route.path.startsWith("/api/admin/cleanup"));
     expect(protectedRoutes.map((route) => `${route.method} ${route.path}`)).toEqual([
       "GET /api/admin/ping",
       "POST /api/studio/lease/acquire", "POST /api/studio/lease/renew", "POST /api/studio/lease/release",

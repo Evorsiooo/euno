@@ -80,6 +80,8 @@ function buildRuntime(env: Env): HostRuntime {
       usage,
       log: (detail) => console.error(`euno: voice: ${detail}`),
     }),
+    // Not wired: needs the R2 storage wiring (roadmap step 8). `createCleanupServices` is ready for it.
+    cleanup: null,
     clientAddress: (request) => request.headers.get("cf-connecting-ip"),
   };
   return { app: createApp(services, config), services };

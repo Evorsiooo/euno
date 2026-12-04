@@ -1,5 +1,5 @@
 /**
- * Optional anti-abuse bot guard and scheduled cleanup contracts (ADR 0002, ADR 0003).
+ * Optional anti-abuse bot guard contract (ADR 0002, ADR 0003). Cleanup is not a contract (ADR 0003, decision 6).
  */
 
 export interface BotGuardVerificationResult {
@@ -9,13 +9,4 @@ export interface BotGuardVerificationResult {
 
 export interface BotGuard {
   verifyToken(token: string, ephemeralActorKey: string): Promise<BotGuardVerificationResult>;
-}
-
-export interface CleanupSweepResult {
-  readonly expiredUploadsSwept: number;
-  readonly staleLeasesCleared: number;
-}
-
-export interface ScheduledCleanup {
-  runSweep(nowUtcMs: number): Promise<CleanupSweepResult>;
 }
