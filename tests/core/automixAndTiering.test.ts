@@ -296,7 +296,7 @@ describe("core/tiering/deviceTierLadder", () => {
     const cfg = { stepDownSampleCount: 2, stepUpSampleCount: 2, stepDownCooldownMs: 1_000, stepUpCooldownMs: 5_000 };
     let state = createTierLadderState("auto", cfg);
 
-    // Test each pressure trigger at exact boundary (frameDropRatio=0.25, audioGlitchCount=1, eventLoopLagMs=80, lowMemorySignal=true).
+    // Test each pressure trigger at exact boundary (frameDropRatio=0.25, audioGlitchCount=1, eventLoopLagMs=80).
     state = evaluateDeviceTierStep(state, { frameDropRatio: 0.25, audioGlitchCount: 0, eventLoopLagMs: 0 }, 100, true);
     state = evaluateDeviceTierStep(state, { frameDropRatio: 0, audioGlitchCount: 1, eventLoopLagMs: 0 }, 200, true);
     // full -> visual_trim keeps same audio pipeline, so audioTier updates immediately even when isTransitionActive=true.
@@ -307,13 +307,13 @@ describe("core/tiering/deviceTierLadder", () => {
     // Cooldown boundary: at 1_199 (elapsed 999 < 1000) does not step down yet; at 1_200 steps down & defers audio.
     state = evaluateDeviceTierStep(state, { frameDropRatio: 0, audioGlitchCount: 0, eventLoopLagMs: 80 }, 1_199, true);
     expect(state.visualTier).toBe("visual_trim");
-    state = evaluateDeviceTierStep(state, { frameDropRatio: 0, audioGlitchCount: 0, eventLoopLagMs: 0, lowMemorySignal: true }, 1_200, true);
+    state = evaluateDeviceTierStep(state, { frameDropRatio: 0, audioGlitchCount: 0, eventLoopLagMs: 80 }, 1_200, true);
     expect(state.visualTier).toBe("lightweight_crossfade");
     expect(state.audioTier).toBe("visual_trim");
     expect(state.pendingAudioTier).toBe("lightweight_crossfade");
 
-    // Flushing pending tier when isTransitionActive=false; exact healthy boundary (0.05, 0, 25, lowMemorySignal=false).
-    state = evaluateDeviceTierStep(state, { frameDropRatio: 0.05, audioGlitchCount: 0, eventLoopLagMs: 25, lowMemorySignal: false }, 1_300, false);
+    // Flushing pending tier when isTransitionActive=false; exact healthy boundary (0.05, 0, 25).
+    state = evaluateDeviceTierStep(state, { frameDropRatio: 0.05, audioGlitchCount: 0, eventLoopLagMs: 25 }, 1_300, false);
     expect(state.audioTier).toBe("lightweight_crossfade");
     expect(state.pendingAudioTier).toBeNull();
 

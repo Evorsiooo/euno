@@ -38,8 +38,12 @@ export interface DeviceHealthSample {
   readonly audioGlitchCount: number;
   /** Measured event-loop / main-thread lag in milliseconds (`>= 0`). */
   readonly eventLoopLagMs: number;
-  /** Optional browser memory-pressure hint. */
-  readonly lowMemorySignal?: boolean;
+  /**
+   * True when the tab was hidden or throttled during the window. Hidden pages
+   * report frame drops and lag that say nothing about the device, so such a
+   * sample is ignored and the ladder neither steps down nor up.
+   */
+  readonly tabHidden?: boolean;
 }
 
 /** Hysteresis thresholds and cooldown windows (all times in integer ms). */

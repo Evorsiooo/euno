@@ -5,7 +5,17 @@
 /** Current wire protocol version for Live Studio commands. */
 export const STUDIO_PROTOCOL_VERSION = 1 as const;
 
-/** Default maximum retained commands in a bounded replay log buffer. */
+/** Longest accepted id string (channel, session, actor, track, pad, host). */
+export const STUDIO_MAX_ID_LENGTH = 128;
+
+/** Longest accepted free text (broadcast title, marker label, skip reason). */
+export const STUDIO_MAX_TEXT_LENGTH = 200;
+
+/**
+ * Default maximum retained commands in the live sync buffer. This buffer
+ * only lets a late listener catch up on recent commands; it is not the
+ * replay record. Replay capture is persisted separately (Phase 4).
+ */
 export const DEFAULT_STUDIO_LOG_MAX_ENTRIES = 256;
 
 export type StudioDeckId = "A" | "B";

@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   BaseTrackSelector,
@@ -83,7 +84,7 @@ describe("core/automix/trackSelector — rotation modes & boundaries", () => {
       { playlistId: "pl-songs", mode: "once_per_x_songs", priority: 1, weight: 1, oncePerSongs: 3, lastTriggeredTrackCount: 3 },
       { playlistId: "pl-mins-zero", mode: "once_per_x_minutes", priority: 99, weight: 1, oncePerMinutes: 0 },
       { playlistId: "pl-mins", mode: "once_per_x_minutes", priority: 1, weight: 1, oncePerMinutes: 10, lastTriggeredUtcMs: 100_000 },
-      { playlistId: "pl-seq", mode: "sequential", priority: 5, weight: 1, nextSequentialIndex: 0 },
+      { playlistId: "pl-seq", mode: "sequential", priority: 5, weight: 1, sequentialCursor: null },
       { playlistId: "pl-gen-hi", mode: "general", priority: 2, weight: 1 },
       { playlistId: "pl-gen-lo", mode: "general", priority: 1, weight: 1000 },
       { playlistId: "pl-fb", mode: "fallback", priority: 1, weight: 1 },
@@ -111,14 +112,14 @@ describe("core/automix/trackSelector — rotation modes & boundaries", () => {
 
     const seq1 = pick(noOvr, 200_000, 0);
     expect(seq1?.track.trackId).toBe("seq-a");
-    expect(seq1?.nextSequentialIndex).toBe(1);
+    expect(seq1?.sequentialCursor).toEqual({ orderIndex: 1, trackId: "seq-a" });
     const seqWrap = pick(
-      noOvr.map((p) => (p.playlistId === "pl-seq" ? { ...p, nextSequentialIndex: 1 } : p)),
+      noOvr.map((p) => (p.playlistId === "pl-seq" ? { ...p, sequentialCursor: seq1?.sequentialCursor ?? null } : p)),
       200_000,
       0,
     );
     expect(seqWrap?.track.trackId).toBe("seq-b");
-    expect(seqWrap?.nextSequentialIndex).toBe(0);
+    expect(seqWrap?.sequentialCursor).toEqual({ orderIndex: 1, trackId: "seq-b" });
 
     const noSeq = noOvr.filter(
       (p) => p.mode !== "sequential" && p.mode !== "once_per_x_songs" && p.mode !== "once_per_x_minutes",
@@ -159,7 +160,7 @@ describe("core/automix/trackSelector — rotation modes & boundaries", () => {
     const tA = makeCandidate({ trackId: "s-1", playlistId: "pl-seq", orderIndex: 1, artistKey: "a1", albumKey: "al1" });
     const tB = makeCandidate({ trackId: "s-2", playlistId: "pl-seq", orderIndex: 2, artistKey: "a2", albumKey: "al2" });
     const seqPl: PlaylistRule[] = [
-      { playlistId: "pl-seq", mode: "sequential", priority: 1, weight: 1, nextSequentialIndex: 0 },
+      { playlistId: "pl-seq", mode: "sequential", priority: 1, weight: 1, sequentialCursor: null },
     ];
 
     const skipped = selector.selectNextTrack({
@@ -173,7 +174,7 @@ describe("core/automix/trackSelector — rotation modes & boundaries", () => {
     });
     expect(skipped?.track.trackId).toBe("s-2");
     expect(skipped?.relaxationLevel).toBe("strict");
-    expect(skipped?.nextSequentialIndex).toBe(0);
+    expect(skipped?.sequentialCursor).toEqual({ orderIndex: 2, trackId: "s-2" });
 
     const allBlocked = selector.selectNextTrack({
       nowUtcMs: 100_000,
@@ -189,6 +190,109 @@ describe("core/automix/trackSelector — rotation modes & boundaries", () => {
     });
     expect(allBlocked?.track.trackId).toBe("s-1");
     expect(allBlocked?.relaxationLevel).toBe("relaxed_all");
-    expect(allBlocked?.nextSequentialIndex).toBe(1);
+    expect(allBlocked?.sequentialCursor).toEqual({ orderIndex: 1, trackId: "s-1" });
+  });
+
+  it("keeps the sequential cursor stable when the playlist changes", () => {
+    const mk = (id: string, order: number, n: number) =>
+      makeCandidate({ trackId: id, playlistId: "pl-seq", orderIndex: order, artistKey: `a${n}`, albumKey: `al${n}` });
+    const [t1, t2, t3, t4] = [mk("t1", 1, 1), mk("t2", 2, 2), mk("t3", 3, 3), mk("t4", 4, 4)] as const;
+    const rule = (cursor: { orderIndex: number; trackId: string } | null): PlaylistRule[] => [
+      { playlistId: "pl-seq", mode: "sequential", priority: 1, weight: 1, sequentialCursor: cursor },
+    ];
+    const next = (candidates: TrackCandidate[], cursor: { orderIndex: number; trackId: string } | null) =>
+      selector.selectNextTrack({
+        nowUtcMs: 1_000_000,
+        nonJinglePlayCount: 0,
+        currentTrack: null,
+        playlists: rule(cursor),
+        candidates,
+        history: [],
+        separation: SEP,
+      });
+
+    const afterT1 = { orderIndex: 1, trackId: "t1" };
+    // A track added before the cursor does not shift what comes next.
+    expect(next([mk("t0", 0, 0), t1, t2, t3], afterT1)?.track.trackId).toBe("t2");
+    // The cursor's own track vanishing still resumes at its neighbour.
+    expect(next([t2, t3, t4], { orderIndex: 2, trackId: "t2" })?.track.trackId).toBe("t3");
+    expect(next([t1, t3, t4], { orderIndex: 2, trackId: "t2" })?.track.trackId).toBe("t3");
+    // Past the last track wraps to the first.
+    expect(next([t1, t2], { orderIndex: 2, trackId: "t2" })?.track.trackId).toBe("t1");
+    // Ties on order break by plain id comparison, not locale.
+    const upper = mk("B", 5, 6);
+    const lower = mk("a", 5, 7);
+    expect(next([lower, upper], null)?.track.trackId).toBe("B");
+  });
+
+  it("property: never returns dead air when a playable track exists, and only returns playable tracks", () => {
+    const trackArb = fc.record({
+      id: fc.integer({ min: 0, max: 30 }),
+      playable: fc.boolean(),
+      jingle: fc.boolean(),
+      duration: fc.constantFrom(0, 1_000, 180_000),
+    });
+    const modeArb = fc.constantFrom<PlaylistRule["mode"]>("general", "sequential", "fallback");
+    fc.assert(
+      fc.property(fc.array(trackArb, { maxLength: 20 }), modeArb, fc.integer({ min: 0, max: 1_000 }), (tracks, mode, seed) => {
+        const candidates = tracks.map((t, n) =>
+          makeCandidate({
+            trackId: `t${t.id}-${n}`,
+            playlistId: "pl",
+            artistKey: `a${n % 3}`,
+            albumKey: `al${n % 2}`,
+            orderIndex: n % 4,
+            isPlayable: t.playable,
+            isJingle: t.jingle,
+            durationMs: t.duration,
+          }),
+        );
+        const result = selector.selectNextTrack({
+          nowUtcMs: 1_000_000,
+          nonJinglePlayCount: 3,
+          currentTrack: null,
+          playlists: [{ playlistId: "pl", mode, priority: 1, weight: 1 }],
+          candidates,
+          history: [],
+          separation: SEP,
+          seed,
+        });
+        const usable = candidates.filter((c) => c.isPlayable && c.durationMs > 0);
+        if (usable.length === 0) {
+          expect(result).toBeNull();
+        } else {
+          expect(result).not.toBeNull();
+          expect(result?.track.isPlayable).toBe(true);
+          expect(result?.track.durationMs).toBeGreaterThan(0);
+        }
+      }),
+    );
+  });
+
+  it("property: a sequential playlist visits every track once per lap", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 12 }), (count) => {
+        const candidates = Array.from({ length: count }, (_, n) =>
+          makeCandidate({ trackId: `s${String(n).padStart(2, "0")}`, playlistId: "pl", orderIndex: n, artistKey: `a${n}`, albumKey: `al${n}` }),
+        );
+        let cursor: { orderIndex: number; trackId: string } | null = null;
+        const seen: string[] = [];
+        for (let n = 0; n < count * 2; n += 1) {
+          const result = selector.selectNextTrack({
+            nowUtcMs: 1_000_000,
+            nonJinglePlayCount: n,
+            currentTrack: null,
+            playlists: [{ playlistId: "pl", mode: "sequential", priority: 1, weight: 1, sequentialCursor: cursor }],
+            candidates,
+            history: [],
+            separation: SEP,
+          });
+          cursor = result?.sequentialCursor ?? null;
+          seen.push(result?.track.trackId ?? "none");
+        }
+        const ids = candidates.map((c) => c.trackId);
+        expect(seen).toEqual([...ids, ...ids]);
+      }),
+    );
   });
 });

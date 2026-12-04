@@ -36,8 +36,8 @@ async function parseTurnstilePayload(
       return null;
     }
     return parsed;
-  } catch (err) {
-    void err;
+  } catch {
+    // A body that is not valid JSON counts as a failed check; the caller denies.
     return null;
   }
 }
@@ -116,8 +116,8 @@ export class TurnstileBotGuard implements BotGuard {
         body: body.toString(),
         signal: controller.signal,
       });
-    } catch (err) {
-      void err;
+    } catch {
+      // Network failure or timeout: treated as "could not verify" by the caller.
       return null;
     } finally {
       clearTimeout(timer);

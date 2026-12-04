@@ -33,7 +33,12 @@ export interface TalkDetectorState {
   readonly config: TalkDetectorConfig;
 }
 
-/** Default hysteresis timings and thresholds tuned to prevent ducking pump. */
+/**
+ * Default hysteresis timings and thresholds. UNVALIDATED starting values:
+ * they have not been measured against real microphones or rooms, so a station
+ * must be able to change them, and they must be checked in the Live Studio
+ * phase. Levels are the host's mic level in dBFS.
+ */
 export const DEFAULT_TALK_DETECTOR_CONFIG: TalkDetectorConfig = {
   openThresholdDb: -32,
   closeThresholdDb: -42,
@@ -232,8 +237,12 @@ export function evaluateTalkDetector(
 }
 
 /**
- * Computes safe WebAudio compressor + makeup gain parameters for automatic
+ * Computes WebAudio compressor + makeup gain parameters for automatic
  * microphone voice leveling before the broadcast mix bus.
+ *
+ * All numbers here (target, ratio, knee, attack, release, limits) are
+ * UNVALIDATED starting values. `targetLufs` is compared with an RMS estimate,
+ * so the makeup gain is an approximation, not a loudness measurement.
  */
 export function computeVoiceLevellerParams(
   config: VoiceLevellerConfig = {},

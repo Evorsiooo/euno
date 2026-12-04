@@ -7,6 +7,7 @@ import type {
   StorageTargetId,
   StoredObjectHead,
 } from "../../contracts";
+import { sanitizeObjectKey } from "../../contracts";
 
 interface LocalStoredObject {
   readonly bytes: Uint8Array;
@@ -28,23 +29,6 @@ export interface LocalObjectStorageOptions {
   readonly targets: readonly StorageTargetConfig[];
   /** Optional clock source in UTC milliseconds for deterministic testing. */
   readonly nowFn?: () => number;
-}
-
-function validateSafeKey(key: string): string {
-  if (typeof key !== "string" || key.length === 0 || key.startsWith("/") || key.includes("\\")) {
-    throw new Error("Invalid object key: must be a non-empty relative path");
-  }
-  for (let i = 0; i < key.length; i += 1) {
-    const code = key.charCodeAt(i);
-    if (code < 0x20 || code === 0x7f) {
-      throw new Error("Invalid object key: control characters are forbidden");
-    }
-  }
-  const segments = key.split("/");
-  if (segments.some((seg) => seg.length === 0 || seg === "." || seg === "..")) {
-    throw new Error("Invalid object key: empty or traversal segments are forbidden");
-  }
-  return key;
 }
 
 function encodePathSegments(key: string): string {
@@ -126,7 +110,7 @@ export class LocalObjectStorage implements ObjectStorage {
     if (request.contentType.trim().length === 0) {
       throw new Error("PresignedPutRequest.contentType must be non-empty");
     }
-    const safeKey = validateSafeKey(request.key);
+    const safeKey = sanitizeObjectKey(request.key);
     const nowUtcMs = Math.trunc(this.nowFn());
     const expiresAtUtcMs = nowUtcMs + Math.trunc(request.expiresInSeconds * 1_000);
     const token = `grant-${this.nextGrantSeq++}`;
@@ -187,7 +171,7 @@ export class LocalObjectStorage implements ObjectStorage {
     options: { readonly contentType?: string; readonly ifNoneMatchStar?: boolean } = {},
   ): Promise<StoredObjectHead> {
     this.requireTarget(targetId);
-    const safeKey = validateSafeKey(key);
+    const safeKey = sanitizeObjectKey(key);
     const bucket = this.requireBucket(targetId);
 
     if (options.ifNoneMatchStar === true && bucket.has(safeKey)) {
@@ -210,7 +194,7 @@ export class LocalObjectStorage implements ObjectStorage {
   /** Reads stored object metadata or `null` if missing. */
   async head(targetId: StorageTargetId, key: string): Promise<StoredObjectHead | null> {
     this.requireTarget(targetId);
-    const safeKey = validateSafeKey(key);
+    const safeKey = sanitizeObjectKey(key);
     const entry = this.requireBucket(targetId).get(safeKey);
     if (!entry) {
       return null;
@@ -227,7 +211,7 @@ export class LocalObjectStorage implements ObjectStorage {
   /** Reads an exact inclusive byte slice (`startByte..endByte`) from `targetId`/`key`. */
   async readRange(targetId: StorageTargetId, key: string, range: ByteRange): Promise<Uint8Array> {
     this.requireTarget(targetId);
-    const safeKey = validateSafeKey(key);
+    const safeKey = sanitizeObjectKey(key);
     if (
       !Number.isInteger(range.startByte) ||
       !Number.isInteger(range.endByte) ||
@@ -250,14 +234,14 @@ export class LocalObjectStorage implements ObjectStorage {
   /** Deletes `key` from `targetId` idempotently. */
   async delete(targetId: StorageTargetId, key: string): Promise<void> {
     this.requireTarget(targetId);
-    const safeKey = validateSafeKey(key);
+    const safeKey = sanitizeObjectKey(key);
     this.requireBucket(targetId).delete(safeKey);
   }
 
   /** Builds the public URL for `targetId`/`key`. */
   getPublicUrl(targetId: StorageTargetId, key: string): string {
     const target = this.requireTarget(targetId);
-    const safeKey = validateSafeKey(key);
+    const safeKey = sanitizeObjectKey(key);
     const base = target.publicBaseUrl.replace(/\/+$/, "");
     return `${base}/${encodePathSegments(safeKey)}`;
   }
