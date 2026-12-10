@@ -17,14 +17,14 @@ Do not assume or introduce a framework, styling system, database or runtime that
 | Routes, auth, secrets, rate limits, error text, update notice | [ADR 0004](docs/decisions/0004-control-plane-concurrency-and-auth.md) |
 | UI, modules, lint locks, CI, reviews | [ADR 0005](docs/decisions/0005-ui-architecture-ux-process-and-modules.md) |
 | Layers and code layout | [`docs/architecture.md`](docs/architecture.md) |
-| Not decided yet | [`docs/open-questions.md`](docs/open-questions.md) |
+| Product questions waiting for the user | [`docs/open-questions.md`](docs/open-questions.md) (only these; to-dos and facts a real run settles go in the roadmap step that checks them, technical choices are decided and recorded in place in the ADR or roadmap) |
 
 `docs/decisions/0006` to `0015` are one-line pointers to the five ADRs above; do not read them.
 
 ## The project in one page
 
 - **Goal:** a station owner deploys Euno on a free tier with very few accounts and steps, and never needs a server running. Auto-DJ, live browser studio, media management and public playback all work without a VPS.
-- **Hosts:** Cloudflare Workers (D1, R2, Durable Object) is the main test target for the whole site; a Node container (covers Fly, Oracle, home servers) is a day-one target; its recorded tests, like every other host's, come after the whole site is built (roadmap, host-tests step; order in [open question 1](docs/open-questions.md)). Cloud Run, Vercel, Netlify and others "should work" until a recorded run exists. One shared app; each host has only a thin entry file. Nothing is deployed off Cloudflare yet.
+- **Hosts:** Cloudflare Workers (D1, R2, Durable Object) is the main test target for the whole site; a Node container (covers Fly, Oracle, home servers) is a day-one target; its recorded tests, like every other host's, come after the whole site is built (roadmap, host-tests step; order in [roadmap](docs/roadmap.md)). Cloud Run, Vercel, Netlify and others "should work" until a recorded run exists. One shared app; each host has only a thin entry file. Nothing is deployed off Cloudflare yet.
 - **Data:** one SQLite dialect (D1, local file, or Turso). Storage is any S3-compatible provider (R2 is one option). The coordinator (leases, rate limits, counters) lives in the app's own database; Cloudflare keeps its Durable Object. The app migrates itself; no cron; secrets are generated if unset; one setup code creates the first admin.
 - **Limits:** usage is tracked on every host with neutral metric names. Limits are admin settings, never hardcoded, and can be switched off. Presets are dated, sourced and never applied silently.
 - **Voice:** several providers behind one contract: Cloudflare first, then Daily, then LiveKit. Switching is designed to be as seamless as possible (prepare early, pre-warm, crossfade). When free voice runs out, listeners keep music, the DJ is never cut. Chat and studio control use polling (no WebSockets or SSE).
