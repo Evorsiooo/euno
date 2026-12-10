@@ -16,4 +16,10 @@ Independent read-only review of the first push (3467bc9). Verdict: **PASS with W
 
 Everything else held up: authorization (401 and 403 for every group on GET and PUT), no public leak of admin groups, generic error text, backward-compatible signatures, layering.
 
-A second independent re-review of the fixes is recorded below once done.
+## Re-review of the fixes (5da65c2)
+
+Independent read-only re-review: **PASS with WARN, no BLOCK**. Typecheck, lint and 424 tests clean. W1, W4 and W5 fixed. Remaining notes, handled as follows:
+
+- W3 is only partly fixed: a floor of 5 does not stop 5 requests per day. The roadmap now says so plainly.
+- The roadmap pointed the Turnstile and storage timeouts to step 8, which does not build those adapters. Reworded: no step names this yet.
+- Not covered by a test: a late result after a settings read timeout, a route-level PUT whose write fails, and lowering the accepted rounds below stored hashes. Open, low risk.
