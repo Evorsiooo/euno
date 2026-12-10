@@ -228,6 +228,8 @@ export const SERVER_GROUP = defineGroup(
   {
     /** How long this app keeps the settings in memory before it reads them again. */
     settingsCacheSeconds: int(30, 1, 3_600),
+    /** How long one settings read may take before the last known values are used. */
+    settingsReadTimeoutMs: int(3_000, 100, 60_000),
     turnstileTimeoutMs: int(5_000, 100, 120_000),
     storageRequestTimeoutMs: int(10_000, 100, 600_000),
     /** How long cleanup remembers its settings before it reads them again. */
@@ -261,9 +263,13 @@ export const SECURITY_GROUP = defineGroup(
   "security",
   "admin",
   {
-    pbkdf2Iterations: int(100_000, 1, 10_000_000),
-    /** Highest round count an existing stored hash may have and still be accepted. */
-    pbkdf2MaxAcceptedIterations: int(100_000, 1, 10_000_000),
+    pbkdf2Iterations: int(100_000, 10_000, 10_000_000),
+    /**
+     * Highest round count an existing stored hash may have and still be accepted. Setting it
+     * below the rounds of hashes already stored makes those users unable to sign in, so
+     * lower it only after the stored hashes are known.
+     */
+    pbkdf2MaxAcceptedIterations: int(100_000, 10_000, 10_000_000),
   },
   (v) => v.pbkdf2Iterations <= v.pbkdf2MaxAcceptedIterations,
 );

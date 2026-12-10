@@ -100,6 +100,48 @@ describe("SettingsService", () => {
     expect((await a.get("studioLease")).defaultTtlSeconds).toBe(90);
   });
 
+  it("refuses rate limits and password rounds low enough to lock people out", () => {
+    const limits = SETTINGS_GROUPS.rateLimits;
+    const tooLow = { ...limits.defaults, "admin.settings.write": { maxRequests: 1, windowSeconds: 86_400 } };
+    expect(limits.schema.safeParse(tooLow).success).toBe(false);
+    expect(SETTINGS_GROUPS.security.schema.safeParse({ pbkdf2Iterations: 1, pbkdf2MaxAcceptedIterations: 1 }).success).toBe(false);
+    expect(SETTINGS_GROUPS.security.schema.safeParse(SETTINGS_GROUPS.security.defaults).success).toBe(true);
+  });
+
+  it("gives up on a settings read that hangs and keeps the last values", async () => {
+    vi.useFakeTimers();
+    try {
+      const db = openTestDatabase();
+      const hung: Database = {
+        query: () => new Promise(() => undefined),
+        execute: (sql, params) => db.execute(sql, params),
+        batch: (statements) => db.batch(statements),
+        maxBatchSize: db.maxBatchSize,
+      };
+      const logs: string[] = [];
+      const service = new SettingsService(hung, { log: (l) => logs.push(l) });
+      const pending = service.get("studioLease");
+      await vi.advanceTimersByTimeAsync(SETTINGS_GROUPS.server.defaults.settingsReadTimeoutMs + 10);
+      expect((await pending).defaultTtlSeconds).toBe(30);
+      expect(logs).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("reports a failed save without changing the values in use", async () => {
+    const db = openTestDatabase();
+    const failing: Database = {
+      query: (sql, params) => db.query(sql, params),
+      execute: () => Promise.reject(new Error("write failed")),
+      batch: (statements) => db.batch(statements),
+      maxBatchSize: db.maxBatchSize,
+    };
+    const service = new SettingsService(failing);
+    await expect(service.save("studioLease", { ...STUDIO_LEASE_GROUP.defaults, defaultTtlSeconds: 60 })).rejects.toThrow();
+    expect((await service.get("studioLease")).defaultTtlSeconds).toBe(30);
+  });
+
   it("keeps the last known values when the database cannot be read, and peek never waits", async () => {
     const db = openTestDatabase();
     const logs: string[] = [];

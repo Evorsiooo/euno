@@ -37,7 +37,8 @@ function defaultsSnapshot(): Snapshot {
  * - A saved value may omit fields added later; the defaults fill the gap.
  * - Values are cached in memory for `server.settingsCacheSeconds` (itself a setting).
  *   `save` drops this instance's cache at once; other instances catch up within that time.
- * - If the database cannot be read, the last known values are kept (or the defaults on
+ * - If the database cannot be read or does not answer within `server.settingsReadTimeoutMs`, the
+ *   last known values are kept (or the defaults on
  *   first use) and the next read tries again after the same cache time.
  */
 export class SettingsService {
@@ -121,9 +122,9 @@ export class SettingsService {
   private async load(generation: number): Promise<void> {
     const startedAt = this.nowFn();
     try {
-      const result = await this.db.query<SettingsRow>("SELECT key, value_json FROM app_settings WHERE key LIKE ?", [
-        `${KEY_PREFIX}%`,
-      ]);
+      const result = await this.withTimeout(
+        this.db.query<SettingsRow>("SELECT key, value_json FROM app_settings WHERE key LIKE ?", [`${KEY_PREFIX}%`]),
+      );
       if (generation !== this.generation) {
         return;
       }
@@ -135,6 +136,16 @@ export class SettingsService {
       this.loadedAtMs = startedAt;
       this.loading = null;
     }
+  }
+
+  /** A read that hangs gives up after `server.settingsReadTimeoutMs`, so one stuck query cannot stall every request. */
+  private withTimeout<T>(work: Promise<T>): Promise<T> {
+    const ms = this.snapshot.server.settingsReadTimeoutMs;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("settings read timed out")), ms);
+    });
+    return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
   }
 
   private parseRows(rows: readonly SettingsRow[]): Snapshot {

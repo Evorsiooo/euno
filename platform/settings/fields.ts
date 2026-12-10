@@ -94,11 +94,17 @@ export interface RateLimitValue {
   readonly windowSeconds: number;
 }
 
+/**
+ * Lowest request count an admin may save. A limit of 1 in a day could lock the admin out of
+ * the settings routes with only a database edit as recovery, so a small floor is enforced.
+ */
+export const RATE_LIMIT_MIN_REQUESTS = 5;
+
 export function rate(maxRequests: number, windowSeconds: number): FieldSpec<RateLimitValue> {
   return {
     default: { maxRequests, windowSeconds },
     schema: z
-      .object({ maxRequests: z.number().int().min(1).max(1_000_000), windowSeconds: z.number().int().min(1).max(86_400) })
+      .object({ maxRequests: z.number().int().min(RATE_LIMIT_MIN_REQUESTS).max(1_000_000), windowSeconds: z.number().int().min(1).max(86_400) })
       .strict(),
   };
 }
