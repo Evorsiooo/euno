@@ -15,6 +15,8 @@ declare global {
       starts: string[];
       /** Wall-clock time of each seek the machine asked for, and the server time the tempo plan of track 2 ends. */
       seekTimes: number[];
+      /** Wall-clock time of each `set_deck_rate` command (the first one is the plan's own). */
+      rateTimes: number[];
       tempoPlanEndUtcMs: number;
       gains: Record<"A" | "B", GainNode>;
       decks: Record<"A" | "B", HTMLAudioElement>;
@@ -57,6 +59,7 @@ async function installHost(page: Page, scenario: "good" | "bad-media" | "tempo")
       const expectedPause: Record<"A" | "B", boolean> = { A: false, B: false };
       const log: string[] = [];
       const seekTimes: number[] = [];
+      const rateTimes: number[] = [];
       const audioCtx = new AudioContext();
       // Each deck's sound goes through its own gain node, so fades run on the audio clock.
       const gains = { A: audioCtx.createGain(), B: audioCtx.createGain() } as Record<"A" | "B", GainNode>;
@@ -128,7 +131,7 @@ async function installHost(page: Page, scenario: "good" | "bad-media" | "tempo")
 
       const adjustDeck = (cmd: Extract<CoreModuleNs.PlaybackCommand, { type: "seek_deck" | "set_deck_rate" | "ramp_deck_rate" }>): void => {
         if (cmd.type === "seek_deck") { seekTimes.push(Date.now()); decks[cmd.deck].currentTime = cmd.positionMs / 1_000; }
-        else if (cmd.type === "set_deck_rate") decks[cmd.deck].playbackRate = cmd.rate;
+        else if (cmd.type === "set_deck_rate") { rateTimes.push(Date.now()); decks[cmd.deck].playbackRate = cmd.rate; }
         else runRamp(cmd);
       };
 
@@ -167,6 +170,7 @@ async function installHost(page: Page, scenario: "good" | "bad-media" | "tempo")
         log,
         starts,
         seekTimes,
+        rateTimes,
         // Track 2 starts at now0 + 2,500 ms; the tempo plan holds 500 ms (the overlap) and returns over 1,500 ms.
         tempoPlanEndUtcMs: now0 + 2_500 + 500 + 1_500,
         gains,
@@ -261,6 +265,10 @@ test("tempo matching on real audio elements: the incoming deck plays faster with
   await expect.poll(() => page.evaluate(() => window.__host?.decks.B.playbackRate ?? 2), { timeout: 8_000 }).toBeCloseTo(1, 3);
   // The machine does not correct drift while the plan runs. (After it, the real engine may seek: that is real-device data, not a failure here.)
   expect(await page.evaluate(() => window.__host?.seekTimes.filter((at) => at < (window.__host?.tempoPlanEndUtcMs ?? 0)))).toEqual([]);
+  // Nor a speed nudge: the only rate command before the plan ends is the plan's own.
+  expect(await page.evaluate(() => window.__host?.rateTimes.filter((at) => at < (window.__host?.tempoPlanEndUtcMs ?? 0)).length)).toBe(1);
+  // Record what the engine did after the plan (real-device data for the roadmap).
+  console.log("tempo-test seeks after plan end (ms):", JSON.stringify(await page.evaluate(() => window.__host?.seekTimes.map((at) => at - (window.__host?.tempoPlanEndUtcMs ?? 0)))));
   expect(await page.evaluate(() => window.__host?.decks.B.paused)).toBe(false);
   expect(pageErrors).toEqual([]);
 });
