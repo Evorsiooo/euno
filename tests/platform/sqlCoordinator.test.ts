@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ExpiredDataSweeper } from "../../platform/adapters/cleanup";
 import { SqlCoordinator } from "../../platform/adapters/coordinator";
 import { LocalDatabase, LocalObjectStorage } from "../../platform/adapters/local";
-import { DatabaseBatchLimitError, type Database } from "../../platform/contracts";
+import { DatabaseBatchLimitError, type Database, type SqlParam } from "../../platform/contracts";
 
 const T0 = 1_700_000_000_000;
 
@@ -103,34 +103,50 @@ describe("SqlCoordinator", () => {
   });
 
   it("tries again once when the holder it lost to expired and was removed in between", async () => {
-    const { db } = build();
     const inner = openDb();
-    let hiddenReads = 0;
+    let reads = 0;
+    const clock = { now: T0 };
     const flaky: Database = {
       maxBatchSize: inner.maxBatchSize,
       execute: (sql, params) => inner.execute(sql, params),
       batch: (statements) => inner.batch(statements),
       query: async (sql, params) => {
-        if (sql.startsWith("SELECT holder_id") && hiddenReads > 0) {
-          hiddenReads -= 1;
+        if (sql.startsWith("SELECT")) {
+          reads += 1;
+          // The holder vanishes right after our lost write.
+          await inner.execute("DELETE FROM channel_leases", []);
           return { rows: [], rowsWritten: 0 };
         }
         return inner.query(sql, params);
       },
     };
-    db.close();
-    const coord = new SqlCoordinator({ db: flaky, nowFn: () => T0 });
+    const coord = new SqlCoordinator({ db: flaky, nowFn: () => clock.now });
     await coord.acquireLease({ channelId: "c", holderId: "a", ttlSeconds: 10 });
-    hiddenReads = 1;
-    // `b` loses, finds no row (it vanished), retries and wins.
-    await inner.execute("UPDATE channel_leases SET expires_at_utc_ms = ?", [T0]);
     expect((await coord.acquireLease({ channelId: "c", holderId: "b", ttlSeconds: 10 })).acquired).toBe(true);
+    expect(reads).toBe(1);
     // Never finds a row and never wins: reports the lease as free rather than looping.
-    const stuck = new SqlCoordinator({
-      db: { ...flaky, query: async () => ({ rows: [], rowsWritten: 0 }) },
-      nowFn: () => T0,
-    });
+    reads = 0;
+    const stuck = new SqlCoordinator({ db: { ...flaky, query: async () => ({ rows: [], rowsWritten: 0 }) }, nowFn: () => T0 });
     expect(await stuck.acquireLease({ channelId: "c", holderId: "x", ttlSeconds: 10 })).toEqual({ acquired: false, currentHolderId: null, expiresAtUtcMs: 0 });
     await expect(stuck.checkAndIncrementRateLimit({ key: "k", maxRequests: 1, windowSeconds: 1 })).rejects.toThrow();
+  });
+
+  it("does not write when a call is refused", async () => {
+    const { db, coord } = build();
+    const req = { key: "k", maxRequests: 1, windowSeconds: 60 };
+    await coord.checkAndIncrementRateLimit(req);
+    const counting: Database = {
+      maxBatchSize: db.maxBatchSize,
+      execute: (sql, params) => db.execute(sql, params),
+      batch: (statements) => db.batch(statements),
+      query: async <TRow extends Record<string, unknown>>(sql: string, params?: readonly SqlParam[]) => {
+        const r = await db.query<TRow>(sql, params);
+        expect(r.rowsWritten).toBe(0);
+        return r;
+      },
+    };
+    const refused = await new SqlCoordinator({ db: counting, nowFn: () => T0 }).checkAndIncrementRateLimit(req);
+    expect(refused).toEqual({ allowed: false, remaining: 0, resetAtUtcMs: T0 + 60_000 });
+    expect((await db.query<{ count: number }>("SELECT count FROM rate_limits")).rows).toEqual([{ count: 1 }]);
   });
 });

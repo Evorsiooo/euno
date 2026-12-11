@@ -89,7 +89,7 @@ Nothing moves from "should work" to "tested on" without a recorded run.
 
 **Rule that keeps this safe: a Node entry running more than one process must use a libSQL/Turso database, not a SQLite file.** The entry refuses to start with a file path when told it is one of several instances (see config in section 3).
 
-**Clock.** Instances supply `now`. Leases last tens of seconds, so small skew is acceptable (INFERRED); where the database offers its own clock the coordinator uses it.
+**Clock.** Instances supply `now`. Leases last tens of seconds, so small skew is acceptable (INFERRED). `SqlCoordinator` uses the instance clock; a database clock is not used.
 
 **What was not needed:** Turso as a coordinator on top of D1, Redis-style stores, row locks, interactive transactions.
 

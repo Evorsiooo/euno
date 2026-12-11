@@ -127,29 +127,36 @@ export class SqlCoordinator implements Coordinator, UsageStore {
   }
 
   /**
-   * Fixed window. One upsert starts a new window when the old one ended, and otherwise adds 1.
-   * The count keeps rising past the limit, so a count above the limit means the call is refused.
+   * Fixed window. One upsert starts a new window when the old one ended, and otherwise adds 1, but
+   * only while the count is below the limit. A refused call therefore writes nothing (it only reads
+   * the row back), so a flood does not spend the host's write budget.
    */
   async checkAndIncrementRateLimit(request: RateLimitRequest): Promise<RateLimitResult> {
     const { maxRequests, windowMs } = validateRateLimitRequest(request);
-    const now = Math.trunc(this.nowFn());
-    const result = await this.db.query<RateRow>(
-      `INSERT INTO rate_limits (bucket_key, count, reset_at_utc_ms) VALUES (?, 1, ?)
-       ON CONFLICT(bucket_key) DO UPDATE SET
-         count = CASE WHEN rate_limits.reset_at_utc_ms <= ? THEN 1 ELSE rate_limits.count + 1 END,
-         reset_at_utc_ms = CASE WHEN rate_limits.reset_at_utc_ms <= ? THEN excluded.reset_at_utc_ms ELSE rate_limits.reset_at_utc_ms END
-       RETURNING count, reset_at_utc_ms`,
-      [request.key, now + windowMs, now, now],
-    );
-    const row = result.rows[0];
-    if (row === undefined) {
-      throw new Error("Rate limit counter returned no row");
+    // One retry: the row of a finished window may be swept between our write and our read.
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const now = Math.trunc(this.nowFn());
+      const counted = await this.db.query<RateRow>(
+        `INSERT INTO rate_limits (bucket_key, count, reset_at_utc_ms) VALUES (?, 1, ?)
+         ON CONFLICT(bucket_key) DO UPDATE SET
+           count = CASE WHEN rate_limits.reset_at_utc_ms <= ? THEN 1 ELSE rate_limits.count + 1 END,
+           reset_at_utc_ms = CASE WHEN rate_limits.reset_at_utc_ms <= ? THEN excluded.reset_at_utc_ms ELSE rate_limits.reset_at_utc_ms END
+         WHERE rate_limits.reset_at_utc_ms <= ? OR rate_limits.count < ?
+         RETURNING count, reset_at_utc_ms`,
+        [request.key, now + windowMs, now, now, now, maxRequests],
+      );
+      const row = counted.rows[0];
+      if (row !== undefined) {
+        return { allowed: true, remaining: Math.max(0, maxRequests - row.count), resetAtUtcMs: row.reset_at_utc_ms };
+      }
+      const current = (
+        await this.db.query<RateRow>("SELECT count, reset_at_utc_ms FROM rate_limits WHERE bucket_key = ?", [request.key])
+      ).rows[0];
+      if (current !== undefined) {
+        return { allowed: false, remaining: 0, resetAtUtcMs: current.reset_at_utc_ms };
+      }
     }
-    return {
-      allowed: row.count <= maxRequests,
-      remaining: Math.max(0, maxRequests - row.count),
-      resetAtUtcMs: row.reset_at_utc_ms,
-    };
+    throw new Error("Rate limit counter returned no row");
   }
 
   /** All increments are validated first and written as one atomic batch. */
