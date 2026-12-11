@@ -33,8 +33,15 @@
     {
       "idx": 4,
       "version": "6",
-      "when": 1797014836633,
-      "tag": "0004_password_reset_codes",
+      "when": 1797014801561,
+      "tag": "0004_sql_coordinator_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797015961750,
+      "tag": "0005_password_reset_codes",
       "breakpoints": true
     }
   ]

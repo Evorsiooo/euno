@@ -8,6 +8,7 @@ import type {
   UsageReading,
   UsageStore,
 } from "../../contracts";
+import { validateLeaseRequest, validateRateLimitRequest } from "../coordinator/validate";
 import { MemoryUsageStore } from "../usage/MemoryUsageStore";
 
 interface LocalLeaseRecord {
@@ -26,35 +27,6 @@ export interface LocalCoordinatorOptions {
   readonly nowFn?: () => number;
 }
 
-function validateLeaseInput(request: LeaseRequest): number {
-  if (request.channelId.trim().length === 0) {
-    throw new Error("LeaseRequest.channelId must be a non-empty string");
-  }
-  if (request.holderId.trim().length === 0) {
-    throw new Error("LeaseRequest.holderId must be a non-empty string");
-  }
-  if (!Number.isFinite(request.ttlSeconds) || request.ttlSeconds <= 0) {
-    throw new RangeError("LeaseRequest.ttlSeconds must be a positive finite number");
-  }
-  return Math.max(1, Math.trunc(request.ttlSeconds * 1_000));
-}
-
-function validateRateLimitInput(request: RateLimitRequest): { maxRequests: number; windowMs: number } {
-  if (request.key.trim().length === 0) {
-    throw new RangeError("RateLimitRequest.key must be a non-empty string");
-  }
-  if (!Number.isInteger(request.maxRequests) || request.maxRequests < 1) {
-    throw new RangeError("RateLimitRequest.maxRequests must be a positive finite integer");
-  }
-  if (!Number.isInteger(request.windowSeconds) || request.windowSeconds < 1) {
-    throw new RangeError("RateLimitRequest.windowSeconds must be a positive finite integer");
-  }
-  return {
-    maxRequests: request.maxRequests,
-    windowMs: request.windowSeconds * 1_000,
-  };
-}
-
 /**
  * Deterministic in-memory `Coordinator` and `UsageStore` for local tests
  * and non-Cloudflare single-process development (ADR 0003, ADR 0004).
@@ -71,7 +43,7 @@ export class LocalCoordinator implements Coordinator, UsageStore {
 
   /** Atomically acquires a TTL lease for `request.channelId`, reporting conflicts. */
   async acquireLease(request: LeaseRequest): Promise<LeaseAcquireResult> {
-    const ttlMs = validateLeaseInput(request);
+    const ttlMs = validateLeaseRequest(request);
     const nowUtcMs = Math.trunc(this.nowFn());
     const nextExpiryUtcMs = nowUtcMs + ttlMs;
     const existing = this.leases.get(request.channelId);
@@ -105,7 +77,7 @@ export class LocalCoordinator implements Coordinator, UsageStore {
 
   /** Extends an active lease only if unexpired and still owned by `request.holderId`. */
   async renewLease(request: LeaseRequest): Promise<LeaseAcquireResult> {
-    const ttlMs = validateLeaseInput(request);
+    const ttlMs = validateLeaseRequest(request);
     const nowUtcMs = Math.trunc(this.nowFn());
     const nextExpiryUtcMs = nowUtcMs + ttlMs;
     const existing = this.leases.get(request.channelId);
@@ -174,7 +146,7 @@ export class LocalCoordinator implements Coordinator, UsageStore {
 
   /** Increments and checks a fixed-window rate-limit counter, pruning expired buckets. */
   async checkAndIncrementRateLimit(request: RateLimitRequest): Promise<RateLimitResult> {
-    const { maxRequests, windowMs } = validateRateLimitInput(request);
+    const { maxRequests, windowMs } = validateRateLimitRequest(request);
     const nowUtcMs = Math.trunc(this.nowFn());
     for (const [bucketKey, record] of this.rateLimits.entries()) {
       if (record.resetAtUtcMs <= nowUtcMs) {

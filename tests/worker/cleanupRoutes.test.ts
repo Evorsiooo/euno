@@ -15,7 +15,7 @@ import { makeServices, openTestDatabase, seedUser } from "./support/services";
 
 function openFullDatabase(): LocalDatabase {
   const db = new LocalDatabase();
-  for (const file of ["0000_married_madrox.sql", "0001_dapper_harry_osborn.sql", "0002_tidy_goblin_queen.sql"]) {
+  for (const file of ["0000_married_madrox.sql", "0001_dapper_harry_osborn.sql", "0002_tidy_goblin_queen.sql", "0004_sql_coordinator_tables.sql"]) {
     db.execRaw(readFileSync(new URL(`../../drizzle/migrations/${file}`, import.meta.url), "utf8").replaceAll("--> statement-breakpoint", ""));
   }
   return db;
