@@ -3,6 +3,7 @@ import {
   SqlCleanupSettingsStore,
   createSweepRunner,
 } from "../platform/adapters/cleanup";
+import { SettingsService } from "../platform/adapters/settings";
 import { RealtimeKitVoiceTransport } from "../platform/adapters/cloudflare/RealtimeKitVoiceTransport";
 import {
   BatchedUsageRecorder,
@@ -14,6 +15,7 @@ import {
   type UsagePreset,
 } from "../platform/adapters/usage";
 import { VoiceRouter, createVoiceBudgetView, createVoiceUsageSink } from "../platform/adapters/voice";
+import { SERVER_GROUP } from "../platform/settings";
 import type { Database, ObjectStorage, UsageRecorder, UsageStore } from "../platform/contracts";
 import type { CleanupServices } from "./app";
 import type { VoiceConfig } from "./config";
@@ -25,6 +27,10 @@ export interface UsageRuntime {
   readonly recorder: BatchedUsageRecorder;
   readonly evaluator: CachedUsageEvaluator;
   readonly admin: UsageAdminServices;
+  /** The app database (counting its own rows), shared by everything that needs one. */
+  readonly database: Database;
+  /** The admin setting groups, kept in `database`. */
+  readonly settings: SettingsService;
 }
 
 export interface UsageRuntimeOptions {
@@ -39,27 +45,42 @@ export interface UsageRuntimeOptions {
    * rows; the settings are stored in this same database.
    */
   readonly openDatabase: (recorder: UsageRecorder) => Database;
+  /** Receives detail for server logs. Never shown to visitors. */
+  readonly log?: (detail: string) => void;
 }
-
-/** Defaults used only until the first settings load; admin settings replace them. */
-const FIRST_FLUSH_INTERVAL_SECONDS = 10;
 
 export function createUsageRuntime(options: UsageRuntimeOptions): UsageRuntime {
   const { registry, store, presets } = options;
   let evaluator: CachedUsageEvaluator | null = null;
+  let settings: SettingsService | null = null;
   const recorder = new BatchedUsageRecorder({
     registry,
     store,
+    // Until the usage settings load, the first flush waits `server.usageFirstFlushSeconds`.
     flushIntervalMs: () =>
-      (evaluator?.cachedSettings().flushIntervalSeconds ?? FIRST_FLUSH_INTERVAL_SECONDS) * 1_000,
+      (evaluator?.cachedSettings().flushIntervalSeconds ?? settings?.peek("server").usageFirstFlushSeconds ?? SERVER_GROUP.defaults.usageFirstFlushSeconds) * 1_000,
   });
-  const settingsStore = new SqlUsageSettingsStore(options.openDatabase(recorder));
-  const created = new CachedUsageEvaluator({ registry, store, settingsStore, recorder });
+  const database = options.openDatabase(recorder);
+  const settingsStore = new SqlUsageSettingsStore(database);
+  const appSettings = new SettingsService(database, { log: options.log ?? (() => undefined) });
+  settings = appSettings;
+  const created = new CachedUsageEvaluator({
+    registry,
+    store,
+    settingsStore,
+    recorder,
+    retryBoundsSeconds: async () => {
+      const server = await appSettings.get("server");
+      return { min: server.usageRetryMinSeconds, max: server.usageRetryMaxSeconds };
+    },
+  });
   evaluator = created;
   return {
     registry,
     recorder,
     evaluator: created,
+    database,
+    settings: appSettings,
     admin: {
       evaluator: created,
       settingsStore,
@@ -96,6 +117,7 @@ export function createVoiceRouter(options: VoiceRuntimeOptions): VoiceRouter | n
     transports.push(
       new RealtimeKitVoiceTransport({
         ...config.cloudflare,
+        tuning: () => usage.settings.get("voice"),
         ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
       }),
     );
@@ -109,7 +131,8 @@ export function createVoiceRouter(options: VoiceRuntimeOptions): VoiceRouter | n
   }
   return new VoiceRouter({
     transports,
-    budget: createVoiceBudgetView(usage.evaluator, transports),
+    settings: () => usage.settings.get("voice"),
+    budget: createVoiceBudgetView(usage.evaluator, transports, async () => (await usage.settings.get("voice")).prepareAtPercent),
     usage: createVoiceUsageSink(usage.recorder),
     log: options.log,
   });
@@ -118,6 +141,8 @@ export function createVoiceRouter(options: VoiceRuntimeOptions): VoiceRouter | n
 export interface CleanupRuntimeOptions {
   readonly db: Database;
   readonly storage: ObjectStorage;
+  /** Where the `server.cleanupRereadSeconds` setting comes from. Without it the seed default applies. */
+  readonly settings?: SettingsService;
   /** Receives failure detail for server logs. Never shown to visitors. */
   readonly log: (detail: string) => void;
   readonly nowFn?: () => number;
@@ -126,10 +151,14 @@ export interface CleanupRuntimeOptions {
 /** Lazy cleanup for any host that has a database and object storage (ADR 0003, decision 6). No cron. */
 export function createCleanupServices(options: CleanupRuntimeOptions): CleanupServices {
   const settingsStore = new SqlCleanupSettingsStore(options.db, options.nowFn);
+  const appSettings = options.settings;
   const trigger = new CleanupTrigger({
     db: options.db,
     settings: settingsStore,
     sweep: createSweepRunner(options.db, options.storage),
+    ...(appSettings === undefined
+      ? {}
+      : { refreshMs: async () => (await appSettings.get("server")).cleanupRereadSeconds * 1_000 }),
     log: options.log,
     ...(options.nowFn === undefined ? {} : { nowFn: options.nowFn }),
   });

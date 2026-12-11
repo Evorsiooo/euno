@@ -11,10 +11,12 @@ import {
   buildSeparationMaps,
   computeFlowScore,
   createSeededPrng,
+  DEFAULT_TRACK_SELECTION_TUNING,
   filterWithRelaxation,
   passesSeparation,
   pickWeighted,
   type SeparationMaps,
+  type TrackSelectionTuning,
 } from "./trackSelectorHelpers";
 
 /** Supported Auto-DJ playlist rotation modes. */
@@ -172,6 +174,7 @@ function selectActivePlaylist(
   nowUtcMs: number,
   nonJinglePlayCount: number,
   rng: () => number,
+  tuning: TrackSelectionTuning,
 ): PlaylistRule | null {
   const withTracks = playlists.filter((p) => (byPlaylist.get(p.playlistId)?.length ?? 0) > 0);
   const tiers: readonly ((p: PlaylistRule) => boolean)[] = [
@@ -189,7 +192,7 @@ function selectActivePlaylist(
     }
     const maxPriority = Math.max(...eligible.map((p) => p.priority));
     const topTier = eligible.filter((p) => p.priority === maxPriority);
-    return pickWeighted(topTier, (p) => p.weight, rng);
+    return pickWeighted(topTier, (p) => p.weight, rng, tuning.weightFloor);
   }
   return null;
 }
@@ -215,6 +218,7 @@ function selectSequentialTrack(
   separation: SeparationRules,
   nowUtcMs: number,
   currentTrack: TrackCandidate | null,
+  tuning: TrackSelectionTuning,
 ): TrackSelectionResult {
   const sorted = [...pool].sort((a, b) => compareSequentialKeys(sequentialKey(a), sequentialKey(b)));
   const len = sorted.length;
@@ -239,7 +243,7 @@ function selectSequentialTrack(
           playlistId: playlist.playlistId,
           mode: playlist.mode,
           relaxationLevel: level,
-          flowScore: computeFlowScore(currentTrack, candidate),
+          flowScore: computeFlowScore(currentTrack, candidate, tuning),
           sequentialCursor: sequentialKey(candidate),
         };
       }
@@ -252,7 +256,7 @@ function selectSequentialTrack(
     playlistId: playlist.playlistId,
     mode: playlist.mode,
     relaxationLevel: "relaxed_all",
-    flowScore: computeFlowScore(currentTrack, fallbackTrack),
+    flowScore: computeFlowScore(currentTrack, fallbackTrack, tuning),
     sequentialCursor: sequentialKey(fallbackTrack),
   };
 }
@@ -265,6 +269,12 @@ function selectSequentialTrack(
  */
 export class BaseTrackSelector implements TrackSelector {
   public readonly id = "base-autodj";
+  private readonly tuning: TrackSelectionTuning;
+
+  /** `tuning` overrides the starting weights; a station sets them in its admin settings. */
+  public constructor(tuning: Partial<TrackSelectionTuning> = {}) {
+    this.tuning = { ...DEFAULT_TRACK_SELECTION_TUNING, ...tuning };
+  }
 
   public selectNextTrack(context: TrackSelectionContext): TrackSelectionResult | null {
     const nowUtcMs = toSafeIntegerMs(context.nowUtcMs, "nowUtcMs");
@@ -288,21 +298,25 @@ export class BaseTrackSelector implements TrackSelector {
       nowUtcMs,
       context.nonJinglePlayCount,
       rng,
+      this.tuning,
     );
 
     if (chosenPlaylist === null) {
       const { items } = filterWithRelaxation(playable, maps, context.separation, nowUtcMs);
       const track = pickWeighted(
         items,
-        (c) => Math.max(0.01, c.weight) * (0.5 + computeFlowScore(context.currentTrack, c)),
+        (c) =>
+          Math.max(this.tuning.weightFloor, c.weight) *
+          (this.tuning.flowBase + computeFlowScore(context.currentTrack, c, this.tuning)),
         rng,
+        this.tuning.weightFloor,
       );
       return {
         track,
         playlistId: track.playlistId,
         mode: "fallback",
         relaxationLevel: "fallback",
-        flowScore: computeFlowScore(context.currentTrack, track),
+        flowScore: computeFlowScore(context.currentTrack, track, this.tuning),
       };
     }
 
@@ -315,18 +329,20 @@ export class BaseTrackSelector implements TrackSelector {
         context.separation,
         nowUtcMs,
         context.currentTrack,
+        this.tuning,
       );
     }
 
     const { items, level } = filterWithRelaxation(pool, maps, context.separation, nowUtcMs);
     const scored = items.map((c) => ({
       track: c,
-      flow: computeFlowScore(context.currentTrack, c),
+      flow: computeFlowScore(context.currentTrack, c, this.tuning),
     }));
     const picked = pickWeighted(
       scored,
-      (entry) => Math.max(0.01, entry.track.weight) * (0.5 + entry.flow),
+      (entry) => Math.max(this.tuning.weightFloor, entry.track.weight) * (this.tuning.flowBase + entry.flow),
       rng,
+      this.tuning.weightFloor,
     );
 
     return {

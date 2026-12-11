@@ -4,6 +4,7 @@ export {
   type VoiceJoinRequest,
   type VoiceJoinResult,
   type VoiceRouterOptions,
+  type VoiceRouterSettings,
   type VoiceSessionState,
 } from "./VoiceRouter";
 export { VoiceTransportError } from "./VoiceTransportError";

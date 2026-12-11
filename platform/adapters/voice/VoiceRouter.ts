@@ -20,9 +20,19 @@ export interface VoiceSessionState {
   readonly rooms: Readonly<Record<VoiceProviderId, string>>;
 }
 
+/** The part of the `voice` settings the router uses. Read on every call, so a saved change applies at once. */
+export interface VoiceRouterSettings {
+  readonly autoSwitch: boolean;
+  readonly pauseListenersWhenExhausted: boolean;
+  /** Provider ids, best first. A transport not listed is tried after the listed ones. */
+  readonly priority: readonly VoiceProviderId[];
+}
+
 export interface VoiceRouterOptions {
-  /** Transports in admin priority order, best first. */
+  /** Transports that are set up. Their order is the fallback when no `settings` are given. */
   readonly transports: readonly VoiceTransport[];
+  /** Admin settings source. Without it: auto-switch on, pausing on, and the order of `transports`. */
+  readonly settings?: () => Promise<VoiceRouterSettings>;
   readonly budget: VoiceBudgetView;
   readonly usage?: VoiceUsageSink;
   readonly nowFn?: () => number;
@@ -69,8 +79,9 @@ export class VoiceRouter {
   }
 
   /** Reads the budget of every provider and returns the plan for this show. */
-  async plan(state: VoiceSessionState, autoSwitch: boolean): Promise<VoicePlan> {
-    const priority = this.options.transports.map((t) => t.providerId);
+  async plan(state: VoiceSessionState, autoSwitch?: boolean): Promise<VoicePlan> {
+    const settings = await this.settings();
+    const priority = this.priorityOf(settings);
     const entries = await Promise.all(
       priority.map(async (id) => [id, await this.budgetOf(id)] as const),
     );
@@ -79,8 +90,33 @@ export class VoiceRouter {
       states: Object.fromEntries(entries),
       activeProviderId: state.activeProviderId,
       usedProviderIds: state.usedProviderIds,
-      autoSwitch,
+      autoSwitch: autoSwitch ?? settings.autoSwitch,
+      pauseListenersWhenExhausted: settings.pauseListenersWhenExhausted,
     });
+  }
+
+  private async settings(): Promise<VoiceRouterSettings> {
+    const fallback: VoiceRouterSettings = {
+      autoSwitch: true,
+      pauseListenersWhenExhausted: true,
+      priority: this.options.transports.map((t) => t.providerId),
+    };
+    if (this.options.settings === undefined) {
+      return fallback;
+    }
+    try {
+      return await this.options.settings();
+    } catch {
+      this.options.log?.("voice settings read failed; using the starting order");
+      return fallback;
+    }
+  }
+
+  /** Listed providers first, in the admin's order; set-up providers that are not listed follow. */
+  private priorityOf(settings: VoiceRouterSettings): VoiceProviderId[] {
+    const configured = this.options.transports.map((t) => t.providerId);
+    const listed = settings.priority.filter((id) => this.byId.has(id));
+    return [...listed, ...configured.filter((id) => !listed.includes(id))];
   }
 
   /**
@@ -88,14 +124,15 @@ export class VoiceRouter {
    * other providers if the first one fails, and are never paused; everyone
    * else gets `paused` when no provider has budget.
    */
-  async join(state: VoiceSessionState, request: VoiceJoinRequest, autoSwitch: boolean): Promise<VoiceJoinResult> {
+  async join(state: VoiceSessionState, request: VoiceJoinRequest, autoSwitch?: boolean): Promise<VoiceJoinResult> {
     const plan = await this.plan(state, autoSwitch);
+    const order = this.priorityOf(await this.settings());
     const isDj = DJ_ROLES.has(request.role);
     if (plan.activeProviderId === null || (plan.listenersPaused && !isDj)) {
       return { kind: "paused", state };
     }
     let lastError: unknown = null;
-    for (const providerId of this.candidates(plan.activeProviderId, isDj, state.usedProviderIds)) {
+    for (const providerId of this.candidates(plan.activeProviderId, isDj, state.usedProviderIds, order)) {
       try {
         return await this.joinCommitted(state, providerId, request);
       } catch (err) {
@@ -115,9 +152,9 @@ export class VoiceRouter {
    * unused providers first, then ones already left, because the DJ is never cut
    * even if that means going back within a show.
    */
-  private candidates(planned: VoiceProviderId, isDj: boolean, used: readonly VoiceProviderId[]): VoiceProviderId[] {
+  private candidates(planned: VoiceProviderId, isDj: boolean, used: readonly VoiceProviderId[], order: readonly VoiceProviderId[]): VoiceProviderId[] {
     if (!isDj) return [planned];
-    const rest = this.options.transports.map((t) => t.providerId).filter((id) => id !== planned);
+    const rest = order.filter((id) => id !== planned);
     return [planned, ...rest.filter((id) => !used.includes(id)), ...rest.filter((id) => used.includes(id))];
   }
 

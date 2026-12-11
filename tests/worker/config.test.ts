@@ -19,7 +19,13 @@ describe("parseAppConfig", () => {
       ipHashSalt: null,
       databaseMaxBatchSize: null,
       voice: null,
+      pbkdf2IterationsCeiling: null,
     });
+  });
+
+  it("reads the host's password-hashing ceiling and rejects a bad one", () => {
+    expect(parseAppConfig({ PBKDF2_ITERATIONS_CEILING: "100000" }).pbkdf2IterationsCeiling).toBe(100_000);
+    expect(() => parseAppConfig({ PBKDF2_ITERATIONS_CEILING: "0" })).toThrow(ConfigError);
   });
 
   it("reads every setting, trims values and treats blank as unset", () => {

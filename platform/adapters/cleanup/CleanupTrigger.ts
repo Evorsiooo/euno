@@ -1,11 +1,11 @@
 import type { Database } from "../../contracts";
+import { SERVER_GROUP } from "../../settings";
 import type { CleanupSweepResult } from "./ExpiredDataSweeper";
 import type { CleanupSettings, CleanupSettingsStore } from "./settings";
 
 /** The app_settings key that holds the time of the last claimed sweep. It is not an admin setting. */
 const CLAIM_KEY = "cleanup.lastRun";
-/** Longest an isolate goes without looking at the settings and the slot, so most requests cost nothing. */
-const SETTINGS_REFRESH_MS = 60_000;
+const DEFAULT_REFRESH_MS = SERVER_GROUP.defaults.cleanupRereadSeconds * 1_000;
 
 export interface CleanupTriggerOptions {
   readonly db: Database;
@@ -13,6 +13,11 @@ export interface CleanupTriggerOptions {
   /** Does one sweep with the current settings. Failure detail goes to `log`, never to visitors. */
   readonly sweep: (nowUtcMs: number, settings: CleanupSettings) => Promise<CleanupSweepResult>;
   readonly log: (detail: string) => void;
+  /**
+   * Longest an isolate goes without looking at the settings and the slot, in ms, so most requests
+   * cost nothing. The admin setting `server.cleanupRereadSeconds`; read on every poke.
+   */
+  readonly refreshMs?: () => Promise<number>;
   readonly nowFn?: () => number;
 }
 
@@ -51,11 +56,15 @@ export class CleanupTrigger {
       await this.runIfDue();
     } catch (err) {
       // Back off like a normal pass, so a failing database is not hit again by every request.
-      this.nextCheckAtMs = Math.trunc(this.nowFn()) + SETTINGS_REFRESH_MS;
+      this.nextCheckAtMs = Math.trunc(this.nowFn()) + (await this.refreshMs().catch(() => DEFAULT_REFRESH_MS));
       this.report(err);
     } finally {
       this.running = false;
     }
+  }
+
+  private refreshMs(): Promise<number> {
+    return this.options.refreshMs?.() ?? Promise.resolve(DEFAULT_REFRESH_MS);
   }
 
   /** Logging must never make `poke()` reject. */
@@ -73,13 +82,14 @@ export class CleanupTrigger {
       return;
     }
     const settings = await this.options.settings.load();
+    const refreshMs = await this.refreshMs();
     if (!settings.enabled) {
-      this.nextCheckAtMs = now + SETTINGS_REFRESH_MS;
+      this.nextCheckAtMs = now + refreshMs;
       return;
     }
     const claimed = await this.claim(now, settings.intervalSeconds * 1_000);
     // Another run holds this interval, so look again when it ends, but never sooner than the refresh time.
-    this.nextCheckAtMs = now + Math.min(SETTINGS_REFRESH_MS, settings.intervalSeconds * 1_000);
+    this.nextCheckAtMs = now + Math.min(refreshMs, settings.intervalSeconds * 1_000);
     if (claimed) {
       await this.options.sweep(now, settings);
     }

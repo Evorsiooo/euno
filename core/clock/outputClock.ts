@@ -46,9 +46,10 @@ export interface AudioOutputAnchorInput {
   readonly clockSnapshot: ClockSyncSnapshot;
 }
 
-const DEFAULT_STALE_AFTER_MS = 60_000;
-const DEFAULT_MAX_RTT_MS = 5_000;
-const DEFAULT_MAX_HISTORY = 8;
+/** Seed values for the clock settings. A station's saved settings replace them. */
+export const DEFAULT_STALE_AFTER_MS = 60_000;
+export const DEFAULT_MAX_RTT_MS = 5_000;
+export const DEFAULT_MAX_HISTORY = 8;
 
 function requirePositiveInt(value: number, label: string): number {
   const intVal = toSafeIntegerMs(value, label);

@@ -8,7 +8,6 @@ import {
 } from "../../contracts";
 import { decodeBase64Url } from "./cryptoHelpers";
 
-const DEFAULT_CLOCK_SKEW_SECONDS = 30;
 const PASSWORD_HASH_PREFIX = "pbkdf2_sha256";
 
 /** Parsed PBKDF2-SHA256 hash components. */
@@ -36,13 +35,13 @@ export function extractCookieValue(cookieHeader: string | null, cookieName: stri
 }
 
 /** Parses and validates a stored `pbkdf2_sha256$<iter>$<salt>$<hash>` string. */
-export function parsePbkdf2Hash(storedHash: string): ParsedPbkdf2Hash | null {
+export function parsePbkdf2Hash(storedHash: string, maxIterations: number): ParsedPbkdf2Hash | null {
   const parts = storedHash.split("$");
   if (parts.length !== 4 || parts[0] !== PASSWORD_HASH_PREFIX) {
     return null;
   }
   const iterations = Number(parts[1]);
-  if (!Number.isInteger(iterations) || iterations < 1 || iterations > 100_000) {
+  if (!Number.isInteger(iterations) || iterations < 1 || iterations > maxIterations) {
     return null;
   }
   const salt = decodeBase64Url(parts[2] ?? "");
@@ -117,6 +116,8 @@ export function parseSsoPayload(
   raw: Record<string, unknown>,
   config: CrossOriginSsoConfig,
   nowUtcMs: number,
+  /** Clock difference allowed when the SSO config sets none (the `server` setting). */
+  defaultSkewSeconds: number,
 ): CrossOriginSsoClaim | null {
   const { iss, aud, sub, role, channels: rawChannels, exp, iat, nbf } = raw;
   const channels = parseChannelScope(rawChannels);
@@ -131,7 +132,7 @@ export function parseSsoPayload(
   ) {
     return null;
   }
-  const skewSeconds = config.clockSkewSeconds ?? DEFAULT_CLOCK_SKEW_SECONDS;
+  const skewSeconds = config.clockSkewSeconds ?? defaultSkewSeconds;
   if (!isWithinSsoTimeWindow(exp, iat, nbf, nowUtcMs, skewSeconds)) {
     return null;
   }

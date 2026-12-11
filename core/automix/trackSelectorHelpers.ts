@@ -138,7 +138,41 @@ function parseCamelot(key: string | null): { readonly num: number; readonly lett
   return { num: Number.parseInt(match[1], 10), letter: match[2].toUpperCase() as "A" | "B" };
 }
 
-function scoreCamelot(aKey: string | null, bKey: string | null): number | null {
+/**
+ * Tuning for how the Auto-DJ weighs candidate tracks. UNVALIDATED starting values:
+ * they are guesses, not measured against listener behaviour, so a station can change them.
+ */
+export interface TrackSelectionTuning {
+  /** Lowest weight a track or playlist can have, so none is ever impossible to pick (also the fallback for a bad weight). */
+  readonly weightFloor: number;
+  /** Flow score added to the base of 1 weight multiplier: weight = floor-clamped weight x (flowBase + flow). */
+  readonly flowBase: number;
+  /** Flow score used when nothing can be compared (first track, jingles, no analysis). */
+  readonly flowNeutral: number;
+  /** Tempo ratio span over which the tempo signal falls from 1 to 0 (0.25 = a 25% gap scores 0). */
+  readonly bpmRatioSpan: number;
+  /** How hard an energy gap counts against a pair (the gap is multiplied by this). */
+  readonly energyGapFactor: number;
+  /** Key score for same-number or relative keys one step apart. */
+  readonly keyCloseScore: number;
+  /** Key score for keys two steps apart on the wheel. */
+  readonly keyNearScore: number;
+  /** Key score for keys further apart. */
+  readonly keyFarScore: number;
+}
+
+export const DEFAULT_TRACK_SELECTION_TUNING: TrackSelectionTuning = {
+  weightFloor: 0.01,
+  flowBase: 0.5,
+  flowNeutral: 0.5,
+  bpmRatioSpan: 0.25,
+  energyGapFactor: 1.25,
+  keyCloseScore: 0.85,
+  keyNearScore: 0.5,
+  keyFarScore: 0.25,
+};
+
+function scoreCamelot(aKey: string | null, bKey: string | null, tuning: TrackSelectionTuning): number | null {
   const a = parseCamelot(aKey);
   const b = parseCamelot(bKey);
   if (a === null || b === null) {
@@ -150,57 +184,61 @@ function scoreCamelot(aKey: string | null, bKey: string | null): number | null {
     return 1.0;
   }
   if ((wheelDist <= 1 && a.letter === b.letter) || (wheelDist === 0 && a.letter !== b.letter)) {
-    return 0.85;
+    return tuning.keyCloseScore;
   }
-  return wheelDist === 2 ? 0.5 : 0.25;
+  return wheelDist === 2 ? tuning.keyNearScore : tuning.keyFarScore;
+}
+
+function tempoSignal(a: TrackCandidate, b: TrackCandidate, tuning: TrackSelectionTuning): number | null {
+  if (a.bpm === null || b.bpm === null || a.bpm <= 0 || b.bpm <= 0) {
+    return null;
+  }
+  const ratio = Math.max(a.bpm, b.bpm) / Math.min(a.bpm, b.bpm);
+  return Math.max(0, 1 - (ratio - 1) / tuning.bpmRatioSpan);
+}
+
+function energySignal(a: TrackCandidate, b: TrackCandidate, tuning: TrackSelectionTuning): number | null {
+  if (a.energy === null || b.energy === null) {
+    return null;
+  }
+  return Math.max(0, 1 - Math.abs(a.energy - b.energy) * tuning.energyGapFactor);
 }
 
 export function computeFlowScore(
   currentTrack: TrackCandidate | null,
   candidate: TrackCandidate,
+  tuning: TrackSelectionTuning = DEFAULT_TRACK_SELECTION_TUNING,
 ): number {
   if (currentTrack === null || candidate.isJingle || currentTrack.isJingle) {
-    return 0.5;
+    return tuning.flowNeutral;
   }
-  const signals: number[] = [];
-  if (
-    currentTrack.bpm !== null &&
-    candidate.bpm !== null &&
-    currentTrack.bpm > 0 &&
-    candidate.bpm > 0
-  ) {
-    const ratio = Math.max(currentTrack.bpm, candidate.bpm) / Math.min(currentTrack.bpm, candidate.bpm);
-    signals.push(Math.max(0, 1 - (ratio - 1) / 0.25));
-  }
-  if (currentTrack.energy !== null && candidate.energy !== null) {
-    signals.push(Math.max(0, 1 - Math.abs(currentTrack.energy - candidate.energy) * 1.25));
-  }
-  const harmonic = scoreCamelot(currentTrack.camelotKey, candidate.camelotKey);
-  if (harmonic !== null) {
-    signals.push(harmonic);
-  }
+  const signals = [
+    tempoSignal(currentTrack, candidate, tuning),
+    energySignal(currentTrack, candidate, tuning),
+    scoreCamelot(currentTrack.camelotKey, candidate.camelotKey, tuning),
+  ].filter((signal): signal is number => signal !== null);
   if (signals.length === 0) {
-    return 0.5;
+    return tuning.flowNeutral;
   }
-  const sum = signals.reduce((acc, s) => acc + s, 0);
-  return sum / signals.length;
+  return signals.reduce((acc, s) => acc + s, 0) / signals.length;
 }
 
 export function pickWeighted<T>(
   items: readonly T[],
   getWeight: (item: T) => number,
   rng: () => number,
+  weightFloor: number = DEFAULT_TRACK_SELECTION_TUNING.weightFloor,
 ): T {
   let total = 0;
   const weights = items.map((item) => {
     const w = getWeight(item);
-    const safe = Number.isFinite(w) && w > 0 ? w : 0.01;
+    const safe = Number.isFinite(w) && w > 0 ? w : weightFloor;
     total += safe;
     return safe;
   });
   let target = rng() * total;
   for (let i = 0; i < items.length; i += 1) {
-    target -= weights[i] ?? 0.01;
+    target -= weights[i] ?? weightFloor;
     if (target <= 0) {
       return items[i] as T;
     }

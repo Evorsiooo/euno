@@ -20,6 +20,13 @@ export const DEFAULT_MAX_CUT_DB = 24;
 /** Default true-peak ceiling in dBTP to preserve inter-sample headroom. */
 export const DEFAULT_MAX_TRUE_PEAK_DB = -1.0;
 
+/** Station limits on loudness leveling. Each one falls back to its `DEFAULT_` value. */
+export interface LoudnessLimits {
+  readonly maxBoostDb?: number;
+  readonly maxCutDb?: number;
+  readonly maxTruePeakDb?: number;
+}
+
 /** Inputs for computing loudness normalization gain. */
 export interface LoudnessGainOptions {
   /** Measured integrated track loudness in LUFS, or `null` if unanalyzed. */

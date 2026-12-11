@@ -78,13 +78,16 @@ function isValidPingSample(sample: ClockPingSample): boolean {
   );
 }
 
+/** Seed value for the slowest round trip a clock ping may have and still count (ms). */
+export const DEFAULT_SERVER_CLOCK_MAX_RTT_MS = 5_000;
+
 /**
  * Filters invalid ping samples and selects the minimum-RTT snapshot, which
  * minimizes asymmetric network-queue jitter on wireless and mobile links.
  */
 export function selectBestClockSnapshot(
   samples: readonly ClockPingSample[],
-  maxAcceptableRttMs = 5_000,
+  maxAcceptableRttMs = DEFAULT_SERVER_CLOCK_MAX_RTT_MS,
 ): ClockSyncSnapshot | null {
   const maxRtt = toSafeIntegerMs(maxAcceptableRttMs, "maxAcceptableRttMs");
   if (maxRtt < 0) {

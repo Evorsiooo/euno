@@ -54,7 +54,8 @@ export type ResolvedPlaybackConfig = Required<Omit<PlaybackMachineConfig, "drift
   readonly driftServo: DriftServoConfig | undefined;
 };
 
-const DEFAULTS: ResolvedPlaybackConfig = {
+/** Seed values for the playback settings. A station's saved settings replace them. */
+export const DEFAULT_PLAYBACK_CONFIG: ResolvedPlaybackConfig = {
   preloadLeadMs: 90_000,
   maxLoadAttempts: 2,
   stallThresholdMs: 8_000,
@@ -104,7 +105,7 @@ function numberOf(config: ResolvedPlaybackConfig, key: keyof ResolvedPlaybackCon
 /** Fills in defaults. Throws `RangeError` on values that cannot work. */
 export function resolvePlaybackConfig(config: PlaybackMachineConfig = {}): ResolvedPlaybackConfig {
   const defined = Object.fromEntries(Object.entries(config).filter(([, value]) => value !== undefined));
-  const resolved: ResolvedPlaybackConfig = { ...DEFAULTS, ...defined };
+  const resolved: ResolvedPlaybackConfig = { ...DEFAULT_PLAYBACK_CONFIG, ...defined };
   const badPeriod = POSITIVE.some((key) => !(numberOf(resolved, key) > 0));
   const badSpan = NON_NEGATIVE.some((key) => !(numberOf(resolved, key) >= 0));
   if (badPeriod || badSpan || !(resolved.maxLoadAttempts >= 1) || !Number.isFinite(resolved.targetLufs)) {

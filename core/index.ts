@@ -9,6 +9,7 @@ export {
   computeClockSnapshot,
   computeProgressPermille,
   computeRemainingMs,
+  DEFAULT_SERVER_CLOCK_MAX_RTT_MS,
   selectBestClockSnapshot,
   toSafeIntegerMs,
   toServerTimeUtcMs,
@@ -18,6 +19,9 @@ export {
 export {
   AudioOutputClockAnchor,
   contextTimeSecToMs,
+  DEFAULT_MAX_HISTORY,
+  DEFAULT_MAX_RTT_MS,
+  DEFAULT_STALE_AFTER_MS,
   ServerClockTracker,
   type AudioOutputAnchorInput,
   type OutputClockSlipCheck,
@@ -55,11 +59,17 @@ export {
   type Transport,
 } from "./playback/types";
 export { parseScheduledTimeline } from "./playback/timeline";
-export { resolvePlaybackConfig, type PlaybackMachineConfig, type ResolvedPlaybackConfig } from "./playback/config";
+export {
+  DEFAULT_PLAYBACK_CONFIG,
+  resolvePlaybackConfig,
+  type PlaybackMachineConfig,
+  type ResolvedPlaybackConfig,
+} from "./playback/config";
 export { createPlaybackState, reducePlayback, type InitialPlaybackStateOptions } from "./playback/machine";
 export { computeReconnectDelayMs } from "./playback/recovery";
 export { derivePlaybackStatus } from "./playback/status";
 export {
+  DEFAULT_DRIFT_SERVO_CONFIG,
   evaluatePlaybackDrift,
   type DeferSeekReason,
   type DriftCorrection,
@@ -96,7 +106,9 @@ export {
   lufsToGainDb,
   type LoudnessAdjustmentResult,
   type LoudnessGainOptions,
+  type LoudnessLimits,
 } from "./automix/loudness";
+export { DEFAULT_TRACK_SELECTION_TUNING, type TrackSelectionTuning } from "./automix/trackSelectorHelpers";
 export {
   BaseTrackSelector,
   type PlayHistoryEntry,
@@ -122,6 +134,7 @@ export {
   type AutomixTransitionPlan,
   type PlanAutomixTransitionInput,
   type PreparedTrackCueMeta,
+  type TempoRatioLimits,
   type TransitionExecutionInput,
   type VirtualOnAirCursor,
   type VirtualScheduleItem,
@@ -199,3 +212,5 @@ export {
   type VoiceLevellerConfig,
   type VoiceLevellerParams,
 } from "./studio/mixerGraph";
+
+export { DEFAULT_VOICE_LEVELLER_SHAPE } from "./studio/talkDetector";

@@ -13,6 +13,10 @@ export type AuthPolicy =
   | { readonly mode: "public" }
   | { readonly mode: "required" };
 
+/**
+ * `maxRequests` and `windowSeconds` are the route's seed defaults. The admin's saved rate limit for
+ * the same `scope` replaces them (`RouteRuntimeDeps.resolveRateLimit`).
+ */
 export type CoordinatorRateLimitPolicy = {
   readonly mode: "coordinator";
   readonly scope: string;
@@ -84,6 +88,11 @@ export interface RouteRuntimeDeps<TBindings> {
     request: RateLimitRequest,
     bindings: TBindings,
   ) => Promise<RateLimitResult>;
+  /** Returns the admin's saved limit for a route scope, or `seed` when none is saved. Must not throw. */
+  readonly resolveRateLimit?: (
+    scope: string,
+    seed: { readonly maxRequests: number; readonly windowSeconds: number },
+  ) => Promise<{ readonly maxRequests: number; readonly windowSeconds: number }>;
   readonly deriveActorKey: (
     request: Request,
     principal: SessionPrincipal | null,
@@ -160,11 +169,12 @@ async function enforceRateLimit<TBindings>(
     return null;
   }
   const actorKey = await deps.deriveActorKey(request, principal, bindings);
+  const effective = (await deps.resolveRateLimit?.(policy.scope, policy)) ?? policy;
   const limit = await deps.checkRateLimit(
     {
       key: `route:${policy.scope}:actor:${actorKey}`,
-      maxRequests: policy.maxRequests,
-      windowSeconds: policy.windowSeconds,
+      maxRequests: effective.maxRequests,
+      windowSeconds: effective.windowSeconds,
     },
     bindings,
   );

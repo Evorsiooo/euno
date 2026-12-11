@@ -93,7 +93,8 @@ interface ResolvedServoConfig {
   readonly conservativeRateMax: number;
 }
 
-const DEFAULT_CONFIG: ResolvedServoConfig = {
+/** Seed values for the drift servo settings. A station's saved settings replace them. */
+export const DEFAULT_DRIFT_SERVO_CONFIG: Required<DriftServoConfig> = {
   deadbandMs: 40,
   hardSeekThresholdMs: 1_500,
   minSettleAfterLoadMs: 1_500,
@@ -120,11 +121,11 @@ function resolveRateConfig(config: DriftServoConfig): Pick<
   ResolvedServoConfig,
   "standardRateMin" | "standardRateMax" | "standardRateGainPerMs" | "conservativeRateMin" | "conservativeRateMax"
 > {
-  const standardRateMin = config.standardRateMin ?? DEFAULT_CONFIG.standardRateMin;
-  const standardRateMax = config.standardRateMax ?? DEFAULT_CONFIG.standardRateMax;
-  const conservativeRateMin = config.conservativeRateMin ?? DEFAULT_CONFIG.conservativeRateMin;
-  const conservativeRateMax = config.conservativeRateMax ?? DEFAULT_CONFIG.conservativeRateMax;
-  const standardRateGainPerMs = config.standardRateGainPerMs ?? DEFAULT_CONFIG.standardRateGainPerMs;
+  const standardRateMin = config.standardRateMin ?? DEFAULT_DRIFT_SERVO_CONFIG.standardRateMin;
+  const standardRateMax = config.standardRateMax ?? DEFAULT_DRIFT_SERVO_CONFIG.standardRateMax;
+  const conservativeRateMin = config.conservativeRateMin ?? DEFAULT_DRIFT_SERVO_CONFIG.conservativeRateMin;
+  const conservativeRateMax = config.conservativeRateMax ?? DEFAULT_DRIFT_SERVO_CONFIG.conservativeRateMax;
+  const standardRateGainPerMs = config.standardRateGainPerMs ?? DEFAULT_DRIFT_SERVO_CONFIG.standardRateGainPerMs;
   assertRateBounds(standardRateMin, standardRateMax, "standard");
   assertRateBounds(conservativeRateMin, conservativeRateMax, "conservative");
   if (!Number.isFinite(standardRateGainPerMs) || standardRateGainPerMs < 0) {
@@ -140,9 +141,9 @@ function resolveRateConfig(config: DriftServoConfig): Pick<
 }
 
 function resolveConfig(config: DriftServoConfig = {}): ResolvedServoConfig {
-  const deadbandMs = toSafeIntegerMs(config.deadbandMs ?? DEFAULT_CONFIG.deadbandMs, "deadbandMs");
+  const deadbandMs = toSafeIntegerMs(config.deadbandMs ?? DEFAULT_DRIFT_SERVO_CONFIG.deadbandMs, "deadbandMs");
   const hardSeekThresholdMs = toSafeIntegerMs(
-    config.hardSeekThresholdMs ?? DEFAULT_CONFIG.hardSeekThresholdMs,
+    config.hardSeekThresholdMs ?? DEFAULT_DRIFT_SERVO_CONFIG.hardSeekThresholdMs,
     "hardSeekThresholdMs",
   );
   if (deadbandMs < 0 || hardSeekThresholdMs < deadbandMs) {
@@ -151,8 +152,8 @@ function resolveConfig(config: DriftServoConfig = {}): ResolvedServoConfig {
   return {
     deadbandMs,
     hardSeekThresholdMs,
-    minSettleAfterLoadMs: resolveNonNegInt(config.minSettleAfterLoadMs, DEFAULT_CONFIG.minSettleAfterLoadMs, "minSettleAfterLoadMs"),
-    seekCooldownMs: resolveNonNegInt(config.seekCooldownMs, DEFAULT_CONFIG.seekCooldownMs, "seekCooldownMs"),
+    minSettleAfterLoadMs: resolveNonNegInt(config.minSettleAfterLoadMs, DEFAULT_DRIFT_SERVO_CONFIG.minSettleAfterLoadMs, "minSettleAfterLoadMs"),
+    seekCooldownMs: resolveNonNegInt(config.seekCooldownMs, DEFAULT_DRIFT_SERVO_CONFIG.seekCooldownMs, "seekCooldownMs"),
     ...resolveRateConfig(config),
   };
 }

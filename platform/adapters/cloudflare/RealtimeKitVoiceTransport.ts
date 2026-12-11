@@ -6,12 +6,18 @@ import type {
   VoiceCapabilities,
   VoiceTransport,
 } from "../../contracts";
+import { VOICE_GROUP } from "../../settings";
 import { VoiceTransportError } from "../voice/VoiceTransportError";
 
+/** The part of the `voice` settings a provider adapter uses. Read on every call. */
+export interface VoiceProviderTuning {
+  readonly requestTimeoutMs: number;
+  readonly maxTokenLifeSeconds: number;
+  readonly unavailableFromStatus: number;
+  readonly unavailableStatuses: readonly number[];
+}
+
 const API_BASE = "https://api.cloudflare.com/client/v4";
-const DEFAULT_TIMEOUT_MS = 10_000;
-/** The API reference limits a token window to 100 days. */
-const MAX_TTL_SECONDS = 100 * 24 * 60 * 60;
 const ROLES: readonly ParticipantRole[] = ["host", "cohost", "guest", "listener"];
 
 /**
@@ -27,6 +33,8 @@ export interface RealtimeKitVoiceTransportOptions {
   /** Cloudflare API token with the Realtime permission. */
   readonly apiToken: string;
   readonly presets: RealtimeKitPresets;
+  /** Admin tuning, read on every call. Without it the seed defaults apply (with `timeoutMs` if given). */
+  readonly tuning?: () => Promise<VoiceProviderTuning>;
   readonly timeoutMs?: number;
   readonly fetchFn?: typeof fetch;
   readonly nowFn?: () => number;
@@ -68,7 +76,7 @@ export class RealtimeKitVoiceTransport implements VoiceTransport {
   private readonly meetingsUrl: string;
   private readonly apiToken: string;
   private readonly presets: RealtimeKitPresets;
-  private readonly timeoutMs: number;
+  private readonly tuning: () => Promise<VoiceProviderTuning>;
   private readonly fetchFn: typeof fetch;
   private readonly nowFn: () => number;
 
@@ -81,18 +89,18 @@ export class RealtimeKitVoiceTransport implements VoiceTransport {
       nonEmpty(options.presets[role], `preset ${role}`);
     }
     this.presets = options.presets;
-    const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    const timeoutMs = options.timeoutMs ?? VOICE_GROUP.defaults.requestTimeoutMs;
     if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
       throw new VoiceTransportError("invalid_request", "timeoutMs must be positive");
     }
-    this.timeoutMs = timeoutMs;
+    this.tuning = options.tuning ?? (() => Promise.resolve({ ...VOICE_GROUP.defaults, requestTimeoutMs: timeoutMs }));
     this.fetchFn = options.fetchFn ?? ((input, init) => fetch(input, init));
     this.nowFn = options.nowFn ?? (() => Date.now());
   }
 
   async openRoom(request: OpenRoomRequest): Promise<{ readonly roomRef: string }> {
     const title = `${nonEmpty(request.channelId, "channelId")}:${nonEmpty(request.sessionId, "sessionId")}`;
-    const data = await this.call(this.meetingsUrl, "POST", { title });
+    const data = await this.call(this.meetingsUrl, "POST", { title }, await this.tuning());
     const id = str(data, "id");
     if (id === null) {
       throw new VoiceTransportError("bad_response", "create meeting: data.id missing");
@@ -107,7 +115,8 @@ export class RealtimeKitVoiceTransport implements VoiceTransport {
     if (preset === undefined) {
       throw new VoiceTransportError("invalid_request", `unknown role ${String(request.role)}`);
     }
-    if (!Number.isFinite(request.ttlSeconds) || request.ttlSeconds <= 0 || request.ttlSeconds > MAX_TTL_SECONDS) {
+    const tuning = await this.tuning();
+    if (!Number.isFinite(request.ttlSeconds) || request.ttlSeconds <= 0 || request.ttlSeconds > tuning.maxTokenLifeSeconds) {
       throw new VoiceTransportError("invalid_request", "ttlSeconds out of range");
     }
     const expiresAtUtcMs = Math.trunc(this.nowFn()) + Math.trunc(request.ttlSeconds) * 1000;
@@ -119,6 +128,7 @@ export class RealtimeKitVoiceTransport implements VoiceTransport {
         preset_name: preset,
         token: { expires_on: new Date(expiresAtUtcMs).toISOString() },
       },
+      tuning,
     );
     const token = str(data, "token");
     if (token === null) {
@@ -147,9 +157,10 @@ export class RealtimeKitVoiceTransport implements VoiceTransport {
     url: string,
     method: "POST",
     body: Record<string, unknown>,
+    tuning: VoiceProviderTuning,
   ): Promise<Record<string, unknown>> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    const timer = setTimeout(() => controller.abort(), tuning.requestTimeoutMs);
     try {
       const response = await this.fetchFn(url, {
         method,
@@ -161,7 +172,9 @@ export class RealtimeKitVoiceTransport implements VoiceTransport {
         signal: controller.signal,
       });
       if (!response.ok) {
-        const kind = response.status >= 500 || response.status === 429 ? "unavailable" : "rejected";
+        const unavailable =
+          response.status >= tuning.unavailableFromStatus || tuning.unavailableStatuses.includes(response.status);
+        const kind = unavailable ? "unavailable" : "rejected";
         throw new VoiceTransportError(kind, `HTTP ${response.status}`);
       }
       // The timer stays armed until the body is read, so a stalled body is bounded.

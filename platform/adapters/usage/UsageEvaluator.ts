@@ -12,7 +12,13 @@ import type {
 } from "../../contracts";
 import { evaluateUsage } from "./evaluate";
 import type { MetricRegistry } from "./registry";
+import { SERVER_GROUP } from "../../settings";
 import { DEFAULT_USAGE_SETTINGS } from "./validate";
+
+const DEFAULT_RETRY_BOUNDS_SECONDS = {
+  min: SERVER_GROUP.defaults.usageRetryMinSeconds,
+  max: SERVER_GROUP.defaults.usageRetryMaxSeconds,
+};
 import { usageWindowKey } from "./windows";
 
 export const DEFAULT_USAGE_SCOPE = "site";
@@ -23,6 +29,8 @@ export interface CachedUsageEvaluatorOptions {
   readonly settingsStore: UsageSettingsStore;
   /** Adds this process's not-yet-flushed counts to what the store returns. */
   readonly recorder?: UsageRecorder;
+  /** Retry wait bounds in seconds after a failed read (`server.usageRetryMinSeconds` and `usageRetryMaxSeconds`). */
+  readonly retryBoundsSeconds?: () => Promise<{ readonly min: number; readonly max: number }>;
   readonly nowFn?: () => number;
 }
 
@@ -62,6 +70,12 @@ export class CachedUsageEvaluator implements UsageEvaluator {
 
   constructor(private readonly options: CachedUsageEvaluatorOptions) {
     this.nowFn = options.nowFn ?? Date.now;
+  }
+
+  /** Wait after a failed read: the cache time, kept between the admin's retry bounds. */
+  private async retryWaitMs(cacheSeconds: number | undefined): Promise<number> {
+    const bounds = (await this.options.retryBoundsSeconds?.().catch(() => null)) ?? DEFAULT_RETRY_BOUNDS_SECONDS;
+    return Math.min(Math.max(cacheSeconds ?? DEFAULT_USAGE_SETTINGS.cacheSeconds, bounds.min), bounds.max) * 1_000;
   }
 
   invalidate(): void {
@@ -146,7 +160,7 @@ export class CachedUsageEvaluator implements UsageEvaluator {
         return this.current();
       }
       this.lastError = error;
-      this.retryNotBeforeMs = now + Math.min(Math.max(cached?.settings.cacheSeconds ?? DEFAULT_USAGE_SETTINGS.cacheSeconds, 5), 60) * 1_000;
+      this.retryNotBeforeMs = now + (await this.retryWaitMs(cached?.settings.cacheSeconds));
       return this.fallback(cached, now, error);
     }
     if (generation !== this.generation) {

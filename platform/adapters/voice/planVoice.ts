@@ -10,6 +10,11 @@ export interface VoicePlanInput {
   readonly usedProviderIds: readonly VoiceProviderId[];
   /** Admin setting. Off means the active provider is kept until its own limit stops it. */
   readonly autoSwitch: boolean;
+  /**
+   * Admin setting (default on). Off means listeners are never paused for budget:
+   * voice keeps going until the provider itself stops it.
+   */
+  readonly pauseListenersWhenExhausted?: boolean;
 }
 
 export type VoicePlanAction = "start" | "stay" | "prepare" | "switch";
@@ -60,6 +65,11 @@ function planStart(input: VoicePlanInput): VoicePlan {
  * `usedProviderIds` means "was the active provider", not "was pre-warmed".
  */
 export function planVoice(input: VoicePlanInput): VoicePlan {
+  const plan = planVoiceUnpaused(input);
+  return input.pauseListenersWhenExhausted === false && plan.listenersPaused ? { ...plan, listenersPaused: false } : plan;
+}
+
+function planVoiceUnpaused(input: VoicePlanInput): VoicePlan {
   const active = input.activeProviderId;
   if (active === null) return planStart(input);
   const stay = (action: VoicePlanAction, backup: VoiceProviderId | null, paused: boolean): VoicePlan => ({

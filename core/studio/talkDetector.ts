@@ -54,7 +54,23 @@ export interface VoiceLevellerConfig {
   readonly estimatedInputRmsDb?: number;
   readonly maxMakeupGainDb?: number;
   readonly ceilingDb?: number;
+  /** Compressor knee width in dB (default 12). */
+  readonly kneeDb?: number;
+  /** Compressor ratio (default 4). */
+  readonly ratio?: number;
+  /** Compressor attack in seconds (default 0.005). */
+  readonly attackSec?: number;
+  /** Compressor release in seconds (default 0.18). */
+  readonly releaseSec?: number;
 }
+
+/** Starting compressor shape for the voice leveller. UNVALIDATED, see {@link computeVoiceLevellerParams}. */
+export const DEFAULT_VOICE_LEVELLER_SHAPE = {
+  kneeDb: 12,
+  ratio: 4,
+  attackSec: 0.005,
+  releaseSec: 0.18,
+} as const;
 
 /** WebAudio `DynamicsCompressorNode` + makeup/limiter parameters for mic leveling. */
 export interface VoiceLevellerParams {
@@ -258,10 +274,10 @@ export function computeVoiceLevellerParams(
 
   return {
     thresholdDb,
-    kneeDb: 12,
-    ratio: 4,
-    attackSec: 0.005,
-    releaseSec: 0.18,
+    kneeDb: assertFinite(config.kneeDb ?? DEFAULT_VOICE_LEVELLER_SHAPE.kneeDb, "kneeDb"),
+    ratio: assertFinite(config.ratio ?? DEFAULT_VOICE_LEVELLER_SHAPE.ratio, "ratio"),
+    attackSec: assertFinite(config.attackSec ?? DEFAULT_VOICE_LEVELLER_SHAPE.attackSec, "attackSec"),
+    releaseSec: assertFinite(config.releaseSec ?? DEFAULT_VOICE_LEVELLER_SHAPE.releaseSec, "releaseSec"),
     makeupGainDb,
     makeupGainLinear: gainDbToLinear(makeupGainDb),
     limiterThresholdDb: ceilingDb,

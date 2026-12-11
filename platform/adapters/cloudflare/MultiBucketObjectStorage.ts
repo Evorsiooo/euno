@@ -3,13 +3,13 @@ import type {
   StorageTargetConfig, StorageTargetId, StoredObjectHead,
 } from "../../contracts";
 import { sanitizeObjectKey } from "../../contracts";
+import { SERVER_GROUP } from "../../settings";
 import {
   createSigV4PresignedPut, encodeS3Path,
   signSigV4HeaderRequest, validateS3Config, type S3SigV4Config,
 } from "./sigV4";
 
 const MAX_SIGV4_EXPIRES_SECONDS = 604_800;
-const DEFAULT_HTTP_TIMEOUT_MS = 10_000;
 
 /** Storage target wiring binding a `StorageTargetConfig` to an R2 binding and/or S3 SigV4 config. */
 export interface StorageTargetBinding {
@@ -25,8 +25,10 @@ export interface MultiBucketObjectStorageOptions {
   readonly getTargetUsedBytes: (targetId: StorageTargetId) => Promise<number>;
   /** Optional HTTP fetch implementation for S3-compatible overflow targets. */
   readonly fetchFn?: typeof fetch;
-  /** Optional timeout (ms) for S3 HTTP requests (defaults to `10_000`). */
+  /** Fixed timeout (ms) for S3 HTTP requests when no `timeoutMsFn` is given (default: the `server` seed default). */
   readonly timeoutMs?: number;
+  /** Admin setting (`server.storageRequestTimeoutMs`), read on every request. */
+  readonly timeoutMsFn?: () => Promise<number>;
   /** Optional clock source in UTC milliseconds for deterministic testing. */
   readonly nowFn?: () => number;
 }
@@ -150,14 +152,14 @@ export class MultiBucketObjectStorage implements ObjectStorage {
   private readonly targets = new Map<StorageTargetId, StorageTargetBinding>();
   private readonly getTargetUsedBytes: (targetId: StorageTargetId) => Promise<number>;
   private readonly fetchFn: typeof fetch;
-  private readonly timeoutMs: number;
+  private readonly timeoutMsFn: () => Promise<number>;
   private readonly nowFn: () => number;
 
   constructor(options: MultiBucketObjectStorageOptions) {
     if (options.targets.length === 0) {
       throw new Error("MultiBucketObjectStorage requires at least one configured storage target");
     }
-    const timeoutMs = options.timeoutMs ?? DEFAULT_HTTP_TIMEOUT_MS;
+    const timeoutMs = options.timeoutMs ?? SERVER_GROUP.defaults.storageRequestTimeoutMs;
     if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
       throw new RangeError("timeoutMs must be a positive finite number");
     }
@@ -170,7 +172,7 @@ export class MultiBucketObjectStorage implements ObjectStorage {
     }
     this.getTargetUsedBytes = options.getTargetUsedBytes;
     this.fetchFn = options.fetchFn ?? ((input, init) => fetch(input, init));
-    this.timeoutMs = timeoutMs;
+    this.timeoutMsFn = options.timeoutMsFn ?? (() => Promise.resolve(timeoutMs));
     this.nowFn = options.nowFn ?? (() => Date.now());
   }
 
@@ -340,7 +342,7 @@ export class MultiBucketObjectStorage implements ObjectStorage {
 
   private async fetchWithTimeout(url: string, init: RequestInit): Promise<Response> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    const timer = setTimeout(() => controller.abort(), await this.timeoutMsFn());
     try {
       return await this.fetchFn(url, { ...init, signal: controller.signal });
     } finally {
