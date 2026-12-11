@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { CLOUDFLARE_USAGE_PRESETS } from "../../../platform/adapters/cloudflare/usagePresets";
 import { declareCloudflareUsage } from "../../../platform/adapters/cloudflare/usageSources";
+import { DAILY_USAGE_PRESETS, declareDailyUsage } from "../../../platform/adapters/daily";
+import { LIVEKIT_USAGE_PRESETS, declareLiveKitUsage } from "../../../platform/adapters/livekit";
 import { LocalCoordinator, LocalDatabase } from "../../../platform/adapters/local";
 import type { SettingsService } from "../../../platform/adapters/settings";
 import { MetricRegistry } from "../../../platform/adapters/usage";
@@ -29,10 +31,12 @@ export function makeServices(
   const coordinator = new LocalCoordinator();
   const registry = new MetricRegistry();
   declareCloudflareUsage(registry);
+  declareDailyUsage(registry);
+  declareLiveKitUsage(registry);
   const usage = createUsageRuntime({
     registry,
     store: coordinator,
-    presets: CLOUDFLARE_USAGE_PRESETS,
+    presets: [...CLOUDFLARE_USAGE_PRESETS, ...DAILY_USAGE_PRESETS, ...LIVEKIT_USAGE_PRESETS],
     openDatabase: openTestDatabase,
   });
   return { coordinator, local: coordinator, usage, voice: null, cleanup: null, clientAddress: () => null, ...overrides, settings: usage.settings };

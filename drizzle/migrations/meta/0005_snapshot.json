@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "4a69fcff-2092-4bff-bf7a-7c1e30ea8e87",
+  "id": "dc132ddc-d92f-4533-825d-fef2f1e57971",
   "prevId": "6adcd61f-1d04-4008-a4ac-7c6e98f19c86",
   "tables": {
     "app_settings": {
@@ -136,59 +136,6 @@
       },
       "indexes": {},
       "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "password_reset_codes": {
-      "name": "password_reset_codes",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "code_hash": {
-          "name": "code_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "expires_at_utc_ms": {
-          "name": "expires_at_utc_ms",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "password_reset_codes_code_hash_unique": {
-          "name": "password_reset_codes_code_hash_unique",
-          "columns": [
-            "code_hash"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "password_reset_codes_user_id_users_id_fk": {
-          "name": "password_reset_codes_user_id_users_id_fk",
-          "tableFrom": "password_reset_codes",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -598,6 +545,44 @@
           "value": "\"users\".\"role\" IN ('admin', 'dj', 'listener')"
         }
       }
+    },
+    "voice_sessions": {
+      "name": "voice_sessions",
+      "columns": {
+        "channel_id": {
+          "name": "channel_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "state_json": {
+          "name": "state_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at_utc_ms": {
+          "name": "updated_at_utc_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
     }
   },
   "views": {},

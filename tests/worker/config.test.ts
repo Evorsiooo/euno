@@ -80,3 +80,19 @@ describe("parseAppConfig", () => {
     expect(() => parseAppConfig({ ...VOICE, CLOUDFLARE_VOICE_APP_ID: "  " })).toThrow("CLOUDFLARE_VOICE_APP_ID");
   });
 });
+
+describe("parseAppConfig voice providers", () => {
+  it("sets up Daily from one API key and LiveKit from its three values, and is off when none is set", () => {
+    expect(parseAppConfig({}).voice).toBeNull();
+    expect(parseAppConfig({ DAILY_API_KEY: "  key " }).voice).toEqual({ cloudflare: null, daily: { apiKey: "key" }, livekit: null });
+    expect(parseAppConfig({ DAILY_API_KEY: " " }).voice).toBeNull();
+    expect(parseAppConfig({ LIVEKIT_URL: "wss://x", LIVEKIT_API_KEY: "k", LIVEKIT_API_SECRET: "s" }).voice).toEqual({
+      cloudflare: null, daily: null, livekit: { url: "wss://x", apiKey: "k", apiSecret: "s" },
+    });
+  });
+
+  it("fails at start when LiveKit is only partly set up, and names what is missing", () => {
+    expect(() => parseAppConfig({ LIVEKIT_URL: "wss://x" })).toThrow("LIVEKIT_API_KEY, LIVEKIT_API_SECRET");
+    expect(() => parseAppConfig({ LIVEKIT_API_SECRET: "s", LIVEKIT_API_KEY: "k" })).toThrow("LIVEKIT_URL");
+  });
+});

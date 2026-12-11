@@ -44,8 +44,22 @@ export interface CloudflareVoiceConfig {
   };
 }
 
+/** Daily voice values. One API key is all Daily needs (rooms carry their own address). */
+export interface DailyVoiceConfig {
+  readonly apiKey: string;
+}
+
+/** LiveKit Cloud voice values. */
+export interface LiveKitVoiceConfig {
+  readonly url: string;
+  readonly apiKey: string;
+  readonly apiSecret: string;
+}
+
 export interface VoiceConfig {
   readonly cloudflare: CloudflareVoiceConfig | null;
+  readonly daily: DailyVoiceConfig | null;
+  readonly livekit: LiveKitVoiceConfig | null;
 }
 
 export interface AppConfig {
@@ -158,9 +172,36 @@ function parseCloudflareVoice(source: ConfigSource): CloudflareVoiceConfig | nul
   };
 }
 
+const LIVEKIT_VOICE_KEYS = ["LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET"] as const;
+
+/** All three values or none, like Cloudflare voice. */
+function parseLiveKitVoice(source: ConfigSource): LiveKitVoiceConfig | null {
+  const missing = LIVEKIT_VOICE_KEYS.filter((key) => read(source, key) === null);
+  if (missing.length === LIVEKIT_VOICE_KEYS.length) {
+    return null;
+  }
+  if (missing.length > 0) {
+    throw new ConfigError(`LiveKit voice is partly set up; also set: ${missing.join(", ")}`);
+  }
+  return {
+    url: read(source, "LIVEKIT_URL") ?? "",
+    apiKey: read(source, "LIVEKIT_API_KEY") ?? "",
+    apiSecret: read(source, "LIVEKIT_API_SECRET") ?? "",
+  };
+}
+
+function parseDailyVoice(source: ConfigSource): DailyVoiceConfig | null {
+  const apiKey = read(source, "DAILY_API_KEY");
+  return apiKey === null ? null : { apiKey };
+}
+
 /** Reads and checks every setting. Throws `ConfigError` with a plain message on the first bad value. */
 export function parseAppConfig(source: ConfigSource): AppConfig {
-  const cloudflare = parseCloudflareVoice(source);
+  const voice: VoiceConfig = {
+    cloudflare: parseCloudflareVoice(source),
+    daily: parseDailyVoice(source),
+    livekit: parseLiveKitVoice(source),
+  };
   return {
     session: {
       secret: read(source, "SESSION_SECRET"),
@@ -172,7 +213,7 @@ export function parseAppConfig(source: ConfigSource): AppConfig {
     ipHashSalt: read(source, "IP_HASH_SALT"),
     setupCode: read(source, "SETUP_CODE"),
     databaseMaxBatchSize: readPositiveInt(source, "DB_MAX_BATCH_SIZE"),
-    voice: cloudflare === null ? null : { cloudflare },
+    voice: voice.cloudflare === null && voice.daily === null && voice.livekit === null ? null : voice,
     pbkdf2IterationsCeiling: readPositiveInt(source, "PBKDF2_ITERATIONS_CEILING"),
   };
 }

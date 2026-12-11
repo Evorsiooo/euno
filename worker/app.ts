@@ -17,6 +17,7 @@ import type { AppConfig } from "./config";
 import { registerRoutes, type RouteRuntimeDeps } from "./http/defineRoute";
 import { createApiRoutes } from "./routes";
 import type { UsageRuntime } from "./services";
+import type { VoiceShowService } from "./voiceShows";
 
 /**
  * What a host hands to `createApp`. Each host builds these from its own
@@ -26,8 +27,10 @@ export interface AppServices {
   /** Leases, rate limits and usage counters. */
   readonly coordinator: Coordinator;
   readonly usage: UsageRuntime;
-  /** Null when no voice provider is set up. Built at start; no route uses it yet. */
+  /** Null when no voice provider is set up. Built at start; the voice routes use it through `voiceShows`. */
   readonly voice: VoiceRouter | null;
+  /** Live voice shows (join, listen, end). Null when no voice provider is set up. */
+  readonly voiceShows?: VoiceShowService | null;
   /**
    * Lazy cleanup (ADR 0003, decision 6), or null when the host cannot run it yet
    * (for example, no object storage is wired). The app pokes it on admin and
@@ -197,6 +200,7 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
     resolveAccounts: () => accounts,
     resolveCoordinator: () => services.coordinator,
     resolveSettings: () => services.settings ?? null,
+    resolveVoice: () => services.voiceShows ?? null,
     resolveUsageAdmin: () => services.usage.admin,
     resolveCleanupAdmin: () =>
       cleanup === null ? null : { settingsStore: cleanup.settingsStore, invalidate: cleanup.invalidate },

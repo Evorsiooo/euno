@@ -1,0 +1,9 @@
+{
+  "id": "cloudflare-realtimekit-free",
+  "name": "Cloudflare RealtimeKit voice, free plan",
+  "provider": "cloudflare",
+  "checkedOn": "2026-12-02",
+  "sourceUrl": "https://developers.cloudflare.com/realtime/realtimekit/platform/pricing/",
+  "softPercent": 80,
+  "limits": [{ "metric": "voice.minutes", "window": "month", "hardLimit": 10000 }]
+}
