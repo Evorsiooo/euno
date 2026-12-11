@@ -5,20 +5,14 @@ import type { VoiceTransport } from "../../platform/contracts";
 import { VoiceShowService } from "../../worker/voiceShows";
 import { NOW, rig } from "./support/voiceRig";
 
-function rigFailingStore(): VoiceShowService {
-  const { router } = rig();
-  const store = { load: () => Promise.reject(new Error("db down")) } as unknown as SqlVoiceSessionStore;
-  return new VoiceShowService({ router, store, log: () => undefined });
-}
-
 describe("VoiceShowService: races and clean-up", () => {
-  it("closes the room a lost save opened, and keeps the rooms the stored show already has", async () => {
+  it("keeps the rooms the stored show already has when a save is lost", async () => {
     const closed: string[] = [];
     const a = new LocalVoiceTransport({ providerId: "a", nowFn: () => NOW });
     const spy: VoiceTransport = { providerId: "a", capabilities: a.capabilities, openRoom: (r) => a.openRoom(r), createJoin: (r) => a.createJoin(r), closeRoom: async (ref) => void closed.push(ref) };
     const { service, db } = rig({ transports: [spy], settings: { saveAttempts: 2 } });
     await service.joinAsDj("c", "dj", "host");
-    // Another instance wins every save: the attempt's own new show room (none here) must not be confused with the stored one.
+    // Another instance wins every save. The stored show's own room must not be closed as an orphan.
     const real = db.execute.bind(db);
     db.execute = (sql, params) => (sql.startsWith("UPDATE voice_sessions") ? real("UPDATE voice_sessions SET version = version + 100", []).then(() => real(sql, params)) : real(sql, params));
     await expect(service.joinAsDj("c", "dj", "host")).rejects.toMatchObject({ name: "VoiceUnavailableError" });
@@ -61,6 +55,24 @@ describe("VoiceShowService: races and clean-up", () => {
     expect((await store.load("c"))?.version).toBe(2);
   });
 
+  it("reports a busy end instead of success when the show keeps changing, and ends it once calm", async () => {
+    const { service, db, store } = rig({ settings: { saveAttempts: 2 } });
+    await service.joinAsDj("c", "dj", "host");
+    const real = db.execute.bind(db);
+    let bumps = 0;
+    db.execute = async (sql, params) => {
+      if (sql.startsWith("DELETE FROM voice_sessions") && bumps < 2) {
+        bumps += 1;
+        await real("UPDATE voice_sessions SET version = version + 1", []);
+      }
+      return real(sql, params);
+    };
+    await expect(service.end("c")).rejects.toMatchObject({ name: "VoiceUnavailableError" });
+    expect(await store.load("c")).not.toBeNull();
+    await service.end("c");
+    expect(await store.load("c")).toBeNull();
+  });
+
   it("logs the room reference when closing a room fails, and still forgets the show", async () => {
     const bad: VoiceTransport = { providerId: "a", capabilities: { audioOnly: true, maxParticipants: null, usageMetric: "voice.minutes" }, openRoom: async () => ({ roomRef: "room-9" }), createJoin: async () => ({ providerId: "a", clientKind: "x", endpoint: null, token: "t", expiresAtUtcMs: 0, roomRef: "room-9" }), closeRoom: () => Promise.reject(new VoiceTransportError("unavailable", "HTTP 500")) };
     const { service, store, logs } = rig({ transports: [bad] });
@@ -71,9 +83,7 @@ describe("VoiceShowService: races and clean-up", () => {
   });
 
   it("logs the name and message of an unexpected failure", async () => {
-    const { logs } = rig();
-    await expect(rigFailingStore().end("c")).rejects.toBeDefined();
-    const { router } = rig();
+    const { logs, router } = rig();
     const svc = new VoiceShowService({ router, store: { load: () => Promise.reject(new TypeError("db down")) } as unknown as SqlVoiceSessionStore, log: (d) => logs.push(d) });
     await expect(svc.end("c")).rejects.toBeDefined();
     expect(logs).toContain("end failed: TypeError: db down");

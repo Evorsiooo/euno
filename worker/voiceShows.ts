@@ -90,6 +90,7 @@ export class VoiceShowService {
     const stored = await this.options.store.load(channelId);
     if (stored === null) return null;
     if (this.nowFn() - stored.updatedAtUtcMs <= idleSeconds * 1_000) return stored;
+    // If another request changed the show first, this one answers "no show" once; the next request sees the current show.
     await this.retire(stored);
     return null;
   }
@@ -98,10 +99,10 @@ export class VoiceShowService {
    * Removes a show and then closes its rooms. Only the version that was read is removed, so a
    * request that lost the race closes nothing and cannot delete a newer show.
    */
-  private async retire(stored: StoredVoiceSession): Promise<void> {
-    if (await this.options.store.remove(stored.state.channelId, stored.version)) {
-      await this.options.router.closeRooms(stored.state);
-    }
+  private async retire(stored: StoredVoiceSession): Promise<boolean> {
+    if (!(await this.options.store.remove(stored.state.channelId, stored.version))) return false;
+    await this.options.router.closeRooms(stored.state);
+    return true;
   }
 
   /** Closes rooms that a lost save opened and that no stored state refers to. */
@@ -212,7 +213,13 @@ export class VoiceShowService {
   }
 
   private async runEnd(channelId: string): Promise<void> {
-    const stored = await this.options.store.load(channelId);
-    if (stored !== null) await this.retire(stored);
+    const { saveAttempts } = await this.voiceSettings();
+    for (let attempt = 0; attempt < saveAttempts; attempt += 1) {
+      const stored = await this.options.store.load(channelId);
+      if (stored === null) return;
+      if (await this.retire(stored)) return;
+    }
+    // The show kept changing under the request: say so instead of reporting an end that did not happen.
+    throw new VoiceBusyError();
   }
 }

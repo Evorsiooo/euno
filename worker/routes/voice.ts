@@ -31,7 +31,6 @@ const channelIdSchema = z
   .max(64)
   .regex(/^[a-zA-Z0-9_-]+$/);
 
-
 const djJoinSchema = z.object({ channelId: channelIdSchema, role: z.enum(["host", "cohost"]).optional() });
 const channelSchema = z.object({ channelId: channelIdSchema });
 
