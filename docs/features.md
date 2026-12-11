@@ -29,7 +29,7 @@ Anything not listed in V1 (or marked `[Needs Sign-Off]`) is **out of V1 scope** 
     3. *Lightweight Crossfade* (drops tempo matching and PCM RAM decoding; preserves cue-aligned fades).
     4. *Minimal Mode* (clean gapless/simple fades, minimal timers).
 - **Multi-Tab & Idle Efficiency:**
-  - Single-owner tab playback coordination using the Web Locks API for ownership (`BroadcastChannel` only carries the crossfade handoff message), with a smooth crossfade handoff.
+  - Single-owner tab playback coordination using the Web Locks API for ownership (`BroadcastChannel` only carries the crossfade handoff message), with a smooth crossfade handoff. Where Web Locks is unavailable, the tab plays on its own.
   - Zero-compute idle mode when 0 listeners are active (`virtualOnAir(channelId)`), plus idempotent server-computed `advance` when active lookahead runs low. Not built yet; both arrive with the Auto-DJ server in Phase 4 step 3.
 - **Channel Scoping:**
   - All timelines, schedules, manifests, and live DJ leases key by `channelId` (V1 UI defaults to one primary channel).

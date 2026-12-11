@@ -1,3 +1,4 @@
+import { TEST_HTTP_POLICY } from "./support/httpPolicy";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -33,6 +34,7 @@ function buildTestApp(options: {
       if (options.allowRateLimit === false) return { allowed: false, remaining: 0, resetAtUtcMs: options.rateLimitResetMs ?? Date.now() + req.windowSeconds * 1_000 };
       return coordinator.checkAndIncrementRateLimit(req);
     },
+    resolveHttpPolicy: TEST_HTTP_POLICY,
     deriveActorKey: async (_req, principal) => (principal ? `user:${principal.userId}` : "anon:test"),
   };
   const app = new Hono<{ Bindings: TestBindings }>();
@@ -122,7 +124,7 @@ describe("worker/http/defineRoute AuthZ matrix & security guards", () => {
       handler: ({ input }) =>
         input.fail === "1" ? new Response("nope", { status: 404 }) : new Response("ok", { status: 200, headers: { "cache-control": "no-store" } }),
     });
-    registerRoutes(customCacheApp, [customRoute], { authenticate: UNAUTH_FN, checkRateLimit: NOOP_RATE_LIMIT, deriveActorKey: async () => "anon" });
+    registerRoutes(customCacheApp, [customRoute], { authenticate: UNAUTH_FN, checkRateLimit: NOOP_RATE_LIMIT, resolveHttpPolicy: TEST_HTTP_POLICY, deriveActorKey: async () => "anon" });
     expect((await customCacheApp.request("http://localhost/api/custom-cache")).headers.get("cache-control")).toBe("no-store");
     const customFail = await customCacheApp.request("http://localhost/api/custom-cache?fail=1");
     expect(customFail.status).toBe(404);
@@ -247,7 +249,7 @@ describe("worker/http/defineRoute AuthZ matrix & security guards", () => {
       const app = new Hono<{ Bindings: TestBindings }>();
       registerRoutes(app, [postRoute, deleteRoute], {
         authenticate: async () => ({ authenticated: true, principal: principalFor("admin", "all") }),
-        checkRateLimit: NOOP_RATE_LIMIT, deriveActorKey: async () => "user:test",
+        checkRateLimit: NOOP_RATE_LIMIT, resolveHttpPolicy: TEST_HTTP_POLICY, deriveActorKey: async () => "user:test",
       });
 
       const delRes = await app.request("http://localhost/api/test-item?id=track-42", { method: "DELETE" });
@@ -270,7 +272,7 @@ describe("worker/http/defineRoute AuthZ matrix & security guards", () => {
   it("rejects duplicate route registration and isolates __proto__ query keys", async () => {
     const dupApp = new Hono<{ Bindings: TestBindings }>();
     const routes = createApiRoutes<TestBindings>();
-    expect(() => registerRoutes(dupApp, [...routes, ...routes], { authenticate: UNAUTH_FN, checkRateLimit: NOOP_RATE_LIMIT, deriveActorKey: async () => "anon" })).toThrow(/Duplicate route registration/);
+    expect(() => registerRoutes(dupApp, [...routes, ...routes], { authenticate: UNAUTH_FN, checkRateLimit: NOOP_RATE_LIMIT, resolveHttpPolicy: TEST_HTTP_POLICY, deriveActorKey: async () => "anon" })).toThrow(/Duplicate route registration/);
 
     let seenProto: unknown = "unset";
     let seenHasOwnProto = false;
@@ -285,7 +287,7 @@ describe("worker/http/defineRoute AuthZ matrix & security guards", () => {
       },
     });
     const app = new Hono<{ Bindings: TestBindings }>();
-    registerRoutes(app, [inspectRoute], { authenticate: UNAUTH_FN, checkRateLimit: NOOP_RATE_LIMIT, deriveActorKey: async () => "anon" });
+    registerRoutes(app, [inspectRoute], { authenticate: UNAUTH_FN, checkRateLimit: NOOP_RATE_LIMIT, resolveHttpPolicy: TEST_HTTP_POLICY, deriveActorKey: async () => "anon" });
 
     const res = await app.request("http://localhost/api/query-inspect?__proto__=polluted&constructor=evil&channelId=main-1");
     expect(res.status).toBe(200);

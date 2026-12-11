@@ -10,6 +10,8 @@ import {
   DEFAULT_SERVER_CLOCK_MAX_RTT_MS,
   DEFAULT_STALE_AFTER_MS,
   DEFAULT_STUDIO_LOG_MAX_ENTRIES,
+  DEFAULT_STUDIO_MAX_APPLY_AHEAD_MS,
+  DEFAULT_TAB_HANDOFF_FADE_MS,
   DEFAULT_TALK_DETECTOR_CONFIG,
   DEFAULT_TARGET_LUFS,
   DEFAULT_TIER_LADDER_CONFIG,
@@ -21,7 +23,7 @@ import {
   STUDIO_MAX_ID_LENGTH,
   STUDIO_MAX_TEXT_LENGTH,
 } from "../../core";
-import { defineGroup, flag, idList, int, intList, num, rate, type GroupValues, type SettingsGroup } from "./fields";
+import { defineGroup, flag, idList, int, intList, num, originList, rate, type GroupValues, type SettingsGroup } from "./fields";
 
 /**
  * Every admin setting group (ADR 0003, decision 5: nothing is hardcoded).
@@ -247,12 +249,36 @@ export const SERVER_GROUP = defineGroup(
   (v) => v.usageRetryMinSeconds <= v.usageRetryMaxSeconds,
 );
 
+/**
+ * Cross-origin access and request size (group 5), enforced for every route by the shared route
+ * code (`worker/http/`). The size floor keeps the admin able to save settings again after a typo.
+ */
+export const HTTP_GROUP = defineGroup("http", "admin", {
+  /**
+   * Sites other than this one that may call routes needing sign-in from a browser, as exact
+   * origins. Public read routes answer any site and are not affected. Empty: none.
+   */
+  allowedOrigins: originList([], 50),
+  /** Largest request body accepted, in bytes. A starting value, not validated against real traffic. */
+  maxBodyBytes: int(65_536, 4_096, 16_777_216),
+  /** How long a browser may remember an allowed cross-origin check before asking again, in seconds. */
+  preflightMaxAgeSeconds: int(600, 0, 86_400),
+});
+
+/** Tab ownership: how playback moves between browser tabs of one station. */
+export const TAB_OWNERSHIP_GROUP = defineGroup("tabOwnership", "public", {
+  /** Fade (ms) when playback moves to another tab. `0` cuts at once. */
+  handoffFadeMs: int(DEFAULT_TAB_HANDOFF_FADE_MS, 0, 10_000),
+});
+
 /** Studio command limits (group 14). */
 export const STUDIO_PROTOCOL_GROUP = defineGroup("studioProtocol", "public", {
   /** Recent commands kept so a late listener can catch up. */
   logMaxEntries: int(DEFAULT_STUDIO_LOG_MAX_ENTRIES, 1, 100_000),
   maxTextLength: int(STUDIO_MAX_TEXT_LENGTH, 1, 10_000),
   maxIdLength: int(STUDIO_MAX_ID_LENGTH, 1, 1_024),
+  /** Furthest ahead (ms) a studio command may ask listeners to apply it. */
+  maxApplyAheadMs: int(DEFAULT_STUDIO_MAX_APPLY_AHEAD_MS, 0, 60_000),
 });
 
 /**
@@ -277,6 +303,7 @@ export const SECURITY_GROUP = defineGroup(
 export const SETTINGS_GROUPS = {
   voice: VOICE_GROUP,
   rateLimits: RATE_LIMITS_GROUP,
+  http: HTTP_GROUP,
   studioLease: STUDIO_LEASE_GROUP,
   playback: PLAYBACK_GROUP,
   driftServo: DRIFT_SERVO_GROUP,
@@ -288,6 +315,7 @@ export const SETTINGS_GROUPS = {
   clocks: CLOCKS_GROUP,
   server: SERVER_GROUP,
   studioProtocol: STUDIO_PROTOCOL_GROUP,
+  tabOwnership: TAB_OWNERSHIP_GROUP,
   security: SECURITY_GROUP,
 } as const;
 

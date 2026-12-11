@@ -1,3 +1,4 @@
+import { TEST_HTTP_POLICY } from "./support/httpPolicy";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { CLOUDFLARE_USAGE_PRESETS } from "../../platform/adapters/cloudflare/usagePresets";
@@ -36,6 +37,7 @@ function build(who: SessionPrincipal | null, withServices = true) {
   const deps: RouteRuntimeDeps<Bindings> = {
     authenticate: () => Promise.resolve({ authenticated: who !== null, principal: who }),
     checkRateLimit: () => Promise.resolve({ allowed: true, remaining: 1, resetAtUtcMs: NOW }),
+    resolveHttpPolicy: TEST_HTTP_POLICY,
     deriveActorKey: () => Promise.resolve("actor"),
   };
   const app = new Hono<{ Bindings: Bindings }>();

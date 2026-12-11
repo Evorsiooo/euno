@@ -4,9 +4,10 @@
  * Guarantees bounded replay-log memory (`maxEntries`), strict structural
  * validation (`parseStudioCommand`), and monotonic sequence enforcement.
  */
-import { toSafeIntegerMs } from "../clock/serverClock";
+
 import {
   DEFAULT_STUDIO_LOG_MAX_ENTRIES,
+  DEFAULT_STUDIO_MAX_APPLY_AHEAD_MS,
   STUDIO_MAX_ID_LENGTH,
   STUDIO_MAX_TEXT_LENGTH,
   STUDIO_PROTOCOL_VERSION,
@@ -41,6 +42,7 @@ import {
 
 export {
   DEFAULT_STUDIO_LOG_MAX_ENTRIES,
+  DEFAULT_STUDIO_MAX_APPLY_AHEAD_MS,
   STUDIO_MAX_ID_LENGTH,
   STUDIO_MAX_TEXT_LENGTH,
   STUDIO_PROTOCOL_VERSION,
@@ -77,7 +79,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function asNonEmptyStr(v: unknown, maxLength: number = STUDIO_MAX_ID_LENGTH): string | null {
+export function asNonEmptyStr(v: unknown, maxLength: number = STUDIO_MAX_ID_LENGTH): string | null {
   if (typeof v !== "string") {
     return null;
   }
@@ -107,11 +109,14 @@ export interface StudioParseLimits {
   readonly maxIdLength?: number;
   /** Longest free text (default {@link STUDIO_MAX_TEXT_LENGTH}). */
   readonly maxTextLength?: number;
+  /** Furthest ahead (ms) a command may ask to apply (default {@link DEFAULT_STUDIO_MAX_APPLY_AHEAD_MS}). */
+  readonly maxApplyAheadMs?: number;
 }
 
 interface ResolvedLimits {
   readonly id: number;
   readonly text: number;
+  readonly applyAhead: number;
 }
 
 type PayloadValidator = (raw: Record<string, unknown>, limits: ResolvedLimits) => StudioCommand["payload"] | null;
@@ -214,17 +219,31 @@ const PAYLOAD_VALIDATORS: Record<StudioCommandType, PayloadValidator> = {
   },
 };
 
-function parseEnvelope(raw: Record<string, unknown>, maxIdLength: number): StudioCommandEnvelope | null {
-  const channelId = asNonEmptyStr(raw["channelId"], maxIdLength);
-  const sessionId = asNonEmptyStr(raw["sessionId"], maxIdLength);
-  const actorId = asNonEmptyStr(raw["actorId"], maxIdLength);
+function parseApplyAt(raw: Record<string, unknown>, sentAtUtcMs: number, limits: ResolvedLimits): number | null | undefined {
+  if (raw["applyAtUtcMs"] === undefined) {
+    return undefined;
+  }
+  const applyAtUtcMs = asNonNegInt(raw["applyAtUtcMs"]);
+  const inWindow = applyAtUtcMs !== null && applyAtUtcMs >= sentAtUtcMs && applyAtUtcMs - sentAtUtcMs <= limits.applyAhead;
+  return inWindow ? applyAtUtcMs : null;
+}
+
+function parseEnvelope(raw: Record<string, unknown>, limits: ResolvedLimits): StudioCommandEnvelope | null {
+  const channelId = asNonEmptyStr(raw["channelId"], limits.id);
+  const sessionId = asNonEmptyStr(raw["sessionId"], limits.id);
+  const actorId = asNonEmptyStr(raw["actorId"], limits.id);
   const rawSeq = raw["seq"];
   const seq = typeof rawSeq === "number" && Number.isSafeInteger(rawSeq) && rawSeq >= 1 ? rawSeq : null;
   const sentAtUtcMs = asNonNegInt(raw["sentAtUtcMs"]);
   if (!channelId || !sessionId || !actorId || seq === null || sentAtUtcMs === null) {
     return null;
   }
-  return { version: STUDIO_PROTOCOL_VERSION, channelId, sessionId, seq, sentAtUtcMs, actorId };
+  const applyAtUtcMs = parseApplyAt(raw, sentAtUtcMs, limits);
+  if (applyAtUtcMs === null) {
+    return null;
+  }
+  const base = { version: STUDIO_PROTOCOL_VERSION, channelId, sessionId, seq, sentAtUtcMs, actorId } as const;
+  return applyAtUtcMs === undefined ? base : { ...base, applyAtUtcMs };
 }
 
 /**
@@ -233,8 +252,10 @@ function parseEnvelope(raw: Record<string, unknown>, maxIdLength: number): Studi
  *
  * Trust: `actorId` and `sentAtUtcMs` here are what the client claimed. The
  * server route that receives a command must overwrite both from the
- * authenticated session and its own clock, and must check that the sender
- * holds the studio lease, before the command is appended or broadcast.
+ * authenticated session and its own clock, must check that `applyAtUtcMs`
+ * (if present) is still within the allowed window after that overwrite, and
+ * must check that the sender holds the studio lease, before the command is
+ * appended or broadcast.
  * The route also caps the raw request size before parsing; this parser caps
  * each text field (`STUDIO_MAX_ID_LENGTH`, `STUDIO_MAX_TEXT_LENGTH`).
  */
@@ -242,6 +263,7 @@ export function parseStudioCommand(raw: unknown, limits: StudioParseLimits = {})
   const resolved: ResolvedLimits = {
     id: limits.maxIdLength ?? STUDIO_MAX_ID_LENGTH,
     text: limits.maxTextLength ?? STUDIO_MAX_TEXT_LENGTH,
+    applyAhead: limits.maxApplyAheadMs ?? DEFAULT_STUDIO_MAX_APPLY_AHEAD_MS,
   };
   if (!isRecord(raw)) {
     return { ok: false, error: "Command must be a plain object" };
@@ -249,7 +271,7 @@ export function parseStudioCommand(raw: unknown, limits: StudioParseLimits = {})
   if (raw["version"] !== STUDIO_PROTOCOL_VERSION) {
     return { ok: false, error: "Unsupported or missing studio protocol version" };
   }
-  const envelope = parseEnvelope(raw, resolved.id);
+  const envelope = parseEnvelope(raw, resolved);
   if (envelope === null) {
     return { ok: false, error: "Invalid studio command envelope fields" };
   }
@@ -269,67 +291,5 @@ export function parseStudioCommand(raw: unknown, limits: StudioParseLimits = {})
   return {
     ok: true,
     command: { ...envelope, type: type as StudioCommandType, payload: validatedPayload } as StudioCommand,
-  };
-}
-
-/**
- * Creates an empty channel- and session-scoped command replay log with a
- * bounded entry capacity (`maxEntries >= 1`).
- */
-export function createStudioCommandLog(
-  channelId: string,
-  sessionId: string,
-  maxEntries = DEFAULT_STUDIO_LOG_MAX_ENTRIES,
-): StudioCommandLogState {
-  const cleanChannel = asNonEmptyStr(channelId);
-  const cleanSession = asNonEmptyStr(sessionId);
-  const bound = toSafeIntegerMs(maxEntries, "maxEntries");
-  if (!cleanChannel || !cleanSession || bound < 1) {
-    throw new RangeError("channelId/sessionId must be non-empty and maxEntries >= 1");
-  }
-  return {
-    channelId: cleanChannel,
-    sessionId: cleanSession,
-    lastSeq: 0,
-    maxEntries: bound,
-    entries: [],
-  };
-}
-
-/**
- * Appends a validated `StudioCommand` to the log if channel, session, and
- * monotonic sequence invariants hold, evicting oldest entries past `maxEntries`.
- */
-export function appendStudioCommand(
-  state: StudioCommandLogState,
-  command: StudioCommand,
-  options: { readonly requireContiguous?: boolean } = {},
-): AppendStudioCommandResult {
-  if (command.channelId !== state.channelId) {
-    return { ok: false, reason: "channel_mismatch" };
-  }
-  if (command.sessionId !== state.sessionId) {
-    return { ok: false, reason: "session_mismatch" };
-  }
-  if (command.seq <= state.lastSeq) {
-    return { ok: false, reason: "non_monotonic_seq" };
-  }
-  if (options.requireContiguous === true && command.seq !== state.lastSeq + 1) {
-    return { ok: false, reason: "non_contiguous_seq" };
-  }
-
-  const combined = [...state.entries, command];
-  const bounded =
-    combined.length > state.maxEntries
-      ? combined.slice(combined.length - state.maxEntries)
-      : combined;
-
-  return {
-    ok: true,
-    state: {
-      ...state,
-      lastSeq: command.seq,
-      entries: bounded,
-    },
   };
 }

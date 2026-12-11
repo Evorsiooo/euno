@@ -1,3 +1,4 @@
+import { TEST_HTTP_POLICY } from "./support/httpPolicy";
 import { readFileSync } from "node:fs";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
@@ -35,6 +36,7 @@ function build(who: SessionPrincipal | null, withServices = true) {
   const deps: RouteRuntimeDeps<Bindings> = {
     authenticate: () => Promise.resolve({ authenticated: who !== null, principal: who }),
     checkRateLimit: () => Promise.resolve({ allowed: true, remaining: 1, resetAtUtcMs: NOW }),
+    resolveHttpPolicy: TEST_HTTP_POLICY,
     deriveActorKey: () => Promise.resolve("actor"),
   };
   const app = new Hono<{ Bindings: Bindings }>();
@@ -163,6 +165,7 @@ describe("afterRoute hook safety", () => {
     const hook = (impl: () => Promise<void>): RouteRuntimeDeps<Bindings> => ({
       authenticate: () => Promise.resolve({ authenticated: false, principal: null }),
       checkRateLimit: () => Promise.resolve({ allowed: true, remaining: 1, resetAtUtcMs: NOW }),
+      resolveHttpPolicy: TEST_HTTP_POLICY,
       deriveActorKey: () => Promise.resolve("actor"),
       afterRoute: impl,
     });

@@ -11,6 +11,9 @@ declare global {
       send(build: (now: CoreModuleNs.MonoMs) => CoreModuleNs.PlaybackEvent): void;
       status(): string;
       log: string[];
+      /** How each scheduled transition was started: on the audio clock, or by a timer. */
+      starts: string[];
+      gains: Record<"A" | "B", GainNode>;
       decks: Record<"A" | "B", HTMLAudioElement>;
       state(): CoreModuleNs.PlaybackState;
     };
@@ -42,7 +45,7 @@ async function installHost(page: Page, scenario: "good" | "bad-media"): Promise<
       const url1 = kind === "bad-media" ? "/media/does-not-exist.wav" : makeWavUrl(8);
       const items = core.parseScheduledTimeline([
         { channelId: "c", itemId: "t1", trackId: "t1", mediaUrl: url1, startUtcMs: now0 - 500, durationMs: 3_500, cueInMs: 0, integratedLufs: null, truePeakDb: null, isJingle: false },
-        { channelId: "c", itemId: "t2", trackId: "t2", mediaUrl: makeWavUrl(8), startUtcMs: now0 + 2_500, durationMs: 4_000, cueInMs: 0, integratedLufs: null, truePeakDb: null, isJingle: false },
+        { channelId: "c", itemId: "t2", trackId: "t2", mediaUrl: makeWavUrl(8), startUtcMs: now0 + 2_500, durationMs: 4_000, cueInMs: 1_000, integratedLufs: null, truePeakDb: null, isJingle: false },
       ]).items;
 
       const decks = { A: new Audio(), B: new Audio() } as Record<"A" | "B", HTMLAudioElement>;
@@ -50,6 +53,14 @@ async function installHost(page: Page, scenario: "good" | "bad-media"): Promise<
       const expectedPause: Record<"A" | "B", boolean> = { A: false, B: false };
       const log: string[] = [];
       const audioCtx = new AudioContext();
+      // Each deck's sound goes through its own gain node, so fades run on the audio clock.
+      const gains = { A: audioCtx.createGain(), B: audioCtx.createGain() } as Record<"A" | "B", GainNode>;
+      const starts: string[] = [];
+      /** The incoming element starts this long before the moment it must be heard; its gain opens on the audio clock. */
+      const preRollMs = 400;
+      for (const deck of ["A", "B"] as const) {
+        audioCtx.createMediaElementSource(decks[deck]).connect(gains[deck]).connect(audioCtx.destination);
+      }
       let state = core.createPlaybackState({ channelId: "c" });
       let wakeTimer: number | undefined;
       const mono = (): CoreModuleNs.MonoMs => core.monoMs(performance.now());
@@ -65,12 +76,43 @@ async function installHost(page: Page, scenario: "good" | "bad-media"): Promise<
         if (release) { decks[deck].removeAttribute("src"); decks[deck].load(); }
       };
 
+      const scheduleTransition = (cmd: Extract<CoreModuleNs.PlaybackCommand, { type: "schedule_transition" }>): void => {
+        const { toDeck, fromDeck, toGeneration, toStartPositionMs } = cmd;
+        const delayMs = Math.max(0, cmd.startsAtUtcMs - Date.now());
+        // The fade is placed on the audio clock: it starts at `when` however late the page's timers run.
+        const when = audioCtx.currentTime + delayMs / 1_000;
+        const fadeS = cmd.fadeMs / 1_000;
+        const ramp = (deck: "A" | "B", from: number, to: number): void => {
+          const g = gains[deck].gain;
+          g.cancelScheduledValues(0);
+          g.setValueAtTime(from, audioCtx.currentTime);
+          g.setValueAtTime(from, when);
+          if (fadeS > 0) g.linearRampToValueAtTime(to, when + fadeS); else g.setValueAtTime(to, when);
+        };
+        ramp(toDeck, 0, cmd.toGain);
+        ramp(fromDeck, cmd.fromGain, 0);
+        const begin = (positionMs: number): void => { if (generation[toDeck] === toGeneration) { expectedPause[toDeck] = false; play(toDeck, positionMs); } };
+        // A media element cannot start on the audio clock, so it starts a little early (silent, gain 0) when
+        // the file has lead-in before its start point; only the moment it becomes audible is exact.
+        const preRoll = Math.min(preRollMs, toStartPositionMs, delayMs);
+        if (preRoll > 0) {
+          starts.push("audio-clock");
+          window.setTimeout(() => begin(toStartPositionMs - preRoll + Math.max(0, preRoll - (cmd.startsAtUtcMs - Date.now()))), delayMs - preRoll);
+        } else {
+          // No lead-in (the file starts at its first sample): the element itself must start now, by timer.
+          starts.push("timer");
+          window.setTimeout(() => begin(toStartPositionMs), delayMs);
+        }
+      };
+
       const execute = (cmd: CoreModuleNs.PlaybackCommand): void => {
         log.push(cmd.type);
         switch (cmd.type) {
           case "unlock_audio": void audioCtx.resume().then(() => host.send((now) => ({ type: "audio_unlocked", now }))); break;
           case "load_deck": {
             const el = decks[cmd.deck];
+            gains[cmd.deck].gain.cancelScheduledValues(0);
+            gains[cmd.deck].gain.value = cmd.gain;
             generation[cmd.deck] = cmd.generation;
             expectedPause[cmd.deck] = false;
             el.muted = true; el.preload = "auto"; el.src = cmd.item.mediaUrl;
@@ -84,11 +126,7 @@ async function installHost(page: Page, scenario: "good" | "bad-media"): Promise<
           case "release_deck": stop(cmd.deck, true); break;
           case "seek_deck": decks[cmd.deck].currentTime = cmd.positionMs / 1_000; break;
           case "set_deck_rate": decks[cmd.deck].playbackRate = cmd.rate; break;
-          case "schedule_transition": {
-            const { toDeck, toGeneration, toStartPositionMs } = cmd;
-            window.setTimeout(() => { if (generation[toDeck] === toGeneration) { expectedPause[toDeck] = false; play(toDeck, toStartPositionMs); } }, Math.max(0, cmd.startsAtUtcMs - Date.now()));
-            break;
-          }
+          case "schedule_transition": scheduleTransition(cmd); break;
           case "resync_clock": host.send((now) => ({ type: "clock_synced", now, serverNowUtcMs: core.utcMs(Date.now()) })); break;
           case "request_timeline_refresh": host.send((now) => ({ type: "timeline_loaded", now, items, serverNowUtcMs: core.utcMs(Date.now()) })); break;
           case "cancel_transition": break;
@@ -97,6 +135,8 @@ async function installHost(page: Page, scenario: "good" | "bad-media"): Promise<
 
       const host = {
         log,
+        starts,
+        gains,
         decks,
         state: () => state,
         status: () => core.derivePlaybackStatus(state, mono()),
@@ -141,6 +181,10 @@ test("real audio elements: play, hand off to the next track, survive a system pa
   await expect.poll(() => page.evaluate(() => window.__host?.state().transport), { timeout: 8_000 }).toMatchObject({ kind: "playing", deck: "B" });
   expect(await page.evaluate(() => window.__host?.decks.B.paused)).toBe(false);
   expect(await page.evaluate(() => window.__host?.decks.A.getAttribute("src"))).toBeNull();
+  // The fade ran on the audio clock: track 2 has lead-in before its start point, so it was started early and gated by gain.
+  expect(await page.evaluate(() => window.__host?.starts)).toEqual(["audio-clock"]);
+  await expect.poll(() => page.evaluate(() => window.__host?.gains.B.gain.value ?? 0)).toBeGreaterThan(0.9);
+  expect(await page.evaluate(() => window.__host?.gains.A.gain.value ?? 1)).toBeLessThan(0.1);
 
   // The system stops the element (phone call, headphones unplugged): the listener sees "idle", not an error.
   await page.evaluate(() => window.__host?.decks.B.pause());

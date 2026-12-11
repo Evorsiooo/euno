@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { CleanupSettingsStore } from "../platform/adapters/cleanup";
 import type { SettingsRuntime } from "./routes";
 import { WebCryptoAuthProvider } from "../platform/adapters/auth";
+import { SETTINGS_GROUPS } from "../platform/settings";
 import type { VoiceRouter } from "../platform/adapters/voice";
 import {
   makePrincipal,
@@ -143,6 +144,14 @@ export function createRuntimeDeps(services: AppServices, config: AppConfig): Rou
       } catch {
         // A settings failure must not close the routes: the route's own seed limit applies.
         return seed;
+      }
+    },
+    resolveHttpPolicy: async () => {
+      // A settings failure must not open the routes to other sites: the closed seed policy applies.
+      try {
+        return (await services.settings?.get("http")) ?? SETTINGS_GROUPS.http.defaults;
+      } catch {
+        return SETTINGS_GROUPS.http.defaults;
       }
     },
     checkRateLimit: (request: RateLimitRequest): Promise<RateLimitResult> =>

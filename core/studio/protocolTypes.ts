@@ -2,6 +2,8 @@
  * Channel-scoped, versioned Live Studio command protocol types and constants.
  */
 
+import type { StudioSnapshot } from "./snapshot";
+
 /** Current wire protocol version for Live Studio commands. */
 export const STUDIO_PROTOCOL_VERSION = 1 as const;
 
@@ -18,6 +20,13 @@ export const STUDIO_MAX_TEXT_LENGTH = 200;
  */
 export const DEFAULT_STUDIO_LOG_MAX_ENTRIES = 256;
 
+/**
+ * Default furthest into the future (ms) a command may ask to be applied. A
+ * starting value, not validated against real networks; stations change it in
+ * the `studioProtocol` settings.
+ */
+export const DEFAULT_STUDIO_MAX_APPLY_AHEAD_MS = 5_000;
+
 export type StudioDeckId = "A" | "B";
 export type StudioBroadcastMode = "voice_over_autodj" | "dj_desk";
 export type StudioCrossfadeCurve = "equal_power" | "linear" | "cut";
@@ -32,6 +41,12 @@ export interface StudioCommandEnvelope {
   /** UTC timestamp in exact integer milliseconds. */
   readonly sentAtUtcMs: number;
   readonly actorId: string;
+  /**
+   * Optional UTC time (ms) at which every listener applies the command, so
+   * all of them act together. Not before `sentAtUtcMs`, and not further ahead
+   * than the `maxApplyAheadMs` limit. Without it the command applies at `sentAtUtcMs`.
+   */
+  readonly applyAtUtcMs?: number;
 }
 
 export interface BroadcastStartCommand extends StudioCommandEnvelope {
@@ -148,6 +163,8 @@ export type ParseStudioCommandResult =
 
 /** Bounded monotonic command log state for live sync and show replay capture. */
 export interface StudioCommandLogState {
+  /** Studio state after `lastSeq`. Kept current on every append, so it survives eviction of old entries. */
+  readonly snapshot: StudioSnapshot;
   readonly channelId: string;
   readonly sessionId: string;
   readonly lastSeq: number;

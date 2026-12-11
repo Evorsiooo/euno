@@ -13,26 +13,37 @@ export interface AfkGuardConfig {
   readonly autoPauseAfterPromptMs: number;
 }
 
-/** Immutable state snapshot for the AFK idle prompt guard. */
+/**
+ * What the listener wants, as the playback machine records it
+ * (`PlaybackState.intent`). The machine is the only owner of these two
+ * flags; the guard reads them on every tick and keeps no copy.
+ */
+export interface AfkListenerIntent {
+  readonly wantsPlay: boolean;
+  readonly afkPaused: boolean;
+}
+
+/** Immutable state of the AFK idle guard. */
 export interface AfkGuardState {
   readonly config: AfkGuardConfig;
-  readonly isPlaying: boolean;
+  /** The idle clock runs only while the listener is listening; it restarts when listening starts. */
   readonly lastActivityMonoMs: number;
-  readonly promptActive: boolean;
+  /** When the prompt was shown, or `null` while none is showing. */
   readonly promptEmittedAtMonoMs: number | null;
-  readonly autoPaused: boolean;
 }
 
 /** Input events for {@link reduceAfkGuard}. */
 export type AfkGuardEvent =
   | { readonly type: "activity"; readonly nowMonoMs: number }
-  | { readonly type: "playback_started"; readonly nowMonoMs: number }
-  | { readonly type: "playback_stopped"; readonly nowMonoMs: number }
-  | { readonly type: "tick"; readonly nowMonoMs: number }
-  | { readonly type: "user_confirm"; readonly nowMonoMs: number }
+  | { readonly type: "tick"; readonly nowMonoMs: number; readonly intent: AfkListenerIntent }
+  | { readonly type: "user_confirm"; readonly nowMonoMs: number; readonly intent: AfkListenerIntent }
   | { readonly type: "update_config"; readonly config: AfkGuardConfig; readonly nowMonoMs: number };
 
-/** Pure side-effect intents emitted by {@link reduceAfkGuard}. */
+/**
+ * Pure side-effect intents emitted by {@link reduceAfkGuard}. The host turns
+ * `auto_pause_playback` into the machine event `afk_pause` and
+ * `resume_after_afk` into `afk_resume`.
+ */
 export type AfkGuardEffect =
   | { readonly type: "emit_afk_prompt"; readonly idleForMs: number }
   | { readonly type: "dismiss_afk_prompt" }
@@ -58,34 +69,41 @@ function validateAfkConfig(config: AfkGuardConfig): AfkGuardConfig {
 export function createAfkGuardState(config: AfkGuardConfig, nowMonoMs = 0): AfkGuardState {
   return {
     config: validateAfkConfig(config),
-    isPlaying: false,
     lastActivityMonoMs: toSafeIntegerMs(nowMonoMs, "nowMonoMs"),
-    promptActive: false,
     promptEmittedAtMonoMs: null,
-    autoPaused: false,
   };
 }
 
-function handleAfkTick(state: AfkGuardState, nowMonoMs: number): AfkGuardTransition {
-  if (!state.config.enabled || !state.isPlaying || state.autoPaused) {
-    return { state, effects: [] };
+function dismissIfShowing(state: AfkGuardState): readonly AfkGuardEffect[] {
+  return state.promptEmittedAtMonoMs !== null ? [{ type: "dismiss_afk_prompt" }] : [];
+}
+
+/**
+ * The host must tick on its usual schedule even while the listener is paused or stopped: those ticks
+ * keep the idle clock at "now", so a long pause never counts as idle time.
+ */
+function handleAfkTick(state: AfkGuardState, nowMonoMs: number, intent: AfkListenerIntent): AfkGuardTransition {
+  const listening = intent.wantsPlay && !intent.afkPaused;
+  if (!state.config.enabled || !listening) {
+    // Nothing to guard: drop any prompt and keep the idle clock at "now".
+    return {
+      state: { ...state, lastActivityMonoMs: nowMonoMs, promptEmittedAtMonoMs: null },
+      effects: dismissIfShowing(state),
+    };
   }
   const idleForMs = nowMonoMs - state.lastActivityMonoMs;
-  if (!state.promptActive) {
+  if (state.promptEmittedAtMonoMs === null) {
     if (idleForMs < state.config.idlePromptAfterMs) {
       return { state, effects: [] };
     }
     return {
-      state: { ...state, promptActive: true, promptEmittedAtMonoMs: nowMonoMs },
+      state: { ...state, promptEmittedAtMonoMs: nowMonoMs },
       effects: [{ type: "emit_afk_prompt", idleForMs }],
     };
   }
-  if (
-    state.promptEmittedAtMonoMs !== null &&
-    nowMonoMs - state.promptEmittedAtMonoMs >= state.config.autoPauseAfterPromptMs
-  ) {
+  if (nowMonoMs - state.promptEmittedAtMonoMs >= state.config.autoPauseAfterPromptMs) {
     return {
-      state: { ...state, promptActive: false, promptEmittedAtMonoMs: null, autoPaused: true, isPlaying: false },
+      state: { ...state, promptEmittedAtMonoMs: null },
       effects: [{ type: "auto_pause_playback", idleForMs }],
     };
   }
@@ -93,32 +111,19 @@ function handleAfkTick(state: AfkGuardState, nowMonoMs: number): AfkGuardTransit
 }
 
 function handleAfkActivity(state: AfkGuardState, nowMonoMs: number): AfkGuardTransition {
-  const effects: AfkGuardEffect[] = state.promptActive ? [{ type: "dismiss_afk_prompt" }] : [];
   return {
-    state: {
-      ...state,
-      lastActivityMonoMs: nowMonoMs,
-      promptActive: false,
-      promptEmittedAtMonoMs: null,
-    },
-    effects,
+    state: { ...state, lastActivityMonoMs: nowMonoMs, promptEmittedAtMonoMs: null },
+    effects: dismissIfShowing(state),
   };
 }
 
-function handleAfkUserConfirm(state: AfkGuardState, nowMonoMs: number): AfkGuardTransition {
-  const effects: AfkGuardEffect[] = state.promptActive ? [{ type: "dismiss_afk_prompt" }] : [];
-  if (state.autoPaused) {
+function handleAfkUserConfirm(state: AfkGuardState, nowMonoMs: number, intent: AfkListenerIntent): AfkGuardTransition {
+  const effects: AfkGuardEffect[] = [...dismissIfShowing(state)];
+  if (intent.afkPaused) {
     effects.push({ type: "resume_after_afk" });
   }
   return {
-    state: {
-      ...state,
-      lastActivityMonoMs: nowMonoMs,
-      promptActive: false,
-      promptEmittedAtMonoMs: null,
-      autoPaused: false,
-      isPlaying: state.autoPaused ? true : state.isPlaying,
-    },
+    state: { ...state, lastActivityMonoMs: nowMonoMs, promptEmittedAtMonoMs: null },
     effects,
   };
 }
@@ -129,49 +134,29 @@ function handleAfkUpdateConfig(
   nowMonoMs: number,
 ): AfkGuardTransition {
   const config = validateAfkConfig(newConfig);
-  const dismiss = !config.enabled && state.promptActive;
+  const dismiss = !config.enabled;
   return {
     state: {
       ...state,
       config,
       lastActivityMonoMs: nowMonoMs,
-      promptActive: config.enabled ? state.promptActive : false,
-      promptEmittedAtMonoMs: config.enabled ? state.promptEmittedAtMonoMs : null,
+      promptEmittedAtMonoMs: dismiss ? null : state.promptEmittedAtMonoMs,
     },
-    effects: dismiss ? [{ type: "dismiss_afk_prompt" }] : [],
+    effects: dismiss ? dismissIfShowing(state) : [],
   };
 }
-
-type AfkHandlerMap = {
-  readonly [K in AfkGuardEvent["type"]]: (
-    state: AfkGuardState,
-    event: Extract<AfkGuardEvent, { readonly type: K }>,
-    nowMonoMs: number,
-  ) => AfkGuardTransition;
-};
-
-const AFK_HANDLERS: AfkHandlerMap = {
-  activity: (s, _e, now) => handleAfkActivity(s, now),
-  playback_started: (s, _e, now) => ({
-    state: { ...s, isPlaying: true, lastActivityMonoMs: now, autoPaused: false },
-    effects: [],
-  }),
-  playback_stopped: (s) => ({
-    state: { ...s, isPlaying: false, promptActive: false, promptEmittedAtMonoMs: null },
-    effects: s.promptActive ? [{ type: "dismiss_afk_prompt" }] : [],
-  }),
-  tick: (s, _e, now) => handleAfkTick(s, now),
-  user_confirm: (s, _e, now) => handleAfkUserConfirm(s, now),
-  update_config: (s, e, now) => handleAfkUpdateConfig(s, e.config, now),
-};
 
 /** Pure deterministic reducer advancing {@link AfkGuardState}. */
 export function reduceAfkGuard(state: AfkGuardState, event: AfkGuardEvent): AfkGuardTransition {
   const nowMonoMs = toSafeIntegerMs(event.nowMonoMs, "nowMonoMs");
-  const handler = AFK_HANDLERS[event.type] as (
-    s: AfkGuardState,
-    e: AfkGuardEvent,
-    now: number,
-  ) => AfkGuardTransition;
-  return handler(state, event, nowMonoMs);
+  switch (event.type) {
+    case "activity":
+      return handleAfkActivity(state, nowMonoMs);
+    case "tick":
+      return handleAfkTick(state, nowMonoMs, event.intent);
+    case "user_confirm":
+      return handleAfkUserConfirm(state, nowMonoMs, event.intent);
+    case "update_config":
+      return handleAfkUpdateConfig(state, event.config, nowMonoMs);
+  }
 }

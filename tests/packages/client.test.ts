@@ -1,3 +1,4 @@
+import { TEST_HTTP_POLICY } from "../worker/support/httpPolicy";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import { createEunoClient } from "../../packages/client/src";
@@ -9,6 +10,7 @@ type TestBindings = Record<string, never>;
 const publicDeps: RouteRuntimeDeps<TestBindings> = {
   authenticate: async () => ({ authenticated: false, principal: null }),
   checkRateLimit: async () => ({ allowed: true, remaining: 1, resetAtUtcMs: Date.now() }),
+  resolveHttpPolicy: TEST_HTTP_POLICY,
   deriveActorKey: async () => "anon:test",
 };
 
