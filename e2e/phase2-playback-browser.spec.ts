@@ -17,6 +17,8 @@ declare global {
       seekTimes: number[];
       /** Wall-clock time of each `set_deck_rate` command (the first one is the plan's own). */
       rateTimes: number[];
+      /** What each seek was asked for and what the element reported at that moment (diagnostics for real-engine behaviour). */
+      seekInfo: { atUtcMs: number; targetMs: number; elementMs: number; rate: number }[];
       tempoPlanEndUtcMs: number;
       gains: Record<"A" | "B", GainNode>;
       decks: Record<"A" | "B", HTMLAudioElement>;
@@ -60,6 +62,7 @@ async function installHost(page: Page, scenario: "good" | "bad-media" | "tempo")
       const log: string[] = [];
       const seekTimes: number[] = [];
       const rateTimes: number[] = [];
+      const seekInfo: { atUtcMs: number; targetMs: number; elementMs: number; rate: number }[] = [];
       const audioCtx = new AudioContext();
       // Each deck's sound goes through its own gain node, so fades run on the audio clock.
       const gains = { A: audioCtx.createGain(), B: audioCtx.createGain() } as Record<"A" | "B", GainNode>;
@@ -130,7 +133,7 @@ async function installHost(page: Page, scenario: "good" | "bad-media" | "tempo")
       };
 
       const adjustDeck = (cmd: Extract<CoreModuleNs.PlaybackCommand, { type: "seek_deck" | "set_deck_rate" | "ramp_deck_rate" }>): void => {
-        if (cmd.type === "seek_deck") { seekTimes.push(Date.now()); decks[cmd.deck].currentTime = cmd.positionMs / 1_000; }
+        if (cmd.type === "seek_deck") { seekTimes.push(Date.now()); seekInfo.push({ atUtcMs: Date.now(), targetMs: cmd.positionMs, elementMs: Math.round(decks[cmd.deck].currentTime * 1_000), rate: decks[cmd.deck].playbackRate }); decks[cmd.deck].currentTime = cmd.positionMs / 1_000; }
         else if (cmd.type === "set_deck_rate") { rateTimes.push(Date.now()); decks[cmd.deck].playbackRate = cmd.rate; }
         else runRamp(cmd);
       };
@@ -171,6 +174,7 @@ async function installHost(page: Page, scenario: "good" | "bad-media" | "tempo")
         starts,
         seekTimes,
         rateTimes,
+        seekInfo,
         // Track 2 starts at now0 + 2,500 ms; the tempo plan holds 500 ms (the overlap) and returns over 1,500 ms.
         tempoPlanEndUtcMs: now0 + 2_500 + 500 + 1_500,
         gains,
@@ -269,6 +273,7 @@ test("tempo matching on real audio elements: the incoming deck plays faster with
   expect(await page.evaluate(() => window.__host?.rateTimes.filter((at) => at < (window.__host?.tempoPlanEndUtcMs ?? 0)).length)).toBe(1);
   // Record what the engine did after the plan (real-device data for the roadmap).
   console.log("tempo-test seeks after plan end (ms):", JSON.stringify(await page.evaluate(() => window.__host?.seekTimes.map((at) => at - (window.__host?.tempoPlanEndUtcMs ?? 0)))));
+  console.log("tempo-test seek details:", JSON.stringify(await page.evaluate(() => window.__host?.seekInfo)));
   expect(await page.evaluate(() => window.__host?.decks.B.paused)).toBe(false);
   expect(pageErrors).toEqual([]);
 });
