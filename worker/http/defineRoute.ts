@@ -12,6 +12,7 @@ import {
   enforceRateLimit,
   jsonError,
   parseRawInput,
+  resolvePrincipal,
   withCacheControlIfNeeded,
 } from "./routeSteps";
 
@@ -49,6 +50,7 @@ export type RateLimitPolicy<
   : CoordinatorRateLimitPolicy;
 
 export interface RouteAuthContext<TInput> {
+  /** On a `required` route this was re-read from the account store; on a `public` route it is the cookie's claim and must not gate access. */
   readonly principal: SessionPrincipal | null;
   readonly input: TInput;
   readonly request: Request;
@@ -115,6 +117,12 @@ export interface RouteRuntimeDeps<TBindings> {
    */
   readonly resolveHttpPolicy: () => Promise<HttpPolicy>;
   /**
+   * Re-reads the account behind a signed-in principal and returns it with the stored role and
+   * channels, or null when the account is gone (the route then answers 401). Runs for every
+   * route that requires sign-in, never for public routes. Required: no host can skip it.
+   */
+  readonly recheckPrincipal: (principal: SessionPrincipal) => Promise<SessionPrincipal | null>;
+  /**
    * Optional work to start after a route has answered (for example lazy cleanup). It runs
    * after the response where the host allows it, must not throw, and never delays the answer.
    */
@@ -148,8 +156,7 @@ export function defineRoute<
         if (declaredBodyTooLarge(definition.method, request, policy.maxBodyBytes)) {
           return jsonError(413, "PAYLOAD_TOO_LARGE", "Request too large");
         }
-        const authResult = await deps.authenticate(request, bindings);
-        const principal = authResult.authenticated ? authResult.principal : null;
+        const principal = await resolvePrincipal(request, bindings, definition.auth.mode, deps);
 
         if (definition.auth.mode === "required" && principal === null) {
           return jsonError(401, "UNAUTHORIZED", "Authentication required");

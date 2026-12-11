@@ -29,6 +29,8 @@ export default {
     "worker/http/routeSteps.ts",
     "platform/contracts/permissions.ts",
     "platform/adapters/auth/SqlUserStore.ts",
+    "platform/adapters/auth/SqlResetCodeStore.ts",
+    "platform/adapters/auth/AccountService.ts",
     "platform/adapters/coordinator/SqlCoordinator.ts",
     "platform/adapters/coordinator/validate.ts",
     "platform/adapters/cleanup/CleanupTrigger.ts",

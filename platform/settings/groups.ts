@@ -91,6 +91,11 @@ export const RATE_LIMITS_GROUP = defineGroup("rateLimits", "admin", {
   "studio.lease.acquire": rate(30, 60),
   "studio.lease.renew": rate(60, 60),
   "studio.lease.release": rate(30, 60),
+  "auth.signIn": rate(10, 60),
+  "auth.signOut": rate(30, 60),
+  "auth.setup": rate(5, 300),
+  "auth.resetRedeem": rate(10, 300),
+  "admin.accounts.resetCode": rate(30, 60),
   "studio.voice.join": rate(30, 60),
   "studio.voice.end": rate(30, 60),
   "voice.listen": rate(30, 60),
@@ -313,6 +318,25 @@ export const SECURITY_GROUP = defineGroup(
   (v) => v.pbkdf2Iterations <= v.pbkdf2MaxAcceptedIterations,
 );
 
+/**
+ * Accounts and recovery (group 17): what a username and password must look like, and how long a
+ * recovery code lives. All are UNVALIDATED starting values. They apply to new accounts and new
+ * passwords only; an existing password is never checked against them at sign-in.
+ */
+export const ACCOUNTS_GROUP = defineGroup(
+  "accounts",
+  "admin",
+  {
+    usernameMinLength: int(3, 1, 64),
+    usernameMaxLength: int(64, 1, 256),
+    passwordMinLength: int(10, 1, 256),
+    /** Also the longest password sign-in will hash, so a huge value cannot be used to burn CPU. */
+    passwordMaxLength: int(128, 8, 1_024),
+    resetCodeLifetimeSeconds: int(3_600, 60, 604_800),
+  },
+  (v) => v.usernameMinLength <= v.usernameMaxLength && v.passwordMinLength <= v.passwordMaxLength,
+);
+
 export const SETTINGS_GROUPS = {
   voice: VOICE_GROUP,
   rateLimits: RATE_LIMITS_GROUP,
@@ -330,6 +354,7 @@ export const SETTINGS_GROUPS = {
   studioProtocol: STUDIO_PROTOCOL_GROUP,
   tabOwnership: TAB_OWNERSHIP_GROUP,
   security: SECURITY_GROUP,
+  accounts: ACCOUNTS_GROUP,
 } as const;
 
 /** The `server` setting group: timeouts, caches and retry timings. */

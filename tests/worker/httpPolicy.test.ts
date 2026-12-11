@@ -37,7 +37,7 @@ function build(policy: () => Promise<HttpPolicy> = async () => POLICY, signedIn 
   const deps: RouteRuntimeDeps<B> = {
     authenticate: async () => (signedIn ? { authenticated: true, principal } : { authenticated: false, principal: null }),
     checkRateLimit: async () => ({ allowed: true, remaining: 1, resetAtUtcMs: Date.now() }),
-    resolveHttpPolicy: policy,
+    recheckPrincipal: async (p) => p, resolveHttpPolicy: policy,
     deriveActorKey: async () => "k",
   };
   const app = new Hono<{ Bindings: B }>();
@@ -115,7 +115,7 @@ describe("cross-origin answers", () => {
         inputSchema: z.object({}), handler: () => { throw new Error("boom"); },
       });
       const app = new Hono<{ Bindings: B }>();
-      registerRoutes(app, [r], { authenticate: async () => ({ authenticated: true, principal }), checkRateLimit: async () => ({ allowed: true, remaining: 1, resetAtUtcMs: Date.now() }), resolveHttpPolicy: async () => POLICY, deriveActorKey: async () => "k", ...over });
+      registerRoutes(app, [r], { authenticate: async () => ({ authenticated: true, principal }), checkRateLimit: async () => ({ allowed: true, remaining: 1, resetAtUtcMs: Date.now() }), recheckPrincipal: async (p) => p, resolveHttpPolicy: async () => POLICY, deriveActorKey: async () => "k", ...over });
       return app;
     };
     const headers = { origin: ALLOWED };
@@ -141,7 +141,7 @@ describe("cross-origin answers", () => {
       inputSchema: z.object({}), handler: () => new Response("{}", { headers: { vary: "Accept-Encoding" } }),
     });
     const app = new Hono<{ Bindings: B }>();
-    registerRoutes(app, [route], { authenticate: async () => ({ authenticated: true, principal }), checkRateLimit: async () => ({ allowed: true, remaining: 1, resetAtUtcMs: 0 }), resolveHttpPolicy: async () => POLICY, deriveActorKey: async () => "k" });
+    registerRoutes(app, [route], { authenticate: async () => ({ authenticated: true, principal }), checkRateLimit: async () => ({ allowed: true, remaining: 1, resetAtUtcMs: 0 }), recheckPrincipal: async (p) => p, resolveHttpPolicy: async () => POLICY, deriveActorKey: async () => "k" });
     expect((await req(app, "/api/vary", { headers: { origin: ALLOWED } })).headers.get("vary")).toBe("Accept-Encoding, Origin");
   });
 });

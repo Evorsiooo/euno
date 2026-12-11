@@ -87,7 +87,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
   - `npm run lint` (`eslint .`) — Enforce TypeScript strictness, complexity/length caps, `boundaries/dependencies`, and raw Hono route bans.
   - `npm run lint:styles` (`stylelint "**/*.css" --allow-empty-input`) — Enforce semantic token usage, compositor-only transitions, and no-layout `@keyframes`.
   - `npm run test` (`vitest run`) — Unit, `fast-check` property fuzzing, `401`/`403` negative AuthZ matrix, and firewall tests.
-  - `npm run test:mutation` (`node scripts/run-mutation.mjs`) — StrykerJS mutation testing over the files listed in `stryker.config.mjs` (`core/`, `worker/http/defineRoute.ts`, permissions, `SqlUserStore`, usage files, the object-key rule; Phase 2 step 12 adds the coordinator SQL and the cleanup claim).
+  - `npm run test:mutation` (`node scripts/run-mutation.mjs`) — StrykerJS mutation testing over the files listed in `stryker.config.mjs` (`core/`, `worker/http/defineRoute.ts`, permissions, `SqlUserStore`, `AccountService`, `SqlResetCodeStore`, usage files, the object-key rule; Phase 2 step 12 adds the coordinator SQL and the cleanup claim).
   - `npm run test:e2e` (`node scripts/run-e2e.mjs`) — Playwright Chromium + WebKit real-browser audio, network and chaos tests. Geometry, stress-text and keyboard tests arrive with the UI in Phase 3.
   - `npm run deploy:dry-run` (`wrangler deploy --dry-run`) — Verify built Worker + Static Assets + D1/R2/SQLite DO packaging.
   - CI (`.github/workflows/ci.yml`, `mutation.yml`) runs all of the above on pull requests and pushes to `main` (mutation tests weekly, on demand, and on pushes to `main` that touch mutated code). A phase exit gate needs a passing CI run.

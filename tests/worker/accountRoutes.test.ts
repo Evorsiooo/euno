@@ -1,0 +1,227 @@
+import { describe, expect, it, vi } from "vitest";
+import { createApp } from "../../worker/app";
+import { parseAppConfig } from "../../worker/config";
+import { makeServices, seedUser } from "./support/services";
+
+const SESSION = "euno-session-secret-0123456789abcdef";
+const SETUP = "my setup code";
+const PASSWORD = "a long enough password";
+const ORIGIN = "https://euno.test";
+
+function build(config: Record<string, string> = { SESSION_SECRET: SESSION, SETUP_CODE: SETUP }) {
+  const services = makeServices();
+  const app = createApp(services, parseAppConfig(config));
+  const send = (path: string, body: unknown, cookie?: string) =>
+    app.request(`${ORIGIN}${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(cookie === undefined ? {} : { cookie }) },
+      body: JSON.stringify(body),
+    });
+  return { app, services, send };
+}
+
+const cookieOf = (res: Response): string => (res.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+type Built = ReturnType<typeof build>;
+
+async function setupAdmin(t: Built, username = "admin"): Promise<string> {
+  const res = await t.send("/api/auth/setup", { setupCode: SETUP, username, password: PASSWORD });
+  expect(res.status).toBe(200);
+  return cookieOf(res);
+}
+
+describe("first-admin setup route", () => {
+  it("creates the admin, signs them in, and never works a second time", async () => {
+    const t = build();
+    const res = await t.send("/api/auth/setup", { setupCode: SETUP, username: "Admin", password: PASSWORD });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, user: { username: "admin", role: "admin" } });
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const cookie = cookieOf(res);
+    expect(res.headers.get("set-cookie")).toMatch(/HttpOnly/i);
+    expect((await t.app.request(`${ORIGIN}/api/admin/ping`, { headers: { cookie } })).status).toBe(200);
+
+    const again = await t.send("/api/auth/setup", { setupCode: SETUP, username: "second", password: PASSWORD });
+    expect(again.status).toBe(400);
+    expect(await again.json()).toEqual({ ok: false, error: { code: "SETUP_FAILED", message: "Setup failed." } });
+  });
+
+  it("gives the same vague answer for a wrong code and for a switched-off setup", async () => {
+    const wrong = await build().send("/api/auth/setup", { setupCode: "nope", username: "admin", password: PASSWORD });
+    const off = await build({ SESSION_SECRET: SESSION }).send("/api/auth/setup", { setupCode: SETUP, username: "admin", password: PASSWORD });
+    expect(wrong.status).toBe(400);
+    expect(await wrong.json()).toEqual(await off.json());
+  });
+
+  it("rejects a weak password or bad username with the generic invalid-input answer, and unknown fields", async () => {
+    const t = build();
+    for (const body of [
+      { setupCode: SETUP, username: "admin", password: "short" },
+      { setupCode: SETUP, username: "no spaces", password: PASSWORD },
+      { setupCode: SETUP, username: "admin", password: PASSWORD, role: "admin" },
+      { username: "admin", password: PASSWORD },
+    ]) {
+      const res = await t.send("/api/auth/setup", body);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ ok: false, error: { code: "INVALID_INPUT", message: "Invalid request parameters" } });
+    }
+  });
+
+  it("follows the saved password rules (admin setting)", async () => {
+    const t = build();
+    await t.services.settings.save("accounts", { ...t.services.settings.peek("accounts"), passwordMinLength: 30 });
+    expect((await t.send("/api/auth/setup", { setupCode: SETUP, username: "admin", password: PASSWORD })).status).toBe(400);
+  });
+
+  it("is limited by the admin's setup rate limit, so a code cannot be guessed", async () => {
+    const t = build();
+    const statuses: number[] = [];
+    for (let i = 0; i < 7; i += 1) {
+      statuses.push((await t.send("/api/auth/setup", { setupCode: `guess-${i}`, username: "admin", password: PASSWORD })).status);
+    }
+    expect(statuses).toEqual([400, 400, 400, 400, 400, 429, 429]);
+  });
+});
+
+describe("sign-in and sign-out routes", () => {
+  it("signs in with the right password, and a signed-in cookie opens admin routes", async () => {
+    const t = build();
+    await setupAdmin(t);
+    const res = await t.send("/api/auth/sign-in", { username: "ADMIN", password: PASSWORD });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, user: { username: "admin", role: "admin" } });
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect((await t.app.request(`${ORIGIN}/api/admin/ping`, { headers: { cookie: cookieOf(res) } })).status).toBe(200);
+  });
+
+  it("answers an unknown user and a wrong password with the identical body and status", async () => {
+    const t = build();
+    await setupAdmin(t);
+    const wrong = await t.send("/api/auth/sign-in", { username: "admin", password: "not the password" });
+    const unknown = await t.send("/api/auth/sign-in", { username: "nobody", password: "not the password" });
+    expect(wrong.status).toBe(401);
+    expect(unknown.status).toBe(401);
+    expect(await wrong.json()).toEqual({ ok: false, error: { code: "SIGN_IN_FAILED", message: "Sign-in failed." } });
+    expect(await unknown.json()).toEqual({ ok: false, error: { code: "SIGN_IN_FAILED", message: "Sign-in failed." } });
+    expect(wrong.headers.get("set-cookie")).toBeNull();
+  });
+
+  it("is limited per visitor, so passwords cannot be guessed at speed", async () => {
+    const t = build();
+    await setupAdmin(t);
+    const statuses: number[] = [];
+    for (let i = 0; i < 12; i += 1) {
+      statuses.push((await t.send("/api/auth/sign-in", { username: "admin", password: `guess ${i}` })).status);
+    }
+    expect(statuses.slice(0, 10)).toEqual(Array<number>(10).fill(401));
+    expect(statuses.slice(10)).toEqual([429, 429]);
+  });
+
+  it("signs out by clearing the cookie, even without a session", async () => {
+    const t = build();
+    const res = await t.send("/api/auth/sign-out", {});
+    expect(res.status).toBe(200);
+    expect(res.headers.get("set-cookie")).toMatch(/Max-Age=0|Expires=/i);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("answers 503 on every account route when sessions cannot be signed (no SESSION_SECRET)", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const t = build({});
+      for (const [path, body] of [
+        ["/api/auth/sign-in", { username: "a", password: "b" }],
+        ["/api/auth/sign-out", {}],
+        ["/api/auth/setup", { setupCode: "a", username: "b", password: "c" }],
+        ["/api/auth/reset", { code: "a", password: "b" }],
+      ] as const) {
+        const res = await t.send(path, body);
+        expect(res.status).toBe(503);
+        expect(await res.json()).toEqual({ ok: false, error: { code: "SERVICE_UNAVAILABLE", message: "Service unavailable" } });
+      }
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("requires JSON, like every other route", async () => {
+    const res = await build().app.request(`${ORIGIN}/api/auth/sign-in`, { method: "POST", headers: { "content-type": "text/plain" }, body: "x" });
+    expect(res.status).toBe(415);
+  });
+});
+
+describe("recovery code routes", () => {
+  it("needs a signed-in admin with every channel to issue a code", async () => {
+    const t = build();
+    const adminCookie = await setupAdmin(t);
+    await seedUser(t.services, "u-dj", "dj");
+    await seedUser(t.services, "u-scoped", "admin", ["default"]);
+    const { WebCryptoAuthProvider } = await import("../../platform/adapters/auth");
+    const provider = new WebCryptoAuthProvider({ session: { cookieName: "euno_session", sessionSecret: SESSION, ttlSeconds: 60, secure: true, sameSite: "Lax", path: "/" }, pbkdf2Iterations: 1_000 });
+    const cookieFor = async (userId: string, role: "dj" | "admin") =>
+      ((await provider.issueSessionCookie({ userId, role, channels: { kind: "all" } })).split(";")[0]) ?? "";
+    const body = { username: "admin" };
+    expect((await t.send("/api/admin/accounts/reset-code", body)).status).toBe(401);
+    expect((await t.send("/api/admin/accounts/reset-code", body, await cookieFor("u-dj", "dj"))).status).toBe(403);
+    expect((await t.send("/api/admin/accounts/reset-code", body, await cookieFor("u-scoped", "admin"))).status).toBe(403);
+    expect((await t.send("/api/admin/accounts/reset-code", body, adminCookie)).status).toBe(200);
+  });
+
+  it("issues a code once, lets the person choose a new password with it, and nothing else", async () => {
+    const t = build();
+    const adminCookie = await setupAdmin(t);
+    const issued = await t.send("/api/admin/accounts/reset-code", { username: "Admin" }, adminCookie);
+    const { code, expiresAtUtcMs } = await issued.json<{ code: string; expiresAtUtcMs: number }>();
+    expect(issued.headers.get("cache-control")).toBe("no-store");
+    expect(expiresAtUtcMs).toBeGreaterThan(Date.now());
+
+    const reset = await t.send("/api/auth/reset", { code, password: "my new password!" });
+    expect(reset.status).toBe(200);
+    expect(await reset.json()).toEqual({ ok: true });
+    expect((await t.send("/api/auth/sign-in", { username: "admin", password: "my new password!" })).status).toBe(200);
+    expect((await t.send("/api/auth/sign-in", { username: "admin", password: PASSWORD })).status).toBe(401);
+
+    const reused = await t.send("/api/auth/reset", { code, password: "yet another one!" });
+    expect(reused.status).toBe(400);
+    expect(await reused.json()).toEqual({ ok: false, error: { code: "RESET_FAILED", message: "Reset failed." } });
+  });
+
+  it("answers 404 for an unknown account and a generic 400 for a weak new password", async () => {
+    const t = build();
+    const adminCookie = await setupAdmin(t);
+    const unknown = await t.send("/api/admin/accounts/reset-code", { username: "nobody" }, adminCookie);
+    expect(unknown.status).toBe(404);
+    const { code } = await (await t.send("/api/admin/accounts/reset-code", { username: "admin" }, adminCookie)).json<{ code: string }>();
+    const weak = await t.send("/api/auth/reset", { code, password: "short" });
+    expect(weak.status).toBe(400);
+    expect(await weak.json()).toEqual({ ok: false, error: { code: "INVALID_INPUT", message: "Invalid request parameters" } });
+  });
+});
+
+describe("ending a session early (account re-check)", () => {
+  it("rejects a session whose account was deleted", async () => {
+    const t = build();
+    const cookie = await setupAdmin(t);
+    expect((await t.app.request(`${ORIGIN}/api/admin/ping`, { headers: { cookie } })).status).toBe(200);
+    await t.services.usage.database.execute("DELETE FROM users");
+    expect((await t.app.request(`${ORIGIN}/api/admin/ping`, { headers: { cookie } })).status).toBe(401);
+  });
+
+  it("uses the role in the database, not the one signed into the cookie", async () => {
+    const t = build();
+    const cookie = await setupAdmin(t);
+    await t.services.usage.database.execute("UPDATE users SET role = 'listener'");
+    expect((await t.app.request(`${ORIGIN}/api/admin/cleanup`, { headers: { cookie } })).status).toBe(403);
+    // An admin limited to one channel may not use a site-wide route, whatever the cookie says.
+    await t.services.usage.database.execute("UPDATE users SET role = 'admin', channels_json = '[\"default\"]'");
+    expect((await t.app.request(`${ORIGIN}/api/admin/cleanup`, { headers: { cookie } })).status).toBe(403);
+    await t.services.usage.database.execute("UPDATE users SET channels_json = '\"all\"'");
+    expect((await t.app.request(`${ORIGIN}/api/admin/ping`, { headers: { cookie } })).status).toBe(200);
+  });
+
+  it("does not read the account on public routes", async () => {
+    const t = build();
+    const cookie = await setupAdmin(t);
+    await t.services.usage.database.execute("DELETE FROM users");
+    expect((await t.app.request(`${ORIGIN}/api/clock?channelId=main`, { headers: { cookie } })).status).toBe(200);
+  });
+});

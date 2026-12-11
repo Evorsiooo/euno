@@ -172,3 +172,13 @@ describe("SettingsService", () => {
     expect(query).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("accounts settings", () => {
+  it("start from the seed rules and keep the minimums at or below the maximums", () => {
+    const { schema, defaults } = SETTINGS_GROUPS.accounts;
+    expect(schema.safeParse(defaults).success).toBe(true);
+    expect(schema.safeParse({ ...defaults, passwordMinLength: 200, passwordMaxLength: 100 }).success).toBe(false);
+    expect(schema.safeParse({ ...defaults, usernameMinLength: 20, usernameMaxLength: 10 }).success).toBe(false);
+    expect(schema.safeParse({ ...defaults, resetCodeLifetimeSeconds: 5 }).success).toBe(false);
+  });
+});

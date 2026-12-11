@@ -6,6 +6,11 @@
  */
 export { sanitizeObjectKey } from "./objectKey";
 export type {
+  AccountOperations,
+  IssueResetCodeResult,
+  RedeemResetCodeResult,
+  SetupResult,
+  SignInResult,
   AuthProvider,
   AuthVerificationResult,
   ChannelScope,
@@ -14,6 +19,7 @@ export type {
   CrossOriginSsoConfig,
   NewUser,
   PasswordHasher,
+  ResetCodeStore,
   Permission,
   SessionCookieConfig,
   SessionPrincipal,

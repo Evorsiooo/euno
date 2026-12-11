@@ -1,7 +1,7 @@
 import { TEST_HTTP_POLICY } from "./support/httpPolicy";
 import { readFileSync } from "node:fs";
 import { Hono } from "hono";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { WebCryptoAuthProvider } from "../../platform/adapters/auth";
 import { DEFAULT_CLEANUP_SETTINGS, SqlCleanupSettingsStore } from "../../platform/adapters/cleanup";
 import { makePrincipal, type SessionPrincipal } from "../../platform/contracts";
@@ -11,7 +11,7 @@ import { registerRoutes, type RouteRuntimeDeps } from "../../worker/http/defineR
 import { createApiRoutes } from "../../worker/routes";
 import { createCleanupServices } from "../../worker/services";
 import { LocalDatabase, LocalObjectStorage } from "../../platform/adapters/local";
-import { makeServices, openTestDatabase } from "./support/services";
+import { makeServices, openTestDatabase, seedUser } from "./support/services";
 
 function openFullDatabase(): LocalDatabase {
   const db = new LocalDatabase();
@@ -36,7 +36,7 @@ function build(who: SessionPrincipal | null, withServices = true) {
   const deps: RouteRuntimeDeps<Bindings> = {
     authenticate: () => Promise.resolve({ authenticated: who !== null, principal: who }),
     checkRateLimit: () => Promise.resolve({ allowed: true, remaining: 1, resetAtUtcMs: NOW }),
-    resolveHttpPolicy: TEST_HTTP_POLICY,
+    recheckPrincipal: async (p) => p, resolveHttpPolicy: TEST_HTTP_POLICY,
     deriveActorKey: () => Promise.resolve("actor"),
   };
   const app = new Hono<{ Bindings: Bindings }>();
@@ -102,7 +102,11 @@ async function sessionCookie(role: "admin" | "dj" | "listener"): Promise<string>
 describe("createApp lazy cleanup hook", () => {
   const poke = vi.fn(async () => undefined);
   const cleanup = { settingsStore: new SqlCleanupSettingsStore(openTestDatabase()), poke, invalidate: () => undefined };
-  const app = createApp(makeServices({ cleanup }), parseAppConfig({ SESSION_SECRET: SECRET }));
+  const services = makeServices({ cleanup });
+  const app = createApp(services, parseAppConfig({ SESSION_SECRET: SECRET }));
+  beforeAll(async () => {
+    for (const role of ["admin", "dj", "listener"] as const) await seedUser(services, `u-${role}`, role);
+  });
   const studioAcquire = async (cookie: string) =>
     app.request("http://localhost/api/studio/lease/acquire", {
       method: "POST",
@@ -135,7 +139,9 @@ describe("createApp lazy cleanup hook", () => {
   });
 
   it("works with no cleanup services", async () => {
-    const bare = createApp(makeServices(), parseAppConfig({ SESSION_SECRET: SECRET }));
+    const bareServices = makeServices();
+    await seedUser(bareServices, "u-admin", "admin");
+    const bare = createApp(bareServices, parseAppConfig({ SESSION_SECRET: SECRET }));
     const res = await bare.request("http://localhost/api/admin/cleanup", { headers: { cookie: await sessionCookie("admin") } });
     expect(res.status).toBe(503);
   });
@@ -165,7 +171,7 @@ describe("afterRoute hook safety", () => {
     const hook = (impl: () => Promise<void>): RouteRuntimeDeps<Bindings> => ({
       authenticate: () => Promise.resolve({ authenticated: false, principal: null }),
       checkRateLimit: () => Promise.resolve({ allowed: true, remaining: 1, resetAtUtcMs: NOW }),
-      resolveHttpPolicy: TEST_HTTP_POLICY,
+      recheckPrincipal: async (p) => p, resolveHttpPolicy: TEST_HTTP_POLICY,
       deriveActorKey: () => Promise.resolve("actor"),
       afterRoute: impl,
     });

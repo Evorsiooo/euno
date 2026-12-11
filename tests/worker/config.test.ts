@@ -17,6 +17,7 @@ describe("parseAppConfig", () => {
       session: { secret: null, cookieName: "euno_session", ttlSeconds: 86_400, secure: true },
       crossOriginSso: null,
       ipHashSalt: null,
+      setupCode: null,
       databaseMaxBatchSize: null,
       voice: null,
       pbkdf2IterationsCeiling: null,
@@ -38,12 +39,14 @@ describe("parseAppConfig", () => {
       CROSS_ORIGIN_SSO_ISSUER: "iss",
       CROSS_ORIGIN_SSO_AUDIENCE: "aud",
       IP_HASH_SALT: "salt",
+      SETUP_CODE: "  my setup code  ",
       DB_MAX_BATCH_SIZE: "50",
       ...VOICE,
     });
     expect(config.session).toEqual({ secret: "s3cret-value", cookieName: "euno_session", ttlSeconds: 3600, secure: false });
     expect(config.crossOriginSso).toEqual({ secret: "sso", issuer: "iss", audience: "aud" });
     expect(config.ipHashSalt).toBe("salt");
+    expect(config.setupCode).toBe("my setup code");
     expect(config.databaseMaxBatchSize).toBe(50);
     expect(config.voice?.cloudflare).toEqual({
       accountId: "acct", appId: "app", apiToken: "token",

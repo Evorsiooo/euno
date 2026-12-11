@@ -73,4 +73,38 @@ export class SqlUserStore implements UserStore {
     );
     return result.rowsWritten === 0 ? "username_taken" : "created";
   }
+
+  async createFirstAdmin(user: NewUser): Promise<"created" | "admin_exists" | "username_taken"> {
+    const now = Math.trunc(this.nowFn());
+    if (user.role !== "admin") {
+      throw new Error("createFirstAdmin needs an admin account");
+    }
+    // One statement: the admin check and the insert cannot be separated by another request.
+    const result = await this.db.execute(
+      `INSERT INTO users (id, username, password_hash, role, channels_json, created_at_utc_ms, updated_at_utc_ms)
+       SELECT ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM users WHERE role = 'admin')
+       ON CONFLICT(username) DO NOTHING`,
+      [user.id, user.username, user.passwordHash, user.role, JSON.stringify(channelScopeToWire(user.channels)), now, now],
+    );
+    if (result.rowsWritten > 0) {
+      return "created";
+    }
+    return (await this.hasAdmin()) ? "admin_exists" : "username_taken";
+  }
+
+  async hasAdmin(): Promise<boolean> {
+    const result = await this.db.query<{ readonly present: number }>(
+      "SELECT 1 AS present FROM users WHERE role = 'admin' LIMIT 1",
+    );
+    return result.rows.length > 0;
+  }
+
+  async updatePasswordHash(id: string, passwordHash: string): Promise<boolean> {
+    const result = await this.db.execute("UPDATE users SET password_hash = ?, updated_at_utc_ms = ? WHERE id = ?", [
+      passwordHash,
+      Math.trunc(this.nowFn()),
+      id,
+    ]);
+    return result.rowsWritten > 0;
+  }
 }

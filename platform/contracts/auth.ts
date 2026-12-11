@@ -121,4 +121,45 @@ export interface UserStore {
   findByUsername(username: string): Promise<UserRecord | null>;
   /** `"username_taken"` when the username (exact match) already exists; nothing is written then. */
   create(user: NewUser): Promise<"created" | "username_taken">;
+  /**
+   * Creates the account only if no admin exists yet, in one conditional write (two requests at
+   * once create at most one). `"admin_exists"` when an admin is already there; nothing is written then.
+   */
+  createFirstAdmin(user: NewUser): Promise<"created" | "admin_exists" | "username_taken">;
+  /** True when at least one admin account exists. */
+  hasAdmin(): Promise<boolean>;
+  /** Replaces the stored password hash. False when the account no longer exists. */
+  updatePasswordHash(id: string, passwordHash: string): Promise<boolean>;
+}
+
+/**
+ * One-time account recovery codes (ADR 0004: no email). Only a hash of the code is stored.
+ * An account has at most one live code: issuing a new one replaces the old.
+ */
+export interface ResetCodeStore {
+  /** Stores `codeHash` for `userId`, replacing any earlier code of that account. */
+  issue(userId: string, codeHash: string, expiresAtUtcMs: number): Promise<void>;
+  /**
+   * Uses the code: removes it and returns its account id, or null when it is unknown, expired or
+   * already used. One conditional delete, so two requests with the same code cannot both succeed.
+   */
+  redeem(codeHash: string, nowUtcMs: number): Promise<string | null>;
+}
+
+export type SignInResult = { readonly ok: true; readonly user: UserRecord } | { readonly ok: false };
+export type SetupResult =
+  | { readonly ok: true; readonly user: UserRecord }
+  | { readonly ok: false; readonly reason: "invalid_input" | "refused" };
+export type IssueResetCodeResult =
+  | { readonly ok: true; readonly code: string; readonly expiresAtUtcMs: number }
+  | { readonly ok: false };
+export type RedeemResetCodeResult = "done" | "invalid_input" | "invalid_code";
+
+/** What the account routes need: sign-in, first-admin setup, recovery codes and the account re-check (ADR 0004). */
+export interface AccountOperations {
+  signIn(username: string, password: string): Promise<SignInResult>;
+  setupFirstAdmin(setupCode: string, username: string, password: string): Promise<SetupResult>;
+  issueResetCode(username: string): Promise<IssueResetCodeResult>;
+  redeemResetCode(code: string, newPassword: string): Promise<RedeemResetCodeResult>;
+  recheck(principal: SessionPrincipal): Promise<SessionPrincipal | null>;
 }

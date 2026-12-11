@@ -33,6 +33,7 @@ Required bindings declared in [wrangler.jsonc](wrangler.jsonc):
 - Secrets (`npx wrangler secret put <NAME>`):
   - `SESSION_SECRET` (today: minimum 32 characters, needed for protected routes; unset logs one error and protected routes return 401. Decided: it becomes optional and is generated and stored in the database when unset, see ADR 0004)
   - `CROSS_ORIGIN_SSO_SECRET` (optional; minimum 32 characters for signed external-site SSO handoff)
+  - `SETUP_CODE` (the one value you must choose: any string, used once on the sign-in page to create the first admin; ignored after that)
   - `IP_HASH_SALT` (optional; salts daily rotating anonymous rate-limit hashes)
   - Other optional settings (session lifetime, database batch size, Cloudflare voice) are listed in [multi-host.md](docs/architecture/multi-host.md), "Settings read at start". A bad setting stops the app from serving until it is fixed.
 
