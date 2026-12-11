@@ -20,7 +20,7 @@ export interface TempoLimits {
 }
 
 function hasValidTempo(raw: ScheduledTimelineItem): boolean {
-  return (raw.tempoRatio ?? 1) > 0 && (raw.tempoReturnMs ?? 0) >= 0;
+  return (raw.tempoRatio ?? 1) > 0 && (raw.tempoReturnMs ?? 0) >= 0 && (raw.tempoHoldMs ?? 0) >= 0 && Number.isFinite(raw.tempoHoldMs ?? 0);
 }
 
 function hasValidNumbers(raw: ScheduledTimelineItem): boolean {
@@ -56,7 +56,8 @@ function toTimelineItem(raw: ScheduledTimelineItem, limits: TempoLimits): Timeli
     truePeakDb: raw.truePeakDb,
     isJingle: raw.isJingle,
     tempoRatio: tempo.ratio,
-    tempoHoldMs: 0,
+    // `-1` means not sent: it is taken from the previous item once the list is sorted.
+    tempoHoldMs: raw.tempoHoldMs === undefined ? -1 : Math.min(Math.round(raw.tempoHoldMs), Math.round(raw.durationMs)),
     tempoReturnMs: tempo.returnMs,
   };
 }
@@ -65,12 +66,13 @@ function toTimelineItem(raw: ScheduledTimelineItem, limits: TempoLimits): Timeli
 function withTempoHold(sorted: readonly TimelineItem[]): TimelineItem[] {
   return sorted.map((item, index) => {
     if (item.tempoRatio === 1) {
-      return item;
+      return { ...item, tempoHoldMs: 0 };
     }
     const previous = sorted[index - 1];
-    const overlap = previous === undefined ? 0 : Math.min(item.durationMs, Math.max(0, previous.endUtcMs - item.startUtcMs));
+    const derived = previous === undefined ? 0 : Math.min(item.durationMs, Math.max(0, previous.endUtcMs - item.startUtcMs));
+    const overlap = item.tempoHoldMs >= 0 ? item.tempoHoldMs : derived;
     // Without an overlap there is nothing to match against, so the item plays at its own speed.
-    return overlap === 0 ? { ...item, tempoRatio: 1, tempoReturnMs: 0 } : { ...item, tempoHoldMs: overlap };
+    return overlap === 0 ? { ...item, tempoRatio: 1, tempoHoldMs: 0, tempoReturnMs: 0 } : { ...item, tempoHoldMs: overlap };
   });
 }
 

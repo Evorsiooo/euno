@@ -51,6 +51,12 @@ export interface ScheduledTimelineItem {
   readonly tempoRatio?: number;
   /** How long the speed takes to ease back to `1` after the overlap. Absent means `0`. */
   readonly tempoReturnMs?: number;
+  /**
+   * How long the ratio is held from the start: the overlap with the previous item.
+   * The server should send it, so a timeline that no longer lists the previous item
+   * still gives every listener the same position. Absent: taken from the previous item.
+   */
+  readonly tempoHoldMs?: number;
 }
 
 /** A timeline item after validation at the edge of `core/`. */

@@ -10,6 +10,7 @@ import {
   type TierCapabilities,
   type TierCrossfadeMode,
 } from "../tiering/deviceTierLadder";
+import { mediaAdvanceMs } from "../playback/tempo";
 import { computeBeatmatchTempoRatio, DEFAULT_TEMPO_RETURN_MS } from "./tempoRatio";
 import { computeLoudnessGainLinear, DEFAULT_TARGET_LUFS, type LoudnessLimits } from "./loudness";
 
@@ -282,14 +283,16 @@ export function planAutomixTransition(input: PlanAutomixTransitionInput): Automi
     tierCapabilities.allowTempoMatch && crossfadeMs > 0 && input.outgoingStillReturning !== true,
     { ...(input.minTempoRatio === undefined ? {} : { min: input.minTempoRatio }), ...(input.maxTempoRatio === undefined ? {} : { max: input.maxTempoRatio }) },
   );
-  const maxCueBoundMs = Math.min(bounds.inWindowEndMs - crossfadeMs, bounds.inDurationMs - 1);
+  // The incoming track plays faster during the overlap, so it uses up more media than the wall-clock fade length.
+  const crossfadeMediaMs = Math.round(mediaAdvanceMs({ ratio: tempoRatio, holdMs: crossfadeMs, returnMs: 0 }, crossfadeMs));
+  const maxCueBoundMs = Math.min(bounds.inWindowEndMs - crossfadeMediaMs, bounds.inDurationMs - 1);
   const beatPhaseOffsetMs = computeBeatPhaseOffsetMs({
     isBeatmatched, outgoing, incoming, bestIncomingBpm, outgoingFadeStartMs,
     baseIncomingCueInMs: bounds.incomingCueInMs,
     maxForwardShiftMs: Math.max(0, maxCueBoundMs - bounds.incomingCueInMs),
   });
   const incomingCueInMs = bounds.incomingCueInMs + beatPhaseOffsetMs;
-  const incomingFadeEndMs = incomingCueInMs + crossfadeMs;
+  const incomingFadeEndMs = incomingCueInMs + crossfadeMediaMs;
 
   return {
     outgoingTrackId: outgoing.trackId, incomingTrackId: incoming.trackId,

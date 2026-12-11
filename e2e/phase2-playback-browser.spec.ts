@@ -71,8 +71,10 @@ async function installHost(page: Page, scenario: "good" | "bad-media" | "tempo")
         if (Math.abs(el.currentTime * 1_000 - positionMs) > 300) el.currentTime = positionMs / 1_000;
         void el.play().catch(() => log.push(`play-blocked-${deck}`));
       };
+      const rampTimers: Partial<Record<"A" | "B", number>> = {};
       const stop = (deck: "A" | "B", release: boolean): void => {
         expectedPause[deck] = true;
+        if (release) window.clearInterval(rampTimers[deck]);
         decks[deck].pause();
         if (release) { decks[deck].removeAttribute("src"); decks[deck].load(); }
       };
@@ -107,7 +109,6 @@ async function installHost(page: Page, scenario: "good" | "bad-media" | "tempo")
       };
 
       // The return to normal speed runs here, on a timer, from the plan the machine sent; the machine never steps the rate.
-      const rampTimers: Partial<Record<"A" | "B", number>> = {};
       const runRamp = (cmd: Extract<CoreModuleNs.PlaybackCommand, { type: "ramp_deck_rate" }>): void => {
         window.clearInterval(rampTimers[cmd.deck]);
         const step = (): void => {
@@ -138,7 +139,7 @@ async function installHost(page: Page, scenario: "good" | "bad-media" | "tempo")
             generation[cmd.deck] = cmd.generation;
             expectedPause[cmd.deck] = false;
             window.clearInterval(rampTimers[cmd.deck]);
-            // Tempo matching only changes speed, never pitch. A browser that cannot keep pitch reports no tempo matching to the machine.
+            // Tempo matching only changes speed, never pitch. The real player must check `preservesPitch` first and report `allowTempoMatch` false where it is missing; this test page runs where it exists.
             el.preservesPitch = true;
             el.playbackRate = 1;
             el.muted = true; el.preload = "auto"; el.src = cmd.item.mediaUrl;

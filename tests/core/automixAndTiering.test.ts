@@ -93,7 +93,8 @@ describe("core/automix/transitionPlanner", () => {
     expect(plan.outgoingFadeStartMs).toBe(114_000);
     expect(plan.beatPhaseOffsetMs).toBe(100);
     expect(plan.incomingCueInMs).toBe(1_100);
-    expect(plan.incomingFadeEndMs).toBe(5_100);
+    // 4 s of overlap at 128/120 speed uses 4,267 ms of the incoming track.
+    expect(plan.incomingFadeEndMs).toBe(5_367);
     expect(plan.curve).toBe("equal_power");
     expect(plan.isBeatmatched).toBe(true);
     expect(plan.incomingTempoRatio).toBeCloseTo(128 / 120, 6);

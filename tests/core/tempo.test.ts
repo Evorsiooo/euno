@@ -142,6 +142,15 @@ describe("timeline: tempo fields", () => {
     expect(parse({ tempoRatio: 0.92 })).toMatchObject({ tempoRatio: 0.92 });
   });
 
+  it("uses the hold the server sent, even when the previous item is no longer listed", () => {
+    const only = parseScheduledTimeline([makeItem("t2", 60_000, 60_000, { tempoRatio: 1.05, tempoReturnMs: 10_000, tempoHoldMs: 4_000 })]).items[0];
+    expect(only).toMatchObject({ tempoRatio: 1.05, tempoHoldMs: 4_000, tempoReturnMs: 10_000 });
+    expect(parse({ tempoRatio: 1.05, tempoHoldMs: 2_500 })).toMatchObject({ tempoHoldMs: 2_500 });
+    expect(parse({ tempoRatio: 1.05, tempoHoldMs: 999_999 })).toMatchObject({ tempoHoldMs: 60_000 });
+    expect(parse({ tempoRatio: 1.05, tempoHoldMs: 0 })).toMatchObject({ tempoRatio: 1, tempoHoldMs: 0 });
+    expect(parseScheduledTimeline([makeItem("t2", 0, 1_000, { tempoHoldMs: -1 })])).toEqual({ items: [], rejected: 1 });
+  });
+
   it("drops an item with a bad tempo number", () => {
     for (const bad of [{ tempoRatio: 0 }, { tempoRatio: -1 }, { tempoRatio: Number.NaN }, { tempoReturnMs: -1 }, { tempoReturnMs: Number.POSITIVE_INFINITY }]) {
       const result = parseScheduledTimeline([makeItem("t2", 0, 1_000, bad)]);
@@ -179,6 +188,13 @@ describe("planner: tempo plan", () => {
     expect(planAutomixTransition({ ...base, defaultCrossfadeMs: 0 }).isBeatmatched).toBe(false);
     expect(planAutomixTransition({ ...base, tierCapabilities: getTierCapabilities("lightweight_crossfade") }).isBeatmatched).toBe(false);
     expect(planAutomixTransition({ ...base, tierCapabilities: getTierCapabilities("visual_trim") }).isBeatmatched).toBe(true);
+  });
+
+  it("counts the extra media the faster incoming track plays in the overlap", () => {
+    const plain = planAutomixTransition({ ...base, outgoingStillReturning: true, defaultCrossfadeMs: 4_000 });
+    const matched = planAutomixTransition({ ...base, defaultCrossfadeMs: 4_000 });
+    expect(plain.incomingFadeEndMs - plain.incomingCueInMs).toBe(4_000);
+    expect(matched.incomingFadeEndMs - matched.incomingCueInMs).toBe(Math.round(4_000 * matched.incomingTempoRatio));
   });
 
   it("rejects a negative return time", () => {
