@@ -11,6 +11,7 @@ export {
   MultiBucketObjectStorage,
   type MultiBucketObjectStorageOptions,
   type StorageTargetBinding,
+  type StorageTargetTuning,
 } from "./MultiBucketObjectStorage";
 export {
   RealtimeKitVoiceTransport,

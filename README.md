@@ -28,11 +28,12 @@ Required bindings declared in [wrangler.jsonc](wrangler.jsonc):
 - `MEDIA_PRIMARY` — Cloudflare R2 bucket (primary zero-egress media storage)
 - `COORDINATOR` — SQLite-backed Durable Object (`ChannelCoordinator`, `new_sqlite_classes` Free-plan migration)
 - `ASSETS` — Workers Static Assets (`dist/client`, SPA fallback)
-- The app applies its own migrations at start (ADR 0003). Until that is built (Phase 2 remediation), apply them manually: `npx wrangler d1 migrations apply euno-db --remote`.
-- Current deploy scope: a blank page (the UI starts in Phase 3) plus `/api/health` and `/api/clock`; Phase 2 routes need `SESSION_SECRET` to authenticate.
+- The app applies its own migrations on the first request (ADR 0003); you run no migration command. Do not mix: running `wrangler d1 migrations apply` on a database the app has already migrated fails with "table exists".
+- Current deploy scope: a blank page (the UI starts in Phase 3) plus `/api/health` and `/api/clock`; sign-in needs only the setup code below.
 - Secrets (`npx wrangler secret put <NAME>`):
-  - `SESSION_SECRET` (today: minimum 32 characters, needed for protected routes; unset logs one error and protected routes return 401. Decided: it becomes optional and is generated and stored in the database when unset, see ADR 0004)
+  - `SESSION_SECRET` (optional, minimum 32 characters; if unset the app makes one and keeps it in its database, see ADR 0004)
   - `CROSS_ORIGIN_SSO_SECRET` (optional; minimum 32 characters for signed external-site SSO handoff)
+  - `R2_PUBLIC_URL` (optional; the bucket's public address. Switches R2 storage and cleanup on. For uploads also set `R2_ACCOUNT_ID`, `R2_BUCKET_NAME`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`)
   - `SETUP_CODE` (the one value you must choose: any string, used once on the sign-in page to create the first admin; ignored after that)
   - `IP_HASH_SALT` (optional; salts daily rotating anonymous rate-limit hashes)
   - Other optional settings (session lifetime, database batch size, Cloudflare voice) are listed in [multi-host.md](docs/architecture/multi-host.md), "Settings read at start". A bad setting stops the app from serving until it is fixed.

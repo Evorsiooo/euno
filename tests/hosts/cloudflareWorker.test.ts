@@ -8,11 +8,14 @@ vi.mock("cloudflare:workers", () => ({
 
 import { AuthConfigError, WebCryptoAuthProvider } from "../../platform/adapters/auth";
 import { ConfigError } from "../../worker/config";
+import { BUNDLED_MIGRATIONS } from "../../platform/db/bundledMigrations";
+import { FakeD1 } from "./fakeD1";
 import host from "../../hosts/cloudflare/worker";
 
 const STRONG_SESSION_SECRET = "euno-session-secret-0123456789abcdef";
 
 interface Fake {
+  readonly db: FakeD1;
   readonly env: Env;
   readonly assets: ReturnType<typeof vi.fn>;
   readonly usageAdds: unknown[];
@@ -26,29 +29,24 @@ function makeEnv(vars: Record<string, string> = {}, omit: readonly string[] = []
     readCurrentUsage: async () => [],
     checkAndIncrementRateLimit: async () => ({ allowed: true, remaining: 1, resetAtUtcMs: Date.now() + 1_000 }),
   };
+  const db = new FakeD1();
   const full: Record<string, unknown> = {
-    // An empty database: no saved settings, so every setting keeps its seed default.
-    // The only stored account is the admin "a" the cookie test signs in as (the account re-check reads it).
-    DB: {
-      prepare: (sql: string) => ({
-        bind: () => ({
-          all: async () => ({
-            results: sql.includes("FROM users")
-              ? [{ id: "a", username: "a", password_hash: "x", role: "admin", channels_json: '"all"', created_at_utc_ms: 0, updated_at_utc_ms: 0 }]
-              : [],
-            meta: {},
-          }),
-          run: async () => ({ meta: {} }),
-        }),
-      }),
-    },
+    // A real, empty SQLite database: the host migrates it on the first request.
+    DB: db,
     MEDIA_PRIMARY: {},
     COORDINATOR: { getByName: () => stub },
     ASSETS: { fetch: assets },
     ...vars,
   };
   for (const key of omit) delete full[key];
-  return { env: full as unknown as Env, assets, usageAdds };
+  return { env: full as unknown as Env, assets, usageAdds, db };
+}
+
+/** The account the cookie tests sign in as (the account re-check reads it). */
+function seedAdmin(db: FakeD1): void {
+  db.sqlite
+    .prepare("INSERT INTO users (id, username, password_hash, role, channels_json, created_at_utc_ms, updated_at_utc_ms) VALUES ('a', 'a', 'x', 'admin', '\"all\"', 0, 0)")
+    .run();
 }
 
 function makeCtx() {
@@ -100,7 +98,9 @@ describe("Cloudflare host entry", () => {
   });
 
   it("uses the configured session cookie name", async () => {
-    const { env } = makeEnv({ SESSION_SECRET: STRONG_SESSION_SECRET, SESSION_COOKIE_NAME: "custom_session" });
+    const { env, db } = makeEnv({ SESSION_SECRET: STRONG_SESSION_SECRET, SESSION_COOKIE_NAME: "custom_session" });
+    await host.fetch(new Request("https://euno.test/api/health"), env, makeCtx().ctx);
+    seedAdmin(db);
     const provider = new WebCryptoAuthProvider({ session: { cookieName: "custom_session", sessionSecret: STRONG_SESSION_SECRET, ttlSeconds: 60, secure: true, sameSite: "Lax", path: "/" } });
     const cookie = (await provider.issueSessionCookie({ userId: "a", role: "admin", channels: { kind: "all" } })).split(";")[0] ?? "";
     const res = await host.fetch(new Request("https://euno.test/api/admin/ping", { headers: { cookie } }), env, makeCtx().ctx);
@@ -108,26 +108,82 @@ describe("Cloudflare host entry", () => {
   });
 
   it("builds its services once per environment", async () => {
-    const { env } = makeEnv({ SESSION_SECRET: STRONG_SESSION_SECRET });
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    try {
-      const { env: noSecret } = makeEnv({});
-      await host.fetch(new Request("https://euno.test/api/health"), noSecret, makeCtx().ctx);
-      await host.fetch(new Request("https://euno.test/api/health"), noSecret, makeCtx().ctx);
-      expect(errorSpy).toHaveBeenCalledTimes(1);
-    } finally {
-      errorSpy.mockRestore();
+    const { env, db } = makeEnv({});
+    await host.fetch(new Request("https://euno.test/api/health"), env, makeCtx().ctx);
+    await host.fetch(new Request("https://euno.test/api/health"), env, makeCtx().ctx);
+    const migrations = db.sqlite.prepare("SELECT COUNT(*) AS n FROM schema_migrations").get() as { n: number };
+    expect(migrations.n).toBe(BUNDLED_MIGRATIONS.length);
+  });
+
+  it("migrates an empty database and makes its own secrets on the first request, then reuses them", async () => {
+    const { env, db } = makeEnv({});
+    expect((await host.fetch(new Request("https://euno.test/api/health"), env, makeCtx().ctx)).status).toBe(200);
+    const keys = (db.sqlite.prepare("SELECT key FROM app_settings WHERE key LIKE 'secret.%' ORDER BY key").all() as { key: string }[]).map((r) => r.key);
+    expect(keys).toEqual(["secret.ipHash", "secret.session"]);
+    // A second isolate on the same database finds the same secrets and migrations.
+    const second = { ...(env as unknown as Record<string, unknown>) } as unknown as Env;
+    const before = db.sqlite.prepare("SELECT value_json FROM app_settings WHERE key = 'secret.session'").get();
+    expect((await host.fetch(new Request("https://euno.test/api/health"), second, makeCtx().ctx)).status).toBe(200);
+    expect(db.sqlite.prepare("SELECT value_json FROM app_settings WHERE key = 'secret.session'").get()).toEqual(before);
+  });
+
+  it("a session signed with the generated secret works across isolates; a set secret is not stored", async () => {
+    const { env, db } = makeEnv({});
+    await host.fetch(new Request("https://euno.test/api/health"), env, makeCtx().ctx);
+    seedAdmin(db);
+    const stored = JSON.parse((db.sqlite.prepare("SELECT value_json FROM app_settings WHERE key = 'secret.session'").get() as { value_json: string }).value_json) as string;
+    const provider = new WebCryptoAuthProvider({ session: { cookieName: "euno_session", sessionSecret: stored, ttlSeconds: 60, secure: true, sameSite: "Lax", path: "/" } });
+    const cookie = (await provider.issueSessionCookie({ userId: "a", role: "admin", channels: { kind: "all" } })).split(";")[0] ?? "";
+    const second = { ...(env as unknown as Record<string, unknown>) } as unknown as Env;
+    const res = await host.fetch(new Request("https://euno.test/api/admin/ping", { headers: { cookie } }), second, makeCtx().ctx);
+    expect(res.status).toBe(200);
+    const withEnv = makeEnv({ SESSION_SECRET: STRONG_SESSION_SECRET });
+    await host.fetch(new Request("https://euno.test/api/health"), withEnv.env, makeCtx().ctx);
+    expect(withEnv.db.sqlite.prepare("SELECT key FROM app_settings WHERE key = 'secret.session'").all()).toEqual([]);
+  });
+
+  it("wires cleanup to the R2 bucket only when R2 storage is set up", async () => {
+    async function cleanupStatus(vars: Record<string, string>): Promise<number> {
+      const { env, db } = makeEnv({ SESSION_SECRET: STRONG_SESSION_SECRET, ...vars });
+      await host.fetch(new Request("https://euno.test/api/health"), env, makeCtx().ctx);
+      seedAdmin(db);
+      const provider = new WebCryptoAuthProvider({ session: { cookieName: "euno_session", sessionSecret: STRONG_SESSION_SECRET, ttlSeconds: 60, secure: true, sameSite: "Lax", path: "/" } });
+      const cookie = (await provider.issueSessionCookie({ userId: "a", role: "admin", channels: { kind: "all" } })).split(";")[0] ?? "";
+      return (await host.fetch(new Request("https://euno.test/api/admin/cleanup", { headers: { cookie } }), env, makeCtx().ctx)).status;
     }
+    expect(await cleanupStatus({})).toBe(503);
+    expect(await cleanupStatus({ R2_PUBLIC_URL: "https://media.example.com" })).toBe(200);
+  });
+
+  it("fails at start on a partly set up R2 configuration", async () => {
+    await expect(host.fetch(new Request("https://euno.test/api/health"), makeEnv({ R2_ACCOUNT_ID: "x" }).env, makeCtx().ctx)).rejects.toThrow(ConfigError);
+  });
+
+  it("answers 503 on /api/ and still serves pages when the database cannot be prepared, then recovers", async () => {
+    const { env, db, assets } = makeEnv({});
+    db.failOn = "schema_migrations";
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const api = await host.fetch(new Request("https://euno.test/api/health"), env, makeCtx().ctx);
+      expect(api.status).toBe(503);
+      expect(await api.text()).not.toMatch(/schema|sql|migrat/i);
+      expect(await (await host.fetch(new Request("https://euno.test/listen"), env, makeCtx().ctx)).text()).toBe("asset");
+      expect(assets).toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+    db.failOn = null;
     expect((await host.fetch(new Request("https://euno.test/api/health"), env, makeCtx().ctx)).status).toBe(200);
   });
 
   it("only passes plain-text settings through: a binding that shares a setting's name is ignored", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
-      const { env } = makeEnv({ SESSION_SECRET: {} as unknown as string });
+      const { env, db } = makeEnv({ SESSION_SECRET: {} as unknown as string });
       const res = await host.fetch(new Request("https://euno.test/api/admin/ping"), env, makeCtx().ctx);
       expect(res.status).toBe(401);
-      expect(errorSpy).toHaveBeenCalledTimes(1);
+      // The object was ignored as "not set", so the app made its own secret.
+      expect(db.sqlite.prepare("SELECT key FROM app_settings WHERE key = 'secret.session'").all()).toHaveLength(1);
     } finally {
       errorSpy.mockRestore();
     }
