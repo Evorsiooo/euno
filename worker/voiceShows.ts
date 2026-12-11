@@ -1,0 +1,192 @@
+import type { JoinDescriptor, ParticipantRole } from "../platform/contracts";
+import {
+  VoiceTransportError,
+  type SqlVoiceSessionStore,
+  type StoredVoiceSession,
+  type VoiceRouter,
+  type VoiceSessionState,
+} from "../platform/adapters/voice";
+import { VOICE_GROUP, type SettingsOf } from "../platform/settings";
+
+/** The part of the admin settings the voice shows read. */
+export interface VoiceShowSettings {
+  get(key: "voice"): Promise<SettingsOf<"voice">>;
+}
+
+export interface VoiceShowServiceOptions {
+  readonly router: VoiceRouter;
+  readonly store: SqlVoiceSessionStore;
+  /** Admin settings. Without them the seed defaults apply. */
+  readonly settings?: VoiceShowSettings;
+  /** Receives detail for server logs. Never shown to visitors. */
+  readonly log: (detail: string) => void;
+  readonly nowFn?: () => number;
+  readonly newId?: () => string;
+}
+
+export type DjJoinOutcome = {
+  readonly join: JoinDescriptor;
+  /** A second join on the next provider, to pre-warm before a switch. `null` when none is needed. */
+  readonly backup: JoinDescriptor | null;
+  readonly plan: "start" | "stay" | "prepare" | "switch";
+};
+
+export type ListenerOutcome =
+  | { readonly status: "off" }
+  | { readonly status: "paused" }
+  | { readonly status: "joined"; readonly join: JoinDescriptor };
+
+/** Two requests kept changing the same show at once. */
+export class VoiceBusyError extends Error {
+  constructor() {
+    super("Voice is busy right now.");
+    this.name = "VoiceBusyError";
+  }
+}
+
+/** What every failing call of the service throws: generic text only. The detail has gone to the log. */
+export class VoiceUnavailableError extends Error {
+  constructor() {
+    super("Voice is unavailable right now.");
+    this.name = "VoiceUnavailableError";
+  }
+}
+
+const SAVE_ATTEMPTS = 3;
+
+/**
+ * Runs one live voice show per channel on top of the router: it keeps the show's state in the
+ * database, issues joins for DJs and listeners, counts the use each join may cause, and ends a
+ * show. State changes are compare-and-set saves, so any number of app instances can serve one
+ * show. A show that has seen no DJ join for `voice.sessionIdleSeconds` is over.
+ */
+export class VoiceShowService {
+  private readonly nowFn: () => number;
+  private readonly newId: () => string;
+
+  constructor(private readonly options: VoiceShowServiceOptions) {
+    this.nowFn = options.nowFn ?? Date.now;
+    this.newId = options.newId ?? (() => crypto.randomUUID());
+  }
+
+  /** Runs one operation; any failure is logged with its detail and rethrown as the generic error. */
+  private async logged<T>(what: string, work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } catch (err) {
+      const detail = err instanceof VoiceTransportError ? `${err.kind}: ${err.detail}` : err instanceof VoiceBusyError ? "busy" : "unexpected error";
+      this.options.log(`${what} failed: ${detail}`);
+      throw new VoiceUnavailableError();
+    }
+  }
+
+  private voiceSettings(): Promise<SettingsOf<"voice">> {
+    return this.options.settings?.get("voice") ?? Promise.resolve(VOICE_GROUP.defaults);
+  }
+
+  /** The live show, or `null` when there is none or it is over (its rooms are then closed). */
+  private async liveShow(channelId: string, idleSeconds: number): Promise<StoredVoiceSession | null> {
+    const stored = await this.options.store.load(channelId);
+    if (stored === null) return null;
+    if (this.nowFn() - stored.updatedAtUtcMs <= idleSeconds * 1_000) return stored;
+    await this.options.router.closeRooms(stored.state);
+    await this.options.store.remove(channelId);
+    return null;
+  }
+
+  /**
+   * Gives a DJ a join, starting the show if none is live. The DJ is never paused: if every
+   * provider fails the error is thrown. When the active provider is near its limit the answer
+   * also carries a join on the next provider (pre-warm).
+   */
+  joinAsDj(channelId: string, participantId: string, role: Extract<ParticipantRole, "host" | "cohost">): Promise<DjJoinOutcome> {
+    return this.logged("dj join", () => this.runDjJoin(channelId, participantId, role));
+  }
+
+  private async runDjJoin(channelId: string, participantId: string, role: Extract<ParticipantRole, "host" | "cohost">): Promise<DjJoinOutcome> {
+    const settings = await this.voiceSettings();
+    const request = { participantId, role, ttlSeconds: settings.joinTtlSeconds };
+    for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt += 1) {
+      const stored = await this.liveShow(channelId, settings.sessionIdleSeconds);
+      const start: VoiceSessionState = stored?.state ?? {
+        channelId,
+        sessionId: this.newId(),
+        activeProviderId: null,
+        usedProviderIds: [],
+        rooms: {},
+      };
+      // What the show was about to do before this join: start, stay, prepare or switch.
+      const planned = (await this.options.router.plan(start)).action;
+      const result = await this.options.router.join(start, request);
+      if (result.kind !== "joined") {
+        // A DJ is never paused; the router only returns `paused` for others. Treat it as a failure, never as silence.
+        throw new VoiceTransportError("unavailable", "DJ join was paused");
+      }
+      let state = result.state;
+      let backup: JoinDescriptor | null = null;
+      const plan = await this.options.router.plan(state);
+      if (plan.action === "prepare" && plan.backupProviderId !== null) {
+        const prepared = await this.prepareBackup(state, plan.backupProviderId, request);
+        if (prepared !== null) {
+          backup = prepared.descriptor;
+          state = prepared.state;
+        }
+      }
+      if (await this.options.store.save(state, stored?.version ?? null, this.nowFn())) {
+        await this.options.router.recordJoinUsage(result.descriptor, request.ttlSeconds);
+        if (backup !== null) await this.options.router.recordJoinUsage(backup, request.ttlSeconds);
+        return { join: result.descriptor, backup, plan: planned };
+      }
+    }
+    throw new VoiceBusyError();
+  }
+
+  private async prepareBackup(
+    state: VoiceSessionState,
+    providerId: string,
+    request: { readonly participantId: string; readonly role: ParticipantRole; readonly ttlSeconds: number },
+  ): Promise<{ readonly descriptor: JoinDescriptor; readonly state: VoiceSessionState } | null> {
+    try {
+      const result = await this.options.router.joinOn(state, providerId, request);
+      return result.kind === "joined" ? { descriptor: result.descriptor, state: result.state } : null;
+    } catch (err) {
+      // A failed pre-warm must never cost the DJ the join they already have.
+      this.options.log(`pre-warm on ${providerId} failed: ${err instanceof VoiceTransportError ? err.detail : "error"}`);
+      return null;
+    }
+  }
+
+  /** Gives a listener a join if a show is live and its provider has room; otherwise says why not. */
+  joinAsListener(channelId: string, participantId: string): Promise<ListenerOutcome> {
+    return this.logged("listener join", () => this.runListenerJoin(channelId, participantId));
+  }
+
+  private async runListenerJoin(channelId: string, participantId: string): Promise<ListenerOutcome> {
+    const settings = await this.voiceSettings();
+    const request = { participantId, role: "listener" as const, ttlSeconds: settings.joinTtlSeconds };
+    for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt += 1) {
+      const stored = await this.liveShow(channelId, settings.sessionIdleSeconds);
+      if (stored === null || stored.state.activeProviderId === null) return { status: "off" };
+      const result = await this.options.router.join(stored.state, request);
+      if (result.kind === "paused") return { status: "paused" };
+      // Only a change of provider or a new room is saved; an ordinary join writes nothing.
+      const changed = JSON.stringify(result.state) !== JSON.stringify(stored.state);
+      if (changed && !(await this.options.store.save(result.state, stored.version, this.nowFn()))) continue;
+      await this.options.router.recordJoinUsage(result.descriptor, request.ttlSeconds);
+      return { status: "joined", join: result.descriptor };
+    }
+    throw new VoiceBusyError();
+  }
+
+  /** Ends the channel's show: closes its rooms and forgets it. Safe to call when there is none. */
+  end(channelId: string): Promise<void> {
+    return this.logged("end", () => this.runEnd(channelId));
+  }
+
+  private async runEnd(channelId: string): Promise<void> {
+    const stored = await this.options.store.load(channelId);
+    if (stored === null) return;
+    await this.options.router.closeRooms(stored.state);
+    await this.options.store.remove(channelId);
+  }
+}

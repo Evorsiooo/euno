@@ -14,7 +14,7 @@ export type ParticipantRole = "host" | "cohost" | "guest" | "listener";
 export type VoiceProviderId = string;
 
 /** Neutral usage metric a provider is billed in (names match ADR 0003, decision 5). */
-export type VoiceUsageMetric = "voice.minutes" | "voice.egress_bytes";
+export type VoiceUsageMetric = "voice.minutes" | "voice.egress_bytes" | "voice.peak_participants";
 
 /** What a provider can do, so the router and Admin can compare providers. */
 export interface VoiceCapabilities {
@@ -58,6 +58,11 @@ export interface VoiceTransport {
   createJoin(request: JoinRequest): Promise<JoinDescriptor>;
   /** Ends a room. Safe to call twice. Never throws for a room that is already gone. */
   closeRoom(roomRef: string): Promise<void>;
+  /**
+   * How many people are in a room now, for providers whose free allowance is a cap on people at
+   * once (`voice.peak_participants`). Optional: providers billed in minutes do not need it.
+   */
+  countParticipants?(roomRef: string): Promise<number>;
 }
 
 /** Why a voice call failed, with no provider detail (detail goes to logs only). */

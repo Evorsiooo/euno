@@ -71,3 +71,26 @@ describe("CloudflareD1Database usage counting", () => {
     expect(recorder.pendingAmount("db.rows_written", "cloudflare-d1")).toBe(0);
   });
 });
+
+describe("voice presets", () => {
+  it("ship dated, sourced seed limits for Cloudflare voice and Daily, and none for LiveKit", async () => {
+    const { DAILY_USAGE_PRESETS, declareDailyUsage } = await import("../../platform/adapters/daily");
+    const { LIVEKIT_USAGE_SOURCES, declareLiveKitUsage } = await import("../../platform/adapters/livekit");
+    const registry = new MetricRegistry();
+    declareCloudflareUsage(registry);
+    declareDailyUsage(registry);
+    declareLiveKitUsage(registry);
+    const voice = [...CLOUDFLARE_USAGE_PRESETS, ...DAILY_USAGE_PRESETS].filter((p) => p.limits.some((l) => l.metric === "voice.minutes"));
+    expect(voice.map((p) => [p.provider, p.limits[0]?.hardLimit, p.softPercent, p.limits[0]?.window])).toEqual([
+      ["cloudflare", 10_000, 80, "month"],
+      ["daily", 10_000, 80, "month"],
+    ]);
+    for (const preset of voice) {
+      expect(preset.checkedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(preset.sourceUrl).toMatch(/^https:\/\//);
+      expect(presetToLimits(preset, registry)[0]).toMatchObject({ metric: "voice.minutes", softLimit: 8_000, hardLimit: 10_000 });
+    }
+    expect([...CLOUDFLARE_USAGE_PRESETS, ...DAILY_USAGE_PRESETS].some((p) => p.provider === "livekit")).toBe(false);
+    expect(LIVEKIT_USAGE_SOURCES).toEqual([expect.objectContaining({ metric: "voice.peak_participants", window: "day" })]);
+  });
+});

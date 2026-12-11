@@ -5,6 +5,8 @@ import {
 } from "../platform/adapters/cleanup";
 import { SettingsService } from "../platform/adapters/settings";
 import { RealtimeKitVoiceTransport } from "../platform/adapters/cloudflare/RealtimeKitVoiceTransport";
+import { DailyVoiceTransport } from "../platform/adapters/daily";
+import { LiveKitVoiceTransport } from "../platform/adapters/livekit";
 import {
   BatchedUsageRecorder,
   CachedUsageEvaluator,
@@ -14,12 +16,13 @@ import {
   type MetricRegistry,
   type UsagePreset,
 } from "../platform/adapters/usage";
-import { VoiceRouter, createVoiceBudgetView, createVoiceUsageSink } from "../platform/adapters/voice";
+import { SqlVoiceSessionStore, VoiceRouter, createVoiceBudgetView, createVoiceUsageSink } from "../platform/adapters/voice";
 import { SERVER_GROUP } from "../platform/settings";
 import type { Database, ObjectStorage, UsageRecorder, UsageStore } from "../platform/contracts";
 import type { CleanupServices } from "./app";
 import type { VoiceConfig } from "./config";
 import type { UsageAdminServices } from "./routes";
+import { VoiceShowService } from "./voiceShows";
 
 /** The usage pieces one running app shares: counting, checking, and what the admin routes need. */
 export interface UsageRuntime {
@@ -104,8 +107,9 @@ export interface VoiceRuntimeOptions {
 
 /**
  * Builds the voice router from config, or `null` when no provider is set up.
- * Providers are in priority order, best first. Daily and LiveKit join the list
- * here when their adapters exist.
+ * The order here is only the fallback: the admin's stored `voice` priority decides
+ * (Cloudflare, Daily, LiveKit by default). The host must have declared each
+ * configured provider's usage source, or this fails at start.
  */
 export function createVoiceRouter(options: VoiceRuntimeOptions): VoiceRouter | null {
   const { config, usage } = options;
@@ -122,6 +126,24 @@ export function createVoiceRouter(options: VoiceRuntimeOptions): VoiceRouter | n
       }),
     );
   }
+  if (config.daily !== null) {
+    transports.push(
+      new DailyVoiceTransport({
+        apiKey: config.daily.apiKey,
+        tuning: () => usage.settings.get("voice"),
+        ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
+      }),
+    );
+  }
+  if (config.livekit !== null) {
+    transports.push(
+      new LiveKitVoiceTransport({
+        ...config.livekit,
+        tuning: () => usage.settings.get("voice"),
+        ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
+      }),
+    );
+  }
   if (transports.length === 0) {
     return null;
   }
@@ -133,9 +155,16 @@ export function createVoiceRouter(options: VoiceRuntimeOptions): VoiceRouter | n
     transports,
     settings: () => usage.settings.get("voice"),
     budget: createVoiceBudgetView(usage.evaluator, transports, async () => (await usage.settings.get("voice")).prepareAtPercent),
-    usage: createVoiceUsageSink(usage.recorder),
+    usage: createVoiceUsageSink(usage.recorder, usage.evaluator),
     log: options.log,
   });
+}
+
+/** The live-show service for the voice routes, or `null` when there is no router. Shows are kept in the app database. */
+export function createVoiceShowService(router: VoiceRouter | null, usage: UsageRuntime, log: (detail: string) => void): VoiceShowService | null {
+  return router === null
+    ? null
+    : new VoiceShowService({ router, store: new SqlVoiceSessionStore(usage.database), settings: usage.settings, log });
 }
 
 export interface CleanupRuntimeOptions {

@@ -72,3 +72,67 @@ describe("voice usage sink", () => {
     expect(() => createVoiceUsageSink(recorder).record({ providerId: "unknown", metric: "voice.minutes", amount: 1, atUtcMs: T0 })).toThrow();
   });
 });
+
+describe("voice usage sink: people at once (high-water mark)", () => {
+  const PEAK = "voice.peak_participants";
+  const rig = (limits: { soft: number | null; hard: number | null } | null = { soft: 80, hard: 100 }) => {
+    const registry = makeRegistry();
+    registry.declare({ metric: PEAK, provider: "lk", unit: "people", window: "day", label: "People" });
+    const store = new MemoryUsageStore();
+    const settingsStore = new MemoryUsageSettingsStore();
+    const recorder = new BatchedUsageRecorder({ registry, store, flushIntervalMs: () => 0, nowFn: () => T0 });
+    const evaluator = new CachedUsageEvaluator({ registry, store, settingsStore, recorder, nowFn: () => T0 });
+    return { store, settingsStore, recorder, evaluator, limits };
+  };
+  const report = (sink: ReturnType<typeof createVoiceUsageSink>, amount: number) => sink.record({ providerId: "lk", metric: PEAK, amount, atUtcMs: T0 });
+
+  it("adds only the rise over the highest count already seen", async () => {
+    const { recorder, evaluator } = rig();
+    const sink = createVoiceUsageSink(recorder, evaluator);
+    await report(sink, 3);
+    await report(sink, 2);
+    await report(sink, 5);
+    await report(sink, 5);
+    expect(recorder.pendingAmount(PEAK, "lk")).toBe(5);
+    await recorder.flush();
+    await report(sink, 4);
+    await report(sink, 6);
+    expect(recorder.pendingAmount(PEAK, "lk")).toBe(1);
+    expect(recorder.flushedAmount(PEAK, "lk")).toBe(5);
+  });
+
+  it("starts from what the shared store already holds, so another instance's peak counts", async () => {
+    const { recorder, evaluator, store } = rig();
+    await store.addUsage([{ metric: PEAK, provider: "lk", window: "day", amount: 40 }], T0);
+    const sink = createVoiceUsageSink(recorder, evaluator);
+    await report(sink, 30);
+    expect(recorder.pendingAmount(PEAK, "lk")).toBe(0);
+    await report(sink, 45);
+    expect(recorder.pendingAmount(PEAK, "lk")).toBe(5);
+  });
+
+  it("falls back to this process's own counts when the limits store cannot be read, and rounds up a fractional report", async () => {
+    const { recorder } = rig();
+    const broken = { check: () => Promise.reject(new Error("down")) };
+    const sink = createVoiceUsageSink(recorder, broken);
+    await report(sink, 2.2);
+    await report(sink, 2);
+    expect(recorder.pendingAmount(PEAK, "lk")).toBe(3);
+    const noEvaluator = createVoiceUsageSink(recorder);
+    await report(noEvaluator, 4);
+    expect(recorder.pendingAmount(PEAK, "lk")).toBe(4);
+  });
+
+  it("lets the budget view act on the peak: ok below, switch at the soft limit, exhausted at the hard limit", async () => {
+    const { recorder, evaluator, settingsStore } = rig();
+    await settingsStore.saveChange({ upsertLimits: [limit({ provider: "lk", metric: PEAK, softLimit: 80, hardLimit: 100 })] });
+    const view = createVoiceBudgetView(evaluator, [{ providerId: "lk", capabilities: { audioOnly: true, maxParticipants: null, usageMetric: PEAK } }]);
+    const sink = createVoiceUsageSink(recorder, evaluator);
+    await report(sink, 10);
+    expect(await view.state("lk")).toBe("ok");
+    await report(sink, 85);
+    expect(await view.state("lk")).toBe("switch");
+    await report(sink, 100);
+    expect(await view.state("lk")).toBe("exhausted");
+  });
+});

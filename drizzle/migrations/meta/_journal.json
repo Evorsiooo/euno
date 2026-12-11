@@ -29,6 +29,13 @@
       "when": 1796383681766,
       "tag": "0003_auth_roles_no_email",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797014615453,
+      "tag": "0004_voice_sessions",
+      "breakpoints": true
     }
   ]
 }

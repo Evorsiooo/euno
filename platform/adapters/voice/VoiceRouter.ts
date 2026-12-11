@@ -213,6 +213,40 @@ export class VoiceRouter {
     });
   }
 
+  /**
+   * Counts the use a just-issued join may cause, in the provider's own metric. Minutes: the join's
+   * whole life (an upper bound, because a person may leave early). People at once: the people in the
+   * room now, plus the one who is joining. Never throws: a failed count is logged and skipped, so
+   * counting can never stop a join.
+   */
+  async recordJoinUsage(descriptor: JoinDescriptor, ttlSeconds: number): Promise<void> {
+    const transport = this.byId.get(descriptor.providerId);
+    if (transport === undefined) return;
+    try {
+      const metric = transport.capabilities.usageMetric;
+      if (metric === "voice.minutes") {
+        await this.recordUsage(descriptor.providerId, Math.ceil(ttlSeconds / 60));
+      } else if (metric === "voice.peak_participants" && transport.countParticipants !== undefined) {
+        await this.recordUsage(descriptor.providerId, (await transport.countParticipants(descriptor.roomRef)) + 1);
+      }
+    } catch (err) {
+      this.options.log?.(`usage count failed for ${descriptor.providerId}: ${err instanceof VoiceTransportError ? err.detail : "error"}`);
+    }
+  }
+
+  /** Ends every room of a show. A failure on one room is logged and does not stop the others. */
+  async closeRooms(state: VoiceSessionState): Promise<void> {
+    await Promise.all(
+      Object.entries(state.rooms).map(async ([providerId, roomRef]) => {
+        try {
+          await this.byId.get(providerId)?.closeRoom(roomRef);
+        } catch (err) {
+          this.options.log?.(`closing room on ${providerId} failed: ${err instanceof VoiceTransportError ? err.detail : "error"}`);
+        }
+      }),
+    );
+  }
+
   private async budgetOf(providerId: VoiceProviderId): Promise<VoiceBudgetState> {
     try {
       return await this.options.budget.state(providerId);
