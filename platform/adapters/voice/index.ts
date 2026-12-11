@@ -9,3 +9,4 @@ export {
 } from "./VoiceRouter";
 export { VoiceTransportError } from "./VoiceTransportError";
 export { createVoiceBudgetView, createVoiceUsageSink } from "./usageBinding";
+export { SqlVoiceSessionStore, type StoredVoiceSession } from "./SqlVoiceSessionStore";

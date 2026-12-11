@@ -1,0 +1,9 @@
+{
+  "id": "livekit-free",
+  "name": "LiveKit Cloud, Build (free) plan",
+  "provider": "livekit",
+  "checkedOn": "2026-12-11",
+  "sourceUrl": "https://docs.livekit.io/deploy/admin/quotas-and-limits/",
+  "softPercent": 80,
+  "limits": [{ "metric": "voice.minutes", "window": "month", "hardLimit": 5000 }]
+}

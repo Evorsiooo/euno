@@ -65,6 +65,16 @@ export const VOICE_GROUP = defineGroup(
     unavailableFromStatus: int(500, 400, 599),
     /** Further statuses that count as "unavailable" (429 is a provider asking us to back off). */
     unavailableStatuses: intList([429], 400, 599, 20),
+    /**
+     * How long one issued join stays valid, in seconds. Each issued join is counted as this many
+     * minutes of use (an upper bound), so a shorter life counts less but needs more re-joins.
+     * UNVALIDATED starting value.
+     */
+    joinTtlSeconds: int(600, 60, 86_400),
+    /** A show with no join for this long is over; the next DJ join starts a new show on the best provider. UNVALIDATED. */
+    sessionIdleSeconds: int(6 * 60 * 60, 60, 7 * 86_400),
+    /** How many times a join retries when another request changed the same show at the same moment. UNVALIDATED. */
+    saveAttempts: int(3, 1, 10),
   },
 );
 
@@ -81,6 +91,9 @@ export const RATE_LIMITS_GROUP = defineGroup("rateLimits", "admin", {
   "studio.lease.acquire": rate(30, 60),
   "studio.lease.renew": rate(60, 60),
   "studio.lease.release": rate(30, 60),
+  "studio.voice.join": rate(30, 60),
+  "studio.voice.end": rate(30, 60),
+  "voice.listen": rate(30, 60),
 });
 
 /** Studio lease lifetime (group 6). */

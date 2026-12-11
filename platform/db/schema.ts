@@ -133,3 +133,15 @@ export const usageCounters = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.provider, table.metric, table.windowKind, table.windowKey] })],
 );
+
+/**
+ * The live voice show of each channel: which provider it is on and each provider's room.
+ * `state_json` is the router's `VoiceSessionState`. `version` is a counter that makes every
+ * save a compare-and-set, so two requests cannot both open a room for the same show.
+ */
+export const voiceSessions = sqliteTable("voice_sessions", {
+  channelId: text("channel_id").primaryKey(),
+  stateJson: text("state_json").notNull(),
+  version: integer("version").notNull(),
+  updatedAtUtcMs: integer("updated_at_utc_ms").notNull(),
+});
