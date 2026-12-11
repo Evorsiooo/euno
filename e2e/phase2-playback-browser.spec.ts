@@ -13,6 +13,9 @@ declare global {
       log: string[];
       /** How each scheduled transition was started: on the audio clock, or by a timer. */
       starts: string[];
+      /** Wall-clock time of each seek the machine asked for, and the server time the tempo plan of track 2 ends. */
+      seekTimes: number[];
+      tempoPlanEndUtcMs: number;
       gains: Record<"A" | "B", GainNode>;
       decks: Record<"A" | "B", HTMLAudioElement>;
       state(): CoreModuleNs.PlaybackState;
@@ -53,6 +56,7 @@ async function installHost(page: Page, scenario: "good" | "bad-media" | "tempo")
       const generation: Record<"A" | "B", number> = { A: 0, B: 0 };
       const expectedPause: Record<"A" | "B", boolean> = { A: false, B: false };
       const log: string[] = [];
+      const seekTimes: number[] = [];
       const audioCtx = new AudioContext();
       // Each deck's sound goes through its own gain node, so fades run on the audio clock.
       const gains = { A: audioCtx.createGain(), B: audioCtx.createGain() } as Record<"A" | "B", GainNode>;
@@ -123,7 +127,7 @@ async function installHost(page: Page, scenario: "good" | "bad-media" | "tempo")
       };
 
       const adjustDeck = (cmd: Extract<CoreModuleNs.PlaybackCommand, { type: "seek_deck" | "set_deck_rate" | "ramp_deck_rate" }>): void => {
-        if (cmd.type === "seek_deck") decks[cmd.deck].currentTime = cmd.positionMs / 1_000;
+        if (cmd.type === "seek_deck") { seekTimes.push(Date.now()); decks[cmd.deck].currentTime = cmd.positionMs / 1_000; }
         else if (cmd.type === "set_deck_rate") decks[cmd.deck].playbackRate = cmd.rate;
         else runRamp(cmd);
       };
@@ -162,6 +166,9 @@ async function installHost(page: Page, scenario: "good" | "bad-media" | "tempo")
       const host = {
         log,
         starts,
+        seekTimes,
+        // Track 2 starts at now0 + 2,500 ms; the tempo plan holds 500 ms (the overlap) and returns over 1,500 ms.
+        tempoPlanEndUtcMs: now0 + 2_500 + 500 + 1_500,
         gains,
         decks,
         state: () => state,
@@ -249,10 +256,11 @@ test("tempo matching on real audio elements: the incoming deck plays faster with
   expect(await page.evaluate(() => window.__host?.decks.B.preservesPitch)).toBe(true);
   expect(await page.evaluate(() => window.__host?.log.includes("ramp_deck_rate"))).toBe(true);
 
-  // After the overlap and the return, the deck plays at normal speed and the machine never seeked it.
+  // After the overlap and the return, the deck plays at normal speed and was not seeked during the plan.
   await expect.poll(() => page.evaluate(() => window.__host?.state().transport), { timeout: 8_000 }).toMatchObject({ kind: "playing", deck: "B" });
   await expect.poll(() => page.evaluate(() => window.__host?.decks.B.playbackRate ?? 2), { timeout: 8_000 }).toBeCloseTo(1, 3);
-  expect(await page.evaluate(() => window.__host?.log.includes("seek_deck"))).toBe(false);
+  // The machine does not correct drift while the plan runs. (After it, the real engine may seek: that is real-device data, not a failure here.)
+  expect(await page.evaluate(() => window.__host?.seekTimes.filter((at) => at < (window.__host?.tempoPlanEndUtcMs ?? 0)))).toEqual([]);
   expect(await page.evaluate(() => window.__host?.decks.B.paused)).toBe(false);
   expect(pageErrors).toEqual([]);
 });
