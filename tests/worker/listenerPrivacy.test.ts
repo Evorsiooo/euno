@@ -69,3 +69,19 @@ describe("a failing rate limiter", () => {
     expect(text).not.toContain("secret internal detail");
   });
 });
+
+describe("a failing rate limiter on an open route", () => {
+  it("lets the request through when the route says so", async () => {
+    const { enforceRateLimit } = await import("../../worker/http/routeSteps");
+    const deps = {
+      deriveActorKey: async () => "k",
+      checkRateLimit: async () => {
+        throw new Error("down");
+      },
+    } as never;
+    const base = { mode: "coordinator", scope: "t", maxRequests: 10, windowSeconds: 60 } as const;
+    const request = new Request("https://euno.test/x");
+    expect(await enforceRateLimit({ ...base, onLimiterFailure: "open" }, request, null, {}, deps)).toBeNull();
+    expect((await enforceRateLimit(base, request, null, {}, deps))?.status).toBe(503);
+  });
+});
