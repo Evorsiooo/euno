@@ -88,7 +88,10 @@ export type BodyReadResult =
   | { readonly ok: false; readonly reason: "too_large" };
 
 /** True when the declared size already exceeds the cap. A missing or malformed header is not trusted either way. */
-export function declaredBodyTooLarge(request: Request, maxBytes: number): boolean {
+export function declaredBodyTooLarge(method: string, request: Request, maxBytes: number): boolean {
+  if (method === "GET" || method === "DELETE") {
+    return false;
+  }
   const declared = request.headers.get("content-length");
   if (declared === null || !/^\d+$/.test(declared)) {
     return false;

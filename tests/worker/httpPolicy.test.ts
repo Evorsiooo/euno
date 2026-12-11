@@ -107,6 +107,25 @@ describe("cross-origin answers", () => {
     expect(res.headers.get("access-control-allow-origin")).toBe(ALLOWED);
   });
 
+  it("403, 429 and 500 answers carry the headers too", async () => {
+    const mk = (over: Partial<RouteRuntimeDeps<B>>, authorize: boolean) => {
+      const r = defineRoute<B, "GET", { mode: "required" }, object>({
+        method: "GET", path: "/api/x", auth: { mode: "required" }, authorize: () => authorize,
+        rateLimit: { mode: "coordinator", scope: "x", maxRequests: 100, windowSeconds: 60 },
+        inputSchema: z.object({}), handler: () => { throw new Error("boom"); },
+      });
+      const app = new Hono<{ Bindings: B }>();
+      registerRoutes(app, [r], { authenticate: async () => ({ authenticated: true, principal }), checkRateLimit: async () => ({ allowed: true, remaining: 1, resetAtUtcMs: Date.now() }), resolveHttpPolicy: async () => POLICY, deriveActorKey: async () => "k", ...over });
+      return app;
+    };
+    const headers = { origin: ALLOWED };
+    const forbidden = await req(mk({}, false), "/api/x", { headers });
+    const limited = await req(mk({ checkRateLimit: async () => ({ allowed: false, remaining: 0, resetAtUtcMs: Date.now() + 5_000 }) }, true), "/api/x", { headers });
+    const failed = await req(mk({}, true), "/api/x", { headers });
+    expect([forbidden.status, limited.status, failed.status]).toEqual([403, 429, 500]);
+    for (const res of [forbidden, limited, failed]) expect(res.headers.get("access-control-allow-origin")).toBe(ALLOWED);
+  });
+
   it("an allow-list change takes effect on the next request", async () => {
     let current: HttpPolicy = { ...POLICY, allowedOrigins: [] };
     const app = build(async () => current);
@@ -236,6 +255,10 @@ describe("request body cap", () => {
     expect((await post(app, json(5_000))).status).toBe(413);
     max = 8_192;
     expect((await post(app, json(5_000))).status).toBe(200);
+  });
+
+  it("a large Content-Length on a GET is ignored", async () => {
+    expect((await req(build(), "/api/pub", { headers: { "content-length": "999999" } })).status).toBe(200);
   });
 
   it("an empty body and a body-less POST still work; GET queries are not subject to the body cap", async () => {

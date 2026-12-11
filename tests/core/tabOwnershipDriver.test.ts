@@ -169,6 +169,18 @@ describe("core/playback/tabOwnershipDriver", () => {
     expect(a.state.role).toBe("follower");
   });
 
+  it("a tab closed while its lock request waits never takes the lock", async () => {
+    const locks = new FakeLocks();
+    const a = makeTab("a", locks, undefined);
+    const b = makeTab("b", locks, undefined);
+    a.send({ type: "claim" });
+    await flush();
+    b.send({ type: "claim" });
+    b.close();
+    await flush();
+    expect(b.state.role).toBe("follower");
+  });
+
   it("property: after any run of claims and releases by several tabs, at most one tab may make a steady sound, and it is the last claimant", async () => {
     await fc.assert(
       fc.asyncProperty(

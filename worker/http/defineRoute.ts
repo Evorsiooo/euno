@@ -145,7 +145,7 @@ export function defineRoute<
       try {
         // The body cap is checked first: an oversized request costs nothing else.
         const policy = await currentHttpPolicy(deps);
-        if (declaredBodyTooLarge(request, policy.maxBodyBytes)) {
+        if (declaredBodyTooLarge(definition.method, request, policy.maxBodyBytes)) {
           return jsonError(413, "PAYLOAD_TOO_LARGE", "Request too large");
         }
         const authResult = await deps.authenticate(request, bindings);
@@ -235,6 +235,7 @@ async function safeHttpPolicy<TBindings>(deps: RouteRuntimeDeps<TBindings>): Pro
   try {
     return await currentHttpPolicy(deps);
   } catch {
+    // Only the empty allow-list matters here: this policy is used for response headers, never for the body cap.
     return { allowedOrigins: [], maxBodyBytes: 0, preflightMaxAgeSeconds: 0 };
   }
 }

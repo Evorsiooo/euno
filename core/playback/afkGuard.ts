@@ -78,6 +78,10 @@ function dismissIfShowing(state: AfkGuardState): readonly AfkGuardEffect[] {
   return state.promptEmittedAtMonoMs !== null ? [{ type: "dismiss_afk_prompt" }] : [];
 }
 
+/**
+ * The host must tick on its usual schedule even while the listener is paused or stopped: those ticks
+ * keep the idle clock at "now", so a long pause never counts as idle time.
+ */
 function handleAfkTick(state: AfkGuardState, nowMonoMs: number, intent: AfkListenerIntent): AfkGuardTransition {
   const listening = intent.wantsPlay && !intent.afkPaused;
   if (!state.config.enabled || !listening) {

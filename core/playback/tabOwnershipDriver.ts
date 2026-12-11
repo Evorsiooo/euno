@@ -52,6 +52,8 @@ export class TabOwnershipDriver {
   private current: TabOwnershipState;
   private releaseHeldLock: (() => void) | null = null;
   private closed = false;
+  /** Identifies the latest lock request, so a late answer to an older one is ignored. */
+  private requestId = 0;
   private readonly options: TabOwnershipDriverOptions;
 
   constructor(options: TabOwnershipDriverOptions) {
@@ -118,10 +120,15 @@ export class TabOwnershipDriver {
       this.send({ type: "locks_unavailable" });
       return;
     }
+    const id = ++this.requestId;
     let pending: Promise<unknown>;
     try {
       // `steal`: the tab that asks last wins; the previous holder's request ends with an AbortError.
       pending = locks.request(lockName, { steal: true }, () => {
+        if (this.closed || id !== this.requestId) {
+          // The tab went away, or asked again, while the request waited: do not hold the lock.
+          return Promise.resolve();
+        }
         const held = new Promise<void>((resolve) => {
           this.releaseHeldLock = resolve;
         });
@@ -137,6 +144,9 @@ export class TabOwnershipDriver {
         // Released by this tab on purpose: the rule already knows.
       },
       (error: unknown) => {
+        if (id !== this.requestId) {
+          return;
+        }
         if (error instanceof Error && error.name === "AbortError") {
           this.releaseHeldLock = null;
           this.send({ type: "lock_lost" });
