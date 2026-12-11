@@ -71,7 +71,10 @@ export const pendingUploads = sqliteTable(
   (table) => [index("pending_uploads_expires_idx").on(table.expiresAtUtcMs)],
 );
 
-/** Authoritative DB mirror of per-channel live broadcast leases (ADR 0004). */
+/**
+ * Per-channel live broadcast leases (ADR 0004). `SqlCoordinator` keeps them here on hosts without a
+ * Durable Object; there `session_id` is the holder id, because the coordinator contract has no session.
+ */
 export const channelLeases = sqliteTable(
   "channel_leases",
   {
@@ -104,4 +107,29 @@ export const usageLimits = sqliteTable(
     updatedAtUtcMs: integer("updated_at_utc_ms").notNull(),
   },
   (table) => [primaryKey({ columns: [table.scope, table.provider, table.metric] })],
+);
+
+/** Fixed-window request counters kept by `SqlCoordinator`. Expired rows are removed by the cleanup sweep. */
+export const rateLimits = sqliteTable(
+  "rate_limits",
+  {
+    bucketKey: text("bucket_key").primaryKey(),
+    count: integer("count").notNull(),
+    resetAtUtcMs: integer("reset_at_utc_ms").notNull(),
+  },
+  (table) => [index("rate_limits_reset_idx").on(table.resetAtUtcMs)],
+);
+
+/** Usage counters per provider, metric and UTC window, kept by `SqlCoordinator`. */
+export const usageCounters = sqliteTable(
+  "usage_counters",
+  {
+    provider: text("provider").notNull(),
+    metric: text("metric").notNull(),
+    windowKind: text("window_kind").notNull(),
+    windowKey: text("window_key").notNull(),
+    used: integer("used").notNull(),
+    updatedAtUtcMs: integer("updated_at_utc_ms").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.provider, table.metric, table.windowKind, table.windowKey] })],
 );

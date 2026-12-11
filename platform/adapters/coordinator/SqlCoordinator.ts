@@ -1,0 +1,198 @@
+import type {
+  Coordinator,
+  Database,
+  LeaseAcquireResult,
+  LeaseRequest,
+  RateLimitRequest,
+  RateLimitResult,
+  UsageIncrement,
+  UsageReading,
+  UsageStore,
+} from "../../contracts";
+import { assertValidIncrements } from "../usage/validate";
+import { currentWindowKeys, usageWindowKey } from "../usage/windows";
+import { assertLeaseIds, validateLeaseRequest, validateRateLimitRequest } from "./validate";
+
+export interface SqlCoordinatorOptions {
+  readonly db: Database;
+  /** Clock in UTC milliseconds. Defaults to `Date.now`. */
+  readonly nowFn?: () => number;
+}
+
+interface LeaseRow extends Record<string, unknown> {
+  readonly holder_id: string;
+  readonly expires_at_utc_ms: number;
+}
+
+interface RateRow extends Record<string, unknown> {
+  readonly count: number;
+  readonly reset_at_utc_ms: number;
+}
+
+interface UsageRow extends Record<string, unknown> {
+  readonly provider: string;
+  readonly metric: string;
+  readonly window_kind: string;
+  readonly used: number;
+}
+
+const NOT_HELD: LeaseAcquireResult = { acquired: false, currentHolderId: null, expiresAtUtcMs: 0 };
+
+/**
+ * `Coordinator` and `UsageStore` on top of the app's own `Database` (ADR 0003, decision 4;
+ * `docs/architecture/multi-host.md`, section 2). Every operation is one conditional statement, so
+ * it is atomic on SQLite, Turso/libSQL and D1 without an interactive transaction. A SQLite file is
+ * only correct with one process; several processes need Turso/libSQL.
+ *
+ * Needs the tables `channel_leases`, `rate_limits` and `usage_counters` (migrations). Expired
+ * rate-limit rows are removed by the cleanup sweep, not on each call, to spare the host's write budget.
+ */
+export class SqlCoordinator implements Coordinator, UsageStore {
+  private readonly db: Database;
+  private readonly nowFn: () => number;
+
+  constructor(options: SqlCoordinatorOptions) {
+    this.db = options.db;
+    this.nowFn = options.nowFn ?? Date.now;
+  }
+
+  async acquireLease(request: LeaseRequest): Promise<LeaseAcquireResult> {
+    const ttlMs = validateLeaseRequest(request);
+    // One retry: the holder we lost to may expire and be swept between our write and our read.
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const now = Math.trunc(this.nowFn());
+      const expiresAt = now + ttlMs;
+      const won = await this.db.query<LeaseRow>(
+        `INSERT INTO channel_leases (channel_id, holder_id, session_id, acquired_at_utc_ms, expires_at_utc_ms)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(channel_id) DO UPDATE SET
+           acquired_at_utc_ms = CASE WHEN channel_leases.holder_id = excluded.holder_id AND channel_leases.expires_at_utc_ms > ?
+             THEN channel_leases.acquired_at_utc_ms ELSE excluded.acquired_at_utc_ms END,
+           holder_id = excluded.holder_id,
+           session_id = excluded.session_id,
+           expires_at_utc_ms = excluded.expires_at_utc_ms
+         WHERE channel_leases.holder_id = excluded.holder_id OR channel_leases.expires_at_utc_ms <= ?
+         RETURNING holder_id, expires_at_utc_ms`,
+        [request.channelId, request.holderId, request.holderId, now, expiresAt, now, now],
+      );
+      if (won.rows.length > 0) {
+        return { acquired: true, currentHolderId: request.holderId, expiresAtUtcMs: expiresAt };
+      }
+      const current = await this.readLease(request.channelId);
+      if (current !== undefined) {
+        return { acquired: false, currentHolderId: current.holder_id, expiresAtUtcMs: current.expires_at_utc_ms };
+      }
+    }
+    return NOT_HELD;
+  }
+
+  async renewLease(request: LeaseRequest): Promise<LeaseAcquireResult> {
+    const ttlMs = validateLeaseRequest(request);
+    const now = Math.trunc(this.nowFn());
+    const expiresAt = now + ttlMs;
+    const renewed = await this.db.query<LeaseRow>(
+      `UPDATE channel_leases SET expires_at_utc_ms = ?
+       WHERE channel_id = ? AND holder_id = ? AND expires_at_utc_ms > ?
+       RETURNING holder_id, expires_at_utc_ms`,
+      [expiresAt, request.channelId, request.holderId, now],
+    );
+    if (renewed.rows.length > 0) {
+      return { acquired: true, currentHolderId: request.holderId, expiresAtUtcMs: expiresAt };
+    }
+    const current = await this.readLease(request.channelId);
+    if (current === undefined || current.expires_at_utc_ms <= now) {
+      return NOT_HELD;
+    }
+    return { acquired: false, currentHolderId: current.holder_id, expiresAtUtcMs: current.expires_at_utc_ms };
+  }
+
+  async releaseLease(channelId: string, holderId: string): Promise<boolean> {
+    assertLeaseIds(channelId, holderId);
+    const now = Math.trunc(this.nowFn());
+    const released = await this.db.query(
+      "DELETE FROM channel_leases WHERE channel_id = ? AND holder_id = ? AND expires_at_utc_ms > ? RETURNING channel_id",
+      [channelId, holderId, now],
+    );
+    return released.rows.length > 0;
+  }
+
+  async forceReleaseLease(channelId: string): Promise<boolean> {
+    assertLeaseIds(channelId);
+    const now = Math.trunc(this.nowFn());
+    const removed = await this.db.query<LeaseRow>(
+      "DELETE FROM channel_leases WHERE channel_id = ? RETURNING holder_id, expires_at_utc_ms",
+      [channelId],
+    );
+    return (removed.rows[0]?.expires_at_utc_ms ?? 0) > now;
+  }
+
+  /**
+   * Fixed window. One upsert starts a new window when the old one ended, and otherwise adds 1.
+   * The count keeps rising past the limit, so a count above the limit means the call is refused.
+   */
+  async checkAndIncrementRateLimit(request: RateLimitRequest): Promise<RateLimitResult> {
+    const { maxRequests, windowMs } = validateRateLimitRequest(request);
+    const now = Math.trunc(this.nowFn());
+    const result = await this.db.query<RateRow>(
+      `INSERT INTO rate_limits (bucket_key, count, reset_at_utc_ms) VALUES (?, 1, ?)
+       ON CONFLICT(bucket_key) DO UPDATE SET
+         count = CASE WHEN rate_limits.reset_at_utc_ms <= ? THEN 1 ELSE rate_limits.count + 1 END,
+         reset_at_utc_ms = CASE WHEN rate_limits.reset_at_utc_ms <= ? THEN excluded.reset_at_utc_ms ELSE rate_limits.reset_at_utc_ms END
+       RETURNING count, reset_at_utc_ms`,
+      [request.key, now + windowMs, now, now],
+    );
+    const row = result.rows[0];
+    if (row === undefined) {
+      throw new Error("Rate limit counter returned no row");
+    }
+    return {
+      allowed: row.count <= maxRequests,
+      remaining: Math.max(0, maxRequests - row.count),
+      resetAtUtcMs: row.reset_at_utc_ms,
+    };
+  }
+
+  /** All increments are validated first and written as one atomic batch. */
+  async addUsage(increments: readonly UsageIncrement[], nowUtcMs: number): Promise<void> {
+    assertValidIncrements(increments);
+    if (increments.length === 0) {
+      return;
+    }
+    const timestamp = Math.trunc(nowUtcMs);
+    await this.db.batch(
+      increments.map((item) => ({
+        sql: `INSERT INTO usage_counters (provider, metric, window_kind, window_key, used, updated_at_utc_ms)
+              VALUES (?, ?, ?, ?, ?, ?)
+              ON CONFLICT(provider, metric, window_kind, window_key) DO UPDATE SET
+                used = usage_counters.used + excluded.used,
+                updated_at_utc_ms = excluded.updated_at_utc_ms`,
+        params: [item.provider, item.metric, item.window, usageWindowKey(item.window, timestamp), item.amount, timestamp],
+      })),
+    );
+  }
+
+  /** Every counter in the day and month windows that contain `nowUtcMs`. */
+  async readCurrentUsage(nowUtcMs: number): Promise<readonly UsageReading[]> {
+    const keys = currentWindowKeys(Math.trunc(nowUtcMs));
+    const rows = await this.db.query<UsageRow>(
+      `SELECT provider, metric, window_kind, used FROM usage_counters
+       WHERE (window_kind = 'day' AND window_key = ?) OR (window_kind = 'month' AND window_key = ?)`,
+      [keys.day, keys.month],
+    );
+    const readings: UsageReading[] = [];
+    for (const row of rows.rows) {
+      if (row.window_kind === "day" || row.window_kind === "month") {
+        readings.push({ provider: row.provider, metric: row.metric, window: row.window_kind, used: row.used });
+      }
+    }
+    return readings;
+  }
+
+  private async readLease(channelId: string): Promise<LeaseRow | undefined> {
+    const result = await this.db.query<LeaseRow>(
+      "SELECT holder_id, expires_at_utc_ms FROM channel_leases WHERE channel_id = ?",
+      [channelId],
+    );
+    return result.rows[0];
+  }
+}
