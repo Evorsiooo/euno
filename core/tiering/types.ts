@@ -18,8 +18,8 @@ export type TierCrossfadeMode = "equal_power" | "linear" | "hard_cut";
 
 /** Feature capabilities granted by a specific `DeviceTier`. */
 export interface TierCapabilities {
-  /** Whether AudioWorklet beatmatched tempo stretching is allowed. */
-  readonly allowBeatmatchTimeStretch: boolean;
+  /** Whether tempo matching is allowed: the incoming track changes speed, pitch kept (ADR 0001, decision 9). A host without `preservesPitch` reports `false`. */
+  readonly allowTempoMatch: boolean;
   /** Whether full-track PCM RAM decoding for waveform/beatgrid servo is allowed. */
   readonly allowFullPcmDecode: boolean;
   /** Whether live client EQ/FX DSP nodes are enabled. */
@@ -106,28 +106,28 @@ export const DEFAULT_TIER_LADDER_CONFIG: TierLadderConfig = {
 
 const TIER_CAPABILITIES: Record<DeviceTier, TierCapabilities> = {
   full: {
-    allowBeatmatchTimeStretch: true,
+    allowTempoMatch: true,
     allowFullPcmDecode: true,
     allowLiveEqFx: true,
     highFreqMeters: true,
     crossfadeMode: "equal_power",
   },
   visual_trim: {
-    allowBeatmatchTimeStretch: true,
+    allowTempoMatch: true,
     allowFullPcmDecode: true,
     allowLiveEqFx: true,
     highFreqMeters: false,
     crossfadeMode: "equal_power",
   },
   lightweight_crossfade: {
-    allowBeatmatchTimeStretch: false,
+    allowTempoMatch: false,
     allowFullPcmDecode: false,
     allowLiveEqFx: false,
     highFreqMeters: false,
     crossfadeMode: "linear",
   },
   minimal: {
-    allowBeatmatchTimeStretch: false,
+    allowTempoMatch: false,
     allowFullPcmDecode: false,
     allowLiveEqFx: false,
     highFreqMeters: false,

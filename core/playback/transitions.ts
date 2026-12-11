@@ -6,7 +6,8 @@
 import { resolveTransitionExecution } from "../automix/transitionPlanner";
 import { utcPlus, type UtcMs } from "../clock/time";
 import { itemAfter, expectedPosition, overlapBetween } from "./timeline";
-import { itemGain, loadDeck, otherDeck, withDeck } from "./decks";
+import { itemGain, loadDeck, otherDeck, withDeck, withTempoPolicy } from "./decks";
+import { emitTempoPlan } from "./tempoCommands";
 import { emit, patch, releaseDeck, type Run } from "./run";
 import { type DeckId, type TimelineItem } from "./types";
 
@@ -20,9 +21,12 @@ function preload(run: Run, standby: DeckId, next: TimelineItem): void {
   if (failuresFor(run, next) >= run.cfg.maxLoadAttempts) {
     return;
   }
-  const loaded = loadDeck(run.state, standby, next, next.cueInMs, run.now, run.cfg);
+  // Whether this device tempo matches is decided here, once, so a tier change mid-ramp only affects the next transition.
+  const item = withTempoPolicy(next, run.state.tier.allowTempoMatch);
+  const loaded = loadDeck(run.state, standby, item, item.cueInMs, run.now, run.cfg);
   run.state = loaded.state;
   emit(run, loaded.command);
+  emitTempoPlan(run, standby, loaded.state.decks[standby].slot?.generation ?? 0, item, item.startUtcMs);
 }
 
 function notePreloadFailure(run: Run, next: TimelineItem): void {
@@ -59,7 +63,7 @@ function scheduleFade(run: Run, from: DeckId, to: DeckId, current: TimelineItem,
     curve: late ? "hard_cut" : execution.curve,
     fromGain: itemGain(current, run.cfg),
     toGain: itemGain(next, run.cfg),
-    toStartPositionMs: expectedPosition(next, startsAt),
+    toStartPositionMs: expectedPosition(toSlot.item, startsAt),
   });
   run.state = withDeck(run.state, to, { commandedPlaying: true });
   patch(run, { transport: { kind: "fading", from, to, startsAtUtcMs: startsAt, endsAtUtcMs: utcPlus(startsAt, fadeMs) } });

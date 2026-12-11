@@ -17,6 +17,7 @@ import {
   DEFAULT_TIER_LADDER_CONFIG,
   DEFAULT_TRACK_SELECTION_TUNING,
   DEFAULT_VOICE_LEVELLER_SHAPE,
+  DEFAULT_TEMPO_RETURN_MS,
   MAX_BEATMATCH_TEMPO_RATIO,
   MINIMAL_TIER_MAX_CROSSFADE_MS,
   MIN_BEATMATCH_TEMPO_RATIO,
@@ -167,6 +168,8 @@ export const TRANSITIONS_GROUP = defineGroup(
     minimalMaxCrossfadeMs: int(MINIMAL_TIER_MAX_CROSSFADE_MS, 0, 120_000),
     minTempoRatio: num(MIN_BEATMATCH_TEMPO_RATIO, 0.5, 1),
     maxTempoRatio: num(MAX_BEATMATCH_TEMPO_RATIO, 1, 2),
+    /** How long the incoming track takes to ease back to its own speed after the overlap. */
+    tempoReturnMs: int(DEFAULT_TEMPO_RETURN_MS, 0, 600_000),
   },
   (v) => v.minTempoRatio <= v.maxTempoRatio,
 );

@@ -270,16 +270,16 @@ describe("core/automix/transitionPlanner", () => {
 describe("core/tiering/deviceTierLadder", () => {
   it("exposes exact capabilities for all 4 tiers and validates samples", () => {
     expect(getTierCapabilities("full")).toEqual({
-      allowBeatmatchTimeStretch: true, allowFullPcmDecode: true, allowLiveEqFx: true, highFreqMeters: true, crossfadeMode: "equal_power",
+      allowTempoMatch: true, allowFullPcmDecode: true, allowLiveEqFx: true, highFreqMeters: true, crossfadeMode: "equal_power",
     });
     expect(getTierCapabilities("visual_trim")).toEqual({
-      allowBeatmatchTimeStretch: true, allowFullPcmDecode: true, allowLiveEqFx: true, highFreqMeters: false, crossfadeMode: "equal_power",
+      allowTempoMatch: true, allowFullPcmDecode: true, allowLiveEqFx: true, highFreqMeters: false, crossfadeMode: "equal_power",
     });
     expect(getTierCapabilities("lightweight_crossfade")).toEqual({
-      allowBeatmatchTimeStretch: false, allowFullPcmDecode: false, allowLiveEqFx: false, highFreqMeters: false, crossfadeMode: "linear",
+      allowTempoMatch: false, allowFullPcmDecode: false, allowLiveEqFx: false, highFreqMeters: false, crossfadeMode: "linear",
     });
     expect(getTierCapabilities("minimal")).toEqual({
-      allowBeatmatchTimeStretch: false, allowFullPcmDecode: false, allowLiveEqFx: false, highFreqMeters: false, crossfadeMode: "hard_cut",
+      allowTempoMatch: false, allowFullPcmDecode: false, allowLiveEqFx: false, highFreqMeters: false, crossfadeMode: "hard_cut",
     });
 
     const init = createTierLadderState();

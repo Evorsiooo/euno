@@ -40,7 +40,7 @@ function audioPipelineEquals(a: DeviceTier, b: DeviceTier): boolean {
   const capA = getTierCapabilities(a);
   const capB = getTierCapabilities(b);
   return (
-    capA.allowBeatmatchTimeStretch === capB.allowBeatmatchTimeStretch &&
+    capA.allowTempoMatch === capB.allowTempoMatch &&
     capA.allowFullPcmDecode === capB.allowFullPcmDecode &&
     capA.allowLiveEqFx === capB.allowLiveEqFx &&
     capA.crossfadeMode === capB.crossfadeMode

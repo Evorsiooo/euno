@@ -4,22 +4,24 @@
  */
 import { evaluatePlaybackDrift } from "./driftServo";
 import { type UtcMs } from "../clock/time";
-import { loadDeck, observedPositionNow, withDeck } from "./decks";
+import { loadDeck, observedPositionNow, withDeck, withTempoPolicy } from "./decks";
 import { requestRefresh } from "./housekeeping";
 import { outgoingDeckFailed, recover } from "./recovery";
 import { emit, patch, releaseDeck, stopAll, type Run } from "./run";
-import { expectedPosition, itemAfter, itemAt } from "./timeline";
+import { emitTempoPlan } from "./tempoCommands";
+import { expectedPosition, itemAfter, itemAt, plannedRate, tempoEndUtcMs } from "./timeline";
 import { prepareNext } from "./transitions";
 import { type DeckId, type TimelineItem } from "./types";
 
 /** Begins playing whatever the schedule says is on air now. */
 export function startCurrent(run: Run, serverNow: UtcMs): void {
-  const item = itemAt(run.state.timeline, serverNow);
+  const scheduled = itemAt(run.state.timeline, serverNow);
   stopAll(run);
-  if (item === null) {
+  if (scheduled === null) {
     requestRefresh(run, "empty_timeline");
     return;
   }
+  const item = withTempoPolicy(scheduled, run.state.tier.allowTempoMatch);
   const loaded = loadDeck(run.state, "A", item, expectedPosition(item, serverNow), run.now, run.cfg);
   run.state = loaded.state;
   emit(run, loaded.command);
@@ -27,6 +29,7 @@ export function startCurrent(run: Run, serverNow: UtcMs): void {
 }
 
 function startPlaying(run: Run, deck: DeckId, item: TimelineItem, generation: number, serverNow: UtcMs): void {
+  emitTempoPlan(run, deck, generation, item, serverNow);
   emit(run, { type: "play_deck", deck, generation, positionMs: expectedPosition(item, serverNow) });
   run.state = withDeck(run.state, deck, { commandedPlaying: true, lastAdvanceAtMono: run.now, position: null });
   patch(run, { transport: { kind: "playing", deck } });
@@ -66,6 +69,10 @@ function needsResync(run: Run, item: TimelineItem, serverNow: UtcMs): boolean {
 }
 
 function checkDrift(run: Run, deck: DeckId, item: TimelineItem, serverNow: UtcMs): void {
+  // The host owns the speed while the tempo plan runs, and a seek during a fade is audible: no correction until it ends.
+  if (serverNow < tempoEndUtcMs(item)) {
+    return;
+  }
   const last = run.state.lastDriftCheckMono;
   if (last !== null && run.now - last < run.cfg.driftCheckIntervalMs) {
     return;
@@ -73,7 +80,7 @@ function checkDrift(run: Run, deck: DeckId, item: TimelineItem, serverNow: UtcMs
   patch(run, { lastDriftCheckMono: run.now });
   const state = run.state.decks[deck];
   const slot = state.slot;
-  const actual = observedPositionNow(state, run.now, run.cfg.driftMaxSampleAgeMs);
+  const actual = observedPositionNow(state, run.now, run.cfg.driftMaxSampleAgeMs, serverNow);
   if (slot === null || actual === null || !state.commandedPlaying) {
     return;
   }
@@ -83,6 +90,7 @@ function checkDrift(run: Run, deck: DeckId, item: TimelineItem, serverNow: UtcMs
       expectedPositionMs: expectedPosition(item, serverNow),
       actualPositionMs: actual,
       playbackRate: state.rate,
+      plannedRate: plannedRate(item, serverNow),
       sinceLoadMs: run.now - slot.loadedAtMono,
       sinceSeekMs: state.lastSeekAtMono === null ? null : run.now - state.lastSeekAtMono,
     },

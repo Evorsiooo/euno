@@ -43,6 +43,14 @@ export interface ScheduledTimelineItem {
   readonly truePeakDb: number | null;
   /** Station ID or bumper: always a hard cut, hidden from play logs. */
   readonly isJingle: boolean;
+  /**
+   * Speed the item plays at from its start through the overlap with the previous
+   * item (tempo matching, ADR 0001 decision 9). Absent means `1`. `durationMs`
+   * stays the wall-clock time on air.
+   */
+  readonly tempoRatio?: number;
+  /** How long the speed takes to ease back to `1` after the overlap. Absent means `0`. */
+  readonly tempoReturnMs?: number;
 }
 
 /** A timeline item after validation at the edge of `core/`. */
@@ -58,6 +66,12 @@ export interface TimelineItem {
   readonly integratedLufs: number | null;
   readonly truePeakDb: number | null;
   readonly isJingle: boolean;
+  /** `1` when the item is not tempo matched (or this device does not do it). */
+  readonly tempoRatio: number;
+  /** Wall-clock ms from `startUtcMs` the ratio is held: the overlap with the previous item. */
+  readonly tempoHoldMs: number;
+  /** Wall-clock ms the speed takes to ease back to `1` after the hold. */
+  readonly tempoReturnMs: number;
 }
 
 /** What the machine asked a deck to load. The host echoes `generation` on every deck event. */
@@ -76,6 +90,8 @@ export interface PositionObservation {
 /**
  * One deck: the load the machine asked for, plus what the host last reported.
  * `commandedPlaying` and `rate` are the machine's own intent, not observations.
+ * `rate` is the deck's own speed (1, or the drift servo's nudge); the item's
+ * tempo plan comes on top of it and is not counted in it.
  */
 export interface DeckState {
   readonly slot: DeckSlot | null;
@@ -239,6 +255,21 @@ export type PlaybackCommand =
   | { readonly type: "release_deck"; readonly deck: DeckId }
   | { readonly type: "seek_deck"; readonly deck: DeckId; readonly generation: number; readonly positionMs: MediaMs }
   | { readonly type: "set_deck_rate"; readonly deck: DeckId; readonly rate: number }
+  | {
+      /**
+       * Ease the deck's rate linearly from `fromRate` to `toRate`, starting at
+       * `startsAtUtcMs` and lasting `durationMs`. The host runs it on its own
+       * timers or the audio clock, so a throttled page cannot stall it. A start
+       * in the past means the ramp is already under way.
+       */
+      readonly type: "ramp_deck_rate";
+      readonly deck: DeckId;
+      readonly generation: number;
+      readonly fromRate: number;
+      readonly toRate: number;
+      readonly startsAtUtcMs: UtcMs;
+      readonly durationMs: number;
+    }
   | {
       /**
        * Start `toDeck` at `startsAtUtcMs` and fade over `fadeMs` (`0` is a hard cut).

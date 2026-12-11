@@ -58,7 +58,8 @@ export {
   type TimelineRefreshReason,
   type Transport,
 } from "./playback/types";
-export { parseScheduledTimeline } from "./playback/timeline";
+export { parseScheduledTimeline, type TempoLimits } from "./playback/timeline";
+export { isTempoActive, mediaAdvanceMs, rateAt, tempoEndMs, wallClockForMediaMs, type TempoShape } from "./playback/tempo";
 export {
   DEFAULT_PLAYBACK_CONFIG,
   resolvePlaybackConfig,
@@ -131,8 +132,6 @@ export {
 export {
   computeVirtualOnAirCursor,
   DEFAULT_CROSSFADE_MS,
-  MAX_BEATMATCH_TEMPO_RATIO,
-  MIN_BEATMATCH_TEMPO_RATIO,
   MINIMAL_TIER_MAX_CROSSFADE_MS,
   planAutomixTransition,
   resolveTransitionExecution,
@@ -140,11 +139,11 @@ export {
   type AutomixTransitionPlan,
   type PlanAutomixTransitionInput,
   type PreparedTrackCueMeta,
-  type TempoRatioLimits,
   type TransitionExecutionInput,
   type VirtualOnAirCursor,
   type VirtualScheduleItem,
 } from "./automix/transitionPlanner";
+export { DEFAULT_TEMPO_RETURN_MS, MAX_BEATMATCH_TEMPO_RATIO, MIN_BEATMATCH_TEMPO_RATIO, type TempoRatioLimits } from "./automix/tempoRatio";
 export {
   createTierLadderState,
   DEFAULT_TIER_LADDER_CONFIG,
