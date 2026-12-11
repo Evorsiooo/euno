@@ -46,7 +46,7 @@ Adding a host means writing one entry file and, at most, one new adapter for a s
 | `PBKDF2_ITERATIONS_CEILING` | The host's own cap on password-hashing rounds, applied on top of the admin's `security` setting (whole number, at least 1). The Cloudflare entry sets 100,000, the Workers limit stated in the code comment of the auth adapter (INFERRED from that comment, not re-checked against Cloudflare's docs); other hosts leave it unset | unset (Cloudflare: 100000) |
 | `CLOUDFLARE_VOICE_ACCOUNT_ID`, `_APP_ID`, `_API_TOKEN`, `_PRESET_HOST`, `_PRESET_COHOST`, `_PRESET_GUEST`, `_PRESET_LISTENER` | Cloudflare RealtimeKit voice. All seven or none; a partial set fails at start | no voice |
 
-The host also supplies what only it knows: its bindings, and how to read the visitor's address (`cf-connecting-ip` on Cloudflare). `DB_MAX_BATCH_SIZE` reaches the D1 adapter only; the local adapter has no cap setting yet (UNKNOWN whether it needs one).
+The host also supplies what only it knows: its bindings, and how to read the visitor's address (`cf-connecting-ip` on Cloudflare). `DB_MAX_BATCH_SIZE` reaches the D1 adapter today. Decided 2026-12-10: the local (Node and libSQL) adapter reads the same setting, with its own default, when it is built in Phase 2 step 8; no hardcoded cap.
 
 **Admin settings (stored in the app database).** Everything that is a tuning number, as opposed to a secret or a binding, is an admin setting kept in `app_settings` as one JSON value per group, key `settings.<group>`. Code: `platform/settings/` (the groups, their seed defaults and their safety bounds) and `platform/adapters/settings/` (the cached reader and writer). Rules:
 
@@ -64,7 +64,7 @@ The host also supplies what only it knows: its bindings, and how to read the vis
 | Host | Label | Why |
 |---|---|---|
 | Cloudflare Workers + D1 + R2 + Durable Object | **Primary, to be tested first** | Everything Euno needs is one account; the code already targets it (`wrangler.jsonc`) |
-| Node in a container (SQLite file on a disk) | **Tested after Cloudflare** (after the whole site is built; order: [open question 1](../open-questions.md)) | One entry covers Fly.io, Oracle Always Free, a home server and any Docker host; no extra service. Needs an always-on process, which Euno allows but never requires (ADR 0003) |
+| Node in a container (SQLite file on a disk) | **Tested after Cloudflare** (after the whole site is built; order in [roadmap](../roadmap.md)) | One entry covers Fly.io, Oracle Always Free, a home server and any Docker host; no extra service. Needs an always-on process, which Euno allows but never requires (ADR 0003) |
 | Cloud Run, Vercel, Netlify, Render, anything else | **Should work** | Same Node entry (Cloud Run, Render) or a thin wrapper (Vercel, Netlify), with the database from section 3. Not tested |
 
 Nothing moves from "should work" to "tested on" without a recorded run.
@@ -175,7 +175,7 @@ So the honest minimum is **1 account on Cloudflare (R2 + Cloudflare voice), 0 to
 **Cloudflare adapter: RealtimeKit (decided 2026-12-02).** The raw SFU API lists sessions and tracks only, with no rooms or participant tokens (VERIFIED, [API spec](https://developers.cloudflare.com/realtime/static/realtime-api-2024-05-21.yaml)). RealtimeKit has them: create a meeting (`POST /accounts/{account_id}/realtime/kit/{app_id}/meetings`) and add a participant (`POST .../meetings/{meeting_id}/participants`, body `custom_participant_id`, `preset_name`, optional token window), which returns `data.token` (VERIFIED, [add a participant](https://developers.cloudflare.com/api/resources/realtime_kit/subresources/meetings/methods/add_participant)). Auth is a Cloudflare API token.
 
 - Pricing page (VERIFIED, fetched 2026-12-02): 10,000 audio-only participant-minutes included each month for all accounts, including Free ([pricing](https://developers.cloudflare.com/realtime/realtimekit/platform/pricing/)). Whether a participant counts as audio-only is set by the preset's meeting type.
-- Setup: the admin creates four audio-only presets in the RealtimeKit app and gives Euno their names. Whether Cloudflare ships ready-made audio-only presets, or lets the API create them, is UNKNOWN.
+- Setup: the admin creates four audio-only presets in the RealtimeKit app and gives Euno their names. Decided 2026-12-10: Euno always uses the names the admin gives and never creates presets itself. Whether Cloudflare also ships ready-made audio-only presets is UNKNOWN until the real-account run in the roadmap's voice step (Phase 2 step 3); if it does, the setup script may print their names as a hint.
 - The API reference lists no call that ends a meeting; a session ends shortly after the last participant leaves ([concepts](https://developers.cloudflare.com/realtime/realtimekit/concepts/)), so `closeRoom` does nothing.
 - Listeners who receive voice are participants and use minutes (INFERRED). Whether a cheaper listen-only or livestream path exists is UNKNOWN.
 - Tests check the documented request and response shapes with the examples from the reference. No run against a real account yet (UNKNOWN until recorded). The unit differs between providers (minutes versus egress data), which each adapter's usage metric handles.
@@ -237,4 +237,4 @@ The ordered task list lives in one place: [`../roadmap.md`](../roadmap.md), Phas
 1. Voice budget: when free voice runs out, listeners keep music and see "live voice paused"; the DJ's voice is never cut; a backup is tried first; the switch is as seamless as possible (section 4).
 2. Accounts: Turso is accepted as the database on hosts without a free SQLite; storage is any S3-compatible provider; voice is Cloudflare or another provider (Daily, LiveKit). More accounts on those hosts are accepted.
 
-**Open product questions:** none block this design. See [`../open-questions.md`](../open-questions.md) for undecided items.
+**Open product questions:** none block this design. Product questions for the user, if any, are in [`../open-questions.md`](../open-questions.md).

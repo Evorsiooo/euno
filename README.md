@@ -56,4 +56,4 @@ The deploy button creates your own copy of the repository, so `euno` never updat
 - [Architecture & System Invariants](docs/architecture.md) — Layer boundaries, control vs. data plane, and reliability rules.
 - [Contributing Guide](CONTRIBUTING.md) — Engineering, UI/UX, security, testing, and documentation standards for all changes.
 - [Architecture Decisions](docs/decisions/README.md) — Decision log (ADRs) for stack, protocol, and design choices.
-- [Open Questions](docs/open-questions.md) — Items not decided yet.
+- [Open Questions](docs/open-questions.md) — Product questions waiting for the user (none right now).
