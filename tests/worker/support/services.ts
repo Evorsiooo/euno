@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { CLOUDFLARE_USAGE_PRESETS } from "../../../platform/adapters/cloudflare/usagePresets";
 import { declareCloudflareUsage } from "../../../platform/adapters/cloudflare/usageSources";
 import { DAILY_USAGE_PRESETS, declareDailyUsage } from "../../../platform/adapters/daily";
@@ -9,9 +9,12 @@ import { MetricRegistry } from "../../../platform/adapters/usage";
 import type { AppServices } from "../../../worker/app";
 import { createUsageRuntime } from "../../../worker/services";
 
-const MIGRATIONS = ["0002_tidy_goblin_queen.sql", "0005_voice_sessions.sql"].map((file) =>
-  readFileSync(new URL(`../../../drizzle/migrations/${file}`, import.meta.url), "utf8"),
-);
+const MIGRATIONS_DIR = new URL("../../../drizzle/migrations/", import.meta.url);
+/** Every migration, oldest first: the same schema a real install ends up with. */
+const MIGRATIONS = readdirSync(MIGRATIONS_DIR)
+  .filter((name) => name.endsWith(".sql"))
+  .sort()
+  .map((name) => readFileSync(new URL(name, MIGRATIONS_DIR), "utf8"));
 
 export function openTestDatabase(): LocalDatabase {
   const db = new LocalDatabase();
@@ -37,4 +40,17 @@ export function makeServices(
     openDatabase: openTestDatabase,
   });
   return { coordinator, local: coordinator, usage, voice: null, cleanup: null, clientAddress: () => null, ...overrides, settings: usage.settings };
+}
+
+/** Adds an account to the services' database, so a signed session for it passes the account re-check. */
+export async function seedUser(
+  services: Pick<AppServices, "usage">,
+  id: string,
+  role: "admin" | "dj" | "listener",
+  channels: "all" | readonly string[] = role === "admin" ? "all" : ["default"],
+): Promise<void> {
+  await services.usage.database.execute(
+    "INSERT INTO users (id, username, password_hash, role, channels_json, created_at_utc_ms, updated_at_utc_ms) VALUES (?, ?, ?, ?, ?, 0, 0)",
+    [id, id, "x", role, JSON.stringify(channels)],
+  );
 }

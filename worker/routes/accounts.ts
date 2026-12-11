@@ -1,0 +1,161 @@
+import { z } from "zod";
+import { hasPermission, type AccountOperations, type ChannelScope, type UserRole } from "../../platform/contracts";
+import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
+
+/** What the account routes need from the running app. Null from the resolver means "not set up": the routes answer 503. */
+export interface AccountRuntime {
+  readonly service: AccountOperations;
+  readonly issueSessionCookie: (input: {
+    readonly userId: string;
+    readonly role: UserRole;
+    readonly channels: ChannelScope;
+  }) => Promise<string>;
+  readonly clearSessionCookie: () => string;
+}
+
+export interface AccountRouteServices<TBindings> {
+  readonly resolveAccounts?: (bindings: TBindings) => AccountRuntime | null;
+}
+
+/** Every answer here can carry a secret (a cookie or a recovery code), so none may be cached. */
+function noStore(response: Response): Response {
+  response.headers.set("cache-control", "no-store");
+  return response;
+}
+
+const unavailable = (): Response => noStore(jsonError(503, "SERVICE_UNAVAILABLE", "Service unavailable"));
+
+const signInSchema = z.object({ username: z.string(), password: z.string() }).strict();
+const setupSchema = z.object({ setupCode: z.string(), username: z.string(), password: z.string() }).strict();
+const redeemSchema = z.object({ code: z.string(), password: z.string() }).strict();
+const issueSchema = z.object({ username: z.string() }).strict();
+const nothingSchema = z.object({}).strict();
+
+type Resolve<TBindings> = (bindings: TBindings) => AccountRuntime | null;
+
+function signInRoutes<TBindings>(resolve: Resolve<TBindings>): readonly RegisteredRoute<TBindings>[] {
+  return [
+    defineRoute({
+      method: "POST",
+      path: "/api/auth/sign-in",
+      auth: { mode: "public" },
+      authorize: () => true,
+      rateLimit: { mode: "coordinator", scope: "auth.signIn", maxRequests: 10, windowSeconds: 60 },
+      inputSchema: signInSchema,
+      handler: async ({ bindings, input }) => {
+        const accounts = resolve(bindings);
+        if (accounts === null) {
+          return unavailable();
+        }
+        const result = await accounts.service.signIn(input.username, input.password);
+        if (!result.ok) {
+          return noStore(jsonError(401, "SIGN_IN_FAILED", "Sign-in failed."));
+        }
+        const { user } = result;
+        const cookie = await accounts.issueSessionCookie({ userId: user.id, role: user.role, channels: user.channels });
+        const response = noStore(Response.json({ ok: true, user: { username: user.username, role: user.role } }));
+        response.headers.append("set-cookie", cookie);
+        return response;
+      },
+    }),
+    defineRoute({
+      // Public on purpose: a person with a broken or expired session must still be able to sign out.
+      method: "POST",
+      path: "/api/auth/sign-out",
+      auth: { mode: "public" },
+      authorize: () => true,
+      rateLimit: { mode: "coordinator", scope: "auth.signOut", maxRequests: 30, windowSeconds: 60 },
+      inputSchema: nothingSchema,
+      handler: ({ bindings }) => {
+        const accounts = resolve(bindings);
+        if (accounts === null) {
+          return unavailable();
+        }
+        const response = noStore(Response.json({ ok: true }));
+        response.headers.append("set-cookie", accounts.clearSessionCookie());
+        return response;
+      },
+    }),
+  ];
+}
+
+function setupRoute<TBindings>(resolve: Resolve<TBindings>): RegisteredRoute<TBindings> {
+  return defineRoute({
+    method: "POST",
+    path: "/api/auth/setup",
+    auth: { mode: "public" },
+    authorize: () => true,
+    rateLimit: { mode: "coordinator", scope: "auth.setup", maxRequests: 5, windowSeconds: 300 },
+    inputSchema: setupSchema,
+    handler: async ({ bindings, input }) => {
+      const accounts = resolve(bindings);
+      if (accounts === null) {
+        return unavailable();
+      }
+      const result = await accounts.service.setupFirstAdmin(input.setupCode, input.username, input.password);
+      if (!result.ok) {
+        return result.reason === "invalid_input"
+          ? noStore(jsonError(400, "INVALID_INPUT", "Invalid request parameters"))
+          : noStore(jsonError(400, "SETUP_FAILED", "Setup failed."));
+      }
+      const { user } = result;
+      const cookie = await accounts.issueSessionCookie({ userId: user.id, role: user.role, channels: user.channels });
+      const response = noStore(Response.json({ ok: true, user: { username: user.username, role: user.role } }));
+      response.headers.append("set-cookie", cookie);
+      return response;
+    },
+  });
+}
+
+function resetRoutes<TBindings>(resolve: Resolve<TBindings>): readonly RegisteredRoute<TBindings>[] {
+  return [
+    defineRoute({
+      method: "POST",
+      path: "/api/auth/reset",
+      auth: { mode: "public" },
+      authorize: () => true,
+      rateLimit: { mode: "coordinator", scope: "auth.resetRedeem", maxRequests: 10, windowSeconds: 300 },
+      inputSchema: redeemSchema,
+      handler: async ({ bindings, input }) => {
+        const accounts = resolve(bindings);
+        if (accounts === null) {
+          return unavailable();
+        }
+        const result = await accounts.service.redeemResetCode(input.code, input.password);
+        if (result === "invalid_input") {
+          return noStore(jsonError(400, "INVALID_INPUT", "Invalid request parameters"));
+        }
+        return result === "done"
+          ? noStore(Response.json({ ok: true }))
+          : noStore(jsonError(400, "RESET_FAILED", "Reset failed."));
+      },
+    }),
+    defineRoute({
+      method: "POST",
+      path: "/api/admin/accounts/reset-code",
+      auth: { mode: "required" },
+      authorize: ({ principal }) => hasPermission(principal, "admin:danger"),
+      rateLimit: { mode: "coordinator", scope: "admin.accounts.resetCode", maxRequests: 30, windowSeconds: 60 },
+      inputSchema: issueSchema,
+      handler: async ({ bindings, input }) => {
+        const accounts = resolve(bindings);
+        if (accounts === null) {
+          return unavailable();
+        }
+        const issued = await accounts.service.issueResetCode(input.username);
+        return issued.ok
+          ? noStore(Response.json({ ok: true, code: issued.code, expiresAtUtcMs: issued.expiresAtUtcMs }))
+          : noStore(jsonError(404, "NOT_FOUND", "Not found"));
+      },
+    }),
+  ];
+}
+
+/**
+ * Sign-in, sign-out, first-admin setup and recovery codes (ADR 0004). Failures are vague on
+ * purpose: the same answer for an unknown user and a wrong password, and for every setup refusal.
+ */
+export function createAccountRoutes<TBindings>(services?: AccountRouteServices<TBindings>): readonly RegisteredRoute<TBindings>[] {
+  const resolve: Resolve<TBindings> = (bindings) => services?.resolveAccounts?.(bindings) ?? null;
+  return [...signInRoutes(resolve), setupRoute(resolve), ...resetRoutes(resolve)];
+}

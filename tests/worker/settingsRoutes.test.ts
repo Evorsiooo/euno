@@ -29,6 +29,8 @@ function build(who: SessionPrincipal | null, withSettings = true) {
   const deps = {
     ...createRuntimeDeps({ ...services, settings }, parseAppConfig({ SESSION_SECRET: SECRET })),
     authenticate: () => Promise.resolve({ authenticated: who !== null, principal: who }),
+    // The stored-account re-check has its own tests (accountRoutes.test.ts); here the caller is given.
+    recheckPrincipal: (p: SessionPrincipal) => Promise.resolve(p),
     checkRateLimit: (req: RateLimitRequest) => {
       seen.push(req);
       return Promise.resolve({ allowed: true, remaining: 1, resetAtUtcMs: NOW });

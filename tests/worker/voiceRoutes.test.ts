@@ -21,6 +21,7 @@ function routes(who: SessionPrincipal | null, withVoice = true) {
   const deps = {
     ...createRuntimeDeps(services, parseAppConfig({})),
     authenticate: () => Promise.resolve({ authenticated: who !== null, principal: who }),
+    recheckPrincipal: (p: SessionPrincipal) => Promise.resolve(p),
     checkRateLimit: (req: RateLimitRequest) => { seen.push(req); return Promise.resolve({ allowed: true, remaining: 1, resetAtUtcMs: NOW }); },
     deriveActorKey: () => Promise.resolve("actor"),
   };
@@ -89,6 +90,7 @@ describe("voice routes", () => {
     registerRoutes(app, createApiRoutes<Record<string, never>>({ resolveVoice: () => failing }), {
       ...createRuntimeDeps(services, parseAppConfig({})),
       authenticate: () => Promise.resolve({ authenticated: true, principal: principal("admin") }),
+      recheckPrincipal: (p: SessionPrincipal) => Promise.resolve(p),
       checkRateLimit: () => Promise.resolve({ allowed: true, remaining: 1, resetAtUtcMs: NOW }),
       deriveActorKey: () => Promise.resolve("actor"),
     });
