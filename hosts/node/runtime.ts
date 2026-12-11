@@ -1,0 +1,111 @@
+import { createClient } from "@libsql/client";
+import type { Hono } from "hono";
+import { DAILY_USAGE_PRESETS, declareDailyUsage } from "../../platform/adapters/daily";
+import { LibsqlDatabase } from "../../platform/adapters/libsql";
+import { LIVEKIT_USAGE_PRESETS, declareLiveKitUsage } from "../../platform/adapters/livekit";
+import { SqlCoordinator } from "../../platform/adapters/coordinator";
+// Single files, not the Cloudflare barrel: the barrel pulls in the Durable Object, which only exists on Workers.
+import { CLOUDFLARE_USAGE_PRESETS } from "../../platform/adapters/cloudflare/usagePresets";
+import { declareCloudflareUsage } from "../../platform/adapters/cloudflare/usageSources";
+import { MetricRegistry } from "../../platform/adapters/usage";
+import { BUNDLED_MIGRATIONS } from "../../platform/db/bundledMigrations";
+import { prepareConfig } from "../../worker/bootstrap";
+import { createApp, type AppBindings, type AppServices } from "../../worker/app";
+import { ConfigError, parseAppConfig, type ConfigSource } from "../../worker/config";
+import {
+  createCleanupServices,
+  createObjectStorage,
+  createUsageRuntime,
+  createVoiceRouter,
+  createVoiceShowService,
+} from "../../worker/services";
+import { parseS3Target } from "../../worker/storageConfig";
+
+/**
+ * Node host (a container on Fly, Oracle, a home server, Cloud Run and similar). Reads the
+ * process settings, builds the services and hands them to the shared `createApp`. It holds no
+ * routes and no rules. The database is any libSQL URL: a local file, or Turso.
+ */
+export interface NodeRuntime {
+  readonly app: Hono<{ Bindings: AppBindings }>;
+  readonly services: AppServices;
+  /** Flushes counters and closes the database connection. */
+  readonly close: () => Promise<void>;
+}
+
+export interface NodeRuntimeOptions {
+  readonly fetchFn?: typeof fetch;
+  readonly log?: (detail: string) => void;
+}
+
+/** Set by `server.ts` from the connection (or from the deployer's trusted proxy header), never from the visitor. */
+export const CLIENT_ADDRESS_HEADER = "x-euno-client-address";
+
+const DEFAULT_DATABASE_URL = "file:./data/euno.db";
+
+function readDatabase(source: ConfigSource): { url: string; authToken?: string } {
+  const url = source.DATABASE_URL?.trim() || DEFAULT_DATABASE_URL;
+  if (!/^(file:|libsql:|https?:|wss?:)/.test(url)) {
+    throw new ConfigError("DATABASE_URL must start with file:, libsql:, https: or wss:");
+  }
+  const authToken = source.DATABASE_AUTH_TOKEN?.trim();
+  return authToken === undefined || authToken.length === 0 ? { url } : { url, authToken };
+}
+
+export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntimeOptions = {}): Promise<NodeRuntime> {
+  const log = options.log ?? ((detail: string) => console.error(`euno: ${detail}`));
+  const parsedConfig = parseAppConfig(source);
+  const storageTarget = parseS3Target(source);
+  const client = createClient(readDatabase(source));
+  const database = new LibsqlDatabase(client, {
+    ...(parsedConfig.databaseMaxBatchSize === null ? {} : { maxBatchSize: parsedConfig.databaseMaxBatchSize }),
+  });
+  // The coordinator lives in the app's own database (ADR 0003, decision 4). One process, or Turso for several.
+  const coordinator = new SqlCoordinator({ db: database });
+  const registry = new MetricRegistry();
+  declareCloudflareUsage(registry);
+  declareDailyUsage(registry);
+  declareLiveKitUsage(registry);
+  const usage = createUsageRuntime({
+    registry,
+    store: coordinator,
+    presets: [...CLOUDFLARE_USAGE_PRESETS, ...DAILY_USAGE_PRESETS, ...LIVEKIT_USAGE_PRESETS],
+    log,
+    openDatabase: () => database,
+  });
+  // First start: bring the schema up to date and make the secrets the owner did not set (shared code).
+  const config = await prepareConfig({ database, config: parsedConfig, migrations: BUNDLED_MIGRATIONS, log });
+  const voiceLog = (detail: string): void => log(`voice: ${detail}`);
+  const voice = createVoiceRouter({
+    config: config.voice,
+    usage,
+    log: voiceLog,
+    ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
+  });
+  const storage =
+    storageTarget === null
+      ? null
+      : createObjectStorage({
+          target: storageTarget,
+          usage,
+          ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
+        });
+  const services: AppServices = {
+    coordinator,
+    usage,
+    settings: usage.settings,
+    voice,
+    voiceShows: createVoiceShowService(voice, usage, voiceLog),
+    cleanup: storage === null ? null : createCleanupServices({ db: database, storage, settings: usage.settings, log }),
+    // `server.ts` overwrites this header on every request, so a visitor cannot set it.
+    clientAddress: (request) => request.headers.get(CLIENT_ADDRESS_HEADER),
+  };
+  return {
+    app: createApp(services, config),
+    services,
+    close: async () => {
+      await usage.recorder.flush();
+      client.close();
+    },
+  };
+}

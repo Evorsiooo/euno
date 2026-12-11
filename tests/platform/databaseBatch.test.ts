@@ -1,6 +1,7 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { CloudflareD1Database } from "../../platform/adapters/cloudflare/D1Database";
+import { openLibsql } from "./libsqlHelper";
 import { LocalDatabase } from "../../platform/adapters/local/LocalDatabase";
 import { DatabaseBatchLimitError, type Database } from "../../platform/contracts";
 
@@ -61,7 +62,7 @@ async function count(db: Database): Promise<number> {
   return (await db.query<{ n: number }>("SELECT COUNT(*) AS n FROM items")).rows[0]?.n ?? -1;
 }
 
-type Made = { db: Database; cleanup: () => void; calls?: { batch: number } };
+type Made = { db: Database; cleanup: () => void; calls?: { batch: number }; ready?: Promise<unknown> };
 const adapters: [string, () => Made][] = [
   ["CloudflareD1Database", () => {
     const d1 = makeD1(3);
@@ -71,11 +72,16 @@ const adapters: [string, () => Made][] = [
     const db = makeLocal(3);
     return { db, cleanup: () => db.close() };
   }],
+  ["LibsqlDatabase (real libSQL engine, local file)", () => {
+    const opened = openLibsql(3, SCHEMA);
+    return { db: opened.db, cleanup: opened.cleanup, ready: opened.ready };
+  }],
 ];
 
 describe.each(adapters)("Database.batch contract: %s", (_name, make) => {
   it("returns per-statement rowsWritten in order and an empty result for an empty batch", async () => {
-    const { db, cleanup } = make();
+    const { db, cleanup, ready } = make();
+    await ready;
     try {
       expect(await db.batch([])).toEqual([]);
       const out = await db.batch([
@@ -91,7 +97,8 @@ describe.each(adapters)("Database.batch contract: %s", (_name, make) => {
   });
 
   it("applies none of the writes when one statement fails", async () => {
-    const { db, cleanup } = make();
+    const { db, cleanup, ready } = make();
+    await ready;
     try {
       await db.execute(INSERT, ["dup", true]);
       await expect(
@@ -107,7 +114,8 @@ describe.each(adapters)("Database.batch contract: %s", (_name, make) => {
   });
 
   it("rejects a batch over maxBatchSize before running anything, and accepts one at the limit", async () => {
-    const { db, cleanup, calls } = make();
+    const { db, cleanup, calls, ready } = make();
+    await ready;
     try {
       expect(db.maxBatchSize).toBe(3);
       const stmts = (n: number) =>

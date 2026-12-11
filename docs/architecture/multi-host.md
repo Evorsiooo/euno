@@ -26,7 +26,7 @@ A **host entry point** is a small file that does only three things: read that ho
 
 ```
 hosts/cloudflare/worker.ts   (exists) Workers: D1 binding, Durable Object coordinator, usage counting per invocation, voice providers built from settings (order is an admin setting); R2 storage and cleanup are wired when `R2_PUBLIC_URL` is set
-hosts/node/server.ts         (planned) Node/Docker: SQLite file or libSQL, S3 storage, SQL coordinator
+hosts/node/server.ts         (exists, Docker never built) Node/Docker: libSQL (file or Turso), S3 storage, SQL coordinator
 hosts/<other>/...            (planned) e.g. Vercel, Netlify: wraps createApp the same way
 ```
 
@@ -50,8 +50,11 @@ Adding a host means writing one entry file and, at most, one new adapter for a s
 | `CLOUDFLARE_VOICE_ACCOUNT_ID`, `_APP_ID`, `_API_TOKEN`, `_PRESET_HOST`, `_PRESET_COHOST`, `_PRESET_GUEST`, `_PRESET_LISTENER` | Cloudflare RealtimeKit voice. All seven or none; a partial set fails at start | no voice |
 | `DAILY_API_KEY` | Daily voice. One value | no Daily |
 | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | LiveKit Cloud voice. All three or none; a partial set fails at start | no LiveKit |
+| `S3_ENDPOINT_URL`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PUBLIC_BASE_URL` | One S3-compatible storage target (read by the Node host; the Cloudflare host wires R2 with its own `R2_*` values). All six or none; a partial set fails at start. Optional: `S3_TARGET_ID` (default `primary`, recorded on every stored file). On/off, order and size cap are the admin's `storage` settings | no storage |
+| `DATABASE_URL`, `DATABASE_AUTH_TOKEN` | Node host only. A `file:`, `libsql:`, `https:` or `wss:` address, and the Turso token if it needs one | `file:./data/euno.db` |
+| `PORT`, `CLIENT_ADDRESS_HEADER` | Node host only. Port to listen on; the name of a header your own proxy sets with the visitor's address (first value used). Unset: the connection's address | 8080; connection address |
 
-The host also supplies what only it knows: its bindings, and how to read the visitor's address (`cf-connecting-ip` on Cloudflare). `DB_MAX_BATCH_SIZE` reaches the D1 adapter today. Decided 2026-12-10: the local (Node and libSQL) adapter reads the same setting, with its own default, when it is built in Phase 2 step 8; no hardcoded cap.
+The host also supplies what only it knows: its bindings, and how to read the visitor's address (`cf-connecting-ip` on Cloudflare). `DB_MAX_BATCH_SIZE` reaches the D1 adapter and the libSQL adapter (no limit when unset on libSQL; no hardcoded cap). `CLIENT_ADDRESS_HEADER` must name a header your proxy sets itself and a visitor cannot forge: do not name `x-forwarded-for` unless your proxy overwrites it (the first value is the one a visitor can fake). On the Node host, a bind-mounted data folder must be writable by the container's `node` user (a named volume is).
 
 **Admin settings (stored in the app database).** Everything that is a tuning number, as opposed to a secret or a binding, is an admin setting kept in `app_settings` as one JSON value per group, key `settings.<group>`. Code: `platform/settings/` (the groups, their seed defaults and their safety bounds) and `platform/adapters/settings/` (the cached reader and writer). Rules:
 
@@ -108,13 +111,13 @@ Euno needs four things from outside the code: a **place to run**, a **database**
 
 1. `D1Database` (Cloudflare binding), exists.
 2. `LocalDatabase` (SQLite file via `node:sqlite`), exists. Always-on hosts.
-3. `LibsqlDatabase` (Turso, over HTTP), new. The default for every host that has no free SQLite of its own: Cloud Run, Vercel, Netlify, Render.
+3. `LibsqlDatabase` (`@libsql/client`: Turso over HTTP, or a libSQL file), exists; tested on a local libSQL file only, Turso itself is UNKNOWN until run. The default for every host that has no free SQLite of its own: Cloud Run, Vercel, Netlify, Render.
 
 Turso Free: 100 databases, 5 GB, 500M rows read and 10M rows written per month, no card; past a limit on any one metric the databases are blocked until upgrade ([Turso pricing](https://turso.tech/pricing.md), **VERIFIED**). That hard stop is why usage tracking (section 5) covers the database too.
 
 Not chosen, and why: Postgres from Vercel or Netlify (a second SQL dialect to maintain, rejected in ADR 0003; Netlify Database's free plan allows 48 compute units per database per period and sleeps after 5 idle minutes, [Netlify docs](https://docs.netlify.com/build/data-and-storage/netlify-database/billing-and-usage/), **VERIFIED**, and constant polling would exhaust that, **INFERRED**). D1 over its REST API from outside Cloudflare: **UNKNOWN** (rate limits and latency not stated in the docs read); it is **deferred** until someone tests it, because it would remove the Turso account only if it works.
 
-**Object storage (decided by the owner, 2026-12-02): any S3-compatible provider.** `ObjectStorage` takes a generic S3 endpoint, region, bucket and credentials per storage target (several targets can be pooled, as `MultiBucketObjectStorage` already does). Nothing in the contract or config names a vendor. Cloudflare R2 is one option among others: R2 gives 10 GB, 1M Class A, 10M Class B per month and free egress ([R2 pricing](https://developers.cloudflare.com/r2/pricing/), **VERIFIED**); Backblaze B2 and Tigris were checked in the earlier hosting report (10 GB; 5 GB with a 100,000 GET cap; **VERIFIED** there). Whether R2's free tier needs a card on file: **UNKNOWN** (the pricing page does not say; checked 2026-12-02). Whether other S3 providers behave the same for ranged reads, conditional writes and presigned uploads is **UNKNOWN** until each is tested; the adapter's tests run against a recorded provider, not a mock. Always-on hosts may use a local-disk adapter (exists), at the cost of audio passing through the host's bandwidth.
+**Object storage (decided by the owner, 2026-12-02): any S3-compatible provider.** `ObjectStorage` takes a generic S3 endpoint, region, bucket and credentials per storage target (several targets can be pooled, as `MultiBucketObjectStorage` already does). Nothing in the contract or config names a vendor. Cloudflare R2 is one option among others: R2 gives 10 GB, 1M Class A, 10M Class B per month and free egress ([R2 pricing](https://developers.cloudflare.com/r2/pricing/), **VERIFIED**); Backblaze B2 and Tigris were checked in the earlier hosting report (10 GB; 5 GB with a 100,000 GET cap; **VERIFIED** there). Whether R2's free tier needs a card on file: **UNKNOWN** (the pricing page does not say; checked 2026-12-02). Whether other S3 providers behave the same for ranged reads, conditional writes and presigned uploads is **UNKNOWN** until each is tested; the adapter's tests run against a recorded provider, not a mock. A local-disk adapter is planned for always-on hosts but **not built** (`LocalObjectStorage` is in memory, for tests); until then a Node host needs S3 settings to store audio.
 
 **Voice (decided in section 4).** Cloudflare first. Voice never blocks a host: the host only makes outbound HTTPS calls to the provider (**VERIFIED** in the earlier hosting report).
 
@@ -125,11 +128,11 @@ Common to all: a Git account if a deploy button is used (the Cloudflare button c
 | Host | Accounts | Secrets the person sets | Steps |
 |---|---|---|---|
 | **Cloudflare** | 1 (Cloudflare) + Git account, if R2 storage and Cloudflare voice are used; +1 per other storage or voice provider chosen | setup code; voice id and token only if live voice is wanted (INFERRED from the adapter) | Click the deploy button (D1, R2, Durable Object are created for them, **VERIFIED**: supported-resources list). Open the site, enter the setup code, create the admin. R2 public read access: how to enable it by script is **UNKNOWN** |
-| **Node container: Fly, Oracle, home server** | 0 to 1 (host) + one S3 provider if not using local disk + one voice provider for live shows (the same Cloudflare account can serve R2 and voice) | setup code; S3 endpoint, region, bucket, keys if not local disk; voice values | One `docker run` or `fly launch` with a volume. SQLite file created and migrated at start |
+| **Node container: Fly, Oracle, home server** | 0 to 1 (host) + one S3 provider (local disk is not built yet) + one voice provider for live shows (the same Cloudflare account can serve R2 and voice) | setup code; S3 endpoint, region, bucket, keys if not local disk; voice values | One `docker run` or `fly launch` with a volume. SQLite file created and migrated at start |
 | **Cloud Run / Render** | host + Turso + any S3 provider + a voice provider = 3 to 4 (3 when R2 and Cloudflare voice share one Cloudflare account); Cloud Run also needs a billing account ([Cloud Run pricing](https://cloud.google.com/run/pricing), wording **VERIFIED**, card requirement **INFERRED**) | setup code, Turso URL and token, S3 endpoint/region/bucket/keys, voice values | Deploy the container, set the values |
 | **Vercel / Netlify** | host + Turso + S3 provider + voice provider = 3 to 4 (same sharing rule) | same | Deploy, set the same values. Vercel Hobby cron is once a day (**VERIFIED**, earlier report), which is why there is no cron (below) |
 
-So the honest minimum is **1 account on Cloudflare (R2 + Cloudflare voice), 0 to 1 on an always-on host with local disk, and 3 to 4 on other serverless hosts** (host, Turso, storage, voice; storage and voice can share one Cloudflare account). The extra accounts are the price of "no free SQLite or storage there"; they are not hidden. The owner accepted Turso as the database on such hosts.
+So the honest minimum is **1 account on Cloudflare (R2 + Cloudflare voice), 0 to 1 on an always-on host once local-disk storage exists (not built yet), and 3 to 4 on other serverless hosts** (host, Turso, storage, voice; storage and voice can share one Cloudflare account). The extra accounts are the price of "no free SQLite or storage there"; they are not hidden. The owner accepted Turso as the database on such hosts.
 
 ### What is automated so the person does less
 

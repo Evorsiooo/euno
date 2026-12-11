@@ -5,6 +5,9 @@ import {
 } from "../platform/adapters/cleanup";
 import { SettingsService } from "../platform/adapters/settings";
 import { RealtimeKitVoiceTransport } from "../platform/adapters/cloudflare/RealtimeKitVoiceTransport";
+import { createTargetUsedBytes } from "../platform/adapters/storage";
+import { MultiBucketObjectStorage } from "../platform/adapters/cloudflare/MultiBucketObjectStorage";
+import { TurnstileBotGuard } from "../platform/adapters/cloudflare/TurnstileBotGuard";
 import { DailyVoiceTransport } from "../platform/adapters/daily";
 import { LiveKitVoiceTransport } from "../platform/adapters/livekit";
 import {
@@ -18,10 +21,11 @@ import {
 } from "../platform/adapters/usage";
 import { SqlVoiceSessionStore, VoiceRouter, createVoiceBudgetView, createVoiceUsageSink } from "../platform/adapters/voice";
 import { SERVER_GROUP } from "../platform/settings";
-import type { Database, ObjectStorage, UsageRecorder, UsageStore } from "../platform/contracts";
+import type { BotGuard, Database, ObjectStorage, UsageRecorder, UsageStore } from "../platform/contracts";
 import type { CleanupServices } from "./app";
 import type { VoiceConfig } from "./config";
 import type { UsageAdminServices } from "./routes";
+import type { S3TargetSettings } from "./storageConfig";
 import { VoiceShowService } from "./voiceShows";
 
 /** The usage pieces one running app shares: counting, checking, and what the admin routes need. */
@@ -194,4 +198,51 @@ export function createCleanupServices(options: CleanupRuntimeOptions): CleanupSe
     ...(options.nowFn === undefined ? {} : { nowFn: options.nowFn }),
   });
   return { settingsStore, poke: () => trigger.poke(), invalidate: () => trigger.invalidate() };
+}
+
+export interface ObjectStorageRuntimeOptions {
+  readonly target: S3TargetSettings;
+  readonly usage: UsageRuntime;
+  readonly fetchFn?: typeof fetch;
+}
+
+/**
+ * S3-compatible object storage for any host. Bytes in use come from the app database (stored
+ * objects plus open upload reservations). The on/off switch, order and size cap are the admin's
+ * `storage` settings and the request timeout is the admin setting
+ * `server.storageRequestTimeoutMs`, read on every request.
+ */
+export function createObjectStorage(options: ObjectStorageRuntimeOptions): ObjectStorage {
+  const { target, usage } = options;
+  const id = target.config.targetId;
+  return new MultiBucketObjectStorage({
+    targets: [{ config: target.config, s3: target.s3 }],
+    getTargetUsedBytes: createTargetUsedBytes(usage.database),
+    timeoutMsFn: async () => (await usage.settings.get("server")).storageRequestTimeoutMs,
+    tuningFn: async () => {
+      const storage = await usage.settings.get("storage");
+      return { [id]: { enabled: storage.primaryEnabled, priority: storage.primaryPriority, softCapBytes: storage.primarySoftCapBytes } };
+    },
+    ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
+  });
+}
+
+export interface BotGuardRuntimeOptions {
+  readonly secretKey: string;
+  readonly usage: UsageRuntime;
+  readonly expectedHostname?: string;
+  readonly fetchFn?: typeof fetch;
+}
+
+/**
+ * Cloudflare Turnstile check that works from any host (outbound HTTPS only). The timeout is the
+ * admin setting `server.turnstileTimeoutMs`, read on every check. No route asks for a bot check yet.
+ */
+export function createBotGuard(options: BotGuardRuntimeOptions): BotGuard {
+  return new TurnstileBotGuard({
+    secretKey: options.secretKey,
+    timeoutMsFn: async () => (await options.usage.settings.get("server")).turnstileTimeoutMs,
+    ...(options.expectedHostname === undefined ? {} : { expectedHostname: options.expectedHostname }),
+    ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
+  });
 }

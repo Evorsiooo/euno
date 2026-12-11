@@ -19,6 +19,7 @@ import { SqlCoordinator } from "../../platform/adapters/coordinator";
 import { LocalCoordinator } from "../../platform/adapters/local/LocalCoordinator";
 import { LocalDatabase } from "../../platform/adapters/local/LocalDatabase";
 import { createFakeDoState } from "./fakeDoState";
+import { migrationSql, openLibsql } from "./libsqlHelper";
 import type { Coordinator, UsageIncrement, UsageReading } from "../../platform/contracts";
 
 interface CoordinatorHarness {
@@ -28,6 +29,8 @@ interface CoordinatorHarness {
   /** Rate-limit buckets whose window has not ended yet (a finished one may or may not still be stored). */
   readonly getRateLimitCount: (nowUtcMs: number) => Promise<number>;
   readonly cleanup: () => void;
+  /** Set when the harness needs async set-up (schema) before the first call. */
+  readonly ready?: Promise<unknown>;
 }
 
 const COORDINATOR_CASES: readonly { readonly name: string; readonly create: () => CoordinatorHarness }[] = [
@@ -77,6 +80,25 @@ const COORDINATOR_CASES: readonly { readonly name: string; readonly create: () =
       };
     },
   },
+  {
+    name: "SqlCoordinator (real libSQL engine, local file)",
+    create: () => {
+      const opened = openLibsql(
+        undefined,
+        migrationSql(["0000_married_madrox.sql", "0001_dapper_harry_osborn.sql", "0004_sql_coordinator_tables.sql"]),
+      );
+      const sql = new SqlCoordinator({ db: opened.db });
+      return {
+        coord: sql,
+        ready: opened.ready,
+        addUsage: (inc, now) => sql.addUsage(inc, now),
+        readCurrentUsage: (now) => sql.readCurrentUsage(now),
+        getRateLimitCount: async (now) =>
+          Number((await opened.db.query<{ n: number }>("SELECT COUNT(*) AS n FROM rate_limits WHERE reset_at_utc_ms > ?", [now])).rows[0]?.n),
+        cleanup: opened.cleanup,
+      };
+    },
+  },
 ];
 
 describe("platform coordinator, lease, rate-limit, and usage counters", () => {
@@ -89,6 +111,7 @@ describe("platform coordinator, lease, rate-limit, and usage counters", () => {
       vi.useFakeTimers();
       vi.setSystemTime(1_700_000_000_000);
       const harness = create();
+      await harness.ready;
       try {
         const [resA, resB] = await Promise.all([
           harness.coord.acquireLease({ channelId: "ch-1", holderId: "dj-a", ttlSeconds: 30 }),
@@ -109,6 +132,7 @@ describe("platform coordinator, lease, rate-limit, and usage counters", () => {
       vi.useFakeTimers();
       vi.setSystemTime(1_700_000_000_000);
       const harness = create();
+      await harness.ready;
       try {
         expect(await harness.coord.acquireLease({ channelId: "ch-main", holderId: "dj-1", ttlSeconds: 10 })).toEqual({
           acquired: true,
@@ -171,6 +195,7 @@ describe("platform coordinator, lease, rate-limit, and usage counters", () => {
       const t0 = 1_700_000_000_000;
       vi.setSystemTime(t0);
       const harness = create();
+      await harness.ready;
       try {
         const req = { key: "route:/api/ping:actor:u1", maxRequests: 2, windowSeconds: 60 };
         expect(await harness.coord.checkAndIncrementRateLimit(req)).toEqual({ allowed: true, remaining: 1, resetAtUtcMs: t0 + 60_000 });
@@ -201,6 +226,7 @@ describe("platform coordinator, lease, rate-limit, and usage counters", () => {
 
     it("counts usage per provider across UTC day and month windows and rejects invalid increments", async () => {
       const harness = create();
+      await harness.ready;
       try {
         const day1 = Date.UTC(2026, 2, 15, 23, 59, 0);
         const day2 = Date.UTC(2026, 2, 16, 0, 1, 0);
