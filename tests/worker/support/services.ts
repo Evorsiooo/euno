@@ -9,7 +9,7 @@ import { MetricRegistry } from "../../../platform/adapters/usage";
 import type { AppServices } from "../../../worker/app";
 import { createUsageRuntime } from "../../../worker/services";
 
-const MIGRATIONS = ["0002_tidy_goblin_queen.sql", "0004_voice_sessions.sql"].map((file) =>
+const MIGRATIONS = ["0002_tidy_goblin_queen.sql", "0005_voice_sessions.sql"].map((file) =>
   readFileSync(new URL(`../../../drizzle/migrations/${file}`, import.meta.url), "utf8"),
 );
 

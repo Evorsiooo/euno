@@ -21,7 +21,7 @@ const T0 = 1_700_000_000_000;
 function openDb(): LocalDatabase {
   const db = new LocalDatabase();
   const dir = path.resolve("drizzle/migrations");
-  for (const file of ["0000_married_madrox.sql", "0001_dapper_harry_osborn.sql", "0002_tidy_goblin_queen.sql"]) {
+  for (const file of ["0000_married_madrox.sql", "0001_dapper_harry_osborn.sql", "0002_tidy_goblin_queen.sql", "0004_sql_coordinator_tables.sql"]) {
     db.execRaw(fs.readFileSync(path.join(dir, file), "utf8").replaceAll("--> statement-breakpoint", ""));
   }
   return db;
@@ -40,7 +40,7 @@ const pendingCount = async (db: LocalDatabase) =>
 function build(opts: { nowRef: { now: number }; sweep?: (nowUtcMs: number, settings: CleanupSettings) => Promise<CleanupSweepResult>; db?: LocalDatabase; log?: (d: string) => void }) {
   const db = opts.db ?? openDb();
   const settings = new SqlCleanupSettingsStore(db, () => opts.nowRef.now);
-  const sweep = vi.fn(opts.sweep ?? (async () => ({ expiredUploadsSwept: 0, staleLeasesCleared: 0 })));
+  const sweep = vi.fn(opts.sweep ?? (async () => ({ expiredUploadsSwept: 0, staleLeasesCleared: 0, expiredRateLimitsCleared: 0 })));
   const trigger = new CleanupTrigger({ db, settings, sweep, log: opts.log ?? (() => undefined), nowFn: () => opts.nowRef.now });
   return { db, settings, sweep, trigger };
 }
@@ -64,7 +64,7 @@ describe("CleanupTrigger", () => {
   it("starts one sweep per interval across separate instances sharing a database", async () => {
     const nowRef = { now: T0 };
     const db = openDb();
-    const sweep = vi.fn(async (): Promise<CleanupSweepResult> => ({ expiredUploadsSwept: 0, staleLeasesCleared: 0 }));
+    const sweep = vi.fn(async (): Promise<CleanupSweepResult> => ({ expiredUploadsSwept: 0, staleLeasesCleared: 0, expiredRateLimitsCleared: 0 }));
     const triggers = Array.from({ length: 5 }, () => build({ nowRef, db, sweep }).trigger);
     await Promise.all(triggers.map((t) => t.poke()));
     expect(sweep).toHaveBeenCalledTimes(1);
@@ -74,7 +74,7 @@ describe("CleanupTrigger", () => {
     const nowRef = { now: T0 };
     let release: () => void = () => undefined;
     const sweep = vi.fn(() => new Promise<CleanupSweepResult>((resolve) => {
-      release = () => resolve({ expiredUploadsSwept: 0, staleLeasesCleared: 0 });
+      release = () => resolve({ expiredUploadsSwept: 0, staleLeasesCleared: 0, expiredRateLimitsCleared: 0 });
     }));
     const { trigger } = build({ nowRef, sweep });
     const first = trigger.poke();
@@ -133,7 +133,7 @@ describe("CleanupTrigger", () => {
     const sweep = vi
       .fn<() => Promise<CleanupSweepResult>>()
       .mockRejectedValueOnce(new Error("storage down"))
-      .mockResolvedValue({ expiredUploadsSwept: 0, staleLeasesCleared: 0 });
+      .mockResolvedValue({ expiredUploadsSwept: 0, staleLeasesCleared: 0, expiredRateLimitsCleared: 0 });
     const { trigger } = build({ nowRef, sweep, log });
     await expect(trigger.poke()).resolves.toBeUndefined();
     expect(log).toHaveBeenCalledWith("cleanup failed: storage down");

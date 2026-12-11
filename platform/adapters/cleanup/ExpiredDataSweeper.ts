@@ -5,6 +5,7 @@ import { DEFAULT_CLEANUP_SETTINGS, type CleanupSettings } from "./settings";
 export interface CleanupSweepResult {
   readonly expiredUploadsSwept: number;
   readonly staleLeasesCleared: number;
+  readonly expiredRateLimitsCleared: number;
 }
 
 const MAX_SQL_IN_PARAMS = 50;
@@ -53,7 +54,7 @@ export interface ExpiredDataSweeperOptions {
  *
  * Deletes orphaned objects from `ObjectStorage` before removing their `pending_uploads`
  * reservations (skipping storage deletion if a `stored_objects` record already references
- * `(target_id, object_key)`), and purges expired `channel_leases` rows.
+ * `(target_id, object_key)`), and purges expired `channel_leases` and `rate_limits` rows.
  */
 export class ExpiredDataSweeper {
   private readonly db: Database;
@@ -77,9 +78,8 @@ export class ExpiredDataSweeper {
 
   /**
    * Sweeps expired `pending_uploads` (after grace window) and stale `channel_leases` as of `nowUtcMs`.
-   * Note: live leases are authoritative in the `ChannelCoordinator` Durable Object's own SQLite, which
-   * expires them lazily on access. The D1 `channel_leases` table is a reserved mirror (ADR 0004) that
-   * the coordinator does not currently write, so the lease sweep is a cheap no-op until a mirror writer exists.
+   * Note: on Cloudflare the live leases and rate limits are in the `ChannelCoordinator` Durable Object's
+   * own SQLite, so these two sweeps find nothing there. On hosts that use `SqlCoordinator` they are its tables.
    */
   async runSweep(nowUtcMs: number): Promise<CleanupSweepResult> {
     if (!Number.isFinite(nowUtcMs)) {
@@ -99,12 +99,18 @@ export class ExpiredDataSweeper {
       "DELETE FROM channel_leases WHERE expires_at_utc_ms <= ?",
       [cutoffUtcMs],
     );
+    // `SqlCoordinator` leaves finished rate-limit windows behind instead of deleting them on every call.
+    const rateLimitResult = await this.db.execute(
+      "DELETE FROM rate_limits WHERE reset_at_utc_ms <= ?",
+      [cutoffUtcMs],
+    );
     if (uploadFailure !== null) {
       throw uploadFailure;
     }
     return {
       expiredUploadsSwept,
       staleLeasesCleared: leaseResult.rowsWritten,
+      expiredRateLimitsCleared: rateLimitResult.rowsWritten,
     };
   }
 

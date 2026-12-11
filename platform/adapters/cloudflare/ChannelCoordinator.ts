@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import type { LeaseAcquireResult, LeaseRequest, RateLimitRequest, RateLimitResult, UsageIncrement, UsageReading } from "../../contracts";
+import { validateLeaseRequest, validateRateLimitRequest } from "../coordinator/validate";
 import { assertValidIncrements } from "../usage/validate";
 import { currentWindowKeys, usageWindowKey } from "../usage/windows";
 
@@ -18,35 +19,6 @@ interface UsageCounterRow extends Record<string, SqlStorageValue> {
   metric: string;
   window_kind: string;
   used: number;
-}
-
-function validateLeaseRequest(request: LeaseRequest): number {
-  if (request.channelId.trim().length === 0) {
-    throw new Error("LeaseRequest.channelId must be a non-empty string");
-  }
-  if (request.holderId.trim().length === 0) {
-    throw new Error("LeaseRequest.holderId must be a non-empty string");
-  }
-  if (!Number.isFinite(request.ttlSeconds) || request.ttlSeconds <= 0) {
-    throw new RangeError("LeaseRequest.ttlSeconds must be a positive finite number");
-  }
-  return Math.max(1, Math.trunc(request.ttlSeconds * 1_000));
-}
-
-function validateRateLimitRequest(request: RateLimitRequest): { maxRequests: number; windowMs: number } {
-  if (request.key.trim().length === 0) {
-    throw new RangeError("RateLimitRequest.key must be a non-empty string");
-  }
-  if (!Number.isInteger(request.maxRequests) || request.maxRequests < 1) {
-    throw new RangeError("RateLimitRequest.maxRequests must be a positive finite integer");
-  }
-  if (!Number.isInteger(request.windowSeconds) || request.windowSeconds < 1) {
-    throw new RangeError("RateLimitRequest.windowSeconds must be a positive finite integer");
-  }
-  return {
-    maxRequests: request.maxRequests,
-    windowMs: request.windowSeconds * 1_000,
-  };
 }
 
 /**

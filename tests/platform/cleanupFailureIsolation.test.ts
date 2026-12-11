@@ -10,7 +10,7 @@ const R2_TARGET: StorageTargetConfig = { targetId: "r2-primary", provider: "r2",
 
 function applyBaselineMigrations(db: LocalDatabase): void {
   const dir = path.resolve("drizzle/migrations");
-  for (const file of ["0000_married_madrox.sql", "0001_dapper_harry_osborn.sql"]) {
+  for (const file of ["0000_married_madrox.sql", "0001_dapper_harry_osborn.sql", "0004_sql_coordinator_tables.sql"]) {
     const raw = fs.readFileSync(path.join(dir, file), "utf8");
     db.execRaw(raw.replaceAll("--> statement-breakpoint", ""));
   }

@@ -211,7 +211,7 @@ describe("timing settings", () => {
     const trigger = new CleanupTrigger({
       db,
       settings: { load: async () => { loads += 1; return { enabled: false, intervalSeconds: 600, batchSize: 1, maxBatchesPerRun: 1, expiryGraceSeconds: 0 }; }, save: async () => undefined },
-      sweep: async () => ({ expiredUploadsSwept: 0, staleLeasesCleared: 0 }),
+      sweep: async () => ({ expiredUploadsSwept: 0, staleLeasesCleared: 0, expiredRateLimitsCleared: 0 }),
       log: () => undefined,
       nowFn: () => now,
       refreshMs: () => Promise.resolve(reread),
