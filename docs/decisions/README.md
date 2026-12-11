@@ -10,7 +10,7 @@ There are **five** ADRs. Each covers one area and is the single current source f
 | [0004. Control plane, auth, security & outbound calls](0004-control-plane-concurrency-and-auth.md) | Routes, auth, secrets, rate limits, user-facing messages, update notice |
 | [0005. UI, UX process, mechanical locks & verification](0005-ui-architecture-ux-process-and-modules.md) | UI rules, modules, lint locks, CI, reviews, "complete" rules |
 
-Detail that does not fit an ADR: [`../architecture/multi-host.md`](../architecture/multi-host.md) (hosts and setup, with sources). Undecided items: [`../open-questions.md`](../open-questions.md).
+Detail that does not fit an ADR: [`../architecture/multi-host.md`](../architecture/multi-host.md) (hosts and setup, with sources). Product questions waiting for the user: [`../open-questions.md`](../open-questions.md).
 
 ## Old numbers 0006 to 0015
 
