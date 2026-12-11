@@ -60,6 +60,32 @@ describe("anonymous rate limit", () => {
   });
 });
 
+describe("visitor key salt", () => {
+  const same = async (a: Record<string, string>, b: Record<string, string>): Promise<boolean> => {
+    // Two apps give the same key only when their salts match; observed through a shared limit.
+    const services = makeServices({ clientAddress: () => "203.0.113.5" });
+    await services.settings.save("rateLimits", { ...RATE_LIMITS_GROUP.defaults, "voice.listen": { maxRequests: 5, windowSeconds: 60 } });
+    const one = build(a, services);
+    const two = build(b, services);
+    for (let i = 0; i < 5; i += 1) await one.listen("198.51.100.9");
+    return (await two.listen("198.51.100.9")).status === 429;
+  };
+
+  it("an explicit salt wins over the session secret", async () => {
+    expect(await same({ SESSION_SECRET: SECRET, IP_HASH_SALT: "s1" }, { SESSION_SECRET: "another-session-secret-0123456789abcdef", IP_HASH_SALT: "s1" })).toBe(true);
+    expect(await same({ SESSION_SECRET: SECRET, IP_HASH_SALT: "s1" }, { SESSION_SECRET: SECRET })).toBe(false);
+  });
+
+  it("the same session secret gives the same key, a different one does not", async () => {
+    expect(await same({ SESSION_SECRET: SECRET }, { SESSION_SECRET: SECRET })).toBe(true);
+    expect(await same({ SESSION_SECRET: SECRET }, { SESSION_SECRET: "another-session-secret-0123456789abcdef" })).toBe(false);
+  });
+
+  it("with neither, each app instance counts on its own", async () => {
+    expect(await same({}, {})).toBe(false);
+  });
+});
+
 describe("route limit seeds", () => {
   const routes = createApiRoutes<unknown>();
 
