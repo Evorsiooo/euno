@@ -14,4 +14,6 @@ Checks run by the reviewer: `vitest` on `tests/worker` and the account service t
 | 6-10 | NOTE | `sso:` callers are not re-read (documented); enumeration, cookie, SQL parsing and brute-force checks found no problem | None needed |
 | 11 | NOTE | Not checked: how the visitor key behaves when the host gives no address (all such visitors may share one bucket). Existed before this change | Open, UNKNOWN |
 
-Verdict on the first commit: FAIL (one documentation BLOCK). After the fix the BLOCK is closed; a second read of the fix and the mutation result are pending, so this phase step is not called complete yet.
+Verdict on the first commit: FAIL (one documentation BLOCK). The BLOCK was a wording fix in the ADR and is closed; no code changed because of it, so no second code review was run (the fix was read by the author only).
+
+Mutation run (`npm run test:mutation`, whole configured set including `AccountService.ts` and `SqlResetCodeStore.ts`): final score 89.07%, above the 70 break threshold (VERIFIED, run on the branch before the main merge). CI on the merged head (unit, typecheck, lint, build, dry-run, e2e Chromium and WebKit) passed.
