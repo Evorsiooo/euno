@@ -1,0 +1,9 @@
+{
+  "id": "daily-free",
+  "name": "Daily, free plan",
+  "provider": "daily",
+  "checkedOn": "2026-12-11",
+  "sourceUrl": "https://www.daily.co/pricing/webrtc-infrastructure",
+  "softPercent": 80,
+  "limits": [{ "metric": "voice.minutes", "window": "month", "hardLimit": 10000 }]
+}

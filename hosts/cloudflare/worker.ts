@@ -7,10 +7,12 @@ import {
   CloudflareD1Database,
   declareCloudflareUsage,
 } from "../../platform/adapters/cloudflare";
+import { DAILY_USAGE_PRESETS, declareDailyUsage } from "../../platform/adapters/daily";
+import { LIVEKIT_USAGE_PRESETS, declareLiveKitUsage } from "../../platform/adapters/livekit";
 import { MetricRegistry } from "../../platform/adapters/usage";
 import { createApp, type AppBindings, type AppServices } from "../../worker/app";
 import { parseAppConfig, type ConfigSource } from "../../worker/config";
-import { createUsageRuntime, createVoiceRouter } from "../../worker/services";
+import { createUsageRuntime, createVoiceRouter, createVoiceShowService } from "../../worker/services";
 
 /**
  * Cloudflare Workers host. Reads the Worker's bindings and settings, builds
@@ -63,10 +65,12 @@ function buildRuntime(env: Env): HostRuntime {
   const coordinator = new CloudflareCoordinator({ namespace: env.COORDINATOR });
   const registry = new MetricRegistry();
   declareCloudflareUsage(registry);
+  declareDailyUsage(registry);
+  declareLiveKitUsage(registry);
   const usage = createUsageRuntime({
     registry,
     store: coordinator,
-    presets: CLOUDFLARE_USAGE_PRESETS,
+    presets: [...CLOUDFLARE_USAGE_PRESETS, ...DAILY_USAGE_PRESETS, ...LIVEKIT_USAGE_PRESETS],
     log: (detail) => console.error(`euno: ${detail}`),
     openDatabase: (recorder) =>
       new CloudflareD1Database(env.DB, {
@@ -74,15 +78,14 @@ function buildRuntime(env: Env): HostRuntime {
         usage: { recorder, provider: CLOUDFLARE_D1_PROVIDER },
       }),
   });
+  const voiceLog = (detail: string): void => console.error(`euno: voice: ${detail}`);
+  const voice = createVoiceRouter({ config: config.voice, usage, log: voiceLog });
   const services: AppServices = {
     coordinator,
     usage,
     settings: usage.settings,
-    voice: createVoiceRouter({
-      config: config.voice,
-      usage,
-      log: (detail) => console.error(`euno: voice: ${detail}`),
-    }),
+    voice,
+    voiceShows: createVoiceShowService(voice, usage, voiceLog),
     // Not wired: needs the R2 storage wiring (roadmap step 8). `createCleanupServices` is ready for it.
     cleanup: null,
     clientAddress: (request) => request.headers.get("cf-connecting-ip"),

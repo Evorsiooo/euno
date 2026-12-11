@@ -4,11 +4,13 @@ import { createClockRoute } from "./clock";
 import { createAdminPingRoute, createHealthRoute } from "./health";
 import { createSettingsRoutes, type SettingsRouteServices } from "./settings";
 import { createStudioLeaseRoutes, type StudioLeaseRouteServices } from "./studioLease";
+import { createVoiceRoutes, type VoiceRouteServices } from "./voice";
 import { createAdminUsageRoutes, type UsageRouteServices } from "./usage";
 
 export type { CleanupAdminServices, CleanupRouteServices } from "./cleanup";
 export type { SettingsRouteServices, SettingsRuntime } from "./settings";
 export type { StudioLeaseRouteServices } from "./studioLease";
+export type { VoiceRouteServices } from "./voice";
 export type { UsageAdminServices, UsagePresetInfo, UsageRouteServices } from "./usage";
 
 /**
@@ -19,7 +21,8 @@ export interface WorkerRouteServices<TBindings>
   extends StudioLeaseRouteServices<TBindings>,
     UsageRouteServices<TBindings>,
     CleanupRouteServices<TBindings>,
-    SettingsRouteServices<TBindings> {}
+    SettingsRouteServices<TBindings>,
+    VoiceRouteServices<TBindings> {}
 
 /** Builds the complete ordered list of typed Worker API routes. */
 export function createApiRoutes<TBindings>(
@@ -33,5 +36,6 @@ export function createApiRoutes<TBindings>(
     ...createAdminCleanupRoutes<TBindings>(services),
     ...createSettingsRoutes<TBindings>(services),
     ...createStudioLeaseRoutes<TBindings>(services),
+    ...createVoiceRoutes<TBindings>(services),
   ];
 }

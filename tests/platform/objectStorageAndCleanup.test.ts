@@ -44,7 +44,7 @@ function createMockR2Bucket(store: Map<string, { bytes: Uint8Array; contentType:
 
 function applyBaselineMigrations(db: LocalDatabase): void {
   const dir = path.resolve("drizzle/migrations");
-  for (const file of ["0000_married_madrox.sql", "0001_dapper_harry_osborn.sql"]) {
+  for (const file of ["0000_married_madrox.sql", "0001_dapper_harry_osborn.sql", "0004_sql_coordinator_tables.sql"]) {
     const raw = fs.readFileSync(path.join(dir, file), "utf8");
     db.execRaw(raw.replaceAll("--> statement-breakpoint", ""));
   }
@@ -265,7 +265,7 @@ describe("ExpiredDataSweeper", () => {
       ]);
 
       const cleanup = new ExpiredDataSweeper({ db, storage, batchSize: 2, expiryGraceMs: 0 });
-      expect(await cleanup.runSweep(now)).toEqual({ expiredUploadsSwept: 3, staleLeasesCleared: 1 });
+      expect(await cleanup.runSweep(now)).toEqual({ expiredUploadsSwept: 3, staleLeasesCleared: 1, expiredRateLimitsCleared: 0 });
 
       expect(await storage.head("r2-primary", "orphans/1.opus")).toBeNull();
       expect(await storage.head("r2-primary", "orphans/2.opus")).toBeNull();
