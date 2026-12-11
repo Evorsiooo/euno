@@ -53,6 +53,11 @@ export interface AppConfig {
   readonly crossOriginSso: CrossOriginSsoSettings | null;
   /** Salt for anonymous rate-limit keys. Null makes the app use a random one per start. */
   readonly ipHashSalt: string | null;
+  /**
+   * The deployer's one-time setup code: whoever knows it can create the first admin, and only
+   * while no admin exists. Null switches first-admin setup off.
+   */
+  readonly setupCode: string | null;
   /** Largest `Database.batch()` the host's plan allows. Null keeps the adapter's own default. */
   readonly databaseMaxBatchSize: number | null;
   /** Null when no voice provider is set up: live voice is simply unavailable. */
@@ -165,6 +170,7 @@ export function parseAppConfig(source: ConfigSource): AppConfig {
     },
     crossOriginSso: parseSso(source),
     ipHashSalt: read(source, "IP_HASH_SALT"),
+    setupCode: read(source, "SETUP_CODE"),
     databaseMaxBatchSize: readPositiveInt(source, "DB_MAX_BATCH_SIZE"),
     voice: cloudflare === null ? null : { cloudflare },
     pbkdf2IterationsCeiling: readPositiveInt(source, "PBKDF2_ITERATIONS_CEILING"),

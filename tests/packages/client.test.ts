@@ -10,7 +10,7 @@ type TestBindings = Record<string, never>;
 const publicDeps: RouteRuntimeDeps<TestBindings> = {
   authenticate: async () => ({ authenticated: false, principal: null }),
   checkRateLimit: async () => ({ allowed: true, remaining: 1, resetAtUtcMs: Date.now() }),
-  resolveHttpPolicy: TEST_HTTP_POLICY,
+  recheckPrincipal: async (p) => p, resolveHttpPolicy: TEST_HTTP_POLICY,
   deriveActorKey: async () => "anon:test",
 };
 

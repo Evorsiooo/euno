@@ -37,7 +37,7 @@ function build(who: SessionPrincipal | null, withServices = true) {
   const deps: RouteRuntimeDeps<Bindings> = {
     authenticate: () => Promise.resolve({ authenticated: who !== null, principal: who }),
     checkRateLimit: () => Promise.resolve({ allowed: true, remaining: 1, resetAtUtcMs: NOW }),
-    resolveHttpPolicy: TEST_HTTP_POLICY,
+    recheckPrincipal: async (p) => p, resolveHttpPolicy: TEST_HTTP_POLICY,
     deriveActorKey: () => Promise.resolve("actor"),
   };
   const app = new Hono<{ Bindings: Bindings }>();

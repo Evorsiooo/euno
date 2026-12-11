@@ -33,6 +33,21 @@ export const users = sqliteTable(
 );
 
 /**
+ * One-time account recovery codes (ADR 0004). Only the hash of a code is stored. One row per
+ * account at most (the account id is the key), so expired rows cannot pile up.
+ */
+export const passwordResetCodes = sqliteTable(
+  "password_reset_codes",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => users.id, { onDelete: "cascade" }),
+    codeHash: text("code_hash").notNull().unique(),
+    expiresAtUtcMs: integer("expires_at_utc_ms").notNull(),
+  },
+);
+
+/**
  * Content-addressed and bucket-pinned object inventory supporting multi-bucket
  * overflow routing and exact storage-byte usage tracking (ADR 0002, ADR 0003).
  */

@@ -28,7 +28,20 @@ function makeEnv(vars: Record<string, string> = {}, omit: readonly string[] = []
   };
   const full: Record<string, unknown> = {
     // An empty database: no saved settings, so every setting keeps its seed default.
-    DB: { prepare: () => ({ bind: () => ({ all: async () => ({ results: [], meta: {} }), run: async () => ({ meta: {} }) }) }) },
+    // The only stored account is the admin "a" the cookie test signs in as (the account re-check reads it).
+    DB: {
+      prepare: (sql: string) => ({
+        bind: () => ({
+          all: async () => ({
+            results: sql.includes("FROM users")
+              ? [{ id: "a", username: "a", password_hash: "x", role: "admin", channels_json: '"all"', created_at_utc_ms: 0, updated_at_utc_ms: 0 }]
+              : [],
+            meta: {},
+          }),
+          run: async () => ({ meta: {} }),
+        }),
+      }),
+    },
     MEDIA_PRIMARY: {},
     COORDINATOR: { getByName: () => stub },
     ASSETS: { fetch: assets },

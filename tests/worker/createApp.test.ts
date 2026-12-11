@@ -4,7 +4,7 @@ import { LocalCoordinator } from "../../platform/adapters/local";
 import { makePrincipal } from "../../platform/contracts";
 import { createApp, createRuntimeDeps } from "../../worker/app";
 import { parseAppConfig } from "../../worker/config";
-import { makeServices } from "./support/services";
+import { makeServices, seedUser } from "./support/services";
 
 const STRONG_SESSION_SECRET = "euno-session-secret-0123456789abcdef";
 const STRONG_SSO_SECRET = "euno-cross-origin-sso-0123456789abcdef";
@@ -32,7 +32,7 @@ async function ssoToken(secret: string, claims: Record<string, unknown> = {}): P
   return `${input}.${b64(new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(input))))}`;
 }
 
-async function sessionCookie(role: "admin" | "dj", userId = "u-1"): Promise<string> {
+async function sessionCookie(role: "admin" | "dj", userId = `u-${role}`): Promise<string> {
   const provider = new WebCryptoAuthProvider({
     session: { cookieName: "euno_session", sessionSecret: STRONG_SESSION_SECRET, ttlSeconds: 86_400, secure: true, sameSite: "Lax", path: "/" },
   });
@@ -78,7 +78,10 @@ describe("authentication in the shared app", () => {
   });
 
   it("serves an authenticated admin the usage settings from the services it was given", async () => {
-    const app = createApp(makeServices(), parseAppConfig(SESSION));
+    const services = makeServices();
+    await seedUser(services, "u-admin", "admin");
+    await seedUser(services, "u-dj", "dj");
+    const app = createApp(services, parseAppConfig(SESSION));
     const cookie = await sessionCookie("admin");
     const res = await app.request("https://euno.test/api/admin/usage", { headers: { cookie } });
     expect(res.status).toBe(200);
@@ -89,7 +92,9 @@ describe("authentication in the shared app", () => {
 
   it("runs the lease routes on the coordinator it was given", async () => {
     const coordinator = new LocalCoordinator();
-    const app = createApp(makeServices({ coordinator }), parseAppConfig(SESSION));
+    const services = makeServices({ coordinator });
+    await seedUser(services, "dj-9", "dj");
+    const app = createApp(services, parseAppConfig(SESSION));
     const res = await app.request("https://euno.test/api/studio/lease/acquire", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: await sessionCookie("dj", "dj-9") },

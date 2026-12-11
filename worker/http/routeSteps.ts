@@ -118,3 +118,18 @@ export function withCacheControlIfNeeded(
 export function currentHttpPolicy<TBindings>(deps: RouteRuntimeDeps<TBindings>): Promise<HttpPolicy> {
   return deps.resolveHttpPolicy();
 }
+
+/**
+ * The signed-in caller for this request: the verified principal, re-read from the account store
+ * when the route requires sign-in (null if the account is gone), or null for an anonymous caller.
+ */
+export async function resolvePrincipal<TBindings>(
+  request: Request,
+  bindings: TBindings,
+  authMode: "public" | "required",
+  deps: RouteRuntimeDeps<TBindings>,
+): Promise<SessionPrincipal | null> {
+  const authResult = await deps.authenticate(request, bindings);
+  const signedIn = authResult.authenticated ? authResult.principal : null;
+  return signedIn !== null && authMode === "required" ? deps.recheckPrincipal(signedIn) : signedIn;
+}

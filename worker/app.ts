@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { CleanupSettingsStore } from "../platform/adapters/cleanup";
 import type { SettingsRuntime } from "./routes";
 import { WebCryptoAuthProvider } from "../platform/adapters/auth";
+import { createAccountRuntime } from "./accounts";
 import { SETTINGS_GROUPS } from "../platform/settings";
 import type { VoiceRouter } from "../platform/adapters/voice";
 import {
@@ -108,8 +109,13 @@ function createAuth(config: AppConfig, settings: SettingsRuntime | null): WebCry
  * coordinator's rate limit, and a daily-rotating hashed key for anonymous
  * visitors (ADR 0004 privacy rule: no raw address is stored or logged).
  */
-export function createRuntimeDeps(services: AppServices, config: AppConfig): RouteRuntimeDeps<AppBindings> {
-  const auth = createAuth(config, services.settings ?? null);
+export function createRuntimeDeps(
+  services: AppServices,
+  config: AppConfig,
+  // `createApp` passes the provider it already built, so the start-up log line appears once.
+  auth: WebCryptoAuthProvider | null = createAuth(config, services.settings ?? null),
+): RouteRuntimeDeps<AppBindings> {
+  const accounts = createAccountRuntime(services, config, auth);
   // Random per start when no salt is configured; it then also changes whenever the app restarts.
   const salt = config.ipHashSalt ?? crypto.randomUUID();
   return {
@@ -137,6 +143,10 @@ export function createRuntimeDeps(services: AppServices, config: AppConfig): Rou
         }),
       };
     },
+    // A session cookie only proves who signed in. Every route that needs a sign-in re-reads the
+    // account, so a deleted user or a changed role applies at once (ADR 0004). No account service
+    // means no sessions could have been issued, so nothing passes.
+    recheckPrincipal: (principal) => accounts?.service.recheck(principal) ?? Promise.resolve(null),
     resolveRateLimit: async (scope, seed) => {
       try {
         const table: Readonly<Record<string, typeof seed>> | undefined = await services.settings?.get("rateLimits");
@@ -181,13 +191,16 @@ export function createRuntimeDeps(services: AppServices, config: AppConfig): Rou
 export function createApp(services: AppServices, config: AppConfig): Hono<{ Bindings: AppBindings }> {
   const app = new Hono<{ Bindings: AppBindings }>();
   const { cleanup } = services;
+  const auth = createAuth(config, services.settings ?? null);
+  const accounts = createAccountRuntime(services, config, auth);
   const routes = createApiRoutes<AppBindings>({
+    resolveAccounts: () => accounts,
     resolveCoordinator: () => services.coordinator,
     resolveSettings: () => services.settings ?? null,
     resolveUsageAdmin: () => services.usage.admin,
     resolveCleanupAdmin: () =>
       cleanup === null ? null : { settingsStore: cleanup.settingsStore, invalidate: cleanup.invalidate },
   });
-  registerRoutes(app, routes, createRuntimeDeps(services, config));
+  registerRoutes(app, routes, createRuntimeDeps(services, config, auth));
   return app;
 }
