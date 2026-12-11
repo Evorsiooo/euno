@@ -1,12 +1,10 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { createClient } from "@libsql/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { ConfigError } from "../../worker/config";
 import { buildNodeRuntime, type NodeRuntime } from "../../hosts/node/runtime";
 import { createBotGuard, createObjectStorage } from "../../worker/services";
-import { migrationSql } from "../platform/libsqlHelper";
 
 const dirs: string[] = [];
 const runtimes: NodeRuntime[] = [];
@@ -16,17 +14,11 @@ afterEach(async () => {
   for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-const ALL_MIGRATIONS = fs.readdirSync("drizzle/migrations").filter((name) => name.endsWith(".sql")).sort();
-
-/** A fresh libSQL file with every migration applied (the app does not migrate itself yet). */
-async function freshDatabaseUrl(): Promise<string> {
+/** A fresh, empty libSQL file: the host creates the schema itself at start. */
+function freshDatabaseUrl(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "euno-node-"));
   dirs.push(dir);
-  const url = `file:${path.join(dir, "euno.db")}`;
-  const client = createClient({ url });
-  await client.executeMultiple(migrationSql(ALL_MIGRATIONS));
-  client.close();
-  return url;
+  return `file:${path.join(dir, "euno.db")}`;
 }
 
 const S3_SETTINGS = {
@@ -39,8 +31,8 @@ const S3_SETTINGS = {
 };
 
 async function start(extra: Record<string, string> = {}, fetchFn?: typeof fetch): Promise<NodeRuntime> {
-  const runtime = buildNodeRuntime(
-    { DATABASE_URL: await freshDatabaseUrl(), SESSION_SECRET: "euno-session-secret-0123456789abcdef", ...extra },
+  const runtime = await buildNodeRuntime(
+    { DATABASE_URL: freshDatabaseUrl(), SESSION_SECRET: "euno-session-secret-0123456789abcdef", ...extra },
     { log: () => undefined, ...(fetchFn === undefined ? {} : { fetchFn }) },
   );
   runtimes.push(runtime);
@@ -48,8 +40,10 @@ async function start(extra: Record<string, string> = {}, fetchFn?: typeof fetch)
 }
 
 describe("Node host runtime", () => {
-  it("serves the shared app on a libSQL database and keeps its counters there", async () => {
-    const runtime = await start();
+  it("creates its own schema and secrets at start, then serves the shared app on the libSQL database", async () => {
+    const runtime = await start({ SESSION_SECRET: "" });
+    const tables = await runtime.services.usage.database.query<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'");
+    expect(tables.rows.map((row) => row.name)).toEqual(expect.arrayContaining(["users", "schema_migrations", "channel_leases", "rate_limits"]));
     const res = await runtime.app.fetch(new Request("https://euno.test/api/health"));
     expect(res.status).toBe(200);
     // Settings and the coordinator share the one database (the coordinator needs the migrated tables).
@@ -65,9 +59,9 @@ describe("Node host runtime", () => {
   });
 
   it("fails at start with a plain message on a bad database address or half-set storage", async () => {
-    expect(() => buildNodeRuntime({ DATABASE_URL: "postgres://x" })).toThrow(ConfigError);
-    expect(() => buildNodeRuntime({ DATABASE_URL: "file:./x.db", S3_BUCKET: "media" })).toThrow(/Storage is partly set up; also set: S3_ENDPOINT_URL/);
-    expect(() => buildNodeRuntime({ DATABASE_URL: "file:./x.db", ...S3_SETTINGS, S3_ENDPOINT_URL: "ftp://x" })).toThrow(ConfigError);
+    await expect(buildNodeRuntime({ DATABASE_URL: "postgres://x" })).rejects.toThrow(ConfigError);
+    await expect(buildNodeRuntime({ DATABASE_URL: "file:./x.db", S3_BUCKET: "media" })).rejects.toThrow(/Storage is partly set up; also set: S3_ENDPOINT_URL/);
+    await expect(buildNodeRuntime({ DATABASE_URL: "file:./x.db", ...S3_SETTINGS, S3_ENDPOINT_URL: "ftp://x" })).rejects.toThrow(ConfigError);
   });
 
   it("reads the storage and Turnstile timeouts from the admin settings on every call", async () => {
@@ -88,11 +82,13 @@ describe("Node host runtime", () => {
     expect(Date.now() - started).toBeLessThan(2_000);
   });
 
-  it("counts open upload reservations as used bytes when choosing a target", async () => {
+  it("counts open upload reservations as used bytes, and the admin's storage cap decides", async () => {
     const runtime = await start();
     const { parseS3Target } = await import("../../worker/storageConfig");
-    const target = parseS3Target({ ...S3_SETTINGS, S3_SOFT_CAP_BYTES: "1000" });
+    const target = parseS3Target(S3_SETTINGS);
     if (target === null) throw new Error("target expected");
+    const settings = runtime.services.usage.settings;
+    await settings.save("storage", { ...(await settings.get("storage")), primarySoftCapBytes: 1_000 });
     const storage = createObjectStorage({ target, usage: runtime.services.usage });
     expect((await storage.selectWritableTarget(1_000)).targetId).toBe("primary");
     await runtime.services.usage.database.execute(
@@ -103,5 +99,9 @@ describe("Node host runtime", () => {
     );
     await expect(storage.selectWritableTarget(101)).rejects.toThrow();
     expect((await storage.selectWritableTarget(100)).targetId).toBe("primary");
+    await settings.save("storage", { ...(await settings.get("storage")), primarySoftCapBytes: 5_000 });
+    expect((await storage.selectWritableTarget(101)).targetId).toBe("primary");
+    await settings.save("storage", { ...(await settings.get("storage")), primaryEnabled: false });
+    await expect(storage.selectWritableTarget(1)).rejects.toThrow();
   });
 });

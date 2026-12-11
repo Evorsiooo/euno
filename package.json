@@ -17,6 +17,8 @@
     "test": "vitest run",
     "test:mutation": "node scripts/run-mutation.mjs",
     "test:e2e": "node scripts/run-e2e.mjs",
+    "db:bundle": "node scripts/bundle-migrations.mjs",
+    "db:bundle:check": "node scripts/bundle-migrations.mjs --check",
     "cf-typegen": "wrangler types",
     "deploy:dry-run": "wrangler deploy --dry-run"
   },

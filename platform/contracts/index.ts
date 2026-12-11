@@ -45,6 +45,7 @@ export type {
   RateLimitResult,
 } from "./coordinator";
 export { DatabaseBatchLimitError } from "./database";
+export { CLEANUP_SETTING_BOUNDS, SAFE_DATABASE_BATCH_SIZE, USAGE_SETTING_BOUNDS } from "./bounds";
 export type {
   Database,
   QueryResult,

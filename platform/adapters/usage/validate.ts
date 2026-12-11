@@ -1,9 +1,9 @@
-import type { UsageIncrement, UsageLimit, UsageSettings } from "../../contracts";
+import { SAFE_DATABASE_BATCH_SIZE, USAGE_SETTING_BOUNDS, type UsageIncrement, type UsageLimit, type UsageSettings } from "../../contracts";
 
 /** One settings change must fit one database batch (a larger batch is rejected by the `Database` contract), so it stays atomic. */
-export const MAX_SETTINGS_CHANGE_STATEMENTS = 100;
-const MAX_SECONDS = 86_400;
-const MAX_LIMIT = Number.MAX_SAFE_INTEGER;
+export const MAX_SETTINGS_CHANGE_STATEMENTS = SAFE_DATABASE_BATCH_SIZE;
+const MAX_SECONDS = USAGE_SETTING_BOUNDS.cacheSeconds.max;
+const MAX_LIMIT = USAGE_SETTING_BOUNDS.limitValueMax;
 
 /** Defaults when an admin has never saved settings. Limits themselves ship empty. */
 export const DEFAULT_USAGE_SETTINGS: UsageSettings = {
@@ -32,8 +32,8 @@ export function validateUsageSettings(settings: UsageSettings): UsageSettings {
   if (typeof settings.limitsEnabled !== "boolean" || typeof settings.protectionEnabled !== "boolean") {
     throw new TypeError("Master switches must be true or false");
   }
-  assertSeconds("cacheSeconds", settings.cacheSeconds, 0);
-  assertSeconds("flushIntervalSeconds", settings.flushIntervalSeconds, 1);
+  assertSeconds("cacheSeconds", settings.cacheSeconds, USAGE_SETTING_BOUNDS.cacheSeconds.min);
+  assertSeconds("flushIntervalSeconds", settings.flushIntervalSeconds, USAGE_SETTING_BOUNDS.flushIntervalSeconds.min);
   return { ...settings };
 }
 

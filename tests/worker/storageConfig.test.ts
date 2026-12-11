@@ -17,11 +17,11 @@ describe("S3 storage settings", () => {
     expect(parseS3Target({ S3_BUCKET: "  " })).toBeNull();
   });
 
-  it("builds one target with no cap unless one is set", () => {
+  it("builds one target that starts from the storage group's seed values", () => {
     const target = parseS3Target(ALL);
-    expect(target?.config).toMatchObject({ targetId: "primary", provider: "s3", priority: 0, enabled: true, softCapBytes: Number.MAX_SAFE_INTEGER });
+    expect(target?.config).toMatchObject({ targetId: "primary", provider: "s3", priority: 0, enabled: true, softCapBytes: 10_000_000_000 });
     expect(target?.s3).toEqual({ endpointUrl: ALL.S3_ENDPOINT_URL, region: "auto", bucketName: "media", accessKeyId: "key", secretAccessKey: "secret" });
-    expect(parseS3Target({ ...ALL, S3_SOFT_CAP_BYTES: "5000", S3_TARGET_ID: "b2" })?.config).toMatchObject({ softCapBytes: 5000, targetId: "b2" });
+    expect(parseS3Target({ ...ALL, S3_TARGET_ID: "b2" })?.config.targetId).toBe("b2");
   });
 
   it("names every missing value when storage is partly set up", () => {
@@ -35,8 +35,5 @@ describe("S3 storage settings", () => {
     expect(() => parseS3Target({ ...ALL, S3_PUBLIC_BASE_URL: "ftp://x" })).toThrow(ConfigError);
     expect(() => parseS3Target({ ...ALL, S3_ENDPOINT_URL: "ftp://s3.example.test" })).toThrow("S3_ENDPOINT_URL must start with http:// or https://");
     expect(() => parseS3Target({ ...ALL, S3_ENDPOINT_URL: "not a url" })).toThrow("S3_ENDPOINT_URL must be a web address");
-    for (const bad of ["-1", "1.5", "abc", "99999999999999999999"]) {
-      expect(() => parseS3Target({ ...ALL, S3_SOFT_CAP_BYTES: bad })).toThrow(ConfigError);
-    }
   });
 });

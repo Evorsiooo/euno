@@ -8,6 +8,8 @@ import { SqlCoordinator } from "../../platform/adapters/coordinator";
 import { CLOUDFLARE_USAGE_PRESETS } from "../../platform/adapters/cloudflare/usagePresets";
 import { declareCloudflareUsage } from "../../platform/adapters/cloudflare/usageSources";
 import { MetricRegistry } from "../../platform/adapters/usage";
+import { BUNDLED_MIGRATIONS } from "../../platform/db/bundledMigrations";
+import { prepareConfig } from "../../worker/bootstrap";
 import { createApp, type AppBindings, type AppServices } from "../../worker/app";
 import { ConfigError, parseAppConfig, type ConfigSource } from "../../worker/config";
 import {
@@ -50,13 +52,13 @@ function readDatabase(source: ConfigSource): { url: string; authToken?: string }
   return authToken === undefined || authToken.length === 0 ? { url } : { url, authToken };
 }
 
-export function buildNodeRuntime(source: ConfigSource, options: NodeRuntimeOptions = {}): NodeRuntime {
+export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntimeOptions = {}): Promise<NodeRuntime> {
   const log = options.log ?? ((detail: string) => console.error(`euno: ${detail}`));
-  const config = parseAppConfig(source);
+  const parsedConfig = parseAppConfig(source);
   const storageTarget = parseS3Target(source);
   const client = createClient(readDatabase(source));
   const database = new LibsqlDatabase(client, {
-    ...(config.databaseMaxBatchSize === null ? {} : { maxBatchSize: config.databaseMaxBatchSize }),
+    ...(parsedConfig.databaseMaxBatchSize === null ? {} : { maxBatchSize: parsedConfig.databaseMaxBatchSize }),
   });
   // The coordinator lives in the app's own database (ADR 0003, decision 4). One process, or Turso for several.
   const coordinator = new SqlCoordinator({ db: database });
@@ -71,6 +73,8 @@ export function buildNodeRuntime(source: ConfigSource, options: NodeRuntimeOptio
     log,
     openDatabase: () => database,
   });
+  // First start: bring the schema up to date and make the secrets the owner did not set (shared code).
+  const config = await prepareConfig({ database, config: parsedConfig, migrations: BUNDLED_MIGRATIONS, log });
   const voiceLog = (detail: string): void => log(`voice: ${detail}`);
   const voice = createVoiceRouter({
     config: config.voice,

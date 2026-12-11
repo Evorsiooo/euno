@@ -5,6 +5,7 @@ import {
 } from "../platform/adapters/cleanup";
 import { SettingsService } from "../platform/adapters/settings";
 import { RealtimeKitVoiceTransport } from "../platform/adapters/cloudflare/RealtimeKitVoiceTransport";
+import { createTargetUsedBytes } from "../platform/adapters/storage";
 import { MultiBucketObjectStorage } from "../platform/adapters/cloudflare/MultiBucketObjectStorage";
 import { TurnstileBotGuard } from "../platform/adapters/cloudflare/TurnstileBotGuard";
 import { DailyVoiceTransport } from "../platform/adapters/daily";
@@ -206,23 +207,22 @@ export interface ObjectStorageRuntimeOptions {
 }
 
 /**
- * S3-compatible object storage for any host. Bytes in use are the sum of the stored-object
- * inventory plus the open upload reservations in the app database; the request timeout is the admin setting
+ * S3-compatible object storage for any host. Bytes in use come from the app database (stored
+ * objects plus open upload reservations). The on/off switch, order and size cap are the admin's
+ * `storage` settings and the request timeout is the admin setting
  * `server.storageRequestTimeoutMs`, read on every request.
  */
 export function createObjectStorage(options: ObjectStorageRuntimeOptions): ObjectStorage {
   const { target, usage } = options;
+  const id = target.config.targetId;
   return new MultiBucketObjectStorage({
     targets: [{ config: target.config, s3: target.s3 }],
-    getTargetUsedBytes: async (targetId) => {
-      const result = await usage.database.query<{ total: number | null }>(
-        `SELECT (SELECT COALESCE(SUM(bytes), 0) FROM stored_objects WHERE target_id = ?)
-              + (SELECT COALESCE(SUM(expected_bytes), 0) FROM pending_uploads WHERE target_id = ?) AS total`,
-        [targetId, targetId],
-      );
-      return Number(result.rows[0]?.total ?? 0);
-    },
+    getTargetUsedBytes: createTargetUsedBytes(usage.database),
     timeoutMsFn: async () => (await usage.settings.get("server")).storageRequestTimeoutMs,
+    tuningFn: async () => {
+      const storage = await usage.settings.get("storage");
+      return { [id]: { enabled: storage.primaryEnabled, priority: storage.primaryPriority, softCapBytes: storage.primarySoftCapBytes } };
+    },
     ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
   });
 }

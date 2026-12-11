@@ -15,3 +15,6 @@ Checked by the reviewer: typecheck and lint clean; the 7 test files of this chan
 | 7 | Timeout test sets one value; BLOB parameters untested | Open, no BLOB column exists today. |
 
 Still UNKNOWN: Turso over HTTP, a real S3 provider, the Docker build and the musl native package in a real image.
+
+## After the review
+Main moved while this was open (self-migrating schema, generated secrets, R2 storage, the `storage` admin group). The branch was merged with main afterwards: the Node host now runs the shared start-up (`prepareConfig`) and its S3 target uses the shared used-bytes count and the admin `storage` group instead of its own, so `S3_SOFT_CAP_BYTES` was removed (the cap is an admin setting). The reviewer saw the earlier version; the merge changed no reviewed behaviour beyond that. All tests and the mutation run were repeated on the merged branch (see the PR).

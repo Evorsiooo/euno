@@ -8,7 +8,7 @@ import { CLIENT_ADDRESS_HEADER, buildNodeRuntime } from "./runtime";
  * settings, starts the shared app on a port and stops cleanly on a signal.
  *
  * Settings beyond the shared ones (`worker/config.ts`, `worker/storageConfig.ts`):
- * `PORT` (default 8080), `DATABASE_URL` (default a local file), `DATABASE_AUTH_TOKEN`, and
+ * `PORT` (default 8080), `DATABASE_URL` (default a local file; the schema is created and migrated at start), `DATABASE_AUTH_TOKEN`, and
  * `CLIENT_ADDRESS_HEADER` (the name of a header your own proxy sets with the visitor's address;
  * without it the connection's address is used).
  */
@@ -27,11 +27,11 @@ function readPort(value: string | undefined): number {
   return port;
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const source = process.env;
   const port = readPort(source.PORT);
   const trustedHeader = source.CLIENT_ADDRESS_HEADER?.trim().toLowerCase() || null;
-  const runtime = buildNodeRuntime(source);
+  const runtime = await buildNodeRuntime(source);
   const server = serve(
     {
       port,
@@ -67,7 +67,7 @@ function main(): void {
 }
 
 try {
-  main();
+  await main();
 } catch (error) {
   // The plain message names the setting; it goes to the server log only.
   console.error(`euno: cannot start: ${error instanceof Error ? error.message : "unknown error"}`);

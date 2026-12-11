@@ -1,6 +1,6 @@
 # AGENTS.md
 
-`euno` is a reusable, open-source, serverless, browser-mixed webradio ("Icecast" audio/broadcast core + "Azuracast" player, schedule, studio and admin layer). **Read this file first. It should be enough to start; the map below says which one or two files to add for your area.**
+`euno` is a reusable, source-available (FSL-1.1-MIT, converts to MIT), serverless, browser-mixed webradio ("Icecast" audio/broadcast core + "Azuracast" player, schedule, studio and admin layer). **Read this file first. It should be enough to start; the map below says which one or two files to add for your area.**
 
 Do not assume or introduce a framework, styling system, database or runtime that is not already in `docs/decisions/`. All active `euno` work lives in this repository; if the earlier prototypes `euno-radio` and `ftn-website` (the projects Euno was derived from) are also open, treat them as read-only references and never edit them.
 
@@ -80,6 +80,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
 - **Package manager & runtime:** `npm` (on Windows PowerShell with restricted scripts, use `npm.cmd` / `npx.cmd`), TypeScript `5.9` (`strict: true`, `noUncheckedIndexedAccess: true`), Vite `7` + `@cloudflare/vite-plugin`, Hono `4`, Drizzle ORM (`sqlite` dialect), Zod `4`, Wrangler `4`.
 - **Git in a sandbox:** if `.git` points outside the workspace sandbox, run `git` commands unsandboxed so history and diffs stay accurate.
 - **Verified scripts:**
+  - `npm run db:bundle` (`node scripts/bundle-migrations.mjs`) — Rewrite `platform/db/bundledMigrations.ts` from `drizzle/migrations`; `db:bundle:check` only compares.
   - `npm run cf-typegen` (`wrangler types`) — Regenerate `worker-configuration.d.ts` from `wrangler.jsonc`.
   - `npm run dev` (`vite`) — Start local Vite + Cloudflare Workers (`workerd`) dev server.
   - `npm run build:node` (`node scripts/build-node.mjs`) — Bundle the Node host into `dist/node/server.mjs` (the Dockerfile runs it); `npm run start:node` runs it.
@@ -88,13 +89,14 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
   - `npm run lint` (`eslint .`) — Enforce TypeScript strictness, complexity/length caps, `boundaries/dependencies`, and raw Hono route bans.
   - `npm run lint:styles` (`stylelint "**/*.css" --allow-empty-input`) — Enforce semantic token usage, compositor-only transitions, and no-layout `@keyframes`.
   - `npm run test` (`vitest run`) — Unit, `fast-check` property fuzzing, `401`/`403` negative AuthZ matrix, and firewall tests.
-  - `npm run test:mutation` (`node scripts/run-mutation.mjs`) — StrykerJS mutation testing over the files listed in `stryker.config.mjs` (`core/`, `worker/http/defineRoute.ts`, permissions, `SqlUserStore`, `AccountService`, `SqlResetCodeStore`, usage files, the object-key rule; Phase 2 step 12 adds the coordinator SQL and the cleanup claim).
+  - `npm run test:mutation` (`node scripts/run-mutation.mjs`) — StrykerJS mutation testing over the files listed in `stryker.config.mjs` (`core/`, `worker/http/defineRoute.ts`, permissions, `SqlUserStore`, `AccountService`, `SqlResetCodeStore`, usage files, the object-key rule, the coordinator SQL, the cleanup claim, the voice files; pass mark 70%).
   - `npm run test:e2e` (`node scripts/run-e2e.mjs`) — Playwright Chromium + WebKit real-browser audio, network and chaos tests. Geometry, stress-text and keyboard tests arrive with the UI in Phase 3.
   - `npm run deploy:dry-run` (`wrangler deploy --dry-run`) — Verify built Worker + Static Assets + D1/R2/SQLite DO packaging.
   - CI (`.github/workflows/ci.yml`, `mutation.yml`) runs all of the above on pull requests and pushes to `main` (mutation tests weekly, on demand, and on pushes to `main` that touch mutated code). A phase exit gate needs a passing CI run.
 - **Directory map:**
   - `core/` — Pure broadcast/clock/audio primitives (zero DOM, UI, vendor SDK, or module imports).
   - `platform/contracts/` & `platform/adapters/` & `platform/db/` — Provider interfaces, Drizzle SQLite schema, and Cloudflare adapters (`ChannelCoordinator` SQLite Durable Object).
+  - `platform/db/` — The Drizzle schema, the self-migrating `migrator.ts`, the generated-secrets store, and `bundledMigrations.ts` (generated: run `npm run db:bundle` after `drizzle-kit generate`).
   - `platform/settings/` — The admin setting groups: each setting's seed default and safety bounds. A new tuning number goes here, not into code ([multi-host.md](docs/architecture/multi-host.md), "Admin settings").
   - `modules/` — Optional module contracts (`types.ts`), toggleable registry (`registry.ts`), and starter template (`_template/`).
   - `packages/client/` — `@euno/client` headless external-site SDK.
