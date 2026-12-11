@@ -27,6 +27,10 @@ function toStatement(sql: string, params: readonly SqlParam[]): InStatement {
  * `@libsql/client` (ADR 0003). `batch()` is the client's write batch: one transaction, all
  * statements apply or none. There is no interactive transaction, as in the contract.
  *
+ * Known difference: for a statement that returns rows (such as `INSERT ... RETURNING`) the client
+ * reports `rowsAffected` as 0 (read in `@libsql/client` 0.18's `sqlite3.js`; INFERRED for Turso over HTTP),
+ * so `rowsWritten` from `query()` is not reliable there; callers count the returned rows instead.
+ *
  * Billed rows (`db.rows_read`, `db.rows_written`) are not counted: the client's result carries
  * only `rowsAffected`, no rows-read figure (VERIFIED in `@libsql/client` 0.18 types), so Turso's
  * monthly row allowance cannot be tracked from here (UNKNOWN until Turso offers a source).

@@ -13,6 +13,8 @@ import { CLIENT_ADDRESS_HEADER, buildNodeRuntime } from "./runtime";
  * without it the connection's address is used).
  */
 const DEFAULT_PORT = 8080;
+/** How long to wait for requests in flight after a stop signal. A shutdown detail, not a station setting. */
+const SHUTDOWN_WAIT_MS = 8_000;
 
 function readPort(value: string | undefined): number {
   if (value === undefined || value.trim().length === 0) {
@@ -38,7 +40,7 @@ function main(): void {
         headers.set(CLIENT_ADDRESS_HEADER, visitorAddress(request.headers, env.incoming.socket, trustedHeader));
         const response = await runtime.app.fetch(new Request(request, { headers }), env);
         // No background timer: counters are written when a request finishes and the admin's interval has passed.
-        void runtime.services.usage.recorder.flushIfDue();
+        runtime.services.usage.recorder.flushIfDue().catch(() => undefined);
         return response;
       },
     },
@@ -50,8 +52,14 @@ function main(): void {
       return;
     }
     stopping = true;
+    // Do not wait forever for open connections: a container manager kills the process soon after the signal.
+    const forced = setTimeout(() => process.exit(1), SHUTDOWN_WAIT_MS);
+    forced.unref();
     server.close(() => {
-      void runtime.close().finally(() => process.exit(0));
+      runtime.close().then(
+        () => process.exit(0),
+        () => process.exit(1),
+      );
     });
   };
   process.on("SIGTERM", stop);

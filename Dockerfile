@@ -15,10 +15,9 @@ FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production
 COPY package.json package-lock.json ./
-# Only the native libSQL client is installed here; everything else is inside the bundle.
+# Production dependencies only. The app itself is inside the bundle; the libSQL client (native code) is the one package it loads from here.
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 COPY --from=build /app/dist/node ./dist/node
-COPY drizzle ./drizzle
 RUN mkdir -p /app/data && chown -R node:node /app
 USER node
 ENV PORT=8080

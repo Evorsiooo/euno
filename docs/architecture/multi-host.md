@@ -52,7 +52,7 @@ Adding a host means writing one entry file and, at most, one new adapter for a s
 | `DATABASE_URL`, `DATABASE_AUTH_TOKEN` | Node host only. A `file:`, `libsql:`, `https:` or `wss:` address, and the Turso token if it needs one | `file:./data/euno.db` |
 | `PORT`, `CLIENT_ADDRESS_HEADER` | Node host only. Port to listen on; the name of a header your own proxy sets with the visitor's address (first value used). Unset: the connection's address | 8080; connection address |
 
-The host also supplies what only it knows: its bindings, and how to read the visitor's address (`cf-connecting-ip` on Cloudflare). `DB_MAX_BATCH_SIZE` reaches the D1 adapter today. Decided 2026-12-10: the local (Node and libSQL) adapter reads the same setting, with its own default, when it is built in Phase 2 step 8; no hardcoded cap.
+The host also supplies what only it knows: its bindings, and how to read the visitor's address (`cf-connecting-ip` on Cloudflare). `DB_MAX_BATCH_SIZE` reaches the D1 adapter and the libSQL adapter (no limit when unset on libSQL; no hardcoded cap). `CLIENT_ADDRESS_HEADER` must name a header your proxy sets itself and a visitor cannot forge: do not name `x-forwarded-for` unless your proxy overwrites it (the first value is the one a visitor can fake). On the Node host, a bind-mounted data folder must be writable by the container's `node` user (a named volume is).
 
 **Admin settings (stored in the app database).** Everything that is a tuning number, as opposed to a secret or a binding, is an admin setting kept in `app_settings` as one JSON value per group, key `settings.<group>`. Code: `platform/settings/` (the groups, their seed defaults and their safety bounds) and `platform/adapters/settings/` (the cached reader and writer). Rules:
 
