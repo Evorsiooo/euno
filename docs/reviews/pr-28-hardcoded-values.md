@@ -23,3 +23,7 @@ Independent read-only re-review: **PASS with WARN, no BLOCK**. Typecheck, lint a
 - W3 is only partly fixed: a floor of 5 does not stop 5 requests per day. The roadmap now says so plainly.
 - The roadmap pointed the Turnstile and storage timeouts to step 8, which does not build those adapters. Reworded: no step names this yet.
 - Not covered by a test: a late result after a settings read timeout, a route-level PUT whose write fails, and lowering the accepted rounds below stored hashes. Open, low risk.
+
+## Mutation test
+
+`StrykerJS` on the final code: score **89.11%** (break threshold 70, so it passes). 4,806 mutants tested, 21 minutes. VERIFIED (run 2026-12-11).
