@@ -153,7 +153,7 @@ describe("LiveKitVoiceTransport", () => {
     const parsed = decode(dj.token);
     expect(parsed.header).toEqual({ alg: "HS256", typ: "JWT" });
     expect(parsed.payload).toEqual({
-      iss: "APIkey", sub: "dj-1", nbf: Math.trunc(NOW / 1000), exp: Math.trunc(NOW / 1000) + 600,
+      iss: "APIkey", sub: "dj-1", exp: Math.trunc(NOW / 1000) + 600,
       video: { room: "main:s-1", roomJoin: true, canPublish: true, canPublishData: false, canSubscribe: true, canPublishSources: ["microphone"] },
     });
     expect(await verifies(dj.token)).toBe(true);

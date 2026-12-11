@@ -52,8 +52,6 @@ export class VoiceUnavailableError extends Error {
   }
 }
 
-const SAVE_ATTEMPTS = 3;
-
 /**
  * Runs one live voice show per channel on top of the router: it keeps the show's state in the
  * database, issues joins for DJs and listeners, counts the use each join may cause, and ends a
@@ -74,7 +72,10 @@ export class VoiceShowService {
     try {
       return await work();
     } catch (err) {
-      const detail = err instanceof VoiceTransportError ? `${err.kind}: ${err.detail}` : err instanceof VoiceBusyError ? "busy" : "unexpected error";
+      const detail =
+        err instanceof VoiceTransportError ? `${err.kind}: ${err.detail}`
+        : err instanceof VoiceBusyError ? "busy"
+        : err instanceof Error ? `${err.name}: ${err.message}` : "unexpected error";
       this.options.log(`${what} failed: ${detail}`);
       throw new VoiceUnavailableError();
     }
@@ -89,9 +90,27 @@ export class VoiceShowService {
     const stored = await this.options.store.load(channelId);
     if (stored === null) return null;
     if (this.nowFn() - stored.updatedAtUtcMs <= idleSeconds * 1_000) return stored;
-    await this.options.router.closeRooms(stored.state);
-    await this.options.store.remove(channelId);
+    await this.retire(stored);
     return null;
+  }
+
+  /**
+   * Removes a show and then closes its rooms. Only the version that was read is removed, so a
+   * request that lost the race closes nothing and cannot delete a newer show.
+   */
+  private async retire(stored: StoredVoiceSession): Promise<void> {
+    if (await this.options.store.remove(stored.state.channelId, stored.version)) {
+      await this.options.router.closeRooms(stored.state);
+    }
+  }
+
+  /** Closes rooms that a lost save opened and that no stored state refers to. */
+  private async closeUnsaved(attempted: VoiceSessionState, stored: VoiceSessionState | null): Promise<void> {
+    const kept = stored?.rooms ?? {};
+    const orphans = Object.fromEntries(Object.entries(attempted.rooms).filter(([provider, room]) => kept[provider] !== room));
+    if (Object.keys(orphans).length > 0) {
+      await this.options.router.closeRooms({ ...attempted, rooms: orphans });
+    }
   }
 
   /**
@@ -106,7 +125,7 @@ export class VoiceShowService {
   private async runDjJoin(channelId: string, participantId: string, role: Extract<ParticipantRole, "host" | "cohost">): Promise<DjJoinOutcome> {
     const settings = await this.voiceSettings();
     const request = { participantId, role, ttlSeconds: settings.joinTtlSeconds };
-    for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt += 1) {
+    for (let attempt = 0; attempt < settings.saveAttempts; attempt += 1) {
       const stored = await this.liveShow(channelId, settings.sessionIdleSeconds);
       const start: VoiceSessionState = stored?.state ?? {
         channelId,
@@ -122,23 +141,28 @@ export class VoiceShowService {
         // A DJ is never paused; the router only returns `paused` for others. Treat it as a failure, never as silence.
         throw new VoiceTransportError("unavailable", "DJ join was paused");
       }
-      let state = result.state;
-      let backup: JoinDescriptor | null = null;
-      const plan = await this.options.router.plan(state);
-      if (plan.action === "prepare" && plan.backupProviderId !== null) {
-        const prepared = await this.prepareBackup(state, plan.backupProviderId, request);
-        if (prepared !== null) {
-          backup = prepared.descriptor;
-          state = prepared.state;
-        }
-      }
+      const warmed = await this.warmBackup(result.state, request);
+      const state = warmed.state;
+      const backup = warmed.backup;
       if (await this.options.store.save(state, stored?.version ?? null, this.nowFn())) {
         await this.options.router.recordJoinUsage(result.descriptor, request.ttlSeconds);
         if (backup !== null) await this.options.router.recordJoinUsage(backup, request.ttlSeconds);
         return { join: result.descriptor, backup, plan: planned };
       }
+      await this.closeUnsaved(state, stored?.state ?? null);
     }
     throw new VoiceBusyError();
+  }
+
+  /** When the show is near its provider's limit, also issues a join on the next provider (the pre-warm). */
+  private async warmBackup(
+    state: VoiceSessionState,
+    request: { readonly participantId: string; readonly role: ParticipantRole; readonly ttlSeconds: number },
+  ): Promise<{ readonly state: VoiceSessionState; readonly backup: JoinDescriptor | null }> {
+    const plan = await this.options.router.plan(state);
+    if (plan.action !== "prepare" || plan.backupProviderId === null) return { state, backup: null };
+    const prepared = await this.prepareBackup(state, plan.backupProviderId, request);
+    return prepared === null ? { state, backup: null } : { state: prepared.state, backup: prepared.descriptor };
   }
 
   private async prepareBackup(
@@ -164,14 +188,18 @@ export class VoiceShowService {
   private async runListenerJoin(channelId: string, participantId: string): Promise<ListenerOutcome> {
     const settings = await this.voiceSettings();
     const request = { participantId, role: "listener" as const, ttlSeconds: settings.joinTtlSeconds };
-    for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt += 1) {
+    for (let attempt = 0; attempt < settings.saveAttempts; attempt += 1) {
       const stored = await this.liveShow(channelId, settings.sessionIdleSeconds);
       if (stored === null || stored.state.activeProviderId === null) return { status: "off" };
       const result = await this.options.router.join(stored.state, request);
       if (result.kind === "paused") return { status: "paused" };
       // Only a change of provider or a new room is saved; an ordinary join writes nothing.
       const changed = JSON.stringify(result.state) !== JSON.stringify(stored.state);
-      if (changed && !(await this.options.store.save(result.state, stored.version, this.nowFn()))) continue;
+      // The save keeps the show's old time, so only a DJ join keeps a show alive.
+      if (changed && !(await this.options.store.save(result.state, stored.version, stored.updatedAtUtcMs))) {
+        await this.closeUnsaved(result.state, stored.state);
+        continue;
+      }
       await this.options.router.recordJoinUsage(result.descriptor, request.ttlSeconds);
       return { status: "joined", join: result.descriptor };
     }
@@ -185,8 +213,6 @@ export class VoiceShowService {
 
   private async runEnd(channelId: string): Promise<void> {
     const stored = await this.options.store.load(channelId);
-    if (stored === null) return;
-    await this.options.router.closeRooms(stored.state);
-    await this.options.store.remove(channelId);
+    if (stored !== null) await this.retire(stored);
   }
 }

@@ -73,6 +73,8 @@ export const VOICE_GROUP = defineGroup(
     joinTtlSeconds: int(600, 60, 86_400),
     /** A show with no join for this long is over; the next DJ join starts a new show on the best provider. UNVALIDATED. */
     sessionIdleSeconds: int(6 * 60 * 60, 60, 7 * 86_400),
+    /** How many times a join retries when another request changed the same show at the same moment. UNVALIDATED. */
+    saveAttempts: int(3, 1, 10),
   },
 );
 

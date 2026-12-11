@@ -56,7 +56,7 @@ export class SqlVoiceSessionStore {
     const state = parseState(row.state_json);
     if (state === null) {
       // A damaged row would block every later save, so it is dropped: the show starts again.
-      await this.remove(channelId);
+      await this.db.execute("DELETE FROM voice_sessions WHERE channel_id = ? AND version = ?", [channelId, row.version]);
       return null;
     }
     return { state, version: row.version, updatedAtUtcMs: row.updated_at_utc_ms };
@@ -83,8 +83,13 @@ export class SqlVoiceSessionStore {
     return result.rowsWritten > 0;
   }
 
-  /** Forgets a channel's show. */
-  async remove(channelId: string): Promise<void> {
-    await this.db.execute("DELETE FROM voice_sessions WHERE channel_id = ?", [channelId]);
+  /**
+   * Forgets a channel's show, but only the version the caller read. Resolves `false` when someone
+   * saved or removed it first, so a late cleanup can never delete a newer show. A damaged row is
+   * removed without a version (nobody can read it, so nobody can hold its version).
+   */
+  async remove(channelId: string, expectedVersion: number): Promise<boolean> {
+    const result = await this.db.execute("DELETE FROM voice_sessions WHERE channel_id = ? AND version = ?", [channelId, expectedVersion]);
+    return result.rowsWritten > 0;
   }
 }

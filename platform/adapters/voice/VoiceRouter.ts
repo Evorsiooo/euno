@@ -241,7 +241,7 @@ export class VoiceRouter {
         try {
           await this.byId.get(providerId)?.closeRoom(roomRef);
         } catch (err) {
-          this.options.log?.(`closing room on ${providerId} failed: ${err instanceof VoiceTransportError ? err.detail : "error"}`);
+          this.options.log?.(`closing room ${roomRef} on ${providerId} failed: ${err instanceof VoiceTransportError ? err.detail : "error"}`);
         }
       }),
     );

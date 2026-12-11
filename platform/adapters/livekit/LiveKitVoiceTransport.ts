@@ -158,7 +158,6 @@ export class LiveKitVoiceTransport implements VoiceTransport {
     const tuning = await this.tuning();
     const payload = {
       iss: this.apiKey,
-      nbf: nowSeconds,
       // Admin-call tokens live as long as one call may take, rounded up to whole seconds, plus a second.
       exp: claims.exp ?? nowSeconds + Math.ceil(tuning.requestTimeoutMs / 1000) + 1,
       ...(claims.sub === undefined ? {} : { sub: claims.sub }),

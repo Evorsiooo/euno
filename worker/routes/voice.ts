@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { hasPermission } from "../../platform/contracts";
+import { RATE_LIMITS_GROUP } from "../../platform/settings";
 import type { JoinDescriptor } from "../../platform/contracts";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
 
@@ -30,7 +31,6 @@ const channelIdSchema = z
   .max(64)
   .regex(/^[a-zA-Z0-9_-]+$/);
 
-const RATE_SEED = { maxRequests: 30, windowSeconds: 60 } as const;
 
 const djJoinSchema = z.object({ channelId: channelIdSchema, role: z.enum(["host", "cohost"]).optional() });
 const channelSchema = z.object({ channelId: channelIdSchema });
@@ -61,7 +61,7 @@ export function createVoiceRoutes<TBindings>(
       path: "/api/studio/voice/join",
       auth: { mode: "required" },
       authorize: ({ principal, input }) => hasPermission(principal, "studio:control", input.channelId),
-      rateLimit: { mode: "coordinator", scope: "studio.voice.join", ...RATE_SEED },
+      rateLimit: { mode: "coordinator", scope: "studio.voice.join", ...RATE_LIMITS_GROUP.defaults["studio.voice.join"] },
       inputSchema: djJoinSchema,
       handler: ({ bindings, principal, input }) => {
         const voice = services?.resolveVoice?.(bindings) ?? null;
@@ -77,7 +77,7 @@ export function createVoiceRoutes<TBindings>(
       path: "/api/studio/voice/end",
       auth: { mode: "required" },
       authorize: ({ principal, input }) => hasPermission(principal, "studio:control", input.channelId),
-      rateLimit: { mode: "coordinator", scope: "studio.voice.end", ...RATE_SEED },
+      rateLimit: { mode: "coordinator", scope: "studio.voice.end", ...RATE_LIMITS_GROUP.defaults["studio.voice.end"] },
       inputSchema: channelSchema,
       handler: ({ bindings, input }) => {
         const voice = services?.resolveVoice?.(bindings) ?? null;
@@ -93,7 +93,7 @@ export function createVoiceRoutes<TBindings>(
       path: "/api/voice/listen",
       auth: { mode: "public" },
       authorize: () => true,
-      rateLimit: { mode: "coordinator", scope: "voice.listen", ...RATE_SEED },
+      rateLimit: { mode: "coordinator", scope: "voice.listen", ...RATE_LIMITS_GROUP.defaults["voice.listen"] },
       inputSchema: channelSchema,
       handler: ({ bindings, input }) => {
         const voice = services?.resolveVoice?.(bindings) ?? null;

@@ -28,9 +28,19 @@ describe("SqlVoiceSessionStore", () => {
   it("does not bring back a show that was ended while a writer held an old version", async () => {
     const store = new SqlVoiceSessionStore(openTestDatabase());
     await store.save(state, null, NOW);
-    await store.remove("c");
+    expect(await store.remove("c", 1)).toBe(true);
+    expect(await store.remove("c", 1)).toBe(false);
     expect(await store.save(state, 1, NOW)).toBe(false);
     expect(await store.load("c")).toBeNull();
+  });
+
+  it("removes only the version the caller read, so a late cleanup cannot delete a newer show", async () => {
+    const store = new SqlVoiceSessionStore(openTestDatabase());
+    await store.save(state, null, NOW);
+    await store.save(state, 1, NOW);
+    expect(await store.remove("c", 1)).toBe(false);
+    expect((await store.load("c"))?.version).toBe(2);
+    expect(await store.remove("c", 2)).toBe(true);
   });
 
   it("drops a damaged row so the next show can start", async () => {
@@ -244,6 +254,6 @@ describe("VoiceRouter: usage of a join and closing a show", () => {
     const router = new VoiceRouter({ transports: [ok("x"), bad, ok("y")], budget: { state: async () => "ok" }, log: (d) => logs.push(d) });
     await router.closeRooms({ channelId: "c", sessionId: "s", activeProviderId: "x", usedProviderIds: [], rooms: { x: "1", bad: "2", y: "3", gone: "4" } });
     expect(closed.sort()).toEqual(["x:1", "y:3"]);
-    expect(logs).toEqual(["closing room on bad failed: HTTP 500"]);
+    expect(logs).toEqual(["closing room 2 on bad failed: HTTP 500"]);
   });
 });
