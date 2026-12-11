@@ -9,7 +9,9 @@ import {
  * `@euno/client` headless TypeScript SDK (ADR 0003).
  *
  * Enables external websites (Cloudflare, Vercel, or static hosts) to connect
- * to a CORS-enabled `euno` control plane with bounded timeouts and typed errors.
+ * to a `euno` control plane with bounded timeouts and typed errors. Public read
+ * routes answer any site; routes that need sign-in answer only the sites the
+ * admin lists in the `http` settings, and are called with the bearer token.
  */
 
 export type { ClockPingSample, ClockSyncSnapshot };
@@ -50,7 +52,7 @@ export interface ClockPayload {
 /**
  * Response shape returned by `GET /api/station-settings`: the station's playback and sound
  * settings, one object per group (`playback`, `driftServo`, `deviceTiers`, `transitions`,
- * `loudness`, `voiceBed`, `clocks`, `studioProtocol`). Group fields are listed in `platform/settings`.
+ * `loudness`, `voiceBed`, `clocks`, `studioProtocol`, `tabOwnership`). Group fields are listed in `platform/settings`.
  */
 export interface StationSettingsPayload {
   readonly ok: true;

@@ -1,12 +1,12 @@
 /**
- * Pure WebAudio graph descriptors and Live Studio mixer DSP parameter math
- * for Voice-over-AutoDJ (Simple Mode) and Browser DJ Desk Mode.
+ * Live Studio mixer DSP parameter math (crossfader, EQ, PFL routing).
  *
- * Zero DOM or `AudioContext` globals: outputs pure gain scalars, filter/compressor
- * parameters, routing flags, and serializable graph topology descriptors.
+ * Zero DOM or `AudioContext` globals: outputs pure gain scalars and routing
+ * flags. The real audio graph is built in the app layer (Phase 3), against
+ * actual WebAudio behaviour.
  */
 import { gainDbToLinear } from "../automix/loudness";
-import { type StudioBroadcastMode, type StudioCrossfadeCurve } from "./protocol";
+import { type StudioCrossfadeCurve } from "./protocol";
 
 export {
   computeVoiceLevellerParams,
@@ -53,26 +53,6 @@ export interface PflRoutingState {
     readonly cueGain: number;
     readonly masterMonitorGain: number;
   };
-}
-
-/** Pure serializable node descriptor for building the WebAudio mixer graph. */
-export interface MixerGraphNodeDescriptor {
-  readonly id: string;
-  readonly kind: "source_bus" | "gain" | "biquad_eq" | "compressor" | "analyser" | "destination_bus";
-  readonly bus: "program" | "cue" | "voice";
-}
-
-/** Pure directed connection edge between two nodes in the mixer graph. */
-export interface MixerGraphEdgeDescriptor {
-  readonly from: string;
-  readonly to: string;
-}
-
-/** Complete pure WebAudio topology descriptor for a Live Studio mode. */
-export interface StudioMixerGraphDescriptor {
-  readonly mode: StudioBroadcastMode;
-  readonly nodes: readonly MixerGraphNodeDescriptor[];
-  readonly edges: readonly MixerGraphEdgeDescriptor[];
 }
 
 function assertFinite(value: number, label: string): number {
@@ -161,73 +141,5 @@ export function computePflRouting(
       cueGain: cueActive ? 1 : 0,
       masterMonitorGain: cueActive ? 0 : 1,
     },
-  };
-}
-
-/**
- * Builds a pure serializable WebAudio graph topology descriptor for either
- * `"voice_over_autodj"` (ducked bed + leveled mic) or `"dj_desk"` (dual decks,
- * 3-band EQ, crossfader, soundboard, mic, master limiter, isolated cue bus).
- */
-export function createStudioMixerGraphDescriptor(
-  mode: StudioBroadcastMode,
-): StudioMixerGraphDescriptor {
-  if (mode === "voice_over_autodj") {
-    return {
-      mode,
-      nodes: [
-        { id: "autodj_bed", kind: "source_bus", bus: "program" },
-        { id: "autodj_duck_gain", kind: "gain", bus: "program" },
-        { id: "mic_input", kind: "source_bus", bus: "voice" },
-        { id: "voice_leveller", kind: "compressor", bus: "voice" },
-        { id: "voice_makeup_gain", kind: "gain", bus: "voice" },
-        { id: "master_limiter", kind: "compressor", bus: "program" },
-        { id: "master_out", kind: "destination_bus", bus: "program" },
-      ],
-      edges: [
-        { from: "autodj_bed", to: "autodj_duck_gain" },
-        { from: "autodj_duck_gain", to: "master_limiter" },
-        { from: "mic_input", to: "voice_leveller" },
-        { from: "voice_leveller", to: "voice_makeup_gain" },
-        { from: "voice_makeup_gain", to: "master_limiter" },
-        { from: "master_limiter", to: "master_out" },
-      ],
-    };
-  }
-
-  return {
-    mode,
-    nodes: [
-      { id: "deck_a_source", kind: "source_bus", bus: "program" },
-      { id: "deck_a_eq", kind: "biquad_eq", bus: "program" },
-      { id: "deck_a_xfade_gain", kind: "gain", bus: "program" },
-      { id: "deck_a_pfl_gain", kind: "gain", bus: "cue" },
-      { id: "deck_b_source", kind: "source_bus", bus: "program" },
-      { id: "deck_b_eq", kind: "biquad_eq", bus: "program" },
-      { id: "deck_b_xfade_gain", kind: "gain", bus: "program" },
-      { id: "deck_b_pfl_gain", kind: "gain", bus: "cue" },
-      { id: "soundboard_bus", kind: "source_bus", bus: "program" },
-      { id: "mic_input", kind: "source_bus", bus: "voice" },
-      { id: "voice_leveller", kind: "compressor", bus: "voice" },
-      { id: "master_limiter", kind: "compressor", bus: "program" },
-      { id: "master_out", kind: "destination_bus", bus: "program" },
-      { id: "cue_out", kind: "destination_bus", bus: "cue" },
-    ],
-    edges: [
-      { from: "deck_a_source", to: "deck_a_eq" },
-      { from: "deck_a_eq", to: "deck_a_xfade_gain" },
-      { from: "deck_a_eq", to: "deck_a_pfl_gain" },
-      { from: "deck_a_xfade_gain", to: "master_limiter" },
-      { from: "deck_a_pfl_gain", to: "cue_out" },
-      { from: "deck_b_source", to: "deck_b_eq" },
-      { from: "deck_b_eq", to: "deck_b_xfade_gain" },
-      { from: "deck_b_eq", to: "deck_b_pfl_gain" },
-      { from: "deck_b_xfade_gain", to: "master_limiter" },
-      { from: "deck_b_pfl_gain", to: "cue_out" },
-      { from: "soundboard_bus", to: "master_limiter" },
-      { from: "mic_input", to: "voice_leveller" },
-      { from: "voice_leveller", to: "master_limiter" },
-      { from: "master_limiter", to: "master_out" },
-    ],
   };
 }

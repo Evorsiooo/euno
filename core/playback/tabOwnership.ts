@@ -1,68 +1,83 @@
 /**
- * Pure multi-tab single-owner `BroadcastChannel` leadership and smooth
- * crossfade handoff state machine.
+ * Pure single-owner rule for several tabs of the same station: only one tab
+ * makes sound. Who owns it is decided by the browser's Web Locks API (one
+ * lock per station; the tab that holds it owns playback), so there are no
+ * heartbeats, lease timers or elections here. `BroadcastChannel` carries one
+ * message only, "I took over", so the old owner can start its fade-out at
+ * once.
+ *
+ * This file is the decision logic. `tabOwnershipDriver.ts` connects it to
+ * `navigator.locks` and `BroadcastChannel`.
+ *
+ * Where Web Locks is not available the tab does not take part in ownership
+ * and plays on its own (role `standalone`); it never goes silent for lack of
+ * ownership. Cost: two tabs open in such a browser may both be heard
+ * (ADR 0001, decision 7).
  */
 import { toSafeIntegerMs } from "../clock/serverClock";
 
-/** Leadership role of the current browser tab. */
-export type TabRole = "follower" | "leader" | "yielding";
+/**
+ * Starting value for the fade (ms) when playback moves between tabs. A
+ * tuning guess, not validated on real devices; stations change it in the
+ * `tabOwnership` settings.
+ */
+export const DEFAULT_TAB_HANDOFF_FADE_MS = 300;
 
-/** Configuration for multi-tab single-owner coordination. */
+/**
+ * - `follower`: not playing; another tab may own playback.
+ * - `claiming`: asked for the lock, waiting for it.
+ * - `leader`: holds the lock; this tab makes the sound.
+ * - `yielding`: lost the lock; fading out before it pauses.
+ * - `standalone`: Web Locks is unavailable; plays on its own.
+ */
+export type TabRole = "follower" | "claiming" | "leader" | "yielding" | "standalone";
+
+/** Settings for tab ownership. */
 export interface TabOwnershipConfig {
-  /** Lease timeout (ms) before a silent leader is considered dead (default `5_000`). */
-  readonly leaseTimeoutMs?: number;
-  /** Interval (ms) between leader heartbeats (default `1_500`). */
-  readonly heartbeatIntervalMs?: number;
-  /** Smooth crossfade handoff duration (ms) when yielding or claiming (default `300`). */
-  readonly handoffFadeMs?: number;
-}
-
-/** Resolved non-optional configuration values for tab ownership. */
-export interface ResolvedTabOwnershipConfig {
-  readonly leaseTimeoutMs: number;
-  readonly heartbeatIntervalMs: number;
+  /** Fade (ms) when playback moves between tabs. `0` cuts at once. */
   readonly handoffFadeMs: number;
 }
 
-/** Wire payload exchanged over `BroadcastChannel` between tabs. */
+/** The one message tabs send each other over `BroadcastChannel`. */
 export interface TabChannelMessage {
-  readonly type: "tab_claim" | "tab_heartbeat" | "tab_release";
+  readonly type: "tab_claim";
   readonly tabId: string;
-  readonly claimSeq: number;
-  readonly sentAtMonoMs: number;
 }
 
-/** Immutable state snapshot for multi-tab single-owner coordination. */
+/** Immutable state for one tab. */
 export interface TabOwnershipState {
   readonly tabId: string;
   readonly role: TabRole;
+  /** The tab known to own playback, if any (from claim messages). */
   readonly ownerTabId: string | null;
-  readonly claimSeq: number;
-  readonly highestSeenSeq: number;
-  readonly lastHeartbeatMonoMs: number | null;
-  readonly ownerLastSeenMonoMs: number | null;
-  readonly handoffEndsAtMonoMs: number | null;
-  readonly config: ResolvedTabOwnershipConfig;
+  readonly config: TabOwnershipConfig;
 }
 
 /** Input events processed by {@link reduceTabOwnership}. */
 export type TabOwnershipEvent =
-  | { readonly type: "claim"; readonly nowMonoMs: number }
-  | { readonly type: "heartbeat"; readonly nowMonoMs: number }
-  | { readonly type: "peer_claim"; readonly peerTabId: string; readonly peerClaimSeq: number; readonly nowMonoMs: number }
-  | { readonly type: "peer_heartbeat"; readonly peerTabId: string; readonly peerClaimSeq: number; readonly nowMonoMs: number }
-  | { readonly type: "peer_release"; readonly peerTabId: string; readonly peerClaimSeq: number; readonly nowMonoMs: number }
-  | { readonly type: "release"; readonly nowMonoMs: number }
-  | { readonly type: "tick"; readonly nowMonoMs: number };
+  /** This tab wants to make sound (the listener pressed play). */
+  | { readonly type: "claim" }
+  /** The browser granted this tab the lock. */
+  | { readonly type: "lock_granted" }
+  /** The lock was taken from this tab, or the lock request was cancelled. */
+  | { readonly type: "lock_lost" }
+  /** A claim message from another tab arrived. */
+  | { readonly type: "peer_claim"; readonly peerTabId: string }
+  /** The fade ordered by `fade_out_and_pause` finished. */
+  | { readonly type: "fade_done" }
+  /** This tab stops playing (pause, tab closing). */
+  | { readonly type: "release" }
+  /** Web Locks is missing or the lock request failed. */
+  | { readonly type: "locks_unavailable" };
 
-/** Side-effect commands emitted by {@link reduceTabOwnership}. */
+/** Side effects for the host or the driver to carry out. */
 export type TabOwnershipCommand =
+  | { readonly type: "request_lock" }
+  | { readonly type: "release_lock" }
   | { readonly type: "broadcast"; readonly message: TabChannelMessage }
   | { readonly type: "start_playback_fade_in"; readonly fadeMs: number }
-  | { readonly type: "fade_out_and_pause"; readonly fadeMs: number; readonly reason: "peer_claimed"; readonly newOwnerTabId: string }
-  | { readonly type: "pause_playback_immediate" }
-  | { readonly type: "owner_lease_expired"; readonly expiredTabId: string }
-  | { readonly type: "owner_released"; readonly releasedTabId: string };
+  | { readonly type: "fade_out_and_pause"; readonly fadeMs: number; readonly newOwnerTabId: string | null }
+  | { readonly type: "pause_playback_immediate" };
 
 /** Transition result returned by {@link reduceTabOwnership}. */
 export interface TabOwnershipTransition {
@@ -70,184 +85,126 @@ export interface TabOwnershipTransition {
   readonly commands: readonly TabOwnershipCommand[];
 }
 
-function resolveTabConfig(config: TabOwnershipConfig = {}): ResolvedTabOwnershipConfig {
-  const leaseTimeoutMs = toSafeIntegerMs(config.leaseTimeoutMs ?? 5_000, "leaseTimeoutMs");
-  const heartbeatIntervalMs = toSafeIntegerMs(config.heartbeatIntervalMs ?? 1_500, "heartbeatIntervalMs");
-  const handoffFadeMs = toSafeIntegerMs(config.handoffFadeMs ?? 300, "handoffFadeMs");
-  if (leaseTimeoutMs <= 0 || heartbeatIntervalMs <= 0 || handoffFadeMs < 0) {
-    throw new RangeError("leaseTimeoutMs and heartbeatIntervalMs must be > 0; handoffFadeMs >= 0");
-  }
-  return { leaseTimeoutMs, heartbeatIntervalMs, handoffFadeMs };
-}
-
-/** Creates an initial follower {@link TabOwnershipState} for `tabId`. */
-export function createTabOwnershipState(
-  tabId: string,
-  config: TabOwnershipConfig = {},
-): TabOwnershipState {
+/** Creates an initial follower state for `tabId`. */
+export function createTabOwnershipState(tabId: string, config: TabOwnershipConfig): TabOwnershipState {
   if (tabId.trim().length === 0) {
     throw new RangeError("tabId must be non-empty");
   }
+  const handoffFadeMs = toSafeIntegerMs(config.handoffFadeMs, "handoffFadeMs");
+  if (handoffFadeMs < 0) {
+    throw new RangeError("handoffFadeMs must be >= 0");
+  }
+  return { tabId, role: "follower", ownerTabId: null, config: { handoffFadeMs } };
+}
+
+/** Whether this tab may make sound now. */
+export function mayPlay(state: TabOwnershipState): boolean {
+  return state.role === "leader" || state.role === "standalone" || state.role === "yielding";
+}
+
+/** The lock is gone while this tab was making sound: fade out, then pause. */
+function yieldTo(state: TabOwnershipState, newOwnerTabId: string | null): TabOwnershipTransition {
+  const ownerTabId = newOwnerTabId ?? (state.ownerTabId === state.tabId ? null : state.ownerTabId);
+  if (state.config.handoffFadeMs === 0) {
+    return {
+      state: { ...state, role: "follower", ownerTabId },
+      commands: [{ type: "pause_playback_immediate" }],
+    };
+  }
   return {
-    tabId,
-    role: "follower",
-    ownerTabId: null,
-    claimSeq: 0,
-    highestSeenSeq: 0,
-    lastHeartbeatMonoMs: null,
-    ownerLastSeenMonoMs: null,
-    handoffEndsAtMonoMs: null,
-    config: resolveTabConfig(config),
+    state: { ...state, role: "yielding", ownerTabId },
+    commands: [{ type: "fade_out_and_pause", fadeMs: state.config.handoffFadeMs, newOwnerTabId: ownerTabId }],
   };
 }
 
-function peerWinsTieBreak(state: TabOwnershipState, peerTabId: string, peerClaimSeq: number): boolean {
-  if (peerClaimSeq !== state.claimSeq) {
-    return peerClaimSeq > state.claimSeq;
+function onClaim(state: TabOwnershipState): TabOwnershipTransition {
+  switch (state.role) {
+    case "standalone":
+      return { state, commands: [{ type: "start_playback_fade_in", fadeMs: 0 }] };
+    case "follower":
+    case "yielding":
+      return { state: { ...state, role: "claiming" }, commands: [{ type: "request_lock" }] };
+    case "claiming":
+    case "leader":
+      return { state, commands: [] };
   }
-  return peerTabId > state.tabId;
 }
 
-function handleTabClaim(state: TabOwnershipState, nowMonoMs: number): TabOwnershipTransition {
-  const nextSeq = Math.max(state.claimSeq, state.highestSeenSeq) + 1;
+function onLockGranted(state: TabOwnershipState): TabOwnershipTransition {
+  if (state.role !== "claiming") {
+    // A grant nobody is waiting for (the claim was withdrawn): give the lock back.
+    return { state, commands: [{ type: "release_lock" }] };
+  }
   const fadeMs = state.ownerTabId !== null && state.ownerTabId !== state.tabId ? state.config.handoffFadeMs : 0;
   return {
-    state: {
-      ...state,
-      role: "leader",
-      ownerTabId: state.tabId,
-      claimSeq: nextSeq,
-      highestSeenSeq: nextSeq,
-      lastHeartbeatMonoMs: nowMonoMs,
-      ownerLastSeenMonoMs: nowMonoMs,
-      handoffEndsAtMonoMs: null,
-    },
+    state: { ...state, role: "leader", ownerTabId: state.tabId },
     commands: [
-      { type: "broadcast", message: { type: "tab_claim", tabId: state.tabId, claimSeq: nextSeq, sentAtMonoMs: nowMonoMs } },
+      { type: "broadcast", message: { type: "tab_claim", tabId: state.tabId } },
       { type: "start_playback_fade_in", fadeMs },
     ],
   };
 }
 
-function handlePeerClaimOrHeartbeat(
-  state: TabOwnershipState,
-  peerTabId: string,
-  peerClaimSeq: number,
-  nowMonoMs: number,
-): TabOwnershipTransition {
-  if (peerTabId === state.tabId) {
+function onLockLost(state: TabOwnershipState): TabOwnershipTransition {
+  switch (state.role) {
+    case "leader":
+      return yieldTo(state, null);
+    case "claiming":
+      // Another tab took the lock before this one made a sound.
+      return { state: { ...state, role: "follower" }, commands: [] };
+    default:
+      return { state, commands: [] };
+  }
+}
+
+function onPeerClaim(state: TabOwnershipState, peerTabId: string): TabOwnershipTransition {
+  if (peerTabId === state.tabId || state.role === "standalone") {
     return { state, commands: [] };
   }
-  const highestSeenSeq = Math.max(state.highestSeenSeq, peerClaimSeq);
-  if (state.role === "leader" && peerWinsTieBreak(state, peerTabId, peerClaimSeq)) {
-    return {
-      state: {
-        ...state,
-        role: "yielding",
-        ownerTabId: peerTabId,
-        highestSeenSeq,
-        ownerLastSeenMonoMs: nowMonoMs,
-        handoffEndsAtMonoMs: nowMonoMs + state.config.handoffFadeMs,
-      },
-      commands: [
-        { type: "fade_out_and_pause", fadeMs: state.config.handoffFadeMs, reason: "peer_claimed", newOwnerTabId: peerTabId },
-      ],
-    };
-  }
   if (state.role === "leader") {
-    return { state: { ...state, highestSeenSeq }, commands: [] };
+    // The lock is about to be taken from this tab; start fading now.
+    return yieldTo(state, peerTabId);
   }
-  return {
-    state: { ...state, ownerTabId: peerTabId, highestSeenSeq, ownerLastSeenMonoMs: nowMonoMs },
-    commands: [],
-  };
+  return { state: { ...state, ownerTabId: peerTabId }, commands: [] };
 }
 
-function handlePeerRelease(
-  state: TabOwnershipState,
-  peerTabId: string,
-  peerClaimSeq: number,
-): TabOwnershipTransition {
-  if (peerTabId === state.tabId) {
-    return { state, commands: [] };
+function onRelease(state: TabOwnershipState): TabOwnershipTransition {
+  switch (state.role) {
+    case "leader":
+    case "yielding":
+      return {
+        state: { ...state, role: "follower", ownerTabId: state.ownerTabId === state.tabId ? null : state.ownerTabId },
+        commands: [{ type: "release_lock" }, { type: "pause_playback_immediate" }],
+      };
+    case "claiming":
+      return { state: { ...state, role: "follower" }, commands: [{ type: "release_lock" }] };
+    case "standalone":
+      return { state, commands: [{ type: "pause_playback_immediate" }] };
+    case "follower":
+      return { state, commands: [] };
   }
-  const highestSeenSeq = Math.max(state.highestSeenSeq, peerClaimSeq);
-  if (state.role === "follower" && state.ownerTabId === peerTabId) {
-    return {
-      state: { ...state, ownerTabId: null, ownerLastSeenMonoMs: null, highestSeenSeq },
-      commands: [{ type: "owner_released", releasedTabId: peerTabId }],
-    };
-  }
-  return { state: { ...state, highestSeenSeq }, commands: [] };
 }
 
-function handleTabTick(state: TabOwnershipState, nowMonoMs: number): TabOwnershipTransition {
-  if (state.role === "yielding" && state.handoffEndsAtMonoMs !== null && nowMonoMs >= state.handoffEndsAtMonoMs) {
-    return { state: { ...state, role: "follower", handoffEndsAtMonoMs: null }, commands: [{ type: "pause_playback_immediate" }] };
-  }
-  if (
-    state.role === "leader" &&
-    state.lastHeartbeatMonoMs !== null &&
-    nowMonoMs - state.lastHeartbeatMonoMs >= state.config.heartbeatIntervalMs
-  ) {
-    return {
-      state: { ...state, lastHeartbeatMonoMs: nowMonoMs },
-      commands: [{ type: "broadcast", message: { type: "tab_heartbeat", tabId: state.tabId, claimSeq: state.claimSeq, sentAtMonoMs: nowMonoMs } }],
-    };
-  }
-  if (
-    state.role === "follower" &&
-    state.ownerTabId !== null &&
-    state.ownerLastSeenMonoMs !== null &&
-    nowMonoMs - state.ownerLastSeenMonoMs >= state.config.leaseTimeoutMs
-  ) {
-    const expiredTabId = state.ownerTabId;
-    return {
-      state: { ...state, ownerTabId: null, ownerLastSeenMonoMs: null },
-      commands: [{ type: "owner_lease_expired", expiredTabId }],
-    };
-  }
-  return { state, commands: [] };
-}
-
-function handleTabRelease(state: TabOwnershipState, nowMonoMs: number): TabOwnershipTransition {
-  if (state.role === "leader") {
-    return {
-      state: { ...state, role: "follower", ownerTabId: null, handoffEndsAtMonoMs: null },
-      commands: [
-        { type: "broadcast", message: { type: "tab_release", tabId: state.tabId, claimSeq: state.claimSeq, sentAtMonoMs: nowMonoMs } },
-        { type: "pause_playback_immediate" },
-      ],
-    };
-  }
-  if (state.role === "yielding") {
-    return { state: { ...state, role: "follower", handoffEndsAtMonoMs: null }, commands: [{ type: "pause_playback_immediate" }] };
-  }
-  return { state, commands: [] };
-}
-
-/** Pure deterministic reducer for single-owner multi-tab playback coordination. */
+/** Pure deterministic reducer for single-owner multi-tab playback. */
 export function reduceTabOwnership(state: TabOwnershipState, event: TabOwnershipEvent): TabOwnershipTransition {
-  const nowMonoMs = toSafeIntegerMs(event.nowMonoMs, "nowMonoMs");
   switch (event.type) {
     case "claim":
-      return handleTabClaim(state, nowMonoMs);
-    case "heartbeat":
-      if (state.role !== "leader") {
-        return { state, commands: [] };
-      }
-      return {
-        state: { ...state, lastHeartbeatMonoMs: nowMonoMs },
-        commands: [{ type: "broadcast", message: { type: "tab_heartbeat", tabId: state.tabId, claimSeq: state.claimSeq, sentAtMonoMs: nowMonoMs } }],
-      };
+      return onClaim(state);
+    case "lock_granted":
+      return onLockGranted(state);
+    case "lock_lost":
+      return onLockLost(state);
     case "peer_claim":
-    case "peer_heartbeat":
-      return handlePeerClaimOrHeartbeat(state, event.peerTabId, toSafeIntegerMs(event.peerClaimSeq, "peerClaimSeq"), nowMonoMs);
-    case "peer_release":
-      return handlePeerRelease(state, event.peerTabId, toSafeIntegerMs(event.peerClaimSeq, "peerClaimSeq"));
+      return onPeerClaim(state, event.peerTabId);
+    case "fade_done":
+      return state.role === "yielding"
+        ? { state: { ...state, role: "follower" }, commands: [{ type: "pause_playback_immediate" }] }
+        : { state, commands: [] };
     case "release":
-      return handleTabRelease(state, nowMonoMs);
-    case "tick":
-      return handleTabTick(state, nowMonoMs);
+      return onRelease(state);
+    case "locks_unavailable":
+      return state.role === "leader" || state.role === "yielding"
+        ? { state: { ...state, role: "standalone" }, commands: [] }
+        : { state: { ...state, role: "standalone" }, commands: state.role === "claiming" ? [{ type: "start_playback_fade_in", fadeMs: 0 }] : [] };
   }
 }

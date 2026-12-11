@@ -4,13 +4,12 @@ import {
   computePflRouting,
   computeThreeBandEqGains,
   computeVoiceLevellerParams,
-  createStudioMixerGraphDescriptor,
   createTalkDetectorState,
   evaluateTalkDetector,
   gainDbToLinear,
 } from "../../core";
 
-describe("core/studio/mixerGraph — crossfader, EQ, PFL, and graph topology", () => {
+describe("core/studio/mixerGraph — crossfader, EQ, and PFL", () => {
   it("computes equal_power, linear, and cut crossfader curves with exact boundaries", () => {
     expect(() => computeCrossfaderGains(Number.NaN, "linear")).toThrow(
       "positionNormalized must be a finite",
@@ -78,45 +77,6 @@ describe("core/studio/mixerGraph — crossfader, EQ, PFL, and graph topology", (
       cueActive: true,
       cueMonitorMix: { cueGain: 1, masterMonitorGain: 0 },
     });
-
-    const vo = createStudioMixerGraphDescriptor("voice_over_autodj");
-    expect(vo).toEqual({
-      mode: "voice_over_autodj",
-      nodes: [
-        { id: "autodj_bed", kind: "source_bus", bus: "program" },
-        { id: "autodj_duck_gain", kind: "gain", bus: "program" },
-        { id: "mic_input", kind: "source_bus", bus: "voice" },
-        { id: "voice_leveller", kind: "compressor", bus: "voice" },
-        { id: "voice_makeup_gain", kind: "gain", bus: "voice" },
-        { id: "master_limiter", kind: "compressor", bus: "program" },
-        { id: "master_out", kind: "destination_bus", bus: "program" },
-      ],
-      edges: [
-        { from: "autodj_bed", to: "autodj_duck_gain" },
-        { from: "autodj_duck_gain", to: "master_limiter" },
-        { from: "mic_input", to: "voice_leveller" },
-        { from: "voice_leveller", to: "voice_makeup_gain" },
-        { from: "voice_makeup_gain", to: "master_limiter" },
-        { from: "master_limiter", to: "master_out" },
-      ],
-    });
-
-    const desk = createStudioMixerGraphDescriptor("dj_desk");
-    expect(desk.mode).toBe("dj_desk");
-    expect(desk.nodes).toContainEqual({ id: "deck_a_pfl_gain", kind: "gain", bus: "cue" });
-    expect(desk.nodes).toContainEqual({ id: "deck_b_pfl_gain", kind: "gain", bus: "cue" });
-    expect(desk.nodes).toContainEqual({ id: "cue_out", kind: "destination_bus", bus: "cue" });
-    expect(desk.nodes).toContainEqual({ id: "soundboard_bus", kind: "source_bus", bus: "program" });
-    expect(desk.nodes).toContainEqual({ id: "deck_a_eq", kind: "biquad_eq", bus: "program" });
-    expect(desk.nodes).toContainEqual({ id: "deck_b_eq", kind: "biquad_eq", bus: "program" });
-    const nodeMap = new Map(desk.nodes.map((n) => [n.id, n]));
-    for (const edge of desk.edges) {
-      const fromNode = nodeMap.get(edge.from);
-      const toNode = nodeMap.get(edge.to);
-      expect(fromNode).toBeDefined();
-      expect(toNode).toBeDefined();
-      expect(fromNode?.bus === "cue" && toNode?.bus === "program").toBe(false);
-    }
   });
 });
 

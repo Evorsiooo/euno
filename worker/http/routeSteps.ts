@@ -1,0 +1,120 @@
+/**
+ * The steps `defineRoute` runs around every handler: error answers, input parsing with the body
+ * cap, the rate limit and cache headers. Kept apart so `defineRoute.ts` stays small.
+ */
+import type { SessionPrincipal } from "../../platform/contracts";
+import type {
+  CacheableReadRateLimitPolicy,
+  CoordinatorRateLimitPolicy,
+  HttpMethod,
+  RouteRuntimeDeps,
+} from "./defineRoute";
+import { readBodyWithCap, type HttpPolicy } from "./httpPolicy";
+
+export function jsonError(status: number, code: string, message: string, extraHeaders?: HeadersInit): Response {
+  const headers = new Headers(extraHeaders);
+  headers.set("content-type", "application/json; charset=utf-8");
+  return new Response(JSON.stringify({ ok: false, error: { code, message } }), {
+    status,
+    headers,
+  });
+}
+
+export type RawInputParseResult =
+  | { readonly ok: true; readonly data: unknown }
+  | { readonly ok: false; readonly status: 400 | 413 | 415; readonly code: string; readonly message: string };
+
+export async function parseRawInput(method: HttpMethod, request: Request, maxBodyBytes: number): Promise<RawInputParseResult> {
+  if (method === "GET" || method === "DELETE") {
+    const url = new URL(request.url);
+    const query: Record<string, string> = {};
+    // Null prototype ensures keys like "__proto__" or "constructor" remain inert own properties.
+    Reflect.setPrototypeOf(query, null);
+    for (const [key, value] of url.searchParams.entries()) {
+      query[key] = value;
+    }
+    return { ok: true, data: query };
+  }
+
+  const body = await readBodyWithCap(request, maxBodyBytes);
+  if (!body.ok) {
+    return { ok: false, status: 413, code: "PAYLOAD_TOO_LARGE", message: "Request too large" };
+  }
+  const rawBody = body.text;
+  if (rawBody.trim() === "") {
+    return { ok: true, data: {} };
+  }
+
+  const contentType = request.headers.get("content-type") ?? "";
+  if (!contentType.toLowerCase().includes("application/json")) {
+    return {
+      ok: false,
+      status: 415,
+      code: "UNSUPPORTED_MEDIA_TYPE",
+      message: "Content-Type must be application/json",
+    };
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(rawBody);
+    return { ok: true, data: parsed };
+  } catch {
+    return {
+      ok: false,
+      status: 400,
+      code: "INVALID_INPUT",
+      message: "Malformed JSON request body",
+    };
+  }
+}
+
+export async function enforceRateLimit<TBindings>(
+  policy: CoordinatorRateLimitPolicy | CacheableReadRateLimitPolicy,
+  request: Request,
+  principal: SessionPrincipal | null,
+  bindings: TBindings,
+  deps: RouteRuntimeDeps<TBindings>,
+): Promise<Response | null> {
+  if (policy.mode !== "coordinator") {
+    return null;
+  }
+  const actorKey = await deps.deriveActorKey(request, principal, bindings);
+  const effective = (await deps.resolveRateLimit?.(policy.scope, policy)) ?? policy;
+  const limit = await deps.checkRateLimit(
+    {
+      key: `route:${policy.scope}:actor:${actorKey}`,
+      maxRequests: effective.maxRequests,
+      windowSeconds: effective.windowSeconds,
+    },
+    bindings,
+  );
+  if (limit.allowed) {
+    return null;
+  }
+  const retryAfterSec = Math.max(1, Math.ceil((limit.resetAtUtcMs - Date.now()) / 1_000));
+  return jsonError(429, "RATE_LIMITED", "Too many requests", {
+    "retry-after": String(retryAfterSec),
+  });
+}
+
+export function withCacheControlIfNeeded(
+  response: Response,
+  policy: CoordinatorRateLimitPolicy | CacheableReadRateLimitPolicy,
+): Response {
+  if (policy.mode !== "cacheable-read" || !response.ok || response.headers.has("cache-control")) {
+    return response;
+  }
+  const headers = new Headers(response.headers);
+  headers.set("cache-control", policy.cacheControl);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+
+/** The current `http` policy. `resolveHttpPolicy` must not throw; if it does, the caller answers with a generic 500. */
+export function currentHttpPolicy<TBindings>(deps: RouteRuntimeDeps<TBindings>): Promise<HttpPolicy> {
+  return deps.resolveHttpPolicy();
+}

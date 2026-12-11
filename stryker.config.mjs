@@ -25,6 +25,8 @@ export default {
     "core/**/*.ts",
     "!core/index.ts",
     "worker/http/defineRoute.ts",
+    "worker/http/httpPolicy.ts",
+    "worker/http/routeSteps.ts",
     "platform/contracts/permissions.ts",
     "platform/adapters/auth/SqlUserStore.ts",
     "platform/adapters/usage/evaluate.ts",

@@ -38,6 +38,29 @@ export function idList(def: readonly string[], maxItems: number): FieldSpec<read
   };
 }
 
+/**
+ * A short list of web origins (`https://example.com`, with an optional port), without repeats.
+ * Each entry must be exactly an origin: no path, query, wildcard or trailing slash.
+ */
+export function originList(def: readonly string[], maxItems: number): FieldSpec<readonly string[]> {
+  const isOrigin = (value: string): boolean => {
+    try {
+      const url = new URL(value);
+      return (url.protocol === "https:" || url.protocol === "http:") && url.origin === value;
+    } catch {
+      return false;
+    }
+  };
+  return {
+    default: def,
+    schema: z
+      .array(z.string().max(255).refine(isOrigin))
+      .max(maxItems)
+      .refine((list) => new Set(list).size === list.length)
+      .readonly(),
+  };
+}
+
 /** A short list of whole numbers from `min` to `max`, without repeats. */
 export function intList(def: readonly number[], min: number, max: number, maxItems: number): FieldSpec<readonly number[]> {
   return {

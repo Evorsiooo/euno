@@ -6,6 +6,16 @@ import type {
   RateLimitResult,
   SessionPrincipal,
 } from "../../platform/contracts";
+import { declaredBodyTooLarge, preflightResponse, withCors, type HttpPolicy } from "./httpPolicy";
+import {
+  currentHttpPolicy,
+  enforceRateLimit,
+  jsonError,
+  parseRawInput,
+  withCacheControlIfNeeded,
+} from "./routeSteps";
+
+export { jsonError };
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -99,108 +109,16 @@ export interface RouteRuntimeDeps<TBindings> {
     bindings: TBindings,
   ) => Promise<string>;
   /**
+   * The admin's `http` settings (allowed sites, body size cap, preflight cache time). Must not
+   * throw: when the settings cannot be read it returns the seed values, which keep the routes
+   * closed to other sites. Required, so no host can start without the policy.
+   */
+  readonly resolveHttpPolicy: () => Promise<HttpPolicy>;
+  /**
    * Optional work to start after a route has answered (for example lazy cleanup). It runs
    * after the response where the host allows it, must not throw, and never delays the answer.
    */
   readonly afterRoute?: (event: { readonly path: string; readonly status: number }) => Promise<void>;
-}
-
-export function jsonError(status: number, code: string, message: string, extraHeaders?: HeadersInit): Response {
-  const headers = new Headers(extraHeaders);
-  headers.set("content-type", "application/json; charset=utf-8");
-  return new Response(JSON.stringify({ ok: false, error: { code, message } }), {
-    status,
-    headers,
-  });
-}
-
-type RawInputParseResult =
-  | { readonly ok: true; readonly data: unknown }
-  | { readonly ok: false; readonly status: 400 | 415; readonly code: string; readonly message: string };
-
-async function parseRawInput(method: HttpMethod, request: Request): Promise<RawInputParseResult> {
-  if (method === "GET" || method === "DELETE") {
-    const url = new URL(request.url);
-    const query: Record<string, string> = {};
-    // Null prototype ensures keys like "__proto__" or "constructor" remain inert own properties.
-    Reflect.setPrototypeOf(query, null);
-    for (const [key, value] of url.searchParams.entries()) {
-      query[key] = value;
-    }
-    return { ok: true, data: query };
-  }
-
-  const rawBody = await request.text();
-  if (rawBody.trim() === "") {
-    return { ok: true, data: {} };
-  }
-
-  const contentType = request.headers.get("content-type") ?? "";
-  if (!contentType.toLowerCase().includes("application/json")) {
-    return {
-      ok: false,
-      status: 415,
-      code: "UNSUPPORTED_MEDIA_TYPE",
-      message: "Content-Type must be application/json",
-    };
-  }
-
-  try {
-    const parsed: unknown = JSON.parse(rawBody);
-    return { ok: true, data: parsed };
-  } catch {
-    return {
-      ok: false,
-      status: 400,
-      code: "INVALID_INPUT",
-      message: "Malformed JSON request body",
-    };
-  }
-}
-
-async function enforceRateLimit<TBindings>(
-  policy: CoordinatorRateLimitPolicy | CacheableReadRateLimitPolicy,
-  request: Request,
-  principal: SessionPrincipal | null,
-  bindings: TBindings,
-  deps: RouteRuntimeDeps<TBindings>,
-): Promise<Response | null> {
-  if (policy.mode !== "coordinator") {
-    return null;
-  }
-  const actorKey = await deps.deriveActorKey(request, principal, bindings);
-  const effective = (await deps.resolveRateLimit?.(policy.scope, policy)) ?? policy;
-  const limit = await deps.checkRateLimit(
-    {
-      key: `route:${policy.scope}:actor:${actorKey}`,
-      maxRequests: effective.maxRequests,
-      windowSeconds: effective.windowSeconds,
-    },
-    bindings,
-  );
-  if (limit.allowed) {
-    return null;
-  }
-  const retryAfterSec = Math.max(1, Math.ceil((limit.resetAtUtcMs - Date.now()) / 1_000));
-  return jsonError(429, "RATE_LIMITED", "Too many requests", {
-    "retry-after": String(retryAfterSec),
-  });
-}
-
-function withCacheControlIfNeeded(
-  response: Response,
-  policy: CoordinatorRateLimitPolicy | CacheableReadRateLimitPolicy,
-): Response {
-  if (policy.mode !== "cacheable-read" || !response.ok || response.headers.has("cache-control")) {
-    return response;
-  }
-  const headers = new Headers(response.headers);
-  headers.set("cache-control", policy.cacheControl);
-  return new Response(response.body, {
-    status: response.status,
-    statusText: response.statusText,
-    headers,
-  });
 }
 
 /**
@@ -225,6 +143,11 @@ export function defineRoute<
     rateLimit: definition.rateLimit,
     dispatch: async (bindings, request, deps) => {
       try {
+        // The body cap is checked first: an oversized request costs nothing else.
+        const policy = await currentHttpPolicy(deps);
+        if (declaredBodyTooLarge(request, policy.maxBodyBytes)) {
+          return jsonError(413, "PAYLOAD_TOO_LARGE", "Request too large");
+        }
         const authResult = await deps.authenticate(request, bindings);
         const principal = authResult.authenticated ? authResult.principal : null;
 
@@ -243,7 +166,7 @@ export function defineRoute<
           return rateLimited;
         }
 
-        const rawInput = await parseRawInput(definition.method, request);
+        const rawInput = await parseRawInput(definition.method, request, policy.maxBodyBytes);
         if (!rawInput.ok) {
           return jsonError(rawInput.status, rawInput.code, rawInput.message);
         }
@@ -307,6 +230,15 @@ function startAfterRoute(
   }
 }
 
+/** Same as `currentHttpPolicy`, but a failing reader gives the closed policy (no other site allowed). */
+async function safeHttpPolicy<TBindings>(deps: RouteRuntimeDeps<TBindings>): Promise<HttpPolicy> {
+  try {
+    return await currentHttpPolicy(deps);
+  } catch {
+    return { allowedOrigins: [], maxBodyBytes: 0, preflightMaxAgeSeconds: 0 };
+  }
+}
+
 /**
  * Mounts typed routes onto a Hono app. This is the sole file permitted to call
  * Hono route registration methods directly.
@@ -317,19 +249,33 @@ export function registerRoutes<TBindings extends object>(
   deps: RouteRuntimeDeps<TBindings>,
 ): void {
   const seen = new Set<string>();
+  const byPath = new Map<string, RegisteredRoute<TBindings>[]>();
   for (const route of routes) {
     const key = `${route.method} ${route.path}`;
     if (seen.has(key)) {
       throw new Error(`Duplicate route registration: ${key}`);
     }
     seen.add(key);
+    byPath.set(route.path, [...(byPath.get(route.path) ?? []), route]);
 
     app.on(route.method, route.path, async (c) => {
       const response = await route.dispatch(c.env, c.req.raw, deps);
+      const withHeaders = withCors(response, route, c.req.header("origin") ?? null, await safeHttpPolicy(deps));
       if (deps.afterRoute !== undefined) {
-        startAfterRoute(c, deps.afterRoute, { path: route.path, status: response.status });
+        startAfterRoute(c, deps.afterRoute, { path: route.path, status: withHeaders.status });
       }
-      return response;
+      return withHeaders;
     });
+  }
+  // One preflight answer per path, for the methods registered on it.
+  for (const [path, onPath] of byPath) {
+    app.on("OPTIONS", path, async (c) =>
+      preflightResponse(
+        onPath,
+        c.req.header("origin") ?? null,
+        c.req.header("access-control-request-method") ?? null,
+        await safeHttpPolicy(deps),
+      ),
+    );
   }
 }
