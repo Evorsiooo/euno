@@ -1,14 +1,14 @@
 import { z } from "zod";
-import { hasPermission, type SessionPrincipal } from "../../platform/contracts";
+import { CLEANUP_SETTING_BOUNDS as BOUNDS, hasPermission, type SessionPrincipal } from "../../platform/contracts";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
 
 const settingsSchema = z
   .object({
     enabled: z.boolean(),
-    intervalSeconds: z.number().int().min(10).max(2_592_000),
-    batchSize: z.number().int().min(1).max(1_000),
-    maxBatchesPerRun: z.number().int().min(1).max(1_000),
-    expiryGraceSeconds: z.number().int().min(0).max(86_400),
+    intervalSeconds: z.number().int().min(BOUNDS.intervalSeconds.min).max(BOUNDS.intervalSeconds.max),
+    batchSize: z.number().int().min(BOUNDS.batchSize.min).max(BOUNDS.batchSize.max),
+    maxBatchesPerRun: z.number().int().min(BOUNDS.maxBatchesPerRun.min).max(BOUNDS.maxBatchesPerRun.max),
+    expiryGraceSeconds: z.number().int().min(BOUNDS.expiryGraceSeconds.min).max(BOUNDS.expiryGraceSeconds.max),
   })
   .strict();
 

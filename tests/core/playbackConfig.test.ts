@@ -20,23 +20,40 @@ describe("core/playback/config", () => {
 });
 
 describe("core/playback/recovery: computeReconnectDelayMs", () => {
+  const cfg = { baseDelayMs: 1_000, maxDelayMs: 30_000, jitterRatio: 0.25 };
+
   it("rejects invalid inputs", () => {
-    expect(() => computeReconnectDelayMs(-1, 0.5)).toThrow("attempt must be a non-negative integer");
-    expect(() => computeReconnectDelayMs(1.5, 0.5)).toThrow("attempt must be a non-negative integer");
-    expect(() => computeReconnectDelayMs(0, -0.01)).toThrow("randomUnit must be a finite");
-    expect(() => computeReconnectDelayMs(0, 1.01)).toThrow("randomUnit must be a finite");
-    expect(() => computeReconnectDelayMs(0, Number.NaN)).toThrow("randomUnit must be a finite");
-    expect(() => computeReconnectDelayMs(0, 0.5, { jitterRatio: 0.6 })).toThrow("jitterRatio must be in [0, 0.5]");
-    expect(() => computeReconnectDelayMs(0, 0.5, { jitterRatio: -0.01 })).toThrow("jitterRatio must be in [0, 0.5]");
-    expect(() => computeReconnectDelayMs(0, 0.5, { jitterRatio: Number.NaN })).toThrow("jitterRatio must be in [0, 0.5]");
+    expect(() => computeReconnectDelayMs(-1, 0.5, cfg)).toThrow("attempt must be a non-negative integer");
+    expect(() => computeReconnectDelayMs(1.5, 0.5, cfg)).toThrow("attempt must be a non-negative integer");
+    expect(() => computeReconnectDelayMs(0, -0.01, cfg)).toThrow("randomUnit must be a finite");
+    expect(() => computeReconnectDelayMs(0, 1.01, cfg)).toThrow("randomUnit must be a finite");
+    expect(() => computeReconnectDelayMs(0, Number.NaN, cfg)).toThrow("randomUnit must be a finite");
+    expect(() => computeReconnectDelayMs(0, 0.5, { ...cfg, jitterRatio: 0.6 })).toThrow("jitterRatio must be in [0, 0.5]");
+    expect(() => computeReconnectDelayMs(0, 0.5, { ...cfg, jitterRatio: -0.01 })).toThrow("jitterRatio must be in [0, 0.5]");
+    expect(() => computeReconnectDelayMs(0, 0.5, { ...cfg, jitterRatio: Number.NaN })).toThrow("jitterRatio must be in [0, 0.5]");
   });
 
-  it("computes bounded jittered exponential backoff", () => {
-    expect(computeReconnectDelayMs(0, 0.5, { baseDelayMs: 1_000 })).toBe(1_000);
-    expect(computeReconnectDelayMs(1, 1.0, { baseDelayMs: 1_000, jitterRatio: 0.5 })).toBe(3_000);
-    expect(computeReconnectDelayMs(2, 0.0, { baseDelayMs: 1_000, jitterRatio: 0.25 })).toBe(3_000);
-    expect(computeReconnectDelayMs(2, 1.0, { baseDelayMs: 1_000, jitterRatio: 0.25 })).toBe(5_000);
-    expect(computeReconnectDelayMs(10, 1.0, { baseDelayMs: 1_000, maxDelayMs: 30_000 })).toBe(30_000);
-    expect(computeReconnectDelayMs(0, 0.0, { baseDelayMs: 1_000, jitterRatio: 0.25 })).toBe(1_000);
+  it("computes jittered exponential backoff", () => {
+    expect(computeReconnectDelayMs(0, 0.5, cfg)).toBe(1_000);
+    expect(computeReconnectDelayMs(1, 1.0, { ...cfg, jitterRatio: 0.5 })).toBe(3_000);
+    expect(computeReconnectDelayMs(2, 0.0, cfg)).toBe(3_000);
+    expect(computeReconnectDelayMs(2, 1.0, cfg)).toBe(5_000);
+    expect(computeReconnectDelayMs(0, 0.0, cfg)).toBe(750);
+    expect(computeReconnectDelayMs(0, 1.0, cfg)).toBe(1_250);
+  });
+
+  it("never exceeds the cap and does not pile clients onto one value at either end", () => {
+    const lows = new Set<number>();
+    const highs = new Set<number>();
+    for (let i = 0; i <= 100; i += 1) {
+      const u = i / 100;
+      const first = computeReconnectDelayMs(0, u, cfg);
+      const capped = computeReconnectDelayMs(10, u, cfg);
+      expect(capped).toBeLessThanOrEqual(cfg.maxDelayMs);
+      lows.add(first);
+      highs.add(capped);
+    }
+    expect(lows.size).toBeGreaterThan(50);
+    expect(highs.size).toBeGreaterThan(50);
   });
 });

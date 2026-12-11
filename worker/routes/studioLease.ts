@@ -48,29 +48,11 @@ function resolveCoordinator<TBindings>(
 }
 
 function unauthorizedResponse(): Response {
-  return Response.json(
-    {
-      ok: false,
-      error: {
-        code: "UNAUTHORIZED",
-        message: "Authentication required",
-      },
-    },
-    { status: 401 },
-  );
+  return jsonError(401, "UNAUTHORIZED", "Authentication required");
 }
 
 function coordinatorUnavailableResponse(): Response {
-  return Response.json(
-    {
-      ok: false,
-      error: {
-        code: "SERVICE_UNAVAILABLE",
-        message: "Coordinator unavailable",
-      },
-    },
-    { status: 503 },
-  );
+  return jsonError(503, "SERVICE_UNAVAILABLE", "Service unavailable");
 }
 
 function leaseConflictResponse(
@@ -84,17 +66,7 @@ function leaseConflictResponse(
     hasPermission(principal, "admin:danger", channelId)
       ? lease
       : { acquired: lease.acquired, expiresAtUtcMs: lease.expiresAtUtcMs };
-  return Response.json(
-    {
-      ok: false,
-      error: {
-        code: "LEASE_CONFLICT",
-        message,
-      },
-      lease: sanitizedLease,
-    },
-    { status: 409 },
-  );
+  return jsonError(409, "LEASE_CONFLICT", message, undefined, { lease: sanitizedLease });
 }
 
 function createAcquireLeaseRoute<TBindings>(
@@ -224,16 +196,7 @@ function createReleaseLeaseRoute<TBindings>(
       }
       const released = await coordinator.releaseLease(input.channelId, principal.userId);
       if (!released) {
-        return Response.json(
-          {
-            ok: false,
-            error: {
-              code: "LEASE_CONFLICT",
-              message: "Channel lease is not held by caller",
-            },
-          },
-          { status: 409 },
-        );
+        return jsonError(409, "LEASE_CONFLICT", "Channel lease is not held by caller");
       }
       return Response.json({
         ok: true,
