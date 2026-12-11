@@ -89,7 +89,7 @@ Nothing moves from "should work" to "tested on" without a recorded run.
 
 **Rule that keeps this safe: a Node entry running more than one process must use a libSQL/Turso database, not a SQLite file.** The entry refuses to start with a file path when told it is one of several instances (see config in section 3).
 
-**Clock.** Instances supply `now`. Leases last tens of seconds, so small skew is acceptable (INFERRED); where the database offers its own clock the coordinator uses it.
+**Clock.** Instances supply `now`. Leases last tens of seconds, so small skew is acceptable (INFERRED). `SqlCoordinator` uses the instance clock; a database clock is not used.
 
 **What was not needed:** Turso as a coordinator on top of D1, Redis-style stores, row locks, interactive transactions.
 
@@ -201,7 +201,7 @@ Listener count drives voice usage (ADR 0001). When the budget runs out, see the 
 **Metrics have neutral names**, registered by the adapter that causes them, never by vendor product. Starting set: `db.rows_read`, `db.rows_written`, `storage.bytes`, `storage.writes`, `storage.reads`, `http.requests`, `voice.minutes`, `voice.egress_bytes`. Each metric carries a **provider id** (which database, bucket or voice provider) and a **window** (day or month, UTC).
 
 **Where it is stored.**
-- Counters (additive increments) are a `UsageStore`: the Durable Object on Cloudflare (`usage_counters`), the in-memory store for tests. A SQL-table store for other hosts comes with `SqlCoordinator`. Code counts with `recordUsage(metric, provider, amount)`, which only adds to memory.
+- Counters (additive increments) are a `UsageStore`: the Durable Object on Cloudflare (`usage_counters`), the in-memory store for tests. On other hosts `SqlCoordinator` keeps the same counters in the `usage_counters` table (built; not wired into a host yet). Code counts with `recordUsage(metric, provider, amount)`, which only adds to memory.
 - Limits live in the app database in `usage_limits(scope, provider, metric, soft_limit, hard_limit, enabled)`; master switches and timings in `app_settings` under the key `usage`. The window (day or month) belongs to the source, declared by the adapter, because providers differ (D1 counts per day, Turso per month). Settings and counters are cached in memory for 30 seconds by default (an admin setting). A saved change applies at once in the instance that handled it; other instances pick it up when their cache expires. One change request is at most 100 statements so it stays one atomic batch (the `Database` contract rejects a batch over its `maxBatchSize` instead of splitting it). If the store fails, the last good data is served and the store is not retried for the cache time. `check` has no "essential" exemption: playback, login and health must simply never call it.
 - Counting is **batched**: each instance accumulates in memory and flushes at most once per flush interval (admin setting, 10 seconds by default). There are no timers; the host entry flushes after the response (`waitUntil` on Cloudflare), so counting does not eat the write budget it protects.
 

@@ -1,4 +1,5 @@
-import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import fs from "node:fs";
+import type { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("cloudflare:workers", () => ({
@@ -14,87 +15,18 @@ vi.mock("cloudflare:workers", () => ({
 
 import { ChannelCoordinator } from "../../platform/adapters/cloudflare/ChannelCoordinator";
 import { CloudflareCoordinator } from "../../platform/adapters/cloudflare/CloudflareCoordinator";
+import { SqlCoordinator } from "../../platform/adapters/coordinator";
 import { LocalCoordinator } from "../../platform/adapters/local/LocalCoordinator";
+import { LocalDatabase } from "../../platform/adapters/local/LocalDatabase";
+import { createFakeDoState } from "./fakeDoState";
 import type { Coordinator, UsageIncrement, UsageReading } from "../../platform/contracts";
-
-function createSqliteCursor<T extends Record<string, SqlStorageValue>>(
-  rows: T[],
-  rowsRead: number,
-  rowsWritten: number,
-): SqlStorageCursor<T> {
-  let index = 0;
-  return {
-    columnNames: rows[0] ? Object.keys(rows[0]) : [],
-    get rowsRead() { return rowsRead; },
-    get rowsWritten() { return rowsWritten; },
-    next(): IteratorResult<T, undefined> {
-      const row = rows[index];
-      if (row === undefined) return { done: true, value: undefined };
-      index += 1;
-      return { done: false, value: row };
-    },
-    toArray: () => rows.slice(index),
-    one(): T {
-      const first = rows[0];
-      if (rows.length !== 1 || first === undefined) throw new Error(`Expected 1 row, got ${rows.length}`);
-      return first;
-    },
-    close: () => {},
-    *raw<U extends SqlStorageValue[]>(): IterableIterator<U> {
-      for (const row of rows) yield Object.values(row) as U;
-    },
-    [Symbol.iterator]: () => rows[Symbol.iterator](),
-    [Symbol.dispose]: () => {},
-  };
-}
-
-function createFakeDoState(): { state: DurableObjectState; db: DatabaseSync } {
-  const db = new DatabaseSync(":memory:");
-  const sql = {
-    exec<T extends Record<string, SqlStorageValue>>(query: string, ...bindings: SqlStorageValue[]): SqlStorageCursor<T> {
-      if (bindings.length === 0 && query.trim().replace(/;+$/, "").includes(";")) {
-        db.exec(query);
-        return createSqliteCursor<T>([], 0, 0);
-      }
-      const stmt = db.prepare(query);
-      const params = bindings as SQLInputValue[];
-      if (stmt.columns().length > 0) {
-        const rows = stmt.all(...params).map((r) => ({ ...r }) as T);
-        return createSqliteCursor<T>(rows, rows.length, 0);
-      }
-      const result = stmt.run(...params);
-      return createSqliteCursor<T>([], 0, Number(result.changes));
-    },
-  } as unknown as SqlStorage;
-
-  const storage = {
-    sql,
-    transactionSync<T>(closure: () => T): T {
-      db.exec("BEGIN IMMEDIATE");
-      try {
-        const out = closure();
-        db.exec("COMMIT");
-        return out;
-      } catch (err) {
-        db.exec("ROLLBACK");
-        throw err;
-      }
-    },
-  } as unknown as DurableObjectStorage;
-
-  const state = {
-    storage,
-    blockConcurrencyWhile: <T>(cb: () => Promise<T>): Promise<T> => cb(),
-  } as unknown as DurableObjectState;
-
-  return { state, db };
-}
 
 interface CoordinatorHarness {
   readonly coord: Coordinator;
   readonly addUsage: (increments: readonly UsageIncrement[], nowUtcMs: number) => Promise<void>;
   readonly readCurrentUsage: (nowUtcMs: number) => Promise<readonly UsageReading[]>;
-  readonly getRateLimitCount: () => number;
+  /** Rate-limit buckets whose window has not ended yet (a finished one may or may not still be stored). */
+  readonly getRateLimitCount: (nowUtcMs: number) => Promise<number>;
   readonly cleanup: () => void;
 }
 
@@ -107,7 +39,7 @@ const COORDINATOR_CASES: readonly { readonly name: string; readonly create: () =
         coord: local,
         addUsage: (inc, now) => local.addUsage(inc, now),
         readCurrentUsage: (now) => local.readCurrentUsage(now),
-        getRateLimitCount: () => local.getRateLimitBucketCount(),
+        getRateLimitCount: () => Promise.resolve(local.getRateLimitBucketCount()),
         cleanup: () => {},
       };
     },
@@ -122,7 +54,25 @@ const COORDINATOR_CASES: readonly { readonly name: string; readonly create: () =
         addUsage: (inc, now) => channelDo.addUsage(inc, now),
         readCurrentUsage: (now) => channelDo.readCurrentUsage(now),
         getRateLimitCount: () =>
-          Number((db.prepare("SELECT COUNT(*) AS cnt FROM rate_limits").get() as { cnt: number }).cnt),
+          Promise.resolve(Number((db.prepare("SELECT COUNT(*) AS cnt FROM rate_limits").get() as { cnt: number }).cnt)),
+        cleanup: () => db.close(),
+      };
+    },
+  },
+  {
+    name: "SqlCoordinator (local SQLite)",
+    create: () => {
+      const db = new LocalDatabase();
+      for (const file of ["0000_married_madrox.sql", "0001_dapper_harry_osborn.sql", "0004_sql_coordinator_tables.sql"]) {
+        db.execRaw(fs.readFileSync(`drizzle/migrations/${file}`, "utf8").replaceAll("--> statement-breakpoint", ""));
+      }
+      const sql = new SqlCoordinator({ db });
+      return {
+        coord: sql,
+        addUsage: (inc, now) => sql.addUsage(inc, now),
+        readCurrentUsage: (now) => sql.readCurrentUsage(now),
+        getRateLimitCount: async (now) =>
+          Number((await db.query<{ n: number }>("SELECT COUNT(*) AS n FROM rate_limits WHERE reset_at_utc_ms > ?", [now])).rows[0]?.n),
         cleanup: () => db.close(),
       };
     },
@@ -227,11 +177,11 @@ describe("platform coordinator, lease, rate-limit, and usage counters", () => {
         expect(await harness.coord.checkAndIncrementRateLimit(req)).toEqual({ allowed: true, remaining: 0, resetAtUtcMs: t0 + 60_000 });
         expect(await harness.coord.checkAndIncrementRateLimit(req)).toEqual({ allowed: false, remaining: 0, resetAtUtcMs: t0 + 60_000 });
         await harness.coord.checkAndIncrementRateLimit({ key: "stale-bucket", maxRequests: 3, windowSeconds: 10 });
-        expect(harness.getRateLimitCount()).toBe(2);
+        expect(await harness.getRateLimitCount(Date.now())).toBe(2);
 
         vi.setSystemTime(t0 + 60_000);
         expect(await harness.coord.checkAndIncrementRateLimit(req)).toEqual({ allowed: true, remaining: 1, resetAtUtcMs: t0 + 120_000 });
-        expect(harness.getRateLimitCount()).toBe(1);
+        expect(await harness.getRateLimitCount(Date.now())).toBe(1);
 
         for (const bad of [
           { key: "   ", maxRequests: 1, windowSeconds: 10 },
