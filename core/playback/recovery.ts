@@ -19,22 +19,29 @@ function assertDelayInputs(attempt: number, randomUnit: number, jitterRatio: num
   }
 }
 
+/** The three numbers the delay needs; the machine passes the ones from its resolved config. */
+export interface ReconnectDelayConfig {
+  readonly baseDelayMs: number;
+  readonly maxDelayMs: number;
+  readonly jitterRatio: number;
+}
+
 /**
  * Computes a jittered exponential-backoff delay in integer ms.
  * `attempt` is zero-based; `randomUnit` must be in `[0, 1]`.
+ *
+ * The delay doubles from `baseDelayMs` and is capped so that the spread still
+ * fits under `maxDelayMs`. The jitter is then applied around that value without
+ * clamping, so clients do not pile up on exactly the base or the cap.
  */
-export function computeReconnectDelayMs(
-  attempt: number,
-  randomUnit: number,
-  config: { readonly baseDelayMs?: number; readonly maxDelayMs?: number; readonly jitterRatio?: number } = {},
-): number {
-  assertDelayInputs(attempt, randomUnit, config.jitterRatio ?? 0.25);
-  const baseDelayMs = Math.max(1, Math.round(config.baseDelayMs ?? 1_000));
-  const maxDelayMs = Math.max(baseDelayMs, Math.round(config.maxDelayMs ?? 30_000));
-  const jitterRatio = config.jitterRatio ?? 0.25;
-  const expBase = Math.min(maxDelayMs, baseDelayMs * Math.pow(2, Math.min(attempt, 30)));
+export function computeReconnectDelayMs(attempt: number, randomUnit: number, config: ReconnectDelayConfig): number {
+  assertDelayInputs(attempt, randomUnit, config.jitterRatio);
+  const baseDelayMs = Math.max(1, Math.round(config.baseDelayMs));
+  const maxDelayMs = Math.max(baseDelayMs, Math.round(config.maxDelayMs));
+  const { jitterRatio } = config;
+  const centre = Math.min(maxDelayMs / (1 + jitterRatio), baseDelayMs * Math.pow(2, Math.min(attempt, 30)));
   const factor = 1 + jitterRatio * (randomUnit * 2 - 1);
-  return Math.min(maxDelayMs, Math.max(baseDelayMs, Math.round(expBase * factor)));
+  return Math.max(1, Math.round(centre * factor));
 }
 
 /**

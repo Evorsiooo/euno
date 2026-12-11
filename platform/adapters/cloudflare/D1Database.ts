@@ -1,7 +1,7 @@
-import { DatabaseBatchLimitError } from "../../contracts";
+import { DatabaseBatchLimitError, SAFE_DATABASE_BATCH_SIZE } from "../../contracts";
 import type { Database, QueryResult, SqlParam, SqlStatement, UsageRecorder } from "../../contracts";
 
-const DEFAULT_MAX_BATCH_SIZE = 100;
+const DEFAULT_MAX_BATCH_SIZE = SAFE_DATABASE_BATCH_SIZE;
 
 /** Configuration options for `CloudflareD1Database`. */
 export interface CloudflareD1DatabaseOptions {

@@ -1,6 +1,6 @@
 # euno
 
-An open-source, serverless, browser-mixed webradio platform — combining an **"Icecast" audio/broadcast core** with an **"Azuracast" public player, schedule, live studio, and admin layer**.
+A source-available (FSL-1.1-MIT, converts to MIT), serverless, browser-mixed webradio platform — combining an **"Icecast" audio/broadcast core** with an **"Azuracast" public player, schedule, live studio, and admin layer**.
 
 > **Status:** Phase 2 (core broadcast engine & `platform/` spine) is **not complete: it is in remediation** after independent audits. Parts of it are being rewritten or redesigned ([ADR 0001](docs/decisions/0001-core-broadcast-architecture.md)). Phase 3 has not started. See the [Build Roadmap](docs/roadmap.md) and [Open Questions](docs/open-questions.md).
 
@@ -58,3 +58,7 @@ The deploy button creates your own copy of the repository, so `euno` never updat
 - [Contributing Guide](CONTRIBUTING.md) — Engineering, UI/UX, security, testing, and documentation standards for all changes.
 - [Architecture Decisions](docs/decisions/README.md) — Decision log (ADRs) for stack, protocol, and design choices.
 - [Open Questions](docs/open-questions.md) — Product questions waiting for the user (none right now).
+
+## License
+
+Source-available under FSL-1.1-MIT: see [LICENSE](LICENSE). Each release converts to MIT after two years (the date rule is in the license text).

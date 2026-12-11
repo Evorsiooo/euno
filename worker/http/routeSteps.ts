@@ -11,10 +11,17 @@ import type {
 } from "./defineRoute";
 import { readBodyWithCap, type HttpPolicy } from "./httpPolicy";
 
-export function jsonError(status: number, code: string, message: string, extraHeaders?: HeadersInit): Response {
+/** The one error answer shape. `extraBody` adds sibling fields next to `error` (for example a sanitized lease). */
+export function jsonError(
+  status: number,
+  code: string,
+  message: string,
+  extraHeaders?: HeadersInit,
+  extraBody?: Readonly<Record<string, unknown>>,
+): Response {
   const headers = new Headers(extraHeaders);
   headers.set("content-type", "application/json; charset=utf-8");
-  return new Response(JSON.stringify({ ok: false, error: { code, message } }), {
+  return new Response(JSON.stringify({ ...extraBody, ok: false, error: { code, message } }), {
     status,
     headers,
   });
@@ -80,14 +87,20 @@ export async function enforceRateLimit<TBindings>(
   }
   const actorKey = await deps.deriveActorKey(request, principal, bindings);
   const effective = (await deps.resolveRateLimit?.(policy.scope, policy)) ?? policy;
-  const limit = await deps.checkRateLimit(
-    {
-      key: `route:${policy.scope}:actor:${actorKey}`,
-      maxRequests: effective.maxRequests,
-      windowSeconds: effective.windowSeconds,
-    },
-    bindings,
-  );
+  let limit;
+  try {
+    limit = await deps.checkRateLimit(
+      {
+        key: `route:${policy.scope}:actor:${actorKey}`,
+        maxRequests: effective.maxRequests,
+        windowSeconds: effective.windowSeconds,
+      },
+      bindings,
+    );
+  } catch {
+    // The limiter is down. The caller sees a generic answer either way; no detail is logged with the visitor's address.
+    return policy.onLimiterFailure === "open" ? null : jsonError(503, "SERVICE_UNAVAILABLE", "Service unavailable");
+  }
   if (limit.allowed) {
     return null;
   }

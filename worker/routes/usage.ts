@@ -1,5 +1,7 @@
 import { z } from "zod";
 import {
+  SAFE_DATABASE_BATCH_SIZE,
+  USAGE_SETTING_BOUNDS,
   hasPermission,
   type SessionPrincipal,
   type UsageEvaluator,
@@ -42,7 +44,7 @@ function unavailable(): Response {
 }
 
 const idSchema = z.string().trim().min(1).max(64);
-const limitValue = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullable();
+const limitValue = z.number().int().min(0).max(USAGE_SETTING_BOUNDS.limitValueMax).nullable();
 const keySchema = z.object({ scope: idSchema, provider: idSchema, metric: idSchema });
 
 const limitSchema = keySchema
@@ -52,11 +54,11 @@ const limitSchema = keySchema
 const settingsSchema = z.object({
   limitsEnabled: z.boolean(),
   protectionEnabled: z.boolean(),
-  cacheSeconds: z.number().int().min(0).max(86_400),
-  flushIntervalSeconds: z.number().int().min(1).max(86_400),
+  cacheSeconds: z.number().int().min(USAGE_SETTING_BOUNDS.cacheSeconds.min).max(USAGE_SETTING_BOUNDS.cacheSeconds.max),
+  flushIntervalSeconds: z.number().int().min(USAGE_SETTING_BOUNDS.flushIntervalSeconds.min).max(USAGE_SETTING_BOUNDS.flushIntervalSeconds.max),
 });
 
-const MAX_CHANGES = 100;
+const MAX_CHANGES = SAFE_DATABASE_BATCH_SIZE;
 
 const changeSchema = z
   .object({

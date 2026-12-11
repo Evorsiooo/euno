@@ -1,4 +1,4 @@
-import type { Database } from "../../contracts";
+import { CLEANUP_SETTING_BOUNDS as BOUNDS, type Database } from "../../contracts";
 
 /**
  * Admin settings for lazy cleanup (ADR 0003, decision 6). Stored as one JSON
@@ -26,12 +26,7 @@ export const DEFAULT_CLEANUP_SETTINGS: CleanupSettings = {
   expiryGraceSeconds: 5,
 };
 
-/** Safety bounds so a typo cannot disable cleanup in practice or flood the database. */
-const MIN_INTERVAL_SECONDS = 10;
-const MAX_INTERVAL_SECONDS = 2_592_000;
-const MAX_BATCH_SIZE = 1_000;
-const MAX_BATCHES_PER_RUN = 1_000;
-const MAX_GRACE_SECONDS = 86_400;
+/** Safety bounds (`CLEANUP_SETTING_BOUNDS`, shared with the admin route) so a typo cannot disable cleanup in practice or flood the database. */
 
 function boundedInt(value: unknown, min: number, max: number, name: string): number {
   if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) {
@@ -47,10 +42,10 @@ export function validateCleanupSettings(raw: CleanupSettings): CleanupSettings {
   }
   return {
     enabled: raw.enabled,
-    intervalSeconds: boundedInt(raw.intervalSeconds, MIN_INTERVAL_SECONDS, MAX_INTERVAL_SECONDS, "intervalSeconds"),
-    batchSize: boundedInt(raw.batchSize, 1, MAX_BATCH_SIZE, "batchSize"),
-    maxBatchesPerRun: boundedInt(raw.maxBatchesPerRun, 1, MAX_BATCHES_PER_RUN, "maxBatchesPerRun"),
-    expiryGraceSeconds: boundedInt(raw.expiryGraceSeconds, 0, MAX_GRACE_SECONDS, "expiryGraceSeconds"),
+    intervalSeconds: boundedInt(raw.intervalSeconds, BOUNDS.intervalSeconds.min, BOUNDS.intervalSeconds.max, "intervalSeconds"),
+    batchSize: boundedInt(raw.batchSize, BOUNDS.batchSize.min, BOUNDS.batchSize.max, "batchSize"),
+    maxBatchesPerRun: boundedInt(raw.maxBatchesPerRun, BOUNDS.maxBatchesPerRun.min, BOUNDS.maxBatchesPerRun.max, "maxBatchesPerRun"),
+    expiryGraceSeconds: boundedInt(raw.expiryGraceSeconds, BOUNDS.expiryGraceSeconds.min, BOUNDS.expiryGraceSeconds.max, "expiryGraceSeconds"),
   };
 }
 

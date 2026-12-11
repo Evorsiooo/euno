@@ -37,4 +37,11 @@ describe("answers a visitor can read", () => {
       expect(allowed.has(text), text).toBe(true);
     }
   });
+
+  it("builds every error answer with jsonError, so none escapes the scan", () => {
+    const outside = sourceFiles("worker").filter(
+      (file) => /ok:\s*false/.test(readFileSync(file, "utf8")) && !/routeSteps\.ts$|httpPolicy\.ts$/.test(file),
+    );
+    expect(outside).toEqual([]);
+  });
 });

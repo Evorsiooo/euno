@@ -33,6 +33,12 @@ export type CoordinatorRateLimitPolicy = {
   readonly scope: string;
   readonly maxRequests: number;
   readonly windowSeconds: number;
+  /**
+   * What to do when the limiter itself cannot answer (for example a coordinator outage).
+   * `closed` (the default) refuses the request with a generic 503; `open` lets it through.
+   * Use `open` only for routes where refusing every visitor is worse than losing the limit.
+   */
+  readonly onLimiterFailure?: "closed" | "open";
 };
 
 export type CacheableReadRateLimitPolicy = {
