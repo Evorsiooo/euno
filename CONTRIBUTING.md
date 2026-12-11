@@ -7,7 +7,8 @@
 1. Read [`AGENTS.md`](AGENTS.md) (it has a map of what to read for your area and a one-page summary of the project), then the one or two files it points to for your work. Check [`docs/decisions/`](docs/decisions/README.md) so your change respects layer boundaries and existing tradeoffs.
 2. **Do not introduce a new framework, library, styling mechanism, or competing pattern** (such as a second date helper or error format) without an approved decision record in `docs/decisions/`.
 3. **Vet new dependencies & ported code** before adding them: verify active maintenance, license compatibility (e.g., GPL/AGPL vs. permissive), bundle/runtime footprint, and whether existing utilities already solve the problem.
-4. Keep changes focused. Avoid unrelated refactors, and do not remove an unfamiliar guard, fallback, or edge-case check without understanding what failure mode it prevents.
+4. **Check outside services first.** If your change depends on an outside service, library or API, read its official docs or run it for real before writing code, tests or docs. Never guess behavior, limits or option names; cite the source (link and date) or mark the claim UNKNOWN ([`AGENTS.md`](AGENTS.md)).
+5. Keep changes focused. Avoid unrelated refactors, and do not remove an unfamiliar guard, fallback, or edge-case check without understanding what failure mode it prevents.
 
 ## Architecture & Code Standards
 

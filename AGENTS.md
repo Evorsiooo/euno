@@ -30,7 +30,7 @@ Do not assume or introduce a framework, styling system, database or runtime that
 - **Voice:** several providers behind one contract: Cloudflare first, then Daily, then LiveKit. Switching is designed to be as seamless as possible (prepare early, pre-warm, crossfade). When free voice runs out, listeners keep music, the DJ is never cut. Chat and studio control use polling (no WebSockets or SSE).
 - **Security and copy:** no email feature; username + password. User-facing errors and UI text are vague and generic and never reveal internals (ADR 0004, decision 6); detail goes only to server logs.
 - **Status:** Phases 0 and 1 are done. Phase 2 is **in remediation** (rewrites listed in the roadmap). Nothing is "complete" without CI passing and a stored independent review.
-- **Never state unverified facts.** Label outside facts VERIFIED / INFERRED / UNKNOWN with an official-docs link, or leave them out.
+- **Check outside services before writing about them.** Before writing code, tests or docs that depend on an outside service, library or API (Turso/libSQL, S3-compatible storage, R2, Daily, LiveKit, Cloudflare and similar), read its official documentation or run it against the real thing first. Never assume or invent behavior, limits, endpoints, option names or prices. Write the source (link and date) next to each claim. If it cannot be checked, label it UNKNOWN and say what would settle it. Label outside facts VERIFIED / INFERRED / UNKNOWN, or leave them out.
 
 **Words used:** the *server* is the app's backend (on Cloudflare it runs as a Worker); a *Durable Object* is Cloudflare's per-key coordinator; a *voice provider* is a hosted WebRTC service (SFU) for live voice; *libSQL/Turso* is hosted SQLite; *S3-compatible* means any storage speaking the S3 API; *Coordinator* is the app's lease, rate-limit and counter service.
 
@@ -65,7 +65,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
 
 - **Explicit sign-off on major choices:** Surface major stack, architecture, UX, or destructive tradeoffs explicitly for sign-off rather than assuming passive approval.
 - **Self-verify:** Do not rely on human review to catch bugs. Audit output against both the exact task request (no missed constraints, no unrequested extras) and this file, then run real checks after the final edit covering empty, invalid, error, timeout, concurrency, and teardown paths.
-- **No invented specs:** If a technical requirement, quota, or constraint is unknown, state the gap or ask — never fabricate defaults or numbers.
+- **No invented specs:** If a technical requirement, quota, or constraint is unknown, state the gap or ask — never fabricate defaults or numbers. For outside services, see "Check outside services" in the project summary above.
 - **No blind agreement:** Challenge flawed premises or risky tradeoffs directly before building around them.
 - **Surgical scope:** Do not refactor unrelated code or remove subtle guards without understanding why they exist.
 - **5-step review and test loop (orchestrator workflow for every phase):**
