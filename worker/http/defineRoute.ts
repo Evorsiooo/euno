@@ -50,6 +50,7 @@ export type RateLimitPolicy<
   : CoordinatorRateLimitPolicy;
 
 export interface RouteAuthContext<TInput> {
+  /** On a `required` route this was re-read from the account store; on a `public` route it is the cookie's claim and must not gate access. */
   readonly principal: SessionPrincipal | null;
   readonly input: TInput;
   readonly request: Request;
