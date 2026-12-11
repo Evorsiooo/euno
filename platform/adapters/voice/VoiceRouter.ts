@@ -5,6 +5,7 @@ import type {
   VoiceBudgetView,
   VoiceProviderId,
   VoiceTransport,
+  VoiceUsageMetric,
   VoiceUsageSink,
 } from "../../contracts";
 import { planVoice, type VoicePlan } from "./planVoice";
@@ -198,7 +199,7 @@ export class VoiceRouter {
   }
 
   /** Forwards measured usage (for example participant-minutes) to the shared usage model. */
-  async recordUsage(providerId: VoiceProviderId, amount: number): Promise<void> {
+  async recordUsage(providerId: VoiceProviderId, amount: number, metric?: VoiceUsageMetric): Promise<void> {
     const transport = this.byId.get(providerId);
     if (transport === undefined || !Number.isFinite(amount) || amount < 0) {
       throw new VoiceTransportError("invalid_request", "usage report rejected");
@@ -207,7 +208,7 @@ export class VoiceRouter {
     if (sink === undefined || amount === 0) return;
     await sink.record({
       providerId,
-      metric: transport.capabilities.usageMetric,
+      metric: metric ?? transport.capabilities.usageMetric,
       amount,
       atUtcMs: Math.trunc((this.options.nowFn ?? Date.now)()),
     });
@@ -223,11 +224,13 @@ export class VoiceRouter {
     const transport = this.byId.get(descriptor.providerId);
     if (transport === undefined) return;
     try {
-      const metric = transport.capabilities.usageMetric;
-      if (metric === "voice.minutes") {
-        await this.recordUsage(descriptor.providerId, Math.ceil(ttlSeconds / 60));
-      } else if (metric === "voice.peak_participants" && transport.countParticipants !== undefined) {
-        await this.recordUsage(descriptor.providerId, (await transport.countParticipants(descriptor.roomRef)) + 1);
+      const { usageMetric, alsoMeasuredIn = [] } = transport.capabilities;
+      const metrics = [usageMetric, ...alsoMeasuredIn];
+      if (metrics.includes("voice.minutes")) {
+        await this.recordUsage(descriptor.providerId, Math.ceil(ttlSeconds / 60), "voice.minutes");
+      }
+      if (metrics.includes("voice.peak_participants") && transport.countParticipants !== undefined) {
+        await this.recordUsage(descriptor.providerId, (await transport.countParticipants(descriptor.roomRef)) + 1, "voice.peak_participants");
       }
     } catch (err) {
       this.options.log?.(`usage count failed for ${descriptor.providerId}: ${err instanceof VoiceTransportError ? err.detail : "error"}`);

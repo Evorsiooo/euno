@@ -149,7 +149,9 @@ export function createVoiceRouter(options: VoiceRuntimeOptions): VoiceRouter | n
   }
   // Fail at start, not silently open: every transport's usage source must be declared by the host.
   for (const transport of transports) {
-    usage.registry.require({ metric: transport.capabilities.usageMetric, provider: transport.providerId });
+    for (const metric of [transport.capabilities.usageMetric, ...(transport.capabilities.alsoMeasuredIn ?? [])]) {
+      usage.registry.require({ metric, provider: transport.providerId });
+    }
   }
   return new VoiceRouter({
     transports,

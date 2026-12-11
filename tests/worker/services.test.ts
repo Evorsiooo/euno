@@ -3,6 +3,7 @@ import type { JoinDescriptor } from "../../platform/contracts";
 import { CLOUDFLARE_USAGE_PRESETS } from "../../platform/adapters/cloudflare/usagePresets";
 import { declareCloudflareUsage } from "../../platform/adapters/cloudflare/usageSources";
 import { DAILY_USAGE_PRESETS } from "../../platform/adapters/daily";
+import { LIVEKIT_USAGE_PRESETS } from "../../platform/adapters/livekit";
 import { LocalCoordinator } from "../../platform/adapters/local";
 import { MetricRegistry } from "../../platform/adapters/usage";
 import type { VoiceSessionState } from "../../platform/adapters/voice";
@@ -25,7 +26,7 @@ describe("createUsageRuntime", () => {
   it("lists dated presets without their numbers, resolves known ones and returns null for unknown ones", () => {
     const { usage } = makeServices();
     const listed = usage.admin.listPresets();
-    expect(listed.map((p) => p.id)).toEqual([...CLOUDFLARE_USAGE_PRESETS, ...DAILY_USAGE_PRESETS].map((p) => p.id));
+    expect(listed.map((p) => p.id)).toEqual([...CLOUDFLARE_USAGE_PRESETS, ...DAILY_USAGE_PRESETS, ...LIVEKIT_USAGE_PRESETS].map((p) => p.id));
     expect(Object.keys(listed[0] ?? {}).sort()).toEqual(["checkedOn", "id", "name", "provider", "sourceUrl"]);
     expect(usage.admin.presetLimits(CLOUDFLARE_USAGE_PRESETS[0]?.id ?? "")?.length).toBeGreaterThan(0);
     expect(usage.admin.presetLimits("no-such-preset")).toBeNull();
@@ -140,6 +141,7 @@ describe("createVoiceRouter with Daily and LiveKit", () => {
     const descriptor = { providerId: "livekit", clientKind: "livekit", endpoint: "wss://lk.example", token: "t", expiresAtUtcMs: 0, roomRef: "c:s" };
     for (let i = 0; i < 3; i += 1) await router?.recordJoinUsage(descriptor, 60);
     expect(usage.recorder.pendingAmount("voice.peak_participants", "livekit")).toBe(7);
+    expect(usage.recorder.pendingAmount("voice.minutes", "livekit")).toBe(3);
   });
 
   it("fails at start when a configured provider's usage source was not declared", () => {

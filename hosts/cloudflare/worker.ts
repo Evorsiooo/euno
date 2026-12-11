@@ -8,7 +8,7 @@ import {
   declareCloudflareUsage,
 } from "../../platform/adapters/cloudflare";
 import { DAILY_USAGE_PRESETS, declareDailyUsage } from "../../platform/adapters/daily";
-import { declareLiveKitUsage } from "../../platform/adapters/livekit";
+import { LIVEKIT_USAGE_PRESETS, declareLiveKitUsage } from "../../platform/adapters/livekit";
 import { MetricRegistry } from "../../platform/adapters/usage";
 import { createApp, type AppBindings, type AppServices } from "../../worker/app";
 import { parseAppConfig, type ConfigSource } from "../../worker/config";
@@ -70,7 +70,7 @@ function buildRuntime(env: Env): HostRuntime {
   const usage = createUsageRuntime({
     registry,
     store: coordinator,
-    presets: [...CLOUDFLARE_USAGE_PRESETS, ...DAILY_USAGE_PRESETS],
+    presets: [...CLOUDFLARE_USAGE_PRESETS, ...DAILY_USAGE_PRESETS, ...LIVEKIT_USAGE_PRESETS],
     log: (detail) => console.error(`euno: ${detail}`),
     openDatabase: (recorder) =>
       new CloudflareD1Database(env.DB, {

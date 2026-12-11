@@ -5,6 +5,7 @@ import type {
   VoiceBudgetView,
   VoiceProviderId,
   VoiceTransport,
+  VoiceUsageMetric,
   VoiceUsageSink,
 } from "../../contracts";
 import { VOICE_GROUP } from "../../settings";
@@ -31,27 +32,41 @@ export function createVoiceBudgetView(
   /** Percent of the hard limit at which `prepare` starts (the `voice` setting). Read on every call. */
   prepareAtPercent: () => number | Promise<number> = () => DEFAULT_VOICE_SETTINGS.prepareAtPercent,
 ): VoiceBudgetView {
-  const metricOf = new Map(transports.map((t) => [t.providerId, t.capabilities.usageMetric] as const));
+  const metricsOf = new Map(
+    transports.map((t) => [t.providerId, [t.capabilities.usageMetric, ...(t.capabilities.alsoMeasuredIn ?? [])]] as const),
+  );
   return {
     async state(providerId: VoiceProviderId): Promise<VoiceBudgetState> {
-      const metric = metricOf.get(providerId);
-      if (metric === undefined) {
+      const metrics = metricsOf.get(providerId);
+      if (metrics === undefined) {
         return "exhausted";
       }
-      const decision = await evaluator.check({ metric, provider: providerId });
-      if (!decision.enforced) {
-        return "ok";
-      }
-      if (decision.state === "hard") {
-        return "exhausted";
-      }
-      if (decision.state !== "ok") {
-        return decision.shedOptional ? "switch" : "ok";
-      }
-      const percent = await prepareAtPercent();
-      return decision.hardLimit !== null && decision.used >= (decision.hardLimit * percent) / 100 ? "prepare" : "ok";
+      const states = await Promise.all(metrics.map((metric) => stateOfMetric(evaluator, providerId, metric, prepareAtPercent)));
+      return states.reduce((worst, next) => (SEVERITY[next] > SEVERITY[worst] ? next : worst), "ok" as VoiceBudgetState);
     },
   };
+}
+
+const SEVERITY: Readonly<Record<VoiceBudgetState, number>> = { ok: 0, prepare: 1, switch: 2, exhausted: 3 };
+
+async function stateOfMetric(
+  evaluator: UsageEvaluator,
+  providerId: VoiceProviderId,
+  metric: VoiceUsageMetric,
+  prepareAtPercent: () => number | Promise<number>,
+): Promise<VoiceBudgetState> {
+  const decision = await evaluator.check({ metric, provider: providerId });
+  if (!decision.enforced) {
+    return "ok";
+  }
+  if (decision.state === "hard") {
+    return "exhausted";
+  }
+  if (decision.state !== "ok") {
+    return decision.shedOptional ? "switch" : "ok";
+  }
+  const percent = await prepareAtPercent();
+  return decision.hardLimit !== null && decision.used >= (decision.hardLimit * percent) / 100 ? "prepare" : "ok";
 }
 
 /**

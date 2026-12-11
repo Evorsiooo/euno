@@ -56,15 +56,16 @@ function parseServerUrl(raw: string): { readonly wsUrl: string; readonly httpUrl
  * `openRoom` only names the room. The server API (list people, delete a room) is used for the
  * concurrent-participant count and for ending a show. Claims follow
  * https://docs.livekit.io/frontends/authentication/tokens/ and the server API
- * https://docs.livekit.io/reference/server/server-apis/. The free allowance is a cap on people at
- * once, so the capability metric is `voice.peak_participants`.
+ * https://docs.livekit.io/reference/server/server-apis/. The free plan limits participant-minutes
+ * (`voice.minutes`) and people at once (`voice.peak_participants`); both are counted.
  */
 export class LiveKitVoiceTransport implements VoiceTransport {
   readonly providerId = "livekit";
   readonly capabilities: VoiceCapabilities = {
     audioOnly: true,
     maxParticipants: null,
-    usageMetric: "voice.peak_participants",
+    usageMetric: "voice.minutes",
+    alsoMeasuredIn: ["voice.peak_participants"],
   };
 
   private readonly wsUrl: string;

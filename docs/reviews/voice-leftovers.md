@@ -17,6 +17,9 @@ Two independent read-only reviewers (fresh agents, no writer history). First rev
 - `end` could report success without ending a show that changed under it. It now retries and then answers "unavailable" (test added).
 - ADR 0003 decision 7 now says room references live in `voice_sessions`; the stale "step 3" note in roadmap step 4 is corrected.
 
+## Added after the reviews (owner decision, 2026-12-11)
+- LiveKit also counts `voice.minutes` with a 5,000-minute seed preset (switch at 80%); its budget is the worse of minutes and people at once. Small change, covered by new tests; not re-reviewed separately.
+
 ## Left open, on purpose
 - Anyone can ask to listen, and each ask counts a whole join, so a few visitors can use up the free minutes (documented; the per-listener cap is the Future-list item).
 - Usage is an estimate (a join counts its whole life), and the peak metric can read high when two joins race. Both err toward switching early.

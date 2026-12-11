@@ -208,7 +208,7 @@ describe("LiveKitVoiceTransport", () => {
     expect((await local.createJoin({ roomRef: "r", participantId: "p", role: "listener", ttlSeconds: 60 })).endpoint).toBe("ws://localhost:7880");
   });
 
-  it("declares its allowance as people at once", () => {
-    expect(livekit().capabilities).toEqual({ audioOnly: true, maxParticipants: null, usageMetric: "voice.peak_participants" });
+  it("declares both its allowances: minutes and people at once", () => {
+    expect(livekit().capabilities).toEqual({ audioOnly: true, maxParticipants: null, usageMetric: "voice.minutes", alsoMeasuredIn: ["voice.peak_participants"] });
   });
 });

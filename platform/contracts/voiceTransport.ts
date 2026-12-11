@@ -23,6 +23,8 @@ export interface VoiceCapabilities {
   readonly maxParticipants: number | null;
   /** The metric this provider's free allowance is measured in. */
   readonly usageMetric: VoiceUsageMetric;
+  /** Further metrics the provider limits, counted and checked next to `usageMetric` (for example people at once). */
+  readonly alsoMeasuredIn?: readonly VoiceUsageMetric[];
 }
 
 /** Tells a browser which client library to load and what to pass it. */

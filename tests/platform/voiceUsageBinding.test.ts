@@ -136,3 +136,30 @@ describe("voice usage sink: people at once (high-water mark)", () => {
     expect(await view.state("lk")).toBe("exhausted");
   });
 });
+
+describe("voice budget view: a provider with two limits", () => {
+  it("answers the worst state of its metrics", async () => {
+    const registry = makeRegistry();
+    registry.declare({ metric: "voice.peak_participants", provider: "voice-a", unit: "people", window: "day", label: "People" });
+    const store = new MemoryUsageStore();
+    const settingsStore = new MemoryUsageSettingsStore();
+    const evaluator = new CachedUsageEvaluator({ registry, store, settingsStore, nowFn: () => T0 });
+    await settingsStore.saveChange({
+      upsertLimits: [
+        limit({ provider: "voice-a", metric: "voice.minutes", softLimit: 80, hardLimit: 100 }),
+        limit({ provider: "voice-a", metric: "voice.peak_participants", softLimit: 8, hardLimit: 10 }),
+      ],
+    });
+    const view = createVoiceBudgetView(evaluator, [
+      { providerId: "voice-a", capabilities: { audioOnly: true, maxParticipants: null, usageMetric: "voice.minutes", alsoMeasuredIn: ["voice.peak_participants"] } },
+    ]);
+    expect(await view.state("voice-a")).toBe("ok");
+    await store.addUsage([{ metric: "voice.peak_participants", provider: "voice-a", window: "day", amount: 9 }], T0);
+    evaluator.invalidate();
+    expect(await view.state("voice-a")).toBe("switch");
+    await store.addUsage([{ metric: "voice.minutes", provider: "voice-a", window: "month", amount: 75 }], T0);
+    await store.addUsage([{ metric: "voice.peak_participants", provider: "voice-a", window: "day", amount: 1 }], T0);
+    evaluator.invalidate();
+    expect(await view.state("voice-a")).toBe("exhausted");
+  });
+});
