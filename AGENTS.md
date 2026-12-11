@@ -80,6 +80,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
 - **Package manager & runtime:** `npm` (on Windows PowerShell with restricted scripts, use `npm.cmd` / `npx.cmd`), TypeScript `5.9` (`strict: true`, `noUncheckedIndexedAccess: true`), Vite `7` + `@cloudflare/vite-plugin`, Hono `4`, Drizzle ORM (`sqlite` dialect), Zod `4`, Wrangler `4`.
 - **Git in a sandbox:** if `.git` points outside the workspace sandbox, run `git` commands unsandboxed so history and diffs stay accurate.
 - **Verified scripts:**
+  - `npm run db:bundle` (`node scripts/bundle-migrations.mjs`) — Rewrite `platform/db/bundledMigrations.ts` from `drizzle/migrations`; `db:bundle:check` only compares.
   - `npm run cf-typegen` (`wrangler types`) — Regenerate `worker-configuration.d.ts` from `wrangler.jsonc`.
   - `npm run dev` (`vite`) — Start local Vite + Cloudflare Workers (`workerd`) dev server.
   - `npm run build` (`vite build`) / `npm run build:no-modules` (`node scripts/build-no-modules.mjs`) — Build client + Worker bundles with optional modules enabled or stripped.
@@ -94,6 +95,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
 - **Directory map:**
   - `core/` — Pure broadcast/clock/audio primitives (zero DOM, UI, vendor SDK, or module imports).
   - `platform/contracts/` & `platform/adapters/` & `platform/db/` — Provider interfaces, Drizzle SQLite schema, and Cloudflare adapters (`ChannelCoordinator` SQLite Durable Object).
+  - `platform/db/` — The Drizzle schema, the self-migrating `migrator.ts`, the generated-secrets store, and `bundledMigrations.ts` (generated: run `npm run db:bundle` after `drizzle-kit generate`).
   - `platform/settings/` — The admin setting groups: each setting's seed default and safety bounds. A new tuning number goes here, not into code ([multi-host.md](docs/architecture/multi-host.md), "Admin settings").
   - `modules/` — Optional module contracts (`types.ts`), toggleable registry (`registry.ts`), and starter template (`_template/`).
   - `packages/client/` — `@euno/client` headless external-site SDK.

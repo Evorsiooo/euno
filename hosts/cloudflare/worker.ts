@@ -10,9 +10,12 @@ import {
 import { DAILY_USAGE_PRESETS, declareDailyUsage } from "../../platform/adapters/daily";
 import { LIVEKIT_USAGE_PRESETS, declareLiveKitUsage } from "../../platform/adapters/livekit";
 import { MetricRegistry } from "../../platform/adapters/usage";
+import { BUNDLED_MIGRATIONS } from "../../platform/db/bundledMigrations";
 import { createApp, type AppBindings, type AppServices } from "../../worker/app";
+import { BootstrapError, prepareConfig } from "../../worker/bootstrap";
 import { parseAppConfig, type ConfigSource } from "../../worker/config";
-import { createUsageRuntime, createVoiceRouter, createVoiceShowService } from "../../worker/services";
+import { createCleanupServices, createUsageRuntime, createVoiceRouter, createVoiceShowService } from "../../worker/services";
+import { createR2Storage, parseR2Config } from "./r2Storage";
 
 /**
  * Cloudflare Workers host. Reads the Worker's bindings and settings, builds
@@ -27,7 +30,8 @@ interface HostRuntime {
 }
 
 // One runtime per `env`: the first request of an isolate builds it, later ones reuse it.
-const runtimes = new WeakMap<object, HostRuntime>();
+// A runtime that failed to start is dropped, so the next request tries again.
+const runtimes = new WeakMap<object, Promise<HostRuntime>>();
 
 function assertRequiredBindings(env: Env): void {
   const missing: string[] = [];
@@ -59,9 +63,11 @@ function readConfigSource(env: Env): ConfigSource {
   return source;
 }
 
-function buildRuntime(env: Env): HostRuntime {
+async function buildRuntime(env: Env): Promise<HostRuntime> {
   // Workers allow at most 100,000 PBKDF2 rounds (ADR 0003); a deploy may set a lower ceiling.
-  const config = parseAppConfig({ PBKDF2_ITERATIONS_CEILING: "100000", ...readConfigSource(env) });
+  const source = readConfigSource(env);
+  const parsedConfig = parseAppConfig({ PBKDF2_ITERATIONS_CEILING: "100000", ...source });
+  const r2 = parseR2Config(source);
   const coordinator = new CloudflareCoordinator({ namespace: env.COORDINATOR });
   const registry = new MetricRegistry();
   declareCloudflareUsage(registry);
@@ -74,9 +80,16 @@ function buildRuntime(env: Env): HostRuntime {
     log: (detail) => console.error(`euno: ${detail}`),
     openDatabase: (recorder) =>
       new CloudflareD1Database(env.DB, {
-        ...(config.databaseMaxBatchSize === null ? {} : { maxBatchSize: config.databaseMaxBatchSize }),
+        ...(parsedConfig.databaseMaxBatchSize === null ? {} : { maxBatchSize: parsedConfig.databaseMaxBatchSize }),
         usage: { recorder, provider: CLOUDFLARE_D1_PROVIDER },
       }),
+  });
+  // First start: bring the schema up to date and make the secrets the owner did not set (shared code).
+  const config = await prepareConfig({
+    database: usage.database,
+    config: parsedConfig,
+    migrations: BUNDLED_MIGRATIONS,
+    log: (detail) => console.info(`euno: ${detail}`),
   });
   const voiceLog = (detail: string): void => console.error(`euno: voice: ${detail}`);
   const voice = createVoiceRouter({ config: config.voice, usage, log: voiceLog });
@@ -86,31 +99,56 @@ function buildRuntime(env: Env): HostRuntime {
     settings: usage.settings,
     voice,
     voiceShows: createVoiceShowService(voice, usage, voiceLog),
-    // Not wired: needs the R2 storage wiring (roadmap step 8). `createCleanupServices` is ready for it.
-    cleanup: null,
+    // Cleanup deletes objects, so it runs only when R2 storage is set up (`R2_PUBLIC_URL`).
+    cleanup:
+      r2 === null
+        ? null
+        : createCleanupServices({
+            db: usage.database,
+            storage: createR2Storage({ bucket: env.MEDIA_PRIMARY, config: r2, database: usage.database, settings: usage.settings }),
+            settings: usage.settings,
+            log: (detail) => console.error(`euno: cleanup: ${detail}`),
+          }),
     clientAddress: (request) => request.headers.get("cf-connecting-ip"),
   };
   return { app: createApp(services, config), services };
 }
 
-function resolveRuntime(env: Env): HostRuntime {
+function resolveRuntime(env: Env): Promise<HostRuntime> {
   const cached = runtimes.get(env);
   if (cached !== undefined) {
     return cached;
   }
   const built = buildRuntime(env);
   runtimes.set(env, built);
+  built.catch(() => {
+    if (runtimes.get(env) === built) {
+      runtimes.delete(env);
+    }
+  });
   return built;
 }
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     assertRequiredBindings(env);
-    const { app, services } = resolveRuntime(env);
+    const isApi = new URL(request.url).pathname.startsWith("/api/");
+    let runtime: HostRuntime;
+    try {
+      runtime = await resolveRuntime(env);
+    } catch (error) {
+      if (!(error instanceof BootstrapError)) {
+        throw error;
+      }
+      // The database could not be prepared (for example, it was briefly down). Say nothing about why.
+      console.error(`euno: start-up failed: ${error.message}`, error.cause);
+      return isApi ? new Response(JSON.stringify({ ok: false, error: { code: "SERVICE_UNAVAILABLE", message: "Service unavailable" } }), { status: 503, headers: { "content-type": "application/json; charset=utf-8" } }) : env.ASSETS.fetch(request);
+    }
+    const { app, services } = runtime;
     // Every invocation of this Worker is billed, so each one is counted; the count is flushed after the response.
     services.usage.recorder.recordUsage("http.requests", CLOUDFLARE_WORKERS_PROVIDER, 1);
     ctx.waitUntil(services.usage.recorder.flushIfDue());
-    if (new URL(request.url).pathname.startsWith("/api/")) {
+    if (isApi) {
       return app.fetch(request, env, ctx);
     }
     return env.ASSETS.fetch(request);
