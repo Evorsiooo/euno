@@ -44,6 +44,8 @@ interface DeckHost {
   basePosition: number;
   baseAt: number;
   rate: number;
+  /** A speed ramp the host was asked to run (monotonic ms). Before it starts the deck keeps `rate`; after it ends it holds `to`. */
+  ramp: { readonly startAt: number; readonly durationMs: number; readonly from: number; readonly to: number } | null;
   audibleSince: number | null;
 }
 
@@ -86,7 +88,11 @@ export class Sim {
   }
 
   private emptyHost(): DeckHost {
-    return { generation: 0, itemId: null, playing: false, basePosition: 0, baseAt: 0, rate: 1, audibleSince: null };
+    return { generation: 0, itemId: null, playing: false, basePosition: 0, baseAt: 0, rate: 1, ramp: null, audibleSince: null };
+  }
+
+  private serverToMono(utc: number): number {
+    return utc - SERVER_OFFSET_MS;
   }
 
   serverNow(at = this.now): number {
@@ -139,9 +145,27 @@ export class Sim {
     }
   }
 
+  /** Media ms the deck covers between two moments: the integral of its rate, including any ramp. */
+  private covered(host: DeckHost, from: number, to: number): number {
+    const ramp = host.ramp;
+    if (ramp === null) {
+      return (to - from) * host.rate;
+    }
+    const end = ramp.startAt + ramp.durationMs;
+    const rateAt = (t: number): number => (t <= ramp.startAt ? host.rate : t >= end ? ramp.to : ramp.from + ((ramp.to - ramp.from) * (t - ramp.startAt)) / ramp.durationMs);
+    const cuts = [from, ...[ramp.startAt, end].filter((t) => t > from && t < to), to];
+    let total = 0;
+    for (let i = 0; i + 1 < cuts.length; i += 1) {
+      const a = cuts[i] as number;
+      const b = cuts[i + 1] as number;
+      total += ((rateAt(a) + rateAt(b)) / 2) * (b - a);
+    }
+    return total;
+  }
+
   position(deck: DeckId, at = this.now): number {
     const host = this.decks[deck];
-    return host.playing ? Math.round(host.basePosition + (at - host.baseAt) * host.rate) : host.basePosition;
+    return host.playing ? Math.round(host.basePosition + this.covered(host, host.baseAt, at)) : host.basePosition;
   }
 
   private startDeck(deck: DeckId, positionMs: number): void {
@@ -171,15 +195,6 @@ export class Sim {
         this.decks[command.deck].playing = false;
         this.audibleStop(command.deck);
         break;
-      case "seek_deck":
-        this.decks[command.deck].basePosition = command.positionMs;
-        this.decks[command.deck].baseAt = this.now;
-        break;
-      case "set_deck_rate":
-        this.decks[command.deck].basePosition = this.position(command.deck);
-        this.decks[command.deck].baseAt = this.now;
-        this.decks[command.deck].rate = command.rate;
-        break;
       case "schedule_transition": {
         const startAt = Math.max(this.now, command.startsAtUtcMs - SERVER_OFFSET_MS);
         const { toDeck, toGeneration, toStartPositionMs } = command;
@@ -205,6 +220,32 @@ export class Sim {
         break;
       case "cancel_transition":
         break;
+      default:
+        this.executeSpeed(command);
+    }
+  }
+
+  /** Seeks and speed changes. */
+  private executeSpeed(command: Extract<PlaybackCommand, { type: "seek_deck" | "set_deck_rate" | "ramp_deck_rate" }>): void {
+    switch (command.type) {
+      case "seek_deck":
+        this.decks[command.deck].basePosition = command.positionMs;
+        this.decks[command.deck].baseAt = this.now;
+        break;
+      case "set_deck_rate":
+        this.decks[command.deck].basePosition = this.position(command.deck);
+        this.decks[command.deck].baseAt = this.now;
+        this.decks[command.deck].rate = command.rate;
+        break;
+      case "ramp_deck_rate": {
+        const host = this.decks[command.deck];
+        if (host.generation === command.generation) {
+          host.basePosition = this.position(command.deck);
+          host.baseAt = this.now;
+          host.ramp = { startAt: this.serverToMono(command.startsAtUtcMs), durationMs: command.durationMs, from: command.fromRate, to: command.toRate };
+        }
+        break;
+      }
     }
   }
 

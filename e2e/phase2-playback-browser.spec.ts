@@ -13,6 +13,13 @@ declare global {
       log: string[];
       /** How each scheduled transition was started: on the audio clock, or by a timer. */
       starts: string[];
+      /** Wall-clock time of each seek the machine asked for, and the server time the tempo plan of track 2 ends. */
+      seekTimes: number[];
+      /** Wall-clock time of each `set_deck_rate` command (the first one is the plan's own). */
+      rateTimes: number[];
+      /** What each seek was asked for and what the element reported at that moment (diagnostics for real-engine behaviour). */
+      seekInfo: { atUtcMs: number; targetMs: number; elementMs: number; rate: number }[];
+      tempoPlanEndUtcMs: number;
       gains: Record<"A" | "B", GainNode>;
       decks: Record<"A" | "B", HTMLAudioElement>;
       state(): CoreModuleNs.PlaybackState;
@@ -23,9 +30,10 @@ declare global {
 /**
  * Installs a small host on the page: two real audio elements, a real
  * AudioContext, and real media and network events feeding the playback machine.
- * `scenario` picks the timeline: the second track overlaps the first.
+ * `scenario` picks the timeline: the second track overlaps the first, and in
+ * `tempo` it also plays faster through the overlap and eases back to normal speed.
  */
-async function installHost(page: Page, scenario: "good" | "bad-media"): Promise<void> {
+async function installHost(page: Page, scenario: "good" | "bad-media" | "tempo"): Promise<void> {
   await page.evaluate(
     async ({ coreUrl, kind }) => {
       const core = (await import(/* @vite-ignore */ coreUrl)) as CoreModule;
@@ -45,13 +53,16 @@ async function installHost(page: Page, scenario: "good" | "bad-media"): Promise<
       const url1 = kind === "bad-media" ? "/media/does-not-exist.wav" : makeWavUrl(8);
       const items = core.parseScheduledTimeline([
         { channelId: "c", itemId: "t1", trackId: "t1", mediaUrl: url1, startUtcMs: now0 - 500, durationMs: 3_500, cueInMs: 0, integratedLufs: null, truePeakDb: null, isJingle: false },
-        { channelId: "c", itemId: "t2", trackId: "t2", mediaUrl: makeWavUrl(8), startUtcMs: now0 + 2_500, durationMs: 4_000, cueInMs: 1_000, integratedLufs: null, truePeakDb: null, isJingle: false },
+        { channelId: "c", itemId: "t2", trackId: "t2", mediaUrl: makeWavUrl(8), startUtcMs: now0 + 2_500, durationMs: 4_000, cueInMs: 1_000, integratedLufs: null, truePeakDb: null, isJingle: false, ...(kind === "tempo" ? { tempoRatio: 1.05, tempoReturnMs: 1_500 } : {}) },
       ]).items;
 
       const decks = { A: new Audio(), B: new Audio() } as Record<"A" | "B", HTMLAudioElement>;
       const generation: Record<"A" | "B", number> = { A: 0, B: 0 };
       const expectedPause: Record<"A" | "B", boolean> = { A: false, B: false };
       const log: string[] = [];
+      const seekTimes: number[] = [];
+      const rateTimes: number[] = [];
+      const seekInfo: { atUtcMs: number; targetMs: number; elementMs: number; rate: number }[] = [];
       const audioCtx = new AudioContext();
       // Each deck's sound goes through its own gain node, so fades run on the audio clock.
       const gains = { A: audioCtx.createGain(), B: audioCtx.createGain() } as Record<"A" | "B", GainNode>;
@@ -70,8 +81,10 @@ async function installHost(page: Page, scenario: "good" | "bad-media"): Promise<
         if (Math.abs(el.currentTime * 1_000 - positionMs) > 300) el.currentTime = positionMs / 1_000;
         void el.play().catch(() => log.push(`play-blocked-${deck}`));
       };
+      const rampTimers: Partial<Record<"A" | "B", number>> = {};
       const stop = (deck: "A" | "B", release: boolean): void => {
         expectedPause[deck] = true;
+        if (release) window.clearInterval(rampTimers[deck]);
         decks[deck].pause();
         if (release) { decks[deck].removeAttribute("src"); decks[deck].load(); }
       };
@@ -105,6 +118,26 @@ async function installHost(page: Page, scenario: "good" | "bad-media"): Promise<
         }
       };
 
+      // The return to normal speed runs here, on a timer, from the plan the machine sent; the machine never steps the rate.
+      const runRamp = (cmd: Extract<CoreModuleNs.PlaybackCommand, { type: "ramp_deck_rate" }>): void => {
+        window.clearInterval(rampTimers[cmd.deck]);
+        const step = (): void => {
+          if (generation[cmd.deck] !== cmd.generation) { window.clearInterval(rampTimers[cmd.deck]); return; }
+          const into = Date.now() - cmd.startsAtUtcMs;
+          const progress = cmd.durationMs === 0 ? (into >= 0 ? 1 : 0) : Math.min(1, Math.max(0, into / cmd.durationMs));
+          decks[cmd.deck].playbackRate = cmd.fromRate + (cmd.toRate - cmd.fromRate) * progress;
+          if (progress >= 1) window.clearInterval(rampTimers[cmd.deck]);
+        };
+        step();
+        rampTimers[cmd.deck] = window.setInterval(step, 50);
+      };
+
+      const adjustDeck = (cmd: Extract<CoreModuleNs.PlaybackCommand, { type: "seek_deck" | "set_deck_rate" | "ramp_deck_rate" }>): void => {
+        if (cmd.type === "seek_deck") { seekTimes.push(Date.now()); seekInfo.push({ atUtcMs: Date.now(), targetMs: cmd.positionMs, elementMs: Math.round(decks[cmd.deck].currentTime * 1_000), rate: decks[cmd.deck].playbackRate }); decks[cmd.deck].currentTime = cmd.positionMs / 1_000; }
+        else if (cmd.type === "set_deck_rate") { rateTimes.push(Date.now()); decks[cmd.deck].playbackRate = cmd.rate; }
+        else runRamp(cmd);
+      };
+
       const execute = (cmd: CoreModuleNs.PlaybackCommand): void => {
         log.push(cmd.type);
         switch (cmd.type) {
@@ -115,6 +148,10 @@ async function installHost(page: Page, scenario: "good" | "bad-media"): Promise<
             gains[cmd.deck].gain.value = cmd.gain;
             generation[cmd.deck] = cmd.generation;
             expectedPause[cmd.deck] = false;
+            window.clearInterval(rampTimers[cmd.deck]);
+            // Tempo matching only changes speed, never pitch. The real player must check `preservesPitch` first and report `allowTempoMatch` false where it is missing; this test page runs where it exists.
+            el.preservesPitch = true;
+            el.playbackRate = 1;
             el.muted = true; el.preload = "auto"; el.src = cmd.item.mediaUrl;
             el.addEventListener("canplay", () => {
               if (generation[cmd.deck] === cmd.generation) { el.currentTime = cmd.startPositionMs / 1_000; host.send((now) => ({ type: "deck_ready", now, deck: cmd.deck, generation: cmd.generation, durationMs: Math.round(el.duration * 1_000) })); }
@@ -124,18 +161,22 @@ async function installHost(page: Page, scenario: "good" | "bad-media"): Promise<
           case "play_deck": expectedPause[cmd.deck] = false; play(cmd.deck, cmd.positionMs); break;
           case "pause_deck": stop(cmd.deck, false); break;
           case "release_deck": stop(cmd.deck, true); break;
-          case "seek_deck": decks[cmd.deck].currentTime = cmd.positionMs / 1_000; break;
-          case "set_deck_rate": decks[cmd.deck].playbackRate = cmd.rate; break;
           case "schedule_transition": scheduleTransition(cmd); break;
           case "resync_clock": host.send((now) => ({ type: "clock_synced", now, serverNowUtcMs: core.utcMs(Date.now()) })); break;
           case "request_timeline_refresh": host.send((now) => ({ type: "timeline_loaded", now, items, serverNowUtcMs: core.utcMs(Date.now()) })); break;
           case "cancel_transition": break;
+          default: adjustDeck(cmd);
         }
       };
 
       const host = {
         log,
         starts,
+        seekTimes,
+        rateTimes,
+        seekInfo,
+        // Track 2 starts at now0 + 2,500 ms; the tempo plan holds 500 ms (the overlap) and returns over 1,500 ms.
+        tempoPlanEndUtcMs: now0 + 2_500 + 500 + 1_500,
         gains,
         decks,
         state: () => state,
@@ -208,5 +249,31 @@ test("real network events and a failing media file: generic recovery, clock resy
   await context.setOffline(true);
   await context.setOffline(false);
   await expect.poll(() => page.evaluate(() => window.__host?.log.filter((c) => c === "resync_clock").length ?? 0)).toBeGreaterThan(resyncsBefore);
+  expect(pageErrors).toEqual([]);
+});
+
+test("tempo matching on real audio elements: the incoming deck plays faster with pitch kept, then eases back to normal speed", async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on("pageerror", (err) => pageErrors.push(err.message));
+  await page.goto("/");
+  await page.mouse.click(10, 10);
+  await installHost(page, "tempo");
+
+  // The standby deck is loaded early and gets its speed right away, before it is heard.
+  await expect.poll(() => page.evaluate(() => window.__host?.decks.B.playbackRate ?? 1), { timeout: 8_000 }).toBeGreaterThan(1.04);
+  expect(await page.evaluate(() => window.__host?.decks.B.preservesPitch)).toBe(true);
+  expect(await page.evaluate(() => window.__host?.log.includes("ramp_deck_rate"))).toBe(true);
+
+  // After the overlap and the return, the deck plays at normal speed and was not seeked during the plan.
+  await expect.poll(() => page.evaluate(() => window.__host?.state().transport), { timeout: 8_000 }).toMatchObject({ kind: "playing", deck: "B" });
+  await expect.poll(() => page.evaluate(() => window.__host?.decks.B.playbackRate ?? 2), { timeout: 8_000 }).toBeCloseTo(1, 3);
+  // The machine does not correct drift while the plan runs. (After it, the real engine may seek: that is real-device data, not a failure here.)
+  expect(await page.evaluate(() => window.__host?.seekTimes.filter((at) => at < (window.__host?.tempoPlanEndUtcMs ?? 0)))).toEqual([]);
+  // Nor a speed nudge: the only rate command before the plan ends is the plan's own.
+  expect(await page.evaluate(() => window.__host?.rateTimes.filter((at) => at < (window.__host?.tempoPlanEndUtcMs ?? 0)).length)).toBe(1);
+  // Record what the engine did after the plan (real-device data for the roadmap).
+  console.log("tempo-test seeks after plan end (ms):", JSON.stringify(await page.evaluate(() => window.__host?.seekTimes.map((at) => at - (window.__host?.tempoPlanEndUtcMs ?? 0)))));
+  console.log("tempo-test seek details:", JSON.stringify(await page.evaluate(() => window.__host?.seekInfo)));
+  expect(await page.evaluate(() => window.__host?.decks.B.paused)).toBe(false);
   expect(pageErrors).toEqual([]);
 });

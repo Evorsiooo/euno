@@ -2,8 +2,10 @@
  * Deck helpers: loading, stopping and reading deck observations.
  */
 import { computeLoudnessGainLinear } from "../automix/loudness";
-import { mediaPlus, type MediaMs, type MonoMs } from "../clock/time";
+import { mediaPlus, type MediaMs, type MonoMs, type UtcMs } from "../clock/time";
 import { type ResolvedPlaybackConfig } from "./config";
+import { mediaAdvanceMs } from "./tempo";
+import { tempoEndUtcMs, tempoShapeOf } from "./timeline";
 import { type DeckId, type DeckState, type PlaybackCommand, type PlaybackState, type TimelineItem } from "./types";
 
 /** The other deck. */
@@ -63,8 +65,17 @@ export function loadDeck(
   };
 }
 
-/** Where the deck is now: its last report, moved forward by the time since, at its rate. `null` if unknown or too old. */
-export function observedPositionNow(deck: DeckState, now: MonoMs, maxAgeMs: number): MediaMs | null {
+/** The item as this device will play it: without its tempo plan when the device does not tempo match. Decided once, at load. */
+export function withTempoPolicy(item: TimelineItem, tempoAllowed: boolean): TimelineItem {
+  return tempoAllowed || item.tempoRatio === 1 ? item : { ...item, tempoRatio: 1, tempoHoldMs: 0, tempoReturnMs: 0 };
+}
+
+/**
+ * Where the deck is now: its last report, moved forward by the time since. While
+ * the item's tempo plan is running that is the planned speed; after it, the
+ * deck's own rate. `null` if unknown or too old.
+ */
+export function observedPositionNow(deck: DeckState, now: MonoMs, maxAgeMs: number, serverNow: UtcMs): MediaMs | null {
   if (deck.position === null) {
     return null;
   }
@@ -72,5 +83,15 @@ export function observedPositionNow(deck: DeckState, now: MonoMs, maxAgeMs: numb
   if (age > maxAgeMs) {
     return null;
   }
-  return mediaPlus(deck.position.mediaMs, Math.round(age * deck.rate));
+  const item = deck.slot?.item;
+  if (item === undefined || item.tempoRatio === 1) {
+    return mediaPlus(deck.position.mediaMs, Math.round(age * deck.rate));
+  }
+  const reportedAt = serverNow - age;
+  const planEnd = tempoEndUtcMs(item);
+  const shape = tempoShapeOf(item);
+  const inPlan = Math.max(0, Math.min(serverNow, planEnd) - reportedAt);
+  const afterPlan = age - inPlan;
+  const planned = reportedAt < planEnd ? mediaAdvanceMs(shape, Math.min(serverNow, planEnd) - item.startUtcMs) - mediaAdvanceMs(shape, reportedAt - item.startUtcMs) : 0;
+  return mediaPlus(deck.position.mediaMs, Math.round(planned + afterPlan * deck.rate));
 }

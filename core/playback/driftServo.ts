@@ -45,6 +45,12 @@ export interface DriftEvaluationInput {
   readonly actualPositionMs: MediaMs;
   /** Rate currently set on the deck. */
   readonly playbackRate: number;
+  /**
+   * Rate the schedule plans for the deck right now (tempo matching), default `1`.
+   * Corrections are made around it: nudges stay within the usual margin of this rate
+   * and a deck sitting on it needs no nudge.
+   */
+  readonly plannedRate?: number;
   /** Monotonic ms since the deck was loaded. */
   readonly sinceLoadMs: number;
   /** Monotonic ms since the last seek on this deck, or `null` if none. */
@@ -250,16 +256,19 @@ export function evaluatePlaybackDrift(
   const expectedPositionMs = input.expectedPositionMs;
   const driftMs = expectedPositionMs - input.actualPositionMs;
   const absDriftMs = Math.abs(driftMs);
+  const planned = input.plannedRate ?? 1;
 
   if (absDriftMs <= cfg.deadbandMs) {
-    if (Math.abs(input.playbackRate - 1) > 1e-6) {
-      return { kind: "rate_nudge", playbackRate: 1, driftMs, expectedPositionMs };
+    if (Math.abs(input.playbackRate - planned) > 1e-6) {
+      return { kind: "rate_nudge", playbackRate: planned, driftMs, expectedPositionMs };
     }
     return { kind: "noop", driftMs, expectedPositionMs };
   }
 
   if (absDriftMs <= cfg.hardSeekThresholdMs) {
-    return evaluateWithinSoftBand(input.engineProfile, driftMs, expectedPositionMs, cfg);
+    const nudge = evaluateWithinSoftBand(input.engineProfile, driftMs, expectedPositionMs, cfg);
+    // The nudge is computed around 1; move it to sit around the planned rate, with the same margin.
+    return nudge.kind === "rate_nudge" ? { ...nudge, playbackRate: Math.round((nudge.playbackRate + planned - 1) * 10_000) / 10_000 } : nudge;
   }
 
   if (input.engineProfile === "webkit") {

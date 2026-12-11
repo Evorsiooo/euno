@@ -16,7 +16,7 @@ function samePipeline(a: DeviceTier, b: DeviceTier): boolean {
   const x = getTierCapabilities(a);
   const y = getTierCapabilities(b);
   return (
-    x.allowBeatmatchTimeStretch === y.allowBeatmatchTimeStretch &&
+    x.allowTempoMatch === y.allowTempoMatch &&
     x.allowFullPcmDecode === y.allowFullPcmDecode &&
     x.allowLiveEqFx === y.allowLiveEqFx &&
     x.crossfadeMode === y.crossfadeMode

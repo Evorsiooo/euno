@@ -93,7 +93,8 @@ describe("core/automix/transitionPlanner", () => {
     expect(plan.outgoingFadeStartMs).toBe(114_000);
     expect(plan.beatPhaseOffsetMs).toBe(100);
     expect(plan.incomingCueInMs).toBe(1_100);
-    expect(plan.incomingFadeEndMs).toBe(5_100);
+    // 4 s of overlap at 128/120 speed uses 4,267 ms of the incoming track.
+    expect(plan.incomingFadeEndMs).toBe(5_367);
     expect(plan.curve).toBe("equal_power");
     expect(plan.isBeatmatched).toBe(true);
     expect(plan.incomingTempoRatio).toBeCloseTo(128 / 120, 6);
@@ -270,16 +271,16 @@ describe("core/automix/transitionPlanner", () => {
 describe("core/tiering/deviceTierLadder", () => {
   it("exposes exact capabilities for all 4 tiers and validates samples", () => {
     expect(getTierCapabilities("full")).toEqual({
-      allowBeatmatchTimeStretch: true, allowFullPcmDecode: true, allowLiveEqFx: true, highFreqMeters: true, crossfadeMode: "equal_power",
+      allowTempoMatch: true, allowFullPcmDecode: true, allowLiveEqFx: true, highFreqMeters: true, crossfadeMode: "equal_power",
     });
     expect(getTierCapabilities("visual_trim")).toEqual({
-      allowBeatmatchTimeStretch: true, allowFullPcmDecode: true, allowLiveEqFx: true, highFreqMeters: false, crossfadeMode: "equal_power",
+      allowTempoMatch: true, allowFullPcmDecode: true, allowLiveEqFx: true, highFreqMeters: false, crossfadeMode: "equal_power",
     });
     expect(getTierCapabilities("lightweight_crossfade")).toEqual({
-      allowBeatmatchTimeStretch: false, allowFullPcmDecode: false, allowLiveEqFx: false, highFreqMeters: false, crossfadeMode: "linear",
+      allowTempoMatch: false, allowFullPcmDecode: false, allowLiveEqFx: false, highFreqMeters: false, crossfadeMode: "linear",
     });
     expect(getTierCapabilities("minimal")).toEqual({
-      allowBeatmatchTimeStretch: false, allowFullPcmDecode: false, allowLiveEqFx: false, highFreqMeters: false, crossfadeMode: "hard_cut",
+      allowTempoMatch: false, allowFullPcmDecode: false, allowLiveEqFx: false, highFreqMeters: false, crossfadeMode: "hard_cut",
     });
 
     const init = createTierLadderState();
