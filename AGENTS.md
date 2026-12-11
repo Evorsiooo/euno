@@ -24,7 +24,7 @@ Do not assume or introduce a framework, styling system, database or runtime that
 ## The project in one page
 
 - **Goal:** a station owner deploys Euno on a free tier with very few accounts and steps, and never needs a server running. Auto-DJ, live browser studio, media management and public playback all work without a VPS.
-- **Hosts:** Cloudflare Workers (D1, R2, Durable Object) is the main test target for the whole site; a Node container (covers Fly, Oracle, home servers) is a day-one target; its recorded tests, like every other host's, come after the whole site is built (roadmap, host-tests step; order in [roadmap](docs/roadmap.md)). Cloud Run, Vercel, Netlify and others "should work" until a recorded run exists. One shared app; each host has only a thin entry file. Nothing is deployed off Cloudflare yet.
+- **Hosts:** Cloudflare Workers (D1, R2, Durable Object) is the main test target for the whole site; a Node container (covers Fly, Oracle, home servers) is a day-one target; its recorded tests, like every other host's, come after the whole site is built (roadmap, host-tests step; order in [roadmap](docs/roadmap.md)). Cloud Run, Vercel, Netlify and others "should work" until a recorded run exists. One shared app; each host has only a thin entry file. The Node host and Dockerfile are built but never run in a real container; nothing is deployed off Cloudflare yet.
 - **Data:** one SQLite dialect (D1, local file, or Turso). Storage is any S3-compatible provider (R2 is one option). The coordinator (leases, rate limits, counters) lives in the app's own database; Cloudflare keeps its Durable Object. The app migrates itself; no cron; secrets are generated if unset; one setup code creates the first admin.
 - **Limits:** usage is tracked on every host with neutral metric names. Limits are admin settings, never hardcoded, and can be switched off. Presets are dated, sourced and never applied silently. Every other tuning number (timeouts, thresholds, request limits, playback and sound values) is an admin setting too, in `platform/settings/`.
 - **Voice:** several providers behind one contract: Cloudflare first, then Daily, then LiveKit. Switching is designed to be as seamless as possible (prepare early, pre-warm, crossfade). When free voice runs out, listeners keep music, the DJ is never cut. Chat and studio control use polling (no WebSockets or SSE).
@@ -82,6 +82,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
 - **Verified scripts:**
   - `npm run cf-typegen` (`wrangler types`) — Regenerate `worker-configuration.d.ts` from `wrangler.jsonc`.
   - `npm run dev` (`vite`) — Start local Vite + Cloudflare Workers (`workerd`) dev server.
+  - `npm run build:node` (`node scripts/build-node.mjs`) — Bundle the Node host into `dist/node/server.mjs` (the Dockerfile runs it); `npm run start:node` runs it.
   - `npm run build` (`vite build`) / `npm run build:no-modules` (`node scripts/build-no-modules.mjs`) — Build client + Worker bundles with optional modules enabled or stripped.
   - `npm run typecheck` (`tsc --noEmit && tsc -p tsconfig.core.json --noEmit`) — Typecheck full workspace and DOM-free `core/`.
   - `npm run lint` (`eslint .`) — Enforce TypeScript strictness, complexity/length caps, `boundaries/dependencies`, and raw Hono route bans.
@@ -98,7 +99,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
   - `modules/` — Optional module contracts (`types.ts`), toggleable registry (`registry.ts`), and starter template (`_template/`).
   - `packages/client/` — `@euno/client` headless external-site SDK.
   - `worker/` — shared app: `config.ts` (checked settings), `app.ts` (`createApp(services, config)`), `services.ts` (usage and voice builders), secure-by-default `http/defineRoute.ts`, and `routes/`.
-  - `hosts/` — one thin entry per host (`cloudflare/worker.ts` today): reads that host's bindings and settings, builds the services, calls `createApp`. No routes or rules.
+  - `hosts/` — one thin entry per host (`cloudflare/worker.ts`, `node/server.ts`): reads that host's bindings and settings, builds the services, calls `createApp`. No routes or rules.
   - `app/` — does not exist yet; the UI starts in Phase 3 (planned layout: FSD frontend with `styles/tokens.css`, `navigation/registry.ts`, `shared/ui/`, `entities/`, `features/<name>/{model,ui}/`, `widgets/`, `shells/`, `custom/`, on React and Tailwind v4). The lint rules for it are already active.
   - `index.html` — test-only blank page the browser tests load. Phase 3 replaces it.
   - `tests/` & `e2e/` — Vitest unit/property/matrix/firewall suites and Playwright Chromium + WebKit suites.

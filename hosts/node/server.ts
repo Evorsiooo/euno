@@ -1,0 +1,67 @@
+import { serve, type HttpBindings, type Http2Bindings } from "@hono/node-server";
+import { ConfigError } from "../../worker/config";
+import { visitorAddress } from "./clientAddress";
+import { CLIENT_ADDRESS_HEADER, buildNodeRuntime } from "./runtime";
+
+/**
+ * Node entry point: `node` runs this file (the Dockerfile does). It only reads the process
+ * settings, starts the shared app on a port and stops cleanly on a signal.
+ *
+ * Settings beyond the shared ones (`worker/config.ts`, `worker/storageConfig.ts`):
+ * `PORT` (default 8080), `DATABASE_URL` (default a local file), `DATABASE_AUTH_TOKEN`, and
+ * `CLIENT_ADDRESS_HEADER` (the name of a header your own proxy sets with the visitor's address;
+ * without it the connection's address is used).
+ */
+const DEFAULT_PORT = 8080;
+
+function readPort(value: string | undefined): number {
+  if (value === undefined || value.trim().length === 0) {
+    return DEFAULT_PORT;
+  }
+  const port = Number(value);
+  if (!/^\d+$/.test(value.trim()) || port < 1 || port > 65_535) {
+    throw new ConfigError("PORT must be a whole number from 1 to 65535");
+  }
+  return port;
+}
+
+function main(): void {
+  const source = process.env;
+  const port = readPort(source.PORT);
+  const trustedHeader = source.CLIENT_ADDRESS_HEADER?.trim().toLowerCase() || null;
+  const runtime = buildNodeRuntime(source);
+  const server = serve(
+    {
+      port,
+      fetch: async (request, env: HttpBindings | Http2Bindings) => {
+        const headers = new Headers(request.headers);
+        headers.set(CLIENT_ADDRESS_HEADER, visitorAddress(request.headers, env.incoming.socket, trustedHeader));
+        const response = await runtime.app.fetch(new Request(request, { headers }), env);
+        // No background timer: counters are written when a request finishes and the admin's interval has passed.
+        void runtime.services.usage.recorder.flushIfDue();
+        return response;
+      },
+    },
+    (info) => console.error(`euno: listening on port ${info.port}`),
+  );
+  let stopping = false;
+  const stop = (): void => {
+    if (stopping) {
+      return;
+    }
+    stopping = true;
+    server.close(() => {
+      void runtime.close().finally(() => process.exit(0));
+    });
+  };
+  process.on("SIGTERM", stop);
+  process.on("SIGINT", stop);
+}
+
+try {
+  main();
+} catch (error) {
+  // The plain message names the setting; it goes to the server log only.
+  console.error(`euno: cannot start: ${error instanceof Error ? error.message : "unknown error"}`);
+  process.exit(1);
+}

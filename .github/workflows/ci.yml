@@ -105,6 +105,8 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run build:no-modules
+      # The Node host bundle (the container's entry point); it needs no account either.
+      - run: npm run build:node
       # `wrangler deploy --dry-run` only packages the bundle; it needs no
       # Cloudflare account or token. It deploys the last build, which is the
       # no-modules one, so rebuild the default bundle first.
