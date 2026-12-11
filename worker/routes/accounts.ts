@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { hasPermission, type AccountOperations, type ChannelScope, type UserRole } from "../../platform/contracts";
+import { routeRateLimit } from "./rateLimitSeed";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
 
 /** What the account routes need from the running app. Null from the resolver means "not set up": the routes answer 503. */
@@ -40,7 +41,7 @@ function signInRoutes<TBindings>(resolve: Resolve<TBindings>): readonly Register
       path: "/api/auth/sign-in",
       auth: { mode: "public" },
       authorize: () => true,
-      rateLimit: { mode: "coordinator", scope: "auth.signIn", maxRequests: 10, windowSeconds: 60 },
+      rateLimit: routeRateLimit("auth.signIn"),
       inputSchema: signInSchema,
       handler: async ({ bindings, input }) => {
         const accounts = resolve(bindings);
@@ -64,7 +65,7 @@ function signInRoutes<TBindings>(resolve: Resolve<TBindings>): readonly Register
       path: "/api/auth/sign-out",
       auth: { mode: "public" },
       authorize: () => true,
-      rateLimit: { mode: "coordinator", scope: "auth.signOut", maxRequests: 30, windowSeconds: 60 },
+      rateLimit: routeRateLimit("auth.signOut"),
       inputSchema: nothingSchema,
       handler: ({ bindings }) => {
         const accounts = resolve(bindings);
@@ -85,7 +86,7 @@ function setupRoute<TBindings>(resolve: Resolve<TBindings>): RegisteredRoute<TBi
     path: "/api/auth/setup",
     auth: { mode: "public" },
     authorize: () => true,
-    rateLimit: { mode: "coordinator", scope: "auth.setup", maxRequests: 5, windowSeconds: 300 },
+    rateLimit: routeRateLimit("auth.setup"),
     inputSchema: setupSchema,
     handler: async ({ bindings, input }) => {
       const accounts = resolve(bindings);
@@ -114,7 +115,7 @@ function resetRoutes<TBindings>(resolve: Resolve<TBindings>): readonly Registere
       path: "/api/auth/reset",
       auth: { mode: "public" },
       authorize: () => true,
-      rateLimit: { mode: "coordinator", scope: "auth.resetRedeem", maxRequests: 10, windowSeconds: 300 },
+      rateLimit: routeRateLimit("auth.resetRedeem"),
       inputSchema: redeemSchema,
       handler: async ({ bindings, input }) => {
         const accounts = resolve(bindings);
@@ -135,7 +136,7 @@ function resetRoutes<TBindings>(resolve: Resolve<TBindings>): readonly Registere
       path: "/api/admin/accounts/reset-code",
       auth: { mode: "required" },
       authorize: ({ principal }) => hasPermission(principal, "admin:danger"),
-      rateLimit: { mode: "coordinator", scope: "admin.accounts.resetCode", maxRequests: 30, windowSeconds: 60 },
+      rateLimit: routeRateLimit("admin.accounts.resetCode"),
       inputSchema: issueSchema,
       handler: async ({ bindings, input }) => {
         const accounts = resolve(bindings);

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { hasPermission } from "../../platform/contracts";
-import { RATE_LIMITS_GROUP } from "../../platform/settings";
 import type { JoinDescriptor } from "../../platform/contracts";
+import { routeRateLimit } from "./rateLimitSeed";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
 
 /** The live-show operations the routes use. The host supplies the implementation (`worker/voiceShows.ts`), which logs failure detail itself and throws on failure. */
@@ -60,7 +60,7 @@ export function createVoiceRoutes<TBindings>(
       path: "/api/studio/voice/join",
       auth: { mode: "required" },
       authorize: ({ principal, input }) => hasPermission(principal, "studio:control", input.channelId),
-      rateLimit: { mode: "coordinator", scope: "studio.voice.join", ...RATE_LIMITS_GROUP.defaults["studio.voice.join"] },
+      rateLimit: routeRateLimit("studio.voice.join"),
       inputSchema: djJoinSchema,
       handler: ({ bindings, principal, input }) => {
         const voice = services?.resolveVoice?.(bindings) ?? null;
@@ -76,7 +76,7 @@ export function createVoiceRoutes<TBindings>(
       path: "/api/studio/voice/end",
       auth: { mode: "required" },
       authorize: ({ principal, input }) => hasPermission(principal, "studio:control", input.channelId),
-      rateLimit: { mode: "coordinator", scope: "studio.voice.end", ...RATE_LIMITS_GROUP.defaults["studio.voice.end"] },
+      rateLimit: routeRateLimit("studio.voice.end"),
       inputSchema: channelSchema,
       handler: ({ bindings, input }) => {
         const voice = services?.resolveVoice?.(bindings) ?? null;
@@ -92,7 +92,7 @@ export function createVoiceRoutes<TBindings>(
       path: "/api/voice/listen",
       auth: { mode: "public" },
       authorize: () => true,
-      rateLimit: { mode: "coordinator", scope: "voice.listen", ...RATE_LIMITS_GROUP.defaults["voice.listen"] },
+      rateLimit: routeRateLimit("voice.listen"),
       inputSchema: channelSchema,
       handler: ({ bindings, input }) => {
         const voice = services?.resolveVoice?.(bindings) ?? null;

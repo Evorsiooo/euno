@@ -8,6 +8,7 @@ import {
   type UsageLimit,
   type UsageSettingsStore,
 } from "../../platform/contracts";
+import { routeRateLimit } from "./rateLimitSeed";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
 
 /** Public facts about a preset, safe to show in Admin. */
@@ -32,8 +33,6 @@ export interface UsageAdminServices {
 export interface UsageRouteServices<TBindings> {
   readonly resolveUsageAdmin?: (bindings: TBindings) => UsageAdminServices | null;
 }
-
-const RATE_LIMIT = { mode: "coordinator", maxRequests: 60, windowSeconds: 60 } as const;
 
 function isSiteAdmin(principal: SessionPrincipal | null): boolean {
   return hasPermission(principal, "admin:danger");
@@ -90,7 +89,7 @@ export function createAdminUsageRoutes<TBindings>(
       path: "/api/admin/usage",
       auth: { mode: "required" },
       authorize: ({ principal }) => isSiteAdmin(principal),
-      rateLimit: { ...RATE_LIMIT, scope: "admin.usage.read" },
+      rateLimit: routeRateLimit("admin.usage.read"),
       inputSchema: z.object({}),
       handler: async ({ bindings }) => {
         const admin = resolve(bindings);
@@ -106,7 +105,7 @@ export function createAdminUsageRoutes<TBindings>(
       path: "/api/admin/usage",
       auth: { mode: "required" },
       authorize: ({ principal }) => isSiteAdmin(principal),
-      rateLimit: { ...RATE_LIMIT, scope: "admin.usage.write" },
+      rateLimit: routeRateLimit("admin.usage.write"),
       inputSchema: changeSchema,
       handler: async ({ bindings, input }) => {
         const admin = resolve(bindings);
@@ -123,7 +122,7 @@ export function createAdminUsageRoutes<TBindings>(
       path: "/api/admin/usage/preset",
       auth: { mode: "required" },
       authorize: ({ principal }) => isSiteAdmin(principal),
-      rateLimit: { ...RATE_LIMIT, scope: "admin.usage.preset" },
+      rateLimit: routeRateLimit("admin.usage.preset"),
       inputSchema: presetSchema,
       handler: async ({ bindings, input }) => {
         const admin = resolve(bindings);

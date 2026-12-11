@@ -119,8 +119,11 @@ export function createRuntimeDeps(
   auth: WebCryptoAuthProvider | null = createAuth(config, services.settings ?? null),
 ): RouteRuntimeDeps<AppBindings> {
   const accounts = createAccountRuntime(services, config, auth);
-  // Random per start when no salt is configured; it then also changes whenever the app restarts.
-  const salt = config.ipHashSalt ?? crypto.randomUUID();
+  // Every app instance must derive the same key for the same visitor, or each instance would
+  // count separately and a limit would not hold. So without `IP_HASH_SALT` the salt comes from the
+  // session secret (never stored or logged; only a hash of it with the address is used). Only an
+  // app with neither gets a random salt per start, which makes its limits per instance.
+  const salt = config.ipHashSalt ?? (config.session.secret === null ? crypto.randomUUID() : `euno-visitor-key:${config.session.secret}`);
   return {
     authenticate: async (request): Promise<AuthVerificationResult> => {
       if (auth === null) {

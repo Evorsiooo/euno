@@ -27,6 +27,7 @@ export default {
     "worker/http/defineRoute.ts",
     "worker/http/httpPolicy.ts",
     "worker/http/routeSteps.ts",
+    "worker/routes/rateLimitSeed.ts",
     "platform/contracts/permissions.ts",
     "platform/adapters/auth/SqlUserStore.ts",
     "platform/adapters/auth/SqlResetCodeStore.ts",

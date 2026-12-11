@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { hasPermission } from "../../platform/contracts";
+import { routeRateLimit } from "./rateLimitSeed";
 import { defineRoute, type RegisteredRoute } from "../http/defineRoute";
 import { SERVER_GROUP, publicCacheControl } from "../../platform/settings";
 import type { SettingsRouteServices } from "./settings";
@@ -61,12 +62,7 @@ export function createAdminPingRoute<TBindings>(): RegisteredRoute<TBindings> {
     path: "/api/admin/ping",
     auth: { mode: "required" },
     authorize: ({ principal, input }) => hasPermission(principal, "admin:danger", input.channelId),
-    rateLimit: {
-      mode: "coordinator",
-      scope: "admin.ping",
-      maxRequests: 60,
-      windowSeconds: 60,
-    },
+    rateLimit: routeRateLimit("admin.ping"),
     inputSchema: adminPingInputSchema,
     handler: ({ principal, input }) =>
       Response.json({
