@@ -9,15 +9,15 @@ const eslint = new ESLint({
   overrideConfig: {
     languageOptions: {
       parserOptions: {
-        // The app/ files below do not exist yet (the UI arrives in Phase 3). The rules are
-        // already live, so these paths are linted as if they existed.
+        // These probe paths are linted as if they existed; they must never be real files
+        // (a real file listed here fails with a parsing error), so keep the names unused.
         projectService: {
           maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 16,
           allowDefaultProject: [
             "app/features/station-status/ui/StationStatusCard.tsx",
-            "app/shared/ui/Button.tsx",
-            "app/shells/BaseShell.tsx",
-            "app/App.tsx",
+            "app/shared/ui/NetworkProbe.tsx",
+            "app/shells/ProbeShell.tsx",
+            "app/Probe.tsx",
             "app/features/station-status/ui/helper.ts",
             "app/features/station-status/helper.ts",
             "worker/services/x.ts",
@@ -80,19 +80,19 @@ describe("mechanical dependency & style firewall", () => {
 
     const sharedSocketMessages = await lintExistingLayerFile(
       `export function open() { return new globalThis.WebSocket("wss://example.com"); }\n`,
-      "app/shared/ui/Button.tsx",
+      "app/shared/ui/NetworkProbe.tsx",
     );
     expect(sharedSocketMessages.some((m) => m.ruleId === "no-restricted-syntax")).toBe(true);
 
     const shellBeaconMessages = await lintExistingLayerFile(
       `export function ping() { return navigator.sendBeacon("/api/ping"); }\n`,
-      "app/shells/BaseShell.tsx",
+      "app/shells/ProbeShell.tsx",
     );
     expect(shellBeaconMessages.some((m) => m.ruleId === "no-restricted-syntax")).toBe(true);
 
     const nestedBeaconMessages = await lintExistingLayerFile(
       `export function ping() { return window.navigator.sendBeacon("/ping"); }\n`,
-      "app/shells/BaseShell.tsx",
+      "app/shells/ProbeShell.tsx",
     );
     expect(nestedBeaconMessages.some((m) => m.ruleId === "no-restricted-syntax")).toBe(true);
 
@@ -110,7 +110,7 @@ describe("mechanical dependency & style firewall", () => {
 
     const concreteModuleMessages = await lintExistingLayerFile(
       `import { templateModuleManifest } from "../modules/_template/manifest";\nexport const m = templateModuleManifest;\n`,
-      "app/App.tsx",
+      "app/Probe.tsx",
     );
     expect(concreteModuleMessages.some((m) => m.ruleId === "boundaries/dependencies")).toBe(true);
   });

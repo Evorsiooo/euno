@@ -1,0 +1,110 @@
+/* The one stylesheet entry. Tailwind first, then the closed token set, then the station look. */
+@import "tailwindcss";
+@import "@fontsource-variable/hanken-grotesk";
+@import "./tokens.css";
+@import "./station.tokens.css";
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+    scrollbar-gutter: stable;
+
+    /* Keep keyboard focus clear of fixed bars (WCAG 2.4.11). */
+    scroll-padding-block: 4rem;
+  }
+
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  /* Colours, font and text size come from the classes on <body> in index.html. */
+  body {
+    margin: 0;
+  }
+
+  /* The app root makes its own stacking context so portaled popups stay above the page (Base UI quick start). */
+  #root {
+    isolation: isolate;
+    min-height: 100dvh;
+  }
+
+  /* Visible keyboard focus everywhere, never hidden by default (WCAG 2.4.7). */
+  :focus-visible {
+    outline: 0.125rem solid var(--color-focus);
+    outline-offset: 0.125rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --motion-duration-fast: 0ms;
+      --motion-duration-base: 0ms;
+    }
+  }
+}
+
+/* Motion blocks: compositor-only, built from the closed duration and easing tokens. */
+@utility motion-fade {
+  transition-property: opacity;
+  transition-duration: var(--motion-duration-base);
+  transition-timing-function: var(--ease-standard);
+}
+
+@utility motion-lift {
+  transition-property: transform, opacity;
+  transition-duration: var(--motion-duration-base);
+  transition-timing-function: var(--ease-standard);
+}
+
+@utility motion-slide {
+  transition-property: translate;
+  transition-duration: var(--motion-duration-fast);
+  transition-timing-function: var(--ease-standard);
+}
+
+@utility break-anywhere {
+  overflow-wrap: anywhere;
+}
+
+@utility motion-press {
+  transition-property: transform;
+  transition-duration: var(--motion-duration-fast);
+  transition-timing-function: var(--ease-standard);
+}
+
+@utility motion-spin {
+  animation: euno-spin var(--motion-duration-loop-spin) linear infinite;
+}
+
+@keyframes euno-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes euno-pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@utility motion-pulse {
+  animation: euno-pulse var(--motion-duration-loop-pulse) var(--ease-standard) infinite;
+}
+
+/* Reduced motion: looping animations stop (a still spinner or meter is shown instead). */
+@media (prefers-reduced-motion: reduce) {
+  .motion-spin,
+  .motion-pulse {
+    animation: none;
+  }
+}

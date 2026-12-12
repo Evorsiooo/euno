@@ -1,0 +1,121 @@
+/*
+ * Euno design tokens: the closed set every screen builds from.
+ * Rules (docs/design-guide.md, ADR 0005): no raw colours or sizes in components,
+ * one surface cue per container, motion only on transform and opacity.
+ *
+ * Colours are written in oklch (stylelint allows it in this file only). Each colour has a
+ * light and a dark value through light-dark(); the page follows the system setting, and
+ * data-theme="light" or "dark" on <html> forces one (see index.css).
+ * The accent hue and chroma come from station.tokens.css so an owner re-themes by editing
+ * two numbers; lightness is fixed here, so contrast stays checked whatever the hue.
+ * tests/app/tokens.test.ts computes the contrast of every text, control and signal pair below.
+ *
+ * Accent choice (decided by the build task, recorded in docs/design-guide.md section 11):
+ * deep cyan-blue (hue 225, chroma 0.09), the same accent as docs/ux-spec.md section 2 (#0A6A87 light, #5FC4E3 dark, about). Reasons: not the indigo/purple default the guide warns about, clearly
+ * different from the signal colours (on-air red, synced green, warn amber), and readable
+ * in both themes at the lightness values below.
+ */
+
+/* Tailwind: remove every default so only the names below exist (no palette, no blur, no gradients of colour names). */
+@theme static {
+  --color-*: initial;
+  --text-*: initial;
+  --font-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --text-shadow-*: initial;
+  --blur-*: initial;
+  --ease-*: initial;
+  --animate-*: initial;
+  --breakpoint-*: initial;
+  --container-*: initial;
+
+  /* Surfaces. One cue per container: a tone step OR a border, not both stacked. */
+  --color-canvas: light-dark(oklch(97.6% 0.005 85deg), oklch(15% 0.006 70deg));
+  --color-surface: light-dark(oklch(99.4% 0.003 85deg), oklch(19.5% 0.007 70deg));
+  --color-surface-muted: light-dark(oklch(95% 0.006 85deg), oklch(12.5% 0.006 70deg));
+
+  /* Quiet button fill and its hover (lighter than the surface in dark, darker in light). */
+  --color-control: light-dark(oklch(94% 0.006 85deg), oklch(27% 0.008 70deg));
+  --color-control-hover: light-dark(oklch(90% 0.008 85deg), oklch(33% 0.01 70deg));
+  --color-overlay-scrim: light-dark(oklch(20% 0.01 250deg / 50%), oklch(0% 0 0deg / 65%));
+
+  /* Text. fg-muted is for secondary text and still passes 4.5:1 on every surface. */
+  --color-fg: light-dark(oklch(21% 0.012 70deg), oklch(95% 0.008 80deg));
+  --color-fg-muted: light-dark(oklch(46% 0.012 70deg), oklch(74% 0.01 75deg));
+
+  /* Lines. line is decoration only; line-strong outlines controls and passes 3:1. */
+  --color-line: light-dark(oklch(91% 0.007 80deg), oklch(28% 0.008 70deg));
+  --color-line-strong: light-dark(oklch(60% 0.012 75deg), oklch(60% 0.01 70deg));
+  --color-focus: light-dark(oklch(45% 0.16 var(--station-accent-hue)), oklch(82% 0.12 var(--station-accent-hue)));
+
+  /* The one station accent: solid fill, text on it, hover, quiet tint. */
+  --color-accent: light-dark(oklch(48% var(--station-accent-chroma) var(--station-accent-hue)), oklch(78% var(--station-accent-chroma) var(--station-accent-hue)));
+  --color-accent-hover: light-dark(oklch(42% var(--station-accent-chroma) var(--station-accent-hue)), oklch(84% var(--station-accent-chroma) var(--station-accent-hue)));
+  --color-accent-fg: light-dark(oklch(99% 0 0deg), oklch(18% 0.02 var(--station-accent-hue)));
+  --color-accent-soft: light-dark(oklch(94% 0.035 var(--station-accent-hue)), oklch(28% 0.05 var(--station-accent-hue)));
+
+  /* Signals. Each has a solid (also readable as text), the text on it, and a quiet tint.
+     Never use colour alone: every signal also carries a word or icon (design guide 5). */
+  --color-on-air: light-dark(oklch(54% 0.23 27deg), oklch(74% 0.18 27deg));
+  --color-on-air-fg: light-dark(oklch(99% 0 0deg), oklch(18% 0.03 25deg));
+  --color-on-air-soft: light-dark(oklch(95% 0.03 27deg), oklch(29% 0.06 27deg));
+  --color-synced: light-dark(oklch(48% 0.13 150deg), oklch(78% 0.14 150deg));
+  --color-synced-fg: light-dark(oklch(99% 0 0deg), oklch(18% 0.03 150deg));
+  --color-synced-soft: light-dark(oklch(95% 0.035 150deg), oklch(28% 0.05 150deg));
+  --color-warn: light-dark(oklch(50% 0.11 70deg), oklch(82% 0.14 80deg));
+  --color-warn-fg: light-dark(oklch(99% 0 0deg), oklch(20% 0.03 80deg));
+  --color-warn-soft: light-dark(oklch(95% 0.045 85deg), oklch(29% 0.05 80deg));
+  --color-error: light-dark(oklch(46% 0.18 25deg), oklch(78% 0.14 22deg));
+  --color-error-fg: light-dark(oklch(99% 0 0deg), oklch(18% 0.03 25deg));
+  --color-error-soft: light-dark(oklch(95% 0.03 25deg), oklch(29% 0.06 25deg));
+
+  /* Type: one bundled typeface, Hanken Grotesk (has tabular figures; SIL Open Font License 1.1), with a system fallback. See design guide section 11. Five tiers with
+     deliberate jumps in size and line height. Body is 16 px; caption is the 14 px floor for dense admin tables. */
+  --font-sans: "Hanken Grotesk Variable", system-ui, -apple-system, "Segoe UI", "Roboto", "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Menlo", "Consolas", monospace;
+  --text-caption: 0.875rem;
+  --text-caption--line-height: 1.25rem;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-title: 1.25rem;
+  --text-title--line-height: 1.75rem;
+  --text-title--letter-spacing: -0.01em;
+  --text-heading: 1.75rem;
+  --text-heading--line-height: 2rem;
+  --text-heading--letter-spacing: -0.015em;
+  --text-display: 2.5rem;
+  --text-display--line-height: 2.5rem;
+  --text-display--letter-spacing: -0.02em;
+
+  /* Shape: three radii, two shadows (raised for popups, overlay for dialogs). */
+  --radius-control: 0.625rem;
+  --radius-surface: 1rem;
+  --radius-pill: 62.5rem;
+  --shadow-raised: 0 0.0625rem 0.25rem oklch(0% 0 0deg / 8%), 0 0.25rem 1rem oklch(0% 0 0deg / 8%);
+  --shadow-overlay: 0 0.5rem 2rem oklch(0% 0 0deg / 24%);
+
+  /* Spacing stays on Tailwind's 4 px grid (--spacing). Touch sizes from the design guide section 6:
+     primary controls 48 px, other controls 44 px, never below 24 px. */
+  --spacing-touch: 2.75rem;
+  --spacing-touch-primary: 3rem;
+  --spacing-touch-min: 1.5rem;
+  --spacing-dialog: 28rem;
+
+  /* Widths where layouts change (the browser tests check 320, 375, 768 and 1280 px). */
+  --breakpoint-tablet: 48rem;
+  --breakpoint-desktop: 80rem;
+
+  /* Motion: one easing; durations are plain variables below. Only transform and opacity animate. */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Motion durations. index.css sets both to 0 when the person asks for reduced motion. */
+:root {
+  --motion-duration-fast: 120ms;
+  --motion-duration-base: 200ms;
+  --motion-duration-loop-spin: 900ms;
+  --motion-duration-loop-pulse: 1600ms;
+}

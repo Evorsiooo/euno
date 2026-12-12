@@ -24,6 +24,7 @@ Prose rules alone do not stop these regressions when adding features after the f
 
 2. **One Styling System, Visual Discipline & Anti-Jank Rules:**
    - Use **Tailwind CSS v4 bound strictly to semantic variables (`tokens.css`)** plus **one shared UI primitive layer (`app/shared/ui/`)** backed by mature accessible headless primitives (never hand-rolling focus traps, dialogs, or keyboard menus). Per-section CSS files are forbidden.
+   - **Headless library: Base UI (`@base-ui/react`, MIT)**, chosen 2026-12-12 for Phase 3 (reasons and what is built in [design guide section 11](../design-guide.md)). React 19, Tailwind v4 through `@tailwindcss/vite`. `tokens.css` empties Tailwind's default palette, blur and breakpoints, so only the named tokens exist.
    - Enforce Light + Dark token themes, one configurable station accent, semantic signal colors (`ON-AIR`, `SYNCED`, `WARN`, `ERROR`), `tabular-nums` for live timers/BPM/meters, and the One-Surface Rule.
    - **Anti-scrollbar & overflow defaults:** Reserve `scrollbar-gutter: stable`, enforce `box-sizing: border-box` and `min-width: 0` on flex/grid containers, reserve explicit media/artwork dimensions (zero CLS), and use dynamic viewport units (`100dvh`) + safe-area insets.
    - **Compositor-only motion:** Animate only `transform` and `opacity` via closed `--motion-duration-*` / `--motion-easing-*` tokens. Linting bans raw palette colors, arbitrary magic pixel dimensions, `transition: all`, and layout-property animations (`width`, `height`, `top`, `left`, `margin`).

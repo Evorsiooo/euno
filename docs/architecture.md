@@ -17,7 +17,7 @@ Dependencies may only flow inward toward `core/` and `platform/` interfaces:
   - Application and service code depend on `platform/` interfaces—never raw provider SDKs—so Cloudflare remains the primary \$0 target without locking out other hosts ([ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md)).
 - **`modules/`** — Optional product features (e.g., reactions, lyrics, reports, importers) registered via versioned `ModuleManifest` contracts (schemas, routes, named UI slots).
   - *Core vs. Module Litmus Test:* If disabling it breaks Auto-DJ playback, scheduling, media ingest/`Prepare`, Live Studio, auth/roles, or quota safety—or if it swaps/pools infra providers like storage buckets or DBs—it belongs in `core/`, `platform/`, or base `app/`, not `modules/`. Removing or disabling any module must leave `core/` and the base application building and operating cleanly.
-- **`app/`** — *(Phase 3, not built yet.)* Public player/schedule, live studio, and admin console composing `core/`, `platform/`, and registered `modules/`.
+- **`app/`** — *(Phase 3, in progress: tokens and shared blocks built, page frames not yet.)* Public player/schedule, live studio, and admin console composing `core/`, `platform/`, and registered `modules/`.
   - Organized into replaceable slices (`shared/ui/` primitives, `entities/`, `features/<name>/{model,ui}/`, `widgets/`, and `shells/`) with a closed central navigation/UI-slot registry and mechanical dependency boundaries.
 
 ## Hosting, Usage & Transport (summary)
