@@ -102,7 +102,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
   - `packages/client/` — `@euno/client` headless external-site SDK.
   - `worker/` — shared app: `config.ts` (checked settings), `app.ts` (`createApp(services, config)`), `services.ts` (usage and voice builders), secure-by-default `http/defineRoute.ts`, and `routes/`.
   - `hosts/` — one thin entry per host (`cloudflare/worker.ts`, `node/server.ts`): reads that host's bindings and settings, builds the services, calls `createApp`. No routes or rules.
-  - `app/` — does not exist yet; the UI starts in Phase 3 (planned layout: FSD frontend with `styles/tokens.css`, `navigation/registry.ts`, `shared/ui/`, `entities/`, `features/<name>/{model,ui}/`, `widgets/`, `shells/`, `custom/`, on React and Tailwind v4). The lint rules for it are already active.
+  - `app/` — does not exist yet; the UI starts in Phase 3 (planned layout: FSD frontend with `styles/tokens.css` and `styles/station.tokens.css`, `navigation/registry.ts`, `shared/ui/`, `entities/`, `features/<name>/{model,ui}/`, `widgets/`, `shells/`, `custom/`, on React and Tailwind v4). The lint rules for it are already active.
   - `index.html` — test-only blank page the browser tests load. Phase 3 replaces it.
   - `tests/` & `e2e/` — Vitest unit/property/matrix/firewall suites and Playwright Chromium + WebKit suites.
 
