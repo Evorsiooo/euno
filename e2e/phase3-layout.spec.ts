@@ -107,22 +107,37 @@ test.describe("shell geometry", () => {
 });
 
 test.describe("touch targets", () => {
-  for (const width of [320, 768]) {
-    test(`every control is at least 44 px at ${width}px`, async ({ page }) => {
-      for (const path of [SHOWCASE_PATH, "/", "/admin/settings/limits"]) {
-        await openPage(page, path, { width }, "light");
-        expect(await measureTargets(page), `${path} controls under 44 px`).toEqual([]);
-      }
-    });
+  for (const theme of THEMES) {
+    for (const width of [320, 768]) {
+      test(`every control is at least 44 px, ${theme} ${width}px`, async ({ page }) => {
+        for (const path of [SHOWCASE_PATH, "/", "/admin/settings/limits"]) {
+          await openPage(page, path, { width }, theme);
+          expect(await measureTargets(page), `${path} controls under 44 px`).toEqual([]);
+          if (path !== SHOWCASE_PATH) {
+            await stressFrameText(page, LONG_UNBROKEN);
+            expect(await measureTargets(page), `${path} controls under 44 px with 60-character labels`).toEqual([]);
+          }
+        }
+      });
+    }
   }
 
-  test("the main-action button is 48 px high", async ({ page }) => {
-    await openPage(page, SHOWCASE_PATH, { width: 375 }, "light");
-    const box = await page.getByRole("button", { name: SHORT, exact: true }).first().boundingBox();
-    expect(box).not.toBeNull();
-    const heights = await page.locator("button").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
-    expect(Math.max(...heights.filter((h) => h <= 60))).toBeGreaterThanOrEqual(48);
-    expect(heights).toContain(48);
+  test("the main-action button is 48 px high and the others 44", async ({ page }) => {
+    await openPage(page, SHOWCASE_PATH, { width: 1280 }, "light");
+    const group = page.getByText("Main action size (48 px), disabled, and icon buttons").locator("xpath=following-sibling::div[1]");
+    const main = group.getByRole("button", { name: SHORT, exact: true }).first();
+    expect(Math.round((await main.boundingBox())?.height ?? 0)).toBe(48);
+    const regular = page.getByRole("button", { name: "Dialog 3", exact: true });
+    expect(Math.round((await regular.boundingBox())?.height ?? 0)).toBe(44);
+  });
+
+  test("a table that scrolls sideways is a named stop of the Tab order in every browser", async ({ page }) => {
+    await openPage(page, SHOWCASE_PATH, { width: 320 }, "light");
+    const region = page.getByRole("region", { name: "Showcase table" });
+    expect(await region.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    await region.focus();
+    await expect(region).toBeFocused();
+    expect(await region.getAttribute("tabindex")).toBe("0");
   });
 });
 

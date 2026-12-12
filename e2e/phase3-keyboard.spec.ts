@@ -92,7 +92,7 @@ async function expectTabOrder(page: Page, where: string): Promise<void> {
 for (const theme of THEMES) {
   test.describe(`${theme} tab order`, () => {
     for (const target of FRAME_PAGES) {
-      for (const width of [375, 1280]) {
+      for (const width of [320, 375, 768, 1280]) {
         test(`${target.name} at ${width}px`, async ({ page }) => {
           await openPage(page, target.path, { width, height: 900 }, theme);
           if (target.path === "/embed") {
@@ -105,8 +105,8 @@ for (const theme of THEMES) {
       }
     }
 
-    test("showcase at 375px and 1280px", async ({ page }) => {
-      for (const width of [375, 1280]) {
+    test("showcase at every width", async ({ page }) => {
+      for (const width of [320, 375, 768, 1280]) {
         await openPage(page, SHOWCASE_PATH, { width, height: 900 }, theme);
         await expectTabOrder(page, `showcase ${width}px`);
       }
