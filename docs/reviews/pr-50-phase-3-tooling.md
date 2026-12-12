@@ -16,6 +16,18 @@ Findings, all fixed in commit e87de00:
 
 All ten items verified fixed against the built CSS and the code; no new BLOCK or WARN. typecheck, lint, styles and 702 tests pass; Worker bundle has no React.
 
+## Review 3 (the FTN-style restyle, commits 0f5a242 to aee23b7): FAIL, then fixed
+
+An independent read-only reviewer checked the restyle (green accent, DM Sans and Bricolage Grotesque, flat shell blocks). tsc, eslint, stylelint and the token test passed. It found, all fixed in the next commit:
+- WARN: the table header was sticky inside a sideways-scrolling wrapper, so it would not pin to the page. Removed the claim and the sticky class (a pinned header is a screen job).
+- WARN: `aria-selected` is not valid on a plain table row. Removed; the doc says a selected row also needs a word or mark.
+- WARN: status badge `whitespace-nowrap` could overflow at 320 px. Removed.
+- WARN: table minimum width used the dialog token. Added `--spacing-table`.
+- WARN: segmented tabs could be under 44 px wide (added `min-w-touch`); top bar heading level was fixed at 1 (added `level`); a useless `min-h-touch` on table header cells (removed).
+- WARN (docs): design-guide closed set, chroma value, contrast coverage note, ux-spec accent mismatch (still open, belongs to PR 49), roadmap progress line, One-Surface rule wording. All updated.
+- NOTE, left open: the primary button fill is about 2:1 against the page (like the button outline, the label names it); the tab list clips focus outline only if padding is reduced (it has 4 px).
+After the fixes: typecheck, lint, styles, 702 tests, and 320 and 375 px page-width measurements pass. A second review of these fixes was not run.
+
 ## Known and left open (recorded, not blockers)
 
 - `Field.Error` has no live-region role, so a late-added error is described but may not be announced (the showcase and keyboard task should test it with a screen reader).

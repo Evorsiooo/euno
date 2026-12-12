@@ -108,6 +108,7 @@
   --spacing-touch-primary: 3rem;
   --spacing-touch-min: 1.5rem;
   --spacing-dialog: 28rem;
+  --spacing-table: 28rem;
 
   /* Widths where layouts change (the browser tests check 320, 375, 768 and 1280 px). */
   --breakpoint-tablet: 48rem;

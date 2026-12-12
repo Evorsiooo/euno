@@ -23,7 +23,7 @@ const ICON: Record<Signal, IconName> = {
  */
 export function StatusBadge({ signal, children, className }: { signal: Signal; children: string; className?: string }) {
   return (
-    <span className={cx("inline-flex max-w-full min-w-0 whitespace-nowrap items-center gap-2 rounded-pill px-3 py-1 text-caption font-semibold", TONE[signal], className)}>
+    <span className={cx("inline-flex max-w-full min-w-0 items-center gap-2 rounded-pill px-3 py-1 text-caption font-semibold", TONE[signal], className)}>
       <Icon name={ICON[signal]} className="size-4 shrink-0" />
       <span className="min-w-0 break-words">{children}</span>
     </span>

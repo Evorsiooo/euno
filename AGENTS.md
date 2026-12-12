@@ -117,7 +117,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
 
 ### Visual System & Design Tokens
 - **No generic template aesthetics:** Avoid gratuitous gradients, stacked blur/glassmorphism, nested card-inside-card layouts, and identical repetitive icon grids. Styling exists to clarify hierarchy and station identity.
-- **One-Surface Rule:** Separate containers using *one* primary cue (a surface tone shift *or* a subtle border), not stacked borders, heavy shadows, blurs, and gradients simultaneously.
+- **One-Surface Rule:** Separate containers using *one* primary cue (a surface tone shift *or* a subtle border; Euno's raised surface uses a thin border plus a tone step, the one allowed pair), not stacked borders, heavy shadows, blurs, and gradients simultaneously.
 - **Semantic tokens only:** All colors, surfaces, borders, typography tiers, radii, shadows, and spacing must reference a closed set of semantic tokens on a consistent spacing grid. Do not scatter literal color values or arbitrary magic dimensions in feature components.
 - **Typographic hierarchy:** Differentiate levels using deliberate jumps across size, weight, line-height, and spacing — not weight alone. Enforce tight leading on display headings and readable leading on body copy.
 - **Verified contrast & tabular numerals:** Maintain accessible foreground/background contrast across every surface, state (hover, active, disabled, error), and theme without relying on visual guesswork. Use `tabular-nums` for ticking clocks, timers, BPM, and meters.

@@ -45,7 +45,7 @@ export function Tabs({
             className={cx(
               "shrink-0 px-3 text-body font-semibold select-none",
               segmented
-                ? "flex items-center rounded-control border border-transparent text-fg-muted hover:text-fg data-active:border-line data-active:bg-surface data-active:text-fg"
+                ? "flex min-w-touch items-center justify-center rounded-control border border-transparent text-fg-muted hover:text-fg data-active:border-line data-active:bg-surface data-active:text-fg"
                 : "min-h-touch rounded-t-control text-fg-muted hover:text-fg data-active:border-b-2 data-active:border-ink data-active:text-fg",
             )}
           >
