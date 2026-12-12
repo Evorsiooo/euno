@@ -55,18 +55,18 @@
 
   /* Signals. Each has a solid (also readable as text), the text on it, and a quiet tint.
      Never use colour alone: every signal also carries a word or icon (design guide 5). */
-  --color-on-air: light-dark(oklch(52% 0.2 25deg), oklch(74% 0.17 25deg));
+  --color-on-air: light-dark(oklch(54% 0.23 27deg), oklch(74% 0.18 27deg));
   --color-on-air-fg: light-dark(oklch(99% 0 0deg), oklch(18% 0.03 25deg));
-  --color-on-air-soft: light-dark(oklch(95% 0.03 25deg), oklch(29% 0.06 25deg));
+  --color-on-air-soft: light-dark(oklch(95% 0.03 27deg), oklch(29% 0.06 27deg));
   --color-synced: light-dark(oklch(48% 0.13 150deg), oklch(78% 0.14 150deg));
   --color-synced-fg: light-dark(oklch(99% 0 0deg), oklch(18% 0.03 150deg));
   --color-synced-soft: light-dark(oklch(95% 0.035 150deg), oklch(28% 0.05 150deg));
   --color-warn: light-dark(oklch(50% 0.11 70deg), oklch(82% 0.14 80deg));
   --color-warn-fg: light-dark(oklch(99% 0 0deg), oklch(20% 0.03 80deg));
   --color-warn-soft: light-dark(oklch(95% 0.045 85deg), oklch(29% 0.05 80deg));
-  --color-error: light-dark(oklch(50% 0.19 350deg), oklch(76% 0.16 350deg));
-  --color-error-fg: light-dark(oklch(99% 0 0deg), oklch(18% 0.03 350deg));
-  --color-error-soft: light-dark(oklch(95% 0.03 350deg), oklch(29% 0.06 350deg));
+  --color-error: light-dark(oklch(46% 0.18 25deg), oklch(78% 0.14 22deg));
+  --color-error-fg: light-dark(oklch(99% 0 0deg), oklch(18% 0.03 25deg));
+  --color-error-soft: light-dark(oklch(95% 0.03 25deg), oklch(29% 0.06 25deg));
 
   /* Type: system stack on purpose (no web-font download; design guide 2). Five tiers with
      deliberate jumps in size and line height. Body is 16 px; caption is the 14 px floor for dense admin tables. */
