@@ -2,7 +2,7 @@
  * Live Studio mixer DSP parameter math (crossfader, EQ, PFL routing).
  *
  * Zero DOM or `AudioContext` globals: outputs pure gain scalars and routing
- * flags. The real audio graph is built in the app layer (Phase 4), against
+ * flags. The real audio graph is built in the app layer (Phase 4 step 4), against
  * actual WebAudio behaviour.
  */
 import { gainDbToLinear } from "../automix/loudness";
