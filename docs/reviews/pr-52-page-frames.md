@@ -20,4 +20,6 @@ Not run by the reviewer: mutation tests, the e2e suite, WebKit, a real phone. Th
 
 ## Re-review after the fixes
 
-(See the second section below; filled in after the second independent run.)
+Second fresh reviewer, at commit 52727ca. **Verdict: PASS, no BLOCK.** Ran (VERIFIED by the reviewer): typecheck, eslint, stylelint, `npm test` (710 passed, 1 skipped), `build`, `deploy:dry-run` (440.49 KiB / gzip 100.71 KiB, same as `main`), and a Chromium run at 375 px: the menu closes after choosing an entry (also for a Settings child), the address and tab title change, focus goes back to "Open menu", Escape and the close button work, one `shell.account` slot, the Studio session slot node survives /admin to /studio to /, Back and Forward work, no overflow at 320, 375, 768 and 1280 px on six addresses, no console errors. Not run: mutation tests, the e2e suite, WebKit.
+
+Its findings and what was done: WARN, the Font and Contrast paragraphs of the design guide were merged by an edit: **fixed**. WARN, the address count in the design guide did not match (and the measuring script is not in the repo): **fixed** (wording says 18 addresses sampled by the author, 28 by the reviewers, script kept in the shared files). NOTE, focus lands on the drawer panel, not the first link (Tab stays inside): accepted.
