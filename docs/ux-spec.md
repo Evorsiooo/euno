@@ -12,7 +12,7 @@ The written screen plan for Public, Studio and Admin (ADR 0005, decision 1). Scr
 - **Admin**: scannable. Tables for lists, guarded bulk and destructive actions.
 
 **The four states.** Every screen that loads data has all four. These defaults hold unless a screen says otherwise:
-- **Loading:** under 1 s nothing is shown. A full view up to 10 s: a skeleton of the real layout (never a bare frame). One block, 2 to 10 s: a spinner. Over 10 s (uploads, imports, `Prepare`): a progress bar with an estimate and a Cancel button. Space is reserved so nothing jumps ([design-guide section 3](design-guide.md#3-doing-ux-properly)).
+- **Loading:** under 1 s nothing is shown. A full view up to 10 s: a skeleton of the real layout (never a bare frame). One block, 2 to 10 s: a spinner. Over 10 s (uploads, imports, `Prepare`): a progress bar with an estimate and a Cancel button. Space is reserved so nothing jumps. These time limits are design constants from the design guide ([section 3](design-guide.md#3-doing-ux-properly)), not tuning values; server limits (timeouts, retries) stay admin settings.
 - **Empty:** two kinds, never mixed. *First run* says why it is empty, what the area is for, and one next step. *No match* (a search or filter) says nothing matched and offers "Clear filters". Nothing shows "empty" before loading ends.
 - **Filled:** a fixed sort order, the same after every refresh. Long lists load in pages ("Show more"), never an endless page.
 - **Error:** plain words, one next step, a Retry button, and the rest of the page stays usable. Text follows [ADR 0004](decisions/0004-control-plane-concurrency-and-auth.md) decision 6: generic about the server and accounts ("Something went wrong. Try again."), specific about what the person typed ("Username must be 3 to 30 characters"; the numbers come from the admin settings, never typed into the screen). Signed-out screens may add a request id to quote. Admins may see more detail, never secrets.
@@ -28,13 +28,13 @@ The written screen plan for Public, Studio and Admin (ADR 0005, decision 1). Scr
 | DJ | yes | yes | no |
 | Admin | yes | yes | yes |
 
-A signed-in DJ or admin who goes live sees the **On air bar** (section 3.1) on every screen of every shell.
+A signed-in DJ or admin who goes live sees the **On air bar** (section 4.1) on every screen of every shell.
 
 **Words.** Sentence case. Buttons start with a verb and name the result ("End broadcast", "Save changes"). The same word for the same thing everywhere: Station, Library, Playlist, Schedule, Show, DJ, Replay, History. No internal names. Examples below are the intended wording, not final copy.
 
 ## 2. Look: colour, type, motion (Decided)
 
-- **Default accent: deep cyan-blue.** Light theme `#0A6A87` (6.13:1 against white, 5.72:1 against `#F6F7F8`), dark theme `#5FC4E3` (8.91:1 against `#14181C`, 8.09:1 against `#1C2127`). Ratios were calculated here with the WCAG formula (VERIFIED by calculation, not by a tool run in CI). Reason, one line each: it is not purple or indigo (design-guide section 2); its hue is far from the four signal colours (on air red, warning amber, synced green, error red), so the accent never reads as a status; white text on the light accent passes 4.5:1 for button labels.
+- **Default accent: deep cyan-blue.** Light theme `#0A6A87` (6.13:1 against white, 5.72:1 against `#F6F7F8`), dark theme `#5FC4E3` (8.91:1 against `#14181C`, 8.09:1 against `#1C2127`). Ratios were calculated here with the WCAG formula (VERIFIED by calculation, not by a tool run in CI). Reason, one line each: it is not purple or indigo (design-guide section 2); its hue is (INFERRED) far from the four signal colours (on air red, warning amber, synced green, error red), so the accent never reads as a status; white text on the light accent passes 4.5:1 for button labels (6.13:1), and on the dark accent the label is the dark surface colour `#14181C` (8.91:1); white would fail.
 - **The station can change it** (`station.tokens.css`, set in Admin, "Appearance"). The picker shows the measured contrast for text and for button labels and does not save an accent that fails 4.5:1; the message says "This colour is too light to read. Pick a darker one." The other theme's value is derived by shifting lightness until it passes 4.5:1 (technical choice; the tokens thread builds it).
 - **Type: the system font stack**, chosen on purpose: no extra download for listeners on free hosting. Whether the stack's digits keep equal width for live timers (`tabular-nums`) is UNKNOWN; the token showcase checks it on the test phones and the choice is revisited there if it fails. At most 3 type sizes per view; body 16 px, admin tables may use 14 px.
 - **Shape and depth:** one surface cue per container (tone shift or a thin border), small radius, no shadows for decoration, no gradients on text or buttons.
@@ -71,11 +71,12 @@ Navigation: **Home, Schedule, Replays**. A quiet "Sign in" link sits in the foot
 ### 3.4 Replays
 - **Purpose:** listen again to a past live show.
 - **Path:** open Replays (list, newest first); open one; press Play; jump to a track in the track list.
-- **Replay page:** title, DJ, date, length, description, player controls (the replay plays through the same Player bar; the live stream stops, and a "Back to live" button returns), track list with jump buttons. A jump the station has switched off is disabled with the text "Jumping is off for this replay."
+- **Replay page:** title, DJ, date, length, description, player controls (the replay plays through the same Player bar; the live stream stops (Decided), and a "Back to live" button returns), track list with jump buttons. A jump the station has switched off is disabled with the text "Jumping is off for this replay."
 - **Loading:** skeleton list. **Empty:** "No replays yet." **Filled:** title, DJ, date, length per row. **Error:** "Could not load replays. Try again." If a replay's audio fails, "This replay could not be played. Try again later."
 
 ### 3.5 Embedded player (iframe, filled in Phase 4 step 3)
 - **Purpose:** a station's player on another website.
+- **Path:** a visitor on another site presses Play; "Open station" leads to Home. **Main action:** Play.
 - **Layout:** one compact row (cover, title, artist, mode, Play) that works from 320 px wide; the host site sets the frame size; a link "Open station" opens the station in a new tab. Uses the station's accent; the theme (light, dark, system) comes from the embed setting.
 - **States:** same as 3.1 (Loading, Empty "Not on air yet", Filled, Error with "Try again").
 - **Unknown:** how browsers treat audio started inside a frame on a phone: UNKNOWN until a real-device check.
@@ -107,11 +108,11 @@ A fixed bar while the person is live: the status badge **ON AIR** (word, icon an
 - **Layout (desktop):** top: state strip (ON AIR / OFF AIR badge, mic state, voice state "Voice live" or "Voice paused", elapsed time). Left: Now playing and the queue. Right: the pads. On a phone: one column in the order state strip, mic, queue, pads, with the End broadcast button last.
 - **Queue:** shows now playing with time left (and the intro or outro marker once `Prepare` has set it), then the next tracks. Actions: Skip, Pause / Resume the music, "Add track" (search the Library), "Play next" per row. Reordering has Up / Down buttons as well as dragging. Skip needs no confirmation (routine); the change shows at once.
 - **Jingle pads:** a grid of large buttons labelled with the jingle's short name, filled from the Library tracks flagged as jingles. The DJ picks which tracks sit on the pads; the pad count is an admin setting. Pressing a pad plays it now; a playing pad shows "Playing" and a thin progress line. Does a pad lower the Auto-DJ music like the mic does: UNKNOWN until Phase 4 step 4 builds it (settled there and written here).
-- **Going live:** if no one else is live, the lease is taken in one step. If another DJ is live: "Another DJ is live. Ask them to finish, or ask an admin." Admins also see a "Take over" button that asks first ("Take over from [name]? Their broadcast ends now.").
+- **Going live:** pressing Go live opens a short dialog: "Go live? Listeners will hear you." with "Go live" and "Cancel". If no one else is live, the lease is taken in one step. If another DJ is live: "Another DJ is live. Ask them to finish, or ask an admin." Admins also see a "Take over" button that asks first ("Take over from [name]? Their broadcast ends now.").
 - **Ending:** "End broadcast" opens a dialog: "End your broadcast? Listeners will hear Auto-DJ music." Buttons: "End broadcast" and "Keep broadcasting" (no default Yes). Leaving the page, closing the tab or moving to Admin does not end it.
 - **Dead-air protection:** if the mic stays silent longer than the admin's silence time, the station returns to music and the DJ sees "Music resumed after silence. Unmute to go back on air." The silence time, the level and an on/off switch are admin settings (section 6.6).
 - **Voice paused:** when the voice allowance is used up: "Live voice is paused. Listeners hear music." (the DJ's own mic stays up). Provider switches happen without a screen; if one fails the strip says "Reconnecting voice".
-- **Shortcuts:** optional, off by default (Decided: this keeps WCAG 2.1.4 satisfied without an extra settings page). A "Shortcuts" toggle in Live turns them on and lists them (mute, pads 1 to 9, skip); a key is remappable in that list. The first-draft keys are INFERRED from StationPlaylist's single-key habit and must be checked with a real DJ before building (design-guide section 9).
+- **Shortcuts:** optional, off by default (Decided: this keeps WCAG 2.1.4 satisfied without an extra settings page). A "Shortcuts" toggle in Live turns them on and lists them (mute, the first nine pads, skip); a key is remappable in that list. The first-draft keys are INFERRED from StationPlaylist's single-key habit and must be checked with a real DJ before building (design-guide section 9).
 - **Loading:** skeleton of the strip, queue and pads; Go live is disabled until the voice connection is ready ("Getting ready"). **Empty:** the queue is empty: "The queue is empty. Auto-DJ will choose the next track." with "Add track"; no jingles flagged: "No jingles yet. Mark tracks as jingles in the Library." (admins get a link; DJs "Ask an admin."). **Filled:** as above. **Error:** cannot go live: "Could not go live. Try again."; the queue fails to load: error block with Retry while the mic and pads still work.
 
 ### 4.4 Live: DJ Desk Mode (after Simple Mode; first to cut)
@@ -120,13 +121,13 @@ A switch in Live: "Simple" and "DJ desk". The desk adds two decks (track, time, 
 ### 4.5 Replays (Studio)
 - **Purpose:** publish or remove recordings of live shows.
 - **Path:** open Replays; open one; edit title and description; Publish or Unpublish; Delete.
-- **Table:** title, date, length, status (Draft, Published). A DJ sees their own; an admin sees all.
+- **Main action:** Publish. **Table:** title, date, length, status (Draft, Published). A DJ sees their own; an admin sees all.
 - **Delete** names the replay and says it cannot be undone ("Delete 'Friday Night'? This cannot be undone."); Unpublish is reversible and needs no confirmation.
 - **Loading:** skeleton rows. **Empty:** "No replays yet. Live broadcasts are recorded here." **Filled:** newest first. **Error:** "Could not load replays. Try again."; a failed save keeps the typed text.
 
 ## 5. Admin: navigation and overview (admin mode)
 
-Navigation, in this order (Decided, from design-guide 10.2; 7 top-level items): **Overview, Library, Playlists, Schedule, DJs and users, History, Settings**. **Settings** has these pages (two levels in all): Station, Appearance, Homepage, Storage, Voice, Studio, Limits and usage, Rotation, Advanced, Audit log, Updates. Optional modules add their pages under a **Modules** page in Settings, so the top level never grows.
+Navigation, in this order (Decided, from design-guide 10.2; 7 top-level items): **Overview, Library, Playlists, Schedule, DJs and users, History, Settings**. **Settings** has these pages (two levels in all): Station, Appearance, Homepage, Storage, Voice, Studio defaults, Limits and usage, Rotation, Advanced, Audit log, Updates. Optional modules add their pages under a **Modules** page in Settings (listed in section 7), so the top level never grows.
 
 ### 5.1 Overview
 - **Purpose:** know the station's state; finish setup.
@@ -159,7 +160,7 @@ Navigation, in this order (Decided, from design-guide 10.2; 7 top-level items): 
 - **Purpose:** place shows in time.
 - **Path:** open Schedule; Day, Week or Month view; "New show" (or pick an empty slot); fill the form; save.
 - **Show form:** title, description, artwork, DJ (one or more), starts, length, **Repeat** (Does not repeat, Every week, Every 2 weeks) with "Skip these dates", and the playlist that plays if no one is live. All times are in the station's time zone, which is shown and stays correct across daylight-saving changes.
-- **Clash:** a show that overlaps another is not saved; the form says which one ("This overlaps 'Morning Show' on Monday 8:00. Change the time or the other show.") (Decided; question 3 in open-questions asks whether a warning is better). A show not filled with music for its whole length gets a quiet warning, as in LibreTime's dashboard.
+- **Clash:** a show that overlaps another is not saved; the form says which one ("This overlaps 'Morning Show' on Monday 8:00. Change the time or the other show.") (assumed, see open question 3: a warning may be better). A show not filled with music for its whole length gets a quiet warning, as in LibreTime's dashboard.
 - **Delete** a repeating show asks: "Only this one" or "This and all later ones".
 - **Loading:** skeleton calendar. **Empty:** "No shows yet. Auto-DJ plays on its own until you add one." **Filled:** the current time is marked. **Error:** "Could not load the schedule. Try again."; a failed save keeps the form.
 
@@ -168,11 +169,12 @@ Navigation, in this order (Decided, from design-guide 10.2; 7 top-level items): 
 - **Path:** open DJs and users; "New user"; username, password, role (Listener, DJ, Admin); save. To help someone locked out: open the user, press "Issue reset code", read the code to them.
 - **Table:** username, role, created. A filter by role (so "DJs" is one click).
 - **Reset code:** a dialog shows the code once, large, with a Copy button: "This code is shown once. It works one time and expires." (the expiry comes from the settings). Never emailed.
-- **Change role / Delete** name the person and the result; removing the last admin is refused: "There must be at least one admin." An admin cannot remove their own role by mistake: the form asks again.
+- **A taken username gets "Could not create this user. Try a different username." (generic about accounts). **Change role / Delete** name the person and the result; removing the last admin is refused: "There must be at least one admin." An admin cannot remove their own role by mistake: the form asks again.
 - **Loading / Empty / Filled / Error:** Empty cannot happen (the first admin exists); a role filter with no people says "No people with this role."
 
 ### 5.6 History
 - **Purpose:** see what was played, and keep a record.
+- **Path:** open History; set a date range; read. **Main action:** none (a reading page).
 - **Table:** time, title, artist, source (Auto-DJ or DJ name). Jingles are left out unless "Show jingles" is switched on (admin only). Date range filter; "Show more".
 - **Export:** deliberately not in V1 core; the royalty exports are the `compliance` module (Phase 5).
 - **Loading:** skeleton. **Empty:** first run, "Nothing has played yet."; no match for the dates, "No plays in this range." **Error:** "Could not load history. Try again."
@@ -186,10 +188,10 @@ All Settings pages share one form pattern: grouped fields with a visible label a
 - **6.3 Homepage:** the block list (switch on or off, move up or down, buttons as well as dragging) and the custom links block.
 - **6.4 Storage:** the storage targets (any S3-compatible storage), how much each holds, the soft cap, and a "Test connection" button. Errors say "Could not connect. Check the details and try again." and never show the provider's own message.
 - **6.5 Voice:** the provider list in priority order, each with its usage this month and allowance, the switch point, "Prepare backup at", "Switch automatically" (on or off), and what happens when allowance is used up. Reordering has buttons.
-- **6.6 Studio:** the disconnect grace time, the dead-air protection (on or off, silence time, level), the pad count.
+- **6.6 Studio defaults:** the disconnect grace time, the dead-air protection (on or off, silence time, level), the pad count.
 - **6.7 Limits and usage:** a table of what the station uses (storage, database, requests, voice minutes) against the limits, marked "estimated by Euno"; limits are editable and can be switched off, with the first-run question "Free plan, paid plan or custom" (picking a plan fills dated presets that show their source and date; nothing is applied silently).
 - **6.8 Rotation:** the repeat-avoidance windows for track, artist and album.
-- **6.9 Advanced:** the remaining settings groups, each collapsed with its name and a one-line explanation, same form pattern; for owners who know what they are changing. Nothing here is a secret; secrets are never shown.
+- **6.9 Advanced:** the remaining settings groups (including the "Are you still listening?" prompt and its times, the give-up time for reconnecting, the embed theme, and the switch that allows jumping inside replays), each collapsed with its name and a one-line explanation, same form pattern; for owners who know what they are changing. Nothing here is a secret; secrets are never shown.
 - **6.10 Audit log:** a table of admin actions (time, who, what, with "by AI" shown for AI tools); date range and person filters; "Show more". Details are redacted by the server.
 - **6.11 Updates:** an "Update available" notice with the release notes (sanitized Markdown) and a link to the "Sync your repo" guide; it never updates the site. A switch turns the check off. If the check fails nothing is shown (no error).
 
@@ -202,7 +204,7 @@ Public:  Home | Schedule | Replays          (+ Player bar, Now playing, Embed)
 Account: Sign in | Use a reset code | /setup  (own layout)
 Studio:  Live (Simple, DJ desk) | Audio check | Replays   (+ On air bar everywhere)
 Admin:   Overview | Library | Playlists | Schedule | DJs and users | History | Settings
-         Settings: Station | Appearance | Homepage | Storage | Voice | Studio |
+         Settings: Station | Appearance | Homepage | Storage | Voice | Studio defaults |
                    Limits and usage | Rotation | Advanced | Audit log | Updates | Modules
 ```
 
