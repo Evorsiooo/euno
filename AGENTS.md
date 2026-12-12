@@ -31,7 +31,7 @@ Do not assume or introduce a framework, styling system, database or runtime that
 - **Limits:** usage is tracked on every host with neutral metric names. Limits are admin settings, never hardcoded, and can be switched off. Presets are dated, sourced and never applied silently. Every other tuning number (timeouts, thresholds, request limits, playback and sound values) is an admin setting too, in `platform/settings/`.
 - **Voice:** several providers behind one contract: Cloudflare first, then Daily, then LiveKit. Switching is designed to be as seamless as possible (prepare early, pre-warm, crossfade). When free voice runs out, listeners keep music, the DJ is never cut. Chat and studio control use polling (no WebSockets or SSE).
 - **Security and copy:** no email feature; username + password. User-facing errors and UI text are vague and generic and never reveal internals (ADR 0004, decision 6); detail goes only to server logs.
-- **Status:** Phases 0 to 2 are done (Phase 2: CI green and a stored independent review, [phase-2-final](docs/reviews/phase-2-final.md)). Phase 3 (the UI): the screen plan is written ([ux-spec](docs/ux-spec.md)); no UI code yet. Nothing is "complete" without CI passing and a stored independent review.
+- **Status:** Phases 0 to 2 are done (Phase 2: CI green and a stored independent review, [phase-2-final](docs/reviews/phase-2-final.md)). Phase 3 (the UI) is in progress: the screen plan is written ([ux-spec](docs/ux-spec.md)); tooling, tokens and shared blocks are built; page frames and the showcase are not. Nothing is "complete" without CI passing and a stored independent review.
 - **Check outside services before writing about them.** Before writing code, tests or docs that depend on an outside service, library or API (Turso/libSQL, S3-compatible storage, R2, Daily, LiveKit, Cloudflare and similar), read its official documentation or run it against the real thing first. Never assume or invent behavior, limits, endpoints, option names or prices. Write the source (link and date) next to each claim. If it cannot be checked, label it UNKNOWN and say what would settle it. Label outside facts VERIFIED / INFERRED / UNKNOWN, or leave them out.
 
 **Words used:** the *server* is the app's backend (on Cloudflare it runs as a Worker); a *Durable Object* is Cloudflare's per-key coordinator; a *voice provider* is a hosted WebRTC service (SFU) for live voice; *libSQL/Turso* is hosted SQLite; *S3-compatible* means any storage speaking the S3 API; *Coordinator* is the app's lease, rate-limit and counter service.
@@ -59,7 +59,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
 - **`core/`** — Audio engine, sync/timing math, playback state machine, studio mixer primitives. Zero UI framework coupling, zero vendor SDK imports, zero optional-module imports.
 - **`platform/`** — Thin interfaces and vendor adapters for database, multi-bucket object storage (overflow routing), coordinator (leases, rate limits, usage counters), usage limits, live voice, and auth (the contracts are `Database`, `ObjectStorage`, `Coordinator`, `VoiceTransport`, `Auth`). Application code talks to interfaces, never raw provider SDKs directly.
 - **`modules/`** — Self-contained optional product features registered via explicit contracts (schemas, routes, UI slots). Core playback, scheduling, upload/`Prepare`, Live Studio, auth, quota safety, and infra-provider swapping/pooling belong in `core/`, `platform/`, or base `app/` — never `modules/`. Removing any module must leave `core/` and the base app working.
-- **`app/`** — *(Phase 3, not built yet.)* Public player/schedule, live studio, and admin console consuming `core/`, `platform/`, and registered `modules/`.
+- **`app/`** — *(Phase 3, in progress.)* Public player/schedule, live studio, and admin console consuming `core/`, `platform/`, and registered `modules/`.
 - **Control vs. Data Plane** — Keep infrequent control writes (now playing, schedule, live DJ leases) separated from high-volume cacheable media bytes.
 - *(Once `core/`, `platform/`, `modules/`, and `app/` directories exist, layer-specific rules below may move verbatim into directory-scoped `AGENTS.md` files — never into passive `docs/` files.)*
 
@@ -79,7 +79,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
 
 ## Toolchain & Repo Map
 
-- **Package manager & runtime:** `npm` (on Windows PowerShell with restricted scripts, use `npm.cmd` / `npx.cmd`), TypeScript `5.9` (`strict: true`, `noUncheckedIndexedAccess: true`), Vite `7` + `@cloudflare/vite-plugin`, Hono `4`, Drizzle ORM (`sqlite` dialect), Zod `4`, Wrangler `4`.
+- **Package manager & runtime:** `npm` (on Windows PowerShell with restricted scripts, use `npm.cmd` / `npx.cmd`), TypeScript `5.9` (`strict: true`, `noUncheckedIndexedAccess: true`), Vite `7` + `@cloudflare/vite-plugin`, React `19`, Tailwind `4` (`@tailwindcss/vite`), Base UI, Hono `4`, Drizzle ORM (`sqlite` dialect), Zod `4`, Wrangler `4`.
 - **Git in a sandbox:** if `.git` points outside the workspace sandbox, run `git` commands unsandboxed so history and diffs stay accurate.
 - **Verified scripts:**
   - `npm run db:bundle` (`node scripts/bundle-migrations.mjs`) — Rewrite `platform/db/bundledMigrations.ts` from `drizzle/migrations`; `db:bundle:check` only compares.
@@ -104,8 +104,8 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
   - `packages/client/` — `@euno/client` headless external-site SDK.
   - `worker/` — shared app: `config.ts` (checked settings), `app.ts` (`createApp(services, config)`), `services.ts` (usage and voice builders), secure-by-default `http/defineRoute.ts`, and `routes/`.
   - `hosts/` — one thin entry per host (`cloudflare/worker.ts`, `node/server.ts`): reads that host's bindings and settings, builds the services, calls `createApp`. No routes or rules.
-  - `app/` — does not exist yet; the UI starts in Phase 3 (planned layout: FSD frontend with `styles/tokens.css` and `styles/station.tokens.css`, `navigation/registry.ts`, `shared/ui/`, `entities/`, `features/<name>/{model,ui}/`, `widgets/`, `shells/`, `custom/`, on React and Tailwind v4). The lint rules for it are already active.
-  - `index.html` — test-only blank page the browser tests load. Phase 3 replaces it.
+  - `app/` — the UI (Phase 3 in progress). FSD layout: `styles/` (`tokens.css`, `station.tokens.css`, `index.css`), `shared/ui/` (the shared blocks on Base UI), empty `entities/`, `features/`, `widgets/`, `navigation/`, `shells/`, `custom/`; entry `main.tsx` and `App.tsx`. React 19, Tailwind v4. The lint rules are active. Page frames and the showcase are not built yet.
+  - `index.html` — the app entry (`app/main.tsx`). Until the page frames exist it shows nothing, which the browser tests rely on.
   - `tests/` & `e2e/` — Vitest unit/property/matrix/firewall suites and Playwright Chromium + WebKit suites.
 
 ---
@@ -118,7 +118,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
 
 ### Visual System & Design Tokens
 - **No generic template aesthetics:** Avoid gratuitous gradients, stacked blur/glassmorphism, nested card-inside-card layouts, and identical repetitive icon grids. Styling exists to clarify hierarchy and station identity.
-- **One-Surface Rule:** Separate containers using *one* primary cue (a surface tone shift *or* a subtle border), not stacked borders, heavy shadows, blurs, and gradients simultaneously.
+- **One-Surface Rule:** Separate containers using *one* primary cue (a surface tone shift *or* a subtle border; Euno's raised surface uses a thin border plus a tone step, the one allowed pair), not stacked borders, heavy shadows, blurs, and gradients simultaneously.
 - **Semantic tokens only:** All colors, surfaces, borders, typography tiers, radii, shadows, and spacing must reference a closed set of semantic tokens on a consistent spacing grid. Do not scatter literal color values or arbitrary magic dimensions in feature components.
 - **Typographic hierarchy:** Differentiate levels using deliberate jumps across size, weight, line-height, and spacing — not weight alone. Enforce tight leading on display headings and readable leading on body copy.
 - **Verified contrast & tabular numerals:** Maintain accessible foreground/background contrast across every surface, state (hover, active, disabled, error), and theme without relying on visual guesswork. Use `tabular-nums` for ticking clocks, timers, BPM, and meters.
@@ -126,7 +126,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
 
 ### Layout, Responsiveness & Physical Ergonomics
 - **Mobile-first & continuous:** Build layouts from narrow mobile viewports upward and verify intermediate compact/tablet widths as well as desktop. Never rely on wide-screen layouts patched afterward with hidden mobile fallbacks.
-- **Anti-scrollbar & shrink invariants:** Reserve `scrollbar-gutter: stable`, enforce `box-sizing: border-box`, and allow flexible/grid children holding dynamic text or media to shrink (`min-width: 0`) and wrap or truncate cleanly without triggering horizontal overflow or unwanted scrollbars.
+- **Anti-scrollbar & shrink invariants:** Reserve `scrollbar-gutter: stable` from tablet width up (not on narrow screens: it leaves a blank band), enforce `box-sizing: border-box`, and allow flexible/grid children holding dynamic text or media to shrink (`min-width: 0`) and wrap or truncate cleanly without triggering horizontal overflow or unwanted scrollbars.
 - **Adversarial content stress-testing:** Every layout component must survive 3-character labels, 60-character unbroken strings, missing artwork, zero items, and large lists without overflow or overlapping actions.
 - **Dynamic viewport sizing:** Full-viewport shells must adapt to dynamic mobile browser chrome, safe-area insets, and virtual keyboards rather than assuming fixed screen-height percentages.
 - **Pointer-agnostic ergonomics:** Interactive controls must provide comfortable touch hit targets. Never lock essential actions or state behind hover-only interactions.
