@@ -16,6 +16,7 @@ Do not assume or introduce a framework, styling system, database or runtime that
 | Hosts, database, storage, coordinator, usage limits, voice, setup | [ADR 0003](docs/decisions/0003-runtime-stack-platform-adapters-and-portability.md), then [`docs/architecture/multi-host.md`](docs/architecture/multi-host.md) for detail |
 | Routes, auth, secrets, rate limits, error text, update notice | [ADR 0004](docs/decisions/0004-control-plane-concurrency-and-auth.md) |
 | UI, modules, lint locks, CI, reviews | [ADR 0005](docs/decisions/0005-ui-architecture-ux-process-and-modules.md) |
+| Designing or building any screen, UI wording, accessibility numbers | [`docs/design-guide.md`](docs/design-guide.md) (read before UI work) |
 | Layers and code layout | [`docs/architecture.md`](docs/architecture.md) |
 | Product questions waiting for the user | [`docs/open-questions.md`](docs/open-questions.md) (only these; to-dos and facts a real run settles go in the roadmap step that checks them, technical choices are decided and recorded in place in the ADR or roadmap) |
 
