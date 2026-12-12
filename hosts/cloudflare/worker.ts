@@ -29,8 +29,6 @@ interface HostRuntime {
   readonly services: AppServices;
 }
 
-// One runtime per `env`: the first request of an isolate builds it, later ones reuse it.
-// A runtime that failed to start is dropped, so the next request tries again.
 /**
  * Stores public cacheable answers in Cloudflare's per-data-centre cache (`caches.default`). The key
  * is built by the shared code without unknown query parameters. Any failure means "not cached":
@@ -57,6 +55,8 @@ const workerResponseCache: ResponseCache = {
   },
 };
 
+// One runtime per `env`: the first request of an isolate builds it, later ones reuse it.
+// A runtime that failed to start is dropped, so the next request tries again.
 const runtimes = new WeakMap<object, Promise<HostRuntime>>();
 
 function assertRequiredBindings(env: Env): void {

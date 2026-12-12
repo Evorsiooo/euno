@@ -7,7 +7,7 @@ import type { HttpPolicy } from "../../worker/http/httpPolicy";
 import { cacheKeyOf } from "../../worker/http/routeSteps";
 
 type B = Record<string, never>;
-const POLICY: HttpPolicy = { allowedOrigins: [], maxBodyBytes: 4_096, preflightMaxAgeSeconds: 120 };
+const POLICY: HttpPolicy = { allowedOrigins: ["https://a.test", "https://b.test"], maxBodyBytes: 4_096, preflightMaxAgeSeconds: 120 };
 
 describe("cache key of public reads", () => {
   const policy = { mode: "cacheable-read" as const, cacheControl: "public, max-age=5", cacheKeyParams: ["channelId"] };
@@ -70,5 +70,15 @@ describe("shared answer store for public reads", () => {
     expect(none.store.size).toBe(0);
     const bad = await cached("public, max-age=5", true).app.request("http://localhost/api/c");
     expect(bad.status).toBe(200);
+  });
+
+  it("gives each site its own CORS headers on a stored answer", async () => {
+    const t = cached();
+    const first = await t.app.request("http://localhost/api/c", { headers: { origin: "https://a.test" } });
+    const second = await t.app.request("http://localhost/api/c", { headers: { origin: "https://b.test" } });
+    expect(t.runs()).toBe(1);
+    expect(first.headers.get("access-control-allow-origin")).toBe("*");
+    expect(second.headers.get("access-control-allow-origin")).toBe("*");
+    expect([...t.store.values()][0]?.headers.get("access-control-allow-origin")).toBeNull();
   });
 });

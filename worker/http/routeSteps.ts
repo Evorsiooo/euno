@@ -166,10 +166,10 @@ export function cacheKeyOf(
   return `${url.origin}${url.pathname}${query.length === 0 ? "" : `?${query.join("&")}`}`;
 }
 
-/** Only a successful answer that allows caching is stored. */
+/** Only a successful answer that allows caching and sets no cookie is stored. (The route type already limits cacheable reads to public GET routes.) */
 export function isCacheable(response: Response): boolean {
   const control = response.headers.get("cache-control") ?? "";
-  return response.ok && control !== "" && !control.includes("no-store") && !control.includes("private");
+  return response.ok && control !== "" && !control.includes("no-store") && !control.includes("private") && !response.headers.has("set-cookie");
 }
 
 /** The stored answer for `key`, or null (no key, no store, nothing stored, or a store that failed). */

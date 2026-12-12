@@ -142,12 +142,12 @@ export interface RouteRuntimeDeps<TBindings> {
    * route that requires sign-in, never for public routes. Required: no host can skip it.
    */
   readonly recheckPrincipal: (principal: SessionPrincipal) => Promise<SessionPrincipal | null>;
+  /** Optional shared store for cacheable public reads (see `CacheableReadRateLimitPolicy`). Without one, every request runs its handler. */
+  readonly responseCache?: ResponseCache | null;
   /**
    * Optional work to start after a route has answered (for example lazy cleanup). It runs
    * after the response where the host allows it, must not throw, and never delays the answer.
    */
-  /** Optional shared store for cacheable public reads (see `CacheableReadRateLimitPolicy`). Without one, every request runs its handler. */
-  readonly responseCache?: ResponseCache | null;
   readonly afterRoute?: (event: { readonly path: string; readonly status: number }) => Promise<void>;
 }
 
