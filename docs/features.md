@@ -79,6 +79,7 @@ Which studio features comparable radio tools put first, and which Euno skips, is
 - **Persistent Broadcast Controller:**
   - Lives above route-level UI views so navigating inside Admin/Public keeps the DJ live (with a persistent **"ON-AIR — Return to Studio"** bar).
   - Ends only on explicit **End Broadcast** confirmation, Admin force-takeover, or lease TTL expiry after a configurable disconnect grace window (seamlessly handing back to Auto-DJ).
+- **Dead-air protection (decided 2026-12-12):** when the live voice stays silent longer than an admin-set time, the station returns to Auto-DJ music. The silence time and level are admin settings (seed values replaceable, can be switched off); nothing is hardcoded. Built with the Live Studio in Phase 4 step 4.
 - **Pre-Flight Audio Setup:**
   - Input device selector, live input meter, WebAudio `VoiceLeveller` + compressor, speech vs. music/line-in processing toggle (disables echo cancellation/AGC for music feeds), user-gesture `AudioContext` unlock.
 - **Simple Mode (Voice-over-AutoDJ):**
@@ -141,4 +142,5 @@ Every item below can be enabled or removed without breaking Sections 1–5:
 - Option 2 `.m3u8` external HLS stream module (Auto-DJ + Live, CDN caching, session timeout, station-configurable sync mode).
 - Direct OBS WHIP bridge module.
 - Public Module Registry directory & install UI.
+- Voice tracking (pre-recorded voice links placed between songs; decided out of V1 on 2026-12-12).
 - Multi-station / multi-channel switcher UI (backend schemas already key by `stationId`/`channelId`) and hosted SaaS billing/orchestration control plane.
