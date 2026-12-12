@@ -41,6 +41,7 @@ Auditing `ftn-website` surfaced major control-plane and security gaps:
 
 6. **User-facing messages are vague and generic.**
    - Anything a visitor, listener or signed-out person sees says only that something went wrong and what to do next ("Something went wrong. Try again."; "Sign-in failed."). Never shown: stack traces, file paths, route names, table or column names, SQL, library or vendor names, provider ids, environment or secret names, hints that a special or hidden path exists (for example "emergency", "super-user", "backdoor", "debug", "internal"), or whether an account exists (same message for unknown user and wrong password). Forbidden example: "Emergency Super-User Log In" on an admin sign-in page.
+   - **Exception, decided 2026-12-12:** a message may be specific about what the person typed (for example "Username must be 3 to 30 characters"). It stays generic about accounts, access, existence and the server.
    - Detail goes only to server logs with a request id the person can quote (so logs must be good: this makes problems harder to debug from the browser alone). Admin screens may show more detail only to authenticated admins, never secrets. Setup and admin copy follows the same rule (plain names such as "Sign in").
    - Enforced: the rule and a review checklist item live in `AGENTS.md` and `CONTRIBUTING.md`; every independent review looks for leaky copy; a test scans UI strings and API error bodies for the forbidden patterns.
 

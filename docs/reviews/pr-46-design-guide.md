@@ -14,6 +14,6 @@
 - Body text size had no link: added; admin 14 px noted.
 - Tells list mixed two blogs: split by source.
 - "Stored copy a few days old" was wrong: now "can be weeks old"; added that a link means VERIFIED.
-- ADR 0004: detail rule now says signed-out views only; the "be specific about the person's own input" reading is labelled INFERRED and needs the owner's confirmation.
+- ADR 0004: detail rule now says signed-out views only; the "be specific about the person's own input" reading is was labelled INFERRED; the owner then decided it (2026-12-12) and it is recorded in ADR 0004, decision 6.
 - Gradient and nested-card rules are stricter than AGENTS.md: now said so.
 - Jargon: short word list added.

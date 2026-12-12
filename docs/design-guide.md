@@ -72,7 +72,7 @@ Rules are in [ADR 0004, decision 6](decisions/0004-control-plane-concurrency-and
 - Problem: say what the person was doing, never why the system failed. "Could not save your changes." Not "Database write failed."
 - Next step: one thing they can do. "Try again." / "Check your connection." / "Ask an admin."
 - Detail: for signed-out views, a request id they can quote, nothing else; signed-in admins may see more, never secrets (ADR 0004).
-- About the person's own input, be specific (length, allowed characters). About accounts, access or existence, stay generic. This reading of ADR 0004 is INFERRED (the ADR says visitor messages state only that something went wrong and what to do next); confirm with the owner before UI strings rely on it.
+- About the person's own input, be specific (length, allowed characters). About accounts, access or existence, stay generic. Decided by the owner 2026-12-12; recorded in ADR 0004, decision 6.
 
 **Writing rules**
 - **Buttons: verb first, 1 to 3 words, name the result.** (NN/g says verb first and 2 to 4 words; Workday says three or fewer; the exact count is Euno choice.) "Save changes", "End broadcast", "Delete track". Not "OK", "Submit", "Yes". Add a noun when the verb alone is unclear ([NN/g, UI copy](https://www.nngroup.com/articles/ui-copy/); [Workday](https://canvas.workday.com/content/ui-text/buttons-ctas))..
