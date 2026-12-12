@@ -17,3 +17,16 @@
 - AGENTS.md status line, the "Studio" name clash (Settings page now "Studio defaults"), Modules mention in section 5, "Back to live" marked Decided, and missing path or main action lines on the embed, Studio replays and History screens: fixed.
 
 **Not checked:** WCAG contrast of the other tokens (not chosen here); real-DJ and real-phone behaviour (listed as UNKNOWN in the spec).
+
+## Second review, 2026-12-12: style update
+
+After the owner moved to the green, FTN-based look, the style parts of the spec (section 1 navigation, section 2) were rewritten from the build thread's state file. A second fresh read-only reviewer compared them with that file. **Verdict:** WARN, no BLOCK; all findings fixed.
+
+**Checked (VERIFIED):** the accent fill (`#4DC770`), ink label (`#181818`), label contrast 8.19:1, fill against the light page about 2:1 and against the dark page 8.8:1 were recomputed and match; every style claim matches the state file; no leftover cyan, hex values, "system font stack", "synced green" or derived second colour remain.
+
+**Findings and fixes**
+- Station colour picker claim overreached the file: now says hue and chroma are set, lightness is fixed, and the test sweeps 36 hues.
+- Section 2 did not say the look is not yet approved: heading now says so.
+- Unlabelled claims (flat panels, no floating cards, popup shadow, the red on-air / error distinction, account menu, tab example): each labelled Decided or INFERRED.
+- Track edit panel contradicted the "side panel only if question 4 is yes" line: now a panel or dialog.
+- A path outside the repo was cited: removed. Leftover "type preset" in Appearance removed. Question 4 now labels the panel's contents INFERRED.
