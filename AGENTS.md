@@ -102,7 +102,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
   - `packages/client/` — `@euno/client` headless external-site SDK.
   - `worker/` — shared app: `config.ts` (checked settings), `app.ts` (`createApp(services, config)`), `services.ts` (usage and voice builders), secure-by-default `http/defineRoute.ts`, and `routes/`.
   - `hosts/` — one thin entry per host (`cloudflare/worker.ts`, `node/server.ts`): reads that host's bindings and settings, builds the services, calls `createApp`. No routes or rules.
-  - `app/` — does not exist yet; the UI starts in Phase 3 (planned layout: FSD frontend with `styles/tokens.css`, `navigation/registry.ts`, `shared/ui/`, `entities/`, `features/<name>/{model,ui}/`, `widgets/`, `shells/`, `custom/`, on React and Tailwind v4). The lint rules for it are already active.
+  - `app/` — does not exist yet; the UI starts in Phase 3 (planned layout: FSD frontend with `styles/tokens.css` and `styles/station.tokens.css`, `navigation/registry.ts`, `shared/ui/`, `entities/`, `features/<name>/{model,ui}/`, `widgets/`, `shells/`, `custom/`, on React and Tailwind v4). The lint rules for it are already active.
   - `index.html` — test-only blank page the browser tests load. Phase 3 replaces it.
   - `tests/` & `e2e/` — Vitest unit/property/matrix/firewall suites and Playwright Chromium + WebKit suites.
 
@@ -130,7 +130,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
 - **Pointer-agnostic ergonomics:** Interactive controls must provide comfortable touch hit targets. Never lock essential actions or state behind hover-only interactions.
 
 ### UX Architecture & Interaction Flows
-- **Pre-code IA & closed navigation registry:** Do not write UI code for a screen or feature until its placement in the flat navigation map and step-by-step task flow (minimizing clicks and covering all 4 async states) is specified. Register all navigation items and module UI slots through the central typed registry with capped top-level items—never scatter ad-hoc menus or buttons.
+- **Pre-code IA & closed navigation registry:** Do not write UI code for a screen or feature until its placement in the flat navigation map and step-by-step task flow (minimizing clicks and covering all 4 async states) is specified in `docs/ux-spec.md`. Register all navigation items and module UI slots through the central typed registry with capped top-level items—never scatter ad-hoc menus or buttons.
 - **Replaceable UI separation:** Separate `shared/ui/` primitives (built on accessible headless primitives), `entities/`, and `features/<name>/{model,ui}/` so any feature's UI can be deleted and rewritten without touching state logic, `core/`, or sibling features.
 - **Density matches mode:**
   - *Public Listener UI:* Calm hierarchy, immediate playback clarity, zero administrative clutter.

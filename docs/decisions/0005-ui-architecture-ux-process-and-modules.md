@@ -17,7 +17,7 @@ Prose rules alone do not stop these regressions when adding features after the f
 
 1. **Pre-Code Information Architecture (IA) & Task-Flow Gate:**
    - **All UI work belongs in Phase 3 or later** (decided 2026-12-04); Phase 2 builds none.
-   - No UI screen or feature is coded until a written IA & task-flow spec defines:
+   - No UI screen or feature is coded until a written IA & task-flow spec (one file, `docs/ux-spec.md`, covering Public, Studio and Admin only; optional-module screens are specified when built; decided 2026-12-12) defines:
      - Canonical placement in one flat navigation tree (max 2–3 levels deep; every control has one logical home).
      - Audited step-by-step user flows (removing unnecessary clicks/steps) covering **loading, guided empty, populated, and recoverable error** states upfront.
 
@@ -34,7 +34,7 @@ Prose rules alone do not stop these regressions when adding features after the f
      - `app/features/<name>/` — Split into `model/` (headless hooks/state machines, unit-testable without DOM) and `ui/` (replaceable presentation consuming `shared/ui/`).
      - `app/widgets/` — Self-contained composed blocks.
      - `app/shells/` — The 3 outer frames (**Public Listener Shell**, **Live Studio Shell**, **Admin Console Shell**) with empty slots for persistent top-level **Player** and **Studio** session controllers, so navigation never stops audio or ends live broadcasts. Phase 3 builds only the slots; the controllers are built in Phase 4 steps 3 and 4.
-   - Build and verify the Design Token showcase and all **3 empty responsive shells** across mobile, tablet, and desktop before building feature pages inside them.
+   - Build and verify the Design Token showcase (a test-only page in `app/` showing every token and shared UI block with short and long text; styles live in `app/styles/tokens.css` and `app/styles/station.tokens.css`) and all **3 empty responsive shells** across mobile, tablet, and desktop before building feature pages inside them.
 
 4. **Guided Onboarding, Customizability & Typed Module Registry (`modules/`):**
    - **Guided Onboarding & Public Site Customization:** Include a guided Admin first-run setup checklist and station appearance/layout configuration (`station.tokens.css` colors, typography presets, branding, homepage block visibility/order) so bundled public sites are customizable without code edits.
