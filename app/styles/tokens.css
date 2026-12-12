@@ -11,7 +11,7 @@
  * tests/app/tokens.test.ts computes the contrast of every text, control and signal pair below.
  *
  * Accent choice (decided by the build task, recorded in docs/design-guide.md section 11):
- * teal (hue 195). Reasons: not the indigo/purple default the guide warns about, clearly
+ * deep cyan-blue (hue 225, chroma 0.09), the same accent as docs/ux-spec.md section 2 (#0A6A87 light, #5FC4E3 dark, about). Reasons: not the indigo/purple default the guide warns about, clearly
  * different from the signal colours (on-air red, synced green, warn amber), and readable
  * in both themes at the lightness values below.
  */
