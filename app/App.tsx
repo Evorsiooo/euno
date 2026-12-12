@@ -1,9 +1,9 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { usePathname } from "./navigation/location";
 import { findRoute } from "./navigation/registry";
 import { EmbedShell } from "./shells/embed-shell";
 import { FramePage, NotFoundPage } from "./shells/frame-page";
-import { ShellFrame } from "./shells/shell-frame";
+import { ShellFrame, STATION_NAME } from "./shells/shell-frame";
 import { TooltipProvider } from "./shared/ui/tooltip";
 
 /**
@@ -16,6 +16,11 @@ const Showcase = import.meta.env.DEV ? lazy(() => import("./widgets/showcase")) 
 /** The app root: picks the page frame for the address. The pages are empty frames until Phase 4. */
 export function App() {
   const pathname = usePathname();
+  const route = findRoute(pathname);
+  const pageTitle = route === undefined ? "Page not found" : route.kind === "embed" ? "Player" : route.entry.label;
+  useEffect(() => {
+    document.title = `${pageTitle} - ${STATION_NAME}`;
+  }, [pageTitle]);
 
   if (Showcase !== null && pathname === SHOWCASE_PATH) {
     return (
@@ -27,7 +32,6 @@ export function App() {
     );
   }
 
-  const route = findRoute(pathname);
   if (route?.kind === "embed") {
     return <EmbedShell />;
   }

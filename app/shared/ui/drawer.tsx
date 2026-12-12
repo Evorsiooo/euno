@@ -7,9 +7,24 @@ import { IconButton } from "./button";
  * Escape and the close button close it, and focus returns to the control that opened it. It is a modal panel
  * (the page behind is inert), built on the headless Drawer. Swiping it away is a bonus, never the only way out.
  */
-export function Drawer({ trigger, title, closeLabel, children }: { trigger: ReactElement; title: string; closeLabel: string; children: ReactNode }) {
+export function Drawer({
+  trigger,
+  title,
+  closeLabel,
+  open,
+  onOpenChange,
+  children,
+}: {
+  trigger: ReactElement;
+  title: string;
+  closeLabel: string;
+  /** Pass both `open` and `onOpenChange` when the content must close the drawer itself (for example after choosing a menu entry). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  children: ReactNode;
+}) {
   return (
-    <BaseDrawer.Root swipeDirection="left">
+    <BaseDrawer.Root swipeDirection="left" open={open} onOpenChange={onOpenChange}>
       <BaseDrawer.Trigger render={trigger} />
       <BaseDrawer.Portal>
         <BaseDrawer.Backdrop className="fixed inset-0 bg-overlay-scrim motion-fade data-starting-style:opacity-0 data-ending-style:opacity-0" />

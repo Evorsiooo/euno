@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { NAVIGATION, type NavEntry, type ShellId } from "../navigation/registry";
 import { Drawer } from "../shared/ui/drawer";
 import { IconButton } from "../shared/ui/button";
@@ -6,7 +6,7 @@ import { NavLink } from "./nav-link";
 import { Slot } from "./slot";
 
 /** Placeholder until the station's own name comes from the branding settings (Phase 4 step 1). */
-const STATION_NAME = "Your station";
+export const STATION_NAME = "Your station";
 
 function isInside(pathname: string, entry: NavEntry): boolean {
   return pathname === entry.path || pathname.startsWith(`${entry.path}/`);
@@ -37,6 +37,7 @@ function ShellNav({ shell, pathname, onNavigate }: { shell: ShellId; pathname: s
  * must survive that). The slots are not inside the changing page.
  */
 export function ShellFrame({ shell, pathname, children }: { shell: ShellId; pathname: string; children: ReactNode }) {
+  const [menuOpen, setMenuOpen] = useState(false);
   return (
     <div className="flex min-h-dvh min-w-0 flex-col">
       <a
@@ -56,9 +57,8 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="flex min-w-0 items-center gap-3 border-b border-line bg-canvas px-4 py-2 tablet:hidden">
-            <Drawer trigger={<IconButton label="Open menu" icon="menu" variant="secondary" />} title={STATION_NAME} closeLabel="Close menu">
-              <ShellNav shell={shell} pathname={pathname} />
-              {shell === "public" ? null : <Slot id="shell.account" />}
+            <Drawer trigger={<IconButton label="Open menu" icon="menu" variant="secondary" />} title={STATION_NAME} closeLabel="Close menu" open={menuOpen} onOpenChange={setMenuOpen}>
+              <ShellNav shell={shell} pathname={pathname} onNavigate={() => setMenuOpen(false)} />
             </Drawer>
             <p className="min-w-0 text-title font-semibold break-anywhere font-display">{STATION_NAME}</p>
           </header>
