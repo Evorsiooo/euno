@@ -15,6 +15,7 @@ export interface VoiceShows {
     channelId: string,
     participantId: string,
   ): Promise<{ readonly status: "off" } | { readonly status: "paused" } | { readonly status: "joined"; readonly join: JoinDescriptor }>;
+  listenerHeartbeat(channelId: string): Promise<{ readonly status: "off" | "counted" }>;
   end(channelId: string): Promise<void>;
 }
 
@@ -102,6 +103,19 @@ export function createVoiceRoutes<TBindings>(
           const outcome = await voice.joinAsListener(input.channelId, `l-${crypto.randomUUID()}`);
           return Response.json({ ok: true, ...outcome });
         });
+      },
+    }),
+    defineRoute({
+      method: "POST",
+      path: "/api/voice/heartbeat",
+      auth: { mode: "public" },
+      authorize: () => true,
+      rateLimit: routeRateLimit("voice.heartbeat"),
+      inputSchema: channelSchema,
+      handler: ({ bindings, input }) => {
+        const voice = services?.resolveVoice?.(bindings) ?? null;
+        if (voice === null) return Promise.resolve(Response.json({ ok: true, status: "off" }));
+        return guarded(async () => Response.json({ ok: true, ...(await voice.listenerHeartbeat(input.channelId)) }));
       },
     }),
   ];

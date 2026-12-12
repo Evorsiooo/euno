@@ -176,7 +176,25 @@ describe("VoiceShowService: listeners", () => {
     const out = await service.joinAsListener("c", "l1");
     expect(out).toMatchObject({ status: "joined", join: { providerId: "a", expiresAtUtcMs: NOW + 600_000 } });
     expect((await store.load("c"))?.version).toBe(before);
-    expect(events).toHaveLength(2);
+    expect(events.map((e) => e.amount)).toEqual([10, 1]);
+  });
+
+  it("counts a listener's join as the admin's start minutes, then only the minutes the listener reports being connected", async () => {
+    const { service, events } = rig({ settings: { listenerJoinMinutes: 2, listenerHeartbeatMinutes: 3 } });
+    expect(await service.listenerHeartbeat("c")).toEqual({ status: "off" });
+    await service.joinAsDj("c", "dj", "host");
+    await service.joinAsListener("c", "l1");
+    expect(await service.listenerHeartbeat("c")).toEqual({ status: "counted" });
+    expect(events.map((e) => [e.providerId, e.amount])).toEqual([["a", 10], ["a", 2], ["a", 3]]);
+  });
+
+  it("counts nothing for a listener start of 0 minutes, and counts heartbeats on the provider the show moved to", async () => {
+    const { service, events, budget } = rig({ settings: { listenerJoinMinutes: 0 } });
+    await service.joinAsDj("c", "dj", "host");
+    budget.a = "switch";
+    await service.joinAsListener("c", "l1");
+    await service.listenerHeartbeat("c");
+    expect(events.map((e) => [e.providerId, e.amount])).toEqual([["a", 10], ["b", 1]]);
   });
 
   it("follows a switch, saving the new provider once", async () => {

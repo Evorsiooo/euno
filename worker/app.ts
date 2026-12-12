@@ -14,7 +14,9 @@ import {
   type SessionPrincipal,
 } from "../platform/contracts";
 import type { AppConfig } from "./config";
-import { registerRoutes, type RouteRuntimeDeps } from "./http/defineRoute";
+import { registerRoutes, type ResponseCache, type RouteRuntimeDeps } from "./http/defineRoute";
+
+export type { ResponseCache };
 import { createApiRoutes } from "./routes";
 import type { UsageRuntime } from "./services";
 import type { VoiceShowService } from "./voiceShows";
@@ -42,6 +44,11 @@ export interface AppServices {
    * null: every setting then keeps its seed default and the settings routes answer 503.
    */
   readonly settings?: SettingsRuntime | null;
+  /**
+   * A shared store for answers of public cacheable reads, keyed without unknown query parameters.
+   * Null or absent: every request runs its handler.
+   */
+  readonly responseCache?: ResponseCache | null;
   /** The visitor's network address as this host sees it, or null. Used only to derive a hashed key. */
   readonly clientAddress: (request: Request) => string | null;
 }
@@ -153,6 +160,7 @@ export function createRuntimeDeps(
     // account, so a deleted user or a changed role applies at once (ADR 0004). No account service
     // means no sessions could have been issued, so nothing passes.
     recheckPrincipal: (principal) => accounts?.service.recheck(principal) ?? Promise.resolve(null),
+    responseCache: services.responseCache ?? null,
     resolveRateLimit: async (scope, seed) => {
       try {
         const table: Readonly<Record<string, typeof seed>> | undefined = await services.settings?.get("rateLimits");

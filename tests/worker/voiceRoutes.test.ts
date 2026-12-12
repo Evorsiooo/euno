@@ -75,6 +75,16 @@ describe("voice routes", () => {
     expect(anon.seen.map((r) => r.key)).toEqual(["route:voice.listen:actor:actor"]);
   });
 
+  it("takes a listener's still-here signal with no sign-in: off without a show, counted during one, limited by its own scope", async () => {
+    const anon = routes(null);
+    expect(await (await anon.post("/api/voice/heartbeat", { channelId: "main" })).json()).toEqual({ ok: true, status: "off" });
+    expect(anon.seen.map((r) => r.key)).toEqual(["route:voice.heartbeat:actor:actor"]);
+    const both = routes(principal("admin"));
+    await both.post("/api/studio/voice/join", { channelId: "main" });
+    expect(await (await both.post("/api/voice/heartbeat", { channelId: "main" })).json()).toEqual({ ok: true, status: "counted" });
+    expect((await anon.post("/api/voice/heartbeat", {})).status).toBe(400);
+  });
+
   it("answers the same generic 503 when voice is not set up or fails, and never shows detail", async () => {
     const none = routes(principal("admin"), false);
     for (const path of ["/api/studio/voice/join", "/api/studio/voice/end"]) {
@@ -94,7 +104,7 @@ describe("voice routes", () => {
       checkRateLimit: () => Promise.resolve({ allowed: true, remaining: 1, resetAtUtcMs: NOW }),
       deriveActorKey: () => Promise.resolve("actor"),
     });
-    for (const [path, body] of [["/api/studio/voice/join", { channelId: "m" }], ["/api/voice/listen", { channelId: "m" }], ["/api/studio/voice/end", { channelId: "m" }]] as const) {
+    for (const [path, body] of [["/api/studio/voice/join", { channelId: "m" }], ["/api/voice/listen", { channelId: "m" }], ["/api/voice/heartbeat", { channelId: "m" }], ["/api/studio/voice/end", { channelId: "m" }]] as const) {
       const res = await app.request(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       expect(res.status).toBe(503);
       expect(JSON.stringify(await res.json())).not.toContain("secret");

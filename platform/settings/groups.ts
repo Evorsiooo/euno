@@ -72,6 +72,14 @@ export const VOICE_GROUP = defineGroup(
      * UNVALIDATED starting value.
      */
     joinTtlSeconds: int(600, 60, 86_400),
+    /**
+     * Minutes counted against the provider's allowance when a listener joins (not the join's whole
+     * life). Listeners then add `listenerHeartbeatMinutes` for each "still here" signal they send, so
+     * only time spent connected is counted. DJ joins still count their whole life. UNVALIDATED.
+     */
+    listenerJoinMinutes: int(1, 0, 60),
+    /** Minutes counted for each accepted "still here" signal from a listener. UNVALIDATED. */
+    listenerHeartbeatMinutes: int(1, 1, 60),
     /** A show with no join for this long is over; the next DJ join starts a new show on the best provider. UNVALIDATED. */
     sessionIdleSeconds: int(6 * 60 * 60, 60, 7 * 86_400),
     /** How many times a join retries when another request changed the same show at the same moment. UNVALIDATED. */
@@ -99,7 +107,9 @@ export const RATE_LIMITS_GROUP = defineGroup("rateLimits", "admin", {
   "admin.accounts.resetCode": rate(30, 60),
   "studio.voice.join": rate(30, 60),
   "studio.voice.end": rate(30, 60),
-  "voice.listen": rate(30, 60),
+  "voice.listen": rate(5, 120),
+  /** A listener sends one "still here" signal about every minute. Five per five minutes keeps counted time at or under real time. */
+  "voice.heartbeat": rate(5, 300),
 });
 
 /** Studio lease lifetime (group 6). */

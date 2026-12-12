@@ -57,3 +57,7 @@ Exit gate: property, mutation, race and lease, stall and wake, hysteresis and br
 ## Open items (known, recorded, not blockers)
 
 W1 and W2 above; the lists in roadmap step 12 ("Still open"); the real-account and real-device checks after Phase 5; the flaky tempo property test (one failure, UNKNOWN cause, seed reproduces it); the Docker, Turso-over-HTTP and Cloudflare-header facts that need a real run.
+
+## Follow-up: W1 and W2 fixed (2026-12-12)
+
+Both warnings were fixed as Phase 2 work, with the recommended options (roadmap Phase 2, step 13). The verdict above still stands; nothing else in it changed. Details and the independent review of the fix: [voice-minutes-and-cache.md](voice-minutes-and-cache.md).
