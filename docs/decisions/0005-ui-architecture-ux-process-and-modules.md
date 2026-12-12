@@ -33,7 +33,7 @@ Prose rules alone do not stop these regressions when adding features after the f
      - `app/entities/` — Domain data models and canonical stores (`Track`, `Channel`, `Schedule`, `Show`).
      - `app/features/<name>/` — Split into `model/` (headless hooks/state machines, unit-testable without DOM) and `ui/` (replaceable presentation consuming `shared/ui/`).
      - `app/widgets/` — Self-contained composed blocks.
-     - `app/shells/` — The 3 outer frames (**Public Listener Shell**, **Live Studio Shell**, **Admin Console Shell**) mounted under persistent top-level **Player** and **Studio** session controllers so navigation never stops audio or ends live broadcasts.
+     - `app/shells/` — The 3 outer frames (**Public Listener Shell**, **Live Studio Shell**, **Admin Console Shell**) with empty slots for persistent top-level **Player** and **Studio** session controllers, so navigation never stops audio or ends live broadcasts. Phase 3 builds only the slots; the controllers are built in Phase 4 steps 3 and 4.
    - Build and verify the Design Token showcase and all **3 empty responsive shells** across mobile, tablet, and desktop before building feature pages inside them.
 
 4. **Guided Onboarding, Customizability & Typed Module Registry (`modules/`):**

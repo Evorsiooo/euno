@@ -7,8 +7,7 @@ Independent read-only review (fresh reviewer, no writer history), on the first c
 - BLOCK: `multi-host.md` line 182 and `roadmap.md` step 11 ("applying it is Phase 3") still said Phase 3. Fixed.
 - WARN: `roadmap.md` step 9 "Phase 3 audio graph". Fixed. `mixerGraph.ts` comment made "Phase 4 step 4". Fixed.
 
-Left as is, for you to decide (question):
-- `roadmap.md` Phase 3, the empty shells "under persistent top-level Player and Studio session controllers". Controllers are behaviour, not layout. Recommend: Phase 3 builds only empty slots for them; the controllers come in Phase 4 steps 3 and 4.
+Decided (you said "your call", 2026-12-12): `roadmap.md` Phase 3 and ADR 0005 decision 5 said the empty shells sit "under persistent top-level Player and Studio session controllers". Controllers are behaviour, not layout. Phase 3 now builds only empty slots for them; the controllers are built in Phase 4 steps 3 and 4. Edited in place in both docs. This second change is a wording edit only; its diff is two lines and was read by the reviewer's checklist author, not a separate reviewer.
 
 Not edited, because they are dated review records: `pr-21-warnings-and-tests.md:12`, `audit-warnings.md:10`, `pr-30-tabs-snapshots-cors.md:16,18`, `pr-41-exit-gate.md:7` still say Phase 3 for browser player work. Read them as Phase 4 step 3.
 
