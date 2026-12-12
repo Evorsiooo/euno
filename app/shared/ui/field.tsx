@@ -5,6 +5,8 @@ import { cx } from "./cx";
 export type TextFieldProps = Omit<ComponentProps<typeof Field.Control>, "className" | "children"> & {
   /** Visible label, always shown outside the field (a placeholder is never a label). */
   label: string;
+  /** Hide the label visually (it stays for screen readers). Only where the placeholder and the neighbouring words make the purpose obvious, e.g. a search box in a top bar. */
+  hideLabel?: boolean;
   /** Short help shown under the field. */
   hint?: string;
   /** Error text, shown under the field. Specific about what was typed, generic about accounts and servers. */
@@ -16,11 +18,11 @@ export type TextFieldProps = Omit<ComponentProps<typeof Field.Control>, "classNa
  * Labelled text input. The label, hint and error are linked to the input for screen readers
  * by the headless Field. The error replaces nothing the person typed.
  */
-export function TextField({ label, hint, error, className, ...control }: TextFieldProps) {
+export function TextField({ label, hideLabel = false, hint, error, className, ...control }: TextFieldProps) {
   const invalid = error !== undefined && error !== "";
   return (
     <Field.Root invalid={invalid} className={cx("flex min-w-0 flex-col gap-1", className)}>
-      <Field.Label className="text-caption font-semibold text-fg">{label}</Field.Label>
+      <Field.Label className={hideLabel ? "sr-only" : "text-caption font-semibold text-fg"}>{label}</Field.Label>
       <Field.Control
         className="min-h-touch w-full min-w-0 rounded-control border border-line-strong bg-surface px-3 text-body text-fg data-invalid:border-error data-disabled:opacity-50"
         {...control}

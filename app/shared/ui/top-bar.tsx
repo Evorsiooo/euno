@@ -4,7 +4,7 @@ import { Heading } from "./heading";
 
 /**
  * The bar at the top of a screen: the title, then tabs, search and filters, and on the far end the one
- * main action. It wraps on narrow screens (the end slot drops to its own line) and ends in one thin line.
+ * main action. On a phone the title and the main action share the first line and the tools wrap onto the second; from tablet width everything sits on one line and ends in one thin line.
  */
 export function TopBar({ title, tools, end, className }: { title: string; tools?: ReactNode; end?: ReactNode; className?: string }) {
   return (
@@ -12,8 +12,10 @@ export function TopBar({ title, tools, end, className }: { title: string; tools?
       <Heading level={1} size="title" className="shrink-0">
         {title}
       </Heading>
-      {tools === undefined ? null : <div className="flex min-w-0 flex-wrap items-center gap-2">{tools}</div>}
-      {end === undefined ? null : <div className="ml-auto flex shrink-0 items-center gap-2">{end}</div>}
+      {tools === undefined ? null : (
+        <div className="order-3 flex min-w-0 basis-full flex-wrap items-center gap-2 tablet:order-2 tablet:flex-1 tablet:basis-0 tablet:flex-nowrap">{tools}</div>
+      )}
+      {end === undefined ? null : <div className="order-2 ml-auto flex shrink-0 items-center gap-2 tablet:order-3">{end}</div>}
     </header>
   );
 }

@@ -10,7 +10,7 @@
  * two numbers; lightness is fixed here, so contrast stays checked whatever the hue.
  * tests/app/tokens.test.ts computes the contrast of every text, control and signal pair below.
  *
- * The look follows the FTN admin panel (warm paper neutrals, border-led surfaces, one yellow accent, ink buttons).
+ * The look follows the FTN admin panel (warm paper neutrals, border-led surfaces, one green accent, ink buttons).
  */
 
 /* Tailwind: remove every default so only the names below exist (no palette, no blur, no gradients of colour names). */
@@ -50,10 +50,10 @@
   --color-line-strong: light-dark(oklch(60% 0.012 90deg), oklch(60% 0.01 80deg));
   --color-focus: light-dark(oklch(22% 0.006 90deg), oklch(95% 0.006 90deg));
 
-  /* The one station accent, used as a fill for the page's main action (as in the FTN admin) and never as text. Checked
+  /* The one station accent, used as a fill for the page's main action (as in the FTN admin) and never as text. Green, so the "synced" signal is blue, not green. Checked
      controls and progress use the ink colour (fg) so they keep 3:1 against the page. */
-  --color-accent: light-dark(oklch(80% var(--station-accent-chroma) var(--station-accent-hue)), oklch(80% var(--station-accent-chroma) var(--station-accent-hue)));
-  --color-accent-hover: light-dark(oklch(75% var(--station-accent-chroma) var(--station-accent-hue)), oklch(85% var(--station-accent-chroma) var(--station-accent-hue)));
+  --color-accent: light-dark(oklch(74% var(--station-accent-chroma) var(--station-accent-hue)), oklch(74% var(--station-accent-chroma) var(--station-accent-hue)));
+  --color-accent-hover: light-dark(oklch(68% var(--station-accent-chroma) var(--station-accent-hue)), oklch(80% var(--station-accent-chroma) var(--station-accent-hue)));
   --color-accent-fg: light-dark(oklch(21% 0.03 var(--station-accent-hue)), oklch(21% 0.03 var(--station-accent-hue)));
   --color-accent-soft: light-dark(oklch(96% 0.05 var(--station-accent-hue)), oklch(29% 0.05 var(--station-accent-hue)));
 
@@ -66,9 +66,9 @@
   --color-on-air: light-dark(oklch(54% 0.23 27deg), oklch(74% 0.18 27deg));
   --color-on-air-fg: light-dark(oklch(99% 0 0deg), oklch(18% 0.03 25deg));
   --color-on-air-soft: light-dark(oklch(95% 0.03 27deg), oklch(29% 0.06 27deg));
-  --color-synced: light-dark(oklch(48% 0.13 150deg), oklch(78% 0.14 150deg));
-  --color-synced-fg: light-dark(oklch(99% 0 0deg), oklch(18% 0.03 150deg));
-  --color-synced-soft: light-dark(oklch(95% 0.035 150deg), oklch(28% 0.05 150deg));
+  --color-synced: light-dark(oklch(48% 0.15 250deg), oklch(78% 0.14 250deg));
+  --color-synced-fg: light-dark(oklch(99% 0 0deg), oklch(18% 0.03 250deg));
+  --color-synced-soft: light-dark(oklch(95% 0.035 250deg), oklch(28% 0.05 250deg));
   --color-warn: light-dark(oklch(50% 0.11 70deg), oklch(82% 0.14 80deg));
   --color-warn-fg: light-dark(oklch(99% 0 0deg), oklch(20% 0.03 80deg));
   --color-warn-soft: light-dark(oklch(95% 0.045 85deg), oklch(29% 0.05 80deg));
