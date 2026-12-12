@@ -13,7 +13,7 @@ export function Section({ title, description, children, className }: { title: st
         <Heading level={2} size="title">
           {title}
         </Heading>
-        {description === undefined ? null : <p className="text-fg-muted">{description}</p>}
+        {description === undefined ? null : <p className="break-anywhere text-fg-muted">{description}</p>}
       </div>
       {children}
     </section>

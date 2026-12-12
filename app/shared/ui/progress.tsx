@@ -8,7 +8,7 @@ export function ProgressBar({ label, value }: { label: string; value: number | n
   return (
     <BaseProgress.Root value={value} min={0} max={100} className="flex min-w-0 flex-col gap-1">
       <div className="flex min-w-0 items-center justify-between gap-3 text-caption font-semibold">
-        <BaseProgress.Label className="min-w-0 break-words text-fg">{label}</BaseProgress.Label>
+        <BaseProgress.Label className="min-w-0 break-anywhere text-fg">{label}</BaseProgress.Label>
         <BaseProgress.Value className="tabular-nums text-fg-muted" />
       </div>
       <BaseProgress.Track className="h-2 w-full overflow-hidden rounded-pill border border-line-strong bg-surface-muted">

@@ -9,13 +9,13 @@ import { Heading } from "./heading";
 export function TopBar({ title, level = 1, tools, end, className }: { title: string; level?: 1 | 2; tools?: ReactNode; end?: ReactNode; className?: string }) {
   return (
     <header className={cx("flex min-w-0 flex-wrap items-center gap-3 border-b border-line bg-canvas px-4 py-3", className)}>
-      <Heading level={level} size="title" className="shrink-0">
+      <Heading level={level} size="title" className="max-w-full">
         {title}
       </Heading>
       {tools === undefined ? null : (
         <div className="order-3 flex min-w-0 basis-full flex-wrap items-center gap-2 tablet:order-2 tablet:flex-1 tablet:basis-0 tablet:flex-nowrap">{tools}</div>
       )}
-      {end === undefined ? null : <div className="order-2 ml-auto flex shrink-0 items-center gap-2 tablet:order-3">{end}</div>}
+      {end === undefined ? null : <div className="order-2 ml-auto flex max-w-full min-w-0 items-center gap-2 tablet:order-3">{end}</div>}
     </header>
   );
 }

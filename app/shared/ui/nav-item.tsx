@@ -15,7 +15,7 @@ export function NavItem({ current = false, className, ...rest }: ComponentProps<
     <a
       aria-current={current ? "page" : undefined}
       className={cx(
-        "flex min-h-touch min-w-0 items-center gap-3 rounded-control border px-3 text-body select-none hover:bg-control-hover hover:text-fg",
+        "flex min-h-touch min-w-0 items-center gap-3 rounded-control border px-3 py-2 text-body break-anywhere select-none hover:bg-control-hover hover:text-fg",
         current ? "border-line bg-surface font-semibold text-fg" : "border-transparent font-medium text-fg-muted",
         className,
       )}

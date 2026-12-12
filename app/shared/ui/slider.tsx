@@ -31,7 +31,7 @@ export function Slider({ label, showLabel = true, value, min, max, step, onValue
     >
       {showLabel ? (
         <div className="flex min-w-0 items-center justify-between gap-3 text-caption font-semibold">
-          <BaseSlider.Label className="min-w-0 break-words text-fg">{label}</BaseSlider.Label>
+          <BaseSlider.Label className="min-w-0 break-anywhere text-fg">{label}</BaseSlider.Label>
           <BaseSlider.Value className="tabular-nums text-fg-muted" />
         </div>
       ) : null}

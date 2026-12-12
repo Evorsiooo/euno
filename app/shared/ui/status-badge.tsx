@@ -25,7 +25,7 @@ export function StatusBadge({ signal, children, className }: { signal: Signal; c
   return (
     <span className={cx("inline-flex max-w-full min-w-0 items-center gap-2 rounded-pill px-3 py-1 text-caption font-semibold", TONE[signal], className)}>
       <Icon name={ICON[signal]} className="size-4 shrink-0" />
-      <span className="min-w-0 break-words">{children}</span>
+      <span className="min-w-0 break-anywhere">{children}</span>
     </span>
   );
 }

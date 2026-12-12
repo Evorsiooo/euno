@@ -29,7 +29,7 @@ export function Notice({ tone, title, children, className }: { tone: NoticeTone;
   return (
     <div role={tone === "error" ? "alert" : "status"} className={cx("flex min-w-0 gap-3 rounded-surface p-4 text-fg", TONE[tone], className)}>
       <Icon name={ICON[tone]} className={cx("mt-0.5 size-5 shrink-0", ICON_TONE[tone])} />
-      <div className="min-w-0 break-words">
+      <div className="min-w-0 break-anywhere">
         {title === undefined ? null : <p className="font-semibold">{title}</p>}
         <div>{children}</div>
       </div>

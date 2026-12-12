@@ -22,13 +22,13 @@ export function TextField({ label, hideLabel = false, hint, error, className, ..
   const invalid = error !== undefined && error !== "";
   return (
     <Field.Root invalid={invalid} className={cx("flex min-w-0 flex-col gap-1", className)}>
-      <Field.Label className={hideLabel ? "sr-only" : "text-caption font-semibold text-fg"}>{label}</Field.Label>
+      <Field.Label className={hideLabel ? "sr-only" : "text-caption font-semibold break-anywhere text-fg"}>{label}</Field.Label>
       <Field.Control
         className="min-h-touch w-full min-w-0 rounded-control border border-line-strong bg-surface px-3 text-body text-fg data-invalid:border-error data-disabled:opacity-50"
         {...control}
       />
-      {hint === undefined ? null : <Field.Description className="text-caption text-fg-muted">{hint}</Field.Description>}
-      {invalid ? <Field.Error match className="text-caption font-semibold text-error">{error}</Field.Error> : null}
+      {hint === undefined ? null : <Field.Description className="text-caption break-anywhere text-fg-muted">{hint}</Field.Description>}
+      {invalid ? <Field.Error match className="text-caption font-semibold break-anywhere text-error">{error}</Field.Error> : null}
     </Field.Root>
   );
 }

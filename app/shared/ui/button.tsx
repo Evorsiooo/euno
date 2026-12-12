@@ -7,7 +7,7 @@ export type ButtonVariant = "primary" | "strong" | "secondary" | "quiet" | "dang
 export type ButtonSize = "regular" | "primary";
 
 const BASE =
-  "inline-flex min-w-touch items-center justify-center gap-2 rounded-control text-body font-semibold select-none motion-press data-disabled:opacity-50 data-disabled:cursor-not-allowed";
+  "inline-flex max-w-full min-w-touch items-center justify-center gap-2 rounded-control py-2 text-center text-body font-semibold break-anywhere select-none motion-press data-disabled:opacity-50 data-disabled:cursor-not-allowed";
 
 const TEXT_PADDING = "px-4";
 
