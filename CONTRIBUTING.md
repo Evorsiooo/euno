@@ -22,6 +22,8 @@
 
 ## UI, Styling & UX Bar
 
+How to apply these rules (checklist, wording, accessibility numbers, density per mode) is in [`docs/design-guide.md`](docs/design-guide.md).
+
 - **Pre-code IA & replaceable UI layers:** Lock navigation placement and step-by-step task flows before writing feature UI. Register all routes and UI slots in the central typed registry (never scatter ad-hoc menus). Keep `app/shared/ui/` primitives (on accessible headless primitives), `entities/`, and `features/<name>/{model,ui}/` separated so any feature's UI can be rewritten cleanly without breaking logic or sibling features.
 - **Design system & anti-jank discipline:** Use semantic tokens on a consistent spacing grid—no raw color literals or magic pixel sizes in feature components, and no per-section CSS files. Follow the **One-Surface Rule**, use `tabular-nums` on timers/BPM/meters, animate only `transform`/`opacity` via motion tokens (never `transition: all` or layout properties like `width`/`height`/`top`/`left`), and reserve `scrollbar-gutter: stable`.
 - **Typography & contrast:** Differentiate hierarchy via size, weight, line-height, and spacing together, and verify foreground/background contrast across every surface and interactive state.

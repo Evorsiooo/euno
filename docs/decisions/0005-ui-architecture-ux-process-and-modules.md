@@ -17,6 +17,7 @@ Prose rules alone do not stop these regressions when adding features after the f
 
 1. **Pre-Code Information Architecture (IA) & Task-Flow Gate:**
    - **All UI work belongs in Phase 3 or later** (decided 2026-12-04); Phase 2 builds none.
+   - How to design and write a screen (avoiding the generic AI look, UX method, UI wording, accessibility numbers, density per mode) is in [`docs/design-guide.md`](../design-guide.md); the rules here win if they differ.
    - No UI screen or feature is coded until a written IA & task-flow spec (one file, `docs/ux-spec.md`, covering Public, Studio and Admin only; optional-module screens are specified when built; decided 2026-12-12) defines:
      - Canonical placement in one flat navigation tree (max 2–3 levels deep; every control has one logical home).
      - Audited step-by-step user flows (removing unnecessary clicks/steps) covering **loading, guided empty, populated, and recoverable error** states upfront.
