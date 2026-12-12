@@ -134,6 +134,7 @@ Targets are WCAG 2.2 Level AA unless noted ([W3C WCAG 2.2 Understanding pages](h
 ### Studio: high-signal, hard to misuse
 - **Show state without colour alone:** on air / off air with a word and icon as well as colour, visible on every studio screen (WCAG 1.4.1; Apple HIG). The exact look is for `docs/ux-spec.md`.
 - **Going live and ending a broadcast are deliberate.** Ending cannot be undone, so it needs a confirmation that names the result ([NN/g](https://www.nngroup.com/articles/confirmation-dialog/)). Evidence from streaming-tool users is anecdotal but consistent: people ask for a go-live confirmation after accidental starts, while others warn that automation must not be blocked by one ([OBS forum thread](https://obsproject.com/forum/threads/are-you-sure-you-want-to-go-live-start-recording-confirmation-dialog-box.75537/post-320283)). Euno: confirm for human clicks; scheduled or automatic actions follow their own rules (INFERRED).
+- **Which studio features matter:** radio DJs and club DJs need different things; the ranked list with sources is in section 10.1. Short version: mic with ducking, a queue they can steer, jingle pads, a clear on-air state; not beatmatching, loops or effects.
 - **Reveal in layers, as real DJ software does.** Mixxx's default skin hides samplers and microphone/aux sections until you turn them on, and offers deck sizes (full, compact, mini) ([Mixxx manual](https://manual.mixxx.org/2.4/en/chapters/user_interface)). Show the live essentials first; rare tools one step away, two levels at most.
 - **Controls:** big, well spaced, no accidental neighbours (a mute next to a delete is a bug). Faders are sliders with arrow-key support and a button alternative to dragging. Do not rely on single-key shortcuts alone: they need a way to turn off or remap (WCAG 2.1.4), and should not override standard shortcuts ([NN/g, UI copy](https://www.nngroup.com/articles/ui-copy/)). Show the shortcut in the control's tooltip.
 - **Meters and clocks** update fast: tabular numerals, no announcements, stop animating under reduced motion.
@@ -165,5 +166,70 @@ Targets are WCAG 2.2 Level AA unless noted ([W3C WCAG 2.2 Understanding pages](h
 ## 9. Known gaps
 
 - Studio patterns (on-air indicator, shortcuts) rest on a few weak sources and judgment; confirm with a real DJ on a real device before locking `docs/ux-spec.md`.
+- Section 10 compares documentation and feature pages, not what people do day to day. No usage survey of radio DJs was found (searched 2026-12-12). Whether a tool's menu names are exactly as shown on a running install is UNKNOWN for AzuraCast (names come from its API tags, its permission list and a third-party guide, not a screenshot).
 - Apple's and Google's design systems were read only in part (Material's pages need JavaScript and could not be read, so no Material text is quoted).
 - Browser behaviour for Media Session, safe areas and audio interruptions on real phones is UNKNOWN until tested.
+
+## 10. What comparable tools teach us
+
+Euno is not a copy of any of these tools. They are used to learn which features matter most, which can be skipped, and which names people already know, so someone moving over is not lost. Read 2026-12-12; some pages came from stored copies. Rankings are INFERRED (our judgment on the cited facts), not measured.
+
+### 10.1 Studio: radio DJ versus club DJ
+
+A vendor blog describes the split: radio needs show timing, transitions, mic handling, metadata and automation or playout tools; performance DJ software offers decks, jogwheels, hot cues, loops and controllers ([DJ.Studio, a vendor blog that sells a timeline tool](https://dj.studio/blog/choose-dj-software-live-radio-streaming)). Radio tools match that: Rivendell calls itself "a complete radio broadcast automation solution" with "extensive support for live assist" ([Rivendell](https://www.rivendellaudio.org/)); StationPlaylist lists cart slots, live assist, an Automate button, a mic button and single-key hotkeys ([StationPlaylist Studio](https://www.stationplaylist.com/studio.html)); PlayIt Live has "Live-Assist" (automatic, tracks play on) and "Decks" (hands-on, no automatic next track) modes ([PlayIt FAQ](https://www.playitsoftware.com/FAQs/q/difference-decks-mode-live-assist-mode)). Club-first tools lead with decks, sync, stems, effects and hardware ([Serato](https://serato.com/dj/pro), [rekordbox](https://www.rekordbox.com/en/)). No usage survey was found, so "uses" below means "the tool puts it up front".
+
+| Feature | Priority (INFERRED) | Why, with source |
+|---|---|---|
+| Mic on/off with automatic ducking of the music | Must-have | Mixxx gates the mic with a Talk button and ducks music in Auto or Manual mode ([Mixxx manual](https://manual.mixxx.org/2.5/en/chapters/microphones)); StationPlaylist has a mic button for people without a mixer ([SPL](https://www.stationplaylist.com/studio.html)). Already in Simple Mode. |
+| Live voice takes over from Auto-DJ and music returns when the DJ leaves | Must-have | Liquidsoap's `fallback` does exactly this ([Liquidsoap harbor](https://www.liquidsoap.info/doc-dev/harbor.html)); AzuraCast promises a "seamless transition between live DJs and the AutoDJ" ([AzuraCast](https://www.azuracast.com/docs/user-guide/streamers-and-djs/)). |
+| See and steer the queue: play next, skip, pause | Must-have | Live assist lets you play tracks one at a time or tick them to play in a row ([SPL](https://www.stationplaylist.com/studio.html)); skipping is its own permission in AzuraCast ([roles](https://www.azuracast.com/docs/administration/roles-and-permissions/)). |
+| Jingle and sound pads (cart wall) | Must-have | StationPlaylist has up to 48 cart slots on keys ([SPL](https://www.stationplaylist.com/studio.html)); RadioDJ has an integrated cartwall ([RadioDJ features](https://www.radiodj.ro/radiodj-features)); Rivendell has RDCartSlots ([Rivendell](https://www.rivendellaudio.org/)). |
+| Clear on-air state, now playing, time left | Must-have | RadioDJ lists intro countdown and time calculations "for easier back-timing in live operation" ([RadioDJ features](https://www.radiodj.ro/radiodj-features)); LibreTime's dashboard shows an On Air light ([dashboard](https://libretime.org/docs/user-manual/dashboard/)). |
+| Dead-air protection: return to music after silence | Should-have (not in features.md, see questions) | Liquidsoap's `blank.strip` drops a live source after 10 s of silence so the music returns ([cookbook](https://www.liquidsoap.info/doc-dev/cookbook.html)); BUTT starts or stops on signal, default -50 dB ([BUTT manual](https://danielnoethen.de/butt/manual.html)). |
+| Automatic reconnect for the DJ's feed | Should-have | BUTT retries "until you press the stop button" ([BUTT manual](https://danielnoethen.de/butt/manual.html)). Euno already has a disconnect grace window. |
+| Pre-listen a track before it goes out | Should-have | RadioDJ has a monitor option in search ([RadioDJ features](https://www.radiodj.ro/radiodj-features)); Mixxx has a headphone cue ([Mixxx manual](https://manual.mixxx.org/2.4/en/chapters/user_interface)). |
+| Cue points (start, intro, outro, end) and per-track fades | Should-have, set in Admin not in the studio | RadioDJ stores them per track ([RadioDJ features](https://www.radiodj.ro/radiodj-features)); Mixxx uses intro and outro cues to line up mixes ([Mixxx manual](https://manual.mixxx.org/2.4/en/chapters/djing_with_mixxx)). Euno gets them from `Prepare`. |
+| Recording of the show | Should-have | AzuraCast ([streamers](https://www.azuracast.com/docs/user-guide/streamers-and-djs/)), Mixxx ([manual](https://manual.mixxx.org/2.4/en/chapters/djing_with_mixxx)) and BUTT ([manual](https://danielnoethen.de/butt/manual.html)) all record. Euno's separated replay is in features.md. |
+| Configurable single-key hotkeys | Should-have | StationPlaylist: "configurable single key shortcuts" ([SPL](https://www.stationplaylist.com/studio.html)). Needs the WCAG 2.1.4 rule in section 5. |
+| Full mixer: two decks, crossfader, EQ, headphone cue | Skip for now (DJ Desk Mode is in features.md; see questions) | Radio tools centre on live assist; Mixxx's own Auto DJ is "not intended to be a replacement for a human DJ" but "good enough to give a human DJ a break" ([Mixxx manual](https://manual.mixxx.org/2.4/en/chapters/djing_with_mixxx)). |
+| Voice tracking (pre-recorded links between songs) | Skip for now (not in features.md; see questions) | RadioDJ, Rivendell and StationPlaylist Studio Pro offer it ([RadioDJ](https://www.radiodj.ro/radiodj-features), [Rivendell](https://www.rivendellaudio.org/), [SPL](https://www.stationplaylist.com/studio.html)). |
+| Beat sync, key lock, loops, hot cues, effects, stems, vinyl control, controllers | Skip | Club-performance features ([Serato](https://serato.com/dj/pro), [rekordbox](https://www.rekordbox.com/en/), [Mixxx](https://manual.mixxx.org/2.4/en/chapters/djing_with_mixxx)). Euno's Automix tempo matching is separate and already decided. |
+| Scenes, video, multiview | Skip | OBS is built around video scenes ([OBS](https://obsproject.com/)); Euno is audio only. |
+
+**Studio design consequences** (INFERRED): the first screen is live assist (mic, queue, pads, on-air state), as in the tools above; anything resembling a club mixer sits one step behind it. Mixxx hides its microphone section by default and lets you hide the sampler, which supports layering ([Mixxx manual](https://manual.mixxx.org/2.4/en/chapters/user_interface)). Use the radio word "live assist" in help text, since it is what StationPlaylist, PlayIt Live and Rivendell call it; keep Euno's own labels Simple Mode and DJ Desk Mode unless the user decides otherwise.
+
+### 10.2 Admin and public: familiar names and layout
+
+Facts about the other tools:
+- **AzuraCast** has a station area and a separate system administration area. Station permissions name its sections: station profile, broadcasting, streamers, mount points, remote relays, media, automation, web hooks, podcasts, reports, logs; global ones: settings, API keys, stations, custom fields, backups, storage locations ([AzuraCast API enums](https://github.com/AzuraCast/AzuraCast/blob/f9539ff5/frontend/entities/ApiInterfaces.ts)). A third-party guide names the sidebar groups Profile, Broadcasting, Media, Playlists, Podcasts, Reports and Logs ([Fossery](https://www.fossery.com/app/azuracast/)). Exact menu labels on a running install: UNKNOWN.
+- **LibreTime** has Calendar, Dashboard, Playlists and smart blocks, Playout History (tabs Log Sheet, File Summary, Show Summary), Listener Stats, Podcasts, Webstreams, Settings (General, Streams, Track Types) and Users ([user manual index](https://libretime.org/docs/user-manual/), [playout history](https://libretime.org/docs/user-manual/playout-history/), [settings](https://libretime.org/docs/user-manual/settings/)). Roles: Guest, DJ, Program Manager, Administrator ([users](https://libretime.org/docs/user-manual/users/)).
+- **Mixxx** library sidebar: Search, Tracks, Auto DJ, Playlists, Crates, Computer, Recordings, History, Analyze ([Mixxx library](https://manual.mixxx.org/2.4/en/chapters/library)).
+- **RadioDJ** organises tracks by Category, Subcategory and Genre, plus Rotations and Events, with track types such as Music, Jingle, Sweeper, Voiceover ([track types](https://www.radiodj.ro/tutorials/track-types-in-radiodj.html), [forum guide](https://www.radiodj.ro/community/index.php/topic,11583.0.html)).
+- **Public side:** AzuraCast offers embeddable public pages, a "Request Song" button with a searchable list, and an on-demand page ([features](https://www.azuracast.com/docs/), [song requests](https://www.azuracast.com/docs/user-guide/song-requests/)).
+
+| Keep (familiar) | Source of the habit | Euno |
+|---|---|---|
+| "Playlists", with rotation names "General Rotation" and "Once per x songs" | AzuraCast ([playlists](https://www.azuracast.com/docs/user-guide/playlists/)), RadioDJ, LibreTime | Already used in features.md. |
+| "Library" for the track collection, "Tracks" for the list inside it | Mixxx, LibreTime say library; AzuraCast says "Media" | Keep Library (INFERRED: two of three). |
+| "Schedule" as a weekly calendar with day, week and month views | LibreTime calendar ([calendar](https://libretime.org/docs/user-manual/calendar/)); AzuraCast weekly schedule view ([scheduling](https://www.azuracast.com/docs/user-guide/playlists/scheduling/)) | Keep. Show a warning when a show is over- or under-filled, as LibreTime does ([dashboard](https://libretime.org/docs/user-manual/dashboard/)). |
+| "History" for what was played, with an export | LibreTime Playout History, Mixxx History | Keep "History". |
+| "DJs" for the people who go live; "Users" and "Roles" for accounts | AzuraCast Streamers/DJs, Users, Roles; LibreTime DJ role | Keep "DJs" and "Users". |
+| "Listeners" for audience numbers over time | LibreTime Listener Stats; AzuraCast Reports | Phase 5 analytics module. |
+| "Settings" last, and a first-run checklist | AzuraCast and LibreTime both end on settings | Keep. |
+| "Jingle", "Request song", "On air" | AzuraCast, RadioDJ, LibreTime | Keep. |
+
+| Where Euno differs on purpose | Why |
+|---|---|
+| No email: no email sign-in or reset; an admin issues a one-time reset code | ADR 0004. AzuraCast's reset runs a command on the server, which Euno's setup avoids ([AzuraCast users](https://www.azuracast.com/docs/administration/users/)). |
+| Three fixed roles (admin, dj, listener), not a custom permission list | features.md and ADR 0004. AzuraCast builds roles from many permissions; LibreTime has four fixed roles. |
+| One station in V1, so one admin area, not station area plus system area | features.md. The split can return with the multi-station switcher. |
+| No server, mount point or relay screens | Euno has no encoder server for the admin to run (INFERRED from ADR 0002 and 0003; check there). |
+| Vague error text | ADR 0004, decision 6. |
+
+**Layout** (INFERRED from the union above): one left sidebar on desktop and a drawer on phones, ordered by how often a station uses it: Overview, Library, Playlists, Schedule, DJs and Users, History, Settings. The final order and labels go in `docs/ux-spec.md`.
+
+### 10.3 Questions for the owner (not decided here)
+1. **Dead-air protection.** Return to music after a set time of silence from the live DJ. Common in radio tools (table above), not in features.md. Recommendation: add as an admin setting (time and threshold, can be off), built with the studio.
+2. **DJ Desk Mode (crossfader, EQ, headphone cue).** Radio tools centre on live assist; the mixer is club-style. Recommendation: keep it, build it after Simple Mode and the pads, and cut it first if Phase 4 runs long.
+3. **Voice tracking** (pre-recorded links between songs). Standard in RadioDJ and Rivendell, not in features.md. Recommendation: add to section 7 of features.md (out of V1), not Phase 4.
+4. **A fourth role like LibreTime's Program Manager** (manages schedule and other people's tracks, no system settings). Recommendation: keep three roles until someone asks.
