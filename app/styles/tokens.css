@@ -72,10 +72,9 @@
   --color-error-fg: light-dark(oklch(99% 0 0deg), oklch(18% 0.03 25deg));
   --color-error-soft: light-dark(oklch(95% 0.03 25deg), oklch(29% 0.06 25deg));
 
-  /* Type: Hanken Grotesk for interface text (has tabular figures) and Newsreader for titles (display), both bundled, SIL Open Font License 1.1, with a system fallback. See design guide section 11. Five tiers with
+  /* Type: one bundled typeface, Hanken Grotesk (has tabular figures; SIL Open Font License 1.1), with a system fallback. See design guide section 11. Five tiers with
      deliberate jumps in size and line height. Body is 16 px; caption is the 14 px floor for dense admin tables. */
   --font-sans: "Hanken Grotesk Variable", system-ui, -apple-system, "Segoe UI", "Roboto", "Helvetica Neue", sans-serif;
-  --font-display: "Newsreader Variable", "Iowan Old Style", "Palatino Linotype", "Georgia", serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Menlo", "Consolas", monospace;
   --text-caption: 0.875rem;
   --text-caption--line-height: 1.25rem;

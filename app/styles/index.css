@@ -1,7 +1,6 @@
 /* The one stylesheet entry. Tailwind first, then the closed token set, then the station look. */
 @import "tailwindcss";
 @import "@fontsource-variable/hanken-grotesk";
-@import "@fontsource-variable/newsreader";
 @import "./tokens.css";
 @import "./station.tokens.css";
 
