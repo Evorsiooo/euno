@@ -29,7 +29,7 @@ export function Tabs({
     <BaseTabs.Root
       defaultValue={defaultId ?? first}
       onValueChange={onValueChange === undefined ? undefined : (value) => onValueChange(String(value))}
-      className={cx("flex flex-col", segmented ? "shrink-0" : "min-w-0 gap-4")}
+      className={cx("flex flex-col", segmented ? "max-w-full min-w-0" : "min-w-0 gap-4")}
     >
       <BaseTabs.List
         aria-label={label}

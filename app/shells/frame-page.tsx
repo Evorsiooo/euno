@@ -1,0 +1,29 @@
+import { TopBar } from "../shared/ui/top-bar";
+import { EmptyState } from "../shared/ui/states";
+
+/**
+ * The content of an empty page frame: the top bar with the page's title and one plain message. The real
+ * screens (docs/ux-spec.md) replace this in Phase 4; until then every page of every shell is this.
+ */
+export function FramePage({ title }: { title: string }) {
+  return (
+    <>
+      <TopBar title={title} />
+      <div className="min-w-0 p-4 tablet:p-6">
+        <EmptyState title="Coming soon">This page is not available yet.</EmptyState>
+      </div>
+    </>
+  );
+}
+
+/** Shown for an address that is not a page. Generic on purpose: it never says why. */
+export function NotFoundPage() {
+  return (
+    <>
+      <TopBar title="Page not found" />
+      <div className="min-w-0 p-4 tablet:p-6">
+        <EmptyState title="Page not found">This page could not be found. Use the menu to go somewhere else.</EmptyState>
+      </div>
+    </>
+  );
+}

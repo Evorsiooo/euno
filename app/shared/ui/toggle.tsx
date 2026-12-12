@@ -7,7 +7,7 @@ import { Icon } from "./icons";
 type CheckboxRoot = ComponentProps<typeof BaseCheckbox.Root>;
 type SwitchRoot = ComponentProps<typeof BaseSwitch.Root>;
 
-const ROW = "flex min-h-touch cursor-pointer items-center gap-3 text-body text-fg";
+const ROW = "flex min-w-0 min-h-touch cursor-pointer items-center gap-3 text-body text-fg";
 
 /** Checkbox with a visible label. The whole row is the target (44 px high). */
 export function Checkbox({ label, className, ...rest }: Omit<CheckboxRoot, "className"> & { label: string; className?: string }) {
@@ -21,7 +21,7 @@ export function Checkbox({ label, className, ...rest }: Omit<CheckboxRoot, "clas
           <Icon name="check" className="size-4" />
         </BaseCheckbox.Indicator>
       </BaseCheckbox.Root>
-      <span className="min-w-0 break-words">{label}</span>
+      <span className="min-w-0 break-anywhere">{label}</span>
     </label>
   );
 }
@@ -36,7 +36,7 @@ export function Switch({ label, className, ...rest }: Omit<SwitchRoot, "classNam
       >
         <BaseSwitch.Thumb className="block size-5 translate-x-0.75 rounded-pill bg-fg motion-slide data-checked:translate-x-5.75 data-checked:bg-ink-fg" />
       </BaseSwitch.Root>
-      <span className="min-w-0 break-words">{label}</span>
+      <span className="min-w-0 break-anywhere">{label}</span>
     </label>
   );
 }

@@ -44,5 +44,5 @@ export function TableHeaderCell({ className, scope = "col", numeric, ...rest }: 
 
 /** `numeric` right-aligns and uses equal-width digits where the font has them. */
 export function TableCell({ className, numeric, ...rest }: ComponentProps<"td"> & { numeric?: boolean }) {
-  return <td className={cx("min-h-touch px-3 py-3 break-words text-fg", numeric === true && "text-right tabular-nums", className)} {...rest} />;
+  return <td className={cx("min-h-touch px-3 py-3 break-anywhere text-fg", numeric === true && "text-right tabular-nums", className)} {...rest} />;
 }
