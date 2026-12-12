@@ -230,7 +230,7 @@ Listener count drives voice usage (ADR 0001). When the budget runs out, see the 
 
 ## 6. What changes in code and docs, in order
 
-The ordered task list lives in one place: [`../roadmap.md`](../roadmap.md), Phase 2 remediation. Each item is one task (implement, CI, independent review, merge). Docs are updated in step with each task.
+The ordered task list lives in one place: [`../roadmap.md`](../roadmap.md), Phase 2 (done) and later phases. Each item is one task (implement, CI, independent review, merge). Docs are updated in step with each task.
 
 ---
 

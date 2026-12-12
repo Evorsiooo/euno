@@ -57,7 +57,7 @@ Prose rules alone do not stop these regressions when adding features after the f
 6. **Verification: real CI, stored reviews, honest completion.**
    - Every phase exit gate includes a **passing CI run** of the `AGENTS.md` checks (typecheck, lint, styles, tests, mutation, build, no-modules build, deploy dry-run, e2e). CI is in `.github/workflows/`.
    - Independent adversarial review records are **stored in the repository**, not only in chat (one file per PR in `docs/reviews/`).
-   - **No "Phase N complete" claim** until all exit-gate checks were run after the final edit and observed passing, plus a stored independent review. Phase 2 is **in remediation**, not complete.
+   - **No "Phase N complete" claim** until all exit-gate checks were run after the final edit and observed passing, plus a stored independent review. Phase 2 met this on 2026-12-12 ([phase-2-final](../reviews/phase-2-final.md)).
    - **Docs state no unverified numbers.** Quotas, limits and prices appear only with a source and a VERIFIED / INFERRED / UNKNOWN label. Code that exists but is not wired is described as "not wired".
    - **Decisions and docs are edited in place** (rule and standard in `AGENTS.md`): never add a new document to correct an old one; the set stays at five ADRs unless the owner agrees.
    - A decision made in chat is not accepted until written to `docs/decisions/` or `docs/roadmap.md`.
