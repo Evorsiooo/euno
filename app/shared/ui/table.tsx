@@ -6,9 +6,11 @@ import { cx } from "./cx";
  * sideways on narrow screens instead of the page doing so. Rows separate by one thin line, the header row is
  * tinted (it does not stay pinned: a pinned header needs the screen to scroll the table itself, a screen job), and rows tint on hover. No outer frame, no stacked borders.
  */
-export function Table({ className, ...rest }: ComponentProps<"table">) {
+export function Table({ className, label, ...rest }: ComponentProps<"table"> & { label: string }) {
   return (
-    <div className="min-w-0 overflow-x-auto">
+    // The wrapper can scroll sideways, so it takes keyboard focus (arrow keys then scroll it) in every browser, not only
+    // in the ones that do this by themselves, and it has a name so a screen reader says what the region is (WCAG 2.1.1).
+    <div role="region" aria-label={label} tabIndex={0} className="min-w-0 overflow-x-auto">
       <table className={cx("w-full min-w-table border-collapse text-left text-caption", className)} {...rest} />
     </div>
   );

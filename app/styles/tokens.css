@@ -118,10 +118,18 @@
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* Motion durations. index.css sets both to 0 when the person asks for reduced motion. */
+/* Motion durations. Both are 0 when the person asks for reduced motion. The override sits here, next to the values and
+   outside any cascade layer: an override in a layer would lose to these plain declarations (found by the browser test). */
 :root {
   --motion-duration-fast: 120ms;
   --motion-duration-base: 200ms;
   --motion-duration-loop-spin: 900ms;
   --motion-duration-loop-pulse: 1600ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-duration-fast: 0ms;
+    --motion-duration-base: 0ms;
+  }
 }

@@ -240,7 +240,7 @@ function Navigation() {
 function Tables() {
   return (
     <Group title="Table">
-      <Table>
+      <Table label="Showcase table">
         <TableHead>
           <TableRow>
             <TableHeaderCell>{SHORT}</TableHeaderCell>

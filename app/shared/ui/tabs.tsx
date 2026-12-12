@@ -35,7 +35,7 @@ export function Tabs({
         aria-label={label}
         className={cx(
           "flex min-w-0 overflow-x-auto",
-          segmented ? "min-h-touch items-stretch gap-1 rounded-control border border-line bg-surface-muted p-1" : "gap-2 border-b border-line p-1",
+          segmented ? "items-stretch gap-1 rounded-control border border-line bg-surface-muted p-1" : "gap-2 border-b border-line p-1",
         )}
       >
         {items.map((item) => (
@@ -45,7 +45,7 @@ export function Tabs({
             className={cx(
               "shrink-0 px-3 text-body font-semibold select-none",
               segmented
-                ? "flex min-w-touch items-center justify-center rounded-control border border-transparent text-fg-muted hover:text-fg data-active:border-line data-active:bg-surface data-active:text-fg"
+                ? "flex min-h-touch min-w-touch items-center justify-center rounded-control border border-transparent text-fg-muted hover:text-fg data-active:border-line data-active:bg-surface data-active:text-fg"
                 : "min-h-touch rounded-t-control text-fg-muted hover:text-fg data-active:border-b-2 data-active:border-ink data-active:text-fg",
             )}
           >
