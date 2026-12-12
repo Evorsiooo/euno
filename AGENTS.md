@@ -125,7 +125,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
 
 ### Layout, Responsiveness & Physical Ergonomics
 - **Mobile-first & continuous:** Build layouts from narrow mobile viewports upward and verify intermediate compact/tablet widths as well as desktop. Never rely on wide-screen layouts patched afterward with hidden mobile fallbacks.
-- **Anti-scrollbar & shrink invariants:** Reserve `scrollbar-gutter: stable`, enforce `box-sizing: border-box`, and allow flexible/grid children holding dynamic text or media to shrink (`min-width: 0`) and wrap or truncate cleanly without triggering horizontal overflow or unwanted scrollbars.
+- **Anti-scrollbar & shrink invariants:** Reserve `scrollbar-gutter: stable` from tablet width up (not on narrow screens: it leaves a blank band), enforce `box-sizing: border-box`, and allow flexible/grid children holding dynamic text or media to shrink (`min-width: 0`) and wrap or truncate cleanly without triggering horizontal overflow or unwanted scrollbars.
 - **Adversarial content stress-testing:** Every layout component must survive 3-character labels, 60-character unbroken strings, missing artwork, zero items, and large lists without overflow or overlapping actions.
 - **Dynamic viewport sizing:** Full-viewport shells must adapt to dynamic mobile browser chrome, safe-area insets, and virtual keyboards rather than assuming fixed screen-height percentages.
 - **Pointer-agnostic ergonomics:** Interactive controls must provide comfortable touch hit targets. Never lock essential actions or state behind hover-only interactions.

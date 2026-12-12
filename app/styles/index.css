@@ -8,10 +8,17 @@
 @layer base {
   :root {
     color-scheme: light dark;
-    scrollbar-gutter: stable;
 
     /* Keep keyboard focus clear of fixed bars (WCAG 2.4.11). */
     scroll-padding-block: 4rem;
+  }
+
+  /* Reserve the scrollbar strip only from tablet width up. On a narrow window a reserved strip leaves a blank band
+     at the right edge and the page is not full width (found by checking 375 px in a desktop browser). */
+  @media (width >= 48rem) {
+    :root {
+      scrollbar-gutter: stable;
+    }
   }
 
   :root[data-theme="light"] {
