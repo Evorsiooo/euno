@@ -59,6 +59,8 @@ export default {
     "worker/routes/voice.ts",
   ],
   reporters: ["clear-text", "progress"],
+  // Print the score table only. The list of every surviving mutant and test is over 1 MB at this size, and GitHub drops the run summary above that limit.
+  clearTextReporter: { reportTests: false, reportMutants: false, reportScoreTable: true },
   thresholds: {
     high: 85,
     low: 70,
