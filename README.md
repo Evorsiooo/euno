@@ -2,7 +2,7 @@
 
 A source-available (FSL-1.1-MIT, converts to MIT), serverless, browser-mixed webradio platform — combining an **"Icecast" audio/broadcast core** with an **"Azuracast" public player, schedule, live studio, and admin layer**.
 
-> **Status:** Phases 0 to 2 are complete (Phase 2: core broadcast engine & `platform/` spine; CI green and a stored independent review, [phase-2-final](docs/reviews/phase-2-final.md)). Some things are only checked by tests, not by real accounts or phones yet; the roadmap lists them as UNKNOWN. Phase 3 (the UI) is in progress: tooling, tokens, shared blocks, empty page frames and a dev-only design showcase exist; the geometry and keyboard tests do not. See the [Build Roadmap](docs/roadmap.md) and [Open Questions](docs/open-questions.md).
+> **Status:** Phases 0 to 3 are complete (Phase 2: core broadcast engine & `platform/` spine, [phase-2-final](docs/reviews/phase-2-final.md); Phase 3: UI plan, tokens, shared blocks and empty page frames, [phase-3-final](docs/reviews/phase-3-final.md); each with CI green and a stored independent review). Some things are only checked by tests, not by real accounts or phones yet; the roadmap lists them as UNKNOWN. Phase 4 (the real screens) is next. See the [Build Roadmap](docs/roadmap.md) and [Open Questions](docs/open-questions.md).
 
 ## Quick Verification Commands
 
