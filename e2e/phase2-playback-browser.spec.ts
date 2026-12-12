@@ -1,3 +1,5 @@
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { expect, test, type Page } from "@playwright/test";
 import type * as CoreModuleNs from "../core/index";
 
@@ -33,9 +35,9 @@ declare global {
  * `scenario` picks the timeline: the second track overlaps the first, and in
  * `tempo` it also plays faster through the overlap and eases back to normal speed.
  */
-async function installHost(page: Page, scenario: "good" | "bad-media" | "tempo"): Promise<void> {
+async function installHost(page: Page, scenario: "good" | "bad-media" | "tempo" | "stall", stallUrl = ""): Promise<void> {
   await page.evaluate(
-    async ({ coreUrl, kind }) => {
+    async ({ coreUrl, kind, stallUrl: stallSrc }) => {
       const core = (await import(/* @vite-ignore */ coreUrl)) as CoreModule;
       const makeWavUrl = (seconds: number): string => {
         const sampleRate = 8_000;
@@ -50,11 +52,14 @@ async function installHost(page: Page, scenario: "good" | "bad-media" | "tempo")
         return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
       };
       const now0 = Date.now();
-      const url1 = kind === "bad-media" ? "/media/does-not-exist.wav" : makeWavUrl(8);
-      const items = core.parseScheduledTimeline([
-        { channelId: "c", itemId: "t1", trackId: "t1", mediaUrl: url1, startUtcMs: now0 - 500, durationMs: 3_500, cueInMs: 0, integratedLufs: null, truePeakDb: null, isJingle: false },
-        { channelId: "c", itemId: "t2", trackId: "t2", mediaUrl: makeWavUrl(8), startUtcMs: now0 + 2_500, durationMs: 4_000, cueInMs: 1_000, integratedLufs: null, truePeakDb: null, isJingle: false, ...(kind === "tempo" ? { tempoRatio: 1.05, tempoReturnMs: 1_500 } : {}) },
-      ]).items;
+      const url1 = kind === "bad-media" ? "/media/does-not-exist.wav" : kind === "stall" ? stallSrc : makeWavUrl(8);
+      // Track 2's file is 120 s on purpose: WebKit (Linux build) reports a position far ahead of the sound for a routed element whose rate changes, and a short file would be run off its end (ADR 0001, decision 9).
+      const timeline = ([
+        { channelId: "c", itemId: "t1", trackId: "t1", mediaUrl: url1, startUtcMs: now0 - 500, durationMs: kind === "stall" ? 60_000 : 3_500, cueInMs: kind === "stall" ? 20_000 : 0, integratedLufs: null, truePeakDb: null, isJingle: false },
+        { channelId: "c", itemId: "t2", trackId: "t2", mediaUrl: makeWavUrl(120), startUtcMs: now0 + 2_500, durationMs: 4_000, cueInMs: 1_000, integratedLufs: null, truePeakDb: null, isJingle: false, ...(kind === "tempo" ? { tempoRatio: 1.05, tempoReturnMs: 1_500 } : {}) },
+      ]);
+      // The stall scenario is one long track, so nothing else takes over from the stalled file.
+      const items = core.parseScheduledTimeline(kind === "stall" ? timeline.slice(0, 1) : timeline).items;
 
       const decks = { A: new Audio(), B: new Audio() } as Record<"A" | "B", HTMLAudioElement>;
       const generation: Record<"A" | "B", number> = { A: 0, B: 0 };
@@ -182,7 +187,7 @@ async function installHost(page: Page, scenario: "good" | "bad-media" | "tempo")
         state: () => state,
         status: () => core.derivePlaybackStatus(state, mono()),
         send(build: (now: CoreModuleNs.MonoMs) => CoreModuleNs.PlaybackEvent): void {
-          const result = core.reducePlayback(state, build(mono()), { reconnectBaseDelayMs: 300 });
+          const result = core.reducePlayback(state, build(mono()), { reconnectBaseDelayMs: 300, stallThresholdMs: kind === "stall" ? 1_500 : 8_000 });
           state = result.state;
           result.commands.forEach(execute);
           window.clearTimeout(wakeTimer);
@@ -204,7 +209,7 @@ async function installHost(page: Page, scenario: "good" | "bad-media" | "tempo")
       host.send((now) => ({ type: "user_play", now }));
       host.send((now) => ({ type: "timeline_loaded", now, items, serverNowUtcMs: core.utcMs(Date.now()) }));
     },
-    { coreUrl: CORE_URL, kind: scenario },
+    { coreUrl: CORE_URL, kind: scenario, stallUrl },
   );
 }
 
@@ -276,4 +281,55 @@ test("tempo matching on real audio elements: the incoming deck plays faster with
   console.log("tempo-test seek details:", JSON.stringify(await page.evaluate(() => window.__host?.seekInfo)));
   expect(await page.evaluate(() => window.__host?.decks.B.paused)).toBe(false);
   expect(pageErrors).toEqual([]);
+});
+
+/**
+ * A real server that sends the start of a WAV file and then goes silent without closing the
+ * connection, the way a dead mobile link or an overloaded host does. The element plays what it
+ * has, runs dry and stalls for real; the machine must notice and recover with a generic status.
+ */
+function startStallingServer(sendSeconds: number): Promise<{ server: Server; url: string }> {
+  const sampleRate = 8_000;
+  const fullBytes = sampleRate * 600 * 2; // a long file, so the browser does not wait to read all of it before it starts
+  const header = Buffer.alloc(44);
+  header.write("RIFF", 0); header.writeUInt32LE(36 + fullBytes, 4); header.write("WAVE", 8); header.write("fmt ", 12);
+  header.writeUInt32LE(16, 16); header.writeUInt16LE(1, 20); header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(sampleRate, 24); header.writeUInt32LE(sampleRate * 2, 28); header.writeUInt16LE(2, 32); header.writeUInt16LE(16, 34);
+  header.write("data", 36); header.writeUInt32LE(fullBytes, 40);
+  const head = Buffer.concat([header, Buffer.alloc(sampleRate * sendSeconds * 2)]);
+  return new Promise((resolve) => {
+    const total = header.length + fullBytes;
+    const server = createServer((req, res) => {
+      // Browsers ask for the file in ranges. Honour them, so only the first `sendSeconds` of sound ever exist.
+      const range = /^bytes=(\d+)-/.exec(req.headers.range ?? "");
+      const start = range === null ? 0 : Number(range[1]);
+      const common = { "content-type": "audio/wav", "accept-ranges": "bytes", "access-control-allow-origin": "*", "cache-control": "no-store" };
+      if (range === null) res.writeHead(200, { ...common, "content-length": String(total) });
+      else res.writeHead(206, { ...common, "content-length": String(total - start), "content-range": `bytes ${start}-${total - 1}/${total}` });
+      if (start < head.length) res.write(head.subarray(start));
+      // Never ends: the connection stays open until the test closes the server.
+    });
+    server.listen(0, "127.0.0.1", () => resolve({ server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/stall.wav` }));
+  });
+}
+
+test("a media stream that stops mid-file: the stall is noticed and recovery starts with a generic status", async ({ page }) => {
+  const stalling = await startStallingServer(24);
+  try {
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+    await page.goto("/");
+    await page.mouse.click(10, 10);
+    await installHost(page, "stall", stalling.url);
+
+    // The track starts 20 s in, where the last of the sent sound is, and plays a moment.
+    await expect.poll(() => page.evaluate(() => (window.__host?.decks.A.currentTime ?? 0) > 20.3), { timeout: 8_000 }).toBe(true);
+    // Then no more data comes: the machine counts the silence as a stall and starts the generic recovery.
+    await expect.poll(() => page.evaluate(() => window.__host?.status()), { timeout: 15_000 }).toBe("recovering");
+    expect(await page.evaluate(() => window.__host?.state().retryStreak)).toBeGreaterThanOrEqual(1);
+    expect(pageErrors).toEqual([]);
+  } finally {
+    stalling.server.closeAllConnections();
+    stalling.server.close();
+  }
 });
