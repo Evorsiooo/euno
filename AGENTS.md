@@ -2,7 +2,7 @@
 
 `euno` is a reusable, source-available (FSL-1.1-MIT, converts to MIT), serverless, browser-mixed webradio ("Icecast" audio/broadcast core + "Azuracast" player, schedule, studio and admin layer). **Read this file first. It should be enough to start; the map below says which one or two files to add for your area.**
 
-Do not assume or introduce a framework, styling system, database or runtime that is not already in `docs/decisions/`. All active `euno` work lives in this repository; if the earlier prototypes `euno-radio` and `ftn-website` (the projects Euno was derived from) are also open, treat them as read-only references and never edit them.
+Do not assume or introduce a framework, styling system, database or runtime that is not already in `docs/decisions/`. All active `euno` work lives in this repository; if the earlier prototype `euno-radio` and any other earlier prototype it was derived from are also open, treat them as read-only references and never edit them.
 
 ## What to read for what
 

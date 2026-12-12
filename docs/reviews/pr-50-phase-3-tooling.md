@@ -16,7 +16,7 @@ Findings, all fixed in commit e87de00:
 
 All ten items verified fixed against the built CSS and the code; no new BLOCK or WARN. typecheck, lint, styles and 702 tests pass; Worker bundle has no React.
 
-## Review 3 (the FTN-style restyle, commits 0f5a242 to aee23b7): FAIL, then fixed
+## Review 3 (the reference-style restyle, commits 0f5a242 to aee23b7): FAIL, then fixed
 
 An independent read-only reviewer checked the restyle (green accent, DM Sans and Bricolage Grotesque, flat shell blocks). tsc, eslint, stylelint and the token test passed. It found, all fixed in the next commit:
 - WARN: the table header was sticky inside a sideways-scrolling wrapper, so it would not pin to the page. Removed the claim and the sticky class (a pinned header is a screen job).

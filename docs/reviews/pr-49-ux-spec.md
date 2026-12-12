@@ -20,7 +20,7 @@
 
 ## Second review, 2026-12-12: style update
 
-After the owner moved to the green, FTN-based look, the style parts of the spec (section 1 navigation, section 2) were rewritten from the build thread's state file. A second fresh read-only reviewer compared them with that file. **Verdict:** WARN, no BLOCK; all findings fixed.
+After the owner moved to the green, reference-based look, the style parts of the spec (section 1 navigation, section 2) were rewritten from the build thread's state file. A second fresh read-only reviewer compared them with that file. **Verdict:** WARN, no BLOCK; all findings fixed.
 
 **Checked (VERIFIED):** the accent fill (`#4DC770`), ink label (`#181818`), label contrast 8.19:1, fill against the light page about 2:1 and against the dark page 8.8:1 were recomputed and match; every style claim matches the state file; no leftover cyan, hex values, "system font stack", "synced green" or derived second colour remain.
 

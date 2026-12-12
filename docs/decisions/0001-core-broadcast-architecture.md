@@ -7,7 +7,7 @@
 
 `euno` must deliver a source-available (FSL-1.1-MIT), zero-VPS, \$0 free-tier-capable webradio ("Icecast" broadcast engine + "Azuracast" player, schedule, studio, and admin layer) that runs reliably across desktop engines, mobile browsers, in-app WebViews, and constrained/low-end hardware.
 
-Auditing prior versions (`ftn-website` and `euno-radio`) surfaced critical blockers to avoid:
+Auditing prior versions (the earlier prototypes, including `euno-radio`) surfaced critical blockers to avoid:
 - GPL-3.0 / AGPL-3.0 license lock-in from ported BitChord and Orchard/Automix code.
 - Listener devices burning RAM/CPU/battery on heavy ML/ONNX analysis, full-track PCM decoding, and high-frequency servo loops.
 - Unauthenticated timeline commits, per-listener database heartbeats, and tight coupling between core audio, lyrics scraping proxies, and host-site specifics.
