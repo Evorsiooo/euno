@@ -24,7 +24,7 @@ An independent read-only reviewer checked the restyle (green accent, DM Sans and
 - WARN: status badge `whitespace-nowrap` could overflow at 320 px. Removed.
 - WARN: table minimum width used the dialog token. Added `--spacing-table`.
 - WARN: segmented tabs could be under 44 px wide (added `min-w-touch`); top bar heading level was fixed at 1 (added `level`); a useless `min-h-touch` on table header cells (removed).
-- WARN (docs): design-guide closed set, chroma value, contrast coverage note, ux-spec accent mismatch (still open, belongs to PR 49), roadmap progress line, One-Surface rule wording. All updated.
+- WARN (docs): design-guide closed set, chroma value, contrast coverage note, ux-spec accent mismatch (closed after PR 49 merged: ux-spec now says green), roadmap progress line, One-Surface rule wording. All updated.
 - NOTE, left open: the primary button fill is about 2:1 against the page (like the button outline, the label names it); the tab list clips focus outline only if padding is reduced (it has 4 px).
 After the fixes: typecheck, lint, styles, 702 tests, and 320 and 375 px page-width measurements pass. Review 4 (independent, read-only) of the fixes: PASS. It found one stale docs phrase ("sticky tinted header" in design-guide section 11), fixed; the two tokens `--spacing-dialog` and `--spacing-table` share the value 28 rem (harmless, kept as two names for two meanings).
 
