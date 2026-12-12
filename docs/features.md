@@ -72,14 +72,14 @@ Anything not listed in V1 (or marked `[Needs Sign-Off]`) is **out of V1 scope** 
 
 ## 4. Live Broadcast Studio (`core/` + `app/`)
 
-Which studio features comparable radio tools put first, and which Euno skips, is ranked with sources in [design-guide section 10](design-guide.md#10-what-comparable-tools-teach-us). Open questions from that research are listed there.
+Which studio features comparable radio tools put first, and which Euno skips, is ranked with sources in [design-guide section 10](design-guide.md#10-what-comparable-tools-teach-us). The decisions taken from that research are recorded there (section 10.3).
 
 - **Voice Providers & Automatic Switching ([ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md)):**
   - Several voice providers behind one contract, with per-provider usage tracking. When the active provider nears its limit, `euno` switches to another, including mid-broadcast. The switch is designed to be as seamless as possible (the backup is prepared early and clients crossfade; a short reconnect is the fallback, and the real gap is measured before anything is called seamless). When free voice runs out, listeners keep music and see "live voice paused", and the DJ's voice is never cut. Admins configure thresholds and can turn automatic switching off. Cloudflare's voice service is the first provider, then Daily, then LiveKit.
 - **Persistent Broadcast Controller:**
   - Lives above route-level UI views so navigating inside Admin/Public keeps the DJ live (with a persistent **"ON-AIR — Return to Studio"** bar).
   - Ends only on explicit **End Broadcast** confirmation, Admin force-takeover, or lease TTL expiry after a configurable disconnect grace window (seamlessly handing back to Auto-DJ).
-- **Dead-air protection (decided 2026-12-12):** when the live voice stays silent longer than an admin-set time, the station returns to Auto-DJ music. The silence time and level are admin settings (seed values replaceable, can be switched off); nothing is hardcoded. Built with the Live Studio in Phase 4 step 4.
+- **Dead-air protection (decided 2026-12-12):** when the live voice stays silent longer than an admin-set time, the station returns to Auto-DJ music. The silence time and level are admin settings (can be switched off); nothing is hardcoded. Built with the Live Studio in Phase 4 step 4.
 - **Pre-Flight Audio Setup:**
   - Input device selector, live input meter, WebAudio `VoiceLeveller` + compressor, speech vs. music/line-in processing toggle (disables echo cancellation/AGC for music feeds), user-gesture `AudioContext` unlock.
 - **Simple Mode (Voice-over-AutoDJ):**

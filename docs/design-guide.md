@@ -229,7 +229,7 @@ Facts about the other tools:
 **Layout** (INFERRED from the union above): one left sidebar on desktop and a drawer on phones, ordered by how often a station uses it: Overview, Library, Playlists, Schedule, DJs and Users, History, Settings. The final order and labels go in `docs/ux-spec.md`.
 
 ### 10.3 Decisions on the four questions (owner, 2026-12-12: accepted all four recommendations)
-1. **Dead-air protection.** Return to music after a set time of silence from the live DJ. Common in radio tools (table above), not in features.md. **Decided:** an admin setting (time and level, can be off, nothing hardcoded), built with the studio in Phase 4.
+1. **Dead-air protection.** Return to music after a set time of silence from the live DJ. Common in radio tools (table above). **Decided:** an admin setting (time and level, can be off, nothing hardcoded), built with the studio in Phase 4.
 2. **DJ Desk Mode (crossfader, EQ, headphone cue).** Radio tools centre on live assist; the mixer is club-style. **Decided:** keep it, build it after Simple Mode and the pads, cut it first if Phase 4 runs long.
-3. **Voice tracking** (pre-recorded links between songs). Standard in RadioDJ and Rivendell, not in features.md. **Decided:** out of V1 (features.md section 7), not Phase 4.
+3. **Voice tracking** (pre-recorded links between songs). Standard in RadioDJ and Rivendell. **Decided:** out of V1 (features.md section 7), not Phase 4.
 4. **A fourth role like LibreTime's Program Manager** (manages schedule and other people's tracks, no system settings). **Decided:** keep three roles until someone asks.
