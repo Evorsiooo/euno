@@ -41,7 +41,7 @@ export function Slider({ label, showLabel = true, value, min, max, step, onValue
           <BaseSlider.Thumb
             aria-label={showLabel ? undefined : label}
             getAriaValueText={valueText === undefined ? undefined : (_formatted, thumbValue) => valueText(thumbValue)}
-            className="size-6 rounded-pill border border-line-strong bg-surface shadow-raised"
+            className="size-6 rounded-pill border border-line-strong bg-surface shadow-raised has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus"
           />
         </BaseSlider.Track>
       </BaseSlider.Control>

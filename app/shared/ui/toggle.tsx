@@ -34,7 +34,7 @@ export function Switch({ label, className, ...rest }: Omit<SwitchRoot, "classNam
         className="relative flex h-7 w-12 shrink-0 items-center rounded-pill border border-line-strong bg-surface-muted data-checked:border-accent data-checked:bg-accent data-disabled:opacity-50"
         {...rest}
       >
-        <BaseSwitch.Thumb className="block size-5 translate-x-1 rounded-pill bg-fg motion-lift data-checked:translate-x-6 data-checked:bg-accent-fg" />
+        <BaseSwitch.Thumb className="block size-5 translate-x-0.75 rounded-pill bg-fg motion-slide data-checked:translate-x-5.75 data-checked:bg-accent-fg" />
       </BaseSwitch.Root>
       <span className="min-w-0 break-words">{label}</span>
     </label>

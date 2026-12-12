@@ -109,4 +109,6 @@
 :root {
   --motion-duration-fast: 120ms;
   --motion-duration-base: 200ms;
+  --motion-duration-loop-spin: 900ms;
+  --motion-duration-loop-pulse: 1600ms;
 }

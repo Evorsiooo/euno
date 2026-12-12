@@ -8,7 +8,7 @@ export function Tabs({ items, label, defaultId }: { items: readonly TabItem[]; l
   const first = items[0]?.id;
   return (
     <BaseTabs.Root defaultValue={defaultId ?? first} className="flex min-w-0 flex-col gap-4">
-      <BaseTabs.List aria-label={label} className="flex min-w-0 gap-1 overflow-x-auto border-b border-line">
+      <BaseTabs.List aria-label={label} className="flex min-w-0 gap-2 overflow-x-auto border-b border-line p-1">
         {items.map((item) => (
           <BaseTabs.Tab
             key={item.id}

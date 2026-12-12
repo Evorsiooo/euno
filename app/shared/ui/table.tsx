@@ -31,5 +31,5 @@ export function TableHeaderCell({ className, scope = "col", ...rest }: Component
 }
 
 export function TableCell({ className, ...rest }: ComponentProps<"td">) {
-  return <td className={cx("min-h-touch max-w-0 px-3 py-3 break-words text-fg", className)} {...rest} />;
+  return <td className={cx("min-h-touch px-3 py-3 break-anywhere text-fg", className)} {...rest} />;
 }

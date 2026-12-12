@@ -7,7 +7,9 @@ export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger";
 export type ButtonSize = "regular" | "primary";
 
 const BASE =
-  "inline-flex min-w-touch items-center justify-center gap-2 rounded-control px-4 text-body font-semibold select-none motion-press data-disabled:opacity-50 data-disabled:cursor-not-allowed";
+  "inline-flex min-w-touch items-center justify-center gap-2 rounded-control text-body font-semibold select-none motion-press data-disabled:opacity-50 data-disabled:cursor-not-allowed";
+
+const TEXT_PADDING = "px-4";
 
 const VARIANT: Record<ButtonVariant, string> = {
   primary: "bg-accent text-accent-fg hover:bg-accent-hover",
@@ -30,7 +32,7 @@ export type ButtonProps = Omit<ComponentProps<typeof BaseButton>, "className"> &
 
 /** Text button. Labels are verb-first, one to three words, sentence case (design guide section 4). */
 export function Button({ variant = "secondary", size = "regular", className, ...rest }: ButtonProps) {
-  return <BaseButton className={cx(BASE, VARIANT[variant], SIZE[size], className)} {...rest} />;
+  return <BaseButton className={cx(BASE, TEXT_PADDING, VARIANT[variant], SIZE[size], className)} {...rest} />;
 }
 
 export type IconButtonProps = Omit<ButtonProps, "children" | "aria-label"> & {
@@ -45,7 +47,7 @@ export function IconButton({ label, icon, variant = "quiet", size = "regular", c
   return (
     <BaseButton
       aria-label={label}
-      className={cx(BASE, VARIANT[variant], SIZE[size], "px-0", size === "primary" ? "w-touch-primary" : "w-touch", className)}
+      className={cx(BASE, VARIANT[variant], SIZE[size], size === "primary" ? "w-touch-primary" : "w-touch", className)}
       {...rest}
     >
       <Icon name={icon} />

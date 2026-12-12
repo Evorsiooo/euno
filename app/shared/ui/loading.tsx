@@ -5,7 +5,7 @@ export function Skeleton({ className }: { className?: string }) {
   return <div aria-hidden="true" className={cx("rounded-control bg-line motion-pulse", className)} />;
 }
 
-/** Spinner for a single block that waits 2 to 10 seconds. Announced as "Loading". Stops under reduced motion. */
+/** Spinner for a single block that waits 2 to 10 seconds. Announced with the label you pass (for example "Loading tracks"). Stops under reduced motion. */
 export function Spinner({ label }: { label: string }) {
   return (
     <span role="status" className="inline-flex items-center gap-2 text-fg-muted">

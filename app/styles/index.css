@@ -64,6 +64,16 @@
   transition-timing-function: var(--ease-standard);
 }
 
+@utility motion-slide {
+  transition-property: translate;
+  transition-duration: var(--motion-duration-fast);
+  transition-timing-function: var(--ease-standard);
+}
+
+@utility break-anywhere {
+  overflow-wrap: anywhere;
+}
+
 @utility motion-press {
   transition-property: transform;
   transition-duration: var(--motion-duration-fast);
@@ -71,7 +81,7 @@
 }
 
 @utility motion-spin {
-  animation: euno-spin 900ms linear infinite;
+  animation: euno-spin var(--motion-duration-loop-spin) linear infinite;
 }
 
 @keyframes euno-spin {
@@ -87,7 +97,7 @@
 }
 
 @utility motion-pulse {
-  animation: euno-pulse 1600ms var(--ease-standard) infinite;
+  animation: euno-pulse var(--motion-duration-loop-pulse) var(--ease-standard) infinite;
 }
 
 /* Reduced motion: looping animations stop (a still spinner or meter is shown instead). */
