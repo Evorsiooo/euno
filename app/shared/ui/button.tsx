@@ -1,0 +1,54 @@
+import { Button as BaseButton } from "@base-ui/react/button";
+import type { ComponentProps, ReactNode } from "react";
+import { cx } from "./cx";
+import { Icon, type IconName } from "./icons";
+
+export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger";
+export type ButtonSize = "regular" | "primary";
+
+const BASE =
+  "inline-flex min-w-touch items-center justify-center gap-2 rounded-control px-4 text-body font-semibold select-none motion-press data-disabled:opacity-50 data-disabled:cursor-not-allowed";
+
+const VARIANT: Record<ButtonVariant, string> = {
+  primary: "bg-accent text-accent-fg hover:bg-accent-hover",
+  secondary: "border border-line-strong bg-surface text-fg hover:bg-surface-muted",
+  quiet: "bg-transparent text-fg hover:bg-surface-muted",
+  danger: "bg-error text-error-fg hover:opacity-90",
+};
+
+const SIZE: Record<ButtonSize, string> = {
+  regular: "min-h-touch",
+  primary: "min-h-touch-primary",
+};
+
+export type ButtonProps = Omit<ComponentProps<typeof BaseButton>, "className"> & {
+  variant?: ButtonVariant;
+  /** "primary" is the 48 px size for the one main action of a region (play, go live, end broadcast). */
+  size?: ButtonSize;
+  className?: string;
+};
+
+/** Text button. Labels are verb-first, one to three words, sentence case (design guide section 4). */
+export function Button({ variant = "secondary", size = "regular", className, ...rest }: ButtonProps) {
+  return <BaseButton className={cx(BASE, VARIANT[variant], SIZE[size], className)} {...rest} />;
+}
+
+export type IconButtonProps = Omit<ButtonProps, "children" | "aria-label"> & {
+  /** Required: an icon alone has no name for a screen reader. */
+  label: string;
+  icon: IconName;
+  children?: ReactNode;
+};
+
+/** Icon-only button with a required accessible name. */
+export function IconButton({ label, icon, variant = "quiet", size = "regular", className, ...rest }: IconButtonProps) {
+  return (
+    <BaseButton
+      aria-label={label}
+      className={cx(BASE, VARIANT[variant], SIZE[size], "px-0", size === "primary" ? "w-touch-primary" : "w-touch", className)}
+      {...rest}
+    >
+      <Icon name={icon} />
+    </BaseButton>
+  );
+}

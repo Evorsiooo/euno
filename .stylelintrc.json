@@ -57,7 +57,7 @@
     {
       "files": ["app/styles/tokens.css"],
       "rules": {
-        "custom-property-pattern": "^([a-z][a-z0-9]*)(-[a-z0-9]+)*(-\\*)?$",
+        "custom-property-pattern": "^([a-z][a-z0-9]*)(-{1,2}[a-z0-9]+)*(-\\*)?$",
         "function-disallowed-list": ["rgb", "rgba", "hsl", "hsla"]
       }
     }

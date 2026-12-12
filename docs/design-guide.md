@@ -26,7 +26,7 @@ How to design and build Euno's screens so they look deliberate, work for everyon
 
 **Rules for Euno** (Euno choice, built on the above):
 - **Every visual choice has a reason you can write in one line** (hierarchy, station identity, a state, a constraint). No reason: remove it. This is the "productive friction" the research asks for.
-- **Fonts, colours, radii, shadows come from the token files, chosen on purpose.** Not a framework default and not an unreviewed generator pick. The default accent colour is decided in `docs/ux-spec.md` and must not be an indigo or purple gradient by habit. Fonts: a system font stack is allowed if chosen deliberately, because extra web fonts add downloads (INFERRED; size cost UNKNOWN until measured).
+- **Fonts, colours, radii, shadows come from the token files, chosen on purpose.** Not a framework default and not an unreviewed generator pick. The default accent colour is chosen in section 11 (teal) and must not become an indigo or purple gradient by habit. Fonts: a system font stack is allowed if chosen deliberately, because extra web fonts add downloads (INFERRED; size cost UNKNOWN until measured).
 - **Do not follow the cookbook's advice to layer gradients and effects for "atmosphere".** It conflicts with the One-Surface Rule in AGENTS.md; the repo rule wins. Use only its useful part: name the defaults to avoid.
 - **No gradients on text or buttons, and no cards inside cards.** (Stricter than AGENTS.md, which bans only "gratuitous" gradients: Euno choice, so gradients stay out until `docs/ux-spec.md` records a reason.) Use a card only for items that differ and are browsed, not for lists people scan or compare ([NN/g on cards](https://www.nngroup.com/articles/cards-component/)).
 - **Do not repeat one block three times to fill a page.** Layout follows the content and the task, not a template. Align text left; centre only a short single block.
@@ -233,3 +233,25 @@ Facts about the other tools:
 2. **DJ Desk Mode (crossfader, EQ, headphone cue).** Radio tools centre on live assist; the mixer is club-style. **Decided:** keep it, build it after Simple Mode and the pads, cut it first if Phase 4 runs long.
 3. **Voice tracking** (pre-recorded links between songs). Standard in RadioDJ and Rivendell. **Decided:** out of V1 (features.md section 7), not Phase 4.
 4. **A fourth role like LibreTime's Program Manager** (manages schedule and other people's tracks, no system settings). **Decided:** keep three roles until someone asks.
+
+## 11. Tokens and shared blocks (built in Phase 3)
+
+What exists in `app/` and why. The files are the source of truth; this section explains the choices (all Euno choice unless a link is given).
+
+**Files.** `app/styles/tokens.css` (the closed token set), `app/styles/station.tokens.css` (the two numbers an owner edits), `app/styles/index.css` (Tailwind entry, focus ring, reduced motion, motion blocks), `app/shared/ui/` (the blocks). Tests: `tests/app/tokens.test.ts`.
+
+**Closed set.** Tokens.css empties Tailwind's defaults (palette, blur, drop shadows, easings, breakpoints, containers) and defines only: colours (canvas, surface, surface-muted, fg, fg-muted, line, line-strong, focus, accent with hover, text and tint, four signals each with text and tint), five type tiers (caption 14 px, body 16 px, title, heading, display), three radii, two shadows, touch sizes (24, 44 and 48 px), two breakpoints (tablet 768 px, desktop 1280 px) and one easing. Spacing stays on Tailwind's 4 px grid. The lint rules (`euno/no-forbidden-classname`, stylelint) ban palette colour classes, arbitrary values and raw colours, so a screen can only use these names.
+
+**Colours.** Written in oklch with `light-dark()`, so each token has a light and a dark value in one line and the page follows the system setting; `data-theme="light"` or `"dark"` on `<html>` forces one. Browser support for `light-dark()` on the oldest phones Euno must serve is UNKNOWN (the Playwright WebKit run in the showcase task will show it for the WebKit version we test; an older Safari would show no colours). A fallback is a decision for that task.
+
+**Accent: teal, hue 195.** Reasons: it avoids the indigo and purple default (section 2), it is far from the signal colours (on-air red, synced green, warn amber, error crimson), and it keeps contrast at one fixed lightness per theme. Lightness is fixed in `tokens.css`, so an owner changes only hue and chroma in `station.tokens.css`.
+
+**Contrast is computed, not eyeballed.** `tests/app/tokens.test.ts` applies the WCAG formula to every pair a block uses (text 4.5:1, control outlines and focus 3:1) in both themes, and again for 36 accent hues at the highest allowed chroma (0.16). VERIFIED by that test on 2026-12-12 (all pass). The test checks the token values, not how a browser renders them; a real-screen check happens with the showcase.
+
+**Signals use colour plus icon plus word.** `StatusBadge` requires the word. `ErrorState` and an error `Notice` use `role="alert"`; other notices use `role="status"`.
+
+**Shared blocks and what they sit on.** Headless pieces are from Base UI (`@base-ui/react` 1.9, MIT, read from the package's own bundled docs): Button, Dialog, Alert Dialog, Field, Checkbox, Switch, Tabs, Tooltip, Slider, Progress. Own markup on tokens: Surface, Table, Notice, StatusBadge, EmptyState, ErrorState, Skeleton, Spinner, VisuallyHidden, icons. Choice reason: Base UI is headless (no styles to fight the token rules), covers focus trapping, Escape, focus return and arrow keys, and is maintained (INFERRED; no usage data checked). Alternatives not chosen: Radix primitives and React Aria Components (not compared in depth; UNKNOWN whether either would have been better for Euno).
+
+**Not built yet (later tasks or later phases).** Toast (Base UI's stacked toast example uses many arbitrary values that our lint bans; `Notice` covers inline status until a screen needs a toast), Select and menus (added with the first screen that needs them), the navigation registry, the page shells and the showcase page.
+
+**Checked by hand on 2026-12-12 (Chromium only, 375 px, a throwaway page, not stored).** Light and dark render, no sideways overflow, a 60-character unbroken table cell wraps, the confirm dialog puts focus on the safe choice and returns focus to its trigger on Escape. The stored version of these checks is the showcase and geometry specs of the next Phase 3 task.
