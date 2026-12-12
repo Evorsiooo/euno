@@ -72,6 +72,8 @@ Anything not listed in V1 (or marked `[Needs Sign-Off]`) is **out of V1 scope** 
 
 ## 4. Live Broadcast Studio (`core/` + `app/`)
 
+Which studio features comparable radio tools put first, and which Euno skips, is ranked with sources in [design-guide section 10](design-guide.md#10-what-comparable-tools-teach-us). Open questions from that research are listed there.
+
 - **Voice Providers & Automatic Switching ([ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md)):**
   - Several voice providers behind one contract, with per-provider usage tracking. When the active provider nears its limit, `euno` switches to another, including mid-broadcast. The switch is designed to be as seamless as possible (the backup is prepared early and clients crossfade; a short reconnect is the fallback, and the real gap is measured before anything is called seamless). When free voice runs out, listeners keep music and see "live voice paused", and the DJ's voice is never cut. Admins configure thresholds and can turn automatic switching off. Cloudflare's voice service is the first provider, then Daily, then LiveKit.
 - **Persistent Broadcast Controller:**
