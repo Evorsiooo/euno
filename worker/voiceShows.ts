@@ -201,10 +201,27 @@ export class VoiceShowService {
         await this.closeUnsaved(result.state, stored.state);
         continue;
       }
-      await this.options.router.recordJoinUsage(result.descriptor, request.ttlSeconds);
+      // Only a short start is counted here; connected time is counted by `listenerHeartbeat`.
+      await this.options.router.recordJoinUsage(result.descriptor, settings.listenerJoinMinutes * 60);
       return { status: "joined", join: result.descriptor };
     }
     throw new VoiceBusyError();
+  }
+
+  /**
+   * A listener's "still here" signal: counts `voice.listenerHeartbeatMinutes` on the show's
+   * provider. Answers `off` when no show is live. How often a signal is accepted is limited by the
+   * `voice.heartbeat` rate limit, so one visitor cannot count more time than has passed.
+   */
+  listenerHeartbeat(channelId: string): Promise<{ readonly status: "off" | "counted" }> {
+    return this.logged("listener heartbeat", async () => {
+      const settings = await this.voiceSettings();
+      const stored = await this.liveShow(channelId, settings.sessionIdleSeconds);
+      const providerId = stored?.state.activeProviderId ?? null;
+      if (providerId === null) return { status: "off" as const };
+      await this.options.router.recordConnectedMinutes(providerId, settings.listenerHeartbeatMinutes);
+      return { status: "counted" as const };
+    });
   }
 
   /** Ends the channel's show: closes its rooms and forgets it. Safe to call when there is none. */

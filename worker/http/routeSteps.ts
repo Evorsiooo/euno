@@ -146,3 +146,40 @@ export async function resolvePrincipal<TBindings>(
   const signedIn = authResult.authenticated ? authResult.principal : null;
   return signedIn !== null && authMode === "required" ? deps.recheckPrincipal(signedIn) : signedIn;
 }
+
+/**
+ * The cache key of a public cacheable read: the path plus only the query parameters the route
+ * declares in `cacheKeyParams`, sorted. Any other query parameter is ignored, so adding a random
+ * one cannot miss the cache. `null` for routes that are not cacheable reads or that must not be
+ * stored (`no-store`).
+ */
+export function cacheKeyOf(
+  policy: CoordinatorRateLimitPolicy | CacheableReadRateLimitPolicy,
+  request: Request,
+): string | null {
+  if (policy.mode !== "cacheable-read" || policy.cacheControl.includes("no-store")) {
+    return null;
+  }
+  const url = new URL(request.url);
+  const declared = [...(policy.cacheKeyParams ?? [])].sort();
+  const query = declared.flatMap((name) => url.searchParams.getAll(name).map((v) => `${encodeURIComponent(name)}=${encodeURIComponent(v)}`));
+  return `${url.origin}${url.pathname}${query.length === 0 ? "" : `?${query.join("&")}`}`;
+}
+
+/** Only a successful answer that allows caching and sets no cookie is stored. (The route type already limits cacheable reads to public GET routes.) */
+export function isCacheable(response: Response): boolean {
+  const control = response.headers.get("cache-control") ?? "";
+  return response.ok && control !== "" && !control.includes("no-store") && !control.includes("private") && !response.headers.has("set-cookie");
+}
+
+/** The stored answer for `key`, or null (no key, no store, nothing stored, or a store that failed). */
+export async function cachedAnswer<TBindings>(deps: RouteRuntimeDeps<TBindings>, key: string | null): Promise<Response | null> {
+  if (key === null || !deps.responseCache) return null;
+  return deps.responseCache.match(key).catch(() => null);
+}
+
+/** Stores a cacheable answer under `key`. A store that fails only costs a miss next time. */
+export async function storeAnswer<TBindings>(deps: RouteRuntimeDeps<TBindings>, key: string | null, answer: Response): Promise<void> {
+  if (key === null || !deps.responseCache || !isCacheable(answer)) return;
+  await deps.responseCache.put(key, answer.clone()).catch(() => undefined);
+}

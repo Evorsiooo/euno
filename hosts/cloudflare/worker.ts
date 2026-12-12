@@ -11,7 +11,7 @@ import { DAILY_USAGE_PRESETS, declareDailyUsage } from "../../platform/adapters/
 import { LIVEKIT_USAGE_PRESETS, declareLiveKitUsage } from "../../platform/adapters/livekit";
 import { MetricRegistry } from "../../platform/adapters/usage";
 import { BUNDLED_MIGRATIONS } from "../../platform/db/bundledMigrations";
-import { createApp, type AppBindings, type AppServices } from "../../worker/app";
+import { createApp, type AppBindings, type AppServices, type ResponseCache } from "../../worker/app";
 import { BootstrapError, prepareConfig } from "../../worker/bootstrap";
 import { parseAppConfig, type ConfigSource } from "../../worker/config";
 import { createCleanupServices, createUsageRuntime, createVoiceRouter, createVoiceShowService } from "../../worker/services";
@@ -28,6 +28,32 @@ interface HostRuntime {
   readonly app: Hono<{ Bindings: AppBindings }>;
   readonly services: AppServices;
 }
+
+/**
+ * Stores public cacheable answers in Cloudflare's per-data-centre cache (`caches.default`). The key
+ * is built by the shared code without unknown query parameters. Any failure means "not cached":
+ * the route then just runs. Whether this works on a `workers.dev` address is UNKNOWN (the Cloudflare
+ * docs say cache operations are functional on custom domains).
+ */
+/** Cloudflare's `caches.default`, which the standard `CacheStorage` type does not list. */
+const edgeCache = (): Cache => (caches as CacheStorage & { readonly default: Cache }).default;
+
+const workerResponseCache: ResponseCache = {
+  async match(key) {
+    try {
+      return (await edgeCache().match(new Request(key))) ?? null;
+    } catch {
+      return null;
+    }
+  },
+  async put(key, response) {
+    try {
+      await edgeCache().put(new Request(key), response);
+    } catch {
+      // Not stored; the next request runs the route again.
+    }
+  },
+};
 
 // One runtime per `env`: the first request of an isolate builds it, later ones reuse it.
 // A runtime that failed to start is dropped, so the next request tries again.
@@ -98,6 +124,7 @@ async function buildRuntime(env: Env): Promise<HostRuntime> {
     usage,
     settings: usage.settings,
     voice,
+    responseCache: workerResponseCache,
     voiceShows: createVoiceShowService(voice, usage, voiceLog),
     // Cleanup deletes objects, so it runs only when R2 storage is set up (`R2_PUBLIC_URL`).
     cleanup:

@@ -237,6 +237,23 @@ export class VoiceRouter {
     }
   }
 
+  /**
+   * Counts minutes a listener has spent connected, on one provider. Only the minutes metric is
+   * counted; people-at-once providers get nothing here. Never throws: a failed count is logged.
+   */
+  async recordConnectedMinutes(providerId: VoiceProviderId, minutes: number): Promise<void> {
+    const transport = this.byId.get(providerId);
+    if (transport === undefined) return;
+    try {
+      const { usageMetric, alsoMeasuredIn = [] } = transport.capabilities;
+      if ([usageMetric, ...alsoMeasuredIn].includes("voice.minutes")) {
+        await this.recordUsage(providerId, minutes, "voice.minutes");
+      }
+    } catch (err) {
+      this.options.log?.(`usage count failed for ${providerId}: ${err instanceof VoiceTransportError ? err.detail : "error"}`);
+    }
+  }
+
   /** Ends every room of a show. A failure on one room is logged and does not stop the others. */
   async closeRooms(state: VoiceSessionState): Promise<void> {
     await Promise.all(

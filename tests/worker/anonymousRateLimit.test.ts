@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RATE_LIMITS_GROUP } from "../../platform/settings";
+import { RATE_LIMITS_GROUP, VOICE_GROUP } from "../../platform/settings";
 import { createApp } from "../../worker/app";
 import { parseAppConfig } from "../../worker/config";
 import { createApiRoutes } from "../../worker/routes";
@@ -23,6 +23,16 @@ function build(config: Record<string, string> = { SESSION_SECRET: SECRET }, serv
 const limitedStatus = async (res: Response): Promise<boolean> => res.status === 429;
 
 describe("anonymous rate limit", () => {
+  it("ships seeds that keep one visitor's counted voice time far below the old 300 minutes per minute", () => {
+    const { listenerJoinMinutes, listenerHeartbeatMinutes } = VOICE_GROUP.defaults;
+    const joins = RATE_LIMITS_GROUP.defaults["voice.listen"];
+    const beats = RATE_LIMITS_GROUP.defaults["voice.heartbeat"];
+    const perMinute = (joins.maxRequests / joins.windowSeconds) * 60 * listenerJoinMinutes + (beats.maxRequests / beats.windowSeconds) * 60 * listenerHeartbeatMinutes;
+    expect(perMinute).toBeLessThanOrEqual(5);
+    // Heartbeats alone can never count more time than has passed.
+    expect((beats.maxRequests * listenerHeartbeatMinutes * 60) / beats.windowSeconds).toBeLessThanOrEqual(1);
+  });
+
   it("counts each visitor on their own, and the admin's saved limit replaces the seed", async () => {
     const t = build();
     await t.services.settings.save("rateLimits", {

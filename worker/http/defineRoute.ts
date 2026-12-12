@@ -13,6 +13,9 @@ import {
   jsonError,
   parseRawInput,
   resolvePrincipal,
+  cacheKeyOf,
+  cachedAnswer,
+  storeAnswer,
   withCacheControlIfNeeded,
 } from "./routeSteps";
 
@@ -44,7 +47,18 @@ export type CoordinatorRateLimitPolicy = {
 export type CacheableReadRateLimitPolicy = {
   readonly mode: "cacheable-read";
   readonly cacheControl: string;
+  /**
+   * The query parameters that change this route's answer. Only these (sorted) are part of the
+   * cache key, so a caller who adds any other query parameter gets the cached answer. Default: none.
+   */
+  readonly cacheKeyParams?: readonly string[];
 };
+
+/** A shared store for answers of cacheable public reads, supplied by a host that has one. Must not throw. */
+export interface ResponseCache {
+  match(key: string): Promise<Response | null>;
+  put(key: string, response: Response): Promise<void>;
+}
 
 export type RateLimitPolicy<
   TMethod extends HttpMethod,
@@ -128,6 +142,8 @@ export interface RouteRuntimeDeps<TBindings> {
    * route that requires sign-in, never for public routes. Required: no host can skip it.
    */
   readonly recheckPrincipal: (principal: SessionPrincipal) => Promise<SessionPrincipal | null>;
+  /** Optional shared store for cacheable public reads (see `CacheableReadRateLimitPolicy`). Without one, every request runs its handler. */
+  readonly responseCache?: ResponseCache | null;
   /**
    * Optional work to start after a route has answered (for example lazy cleanup). It runs
    * after the response where the host allows it, must not throw, and never delays the answer.
@@ -198,13 +214,19 @@ export function defineRoute<
           return jsonError(403, "FORBIDDEN", "Insufficient permissions");
         }
 
+        const cacheKey = cacheKeyOf(definition.rateLimit, request);
+        const hit = await cachedAnswer(deps, cacheKey);
+        if (hit !== null) return hit;
+
         const response = await definition.handler({
           bindings,
           principal,
           input: validated.data,
           request,
         });
-        return withCacheControlIfNeeded(response, definition.rateLimit);
+        const answer = withCacheControlIfNeeded(response, definition.rateLimit);
+        await storeAnswer(deps, cacheKey, answer);
+        return answer;
       } catch (error) {
         console.error(
           JSON.stringify({

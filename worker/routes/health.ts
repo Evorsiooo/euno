@@ -34,6 +34,7 @@ export function createHealthRoute<TBindings>(services?: SettingsRouteServices<TB
     rateLimit: {
       mode: "cacheable-read",
       cacheControl: publicCacheControl(SERVER_GROUP.defaults),
+      cacheKeyParams: ["channelId"],
     },
     inputSchema: healthInputSchema,
     handler: async ({ bindings, input }) => {
