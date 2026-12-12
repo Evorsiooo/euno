@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CLEANUP_SETTING_BOUNDS as BOUNDS, hasPermission, type SessionPrincipal } from "../../platform/contracts";
+import { routeRateLimit } from "./rateLimitSeed";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
 
 const settingsSchema = z
@@ -30,8 +31,6 @@ export interface CleanupRouteServices<TBindings> {
   readonly resolveCleanupAdmin?: (bindings: TBindings) => CleanupAdminServices | null;
 }
 
-const RATE_LIMIT = { mode: "coordinator", maxRequests: 60, windowSeconds: 60 } as const;
-
 function isSiteAdmin(principal: SessionPrincipal | null): boolean {
   return hasPermission(principal, "admin:danger");
 }
@@ -53,7 +52,7 @@ export function createAdminCleanupRoutes<TBindings>(
       path: "/api/admin/cleanup",
       auth: { mode: "required" },
       authorize: ({ principal }) => isSiteAdmin(principal),
-      rateLimit: { ...RATE_LIMIT, scope: "admin.cleanup.read" },
+      rateLimit: routeRateLimit("admin.cleanup.read"),
       inputSchema: z.object({}),
       handler: async ({ bindings }) => {
         const admin = resolve(bindings);
@@ -68,7 +67,7 @@ export function createAdminCleanupRoutes<TBindings>(
       path: "/api/admin/cleanup",
       auth: { mode: "required" },
       authorize: ({ principal }) => isSiteAdmin(principal),
-      rateLimit: { ...RATE_LIMIT, scope: "admin.cleanup.write" },
+      rateLimit: routeRateLimit("admin.cleanup.write"),
       inputSchema: settingsSchema,
       handler: async ({ bindings, input }) => {
         const admin = resolve(bindings);

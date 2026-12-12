@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { hasPermission, type Coordinator, type LeaseAcquireResult, type SessionPrincipal } from "../../platform/contracts";
 import { STUDIO_LEASE_GROUP } from "../../platform/settings";
+import { routeRateLimit } from "./rateLimitSeed";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
 import type { SettingsRouteServices } from "./settings";
 
@@ -77,12 +78,7 @@ function createAcquireLeaseRoute<TBindings>(
     path: "/api/studio/lease/acquire",
     auth: { mode: "required" },
     authorize: ({ principal, input }) => hasPermission(principal, "studio:control", input.channelId),
-    rateLimit: {
-      mode: "coordinator",
-      scope: "studio.lease.acquire",
-      maxRequests: 30,
-      windowSeconds: 60,
-    },
+    rateLimit: routeRateLimit("studio.lease.acquire"),
     inputSchema: leaseAcquireOrRenewSchema,
     handler: async ({ bindings, principal, input }) => {
       if (principal === null) {
@@ -121,12 +117,7 @@ function createRenewLeaseRoute<TBindings>(
     path: "/api/studio/lease/renew",
     auth: { mode: "required" },
     authorize: ({ principal, input }) => hasPermission(principal, "studio:control", input.channelId),
-    rateLimit: {
-      mode: "coordinator",
-      scope: "studio.lease.renew",
-      maxRequests: 60,
-      windowSeconds: 60,
-    },
+    rateLimit: routeRateLimit("studio.lease.renew"),
     inputSchema: leaseAcquireOrRenewSchema,
     handler: async ({ bindings, principal, input }) => {
       if (principal === null) {
@@ -171,12 +162,7 @@ function createReleaseLeaseRoute<TBindings>(
     authorize: ({ principal, input }) =>
       hasPermission(principal, "studio:control", input.channelId) &&
       (input.force !== true || hasPermission(principal, "admin:danger", input.channelId)),
-    rateLimit: {
-      mode: "coordinator",
-      scope: "studio.lease.release",
-      maxRequests: 30,
-      windowSeconds: 60,
-    },
+    rateLimit: routeRateLimit("studio.lease.release"),
     inputSchema: leaseReleaseSchema,
     handler: async ({ bindings, principal, input }) => {
       if (principal === null) {

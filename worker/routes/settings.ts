@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { hasPermission } from "../../platform/contracts";
 import { SERVER_GROUP, SETTINGS_GROUPS, SETTINGS_GROUP_KEYS, publicCacheControl, type SettingsGroupKey, type SettingsOf } from "../../platform/settings";
+import { routeRateLimit } from "./rateLimitSeed";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
 
 /** What the settings routes (and the routes that read a setting) need, supplied by the host entry. */
@@ -13,8 +14,6 @@ export interface SettingsRuntime {
 export interface SettingsRouteServices<TBindings> {
   readonly resolveSettings?: (bindings: TBindings) => SettingsRuntime | null;
 }
-
-const RATE_SEED = { maxRequests: 60, windowSeconds: 60 } as const;
 
 /**
  * Admin settings, one pair of routes per group (site admins only):
@@ -33,7 +32,7 @@ function createGroupRoutes<TBindings>(
       path,
       auth: { mode: "required" },
       authorize: ({ principal }) => hasPermission(principal, "admin:danger"),
-      rateLimit: { mode: "coordinator", scope: "admin.settings.read", ...RATE_SEED },
+      rateLimit: routeRateLimit("admin.settings.read"),
       inputSchema: z.object({}),
       handler: async ({ bindings }) => {
         const settings = services?.resolveSettings?.(bindings) ?? null;
@@ -45,7 +44,7 @@ function createGroupRoutes<TBindings>(
       path,
       auth: { mode: "required" },
       authorize: ({ principal }) => hasPermission(principal, "admin:danger"),
-      rateLimit: { mode: "coordinator", scope: "admin.settings.write", ...RATE_SEED },
+      rateLimit: routeRateLimit("admin.settings.write"),
       inputSchema: SETTINGS_GROUPS[key].schema as z.ZodType<unknown>,
       handler: async ({ bindings, input }) => {
         const settings = services?.resolveSettings?.(bindings) ?? null;
