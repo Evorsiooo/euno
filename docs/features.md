@@ -47,8 +47,8 @@ Anything not listed in V1 (or marked `[Needs Sign-Off]`) is **out of V1 scope** 
   - **Schedule View:** Upcoming shows and recurring blocks rendered in the visitor's local timezone with live/on-air highlight and show/host descriptions.
   - **Show Replays View:** Published separated multi-track replays (recorded voice tracks synced over Auto-DJ/deck timeline), allowing tracklist jumping unless restricted by station compliance settings.
 - **Embeds & External-Site Integration:**
-  - **Drop-in `<iframe>` player widget** configurable with station origin/theme.
-  - **`@euno/client` headless TypeScript SDK** + dedicated **`INTEGRATING.md` AI guide** for external sites (Cloudflare, Vercel, or traditional hosts) building custom player UIs over cross-origin endpoints (CORS is built: allowed sites are the admin `http` setting `allowedOrigins`, seed none, so a browser on another origin is blocked until the admin lists it; see the roadmap, Phase 2 step 5).
+  - **Drop-in `<iframe>` player widget** configurable with station origin/theme. Any website can embed the station. Built first (Phase 4 step 3), together with a public, cheap, cached now-playing and schedule/up-next route and a ready-to-paste embed snippet documented in `INTEGRATING.md`.
+  - **`@euno/client` headless TypeScript SDK** (the full player toolkit, built after the widget) + dedicated **`INTEGRATING.md` AI guide** for external sites (Cloudflare, Vercel, or traditional hosts) building custom player UIs over cross-origin endpoints (CORS is built: allowed sites are the admin `http` setting `allowedOrigins`, seed none, so a browser on another origin is blocked until the admin lists it; see the roadmap, Phase 2 step 5).
   - **Cross-origin Auth/Role Sync:** Standard signed JWT/SSO handoff allowing external sites to pass verified user identity/roles into `euno`.
 
 ---

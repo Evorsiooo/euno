@@ -5,7 +5,7 @@
 
 ## Context
 
-Removing `euno-radio` eliminates any mandatory VPS for downloading, probing, or preparing audio. At the same time, prior failures in `ftn-website` and `euno-radio` showed three problems that the ingest pipeline must prevent:
+Removing `euno-radio` eliminates any mandatory VPS for downloading, probing, or preparing audio. At the same time, prior failures in the earlier prototypes, including `euno-radio` showed three problems that the ingest pipeline must prevent:
 - Importing 1,000 tracks exhausting daily database limits via per-item roundtrips and sequential re-checks.
 - Raw `yt-dlp` / multi-container uploads (`ogg`, `opus`, `webm`, `wav`) breaking mobile/WebKit playback or wasting storage.
 - Worker memory exhaustion from buffering uploaded files, missing magic-byte verification, sequential single-threaded `Prepare` checks, and orphaned storage objects.
