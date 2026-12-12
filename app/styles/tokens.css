@@ -10,10 +10,7 @@
  * two numbers; lightness is fixed here, so contrast stays checked whatever the hue.
  * tests/app/tokens.test.ts computes the contrast of every text, control and signal pair below.
  *
- * Accent choice (decided by the build task, recorded in docs/design-guide.md section 11):
- * deep cyan-blue (hue 225, chroma 0.09), the same accent as docs/ux-spec.md section 2 (#0A6A87 light, #5FC4E3 dark, about). Reasons: not the indigo/purple default the guide warns about, clearly
- * different from the signal colours (on-air red, synced green, warn amber), and readable
- * in both themes at the lightness values below.
+ * The look follows the FTN admin panel (warm paper neutrals, border-led surfaces, one yellow accent, ink buttons).
  */
 
 /* Tailwind: remove every default so only the names below exist (no palette, no blur, no gradients of colour names). */
@@ -32,30 +29,37 @@
   --breakpoint-*: initial;
   --container-*: initial;
 
-  /* Surfaces. One cue per container: a tone step OR a border, not both stacked. */
-  --color-canvas: light-dark(oklch(97.6% 0.005 85deg), oklch(15% 0.006 70deg));
-  --color-surface: light-dark(oklch(99.4% 0.003 85deg), oklch(19.5% 0.007 70deg));
-  --color-surface-muted: light-dark(oklch(95% 0.006 85deg), oklch(12.5% 0.006 70deg));
+  /* Surfaces: warm paper tones, border-led, taken from the FTN admin panel. */
+  --color-canvas: light-dark(oklch(97% 0.004 95deg), oklch(17.5% 0.002 90deg));
+  --color-surface: light-dark(oklch(100% 0 0deg), oklch(21% 0.004 80deg));
+  --color-surface-muted: light-dark(oklch(95.5% 0.006 90deg), oklch(24.5% 0.004 80deg));
 
-  /* Quiet button fill and its hover (lighter than the surface in dark, darker in light). */
-  --color-control: light-dark(oklch(94% 0.006 85deg), oklch(27% 0.008 70deg));
-  --color-control-hover: light-dark(oklch(90% 0.008 85deg), oklch(33% 0.01 70deg));
+  /* Secondary and quiet buttons: surface fill, hover tone step. */
+  --color-control: light-dark(oklch(100% 0 0deg), oklch(21% 0.004 80deg));
+  --color-control-hover: light-dark(oklch(93.2% 0.01 90deg), oklch(29% 0.005 80deg));
   --color-overlay-scrim: light-dark(oklch(20% 0.01 250deg / 50%), oklch(0% 0 0deg / 65%));
 
   /* Text. fg-muted is for secondary text and still passes 4.5:1 on every surface. */
-  --color-fg: light-dark(oklch(21% 0.012 70deg), oklch(95% 0.008 80deg));
-  --color-fg-muted: light-dark(oklch(46% 0.012 70deg), oklch(74% 0.01 75deg));
+  --color-fg: light-dark(oklch(22% 0.006 90deg), oklch(95% 0.006 90deg));
+  --color-fg-muted: light-dark(oklch(50% 0.015 90deg), oklch(71% 0.015 85deg));
 
-  /* Lines. line is decoration only; line-strong outlines controls and passes 3:1. */
-  --color-line: light-dark(oklch(91% 0.007 80deg), oklch(28% 0.008 70deg));
-  --color-line-strong: light-dark(oklch(60% 0.012 75deg), oklch(60% 0.01 70deg));
-  --color-focus: light-dark(oklch(45% 0.16 var(--station-accent-hue)), oklch(82% 0.12 var(--station-accent-hue)));
+  /* Lines. line is decoration only (cards, table rows); edge outlines buttons (their label names
+     them); line-strong outlines inputs and passes 3:1. */
+  --color-line: light-dark(oklch(91.5% 0.01 90deg), oklch(30.5% 0.005 80deg));
+  --color-edge: light-dark(oklch(84.5% 0.012 90deg), oklch(37% 0.006 80deg));
+  --color-line-strong: light-dark(oklch(60% 0.012 90deg), oklch(60% 0.01 80deg));
+  --color-focus: light-dark(oklch(22% 0.006 90deg), oklch(95% 0.006 90deg));
 
-  /* The one station accent: solid fill, text on it, hover, quiet tint. */
-  --color-accent: light-dark(oklch(48% var(--station-accent-chroma) var(--station-accent-hue)), oklch(78% var(--station-accent-chroma) var(--station-accent-hue)));
-  --color-accent-hover: light-dark(oklch(42% var(--station-accent-chroma) var(--station-accent-hue)), oklch(84% var(--station-accent-chroma) var(--station-accent-hue)));
-  --color-accent-fg: light-dark(oklch(99% 0 0deg), oklch(18% 0.02 var(--station-accent-hue)));
-  --color-accent-soft: light-dark(oklch(94% 0.035 var(--station-accent-hue)), oklch(28% 0.05 var(--station-accent-hue)));
+  /* The one station accent, used as a fill for the page's main action (as in the FTN admin) and never as text. Checked
+     controls and progress use the ink colour (fg) so they keep 3:1 against the page. */
+  --color-accent: light-dark(oklch(80% var(--station-accent-chroma) var(--station-accent-hue)), oklch(80% var(--station-accent-chroma) var(--station-accent-hue)));
+  --color-accent-hover: light-dark(oklch(75% var(--station-accent-chroma) var(--station-accent-hue)), oklch(85% var(--station-accent-chroma) var(--station-accent-hue)));
+  --color-accent-fg: light-dark(oklch(21% 0.03 var(--station-accent-hue)), oklch(21% 0.03 var(--station-accent-hue)));
+  --color-accent-soft: light-dark(oklch(96% 0.05 var(--station-accent-hue)), oklch(29% 0.05 var(--station-accent-hue)));
+
+  /* Ink: the decisive-action button, near-black on light and near-white on dark (FTN "strong" button). */
+  --color-ink: light-dark(oklch(22% 0.006 90deg), oklch(95% 0.006 90deg));
+  --color-ink-fg: light-dark(oklch(100% 0 0deg), oklch(17.5% 0.002 90deg));
 
   /* Signals. Each has a solid (also readable as text), the text on it, and a quiet tint.
      Never use colour alone: every signal also carries a word or icon (design guide 5). */
@@ -72,9 +76,10 @@
   --color-error-fg: light-dark(oklch(99% 0 0deg), oklch(18% 0.03 25deg));
   --color-error-soft: light-dark(oklch(95% 0.03 25deg), oklch(29% 0.06 25deg));
 
-  /* Type: one bundled typeface, Hanken Grotesk (has tabular figures; SIL Open Font License 1.1), with a system fallback. See design guide section 11. Five tiers with
+  /* Type: two bundled sans faces as in the FTN admin: DM Sans for text and Bricolage Grotesque for headings (both SIL Open Font License 1.1), with a system fallback. See design guide section 11. Five tiers with
      deliberate jumps in size and line height. Body is 16 px; caption is the 14 px floor for dense admin tables. */
-  --font-sans: "Hanken Grotesk Variable", system-ui, -apple-system, "Segoe UI", "Roboto", "Helvetica Neue", sans-serif;
+  --font-sans: "DM Sans Variable", system-ui, -apple-system, "Segoe UI", "Roboto", "Helvetica Neue", sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "DM Sans Variable", system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Menlo", "Consolas", monospace;
   --text-caption: 0.875rem;
   --text-caption--line-height: 1.25rem;
@@ -91,10 +96,10 @@
   --text-display--letter-spacing: -0.02em;
 
   /* Shape: three radii, two shadows (raised for popups, overlay for dialogs). */
-  --radius-control: 0.625rem;
-  --radius-surface: 1rem;
+  --radius-control: 0.375rem;
+  --radius-surface: 0.625rem;
   --radius-pill: 62.5rem;
-  --shadow-raised: 0 0.0625rem 0.25rem oklch(0% 0 0deg / 8%), 0 0.25rem 1rem oklch(0% 0 0deg / 8%);
+  --shadow-raised: 0 0.0625rem 0.125rem oklch(0% 0 0deg / 8%);
   --shadow-overlay: 0 0.5rem 2rem oklch(0% 0 0deg / 24%);
 
   /* Spacing stays on Tailwind's 4 px grid (--spacing). Touch sizes from the design guide section 6:

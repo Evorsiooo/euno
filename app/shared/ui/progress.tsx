@@ -12,7 +12,7 @@ export function ProgressBar({ label, value }: { label: string; value: number | n
         <BaseProgress.Value className="tabular-nums text-fg-muted" />
       </div>
       <BaseProgress.Track className="h-2 w-full overflow-hidden rounded-pill border border-line-strong bg-surface-muted">
-        <BaseProgress.Indicator className="h-full rounded-pill bg-accent" />
+        <BaseProgress.Indicator className="h-full rounded-pill bg-ink" />
       </BaseProgress.Track>
     </BaseProgress.Root>
   );

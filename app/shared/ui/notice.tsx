@@ -12,7 +12,7 @@ const TONE: Record<NoticeTone, string> = {
 };
 
 const ICON_TONE: Record<NoticeTone, string> = {
-  info: "text-accent",
+  info: "text-fg",
   synced: "text-synced",
   warn: "text-warn",
   error: "text-error",

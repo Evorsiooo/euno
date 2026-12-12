@@ -20,5 +20,5 @@ export function Heading({
   ...rest
 }: Omit<ComponentProps<"h2">, "children"> & { level?: 1 | 2 | 3 | 4; size?: HeadingSize; children: string }) {
   const Tag = `h${level}` as const;
-  return <Tag className={cx("min-w-0 font-semibold break-words text-fg", SIZE[size], className)} {...rest} />;
+  return <Tag className={cx("min-w-0 font-display font-semibold break-words text-fg", SIZE[size], className)} {...rest} />;
 }

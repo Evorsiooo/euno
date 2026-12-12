@@ -13,7 +13,7 @@ export function Tabs({ items, label, defaultId }: { items: readonly TabItem[]; l
           <BaseTabs.Tab
             key={item.id}
             value={item.id}
-            className="min-h-touch shrink-0 rounded-t-control px-4 text-body font-semibold text-fg-muted select-none hover:text-fg data-active:border-b-2 data-active:border-accent data-active:text-fg"
+            className="min-h-touch shrink-0 rounded-t-control px-4 text-body font-semibold text-fg-muted select-none hover:text-fg data-active:border-b-2 data-active:border-ink data-active:text-fg"
           >
             {item.label}
           </BaseTabs.Tab>

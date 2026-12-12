@@ -37,7 +37,7 @@ export function Slider({ label, showLabel = true, value, min, max, step, onValue
       ) : null}
       <BaseSlider.Control className="flex min-h-touch w-full min-w-0 items-center data-disabled:opacity-50">
         <BaseSlider.Track className="h-2 w-full rounded-pill bg-surface-muted border border-line-strong">
-          <BaseSlider.Indicator className="rounded-pill bg-accent" />
+          <BaseSlider.Indicator className="rounded-pill bg-ink" />
           <BaseSlider.Thumb
             aria-label={showLabel ? undefined : label}
             getAriaValueText={valueText === undefined ? undefined : (_formatted, thumbValue) => valueText(thumbValue)}

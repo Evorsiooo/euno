@@ -101,18 +101,19 @@ const SURFACES = ["canvas", "surface", "surface-muted"] as const;
 function requiredPairs(): readonly (readonly [string, string, number])[] {
   const pairs: [string, string, number][] = [];
   for (const surface of SURFACES) {
-    pairs.push(["fg", surface, 4.5], ["fg-muted", surface, 4.5], ["accent", surface, 4.5]);
+    pairs.push(["fg", surface, 4.5], ["fg-muted", surface, 4.5]);
     pairs.push(["line-strong", surface, 3], ["focus", surface, 3]);
     for (const signal of SIGNALS) pairs.push([signal, surface, 4.5]);
   }
   pairs.push(["accent-fg", "accent", 4.5], ["accent-fg", "accent-hover", 4.5], ["fg", "accent-soft", 4.5]);
-  pairs.push(["accent", "accent-soft", 4.5]);
+  pairs.push(["ink-fg", "ink", 4.5], ["ink", "canvas", 4.5]); // ink button and ink fills (checked controls, progress)
+  pairs.push(["ink", "surface", 3], ["accent", "accent-fg", 4.5]);
   for (const signal of SIGNALS) {
     pairs.push([`${signal}-fg`, signal, 4.5], ["fg", `${signal}-soft`, 4.5], [signal, `${signal}-soft`, 4.5]);
   }
   pairs.push(["canvas", "fg", 4.5]); // tooltip text on its fill
   pairs.push(["fg", "control", 4.5], ["fg", "control-hover", 4.5]); // secondary and quiet buttons
-  for (const surface of ["canvas", "surface"]) pairs.push(["control", surface, 1.05]); // a quiet button is a tone step, its label identifies it
+  pairs.push(["edge", "surface", 1.2]); // button outline: decoration, the label names the button
   return pairs;
 }
 
@@ -132,7 +133,7 @@ describe.each<Theme>(["light", "dark"])("colour tokens, %s theme", (theme) => {
   it("keeps the accent readable for any station hue at the allowed chroma", () => {
     const failures: string[] = [];
     for (let hue = 0; hue < 360; hue += 10) {
-      const colour = palette(theme, hue, 0.16);
+      const colour = palette(theme, hue, 0.17);
       for (const [fg, bg, min] of requiredPairs()) {
         if (!fg.startsWith("accent") && !bg.startsWith("accent") && fg !== "focus") continue;
         const got = ratio(colour(fg), colour(bg));
@@ -145,7 +146,7 @@ describe.each<Theme>(["light", "dark"])("colour tokens, %s theme", (theme) => {
 
 describe("station token file", () => {
   it("keeps the default chroma within the documented limit", () => {
-    expect(CHROMA).toBeLessThanOrEqual(0.16);
+    expect(CHROMA).toBeLessThanOrEqual(0.17);
     expect(HUE).toBeGreaterThanOrEqual(0);
     expect(HUE).toBeLessThan(360);
   });
