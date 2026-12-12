@@ -5,7 +5,7 @@
 
 ## Context
 
-`ftn-website` suffered from four recurring failure modes as features were added over time:
+An earlier prototype suffered from four recurring failure modes as features were added over time:
 - UI/UX drift: 4 competing stylesheets (`globals.css`, `plus.css`, `admin.css`, `radio.css`), scattered controls, redundant workflow steps, misaligned elements, animation jank, unwanted scrollbars, and broken mobile scaling.
 - Tight frontend coupling: UI views mixed state, network calls, and styling so individual parts could not be wiped and rewritten cleanly.
 - Bolt-on security & spaghetti regressions: later endpoints and controls bypassed auth/validation/rate limits or bloated existing files instead of respecting architectural boundaries.
@@ -67,7 +67,7 @@ Prose rules alone do not stop these regressions when adding features after the f
 ## Alternatives & Tradeoffs
 
 - **CSS Modules instead of Tailwind v4 (not chosen):** Offers strong scoping, but Tailwind v4 bound strictly to `tokens.css` variables paired with Stylelint/ESLint bans gives faster iteration with identical static analyzability and single-file re-theming.
-- **Per-feature/per-surface stylesheets (rejected):** Caused severe visual drift in `ftn-website`.
+- **Per-feature/per-surface stylesheets (rejected):** Caused severe visual drift in an earlier prototype.
 - **Allowing raw Hono route definitions and relying on PR review (rejected):** Proven to leak unauthenticated endpoints when features are added later.
 - **Local-only verification or self-review only (rejected):** the Phase 2 audits showed it let gaps through.
 
