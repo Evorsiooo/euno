@@ -111,6 +111,8 @@ function requiredPairs(): readonly (readonly [string, string, number])[] {
     pairs.push([`${signal}-fg`, signal, 4.5], ["fg", `${signal}-soft`, 4.5], [signal, `${signal}-soft`, 4.5]);
   }
   pairs.push(["canvas", "fg", 4.5]); // tooltip text on its fill
+  pairs.push(["fg", "control", 4.5], ["fg", "control-hover", 4.5]); // secondary and quiet buttons
+  for (const surface of ["canvas", "surface"]) pairs.push(["control", surface, 1.05]); // a quiet button is a tone step, its label identifies it
   return pairs;
 }
 

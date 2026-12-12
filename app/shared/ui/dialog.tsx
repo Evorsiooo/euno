@@ -7,7 +7,7 @@ const BACKDROP = "fixed inset-0 bg-overlay-scrim motion-fade data-starting-style
 const VIEWPORT = "fixed inset-0 flex items-center justify-center p-4";
 const POPUP =
   "flex max-h-full w-full max-w-dialog flex-col gap-4 overflow-y-auto rounded-surface bg-surface p-6 text-fg shadow-overlay motion-lift data-starting-style:opacity-0 data-ending-style:opacity-0";
-const TITLE = "text-title font-semibold break-words";
+const TITLE = "font-display text-title font-medium break-words";
 const BODY = "text-body text-fg-muted break-words";
 
 export type DialogProps = {

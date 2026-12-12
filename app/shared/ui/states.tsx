@@ -8,7 +8,7 @@ import { cx } from "./cx";
 export function EmptyState({ title, children, action, className }: { title: string; children: ReactNode; action?: ReactNode; className?: string }) {
   return (
     <div className={cx("flex min-w-0 flex-col items-start gap-3 rounded-surface bg-surface-muted p-6", className)}>
-      <h3 className="min-w-0 text-title font-semibold break-words text-fg">{title}</h3>
+      <h3 className="min-w-0 font-display text-title font-medium break-words text-fg">{title}</h3>
       <div className="min-w-0 break-words text-fg-muted">{children}</div>
       {action}
     </div>
@@ -19,7 +19,7 @@ export function EmptyState({ title, children, action, className }: { title: stri
 export function ErrorState({ title, children, action, className }: { title: string; children: ReactNode; action?: ReactNode; className?: string }) {
   return (
     <div role="alert" className={cx("flex min-w-0 flex-col items-start gap-3 rounded-surface bg-error-soft p-6", className)}>
-      <h3 className="min-w-0 text-title font-semibold break-words text-fg">{title}</h3>
+      <h3 className="min-w-0 font-display text-title font-medium break-words text-fg">{title}</h3>
       <div className="min-w-0 break-words text-fg">{children}</div>
       {action}
     </div>

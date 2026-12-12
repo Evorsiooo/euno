@@ -7,14 +7,14 @@ export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger";
 export type ButtonSize = "regular" | "primary";
 
 const BASE =
-  "inline-flex min-w-touch items-center justify-center gap-2 rounded-control text-body font-semibold select-none motion-press data-disabled:opacity-50 data-disabled:cursor-not-allowed";
+  "inline-flex min-w-touch items-center justify-center gap-2 rounded-control text-body font-semibold tracking-tight select-none motion-press data-disabled:opacity-50 data-disabled:cursor-not-allowed";
 
 const TEXT_PADDING = "px-4";
 
 const VARIANT: Record<ButtonVariant, string> = {
   primary: "bg-accent text-accent-fg hover:bg-accent-hover",
-  secondary: "border border-line-strong bg-surface text-fg hover:bg-surface-muted",
-  quiet: "bg-transparent text-fg hover:bg-surface-muted",
+  secondary: "bg-control text-fg hover:bg-control-hover",
+  quiet: "bg-transparent text-fg hover:bg-control",
   danger: "bg-error text-error-fg hover:opacity-90",
 };
 

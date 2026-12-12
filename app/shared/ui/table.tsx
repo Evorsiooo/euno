@@ -27,7 +27,7 @@ export function TableRow({ className, ...rest }: ComponentProps<"tr">) {
 }
 
 export function TableHeaderCell({ className, scope = "col", ...rest }: ComponentProps<"th">) {
-  return <th scope={scope} className={cx("px-3 py-2 font-semibold text-fg-muted", className)} {...rest} />;
+  return <th scope={scope} className={cx("px-3 py-2 text-caption font-semibold tracking-wide text-fg-muted uppercase", className)} {...rest} />;
 }
 
 export function TableCell({ className, ...rest }: ComponentProps<"td">) {
