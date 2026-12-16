@@ -18,7 +18,8 @@ export type AuditAction =
   | "library.track_delete"
   | "playlist.save"
   | "playlist.delete"
-  | "playlist.tracks_change";
+  | "playlist.tracks_change"
+  | "library.upload_finish";
 
 /** `ai` is for entries made through an AI tool (the Phase 5 MCP module); nothing writes it before that. */
 export type AuditActorKind = "user" | "ai";

@@ -10,7 +10,7 @@ export type { AuditAction, AuditActorKind, AuditEntry, AuditLog, AuditQuery, New
 export { tagKey } from "./library";
 export { PLAYLIST_MODES, isPlaylistMode, modeHasInterval } from "./playlists";
 export type { Playlist, PlaylistDraft, PlaylistMode, PlaylistStore, PlaylistTrack } from "./playlists";
-export type { LibraryStore, NewTrack, Track, TrackCues, TrackEdit, TrackQuery, UnusedObject } from "./library";
+export type { KnownObject, LibraryStore, NewStoredObject, NewTrack, PendingUpload, UploadStore, Track, TrackCues, TrackEdit, TrackQuery, UnusedObject } from "./library";
 export type {
   AccountOperations,
   IssueResetCodeResult,

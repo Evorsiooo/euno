@@ -33,6 +33,7 @@ const SENTENCES: Readonly<Record<string, (target: string | null) => string>> = {
   "playlist.save": (t) => `Saved the playlist ${t ?? ""}`.trim(),
   "playlist.delete": () => "Deleted a playlist",
   "playlist.tracks_change": () => "Changed the tracks of a playlist",
+  "library.upload_finish": (t) => `Finished uploading ${t ?? "some"} ${t === "1" ? "file" : "files"}`,
   "library.track_delete": (t) => `Deleted ${t ?? "some"} ${t === "1" ? "track" : "tracks"}`,
 };
 
