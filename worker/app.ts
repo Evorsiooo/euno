@@ -6,6 +6,7 @@ import { createAccountRuntime } from "./accounts";
 import { createAuditRuntime } from "./audit";
 import { createLibraryRuntime } from "./library";
 import { createUploadRuntime } from "./libraryUpload";
+import { makeUpdatesRuntime } from "./updates";
 import { SETTINGS_GROUPS } from "../platform/settings";
 import type { VoiceRouter } from "../platform/adapters/voice";
 import {
@@ -218,11 +219,13 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
   const audit = createAuditRuntime(services, (id) => accounts?.service.describeAccount(id) ?? Promise.resolve(null));
   const library = createLibraryRuntime(services);
   const upload = createUploadRuntime(services);
+  const updates = makeUpdatesRuntime({ settings: services.settings === undefined ? null : () => services.settings!.get("updates") });
   const routes = createApiRoutes<AppBindings>({
     resolveAccounts: () => accounts,
     resolveAudit: () => audit,
     resolveLibrary: () => library,
     resolveUpload: () => upload,
+    resolveUpdates: () => updates,
     resolveCoordinator: () => services.coordinator,
     resolveSettings: () => services.settings ?? null,
     resolveVoice: () => services.voiceShows ?? null,

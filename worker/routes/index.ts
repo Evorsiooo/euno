@@ -11,6 +11,7 @@ import { createAdminPingRoute, createHealthRoute } from "./health";
 import { createSettingsRoutes, type SettingsRouteServices } from "./settings";
 import { createStudioLeaseRoutes, type StudioLeaseRouteServices } from "./studioLease";
 import { createVoiceRoutes, type VoiceRouteServices } from "./voice";
+import { createUpdatesRoutes, type UpdatesRouteServices } from "./updates";
 import { createAdminUsageRoutes, type UsageRouteServices } from "./usage";
 
 export type { FinishItem, FinishResult, StartFile, StartResult, UploadRouteServices, UploadRuntime } from "./libraryUpload";
@@ -21,6 +22,7 @@ export type { CleanupAdminServices, CleanupRouteServices } from "./cleanup";
 export type { SettingsRouteServices, SettingsRuntime } from "./settings";
 export type { StudioLeaseRouteServices } from "./studioLease";
 export type { VoiceRouteServices } from "./voice";
+export type { UpdatesAnswer, UpdatesRouteServices, UpdatesRuntime } from "./updates";
 export type { UsageAdminServices, UsagePresetInfo, UsageRouteServices } from "./usage";
 
 /**
@@ -36,7 +38,8 @@ export interface WorkerRouteServices<TBindings>
     AuditRouteServices<TBindings>,
     LibraryRouteServices<TBindings>,
     UploadRouteServices<TBindings>,
-    VoiceRouteServices<TBindings> {}
+    VoiceRouteServices<TBindings>,
+    UpdatesRouteServices<TBindings> {}
 
 /** Builds the complete ordered list of typed Worker API routes. */
 export function createApiRoutes<TBindings>(
@@ -57,5 +60,6 @@ export function createApiRoutes<TBindings>(
     ...createLibraryRoutes<TBindings>(services),
     ...createLibraryUploadRoutes<TBindings>(services),
     ...createVoiceRoutes<TBindings>(services),
+    ...createUpdatesRoutes<TBindings>(services),
   ];
 }

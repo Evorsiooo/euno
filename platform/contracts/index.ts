@@ -110,3 +110,4 @@ export type {
   VoiceUsageMetric,
   VoiceUsageSink,
 } from "./voiceTransport";
+export type { ReleaseFeed, ReleaseInfo } from "./releaseFeed";
