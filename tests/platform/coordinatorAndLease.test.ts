@@ -66,7 +66,7 @@ const COORDINATOR_CASES: readonly { readonly name: string; readonly create: () =
     name: "SqlCoordinator (local SQLite)",
     create: () => {
       const db = new LocalDatabase();
-      for (const file of ["0000_married_madrox.sql", "0001_dapper_harry_osborn.sql", "0004_sql_coordinator_tables.sql"]) {
+      for (const file of ["0000_married_madrox.sql", "0001_dapper_harry_osborn.sql", "0004_sql_coordinator_tables.sql", "0013_studio_sessions_and_lease_epoch.sql"]) {
         db.execRaw(fs.readFileSync(`drizzle/migrations/${file}`, "utf8").replaceAll("--> statement-breakpoint", ""));
       }
       const sql = new SqlCoordinator({ db });
@@ -85,7 +85,7 @@ const COORDINATOR_CASES: readonly { readonly name: string; readonly create: () =
     create: () => {
       const opened = openLibsql(
         undefined,
-        migrationSql(["0000_married_madrox.sql", "0001_dapper_harry_osborn.sql", "0004_sql_coordinator_tables.sql"]),
+        migrationSql(["0000_married_madrox.sql", "0001_dapper_harry_osborn.sql", "0004_sql_coordinator_tables.sql", "0013_studio_sessions_and_lease_epoch.sql"]),
       );
       const sql = new SqlCoordinator({ db: opened.db });
       return {
@@ -121,8 +121,33 @@ describe("platform coordinator, lease, rate-limit, and usage counters", () => {
         const losers = [resA, resB].filter((r) => !r.acquired);
         expect(winners).toHaveLength(1);
         expect(losers).toEqual([
-          { acquired: false, currentHolderId: winners[0]?.currentHolderId, expiresAtUtcMs: 1_700_000_030_000 },
+          { acquired: false, currentHolderId: winners[0]?.currentHolderId, expiresAtUtcMs: 1_700_000_030_000, epoch: 1_700_000_000_000 },
         ]);
+      } finally {
+        harness.cleanup();
+      }
+    });
+
+    it("keeps the lease epoch while held and gives every takeover a larger one, even within one millisecond", async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(1_700_000_000_000);
+      const harness = create();
+      await harness.ready;
+      try {
+        const lease = (holderId: string) => harness.coord.acquireLease({ channelId: "c", holderId, ttlSeconds: 10 });
+        const first = (await lease("a")).epoch;
+        expect((await lease("a")).epoch).toBe(first);
+        expect(await harness.coord.getLease("c")).toMatchObject({ holderId: "a", epoch: first });
+        await harness.coord.releaseLease("c", "a");
+        expect(await harness.coord.getLease("c")).toBeNull();
+        const second = (await lease("a")).epoch;
+        expect(second).toBeGreaterThan(first);
+        await harness.coord.forceReleaseLease("c");
+        const third = (await lease("b")).epoch;
+        expect(third).toBeGreaterThan(second);
+        vi.setSystemTime(1_700_000_010_000);
+        expect(await harness.coord.getLease("c")).toBeNull();
+        expect((await lease("a")).epoch).toBeGreaterThan(third);
       } finally {
         harness.cleanup();
       }
@@ -138,6 +163,7 @@ describe("platform coordinator, lease, rate-limit, and usage counters", () => {
           acquired: true,
           currentHolderId: "dj-1",
           expiresAtUtcMs: 1_700_000_010_000,
+          epoch: 1_700_000_000_000,
         });
 
         vi.setSystemTime(1_700_000_005_000);
@@ -145,12 +171,14 @@ describe("platform coordinator, lease, rate-limit, and usage counters", () => {
           acquired: true,
           currentHolderId: "dj-1",
           expiresAtUtcMs: 1_700_000_025_000,
+          epoch: 1_700_000_000_000,
         });
 
         expect(await harness.coord.renewLease({ channelId: "ch-main", holderId: "dj-2", ttlSeconds: 20 })).toEqual({
           acquired: false,
           currentHolderId: "dj-1",
           expiresAtUtcMs: 1_700_000_025_000,
+          epoch: 1_700_000_000_000,
         });
         expect(await harness.coord.releaseLease("ch-main", "dj-2")).toBe(false);
 
@@ -160,6 +188,7 @@ describe("platform coordinator, lease, rate-limit, and usage counters", () => {
           acquired: false,
           currentHolderId: null,
           expiresAtUtcMs: 0,
+          epoch: 0,
         });
 
         // Expired renew, expired release, and expired-TTL takeover
@@ -169,6 +198,7 @@ describe("platform coordinator, lease, rate-limit, and usage counters", () => {
           acquired: false,
           currentHolderId: null,
           expiresAtUtcMs: 0,
+          epoch: 0,
         });
         await harness.coord.acquireLease({ channelId: "ch-main", holderId: "dj-1", ttlSeconds: 5 });
         vi.setSystemTime(1_700_000_035_000);
@@ -180,6 +210,7 @@ describe("platform coordinator, lease, rate-limit, and usage counters", () => {
           acquired: true,
           currentHolderId: "dj-2",
           expiresAtUtcMs: 1_700_000_055_000,
+          epoch: 1_700_000_040_000,
         });
         expect(await harness.coord.forceReleaseLease("ch-missing")).toBe(false);
         expect(await harness.coord.forceReleaseLease("ch-main")).toBe(true);

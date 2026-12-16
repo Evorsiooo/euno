@@ -85,6 +85,13 @@
       "when": 1797472141033,
       "tag": "0011_schedule_shows",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1797887452968,
+      "tag": "0013_studio_sessions_and_lease_epoch",
+      "breakpoints": true
     }
   ]
 }
