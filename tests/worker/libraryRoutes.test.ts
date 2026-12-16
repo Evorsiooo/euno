@@ -11,7 +11,7 @@ const SETUP = "my setup code";
 const PASSWORD = "a long enough password";
 const NO_CUES = { startMs: null, introMs: null, outroMs: null, endMs: null };
 
-function build() {
+function build(withStorage = true) {
   const deleted: string[] = [];
   let failDelete = false;
   const storage = {
@@ -20,7 +20,7 @@ function build() {
       deleted.push(`${target}/${key}`);
     },
   } as unknown as ObjectStorage;
-  const services = makeServices({ storage });
+  const services = makeServices({ storage: withStorage ? storage : null });
   const db = services.usage.database;
   const store = new SqlLibraryStore(db);
   const app = createApp(services, parseAppConfig({ SESSION_SECRET: SESSION, SETUP_CODE: SETUP }));
@@ -59,6 +59,31 @@ describe("Library routes", () => {
     const third = await list(t, admin, `?after=${second.next}`);
     expect(third.tracks.map((x) => x.title)).toEqual(["Song 1"]);
     expect(third.next).toBeNull();
+  });
+
+  it("pages correctly through tracks added at the same moment", async () => {
+    const t = build();
+    const admin = await adminCookie(t);
+    for (let n = 1; n <= 5; n += 1) await t.track(n, { createdAtUtcMs: 5_000 });
+    await t.call("PUT", "/api/admin/settings/library", admin, { listPageSize: 2, maxTagLength: 200, maxBulkTracks: 50, searchMaxLength: 100 });
+    const seen: string[] = [];
+    let next: string | null = null;
+    do {
+      const page = await list(t, admin, next === null ? "" : `?after=${next}`);
+      seen.push(...page.tracks.map((x) => x.title));
+      next = page.next;
+    } while (next !== null);
+    expect(seen).toEqual(["Song 5", "Song 4", "Song 3", "Song 2", "Song 1"]);
+  });
+
+  it("deletes the track and leaves the audio when no storage is set up", async () => {
+    const t = build(false);
+    const admin = await adminCookie(t);
+    const id = await t.track(1);
+    expect((await t.call("POST", "/api/admin/library/delete", admin, { ids: [id] })).status).toBe(200);
+    expect((await list(t, admin)).tracks).toEqual([]);
+    expect(t.deleted).toEqual([]);
+    expect((await t.db.query("SELECT id FROM stored_objects")).rows).toHaveLength(1);
   });
 
   it("searches title, artist and album in any case, treats % and _ as plain letters, and filters jingles", async () => {

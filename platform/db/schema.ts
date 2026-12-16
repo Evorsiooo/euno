@@ -192,6 +192,7 @@ export const tracks = sqliteTable(
   "tracks",
   {
     id: text("id").primaryKey(),
+    // No foreign key on purpose: the store checks for other tracks before the audio goes, and removes the row last.
     storedObjectId: text("stored_object_id").notNull(),
     title: text("title").notNull(),
     artist: text("artist").notNull(),
