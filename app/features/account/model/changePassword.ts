@@ -27,23 +27,6 @@ export function changePasswordMessage(outcome: Exclude<ChangePasswordOutcome, "d
   }
 }
 
-/** The length rules shown next to the form. Null until read, and stays null if the read fails (the form still works). */
-export function useAccountRules(): { readonly passwordMinLength: number } | null {
-  const [rules, setRules] = useState<{ readonly passwordMinLength: number } | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/auth/rules", { credentials: "same-origin", signal: controller.signal })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((body: unknown) => {
-        const min = field(body, "rules", "passwordMinLength");
-        if (typeof min === "number") setRules({ passwordMinLength: min });
-      })
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, []);
-  return rules;
-}
-
 /** The change-password request: a second press while one runs does nothing, and closing the form cancels it. */
 export function useChangePassword(): {
   readonly pending: boolean;

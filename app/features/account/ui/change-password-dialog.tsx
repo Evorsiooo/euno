@@ -3,7 +3,8 @@ import { Button } from "../../../shared/ui/button";
 import { Dialog } from "../../../shared/ui/dialog";
 import { TextField } from "../../../shared/ui/field";
 import { Notice } from "../../../shared/ui/notice";
-import { changePasswordMessage, useAccountRules, useChangePassword } from "../model/changePassword";
+import { useAccountRules } from "../../../entities/session/rules";
+import { changePasswordMessage, useChangePassword } from "../model/changePassword";
 
 function Form() {
   const rules = useAccountRules();

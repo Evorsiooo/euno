@@ -3,6 +3,9 @@ import {
   type AccountOperations,
   type AccountRules,
   type ChangePasswordResult,
+  type CreateUserResult,
+  type UserChangeResult,
+  type UserListPage,
   type UserRole,
   type IssueResetCodeResult,
   type RedeemResetCodeResult,
@@ -22,6 +25,7 @@ export interface AccountPolicy {
   readonly passwordMinLength: number;
   readonly passwordMaxLength: number;
   readonly resetCodeLifetimeSeconds: number;
+  readonly listPageSize: number;
 }
 
 export interface AccountServiceOptions {
@@ -215,6 +219,58 @@ export class AccountService implements AccountOperations {
     }
     const user = await this.options.users.findById(userId);
     return user === null ? null : { username: user.username, role: user.role };
+  }
+
+  async listUsers(actorId: string, query: { readonly role?: UserRole; readonly afterUsername?: string }): Promise<UserListPage> {
+    const { listPageSize } = await this.options.policy();
+    // One extra row tells whether another page exists, without a second query.
+    const rows = await this.options.users.list({ ...query, limit: listPageSize + 1 });
+    const page = rows.slice(0, listPageSize);
+    const last = page[page.length - 1];
+    return {
+      users: page.map((u) => ({ username: u.username, role: u.role, createdAtUtcMs: u.createdAtUtcMs, you: u.id === actorId })),
+      next: rows.length > listPageSize && last !== undefined ? last.username : null,
+    };
+  }
+
+  async createUser(username: string, password: string, role: UserRole): Promise<CreateUserResult> {
+    const name = normalizeUsername(username);
+    const policy = await this.options.policy();
+    if (!this.usernameOk(name, policy) || !this.passwordOk(password, policy)) {
+      return "invalid_input";
+    }
+    const outcome = await this.options.users.create({
+      id: crypto.randomUUID(),
+      username: name,
+      passwordHash: await this.options.hasher.hashPassword(password),
+      role,
+      channels: { kind: "all" },
+    });
+    return outcome === "created" ? "created" : "username_taken";
+  }
+
+  async changeUserRole(actorId: string, username: string, role: UserRole): Promise<UserChangeResult> {
+    const target = await this.options.users.findByUsername(normalizeUsername(username));
+    if (target === null) {
+      return "not_found";
+    }
+    if (target.id === actorId) {
+      return "self";
+    }
+    const outcome = await this.options.users.changeRole(target.id, role);
+    return outcome === "changed" ? "done" : outcome;
+  }
+
+  async deleteUser(actorId: string, username: string): Promise<UserChangeResult> {
+    const target = await this.options.users.findByUsername(normalizeUsername(username));
+    if (target === null) {
+      return "not_found";
+    }
+    if (target.id === actorId) {
+      return "self";
+    }
+    const outcome = await this.options.users.deleteById(target.id);
+    return outcome === "deleted" ? "done" : outcome;
   }
 
   async rules(): Promise<AccountRules> {

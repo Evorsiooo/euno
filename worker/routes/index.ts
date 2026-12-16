@@ -1,6 +1,7 @@
 import type { RegisteredRoute } from "../http/defineRoute";
 import { createAccountRoutes, type AccountRouteServices } from "./accounts";
 import { createAdminCleanupRoutes, type CleanupRouteServices } from "./cleanup";
+import { createUserAdminRoutes } from "./userAdmin";
 import { createClockRoute } from "./clock";
 import { createAdminPingRoute, createHealthRoute } from "./health";
 import { createSettingsRoutes, type SettingsRouteServices } from "./settings";
@@ -40,6 +41,7 @@ export function createApiRoutes<TBindings>(
     ...createSettingsRoutes<TBindings>(services),
     ...createStudioLeaseRoutes<TBindings>(services),
     ...createAccountRoutes<TBindings>(services),
+    ...createUserAdminRoutes<TBindings>(services),
     ...createVoiceRoutes<TBindings>(services),
   ];
 }

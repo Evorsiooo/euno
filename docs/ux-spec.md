@@ -167,12 +167,15 @@ Navigation, in this order (Decided, from design-guide 10.2; 7 top-level items): 
 - **Loading:** skeleton calendar. **Empty:** "No shows yet. Auto-DJ plays on its own until you add one." **Filled:** the current time is marked. **Error:** "Could not load the schedule. Try again."; a failed save keeps the form.
 
 ### 5.5 DJs and users
+*Built 2026-12-16 (Phase 4 step 1 part C).*
 - **Purpose:** manage who can do what.
-- **Path:** open DJs and users; "New user"; username, password, role (Listener, DJ, Admin); save. To help someone locked out: open the user, press "Issue reset code", read the code to them.
-- **Table:** username, role, created. A filter by role (so "DJs" is one click).
-- **Reset code:** a dialog shows the code once, large, with a Copy button: "This code is shown once. It works one time and expires." (the expiry comes from the settings). Never emailed.
-- **A taken username gets "Could not create this user. Try a different username." (generic about accounts). **Change role / Delete** name the person and the result; removing the last admin is refused: "There must be at least one admin." An admin cannot remove their own role by mistake: the form asks again.
-- **Loading / Empty / Filled / Error:** Empty cannot happen (the first admin exists); a role filter with no people says "No people with this role."
+- **Path:** open DJs and users; "New user"; username, password, role (Listener, DJ, Admin); create. To help someone locked out: press "Manage" on their row, then "Issue reset code" and read the code to them.
+- **Table:** username, role, created, and a "Manage" button. A filter by role (tabs: Everyone, Listeners, DJs, Admins). Names are in username order, one page at a time ("Show more"); the page size is the admin setting `accounts.listPageSize`. The signed-in admin's own row says "(you)" and has no Manage button.
+- **Manage dialog** (one dialog per person): change role (a choice and "Save role"), "Issue reset code", "Delete account". Deleting asks inside the dialog first: "Delete {name}? Their account is removed and they are signed out at once. This cannot be undone." with "Keep account" as the focused choice.
+- **Reset code:** the dialog shows the code once, large, with a Copy button: "This code is shown once. It works one time and expires at {time}." (the expiry comes from the settings). If copying is blocked: "Could not copy. Select the code and copy it by hand." Never emailed. The code is gone when the dialog closes.
+- **Errors:** a taken username: "Could not create this user. Try a different username." (generic about accounts). A bad username or password: names the rules (lengths come from the public rules read). Removing or demoting the last admin is refused: "There must be at least one admin." **Your own account cannot be changed or deleted from this screen** (decided 2026-12-16, stricter than "the form asks again": another admin does it, so nobody locks themselves out by a slip; the server refuses it too). A person who is already gone: "This account no longer exists."
+- **New accounts** can use every channel (the station has one channel in V1; per-channel accounts are a later feature).
+- **Loading:** skeleton rows. **Empty:** cannot happen for Everyone (the first admin exists); a role filter with no people says "No people with this role." **Error:** "Could not load users" with "Try again". After a change the rows stay on screen while the list reloads.
 
 ### 5.6 History
 - **Purpose:** see what was played, and keep a record.

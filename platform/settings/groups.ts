@@ -106,6 +106,8 @@ export const RATE_LIMITS_GROUP = defineGroup("rateLimits", "admin", {
   "auth.resetRedeem": rate(10, 300),
   "auth.session": rate(60, 60),
   "auth.changePassword": rate(10, 300),
+  "admin.users.read": rate(60, 60),
+  "admin.users.write": rate(30, 60),
   "admin.accounts.resetCode": rate(30, 60),
   "studio.voice.join": rate(30, 60),
   "studio.voice.end": rate(30, 60),
@@ -361,6 +363,8 @@ export const ACCOUNTS_GROUP = defineGroup(
     /** Also the longest password sign-in will hash, so a huge value cannot be used to burn CPU. */
     passwordMaxLength: int(128, 8, 1_024),
     resetCodeLifetimeSeconds: int(3_600, 60, 604_800),
+    /** How many accounts one page of the DJs and users table holds. */
+    listPageSize: int(50, 1, 500),
   },
   (v) => v.usernameMinLength <= v.usernameMaxLength && v.passwordMinLength <= v.passwordMaxLength,
 );

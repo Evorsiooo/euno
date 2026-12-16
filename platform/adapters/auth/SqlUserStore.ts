@@ -5,6 +5,9 @@ import {
   type Database,
   type NewUser,
   type UserRecord,
+  type SqlParam,
+  type UserListQuery,
+  type UserRole,
   type UserStore,
 } from "../../contracts";
 
@@ -106,5 +109,51 @@ export class SqlUserStore implements UserStore {
       id,
     ]);
     return result.rowsWritten > 0;
+  }
+
+  async list(query: UserListQuery): Promise<readonly UserRecord[]> {
+    const where: string[] = [];
+    const params: SqlParam[] = [];
+    if (query.role !== undefined) {
+      where.push("role = ?");
+      params.push(query.role);
+    }
+    if (query.afterUsername !== undefined) {
+      where.push("username > ?");
+      params.push(query.afterUsername);
+    }
+    const clause = where.length === 0 ? "" : `WHERE ${where.join(" AND ")}`;
+    const result = await this.db.query<UserRow>(
+      `SELECT ${COLUMNS} FROM users ${clause} ORDER BY username LIMIT ?`,
+      [...params, Math.trunc(query.limit)],
+    );
+    return result.rows.flatMap((row) => {
+      const record = toRecord(row);
+      return record === null ? [] : [record];
+    });
+  }
+
+  async changeRole(id: string, role: UserRole): Promise<"changed" | "last_admin" | "not_found"> {
+    // One statement: the "another admin exists" check and the update cannot be separated by another request.
+    const result = await this.db.execute(
+      `UPDATE users SET role = ?, updated_at_utc_ms = ?
+       WHERE id = ? AND (role != 'admin' OR ? = 'admin' OR (SELECT COUNT(*) FROM users WHERE role = 'admin') > 1)`,
+      [role, Math.trunc(this.nowFn()), id, role],
+    );
+    if (result.rowsWritten > 0) {
+      return "changed";
+    }
+    return (await this.findById(id)) === null ? "not_found" : "last_admin";
+  }
+
+  async deleteById(id: string): Promise<"deleted" | "last_admin" | "not_found"> {
+    const result = await this.db.execute(
+      "DELETE FROM users WHERE id = ? AND (role != 'admin' OR (SELECT COUNT(*) FROM users WHERE role = 'admin') > 1)",
+      [id],
+    );
+    if (result.rowsWritten > 0) {
+      return "deleted";
+    }
+    return (await this.findById(id)) === null ? "not_found" : "last_admin";
   }
 }

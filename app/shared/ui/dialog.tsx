@@ -11,8 +11,10 @@ const TITLE = "text-title font-semibold break-anywhere";
 const BODY = "text-body text-fg-muted break-anywhere";
 
 export type DialogProps = {
-  /** The control that opens the dialog (a Button). */
-  trigger: ReactElement;
+  /** The control that opens the dialog (a Button). Leave it out to open the dialog from state with `open` and `onOpenChange`. */
+  trigger?: ReactElement;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   title: string;
   /** Short explanation shown under the title and read by screen readers. */
   description?: string;
@@ -25,10 +27,10 @@ export type DialogProps = {
  * Modal dialog on the headless Dialog: focus moves in, Tab stays inside, Escape closes,
  * focus returns to the trigger (design guide section 5).
  */
-export function Dialog({ trigger, title, description, closeLabel, children }: DialogProps) {
+export function Dialog({ trigger, open, onOpenChange, title, description, closeLabel, children }: DialogProps) {
   return (
-    <BaseDialog.Root>
-      <BaseDialog.Trigger render={trigger} />
+    <BaseDialog.Root {...(open === undefined ? {} : { open })} {...(onOpenChange === undefined ? {} : { onOpenChange: (next: boolean) => onOpenChange(next) })}>
+      {trigger === undefined ? null : <BaseDialog.Trigger render={trigger} />}
       <BaseDialog.Portal>
         <BaseDialog.Backdrop className={BACKDROP} />
         <BaseDialog.Viewport className={VIEWPORT}>
