@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import type * as SessionNs from "../app/features/player/model/playbackSession";
 
 type SessionModule = typeof SessionNs;
@@ -12,7 +12,7 @@ declare global {
 }
 
 /** Starts the real player session on the page: real audio elements, a real audio context, a fake server. */
-async function startPlayer(page: import("@playwright/test").Page, scenario: "two-tracks" | "broken-file"): Promise<void> {
+async function startPlayer(page: Page, scenario: "two-tracks" | "broken-file"): Promise<void> {
   await page.evaluate(async ({ kind, url }) => {
     const mod = (await import(/* @vite-ignore */ url)) as SessionModule;
     const wav = (seconds: number): string => {
