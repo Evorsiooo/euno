@@ -1,0 +1,149 @@
+import { useSyncExternalStore } from "react";
+import { PlaybackSession, type PlayerSnapshot, type PlayerSources } from "./playbackSession";
+import { PLAYER_FALLBACK, type PlayerSettings } from "./playerSettings";
+import type { TimelineItem } from "../../../../core";
+
+/** What the screens show about a track. The text comes from the station's now-playing read, which another part fills in. */
+export type TrackInfo = {
+  readonly title: string;
+  readonly artist: string;
+  readonly album: string;
+  readonly coverUrl: string | null;
+};
+
+type Config = {
+  channelId: string;
+  sources: PlayerSources | null;
+  trackInfo: (item: TimelineItem) => TrackInfo | null;
+  settings: PlayerSettings;
+};
+
+const config: Config = { channelId: "default", sources: null, trackInfo: () => null, settings: PLAYER_FALLBACK };
+
+/**
+ * Tells the player where its reads come from. Called once by the page that owns the addresses (the public
+ * now-playing and schedule route). Until then the player has no source and shows the "not on air yet" state.
+ */
+export function configurePlayer(next: { channelId?: string; sources?: PlayerSources; trackInfo?: Config["trackInfo"]; settings?: PlayerSettings }): void {
+  if (next.channelId !== undefined) config.channelId = next.channelId;
+  if (next.sources !== undefined) config.sources = next.sources;
+  if (next.trackInfo !== undefined) config.trackInfo = next.trackInfo;
+  if (next.settings !== undefined) {
+    config.settings = next.settings;
+    session?.applySettings(next.settings);
+  }
+  emit();
+}
+
+let session: PlaybackSession | null = null;
+const listeners = new Set<() => void>();
+const IDLE: PlayerSnapshot = { status: "idle", wantsPlay: false, current: null, next: null, idlePrompt: false };
+
+function emit(): void {
+  for (const listener of [...listeners]) listener();
+}
+
+/** Whether the player can start: it has a source for the schedule. */
+export function playerConfigured(): boolean {
+  return config.sources !== null;
+}
+
+/** `playerConfigured` for a screen: it redraws when the page gives the player its source. */
+export function usePlayerAvailable(): boolean {
+  return useSyncExternalStore(subscribe, playerConfigured, () => false);
+}
+
+/** Looks up the text for a track, or `null` when the station has not given any. */
+export function trackInfoFor(item: TimelineItem | null): TrackInfo | null {
+  return item === null ? null : config.trackInfo(item);
+}
+
+/** Creates the session on the first press: the audio context needs a press to start, so nothing is made earlier. */
+export function ensureSession(): PlaybackSession | null {
+  if (session !== null) return session;
+  const sources = config.sources;
+  if (sources === null || typeof AudioContext === "undefined") return null;
+  session = new PlaybackSession({
+    channelId: config.channelId,
+    settings: config.settings,
+    sources,
+    page: {
+      onWake: (run) => {
+        const onVisible = (): void => {
+          if (document.visibilityState === "visible") run();
+        };
+        window.addEventListener("online", run);
+        document.addEventListener("visibilitychange", onVisible);
+        return () => {
+          window.removeEventListener("online", run);
+          document.removeEventListener("visibilitychange", onVisible);
+        };
+      },
+    },
+    elements: { A: new Audio(), B: new Audio() },
+    context: new AudioContext(),
+    timers: {
+      setTimeout: (run, ms) => window.setTimeout(run, ms),
+      clearTimeout: (id) => window.clearTimeout(id),
+      setInterval: (run, ms) => window.setInterval(run, ms),
+      clearInterval: (id) => window.clearInterval(id),
+    },
+    monoNow: () => performance.now(),
+    random: () => Math.random(),
+    canPreservePitch: "preservesPitch" in HTMLMediaElement.prototype,
+  });
+  session.subscribe(emit);
+  applyKeptVolume(session);
+  return session;
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** The player's state for the screens. Before the first press it is the idle state. */
+export function usePlayerSnapshot(): PlayerSnapshot {
+  return useSyncExternalStore(subscribe, () => session?.getSnapshot() ?? IDLE, () => IDLE);
+}
+
+/** The session, if it exists (after the first press). */
+export function currentSession(): PlaybackSession | null {
+  return session;
+}
+
+/** For tests: forget the session and the settings. */
+export function resetPlayerForTests(): void {
+  session?.close();
+  session = null;
+  config.sources = null;
+  config.trackInfo = () => null;
+  config.settings = PLAYER_FALLBACK;
+  emit();
+}
+
+let volumePercent = 100;
+const volumeListeners = new Set<() => void>();
+
+/** The listener's volume in percent. It is kept for the whole visit, so it survives a screen change. */
+export function setPlayerVolume(percent: number): void {
+  volumePercent = Math.min(100, Math.max(0, Math.round(percent)));
+  session?.setVolume(volumePercent / 100);
+  for (const listener of [...volumeListeners]) listener();
+}
+
+export function usePlayerVolume(): number {
+  return useSyncExternalStore(
+    (listener) => {
+      volumeListeners.add(listener);
+      return () => volumeListeners.delete(listener);
+    },
+    () => volumePercent,
+    () => 100,
+  );
+}
+
+/** Applies the kept volume to a new session. */
+export function applyKeptVolume(created: PlaybackSession): void {
+  created.setVolume(volumePercent / 100);
+}
