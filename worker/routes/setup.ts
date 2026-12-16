@@ -2,11 +2,14 @@ import { z } from "zod";
 import { hasPermission } from "../../platform/contracts";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
 import { routeRateLimit } from "./rateLimitSeed";
+import { DEFAULT_STATION_NAME } from "../../core";
+import type { SettingsRouteServices, SettingsRuntime } from "./settings";
 import type { UsageAdminServices, UsageRouteServices } from "./usage";
 
 /** What the checks may read. Later steps add what their own items need. */
 export interface SetupDeps {
   readonly usage: UsageAdminServices | null;
+  readonly settings: SettingsRuntime | null;
 }
 
 /**
@@ -27,10 +30,15 @@ export const SETUP_ITEMS: readonly { readonly id: string; readonly done: (deps: 
       return settings !== null || limits.length > 0;
     },
   },
+  {
+    // The name counts as chosen once it is anything but the name a fresh station starts with.
+    id: "branding",
+    done: async ({ settings }) => settings !== null && (await settings.get("station")).name !== DEFAULT_STATION_NAME,
+  },
 ];
 
 /** `GET /api/admin/setup`: which first-run steps are done. Site-wide admins only, never cached. */
-export function createSetupRoutes<TBindings>(services?: UsageRouteServices<TBindings>): readonly RegisteredRoute<TBindings>[] {
+export function createSetupRoutes<TBindings>(services?: UsageRouteServices<TBindings> & SettingsRouteServices<TBindings>): readonly RegisteredRoute<TBindings>[] {
   return [
     defineRoute({
       method: "GET",
@@ -40,7 +48,7 @@ export function createSetupRoutes<TBindings>(services?: UsageRouteServices<TBind
       rateLimit: routeRateLimit("admin.setup.read"),
       inputSchema: z.object({}),
       handler: async ({ bindings }) => {
-        const deps: SetupDeps = { usage: services?.resolveUsageAdmin?.(bindings) ?? null };
+        const deps: SetupDeps = { usage: services?.resolveUsageAdmin?.(bindings) ?? null, settings: services?.resolveSettings?.(bindings) ?? null };
         try {
           const items = await Promise.all(SETUP_ITEMS.map(async (item) => ({ id: item.id, done: await item.done(deps) })));
           return Response.json({ ok: true, items }, { headers: { "cache-control": "no-store" } });

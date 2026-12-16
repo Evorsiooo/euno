@@ -188,7 +188,7 @@ Navigation, in this order (Decided, from design-guide 10.2; 7 top-level items): 
 
 All Settings pages share one form pattern: grouped fields with a visible label and a hint with the allowed range, check on leaving a field, a sticky "Save changes" that is disabled until something changes, unsaved changes protected on leave, "Saved" announced politely. A value outside its safe range is refused with the range ("Enter a number from 1 to 3600"). Seed defaults come from the app; nothing on a page is typed into the screen code. Each page also has "Reset to defaults", which names the page.
 
-- **6.1 Station:** name, tagline, logo, time zone.
+- **6.1 Station:** name, tagline, time zone and the request time limit (how long the sign-in screens wait before they give up; a public setting, so it is known before sign-in). The logo comes with the Library step because it needs uploads (decided 2026-12-16). The values are the public setting group `station` (`GET /api/station-settings` for visitors, `/api/admin/settings/station` for the admin); the menu, the tab title and the sign-in screens show the name. Saving asks for nothing but the fields; a refused value says "Check the details and try again." and keeps what was typed.
 - **6.2 Appearance:** accent colour (with the contrast check of section 2), theme default (System, Light, Dark), and a live preview of the Public Home.
 - **6.3 Homepage:** the block list (switch on or off, move up or down, buttons as well as dragging) and the custom links block.
 - **6.4 Storage:** the storage targets (any S3-compatible storage), how much each holds, the soft cap, and a "Test connection" button. Errors say "Could not connect. Check the details and try again." and never show the provider's own message.

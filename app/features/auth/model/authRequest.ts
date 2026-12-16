@@ -51,14 +51,16 @@ export async function outcomeOf(response: Response): Promise<AuthOutcome> {
  * Sends one auth form. A request that is cancelled (the person left the screen) rejects with the abort error so the
  * caller can ignore it; any other failure of the network is "unavailable".
  */
-export async function postAuth(endpoint: AuthEndpoint, body: Readonly<Record<string, string>>, signal: AbortSignal): Promise<AuthOutcome> {
+export async function postAuth(endpoint: AuthEndpoint, body: Readonly<Record<string, string>>, signal: AbortSignal, timeoutSeconds?: number): Promise<AuthOutcome> {
+  // The station's own time limit (a public setting). A request that runs past it is "unavailable", like a lost connection.
+  const limited = timeoutSeconds === undefined ? signal : AbortSignal.any([signal, AbortSignal.timeout(timeoutSeconds * 1000)]);
   try {
     const response = await fetch(endpoint, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
       credentials: "same-origin",
-      signal,
+      signal: limited,
     });
     return await outcomeOf(response);
   } catch (error) {

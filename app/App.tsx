@@ -1,13 +1,15 @@
 import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { AuditScreen } from "./features/audit/ui/audit-screen";
 import { OverviewScreen } from "./features/setup/ui/overview-screen";
+import { StationScreen } from "./features/station-settings/ui/station-screen";
 import { UsersScreen } from "./features/users/ui/users-screen";
 import { AuthScreens } from "./features/auth/ui/auth-screens";
 import { navigate, usePathname } from "./navigation/location";
 import { findRoute } from "./navigation/registry";
 import { EmbedShell } from "./shells/embed-shell";
 import { FramePage, NotFoundPage } from "./shells/frame-page";
-import { ShellFrame, STATION_NAME } from "./shells/shell-frame";
+import { useStation } from "./entities/station/station";
+import { ShellFrame } from "./shells/shell-frame";
 import { TooltipProvider } from "./shared/ui/tooltip";
 
 /**
@@ -21,6 +23,7 @@ const Showcase = import.meta.env.DEV ? lazy(() => import("./widgets/showcase")) 
 const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/admin": () => <OverviewScreen onNavigate={navigate} />,
   "/admin/users": () => <UsersScreen />,
+  "/admin/settings/station": () => <StationScreen />,
   "/admin/settings/audit-log": () => <AuditScreen />,
 };
 
@@ -38,11 +41,12 @@ function titleOf(route: ReturnType<typeof findRoute>): string {
 /** The app root: picks the page frame for the address. The pages are empty frames until Phase 4. */
 export function App() {
   const pathname = usePathname();
+  const { name: STATION_NAME } = useStation();
   const route = findRoute(pathname);
   const pageTitle = titleOf(route);
   useEffect(() => {
     document.title = `${pageTitle} - ${STATION_NAME}`;
-  }, [pageTitle]);
+  }, [pageTitle, STATION_NAME]);
 
   if (Showcase !== null && pathname === SHOWCASE_PATH) {
     return (

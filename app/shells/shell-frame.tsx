@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { useStation } from "../entities/station/station";
 import { NAVIGATION, type NavEntry, type ShellId } from "../navigation/registry";
 import { Drawer } from "../shared/ui/drawer";
 import { IconButton } from "../shared/ui/button";
@@ -6,9 +7,6 @@ import { navigate } from "../navigation/location";
 import { AccountMenu } from "../widgets/account-menu";
 import { NavLink } from "./nav-link";
 import { Slot } from "./slot";
-
-/** Placeholder until the station's own name comes from the branding settings (Phase 4 step 1). */
-export const STATION_NAME = "Your station";
 
 function isInside(pathname: string, entry: NavEntry): boolean {
   return pathname === entry.path || pathname.startsWith(`${entry.path}/`);
@@ -39,6 +37,7 @@ function ShellNav({ shell, pathname, onNavigate }: { shell: ShellId; pathname: s
  * must survive that). The slots are not inside the changing page.
  */
 export function ShellFrame({ shell, pathname, children }: { shell: ShellId; pathname: string; children: ReactNode }) {
+  const { name: STATION_NAME } = useStation();
   const [menuOpen, setMenuOpen] = useState(false);
   return (
     <div className="flex min-h-dvh min-w-0 flex-col">

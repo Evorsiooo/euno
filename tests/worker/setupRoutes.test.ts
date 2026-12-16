@@ -31,7 +31,7 @@ describe("setup checklist route", () => {
     const t = build();
     const admin = cookieOf(await t.call("POST", "/api/auth/setup", undefined, { setupCode: SETUP, username: "admin", password: PASSWORD }));
     const first = await (await t.call("GET", "/api/admin/setup", admin)).json<Items>();
-    expect(first.items).toEqual([{ id: "admin", done: true }, { id: "limits", done: false }]);
+    expect(first.items).toEqual([{ id: "admin", done: true }, { id: "limits", done: false }, { id: "branding", done: false }]);
     const preset = (await (await t.call("GET", "/api/admin/usage", admin)).json<{ presets: { id: string }[] }>()).presets[0];
     expect((await t.call("POST", "/api/admin/usage/preset", admin, { presetId: preset?.id })).status).toBe(200);
     const after = await (await t.call("GET", "/api/admin/setup", admin)).json<Items>();
@@ -45,6 +45,16 @@ describe("setup checklist route", () => {
     expect((await t.call("PUT", "/api/admin/usage", admin, { settings })).status).toBe(200);
     const after = await (await t.call("GET", "/api/admin/setup", admin)).json<Items>();
     expect(after.items.find((i) => i.id === "limits")?.done).toBe(true);
+  });
+
+  it("counts the name as chosen once it is not the starting name", async () => {
+    const t = build();
+    const admin = cookieOf(await t.call("POST", "/api/auth/setup", undefined, { setupCode: SETUP, username: "admin", password: PASSWORD }));
+    const done = async () => (await (await t.call("GET", "/api/admin/setup", admin)).json<Items>()).items.find((i) => i.id === "branding")?.done;
+    expect(await done()).toBe(false);
+    const station = { name: "Radio Test", tagline: "", timeZone: "UTC", requestTimeoutSeconds: 15 };
+    expect((await t.call("PUT", "/api/admin/settings/station", admin, station)).status).toBe(200);
+    expect(await done()).toBe(true);
   });
 
   it("is for site-wide admins only and never cached", async () => {
@@ -79,7 +89,7 @@ describe("setup checklist route, edge cases", () => {
   it("counts limits as not chosen when there is no usage service", async () => {
     const res = await bare(null);
     expect(res.status).toBe(200);
-    expect((await res.json<Items>()).items).toEqual([{ id: "admin", done: true }, { id: "limits", done: false }]);
+    expect((await res.json<Items>()).items).toEqual([{ id: "admin", done: true }, { id: "limits", done: false }, { id: "branding", done: false }]);
   });
 
   it("answers a plain 503 that is not cached when a check fails", async () => {
