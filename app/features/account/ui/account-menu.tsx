@@ -26,7 +26,7 @@ function Link({ label, path, onNavigate }: { label: string; path: string; onNavi
  * Signed out, it is one "Sign in" link. `compact` is the Public footer: one wrapping row with the other shells and Sign out only. The server checks every request; what shows here is only a convenience.
  */
 export function AccountMenu({ onNavigate, compact = false }: { onNavigate: (path: string) => void; compact?: boolean }) {
-  const session = useSession();
+  const session = useSession({ onlyIfHinted: compact });
   if (session.status === "unknown") {
     return <Skeleton className="h-touch w-full" />;
   }

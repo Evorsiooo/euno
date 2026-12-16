@@ -265,6 +265,13 @@ describe("session read, change password and account rules", () => {
     expect((await t.send("/api/auth/sign-in", { username: "admin", password: PASSWORD })).status).toBe(200);
   });
 
+  it("reports a person signed in from another site by role only, and a deleted account as signed out", async () => {
+    const t = build();
+    const cookie = await setupAdmin(t);
+    await t.services.usage.database.execute("DELETE FROM users");
+    expect((await get(t, "/api/auth/session", cookie)).status).toBe(401);
+  });
+
   it("needs a signed-in person, rejects unknown fields, and is rate limited", async () => {
     const t = build();
     expect((await t.send("/api/auth/change-password", { currentPassword: PASSWORD, newPassword: "a new long password" })).status).toBe(401);
@@ -274,7 +281,11 @@ describe("session read, change password and account rules", () => {
     for (let i = 0; i < 12; i += 1) {
       statuses.push((await t.send("/api/auth/change-password", { currentPassword: "guess guess guess", newPassword: "a new long password" }, cookie)).status);
     }
-    expect(statuses).toContain(429);
+    // The limit is 10 per window and the request above already used one: answers first, then only 429.
+    const firstLimited = statuses.indexOf(429);
+    expect(firstLimited).toBe(9);
+    expect(statuses.slice(0, firstLimited).every((code) => code === 400)).toBe(true);
+    expect(statuses.slice(firstLimited).every((code) => code === 429)).toBe(true);
   });
 
   it("publishes only the length rules, to anyone, and follows the admin's saved values", async () => {
@@ -284,6 +295,8 @@ describe("session read, change password and account rules", () => {
     const body = await res.json<{ rules: Record<string, number> }>();
     expect(Object.keys(body.rules).sort()).toEqual(["passwordMaxLength", "passwordMinLength", "usernameMaxLength", "usernameMinLength"]);
     await t.services.settings.save("accounts", { ...t.services.settings.peek("accounts"), passwordMinLength: 33 });
+    expect(res.headers.get("cache-control")).toMatch(/max-age=\d+/);
+    expect(res.headers.get("cache-control")).not.toMatch(/no-store/);
     const again = await get(t, "/api/auth/rules?x=1");
     expect((await again.json<{ rules: { passwordMinLength: number } }>()).rules.passwordMinLength).toBe(33);
   });

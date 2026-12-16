@@ -6,6 +6,8 @@ import { openPage, THEMES, WIDTHS } from "./uiHelpers";
 type Role = "admin" | "dj" | "listener";
 
 async function signedIn(page: Page, role: Role, username: string | null = "anna"): Promise<void> {
+  // The Public pages only ask who is signed in when this browser remembers a sign-in.
+  await page.addInitScript(() => window.localStorage.setItem("euno:signed-in", "1"));
   await page.route("**/api/auth/session", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, user: { username, role } }) }),
   );
@@ -71,6 +73,18 @@ test.describe("account menu", () => {
     await drawer.getByRole("link", { name: "Studio" }).click();
     await expect(page).toHaveURL(/\/studio$/);
     await expect(drawer).toHaveCount(0);
+  });
+
+  test("a Public page asks nothing about the session when this browser has no sign-in hint", async ({ page }) => {
+    const calls: string[] = [];
+    await page.route("**/api/auth/session", (route) => {
+      calls.push(route.request().url());
+      return route.fulfill({ status: 401, contentType: "application/json", body: "{}" });
+    });
+    await openPage(page, "/", { width: 375 }, "light");
+    await expect(page.getByRole("contentinfo").getByRole("link", { name: "Sign in" })).toBeVisible();
+    await page.waitForTimeout(300);
+    expect(calls).toEqual([]);
   });
 
   test("the Public footer shows the other shells and Sign out, not the whole menu", async ({ page }) => {

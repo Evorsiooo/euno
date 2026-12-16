@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { field } from "../../../entities/session/json";
+import { forgetSignedIn, hasSignedInHint, rememberSignedIn } from "../../../entities/session/hint";
 import type { UserRole } from "../../../entities/session/roles";
 
 /** Who is signed in, as far as this page knows. One store, so every place that shows it agrees. */
@@ -13,6 +14,8 @@ const ROLES: Record<UserRole, true> = { admin: true, dj: true, listener: true };
 
 let state: SessionState = { status: "unknown" };
 let inFlight: Promise<void> | null = null;
+/** Grows on every sign-out. A read that started before a sign-out must not put the person back in. */
+let generation = 0;
 const listeners = new Set<() => void>();
 
 function set(next: SessionState): void {
@@ -30,13 +33,19 @@ export function stateFromAnswer(status: number, body: unknown): SessionState {
 }
 
 async function load(): Promise<void> {
+  const startedIn = generation;
+  let next: SessionState;
   try {
     const response = await fetch("/api/auth/session", { credentials: "same-origin" });
     const body: unknown = await response.json().catch(() => null);
-    set(stateFromAnswer(response.status, body));
+    next = stateFromAnswer(response.status, body);
   } catch {
-    set({ status: "unavailable" });
+    next = { status: "unavailable" };
   }
+  if (startedIn !== generation) return;
+  if (next.status === "signed-in") rememberSignedIn();
+  if (next.status === "signed-out") forgetSignedIn();
+  set(next);
 }
 
 /** Reads the session unless a read is already running. Safe to call from every place that mounts. */
@@ -49,6 +58,9 @@ export function refreshSession(): Promise<void> {
 
 /** Ends the session on the server and forgets it here. The page is signed out even if the request fails to arrive. */
 export async function signOut(): Promise<void> {
+  generation += 1;
+  forgetSignedIn();
+  set({ status: "signed-out" });
   try {
     await fetch("/api/auth/sign-out", {
       method: "POST",
@@ -59,7 +71,6 @@ export async function signOut(): Promise<void> {
   } catch {
     // The network failed: the cookie may remain. The person is shown signed out; the next read tells the truth.
   }
-  set({ status: "signed-out" });
 }
 
 function subscribe(onChange: () => void): () => void {
@@ -67,17 +78,32 @@ function subscribe(onChange: () => void): () => void {
   return () => listeners.delete(onChange);
 }
 
-/** The session, read once when something that needs it mounts and not signed in yet. */
-export function useSession(): SessionState {
+/**
+ * The session. When a place that needs it mounts and the person is not known to be signed in, the state goes back to
+ * "unknown" (so a stale "signed out" is never shown after signing in) and the server is asked once.
+ * `onlyIfHinted` is for the Public pages: with no hint they stay "signed-out" and ask nothing.
+ */
+export function useSession(options: { readonly onlyIfHinted?: boolean } = {}): SessionState {
   const current = useSyncExternalStore(subscribe, () => state, () => state);
+  const onlyIfHinted = options.onlyIfHinted === true;
   useEffect(() => {
-    if (state.status !== "signed-in") void refreshSession();
-  }, []);
+    if (state.status === "signed-in") return;
+    if (onlyIfHinted && !hasSignedInHint()) {
+      if (state.status !== "signed-out") set({ status: "signed-out" });
+      return;
+    }
+    if (state.status !== "unknown") set({ status: "unknown" });
+    void refreshSession();
+  }, [onlyIfHinted]);
   return current;
 }
 
-/** Test hook: puts the store back to its first state. */
+/** Test hooks. */
+export function getSessionForTests(): SessionState {
+  return state;
+}
 export function resetSessionForTests(): void {
   state = { status: "unknown" };
   inFlight = null;
+  generation = 0;
 }
