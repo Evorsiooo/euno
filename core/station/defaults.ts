@@ -12,7 +12,7 @@ export const DEFAULT_CLIENT_REQUEST_TIMEOUT_SECONDS = 15;
  * How the listener's voice connection behaves (seed values for the `listenerVoice` settings; the admin replaces them).
  * UNVALIDATED starting values: nothing has run against a real provider yet.
  */
-/** How often a connected listener sends the "still here" signal, in ms. The server counts one minute for each accepted signal. */
+/** How often a connected listener sends the "still here" signal, in ms. The server counts `voice.listenerHeartbeatMinutes` (seed 1) for each accepted signal, so the two settings should be changed together. */
 export const DEFAULT_LISTENER_VOICE_HEARTBEAT_MS = 60_000;
 /** How long before a join runs out the browser asks for a new one, in ms. */
 export const DEFAULT_LISTENER_VOICE_RENEW_BEFORE_MS = 60_000;
@@ -21,3 +21,14 @@ export const DEFAULT_LISTENER_VOICE_RETRY_BASE_MS = 3_000;
 export const DEFAULT_LISTENER_VOICE_RETRY_MAX_MS = 60_000;
 /** How long to wait before asking again when there is no live voice or it is paused, in ms. */
 export const DEFAULT_LISTENER_VOICE_RECHECK_MS = 60_000;
+/** How much a wait is randomly shortened (0.5: a wait lands between half and all of its length), so listeners do not return together. */
+export const DEFAULT_LISTENER_VOICE_RETRY_JITTER = 0.5;
+/** The safe range of each listener-voice setting. The server checks against it and the browser clamps to it. */
+export const LISTENER_VOICE_BOUNDS = {
+  heartbeatIntervalMs: { min: 10_000, max: 600_000 },
+  renewBeforeExpiryMs: { min: 0, max: 3_600_000 },
+  retryBaseMs: { min: 100, max: 600_000 },
+  retryMaxMs: { min: 100, max: 3_600_000 },
+  recheckMs: { min: 5_000, max: 3_600_000 },
+  retryJitterRatio: { min: 0, max: 1 },
+} as const;

@@ -13,7 +13,8 @@ const join = (provider: string, room: string, expires: number): ListenerJoin => 
 });
 const joined = (j: ListenerJoin) => ({ status: 200, body: { ok: true, status: "joined", join: j } });
 
-function setup(answers: Array<{ status: number; body: unknown } | "fail">, opts: { beat?: unknown } = {}) {
+function setup(answers: Array<{ status: number; body: unknown } | "fail">, opts: { beat?: unknown; jitter?: number; random?: number; connectDelay?: boolean } = {}) {
+  const jitter = opts.jitter ?? 0;
   let t = 0;
   const timers: Array<{ at: number; fn: () => void; id: number; live: boolean }> = [];
   const log: string[] = [];
@@ -23,6 +24,7 @@ function setup(answers: Array<{ status: number; body: unknown } | "fail">, opts:
     const state = (drivers[kind] ??= { connects: 0, fail: false, onClosed: () => undefined });
     return {
       connect: async (_j, onClosed) => {
+        if (opts.connectDelay) await new Promise((r) => setTimeout(r, 20));
         if (state.fail) throw new Error("x");
         state.connects += 1;
         state.onClosed = onClosed;
@@ -42,13 +44,13 @@ function setup(answers: Array<{ status: number; body: unknown } | "fail">, opts:
   let ids = 0;
   const client = new ListenerVoiceClient({
     channelId: "main",
-    settings: () => ({ ...LISTENER_VOICE_FALLBACK, heartbeatIntervalMs: 60_000, renewBeforeExpiryMs: 60_000, retryBaseMs: 1000, retryMaxMs: 8000, recheckMs: 30_000 }),
+    settings: () => ({ ...LISTENER_VOICE_FALLBACK, heartbeatIntervalMs: 60_000, renewBeforeExpiryMs: 60_000, retryBaseMs: 1000, retryMaxMs: 8000, recheckMs: 30_000, retryJitterRatio: jitter }),
     requestTimeoutSeconds: () => 15,
     loadDriver,
     onStatus: (s) => statuses.push(s),
     fetch: fetchMock as unknown as typeof fetch,
     now: () => t,
-    random: () => 1,
+    random: () => opts.random ?? 1,
     setTimeout: (fn, ms) => {
       const entry = { at: t + ms, fn, id: ++ids, live: true };
       timers.push(entry);
@@ -91,9 +93,9 @@ describe("listen answer", () => {
 describe("public settings read", () => {
   it("keeps the fallback for anything missing or out of range", () => {
     expect(listenerVoiceFromAnswer(null)).toEqual(LISTENER_VOICE_FALLBACK);
-    const s = listenerVoiceFromAnswer({ settings: { listenerVoice: { heartbeatIntervalMs: 30_000, retryBaseMs: 5000, retryMaxMs: 10, recheckMs: "x" } } });
+    const s = listenerVoiceFromAnswer({ settings: { listenerVoice: { heartbeatIntervalMs: 30_000, retryBaseMs: 5000, retryMaxMs: 10_000_000, recheckMs: "x" } } });
     expect(s.heartbeatIntervalMs).toBe(30_000);
-    expect(s.retryMaxMs).toBe(5000);
+    expect(s.retryMaxMs).toBe(LISTENER_VOICE_FALLBACK.retryMaxMs);
     expect(s.recheckMs).toBe(LISTENER_VOICE_FALLBACK.recheckMs);
   });
 });
@@ -147,7 +149,7 @@ describe("listener voice client", () => {
     await s.client.stop();
   });
 
-  it("backs off after failures, never faster than the base, and recovers", async () => {
+  it("backs off after failures (doubling from the base) and recovers", async () => {
     const s = setup(["fail", "fail", joined(join("a", "r1", 9_000_000))]);
     s.client.start();
     await flush();
@@ -199,6 +201,65 @@ describe("listener voice client", () => {
     s.client.start();
     s.client.start();
     expect(s.fetchMock).toHaveBeenCalledTimes(2);
+    await s.client.stop();
+  });
+
+  it("shows reconnecting when the first join fails (no driver or no network)", async () => {
+    const s = setup(["fail"]);
+    s.client.start();
+    await flush();
+    expect(s.client.currentStatus).toBe("reconnecting");
+    await s.client.stop();
+  });
+
+  it("shortens a wait by the jitter setting", async () => {
+    const s = setup(["fail", joined(join("a", "r1", 9_000_000))], { jitter: 0.5, random: 0 });
+    s.client.start();
+    await flush();
+    await s.advance(1000);
+    expect(s.fetchMock).toHaveBeenCalledTimes(2);
+    await s.client.stop();
+  });
+
+  it("does not open a second connection when the tab comes back while one is connecting", async () => {
+    const s = setup([joined(join("a", "r1", 9_000_000)), joined(join("a", "r1", 9_000_000))], { connectDelay: true });
+    s.client.start();
+    await new Promise((r) => setTimeout(r, 5));
+    s.client.refresh();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(s.drivers.a?.connects).toBe(1);
+    expect(s.fetchMock.mock.calls.filter(([p]) => p === "/api/voice/listen")).toHaveLength(1);
+    await s.client.stop();
+  });
+
+  it("does not report live or start counting when stopped while the old room is being left", async () => {
+    const s = setup([joined(join("a", "r1", 100_000)), joined(join("b", "r2", 900_000))]);
+    s.client.start();
+    await flush();
+    const closeA = s.drivers.a;
+    expect(closeA).toBeDefined();
+    await s.advance(40_000);
+    await s.client.stop();
+    await flush();
+    expect(s.client.currentStatus).toBe("off");
+    const beats = s.log.filter((l) => l === "post /api/voice/heartbeat").length;
+    await s.advance(300_000);
+    expect(s.log.filter((l) => l === "post /api/voice/heartbeat").length).toBe(beats);
+  });
+
+  it("backs off when a connection keeps dropping, and keeps one heartbeat chain", async () => {
+    const s = setup(Array.from({ length: 5 }, () => joined(join("a", "r1", 9_000_000))));
+    s.client.start();
+    await flush();
+    s.drivers.a?.onClosed();
+    await s.advance(1000);
+    s.drivers.a?.onClosed();
+    await s.advance(1999);
+    expect(s.drivers.a?.connects).toBe(2);
+    await s.advance(1);
+    expect(s.drivers.a?.connects).toBe(3);
+    await s.advance(120_000);
+    expect(s.log.filter((l) => l === "post /api/voice/heartbeat")).toHaveLength(2);
     await s.client.stop();
   });
 });
