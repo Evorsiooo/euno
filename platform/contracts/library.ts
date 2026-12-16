@@ -79,3 +79,47 @@ export interface LibraryStore {
 export function tagKey(tag: string): string {
   return tag.trim().toLowerCase();
 }
+
+/** A reserved upload: the bytes are expected at `objectKey` and are not a track until `finalize` checks them. */
+export interface PendingUpload {
+  readonly id: string;
+  readonly targetId: string;
+  readonly objectKey: string;
+  readonly expectedBytes: number;
+  readonly contentType: string;
+  readonly createdByUserId: string;
+  readonly expiresAtUtcMs: number;
+  readonly createdAtUtcMs: number;
+}
+
+/** Audio already stored, found by its content hash. */
+export interface KnownObject {
+  readonly storedObjectId: string;
+  readonly targetId: string;
+  readonly objectKey: string;
+  readonly hash: string;
+}
+
+/** A stored object that `finalize` adds together with its first track. */
+export interface NewStoredObject {
+  readonly id: string;
+  readonly targetId: string;
+  readonly objectKey: string;
+  readonly hash: string;
+  readonly bytes: number;
+  readonly contentType: string;
+  readonly createdAtUtcMs: number;
+}
+
+export interface UploadStore {
+  /** The stored objects that have these content hashes (any bucket). */
+  findByHash(hashes: readonly string[]): Promise<readonly KnownObject[]>;
+  addPending(pending: PendingUpload): Promise<void>;
+  getPending(id: string): Promise<PendingUpload | null>;
+  /**
+   * One atomic step: adds the stored object (when `object` is not null), adds the track and removes the reservation.
+   * False when the track's audio is not in the inventory, so nothing was written.
+   */
+  commit(input: { readonly pendingId: string; readonly object: NewStoredObject | null; readonly track: NewTrack }): Promise<boolean>;
+  dropPending(id: string): Promise<void>;
+}
