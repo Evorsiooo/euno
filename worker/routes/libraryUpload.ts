@@ -67,8 +67,9 @@ export interface UploadRuntime {
     readonly maxTrackMs: number;
     readonly uploadLinkSeconds: number;
     readonly rowsPerUpload: number;
+    readonly requestsPerUpload: number;
   }>;
-  /** Reserves an upload per new file. Never throws. */
+  /** Reserves an upload per new file. Never throws: a failure refuses the files as unavailable. */
   start(userId: string, files: readonly StartFile[]): Promise<readonly StartResult[]>;
   /** Checks each stored file and turns it into a track. Never throws. */
   finish(userId: string, items: readonly FinishItem[]): Promise<readonly FinishResult[]>;

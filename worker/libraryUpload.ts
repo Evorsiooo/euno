@@ -27,10 +27,10 @@ interface UploadDeps {
 
 const CAMELOT = /^(?:1[0-2]|[1-9])[AB]$/;
 
-/** The usage check an upload start makes: database rows written and requests, for every provider that counts them. */
-const COSTS: Readonly<Record<string, (files: number, rowsPerUpload: number) => number>> = {
-  "db.rows_written": (files, rows) => files * rows,
-  "http.requests": () => 2,
+/** What an upload costs, per metric: database rows per new file, and requests per start (both admin settings). */
+const COSTS: Readonly<Record<string, (files: number, settings: UploadSettings) => number>> = {
+  "db.rows_written": (files, settings) => files * settings.rowsPerUpload,
+  "http.requests": (_files, settings) => settings.requestsPerUpload,
 };
 
 /** True when a finished file's details are inside the allowed bounds. Exported for tests. */
@@ -53,73 +53,49 @@ export function detailsAreValid(item: FinishItem, settings: UploadSettings): boo
 
 /** Builds the upload runtime from its parts. Kept apart from the host wiring so tests can use fakes. */
 export function makeUploadRuntime(deps: UploadDeps): UploadRuntime {
-  async function busy(files: number, rowsPerUpload: number): Promise<boolean> {
-    if (deps.checkUsage === null) return false;
+  /** True when a usage limit would be passed by sending `files` new files. Nothing is asked when no file needs a link. */
+  async function busy(files: number, settings: UploadSettings): Promise<boolean> {
+    if (deps.checkUsage === null || files === 0) return false;
     for (const source of deps.sources()) {
       const cost = COSTS[source.metric];
       if (cost === undefined) continue;
-      const decision = await deps.checkUsage({
-        metric: source.metric,
-        provider: source.provider,
-        amount: cost(files, rowsPerUpload),
-        optional: true,
-      });
+      const decision = await deps.checkUsage({ metric: source.metric, provider: source.provider, amount: cost(files, settings), optional: true });
       if (!decision.allowed) return true;
     }
     return false;
   }
 
-  async function discard(targetId: string, key: string, pendingId: string): Promise<void> {
-    try {
-      await deps.storage.delete(targetId, key);
-    } catch (error) {
-      deps.log(`library: could not remove a refused upload: ${error instanceof Error ? error.message : "unknown_error"}`);
-    }
-    await deps.store.dropPending(pendingId);
-  }
-
+  /**
+   * A refused file stays in the bucket and its reservation stays too, until the reservation expires: the clean-up sweep
+   * then removes whatever sits at that key. Deleting at once would let the still-valid upload link write unchecked bytes
+   * again with nothing left to find them, and could remove bytes that another reservation for the same hash needs.
+   */
   return {
     settings: deps.settings,
     async start(userId: string, files: readonly StartFile[]): Promise<readonly StartResult[]> {
       const settings = await deps.settings();
-      if (await busy(files.length, settings.rowsPerUpload))
-        return files.map((file) => ({
-          hash: file.hash,
-          status: "refused",
-          reason: "busy",
-        }));
-      const known = new Set((await deps.store.findByHash([...new Set(files.map((file) => file.hash))])).map((object) => object.hash));
-      const seen = new Set<string>();
-      const results: StartResult[] = [];
-      for (const file of files) {
-        if (seen.has(file.hash)) {
-          results.push({
-            hash: file.hash,
-            status: "refused",
-            reason: "duplicate",
-          });
-          continue;
+      try {
+        const known = new Set((await deps.store.findByHash([...new Set(files.map((file) => file.hash))])).map((object) => object.hash));
+        const seen = new Set<string>();
+        const verdicts = files.map((file): StartResult | null => {
+          const refuse = (reason: Extract<StartResult, { status: "refused" }>["reason"]): StartResult => ({ hash: file.hash, status: "refused", reason });
+          if (seen.has(file.hash)) return refuse("duplicate");
+          seen.add(file.hash);
+          if (!SHA256_HEX.test(file.hash) || !Number.isInteger(file.bytes) || file.bytes < 1) return refuse("invalid");
+          if (file.bytes > settings.maxUploadBytes) return refuse("too_big");
+          return known.has(file.hash) ? { hash: file.hash, status: "exists" } : null;
+        });
+        const fresh = verdicts.filter((verdict) => verdict === null).length;
+        const stop = await busy(fresh, settings);
+        const results: StartResult[] = [];
+        for (const [index, file] of files.entries()) {
+          results.push(verdicts[index] ?? (stop ? { hash: file.hash, status: "refused", reason: "busy" } : await reserve(userId, file, settings)));
         }
-        seen.add(file.hash);
-        if (!SHA256_HEX.test(file.hash) || !Number.isInteger(file.bytes) || file.bytes < 1) {
-          results.push({
-            hash: file.hash,
-            status: "refused",
-            reason: "invalid",
-          });
-        } else if (file.bytes > settings.maxUploadBytes) {
-          results.push({
-            hash: file.hash,
-            status: "refused",
-            reason: "too_big",
-          });
-        } else if (known.has(file.hash)) {
-          results.push({ hash: file.hash, status: "exists" });
-        } else {
-          results.push(await reserve(userId, file, settings));
-        }
+        return results;
+      } catch (error) {
+        deps.log(`library: could not start uploads: ${error instanceof Error ? error.message : "unknown_error"}`);
+        return files.map((file) => ({ hash: file.hash, status: "refused", reason: "unavailable" }));
       }
-      return results;
     },
     async finish(userId: string, items: readonly FinishItem[]): Promise<readonly FinishResult[]> {
       const settings = await deps.settings();
@@ -187,13 +163,11 @@ export function makeUploadRuntime(deps: UploadDeps): UploadRuntime {
     const head = await deps.storage.head(pending.targetId, pending.objectKey);
     if (head === null) return { reason: "missing" };
     if (head.bytes !== pending.expectedBytes || head.bytes > settings.maxUploadBytes) {
-      await discard(pending.targetId, pending.objectKey, pending.id);
       return { reason: "size" };
     }
     const first = await deps.storage.readRange(pending.targetId, pending.objectKey, { startByte: 0, endByte: Math.min(AUDIO_HEAD_BYTES, head.bytes) - 1 });
     const kind = audioKindOf(first);
     if (kind === null || kind !== audioKindOfContentType(pending.contentType)) {
-      await discard(pending.targetId, pending.objectKey, pending.id);
       return { reason: "format" };
     }
     const id = deps.newId();

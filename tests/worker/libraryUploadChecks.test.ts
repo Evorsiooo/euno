@@ -3,7 +3,7 @@ import { audioObjectKey } from "../../core";
 import { MP3, NOT_AUDIO, NO_CUES, adminCookie, build, count, finish, hashOf, meta, send, start } from "./support/uploadRig";
 
 describe("Library upload checks", () => {
-  it("refuses a file that is not what it claimed and removes it: wrong start bytes, wrong size", async () => {
+  it("refuses a file that is not what it claimed and never makes a track of it: wrong start bytes, wrong size", async () => {
     const t = build();
     const admin = await adminCookie(t);
     const [fake, small] = await start(t, admin, [
@@ -17,9 +17,13 @@ describe("Library upload checks", () => {
       ["failed", "format"],
       ["failed", "size"],
     ]);
-    expect(await t.storage.head("main", audioObjectKey(hashOf(10), "mp3"))).toBeNull();
-    expect(await t.storage.head("main", audioObjectKey(hashOf(11), "mp3"))).toBeNull();
-    expect(await count(t, "pending_uploads")).toBe(0);
+    // The bytes stay with their reservation until it expires, so the clean-up sweep still finds them. The upload link
+    // cannot write again meanwhile: the key is taken.
+    expect(await t.storage.head("main", audioObjectKey(hashOf(10), "mp3"))).not.toBeNull();
+    expect(await count(t, "pending_uploads")).toBe(2);
+    await expect(t.storage.putFromPresignedUrl(fake!.uploadUrl ?? "", NOT_AUDIO, fake!.contentType ?? "")).rejects.toThrow();
+    expect(await count(t, "stored_objects")).toBe(0);
+    expect((await finish(t, admin, [meta(fake!.uploadId!)]))[0]?.reason).toBe("format");
     expect(await count(t, "tracks")).toBe(0);
     // An m4a start with mp3 bytes is a format failure too.
     const [wrong] = await start(t, admin, [{ hash: hashOf(12), bytes: MP3.length, kind: "m4a" }]);

@@ -88,6 +88,29 @@ describe("Library upload", () => {
     ).toBe(400);
   });
 
+  it("lets uploads through while a usage limit is not reached, and asks only for files that need a link", async () => {
+    const t = build();
+    const admin = await adminCookie(t);
+    await t.services.usage.admin.settingsStore.saveChange({
+      settings: { limitsEnabled: true, protectionEnabled: true, cacheSeconds: 1, flushIntervalSeconds: 60 },
+      upsertLimits: [{ scope: "site", provider: "cloudflare-d1", metric: "db.rows_written", softLimit: null, hardLimit: 5, enabled: true }],
+    });
+    t.services.usage.evaluator.invalidate();
+    const one = await start(t, admin, [{ hash: hashOf(20), bytes: 10, kind: "mp3" }]);
+    expect(one[0]?.status).toBe("upload");
+    // Two new files cost more than the limit leaves; one that is too big costs nothing and does not tip it.
+    const two = await start(t, admin, [
+      { hash: hashOf(21), bytes: 10, kind: "mp3" },
+      { hash: hashOf(22), bytes: 10, kind: "mp3" },
+    ]);
+    expect(two.map((f) => f.reason)).toEqual(["busy", "busy"]);
+    const mixed = await start(t, admin, [
+      { hash: hashOf(23), bytes: 10, kind: "mp3" },
+      { hash: hashOf(24), bytes: 999_999_999_999, kind: "mp3" },
+    ]);
+    expect(mixed.map((f) => f.status)).toEqual(["upload", "refused"]);
+  });
+
   it("refuses every file while a usage limit is reached", async () => {
     const t = build();
     const admin = await adminCookie(t);

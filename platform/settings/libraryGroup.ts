@@ -20,4 +20,6 @@ export const LIBRARY_GROUP = defineGroup("library", "admin", {
   maxTrackMs: int(14_400_000, 1_000, 86_400_000),
   /** Database rows one finished upload is counted as when the usage limits are checked (the reservation, the stored object, the track and the clean-up). */
   rowsPerUpload: int(4, 1, 100),
+  /** Requests one upload start and finish are counted as when the usage limits are checked. */
+  requestsPerUpload: int(2, 1, 100),
 });
