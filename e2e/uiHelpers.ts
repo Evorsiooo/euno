@@ -37,6 +37,12 @@ export async function openPage(page: Page, path: string, size: { width: number; 
   await page.waitForFunction(() => (document.querySelector("#root")?.childElementCount ?? 0) > 0);
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await expect(page.locator("#root")).toBeVisible();
+  // The account menu fills in when the session read answers. Wait for that, so a spec that counts controls right after
+  // loading does not see the menu appear half way (a Sign in link or the signed-in list replaces the placeholder).
+  await page.waitForFunction(() => {
+    const slot = document.querySelector('[data-slot="shell.account"]');
+    return slot === null || slot.querySelector('nav[aria-label="Account"]') !== null;
+  });
 }
 
 /**
