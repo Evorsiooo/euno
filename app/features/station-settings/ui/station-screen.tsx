@@ -10,12 +10,17 @@ import { useStationSettings, type SaveResult } from "../model/useStationSettings
 
 const ZONES_LIST = "station-time-zones";
 
+let zones: readonly string[] | null = null;
+
+/** The zone names the browser knows, listed once (about 400 entries; rebuilding them on each keystroke is wasteful). */
 function zoneNames(): readonly string[] {
+  if (zones !== null) return zones;
   try {
-    return Intl.supportedValuesOf("timeZone");
+    zones = Intl.supportedValuesOf("timeZone");
   } catch {
-    return [];
+    zones = [];
   }
+  return zones;
 }
 
 function ResultNotice({ result }: { result: SaveResult }) {

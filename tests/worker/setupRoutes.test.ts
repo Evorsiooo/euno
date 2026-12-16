@@ -57,6 +57,14 @@ describe("setup checklist route", () => {
     expect(await done()).toBe(true);
   });
 
+  it("does not count a changed tagline or time zone alone, nor the starting name saved again", async () => {
+    const t = build();
+    const admin = cookieOf(await t.call("POST", "/api/auth/setup", undefined, { setupCode: SETUP, username: "admin", password: PASSWORD }));
+    const done = async () => (await (await t.call("GET", "/api/admin/setup", admin)).json<Items>()).items.find((i) => i.id === "branding")?.done;
+    await t.call("PUT", "/api/admin/settings/station", admin, { name: "Your station", tagline: "Hi", timeZone: "Europe/Paris", requestTimeoutSeconds: 15 });
+    expect(await done()).toBe(false);
+  });
+
   it("is for site-wide admins only and never cached", async () => {
     const t = build();
     const admin = cookieOf(await t.call("POST", "/api/auth/setup", undefined, { setupCode: SETUP, username: "admin", password: PASSWORD }));

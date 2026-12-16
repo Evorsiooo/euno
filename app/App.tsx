@@ -41,12 +41,12 @@ function titleOf(route: ReturnType<typeof findRoute>): string {
 /** The app root: picks the page frame for the address. The pages are empty frames until Phase 4. */
 export function App() {
   const pathname = usePathname();
-  const { name: STATION_NAME } = useStation();
+  const { name: stationName } = useStation();
   const route = findRoute(pathname);
   const pageTitle = titleOf(route);
   useEffect(() => {
-    document.title = `${pageTitle} - ${STATION_NAME}`;
-  }, [pageTitle, STATION_NAME]);
+    document.title = `${pageTitle} - ${stationName}`;
+  }, [pageTitle, stationName]);
 
   if (Showcase !== null && pathname === SHOWCASE_PATH) {
     return (
@@ -62,7 +62,7 @@ export function App() {
     return <EmbedShell />;
   }
   if (route?.kind === "auth") {
-    return <AuthScreens screen={route.screen} stationName={STATION_NAME} onNavigate={navigate} />;
+    return <AuthScreens screen={route.screen} stationName={stationName} onNavigate={navigate} />;
   }
   return (
     <TooltipProvider>

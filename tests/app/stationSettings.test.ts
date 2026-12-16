@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { STATION_FALLBACK, stationFromAnswer } from "../../app/entities/station/station";
+import { requestLimit } from "../../app/entities/session/requestLimit";
 import { postAuth } from "../../app/features/auth/model/authRequest";
 import { bodyFromForm, formFromAnswer } from "../../app/features/station-settings/model/stationForm";
 
@@ -15,6 +16,8 @@ describe("the public station settings answer", () => {
     expect(stationFromAnswer(null)).toEqual(STATION_FALLBACK);
     expect(stationFromAnswer({ settings: { station: { name: "  ", tagline: 3, timeZone: "", requestTimeoutSeconds: 0 } } })).toEqual(STATION_FALLBACK);
     expect(stationFromAnswer({ settings: { station: { name: "Only name" } } })).toEqual({ ...STATION_FALLBACK, name: "Only name" });
+    expect(stationFromAnswer({ settings: { station: { tagline: "Only tagline" } } })).toEqual({ ...STATION_FALLBACK, tagline: "Only tagline" });
+    expect(stationFromAnswer({ settings: { station: { timeZone: "Asia/Tokyo" } } })).toEqual({ ...STATION_FALLBACK, timeZone: "Asia/Tokyo" });
   });
 });
 
@@ -36,12 +39,19 @@ describe("the sign-in request time limit", () => {
   const never = (_url: string, init?: RequestInit) =>
     new Promise<Response>((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(new Error("aborted"))));
 
-  it("gives up after the station's time limit and says unavailable", async () => {
+  it("gives up exactly when the station's time limit has passed and says unavailable", async () => {
+    vi.useFakeTimers();
     vi.stubGlobal("fetch", never);
-    const started = Date.now();
-    const outcome = await postAuth("/api/auth/sign-in", { username: "a" }, new AbortController().signal, 0.05);
-    expect(outcome).toEqual({ kind: "unavailable" });
-    expect(Date.now() - started).toBeLessThan(2000);
+    try {
+      let outcome: unknown = null;
+      void postAuth("/api/auth/sign-in", { username: "a" }, new AbortController().signal, 20).then((o) => (outcome = o));
+      await vi.advanceTimersByTimeAsync(19_999);
+      expect(outcome).toBeNull();
+      await vi.advanceTimersByTimeAsync(2);
+      expect(outcome).toEqual({ kind: "unavailable" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("still rejects, not unavailable, when the person leaves the screen", async () => {
@@ -52,8 +62,32 @@ describe("the sign-in request time limit", () => {
     await expect(pending).rejects.toThrow();
   });
 
-  it("waits as long as it takes when no limit is given", async () => {
+  it("waits as long as it takes when no limit is given, and leaves no timer behind", async () => {
+    vi.useFakeTimers();
     vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ ok: true, user: { role: "dj" } }), { status: 200 }));
-    expect(await postAuth("/api/auth/sign-in", { username: "a" }, new AbortController().signal)).toEqual({ kind: "ok", role: "dj" });
+    try {
+      expect(await postAuth("/api/auth/sign-in", { username: "a" }, new AbortController().signal)).toEqual({ kind: "ok", role: "dj" });
+      expect(await postAuth("/api/auth/sign-in", { username: "a" }, new AbortController().signal, 20)).toEqual({ kind: "ok", role: "dj" });
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("requestLimit", () => {
+  it("is already cancelled when the parent is, and tells a time-out from a leave", async () => {
+    const parent = new AbortController();
+    parent.abort();
+    expect(requestLimit(parent.signal, undefined).signal.aborted).toBe(true);
+    vi.useFakeTimers();
+    try {
+      const limit = requestLimit(undefined, 1);
+      expect(limit.timedOut()).toBe(false);
+      await vi.advanceTimersByTimeAsync(1001);
+      expect([limit.signal.aborted, limit.timedOut()]).toEqual([true, true]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

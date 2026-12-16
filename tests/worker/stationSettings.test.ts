@@ -55,6 +55,10 @@ describe("station settings (name, tagline, time zone, request time limit)", () =
     ];
     for (const body of bad) expect((await t.call("PUT", "/api/admin/settings/station", admin, body)).status).toBe(400);
     expect((await t.call("PUT", "/api/admin/settings/station", admin, { ...GOOD, name: "x".repeat(80), tagline: "" })).status).toBe(200);
+    for (const ok of [{ tagline: "y".repeat(160) }, { requestTimeoutSeconds: 1 }, { requestTimeoutSeconds: 120 }, { name: "x" }]) {
+      expect((await t.call("PUT", "/api/admin/settings/station", admin, { ...GOOD, ...ok })).status).toBe(200);
+    }
+    expect((await t.call("PUT", "/api/admin/settings/station", admin, { ...GOOD, timeZone: "Europe/Paris".padEnd(65, "x") })).status).toBe(400);
   });
 
   it("is saved by site-wide admins only, and the save is in the audit log", async () => {

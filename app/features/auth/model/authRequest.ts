@@ -1,4 +1,5 @@
 import { field } from "../../../entities/session/json";
+import { requestLimit } from "../../../entities/session/requestLimit";
 import type { UserRole } from "../../../entities/session/roles";
 
 /**
@@ -53,18 +54,20 @@ export async function outcomeOf(response: Response): Promise<AuthOutcome> {
  */
 export async function postAuth(endpoint: AuthEndpoint, body: Readonly<Record<string, string>>, signal: AbortSignal, timeoutSeconds?: number): Promise<AuthOutcome> {
   // The station's own time limit (a public setting). A request that runs past it is "unavailable", like a lost connection.
-  const limited = timeoutSeconds === undefined ? signal : AbortSignal.any([signal, AbortSignal.timeout(timeoutSeconds * 1000)]);
+  const limit = requestLimit(signal, timeoutSeconds);
   try {
     const response = await fetch(endpoint, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
       credentials: "same-origin",
-      signal: limited,
+      signal: limit.signal,
     });
     return await outcomeOf(response);
   } catch (error) {
     if (signal.aborted) throw error;
     return { kind: "unavailable" };
+  } finally {
+    limit.done();
   }
 }

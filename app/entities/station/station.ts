@@ -6,6 +6,7 @@ import {
   DEFAULT_STATION_TIME_ZONE,
 } from "../../../core";
 import { field } from "../session/json";
+import { requestLimit } from "../session/requestLimit";
 
 /** The station's public look and the browser's request time limit, from the public settings read. */
 export type StationSettings = {
@@ -39,35 +40,54 @@ export function stationFromAnswer(body: unknown): StationSettings {
 
 let current: StationSettings = STATION_FALLBACK;
 let started = false;
+let running: AbortController | null = null;
 const listeners = new Set<() => void>();
 
-function load(): void {
-  fetch("/api/station-settings", { credentials: "same-origin" })
+/**
+ * Reads the public settings. A newer read cancels an older one still running, so an old answer can never replace a new one.
+ * `fresh` skips the browser's stored answer (after the admin saved, the stored one is the old name). The read has the station's
+ * own time limit; if it fails the values stay as they were (the fallback at first), and the next page load tries again.
+ */
+function load(fresh: boolean): void {
+  running?.abort();
+  const controller = new AbortController();
+  running = controller;
+  const limit = requestLimit(controller.signal, current.requestTimeoutSeconds);
+  fetch("/api/station-settings", { credentials: "same-origin", signal: limit.signal, ...(fresh ? { cache: "reload" as const } : {}) })
     .then(async (response) => (response.status === 200 ? stationFromAnswer(await response.json().catch(() => null)) : null))
     .then((next) => {
-      if (next === null) return;
+      if (next === null || controller.signal.aborted) return;
       current = next;
       for (const listener of listeners) listener();
     })
-    // The fallback stays: the screens work without the station's own values.
-    .catch(() => undefined);
+    .catch(() => undefined)
+    .finally(() => {
+      limit.done();
+      if (running === controller) running = null;
+    });
 }
 
-function subscribe(listener: () => void): () => void {
+/** Subscribes to changes. The first subscriber starts the one shared read of the page load. Exported for tests. */
+export function subscribeStation(listener: () => void): () => void {
   listeners.add(listener);
   if (!started) {
     started = true;
-    load();
+    load(false);
   }
   return () => listeners.delete(listener);
 }
 
-/** The station's name, tagline, time zone and request time limit. One shared read per page load. */
-export function useStation(): StationSettings {
-  return useSyncExternalStore(subscribe, () => current, () => STATION_FALLBACK);
+/** The values now. Exported for tests. */
+export function currentStation(): StationSettings {
+  return current;
 }
 
-/** Reads the public settings again (after the admin saved the Station page). */
+/** The station's name, tagline, time zone and request time limit. One shared read per page load. */
+export function useStation(): StationSettings {
+  return useSyncExternalStore(subscribeStation, currentStation, () => STATION_FALLBACK);
+}
+
+/** Reads the public settings again, past the browser's stored answer (after the admin saved the Station page). */
 export function refreshStation(): void {
-  load();
+  load(true);
 }
