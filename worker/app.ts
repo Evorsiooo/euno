@@ -3,6 +3,7 @@ import type { CleanupSettingsStore } from "../platform/adapters/cleanup";
 import type { SettingsRuntime } from "./routes";
 import { WebCryptoAuthProvider } from "../platform/adapters/auth";
 import { createAccountRuntime } from "./accounts";
+import { createAuditRuntime } from "./audit";
 import { SETTINGS_GROUPS } from "../platform/settings";
 import type { VoiceRouter } from "../platform/adapters/voice";
 import {
@@ -126,6 +127,7 @@ export function createRuntimeDeps(
   auth: WebCryptoAuthProvider | null = createAuth(config, services.settings ?? null),
 ): RouteRuntimeDeps<AppBindings> {
   const accounts = createAccountRuntime(services, config, auth);
+  const audit = createAuditRuntime(services, (id) => accounts?.service.describeAccount(id) ?? Promise.resolve(null));
   // Every app instance must derive the same key for the same visitor, or each instance would
   // count separately and a limit would not hold. So without `IP_HASH_SALT` the salt comes from the
   // session secret (never stored or logged; only a hash of it with the address is used). Only an
@@ -161,6 +163,7 @@ export function createRuntimeDeps(
     // means no sessions could have been issued, so nothing passes.
     recheckPrincipal: (principal) => accounts?.service.recheck(principal) ?? Promise.resolve(null),
     responseCache: services.responseCache ?? null,
+    ...(audit === null || accounts === null ? {} : { recordAudit: (principal, entry) => audit.record(principal, entry) }),
     resolveRateLimit: async (scope, seed) => {
       try {
         const table: Readonly<Record<string, typeof seed>> | undefined = await services.settings?.get("rateLimits");
@@ -207,8 +210,10 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
   const { cleanup } = services;
   const auth = createAuth(config, services.settings ?? null);
   const accounts = createAccountRuntime(services, config, auth);
+  const audit = createAuditRuntime(services, (id) => accounts?.service.describeAccount(id) ?? Promise.resolve(null));
   const routes = createApiRoutes<AppBindings>({
     resolveAccounts: () => accounts,
+    resolveAudit: () => audit,
     resolveCoordinator: () => services.coordinator,
     resolveSettings: () => services.settings ?? null,
     resolveVoice: () => services.voiceShows ?? null,

@@ -46,6 +46,7 @@ function createGroupRoutes<TBindings>(
       authorize: ({ principal }) => hasPermission(principal, "admin:danger"),
       rateLimit: routeRateLimit("admin.settings.write"),
       inputSchema: SETTINGS_GROUPS[key].schema as z.ZodType<unknown>,
+      audit: () => ({ action: "settings.save", target: key }),
       handler: async ({ bindings, input }) => {
         const settings = services?.resolveSettings?.(bindings) ?? null;
         if (settings === null) {

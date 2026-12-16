@@ -1,0 +1,84 @@
+import { field } from "../../../entities/session/json";
+
+/** Every kind of entry the server writes. A kind the screen does not know still shows, with a general sentence. */
+export type AuditRow = {
+  readonly atUtcMs: number;
+  readonly actor: string;
+  readonly byAi: boolean;
+  readonly action: string;
+  readonly target: string | null;
+};
+
+export type AuditFilter = {
+  /** A calendar day, "YYYY-MM-DD", in the person's own time zone. Empty means no limit. */
+  readonly fromDay: string;
+  readonly toDay: string;
+  /** An exact name. Empty means everyone. */
+  readonly person: string;
+};
+
+export const NO_FILTER: AuditFilter = { fromDay: "", toDay: "", person: "" };
+
+const SENTENCES: Readonly<Record<string, (target: string | null) => string>> = {
+  "account.create": (t) => `Created the account ${t ?? ""}`.trim(),
+  "account.role_change": (t) => `Changed the role of ${t ?? "an account"}`,
+  "account.delete": (t) => `Deleted the account ${t ?? ""}`.trim(),
+  "account.reset_code_issued": (t) => `Made a reset code for ${t ?? "an account"}`,
+  "account.password_changed": () => "Changed their own password",
+  "settings.save": (t) => `Saved the ${t ?? ""} settings`.replace("  ", " "),
+  "usage.save": () => "Saved the usage limits",
+  "usage.preset_applied": (t) => `Applied the ${t ?? ""} limits preset`.replace("  ", " "),
+  "cleanup.save": () => "Saved the cleanup settings",
+};
+
+/** One plain sentence for an entry. Unknown kinds get a general one, never the raw code. */
+export function sentenceOf(row: Pick<AuditRow, "action" | "target">): string {
+  return (SENTENCES[row.action] ?? (() => "Changed something"))(row.target);
+}
+
+/** Start of a local calendar day in UTC milliseconds, or null when the text is not a day. */
+function dayStart(day: string, plusDays: number): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (match === null) return null;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + plusDays);
+  return Number.isNaN(date.getTime()) ? null : date.getTime();
+}
+
+/** The request address for a filter and a continue marker. The end day is included, so the server gets the start of the next day. */
+export function auditPath(filter: AuditFilter, before: string | null): string {
+  const query = new URLSearchParams();
+  const from = dayStart(filter.fromDay, 0);
+  const to = dayStart(filter.toDay, 1);
+  if (from !== null) query.set("from", String(from));
+  if (to !== null) query.set("to", String(to));
+  if (filter.person.trim() !== "") query.set("actor", filter.person.trim());
+  if (before !== null) query.set("before", before);
+  const text = query.toString();
+  return text === "" ? "/api/admin/audit" : `/api/admin/audit?${text}`;
+}
+
+/** True when the end day comes before the start day, which can never match anything. */
+export function rangeIsBackwards(filter: AuditFilter): boolean {
+  const from = dayStart(filter.fromDay, 0);
+  const to = dayStart(filter.toDay, 0);
+  return from !== null && to !== null && to < from;
+}
+
+/** Reads one page. Null when the answer does not have the expected shape. Exported for tests. */
+export function auditPageFromAnswer(body: unknown): { readonly rows: readonly AuditRow[]; readonly next: string | null } | null {
+  const entries = field(body, "entries");
+  const next = field(body, "next");
+  if (!Array.isArray(entries) || (next !== null && typeof next !== "string")) return null;
+  const rows: AuditRow[] = [];
+  for (const item of entries as unknown[]) {
+    const at = field(item, "atUtcMs");
+    const actor = field(item, "actor");
+    const kind = field(item, "actorKind");
+    const action = field(item, "action");
+    const target = field(item, "target");
+    if (typeof at !== "number" || typeof actor !== "string" || typeof action !== "string") return null;
+    if (target !== null && typeof target !== "string") return null;
+    rows.push({ atUtcMs: at, actor, byAi: kind === "ai", action, target });
+  }
+  return { rows, next: next ?? null };
+}

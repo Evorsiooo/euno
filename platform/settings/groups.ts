@@ -108,6 +108,7 @@ export const RATE_LIMITS_GROUP = defineGroup("rateLimits", "admin", {
   "auth.changePassword": rate(10, 300),
   "admin.users.read": rate(60, 60),
   "admin.users.write": rate(30, 60),
+  "admin.audit.read": rate(60, 60),
   "admin.accounts.resetCode": rate(30, 60),
   "studio.voice.join": rate(30, 60),
   "studio.voice.end": rate(30, 60),
@@ -369,6 +370,15 @@ export const ACCOUNTS_GROUP = defineGroup(
   (v) => v.usernameMinLength <= v.usernameMaxLength && v.passwordMinLength <= v.passwordMaxLength,
 );
 
+/**
+ * The audit log (group 18): how long entries are kept and how many one page of the viewer holds. UNVALIDATED starting
+ * values. Entries past retention are removed when the next entry is written, so there is no separate job to run.
+ */
+export const AUDIT_GROUP = defineGroup("audit", "admin", {
+  retentionDays: int(180, 1, 3_650),
+  listPageSize: int(50, 1, 500),
+});
+
 export const SETTINGS_GROUPS = {
   voice: VOICE_GROUP,
   rateLimits: RATE_LIMITS_GROUP,
@@ -388,6 +398,7 @@ export const SETTINGS_GROUPS = {
   security: SECURITY_GROUP,
   accounts: ACCOUNTS_GROUP,
   storage: STORAGE_GROUP,
+  audit: AUDIT_GROUP,
 } as const;
 
 /** The `server` setting group: timeouts, caches and retry timings. */

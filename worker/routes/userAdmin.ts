@@ -66,6 +66,7 @@ export function createUserAdminRoutes<TBindings>(services?: AccountRouteServices
       authorize: adminOnly,
       rateLimit: routeRateLimit("admin.users.write"),
       inputSchema: createSchema,
+      audit: ({ input }) => ({ action: "account.create", target: input.username }),
       handler: async ({ bindings, input }) => {
         const service = accounts(bindings);
         if (service === null) return unavailable();
@@ -83,6 +84,7 @@ export function createUserAdminRoutes<TBindings>(services?: AccountRouteServices
       authorize: adminOnly,
       rateLimit: routeRateLimit("admin.users.write"),
       inputSchema: roleChangeSchema,
+      audit: ({ input }) => ({ action: "account.role_change", target: `${input.username} → ${input.role}` }),
       handler: async ({ bindings, principal, input }) => {
         const service = accounts(bindings);
         if (service === null || principal === null) return unavailable();
@@ -96,6 +98,7 @@ export function createUserAdminRoutes<TBindings>(services?: AccountRouteServices
       authorize: adminOnly,
       rateLimit: routeRateLimit("admin.users.write"),
       inputSchema: deleteSchema,
+      audit: ({ input }) => ({ action: "account.delete", target: input.username }),
       handler: async ({ bindings, principal, input }) => {
         const service = accounts(bindings);
         if (service === null || principal === null) return unavailable();

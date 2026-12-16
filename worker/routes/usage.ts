@@ -107,6 +107,7 @@ export function createAdminUsageRoutes<TBindings>(
       authorize: ({ principal }) => isSiteAdmin(principal),
       rateLimit: routeRateLimit("admin.usage.write"),
       inputSchema: changeSchema,
+      audit: () => ({ action: "usage.save", target: null }),
       handler: async ({ bindings, input }) => {
         const admin = resolve(bindings);
         if (admin === null) {
@@ -124,6 +125,7 @@ export function createAdminUsageRoutes<TBindings>(
       authorize: ({ principal }) => isSiteAdmin(principal),
       rateLimit: routeRateLimit("admin.usage.preset"),
       inputSchema: presetSchema,
+      audit: ({ input }) => ({ action: "usage.preset_applied", target: input.presetId }),
       handler: async ({ bindings, input }) => {
         const admin = resolve(bindings);
         if (admin === null) {

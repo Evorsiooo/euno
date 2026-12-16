@@ -110,6 +110,7 @@ function sessionRoutes<TBindings>(resolve: Resolve<TBindings>, settings?: Settin
       authorize: () => true,
       rateLimit: routeRateLimit("auth.changePassword"),
       inputSchema: changePasswordSchema,
+      audit: () => ({ action: "account.password_changed", target: null }),
       handler: async ({ bindings, principal, input }) => {
         const accounts = resolve(bindings);
         if (accounts === null || principal === null) {
@@ -205,6 +206,7 @@ function resetRoutes<TBindings>(resolve: Resolve<TBindings>): readonly Registere
       authorize: ({ principal }) => hasPermission(principal, "admin:danger"),
       rateLimit: routeRateLimit("admin.accounts.resetCode"),
       inputSchema: issueSchema,
+      audit: ({ input }) => ({ action: "account.reset_code_issued", target: input.username }),
       handler: async ({ bindings, input }) => {
         const accounts = resolve(bindings);
         if (accounts === null) {

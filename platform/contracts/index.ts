@@ -5,6 +5,7 @@
  * interfaces rather than cloud provider SDKs directly.
  */
 export { sanitizeObjectKey } from "./objectKey";
+export type { AuditAction, AuditActorKind, AuditEntry, AuditLog, AuditQuery, NewAuditEntry } from "./audit";
 export type {
   AccountOperations,
   IssueResetCodeResult,

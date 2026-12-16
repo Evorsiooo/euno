@@ -50,6 +50,13 @@
       "when": 1797016568910,
       "tag": "0006_password_reset_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797431302234,
+      "tag": "0007_audit_log",
+      "breakpoints": true
     }
   ]
 }

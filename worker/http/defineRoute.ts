@@ -1,6 +1,7 @@
 import type { Context, Hono } from "hono";
 import type { z } from "zod";
 import type {
+  AuditAction,
   AuthVerificationResult,
   RateLimitRequest,
   RateLimitResult,
@@ -96,6 +97,17 @@ export interface RouteDefinition<
   readonly rateLimit: RateLimitPolicy<TMethod, TAuth>;
   readonly inputSchema: z.ZodType<TInput>;
   readonly handler: (ctx: RouteHandlerContext<TBindings, TInput>) => Response | Promise<Response>;
+  /**
+   * Names the audit entry for this route (ADR 0004). Used only when the route answered below 400
+   * and someone was signed in. Return null to record nothing for this request.
+   */
+  readonly audit?: (ctx: { readonly input: TInput }) => RouteAudit | null;
+}
+
+/** What an admin-visible change is called in the audit log. */
+export interface RouteAudit {
+  readonly action: AuditAction;
+  readonly target: string | null;
 }
 
 /** Existential wrapper allowing heterogeneous route definitions inside one array. */
@@ -149,6 +161,8 @@ export interface RouteRuntimeDeps<TBindings> {
    * after the response where the host allows it, must not throw, and never delays the answer.
    */
   readonly afterRoute?: (event: { readonly path: string; readonly status: number }) => Promise<void>;
+  /** Optional audit sink. Best effort: it must not throw, and a failure never changes the answer. */
+  readonly recordAudit?: (principal: SessionPrincipal, audit: RouteAudit) => Promise<void>;
 }
 
 /**
@@ -224,6 +238,7 @@ export function defineRoute<
           input: validated.data,
           request,
         });
+        await auditChange(definition, deps, principal, validated.data, response.status);
         const answer = withCacheControlIfNeeded(response, definition.rateLimit);
         await storeAnswer(deps, cacheKey, answer);
         return answer;
@@ -240,6 +255,23 @@ export function defineRoute<
       }
     },
   };
+}
+
+/** Records the change in the audit log. Never throws: the answer to the admin does not depend on it. */
+async function auditChange<TBindings, TInput>(
+  definition: { readonly audit?: (ctx: { readonly input: TInput }) => RouteAudit | null },
+  deps: RouteRuntimeDeps<TBindings>,
+  principal: SessionPrincipal | null,
+  input: TInput,
+  status: number,
+): Promise<void> {
+  if (definition.audit === undefined || deps.recordAudit === undefined || principal === null || status >= 400) return;
+  try {
+    const audit = definition.audit({ input });
+    if (audit !== null) await deps.recordAudit(principal, audit);
+  } catch (error) {
+    console.error(JSON.stringify({ event: "audit_error", error: error instanceof Error ? error.message : "unknown_error" }));
+  }
 }
 
 /** Runs `task` after the response where the host allows it (Workers `waitUntil`), else just lets it run. */
