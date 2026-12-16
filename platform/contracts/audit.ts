@@ -15,7 +15,9 @@ export type AuditAction =
   | "usage.preset_applied"
   | "cleanup.save"
   | "library.track_edit"
-  | "library.track_delete";
+  | "library.track_delete"
+  | "schedule.show_save"
+  | "schedule.show_delete";
 
 /** `ai` is for entries made through an AI tool (the Phase 5 MCP module); nothing writes it before that. */
 export type AuditActorKind = "user" | "ai";

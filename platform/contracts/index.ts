@@ -110,3 +110,4 @@ export type {
   VoiceUsageMetric,
   VoiceUsageSink,
 } from "./voiceTransport";
+export type { ScheduleSnapshot, ScheduleStore, StoredShow } from "./schedule";

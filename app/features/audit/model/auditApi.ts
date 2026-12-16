@@ -30,6 +30,8 @@ const SENTENCES: Readonly<Record<string, (target: string | null) => string>> = {
   "usage.preset_applied": (t) => `Applied the ${t ?? ""} limits preset`.replace("  ", " "),
   "cleanup.save": () => "Saved the cleanup settings",
   "library.track_edit": () => "Edited a track",
+  "schedule.show_save": () => "Saved a show",
+  "schedule.show_delete": () => "Removed a show",
   "library.track_delete": (t) => `Deleted ${t ?? "some"} ${t === "1" ? "track" : "tracks"}`,
 };
 
