@@ -43,6 +43,9 @@ export async function openPage(page: Page, path: string, size: { width: number; 
     const slot = document.querySelector('[data-slot="shell.account"]');
     return slot === null || slot.querySelector('nav[aria-label="Account"]') !== null;
   });
+  // A screen that reads its data on load (the setup checklist on /admin) swaps a skeleton for content, and the focusable
+  // controls change with it. Wait until no skeleton is left, so a spec that tags or counts controls sees the settled page.
+  await page.waitForFunction(() => document.querySelector('[role="status"][aria-label^="Loading"]') === null);
 }
 
 /**
