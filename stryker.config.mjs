@@ -30,6 +30,8 @@ export default {
     "worker/routes/rateLimitSeed.ts",
     "platform/contracts/permissions.ts",
     "platform/adapters/auth/SqlUserStore.ts",
+    "platform/adapters/audit/SqlAuditLog.ts",
+    "worker/audit.ts",
     "platform/adapters/auth/SqlResetCodeStore.ts",
     "platform/adapters/auth/AccountService.ts",
     "platform/adapters/coordinator/SqlCoordinator.ts",

@@ -210,3 +210,8 @@ export interface AccountRules {
   readonly passwordMinLength: number;
   readonly passwordMaxLength: number;
 }
+
+/** The form in which a username is stored and compared: no outer spaces, lower case. */
+export function normalizeUsername(raw: string): string {
+  return raw.trim().toLowerCase();
+}

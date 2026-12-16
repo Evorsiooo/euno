@@ -37,11 +37,17 @@ export function sentenceOf(row: Pick<AuditRow, "action" | "target">): string {
 }
 
 /** Start of a local calendar day in UTC milliseconds, or null when the text is not a day. */
-function dayStart(day: string, plusDays: number): number | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+function dayStart(text: string, plusDays: number): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
   if (match === null) return null;
-  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + plusDays);
-  return Number.isNaN(date.getTime()) ? null : date.getTime();
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(year, month - 1, day + plusDays);
+  date.setFullYear(year, month - 1, day + plusDays);
+  // A day that rolled over (31 February) or lies before 1970 (the server takes no negative time) is not a day.
+  const real = new Date(year, month - 1, day);
+  real.setFullYear(year, month - 1, day);
+  const valid = real.getFullYear() === year && real.getMonth() === month - 1 && real.getDate() === day && year >= 1971;
+  return valid ? date.getTime() : null;
 }
 
 /** The request address for a filter and a continue marker. The end day is included, so the server gets the start of the next day. */
@@ -51,7 +57,7 @@ export function auditPath(filter: AuditFilter, before: string | null): string {
   const to = dayStart(filter.toDay, 1);
   if (from !== null) query.set("from", String(from));
   if (to !== null) query.set("to", String(to));
-  if (filter.person.trim() !== "") query.set("actor", filter.person.trim());
+  if (filter.person.trim() !== "") query.set("actor", filter.person.trim().toLowerCase());
   if (before !== null) query.set("before", before);
   const text = query.toString();
   return text === "" ? "/api/admin/audit" : `/api/admin/audit?${text}`;

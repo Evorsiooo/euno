@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { hasPermission, type AuditAction, type AuditActorKind, type AuditEntry, type AuditQuery } from "../../platform/contracts";
+import { hasPermission, normalizeUsername, type AuditAction, type AuditActorKind, type AuditEntry, type AuditQuery } from "../../platform/contracts";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
 import { routeRateLimit } from "./rateLimitSeed";
 
@@ -42,7 +42,7 @@ function queryOf(input: z.infer<typeof querySchema>): Omit<AuditQuery, "limit"> 
   return {
     ...(input.from === undefined ? {} : { fromUtcMs: input.from }),
     ...(input.to === undefined ? {} : { toUtcMs: input.to }),
-    ...(input.actor === undefined ? {} : { actorName: input.actor }),
+    ...(input.actor === undefined ? {} : { actorName: normalizeUsername(input.actor) }),
     ...(input.before === undefined ? {} : { before: { atUtcMs, id } }),
   };
 }

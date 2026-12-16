@@ -19,6 +19,13 @@ describe("audit log requests and answers", () => {
     expect(auditPath({ fromDay: "yesterday", toDay: "2026-13-45x", person: "  " }, null)).toBe("/api/admin/audit");
   });
 
+  it("treats a day that rolls over or lies before 1970 as no day, and lowercases the name", () => {
+    expect(auditPath({ fromDay: "2026-02-31", toDay: "2026-13-45", person: "" }, null)).toBe("/api/admin/audit");
+    expect(auditPath({ fromDay: "1969-05-05", toDay: "0050-01-01", person: "" }, null)).toBe("/api/admin/audit");
+    expect(new URL(auditPath({ ...NO_FILTER, person: "Anna" }, null), "https://x.test").searchParams.get("actor")).toBe("anna");
+    expect(auditPath({ fromDay: "2028-02-29", toDay: "", person: "" }, null)).toContain("from=");
+  });
+
   it("knows a backwards range, and treats an open end as fine", () => {
     expect(rangeIsBackwards({ fromDay: "2026-03-06", toDay: "2026-03-05", person: "" })).toBe(true);
     expect(rangeIsBackwards({ fromDay: "2026-03-05", toDay: "2026-03-05", person: "" })).toBe(false);

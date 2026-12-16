@@ -55,6 +55,15 @@ describe("audit log routes", () => {
     expect(text).not.toMatch(/another long|"id"|userId/);
   });
 
+  it("writes the name as the account holds it, and finds a person whatever the capitals", async () => {
+    const t = build();
+    const admin = await adminCookie(t);
+    await t.call("POST", "/api/admin/users", admin, { username: " Anna ", password: PASSWORD, role: "dj" });
+    await t.call("POST", "/api/admin/accounts/reset-code", admin, { username: "ANNA" });
+    expect((await read(t, admin)).entries.map((e) => e.target)).toEqual(["anna", "anna"]);
+    expect((await read(t, admin, "?actor=ADMIN")).entries).toHaveLength(2);
+  });
+
   it("records nothing for a refused or failed change", async () => {
     const t = build();
     const admin = await adminCookie(t);
