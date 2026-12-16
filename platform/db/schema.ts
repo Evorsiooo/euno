@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { check, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 /**
  * Baseline SQLite schema shared across Cloudflare D1, Turso/libSQL, and local
@@ -182,3 +182,38 @@ export const voiceSessions = sqliteTable("voice_sessions", {
   version: integer("version").notNull(),
   updatedAtUtcMs: integer("updated_at_utc_ms").notNull(),
 });
+
+/**
+ * The track library (ux-spec 5.2). A row exists once the audio is stored and checked (`finalize`), so there is no
+ * "preparing" or "failed" row. `stored_object_id` points at the audio; one stored object may serve several tracks, so
+ * the bytes are removed only when the last track that uses them goes. Cue points are whole milliseconds from the start.
+ */
+export const tracks = sqliteTable(
+  "tracks",
+  {
+    id: text("id").primaryKey(),
+    storedObjectId: text("stored_object_id").notNull(),
+    title: text("title").notNull(),
+    artist: text("artist").notNull(),
+    album: text("album").notNull(),
+    artistKey: text("artist_key").notNull(),
+    albumKey: text("album_key").notNull(),
+    durationMs: integer("duration_ms").notNull(),
+    bpm: real("bpm"),
+    energy: real("energy"),
+    camelotKey: text("camelot_key"),
+    integratedLufs: real("integrated_lufs"),
+    cueStartMs: integer("cue_start_ms"),
+    cueIntroMs: integer("cue_intro_ms"),
+    cueOutroMs: integer("cue_outro_ms"),
+    cueEndMs: integer("cue_end_ms"),
+    isJingle: integer("is_jingle").notNull().default(0),
+    allowLoopMix: integer("allow_loop_mix").notNull().default(0),
+    createdAtUtcMs: integer("created_at_utc_ms").notNull(),
+  },
+  (table) => [
+    check("tracks_duration_check", sql`${table.durationMs} > 0`),
+    index("tracks_created_idx").on(table.createdAtUtcMs, table.id),
+    index("tracks_object_idx").on(table.storedObjectId),
+  ],
+);

@@ -119,6 +119,8 @@ async function buildRuntime(env: Env): Promise<HostRuntime> {
   });
   const voiceLog = (detail: string): void => console.error(`euno: voice: ${detail}`);
   const voice = createVoiceRouter({ config: config.voice, usage, log: voiceLog });
+  const storage =
+    r2 === null ? null : createR2Storage({ bucket: env.MEDIA_PRIMARY, config: r2, database: usage.database, settings: usage.settings });
   const services: AppServices = {
     coordinator,
     usage,
@@ -126,13 +128,14 @@ async function buildRuntime(env: Env): Promise<HostRuntime> {
     voice,
     responseCache: workerResponseCache,
     voiceShows: createVoiceShowService(voice, usage, voiceLog),
-    // Cleanup deletes objects, so it runs only when R2 storage is set up (`R2_PUBLIC_URL`).
+    // Cleanup and the Library delete objects, so they run only when R2 storage is set up (`R2_PUBLIC_URL`).
+    storage,
     cleanup:
-      r2 === null
+      storage === null
         ? null
         : createCleanupServices({
             db: usage.database,
-            storage: createR2Storage({ bucket: env.MEDIA_PRIMARY, config: r2, database: usage.database, settings: usage.settings }),
+            storage,
             settings: usage.settings,
             log: (detail) => console.error(`euno: cleanup: ${detail}`),
           }),

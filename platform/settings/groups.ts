@@ -25,6 +25,8 @@ import {
   STUDIO_MAX_TEXT_LENGTH,
 } from "../../core";
 import { APPEARANCE_GROUP, HOMEPAGE_GROUP } from "./lookGroups";
+import { AUDIT_GROUP } from "./auditGroup";
+import { LIBRARY_GROUP } from "./libraryGroup";
 import { STATION_GROUP } from "./stationGroup";
 import { defineGroup, flag, idList, int, intList, num, originList, rate, type GroupValues, type SettingsGroup } from "./fields";
 
@@ -112,6 +114,8 @@ export const RATE_LIMITS_GROUP = defineGroup("rateLimits", "admin", {
   "admin.users.write": rate(30, 60),
   "admin.audit.read": rate(60, 60),
   "admin.setup.read": rate(60, 60),
+  "admin.library.read": rate(120, 60),
+  "admin.library.write": rate(60, 60),
   "admin.accounts.resetCode": rate(30, 60),
   "studio.voice.join": rate(30, 60),
   "studio.voice.end": rate(30, 60),
@@ -373,15 +377,6 @@ export const ACCOUNTS_GROUP = defineGroup(
   (v) => v.usernameMinLength <= v.usernameMaxLength && v.passwordMinLength <= v.passwordMaxLength,
 );
 
-/**
- * The audit log (group 18): how long entries are kept and how many one page of the viewer holds. UNVALIDATED starting
- * values. Entries past retention are removed when the next entry is written, so there is no separate job to run.
- */
-export const AUDIT_GROUP = defineGroup("audit", "admin", {
-  retentionDays: int(180, 1, 3_650),
-  listPageSize: int(50, 1, 500),
-});
-
 export const SETTINGS_GROUPS = {
   voice: VOICE_GROUP,
   rateLimits: RATE_LIMITS_GROUP,
@@ -402,6 +397,7 @@ export const SETTINGS_GROUPS = {
   accounts: ACCOUNTS_GROUP,
   storage: STORAGE_GROUP,
   audit: AUDIT_GROUP,
+  library: LIBRARY_GROUP,
   station: STATION_GROUP,
   appearance: APPEARANCE_GROUP,
   homepage: HOMEPAGE_GROUP,

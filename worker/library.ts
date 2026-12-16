@@ -1,0 +1,78 @@
+import { SqlLibraryStore } from "../platform/adapters/library";
+import { type LibraryStore, type ObjectStorage, type Track, type TrackCues, type TrackEdit } from "../platform/contracts";
+import { SETTINGS_GROUPS } from "../platform/settings";
+import type { AppServices } from "./app";
+import type { LibraryRuntime } from "./routes/library";
+
+interface LibraryDeps {
+  readonly store: LibraryStore;
+  /** Null when no object storage is set up: tracks can be edited but their audio cannot be removed. */
+  readonly storage: ObjectStorage | null;
+  readonly settings: () => Promise<{ readonly listPageSize: number; readonly maxTagLength: number; readonly maxBulkTracks: number; readonly searchMaxLength: number }>;
+  readonly log: (detail: string) => void;
+}
+
+/** The set cue points, in order, must not go backwards and must fit inside the track. */
+export function cuesAreValid(cues: TrackCues, durationMs: number): boolean {
+  const set = [cues.startMs, cues.introMs, cues.outroMs, cues.endMs].filter((value): value is number => value !== null);
+  const whole = set.every((value) => Number.isInteger(value) && value >= 0 && value <= durationMs);
+  return whole && set.every((value, index) => index === 0 || value >= (set[index - 1] ?? 0));
+}
+
+/** Builds the Library runtime from its parts. Kept apart from the host wiring so tests can use fakes. */
+export function makeLibraryRuntime(deps: LibraryDeps): LibraryRuntime {
+  return {
+    settings: deps.settings,
+    async list(query) {
+      const { listPageSize } = await deps.settings();
+      const rows = await deps.store.list({ ...query, limit: listPageSize + 1 });
+      return { tracks: rows.slice(0, listPageSize), more: rows.length > listPageSize };
+    },
+    async edit(id: string, edit: TrackEdit) {
+      const { maxTagLength } = await deps.settings();
+      const tagsFit = [edit.title, edit.artist, edit.album].every((tag) => tag.length <= maxTagLength);
+      if (edit.title.trim().length === 0 || !tagsFit) return "invalid";
+      const track: Track | null = await deps.store.get(id);
+      if (track === null) return "not_found";
+      if (!cuesAreValid(edit.cues, track.durationMs)) return "invalid";
+      const done = await deps.store.edit(id, {
+        ...edit,
+        title: edit.title.trim(),
+        artist: edit.artist.trim(),
+        album: edit.album.trim(),
+      });
+      return done ? "done" : "not_found";
+    },
+    async remove(ids: readonly string[]) {
+      const unused = await deps.store.remove(ids);
+      const gone: string[] = [];
+      for (const object of unused) {
+        if (deps.storage === null) continue;
+        try {
+          await deps.storage.delete(object.targetId, object.objectKey);
+          gone.push(object.storedObjectId);
+        } catch (error) {
+          // The track is already gone; the audio stays in the bucket until a later removal or sweep finds it.
+          deps.log(`library: could not remove stored audio: ${error instanceof Error ? error.message : "unknown_error"}`);
+        }
+      }
+      await deps.store.forgetObjects(gone);
+    },
+  };
+}
+
+/** Wires the Library to the app's own database, settings and object storage. */
+export function createLibraryRuntime(services: AppServices, log: (detail: string) => void = (detail) => console.error(`euno: ${detail}`)): LibraryRuntime {
+  return makeLibraryRuntime({
+    store: new SqlLibraryStore(services.usage.database),
+    storage: services.storage ?? null,
+    settings: async () => {
+      try {
+        return (await services.settings?.get("library")) ?? SETTINGS_GROUPS.library.defaults;
+      } catch {
+        return SETTINGS_GROUPS.library.defaults;
+      }
+    },
+    log,
+  });
+}

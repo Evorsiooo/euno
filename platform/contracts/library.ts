@@ -1,0 +1,81 @@
+/**
+ * The track library (ux-spec 5.2): one row per track that finished `finalize`. A track points at its stored audio
+ * (`stored_objects`) and carries the tags, cue points and flags the admin can edit. The Preparing and Failed states of
+ * a file live only in the Add tracks panel; a track exists here once it is stored and checked.
+ */
+
+export interface TrackCues {
+  /** Where playback starts, the intro ends, the outro starts and the track ends, in whole milliseconds from the start. Null when not set. */
+  readonly startMs: number | null;
+  readonly introMs: number | null;
+  readonly outroMs: number | null;
+  readonly endMs: number | null;
+}
+
+/** What a track is, as the library holds it. */
+export interface Track {
+  readonly id: string;
+  readonly storedObjectId: string;
+  readonly title: string;
+  readonly artist: string;
+  readonly album: string;
+  /** Lower-case, trimmed copies used by repeat avoidance (`core/automix`). Empty when the tag is empty. */
+  readonly artistKey: string;
+  readonly albumKey: string;
+  readonly durationMs: number;
+  readonly bpm: number | null;
+  readonly energy: number | null;
+  readonly camelotKey: string | null;
+  readonly integratedLufs: number | null;
+  readonly cues: TrackCues;
+  readonly isJingle: boolean;
+  readonly allowLoopMix: boolean;
+  readonly createdAtUtcMs: number;
+}
+
+/** The fields a new track needs; the store adds `id` and `createdAtUtcMs`. */
+export type NewTrack = Omit<Track, "id" | "createdAtUtcMs" | "artistKey" | "albumKey"> & { readonly id: string; readonly createdAtUtcMs: number };
+
+/** The fields the admin may change on a track. */
+export interface TrackEdit {
+  readonly title: string;
+  readonly artist: string;
+  readonly album: string;
+  readonly cues: TrackCues;
+  readonly isJingle: boolean;
+  readonly allowLoopMix: boolean;
+}
+
+export interface TrackQuery {
+  /** Part of the title, artist or album, any case. */
+  readonly search?: string;
+  readonly jingle?: boolean;
+  /** Keyset position: continue after this track in newest-first order. */
+  readonly after?: { readonly createdAtUtcMs: number; readonly id: string };
+  readonly limit: number;
+}
+
+/** A stored object that no track refers to any more, ready to be removed from its bucket. */
+export interface UnusedObject {
+  readonly storedObjectId: string;
+  readonly targetId: string;
+  readonly objectKey: string;
+}
+
+export interface LibraryStore {
+  add(track: NewTrack): Promise<void>;
+  get(id: string): Promise<Track | null>;
+  /** Newest first. */
+  list(query: TrackQuery): Promise<readonly Track[]>;
+  /** False when the track does not exist. */
+  edit(id: string, edit: TrackEdit): Promise<boolean>;
+  /** Removes the tracks and returns the stored objects that nothing refers to afterwards. Unknown ids are ignored. */
+  remove(ids: readonly string[]): Promise<readonly UnusedObject[]>;
+  /** Forgets the stored-object rows after their bytes are gone from the bucket. */
+  forgetObjects(storedObjectIds: readonly string[]): Promise<void>;
+}
+
+/** The lower-case, trimmed key repeat avoidance compares. */
+export function tagKey(tag: string): string {
+  return tag.trim().toLowerCase();
+}

@@ -31,6 +31,8 @@ export default {
     "platform/contracts/permissions.ts",
     "platform/adapters/auth/SqlUserStore.ts",
     "platform/adapters/audit/SqlAuditLog.ts",
+    "platform/adapters/library/SqlLibraryStore.ts",
+    "worker/library.ts",
     "worker/audit.ts",
     "platform/adapters/auth/SqlResetCodeStore.ts",
     "platform/adapters/auth/AccountService.ts",
