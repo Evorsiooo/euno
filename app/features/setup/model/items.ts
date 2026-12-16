@@ -23,7 +23,8 @@ export function setupItemsFromAnswer(body: unknown): readonly SetupItem[] | null
     const step = SETUP_STEPS[id];
     if (step !== undefined) out.push({ id, done, ...step });
   }
-  return out;
+  // An empty list (nothing the screen knows) must not read as "all done".
+  return out.length === 0 ? null : out;
 }
 
 /** The first step that is not done, or null when all are. */

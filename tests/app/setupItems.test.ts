@@ -12,6 +12,9 @@ describe("setup checklist answers", () => {
     expect(setupItemsFromAnswer(null)).toBeNull();
     expect(setupItemsFromAnswer({ items: "x" })).toBeNull();
     expect(setupItemsFromAnswer({ items: [{ id: "admin", done: "yes" }] })).toBeNull();
+    // Nothing known must not look like a finished setup.
+    expect(setupItemsFromAnswer({ items: [] })).toBeNull();
+    expect(setupItemsFromAnswer({ items: [{ id: "unknown", done: true }] })).toBeNull();
   });
 
   it("names the first step that is not done, or none", () => {
