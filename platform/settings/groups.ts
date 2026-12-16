@@ -27,6 +27,7 @@ import {
 import { APPEARANCE_GROUP, HOMEPAGE_GROUP } from "./lookGroups";
 import { AUDIT_GROUP } from "./auditGroup";
 import { LIBRARY_GROUP } from "./libraryGroup";
+import { PLAYER_GROUP } from "./playerGroup";
 import { STATION_GROUP } from "./stationGroup";
 import { defineGroup, flag, idList, int, intList, num, originList, rate, type GroupValues, type SettingsGroup } from "./fields";
 
@@ -401,6 +402,7 @@ export const SETTINGS_GROUPS = {
   station: STATION_GROUP,
   appearance: APPEARANCE_GROUP,
   homepage: HOMEPAGE_GROUP,
+  player: PLAYER_GROUP,
 } as const;
 
 /** The `server` setting group: timeouts, caches and retry timings. */

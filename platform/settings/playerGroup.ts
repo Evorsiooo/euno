@@ -1,0 +1,20 @@
+import { defineGroup, flag, int } from "./fields";
+
+/**
+ * The browser player (public group, read by the player): the "Are you still listening?" prompt, which is off until
+ * the station turns it on, and a few timings of the player's own. UNVALIDATED starting values; the bounds are only
+ * safety limits against typos.
+ * - `idlePromptAfterMs`: how long a listener may be quiet before the question.
+ * - `autoPauseAfterPromptMs`: how long the player waits for an answer before it pauses the sound.
+ * - `idleCheckIntervalMs`: how often the player checks that idle time.
+ * - `deckPreRollMs`: how early the next track's player starts, silent, so its fade-in can be exact.
+ * - `rateRampStepMs`: how often a tempo-matching speed ease-back is updated.
+ */
+export const PLAYER_GROUP = defineGroup("player", "public", {
+  idlePromptEnabled: flag(false),
+  idlePromptAfterMs: int(7_200_000, 60_000, 86_400_000),
+  autoPauseAfterPromptMs: int(300_000, 10_000, 3_600_000),
+  idleCheckIntervalMs: int(15_000, 1_000, 600_000),
+  deckPreRollMs: int(400, 0, 10_000),
+  rateRampStepMs: int(50, 10, 5_000),
+});
