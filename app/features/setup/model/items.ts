@@ -1,0 +1,32 @@
+import { field } from "../../../entities/session/json";
+
+/**
+ * The steps of the first-run checklist the screen can show, by the id the server uses. A later step of Phase 4 adds
+ * its line here and its check to `worker/routes/setup.ts`. An id the screen does not know is left out.
+ */
+export const SETUP_STEPS: Readonly<Record<string, { readonly label: string; readonly hint: string; readonly path: string }>> = {
+  admin: { label: "Create the admin account", hint: "Done when the first admin signs in.", path: "/admin/users" },
+  limits: { label: "Choose your limits", hint: "Free plan, paid plan or custom.", path: "/admin/settings/limits" },
+};
+
+export type SetupItem = { readonly id: string; readonly done: boolean; readonly label: string; readonly hint: string; readonly path: string };
+
+/** Reads the answer. Null when it does not have the expected shape. Exported for tests. */
+export function setupItemsFromAnswer(body: unknown): readonly SetupItem[] | null {
+  const items = field(body, "items");
+  if (!Array.isArray(items)) return null;
+  const out: SetupItem[] = [];
+  for (const item of items as unknown[]) {
+    const id = field(item, "id");
+    const done = field(item, "done");
+    if (typeof id !== "string" || typeof done !== "boolean") return null;
+    const step = SETUP_STEPS[id];
+    if (step !== undefined) out.push({ id, done, ...step });
+  }
+  return out;
+}
+
+/** The first step that is not done, or null when all are. */
+export function nextStepId(items: readonly SetupItem[]): string | null {
+  return items.find((item) => !item.done)?.id ?? null;
+}

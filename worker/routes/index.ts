@@ -3,6 +3,7 @@ import { createAuditRoutes, type AuditRouteServices } from "./audit";
 import { createAccountRoutes, type AccountRouteServices } from "./accounts";
 import { createAdminCleanupRoutes, type CleanupRouteServices } from "./cleanup";
 import { createUserAdminRoutes } from "./userAdmin";
+import { createSetupRoutes } from "./setup";
 import { createClockRoute } from "./clock";
 import { createAdminPingRoute, createHealthRoute } from "./health";
 import { createSettingsRoutes, type SettingsRouteServices } from "./settings";
@@ -46,6 +47,7 @@ export function createApiRoutes<TBindings>(
     ...createAccountRoutes<TBindings>(services),
     ...createUserAdminRoutes<TBindings>(services),
     ...createAuditRoutes<TBindings>(services),
+    ...createSetupRoutes<TBindings>(services),
     ...createVoiceRoutes<TBindings>(services),
   ];
 }
