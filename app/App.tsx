@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { AuditScreen } from "./features/audit/ui/audit-screen";
 import { OverviewScreen } from "./features/setup/ui/overview-screen";
+import { AppearanceScreen } from "./features/look-settings/ui/appearance-screen";
+import { HomepageScreen } from "./features/look-settings/ui/homepage-screen";
 import { StationScreen } from "./features/station-settings/ui/station-screen";
 import { UsersScreen } from "./features/users/ui/users-screen";
 import { AuthScreens } from "./features/auth/ui/auth-screens";
@@ -8,7 +10,7 @@ import { navigate, usePathname } from "./navigation/location";
 import { findRoute } from "./navigation/registry";
 import { EmbedShell } from "./shells/embed-shell";
 import { FramePage, NotFoundPage } from "./shells/frame-page";
-import { useStation } from "./entities/station/station";
+import { applyAppearance, useStation } from "./entities/station/station";
 import { ShellFrame } from "./shells/shell-frame";
 import { TooltipProvider } from "./shared/ui/tooltip";
 
@@ -24,6 +26,8 @@ const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/admin": () => <OverviewScreen onNavigate={navigate} />,
   "/admin/users": () => <UsersScreen />,
   "/admin/settings/station": () => <StationScreen />,
+  "/admin/settings/appearance": () => <AppearanceScreen />,
+  "/admin/settings/homepage": () => <HomepageScreen />,
   "/admin/settings/audit-log": () => <AuditScreen />,
 };
 
@@ -41,7 +45,12 @@ function titleOf(route: ReturnType<typeof findRoute>): string {
 /** The app root: picks the page frame for the address. The pages are empty frames until Phase 4. */
 export function App() {
   const pathname = usePathname();
-  const { name: stationName } = useStation();
+  const station = useStation();
+  const stationName = station.name;
+  // The design showcase sets its own theme to show both, so the station's default is left alone there.
+  useEffect(() => {
+    if (pathname !== SHOWCASE_PATH) applyAppearance(station);
+  }, [station, pathname]);
   const route = findRoute(pathname);
   const pageTitle = titleOf(route);
   useEffect(() => {

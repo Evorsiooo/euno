@@ -1,0 +1,103 @@
+import { useEffect, useState, type FormEvent } from "react";
+import type { HomeBlockSetting, HomeLink } from "../../../../core";
+import { Button } from "../../../shared/ui/button";
+import { TextField } from "../../../shared/ui/field";
+import { Section } from "../../../shared/ui/section";
+import { Switch } from "../../../shared/ui/toggle";
+import { BLOCK_LABELS, MAX_HOME_LINKS, homepageFromSettings, linksForSave, linksLookValid, moveBlock, type Homepage } from "../model/homepage";
+import { useGroup, type SaveResult } from "../model/useGroup";
+import { ResultNotice } from "./result-notice";
+import { SettingsPage } from "./settings-page";
+
+function BlockRow({ block, index, last, onChange, onMove }: { block: HomeBlockSetting; index: number; last: boolean; onChange: (enabled: boolean) => void; onMove: (direction: -1 | 1) => void }) {
+  const name = BLOCK_LABELS[block.id];
+  return (
+    <li className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-line py-1 last:border-b-0">
+      <Switch label={name} checked={block.enabled} onCheckedChange={onChange} />
+      <span className="flex gap-2">
+        <Button variant="secondary" aria-label={`Move ${name} up`} disabled={index === 0} focusableWhenDisabled onClick={() => onMove(-1)}>
+          Up
+        </Button>
+        <Button variant="secondary" aria-label={`Move ${name} down`} disabled={last} focusableWhenDisabled onClick={() => onMove(1)}>
+          Down
+        </Button>
+      </span>
+    </li>
+  );
+}
+
+function LinkRow({ link, index, onChange, onRemove }: { link: HomeLink; index: number; onChange: (next: HomeLink) => void; onRemove: () => void }) {
+  return (
+    <li className="flex min-w-0 flex-col gap-2 border-b border-line py-3 last:border-b-0">
+      <TextField label={`Link ${index + 1} label`} maxLength={60} value={link.label} onChange={(e) => onChange({ ...link, label: e.target.value })} />
+      <TextField label={`Link ${index + 1} address`} type="url" inputMode="url" autoCapitalize="none" spellCheck={false} maxLength={300} value={link.url} onChange={(e) => onChange({ ...link, url: e.target.value })} />
+      <Button variant="secondary" aria-label={`Remove link ${index + 1}`} onClick={onRemove} className="self-start">
+        Remove
+      </Button>
+    </li>
+  );
+}
+
+function Form({ initial, saving, result, onSave, onEdit }: { initial: Homepage; saving: boolean; result: SaveResult; onSave: (value: Homepage) => void; onEdit: () => void }) {
+  const [draft, setDraft] = useState(initial);
+  useEffect(() => setDraft(initial), [initial]);
+  const edit = (next: Partial<Homepage>) => {
+    onEdit();
+    setDraft({ ...draft, ...next });
+  };
+  const valid = linksLookValid(draft.links);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (valid) onSave({ blocks: draft.blocks, links: linksForSave(draft.links) });
+  };
+  return (
+    <form onSubmit={submit} className="flex max-w-dialog min-w-0 flex-col" aria-label="Homepage">
+      <Section title="Blocks" description="Switch a block on or off and put them in the order visitors see.">
+        <ul aria-label="Homepage blocks" className="flex min-w-0 flex-col">
+          {draft.blocks.map((block, index) => (
+            <BlockRow
+              key={block.id}
+              block={block}
+              index={index}
+              last={index === draft.blocks.length - 1}
+              onChange={(enabled) => edit({ blocks: draft.blocks.map((b) => (b.id === block.id ? { ...b, enabled } : b)) })}
+              onMove={(direction) => edit({ blocks: moveBlock(draft.blocks, index, direction) })}
+            />
+          ))}
+        </ul>
+      </Section>
+      <Section title="Custom links" description="Links shown in the Custom links block. Use web addresses that start with https:// or http://.">
+        {draft.links.length === 0 ? <p className="text-fg-muted">No links yet.</p> : null}
+        <ul aria-label="Custom links" className="flex min-w-0 flex-col">
+          {draft.links.map((link, index) => (
+            <LinkRow
+              key={index}
+              link={link}
+              index={index}
+              onChange={(next) => edit({ links: draft.links.map((l, i) => (i === index ? next : l)) })}
+              onRemove={() => edit({ links: draft.links.filter((_, i) => i !== index) })}
+            />
+          ))}
+        </ul>
+        <Button variant="secondary" disabled={draft.links.length >= MAX_HOME_LINKS} focusableWhenDisabled onClick={() => edit({ links: [...draft.links, { label: "", url: "" }] })} className="self-start">
+          Add a link
+        </Button>
+        {valid ? null : <p role="status" className="text-caption break-anywhere text-error">Each link needs a label and a web address that starts with https:// or http://.</p>}
+      </Section>
+      <ResultNotice result={result} />
+      <Button type="submit" variant="primary" disabled={saving || !valid} focusableWhenDisabled className="mt-4 self-start">
+        {saving ? "Saving" : "Save changes"}
+      </Button>
+    </form>
+  );
+}
+
+/** The Admin "Homepage" settings page (ux-spec 6.3): which blocks the Home shows, in what order, and the custom links. */
+export function HomepageScreen() {
+  const { load, reload, saving, result, save, clearResult } = useGroup("homepage", homepageFromSettings);
+  return (
+    <SettingsPage title="Homepage" load={load} reload={reload}>
+      {(value) => <Form initial={value} saving={saving} result={result} onSave={save} onEdit={clearResult} />}
+    </SettingsPage>
+  );
+}
