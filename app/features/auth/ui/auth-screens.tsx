@@ -4,7 +4,8 @@ import { TextField } from "../../../shared/ui/field";
 import { Heading } from "../../../shared/ui/heading";
 import { Notice } from "../../../shared/ui/notice";
 import { Surface } from "../../../shared/ui/surface";
-import { homeFor } from "../model/authRequest";
+import { rememberSignedIn } from "../../../entities/session/hint";
+import { homeFor } from "../../../entities/session/roles";
 import { failureMessage, type AuthScreen } from "../model/messages";
 import { useAuthForm } from "../model/useAuthForm";
 
@@ -73,7 +74,10 @@ function Form({ screen, onSubmit, pending, failure, submitLabel, pendingLabel, c
 function SignIn({ onNavigate }: Pick<AuthScreensProps, "onNavigate">) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const form = useAuthForm("/api/auth/sign-in", (outcome) => onNavigate(homeFor(outcome.role)));
+  const form = useAuthForm("/api/auth/sign-in", (outcome) => {
+    rememberSignedIn();
+    onNavigate(homeFor(outcome.role));
+  });
   return (
     <>
       <Form screen="sign-in" onSubmit={() => form.submit({ username, password })} pending={form.pending} failure={form.failure} submitLabel="Sign in" pendingLabel="Signing in">
@@ -115,7 +119,10 @@ function Setup({ onNavigate }: Pick<AuthScreensProps, "onNavigate">) {
   const [setupCode, setSetupCode] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const form = useAuthForm("/api/auth/setup", () => onNavigate("/admin"));
+  const form = useAuthForm("/api/auth/setup", () => {
+    rememberSignedIn();
+    onNavigate("/admin");
+  });
   return (
     <Form screen="setup" onSubmit={() => form.submit({ setupCode, username, password })} pending={form.pending} failure={form.failure} submitLabel="Create admin" pendingLabel="Creating admin">
       <TextField label="Setup code" name="setup-code" autoComplete="off" autoCapitalize="none" spellCheck={false} required value={setupCode} onChange={(e) => setSetupCode(e.target.value)} />

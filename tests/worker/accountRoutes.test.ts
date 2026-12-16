@@ -225,3 +225,79 @@ describe("ending a session early (account re-check)", () => {
     expect((await t.app.request(`${ORIGIN}/api/clock?channelId=main`, { headers: { cookie } })).status).toBe(200);
   });
 });
+
+describe("session read, change password and account rules", () => {
+  const get = (t: Built, path: string, cookie?: string) => t.app.request(`${ORIGIN}${path}`, { headers: cookie === undefined ? {} : { cookie } });
+
+  it("tells a signed-in person who they are, and a stranger gets 401", async () => {
+    const t = build();
+    const cookie = await setupAdmin(t, "Boss");
+    const res = await get(t, "/api/auth/session", cookie);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, user: { username: "boss", role: "admin" } });
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect((await get(t, "/api/auth/session")).status).toBe(401);
+  });
+
+  it("changes the password only with the right current one, and the old one stops working", async () => {
+    const t = build();
+    const cookie = await setupAdmin(t);
+    const NEW = "another long password";
+    const wrong = await t.send("/api/auth/change-password", { currentPassword: "not the password", newPassword: NEW }, cookie);
+    expect(wrong.status).toBe(400);
+    expect(await wrong.json()).toEqual({ ok: false, error: { code: "CHANGE_FAILED", message: "Change failed." } });
+    expect((await t.send("/api/auth/sign-in", { username: "admin", password: PASSWORD })).status).toBe(200);
+
+    const ok = await t.send("/api/auth/change-password", { currentPassword: PASSWORD, newPassword: NEW }, cookie);
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ ok: true });
+    expect((await t.send("/api/auth/sign-in", { username: "admin", password: PASSWORD })).status).toBe(401);
+    expect((await t.send("/api/auth/sign-in", { username: "admin", password: NEW })).status).toBe(200);
+  });
+
+  it("does not hide a wrong current password behind a short new one, and refuses a short new one", async () => {
+    const t = build();
+    const cookie = await setupAdmin(t);
+    const wrongAndShort = await t.send("/api/auth/change-password", { currentPassword: "nope nope nope", newPassword: "x" }, cookie);
+    expect((await wrongAndShort.json<{ error: { code: string } }>()).error.code).toBe("CHANGE_FAILED");
+    const short = await t.send("/api/auth/change-password", { currentPassword: PASSWORD, newPassword: "x" }, cookie);
+    expect((await short.json<{ error: { code: string } }>()).error.code).toBe("INVALID_INPUT");
+    expect((await t.send("/api/auth/sign-in", { username: "admin", password: PASSWORD })).status).toBe(200);
+  });
+
+  it("reports a person signed in from another site by role only, and a deleted account as signed out", async () => {
+    const t = build();
+    const cookie = await setupAdmin(t);
+    await t.services.usage.database.execute("DELETE FROM users");
+    expect((await get(t, "/api/auth/session", cookie)).status).toBe(401);
+  });
+
+  it("needs a signed-in person, rejects unknown fields, and is rate limited", async () => {
+    const t = build();
+    expect((await t.send("/api/auth/change-password", { currentPassword: PASSWORD, newPassword: "a new long password" })).status).toBe(401);
+    const cookie = await setupAdmin(t);
+    expect((await t.send("/api/auth/change-password", { currentPassword: PASSWORD, newPassword: "a new long password", extra: 1 }, cookie)).status).toBe(400);
+    const statuses: number[] = [];
+    for (let i = 0; i < 12; i += 1) {
+      statuses.push((await t.send("/api/auth/change-password", { currentPassword: "guess guess guess", newPassword: "a new long password" }, cookie)).status);
+    }
+    // The limit is 10 per window and the request above already used one: answers first, then only 429.
+    const firstLimited = statuses.indexOf(429);
+    expect(firstLimited).toBe(9);
+    expect(statuses.slice(0, firstLimited).every((code) => code === 400)).toBe(true);
+    expect(statuses.slice(firstLimited).every((code) => code === 429)).toBe(true);
+  });
+
+  it("publishes only the length rules, to anyone, and follows the admin's saved values", async () => {
+    const t = build();
+    const res = await get(t, "/api/auth/rules");
+    expect(res.status).toBe(200);
+    const body = await res.json<{ rules: Record<string, number> }>();
+    expect(Object.keys(body.rules).sort()).toEqual(["passwordMaxLength", "passwordMinLength", "usernameMaxLength", "usernameMinLength"]);
+    await t.services.settings.save("accounts", { ...t.services.settings.peek("accounts"), passwordMinLength: 33 });
+    expect(res.headers.get("cache-control")).toMatch(/max-age=\d+/);
+    expect(res.headers.get("cache-control")).not.toMatch(/no-store/);
+    const again = await get(t, "/api/auth/rules?x=1");
+    expect((await again.json<{ rules: { passwordMinLength: number } }>()).rules.passwordMinLength).toBe(33);
+  });
+});

@@ -31,7 +31,7 @@ describe("answers a visitor can read", () => {
 
   it("keeps sign-in, setup and reset failures short and generic", () => {
     const account = messages.filter((m) => m.file.endsWith("accounts.ts"));
-    const allowed = new Set(["Invalid request parameters", "Not found", "Reset failed.", "Service unavailable", "Setup failed.", "Sign-in failed."]);
+    const allowed = new Set(["Invalid request parameters", "Not found", "Change failed.", "Reset failed.", "Service unavailable", "Setup failed.", "Sign-in failed."]);
     expect(account.length).toBeGreaterThan(5);
     for (const { text } of account) {
       expect(allowed.has(text), text).toBe(true);

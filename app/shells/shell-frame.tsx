@@ -2,6 +2,8 @@ import { useState, type ReactNode } from "react";
 import { NAVIGATION, type NavEntry, type ShellId } from "../navigation/registry";
 import { Drawer } from "../shared/ui/drawer";
 import { IconButton } from "../shared/ui/button";
+import { navigate } from "../navigation/location";
+import { AccountMenu } from "../widgets/account-menu";
 import { NavLink } from "./nav-link";
 import { Slot } from "./slot";
 
@@ -53,12 +55,21 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
           <div className="flex-1">
             <ShellNav shell={shell} pathname={pathname} />
           </div>
-          {shell === "public" ? null : <Slot id="shell.account" />}
+          {shell === "public" ? null : (
+            <Slot id="shell.account" className="border-t border-line p-3">
+              <AccountMenu onNavigate={navigate} />
+            </Slot>
+          )}
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="flex min-w-0 items-center gap-3 border-b border-line bg-canvas px-4 py-2 tablet:hidden">
             <Drawer trigger={<IconButton label="Open menu" icon="menu" variant="secondary" />} title={STATION_NAME} closeLabel="Close menu" open={menuOpen} onOpenChange={setMenuOpen}>
               <ShellNav shell={shell} pathname={pathname} onNavigate={() => setMenuOpen(false)} />
+              {shell === "public" ? null : (
+                <div className="border-t border-line p-3">
+                  <AccountMenu onNavigate={(path) => { setMenuOpen(false); navigate(path); }} />
+                </div>
+              )}
             </Drawer>
             <p className="min-w-0 text-title font-semibold break-anywhere font-display">{STATION_NAME}</p>
           </header>
@@ -67,7 +78,7 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
           </main>
           {shell === "public" ? (
             <footer className="flex min-w-0 border-t border-line px-4 py-2">
-              <NavLink path="/sign-in" label="Sign in" current={false} />
+              <AccountMenu onNavigate={navigate} compact />
             </footer>
           ) : null}
           {shell === "public" ? <Slot id="player.bar" /> : null}

@@ -1,4 +1,5 @@
-import type { UserRole } from "../../../../platform/contracts";
+import { field } from "../../../entities/session/json";
+import type { UserRole } from "../../../entities/session/roles";
 
 /**
  * What a sign-in, reset or setup request came back as. Only these five outcomes exist on purpose: the screens
@@ -27,18 +28,12 @@ async function readBody(response: Response): Promise<unknown> {
 }
 
 function roleOf(body: unknown): UserRole | null {
-  if (typeof body !== "object" || body === null || !("user" in body)) return null;
-  const user = (body).user;
-  if (typeof user !== "object" || user === null || !("role" in user)) return null;
-  const role = (user).role;
+  const role = field(body, "user", "role");
   return typeof role === "string" && ROLES.includes(role) ? (role as UserRole) : null;
 }
 
 function errorCodeOf(body: unknown): string | null {
-  if (typeof body !== "object" || body === null || !("error" in body)) return null;
-  const error = (body).error;
-  if (typeof error !== "object" || error === null || !("code" in error)) return null;
-  const code = (error).code;
+  const code = field(body, "error", "code");
   return typeof code === "string" ? code : null;
 }
 
@@ -70,11 +65,4 @@ export async function postAuth(endpoint: AuthEndpoint, body: Readonly<Record<str
     if (signal.aborted) throw error;
     return { kind: "unavailable" };
   }
-}
-
-/** The shell a role lands in after signing in (ux-spec 3.6). An unknown role lands on Public. */
-export function homeFor(role: UserRole | null): string {
-  if (role === "admin") return "/admin";
-  if (role === "dj") return "/studio";
-  return "/";
 }
