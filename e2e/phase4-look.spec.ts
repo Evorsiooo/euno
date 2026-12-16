@@ -1,0 +1,145 @@
+import { expect, test, type Page, type Route } from "@playwright/test";
+import { openPage, THEMES, WIDTHS } from "./uiHelpers";
+
+/** Phase 4 step 1 part F2: the Appearance and Homepage settings pages, and the station's accent and theme on the page. */
+
+const json = (route: Route, status: number, body: unknown) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+const BLOCKS = ["live", "nowPlaying", "upNext", "recent", "links"].map((id) => ({ id, enabled: true }));
+type Group = Record<string, unknown>;
+type Mock = { groups: Record<string, Group>; puts: { key: string; body: Group }[]; putStatus: number; failLoad: boolean };
+const fresh = (over: Partial<Mock> = {}): Mock => ({
+  groups: {
+    appearance: { accentHue: 150, accentChroma: 0.165, themeDefault: "system" },
+    homepage: { blocks: BLOCKS, links: [] },
+  },
+  puts: [], putStatus: 200, failLoad: false, ...over,
+});
+
+async function mockSettings(page: Page, mock: Mock): Promise<void> {
+  await page.route("**/api/station-settings", (route) => json(route, 200, { ok: true, settings: { appearance: mock.groups.appearance } }));
+  await page.route("**/api/admin/settings/*", async (route) => {
+    const key = new URL(route.request().url()).pathname.split("/").pop() ?? "";
+    if (route.request().method() === "GET") return mock.failLoad ? json(route, 503, { ok: false }) : json(route, 200, { ok: true, settings: mock.groups[key] });
+    const body = JSON.parse(route.request().postData() ?? "{}") as Group;
+    mock.puts.push({ key, body });
+    if (mock.putStatus === 200) mock.groups[key] = body;
+    return json(route, mock.putStatus, { ok: mock.putStatus === 200 });
+  });
+}
+async function open(page: Page, mock: Mock, path: string, width = 1280, theme: "light" | "dark" = "light") {
+  await mockSettings(page, mock);
+  await openPage(page, path, { width, height: 900 }, theme);
+}
+
+test.describe("accent and theme on the page", () => {
+  test("the station's accent numbers and theme are put on the page, and system leaves the device in charge", async ({ page }) => {
+    const mock = fresh({ groups: { appearance: { accentHue: 250, accentChroma: 0.12, themeDefault: "dark" }, homepage: { blocks: BLOCKS, links: [] } } });
+    await open(page, mock, "/");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    expect(await page.evaluate(() => document.documentElement.style.getPropertyValue("--station-accent-hue"))).toBe("250");
+    expect(await page.evaluate(() => document.documentElement.style.getPropertyValue("--station-accent-chroma"))).toBe("0.12");
+  });
+
+  test("system adds no theme of its own", async ({ page }) => {
+    await open(page, fresh(), "/");
+    await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.+/);
+  });
+});
+
+test.describe("Appearance page", () => {
+  test("loads the saved values, previews, and saves a new accent and theme", async ({ page }) => {
+    const mock = fresh();
+    await open(page, mock, "/admin/settings/appearance");
+    await expect(page.getByRole("heading", { level: 1, name: "Appearance" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "easy to read" })).toBeVisible();
+    const hue = page.getByRole("slider", { name: "Accent colour (hue)" });
+    await hue.focus();
+    await page.keyboard.press("End");
+    await page.getByLabel("Default theme").selectOption("dark");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+    expect(mock.puts).toEqual([{ key: "appearance", body: { accentHue: 360, accentChroma: 0.165, themeDefault: "dark" } }]);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  });
+
+  test("a refused save says what to check, and editing again clears the message", async ({ page }) => {
+    const mock = fresh({ putStatus: 400 });
+    await open(page, mock, "/admin/settings/appearance");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByRole("alert")).toContainText("Check the details and try again.");
+    await page.getByLabel("Default theme").selectOption("light");
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+
+  test("a failed load shows a plain error with Try again, which works", async ({ page }) => {
+    const mock = fresh({ failLoad: true });
+    await open(page, mock, "/admin/settings/appearance");
+    await expect(page.getByRole("alert")).toContainText("Could not load these settings");
+    mock.failLoad = false;
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByLabel("Default theme")).toBeVisible();
+  });
+});
+
+test.describe("Homepage page", () => {
+  const names = (page: Page) => page.getByRole("list", { name: "Homepage blocks" }).getByRole("switch");
+
+  test("lists the blocks in order, switches one off and moves one with the buttons", async ({ page }) => {
+    const mock = fresh();
+    await open(page, mock, "/admin/settings/homepage");
+    await expect(names(page)).toHaveCount(5);
+    await expect(names(page).first()).toHaveAccessibleName("Live show banner");
+    await page.getByRole("button", { name: "Move Up next up" }).click();
+    await expect(names(page).nth(1)).toHaveAccessibleName("Up next");
+    await expect(page.getByRole("button", { name: "Move Live show banner up" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Move Custom links down" })).toBeDisabled();
+    await names(page).nth(3).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+    const sent = mock.puts[0]?.body as { blocks: { id: string; enabled: boolean }[]; links: unknown[] };
+    expect(sent.blocks.map((b) => b.id)).toEqual(["live", "upNext", "nowPlaying", "recent", "links"]);
+    expect(sent.blocks.find((b) => b.id === "recent")?.enabled).toBe(false);
+  });
+
+  test("adds, edits and removes links, drops an empty row and holds back a bad address", async ({ page }) => {
+    const mock = fresh();
+    await open(page, mock, "/admin/settings/homepage");
+    await expect(page.getByText("No links yet.")).toBeVisible();
+    await page.getByRole("button", { name: "Add a link" }).click();
+    await page.getByLabel("Link 1 label").fill("About");
+    await page.getByLabel("Link 1 address").fill("javascript:alert(1)");
+    await expect(page.getByText("Each link needs a label and a web address")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    await page.getByLabel("Link 1 address").fill("https://example.org/about");
+    await page.getByRole("button", { name: "Add a link" }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+    expect((mock.puts[0]?.body as { links: unknown[] }).links).toEqual([{ label: "About", url: "https://example.org/about" }]);
+    await page.getByRole("button", { name: "Remove link 1" }).click();
+    await expect(page.getByLabel("Link 1 label")).toHaveValue("");
+    await page.getByRole("button", { name: "Remove link 1" }).click();
+    await expect(page.getByLabel("Link 1 label")).toHaveCount(0);
+    // After Remove the focus goes to "Add a link", never to a button that now belongs to another row.
+    await expect(page.getByRole("button", { name: "Add a link" })).toBeFocused();
+  });
+
+  test("the Add button stops at the most links", async ({ page }) => {
+    const links = Array.from({ length: 12 }, (_, i) => ({ label: `L${i}`, url: "https://example.org" }));
+    await open(page, fresh({ groups: { appearance: { accentHue: 150, accentChroma: 0.165, themeDefault: "system" }, homepage: { blocks: BLOCKS, links } } }), "/admin/settings/homepage");
+    await expect(page.getByRole("button", { name: "Add a link" })).toBeDisabled();
+  });
+});
+
+test.describe("look settings layout", () => {
+  for (const path of ["/admin/settings/appearance", "/admin/settings/homepage"]) {
+    for (const width of WIDTHS) {
+      for (const theme of THEMES) {
+        test(`${path} has no sideways scroll at ${width}px, ${theme}`, async ({ page }) => {
+          await open(page, fresh(), path, width, theme);
+          await expect(page.getByRole("form")).toBeVisible();
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+        });
+      }
+    }
+  }
+});

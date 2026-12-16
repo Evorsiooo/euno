@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { STATION_FALLBACK, stationFromAnswer } from "../../app/entities/station/station";
+import { STATION_FALLBACK, applyAppearance, stationFromAnswer } from "../../app/entities/station/station";
 import { requestLimit } from "../../app/entities/session/requestLimit";
 import { postAuth } from "../../app/features/auth/model/authRequest";
 import { bodyFromForm, formFromAnswer } from "../../app/features/station-settings/model/stationForm";
@@ -9,7 +9,9 @@ afterEach(() => vi.unstubAllGlobals());
 describe("the public station settings answer", () => {
   it("reads the station values", () => {
     const body = { settings: { station: { name: "Radio Test", tagline: "Hi", timeZone: "Europe/Paris", requestTimeoutSeconds: 20 } } };
-    expect(stationFromAnswer(body)).toEqual({ name: "Radio Test", tagline: "Hi", timeZone: "Europe/Paris", requestTimeoutSeconds: 20 });
+    expect(stationFromAnswer(body)).toEqual({ ...STATION_FALLBACK, name: "Radio Test", tagline: "Hi", timeZone: "Europe/Paris", requestTimeoutSeconds: 20 });
+    const look = { settings: { appearance: { accentHue: 250, accentChroma: 0.12, themeDefault: "dark" } } };
+    expect(stationFromAnswer(look)).toEqual({ ...STATION_FALLBACK, accentHue: 250, accentChroma: 0.12, themeDefault: "dark" });
   });
 
   it("keeps the starting value for anything missing or of the wrong type", () => {
@@ -18,6 +20,29 @@ describe("the public station settings answer", () => {
     expect(stationFromAnswer({ settings: { station: { name: "Only name" } } })).toEqual({ ...STATION_FALLBACK, name: "Only name" });
     expect(stationFromAnswer({ settings: { station: { tagline: "Only tagline" } } })).toEqual({ ...STATION_FALLBACK, tagline: "Only tagline" });
     expect(stationFromAnswer({ settings: { station: { timeZone: "Asia/Tokyo" } } })).toEqual({ ...STATION_FALLBACK, timeZone: "Asia/Tokyo" });
+  });
+});
+
+describe("the accent and theme answer", () => {
+  it("keeps the starting look for values outside the bounds or of the wrong type", () => {
+    for (const appearance of [{ accentHue: 361 }, { accentHue: -1 }, { accentChroma: 0.41 }, { accentChroma: 0.171 }, { accentHue: 150, accentChroma: 0.4 }, { accentChroma: "0.1" }, { themeDefault: "sepia" }]) {
+      expect(stationFromAnswer({ settings: { appearance } })).toEqual(STATION_FALLBACK);
+    }
+    expect(stationFromAnswer({ settings: { appearance: { accentHue: 0, accentChroma: 0 } } })).toMatchObject({ accentHue: 0, accentChroma: 0 });
+    expect(stationFromAnswer({ settings: { appearance: { accentHue: 360, accentChroma: 0.17 } } })).toMatchObject({ accentHue: 360, accentChroma: 0.17 });
+  });
+});
+
+describe("putting the look on the page", () => {
+  it("sets the accent numbers, forces a chosen theme and leaves the device to decide for system", () => {
+    const props = new Map<string, string>();
+    const root = { style: { setProperty: (k: string, v: string) => props.set(k, v) }, dataset: {} as Record<string, string | undefined> };
+    applyAppearance({ ...STATION_FALLBACK, accentHue: 250, accentChroma: 0.12, themeDefault: "dark" }, root as unknown as HTMLElement);
+    expect([props.get("--station-accent-hue"), props.get("--station-accent-chroma"), root.dataset.theme]).toEqual(["250", "0.12", "dark"]);
+    applyAppearance({ ...STATION_FALLBACK, themeDefault: "light" }, root as unknown as HTMLElement);
+    expect(root.dataset.theme).toBe("light");
+    applyAppearance(STATION_FALLBACK, root as unknown as HTMLElement);
+    expect(root.dataset.theme).toBeUndefined();
   });
 });
 

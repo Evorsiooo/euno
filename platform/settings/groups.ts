@@ -24,6 +24,7 @@ import {
   STUDIO_MAX_ID_LENGTH,
   STUDIO_MAX_TEXT_LENGTH,
 } from "../../core";
+import { APPEARANCE_GROUP, HOMEPAGE_GROUP } from "./lookGroups";
 import { STATION_GROUP } from "./stationGroup";
 import { defineGroup, flag, idList, int, intList, num, originList, rate, type GroupValues, type SettingsGroup } from "./fields";
 
@@ -402,6 +403,8 @@ export const SETTINGS_GROUPS = {
   storage: STORAGE_GROUP,
   audit: AUDIT_GROUP,
   station: STATION_GROUP,
+  appearance: APPEARANCE_GROUP,
+  homepage: HOMEPAGE_GROUP,
 } as const;
 
 /** The `server` setting group: timeouts, caches and retry timings. */
