@@ -48,6 +48,28 @@ export const passwordResetCodes = sqliteTable(
 );
 
 /**
+ * The admin audit log (ux-spec 6.10): one row per admin action. It holds the action and its target, never a value.
+ * `actor_name` is a copy, so a row still reads right after its account is deleted (there is no foreign key on purpose).
+ */
+export const auditLog = sqliteTable(
+  "audit_log",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    atUtcMs: integer("at_utc_ms").notNull(),
+    actorId: text("actor_id"),
+    actorName: text("actor_name").notNull(),
+    actorKind: text("actor_kind").notNull(),
+    action: text("action").notNull(),
+    target: text("target"),
+  },
+  (table) => [
+    check("audit_log_actor_kind_check", sql`${table.actorKind} IN ('user', 'ai')`),
+    index("audit_log_time_idx").on(table.atUtcMs, table.id),
+    index("audit_log_actor_idx").on(table.actorName, table.atUtcMs),
+  ],
+);
+
+/**
  * Content-addressed and bucket-pinned object inventory supporting multi-bucket
  * overflow routing and exact storage-byte usage tracking (ADR 0002, ADR 0003).
  */

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { hasPermission, type AccountOperations, type ChannelScope, type UserRole } from "../../platform/contracts";
+import { hasPermission, normalizeUsername, type AccountOperations, type ChannelScope, type UserRole } from "../../platform/contracts";
 import { routeRateLimit } from "./rateLimitSeed";
 import { SERVER_GROUP, publicCacheControl } from "../../platform/settings";
 import type { SettingsRouteServices } from "./settings";
@@ -110,6 +110,7 @@ function sessionRoutes<TBindings>(resolve: Resolve<TBindings>, settings?: Settin
       authorize: () => true,
       rateLimit: routeRateLimit("auth.changePassword"),
       inputSchema: changePasswordSchema,
+      audit: () => ({ action: "account.password_changed", target: null }),
       handler: async ({ bindings, principal, input }) => {
         const accounts = resolve(bindings);
         if (accounts === null || principal === null) {
@@ -205,6 +206,7 @@ function resetRoutes<TBindings>(resolve: Resolve<TBindings>): readonly Registere
       authorize: ({ principal }) => hasPermission(principal, "admin:danger"),
       rateLimit: routeRateLimit("admin.accounts.resetCode"),
       inputSchema: issueSchema,
+      audit: ({ input }) => ({ action: "account.reset_code_issued", target: normalizeUsername(input.username) }),
       handler: async ({ bindings, input }) => {
         const accounts = resolve(bindings);
         if (accounts === null) {

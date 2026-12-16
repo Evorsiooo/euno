@@ -1,5 +1,6 @@
 import {
   makePrincipal,
+  normalizeUsername,
   type AccountOperations,
   type AccountRules,
   type ChangePasswordResult,
@@ -16,6 +17,7 @@ import {
   type SessionPrincipal,
   type UserStore,
 } from "../../contracts";
+export { normalizeUsername };
 import { constantTimeEqualBytes } from "./cryptoHelpers";
 
 /** The admin's `accounts` settings (read on every call, so a saved change applies at once). */
@@ -47,9 +49,6 @@ const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const CODE_LENGTH = 20;
 const CODE_GROUP = 5;
 
-export function normalizeUsername(raw: string): string {
-  return raw.trim().toLowerCase();
-}
 
 /** Drops spaces and dashes and uppercases, so a code typed by hand still matches. */
 export function normalizeResetCode(raw: string): string {

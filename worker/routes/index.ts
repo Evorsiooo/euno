@@ -1,4 +1,5 @@
 import type { RegisteredRoute } from "../http/defineRoute";
+import { createAuditRoutes, type AuditRouteServices } from "./audit";
 import { createAccountRoutes, type AccountRouteServices } from "./accounts";
 import { createAdminCleanupRoutes, type CleanupRouteServices } from "./cleanup";
 import { createUserAdminRoutes } from "./userAdmin";
@@ -9,6 +10,7 @@ import { createStudioLeaseRoutes, type StudioLeaseRouteServices } from "./studio
 import { createVoiceRoutes, type VoiceRouteServices } from "./voice";
 import { createAdminUsageRoutes, type UsageRouteServices } from "./usage";
 
+export type { AuditRouteServices, AuditRuntime } from "./audit";
 export type { AccountRouteServices, AccountRuntime } from "./accounts";
 export type { CleanupAdminServices, CleanupRouteServices } from "./cleanup";
 export type { SettingsRouteServices, SettingsRuntime } from "./settings";
@@ -26,6 +28,7 @@ export interface WorkerRouteServices<TBindings>
     CleanupRouteServices<TBindings>,
     SettingsRouteServices<TBindings>,
     AccountRouteServices<TBindings>,
+    AuditRouteServices<TBindings>,
     VoiceRouteServices<TBindings> {}
 
 /** Builds the complete ordered list of typed Worker API routes. */
@@ -42,6 +45,7 @@ export function createApiRoutes<TBindings>(
     ...createStudioLeaseRoutes<TBindings>(services),
     ...createAccountRoutes<TBindings>(services),
     ...createUserAdminRoutes<TBindings>(services),
+    ...createAuditRoutes<TBindings>(services),
     ...createVoiceRoutes<TBindings>(services),
   ];
 }

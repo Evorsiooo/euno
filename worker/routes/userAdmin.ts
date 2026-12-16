@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { hasPermission, type UserChangeResult } from "../../platform/contracts";
+import { hasPermission, normalizeUsername, type UserChangeResult } from "../../platform/contracts";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
 import type { AccountRouteServices } from "./accounts";
 import { routeRateLimit } from "./rateLimitSeed";
@@ -66,6 +66,7 @@ export function createUserAdminRoutes<TBindings>(services?: AccountRouteServices
       authorize: adminOnly,
       rateLimit: routeRateLimit("admin.users.write"),
       inputSchema: createSchema,
+      audit: ({ input }) => ({ action: "account.create", target: normalizeUsername(input.username) }),
       handler: async ({ bindings, input }) => {
         const service = accounts(bindings);
         if (service === null) return unavailable();
@@ -83,6 +84,7 @@ export function createUserAdminRoutes<TBindings>(services?: AccountRouteServices
       authorize: adminOnly,
       rateLimit: routeRateLimit("admin.users.write"),
       inputSchema: roleChangeSchema,
+      audit: ({ input }) => ({ action: "account.role_change", target: `${normalizeUsername(input.username)} → ${input.role}` }),
       handler: async ({ bindings, principal, input }) => {
         const service = accounts(bindings);
         if (service === null || principal === null) return unavailable();
@@ -96,6 +98,7 @@ export function createUserAdminRoutes<TBindings>(services?: AccountRouteServices
       authorize: adminOnly,
       rateLimit: routeRateLimit("admin.users.write"),
       inputSchema: deleteSchema,
+      audit: ({ input }) => ({ action: "account.delete", target: normalizeUsername(input.username) }),
       handler: async ({ bindings, principal, input }) => {
         const service = accounts(bindings);
         if (service === null || principal === null) return unavailable();

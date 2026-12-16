@@ -69,6 +69,7 @@ export function createAdminCleanupRoutes<TBindings>(
       authorize: ({ principal }) => isSiteAdmin(principal),
       rateLimit: routeRateLimit("admin.cleanup.write"),
       inputSchema: settingsSchema,
+      audit: () => ({ action: "cleanup.save", target: null }),
       handler: async ({ bindings, input }) => {
         const admin = resolve(bindings);
         if (admin === null) {
