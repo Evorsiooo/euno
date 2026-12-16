@@ -3,6 +3,7 @@ import { AuditScreen } from "./features/audit/ui/audit-screen";
 import { OverviewScreen } from "./features/setup/ui/overview-screen";
 import { AppearanceScreen } from "./features/look-settings/ui/appearance-screen";
 import { HomepageScreen } from "./features/look-settings/ui/homepage-screen";
+import { VoiceScreen } from "./features/voice-settings/ui/voice-screen";
 import { StationScreen } from "./features/station-settings/ui/station-screen";
 import { UsersScreen } from "./features/users/ui/users-screen";
 import { AuthScreens } from "./features/auth/ui/auth-screens";
@@ -28,6 +29,7 @@ const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/admin/settings/station": () => <StationScreen />,
   "/admin/settings/appearance": () => <AppearanceScreen />,
   "/admin/settings/homepage": () => <HomepageScreen />,
+  "/admin/settings/voice": () => <VoiceScreen />,
   "/admin/settings/audit-log": () => <AuditScreen />,
 };
 

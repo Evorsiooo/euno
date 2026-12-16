@@ -1,0 +1,251 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { Button } from "../../../shared/ui/button";
+import { TextField } from "../../../shared/ui/field";
+import { Section } from "../../../shared/ui/section";
+import { Switch } from "../../../shared/ui/toggle";
+import { EmptyState } from "../../../shared/ui/states";
+import {
+  ResultNotice,
+  type SaveResult,
+} from "../../../shared/ui/result-notice";
+import { SettingsPage } from "../../../shared/ui/settings-page";
+import {
+  draftProblem,
+  draftsFrom,
+  limitsBody,
+  moveItem,
+  orderProviders,
+  percentProblem,
+  providerName,
+  voiceBody,
+  type ProviderDraft,
+  type ProviderUsage,
+  type VoiceGroup,
+} from "../model/voice";
+import { useVoiceSettings } from "../model/useVoiceSettings";
+
+const number = new Intl.NumberFormat("en");
+
+function ProviderRow({
+  draft,
+  provider,
+  index,
+  last,
+  onChange,
+  onMove,
+}: {
+  draft: ProviderDraft;
+  provider: ProviderUsage | undefined;
+  index: number;
+  last: boolean;
+  onChange: (next: ProviderDraft) => void;
+  onMove: (direction: -1 | 1) => void;
+}) {
+  const name = providerName(draft.id);
+  const problem = draftProblem(draft);
+  return (
+    <li className="flex min-w-0 flex-col gap-3 border-b border-line py-3 last:border-b-0">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-col">
+          <span className="font-semibold break-anywhere">
+            {index + 1}. {name}
+          </span>
+          <span className="text-caption text-fg-muted">
+            Used this month: {number.format(provider?.used ?? 0)} minutes
+            (estimated by Euno)
+          </span>
+        </div>
+        <span className="flex gap-2">
+          <Button
+            variant="secondary"
+            aria-label={`Move ${name} up`}
+            disabled={index === 0}
+            focusableWhenDisabled
+            onClick={() => onMove(-1)}
+          >
+            Up
+          </Button>
+          <Button
+            variant="secondary"
+            aria-label={`Move ${name} down`}
+            disabled={last}
+            focusableWhenDisabled
+            onClick={() => onMove(1)}
+          >
+            Down
+          </Button>
+        </span>
+      </div>
+      <div className="grid min-w-0 gap-3 tablet:grid-cols-2">
+        <TextField
+          label={`${name} allowance (minutes)`}
+          inputMode="numeric"
+          value={draft.allowance}
+          onChange={(e) => onChange({ ...draft, allowance: e.target.value })}
+          hint="Minutes a month. Leave empty for no limit."
+        />
+        <TextField
+          label={`${name} switch point (minutes)`}
+          inputMode="numeric"
+          value={draft.switchAt}
+          onChange={(e) => onChange({ ...draft, switchAt: e.target.value })}
+          hint="Switch to the next provider at this many minutes. Leave empty to never switch early."
+          error={problem ?? undefined}
+        />
+      </div>
+    </li>
+  );
+}
+
+function Form({
+  group,
+  providers,
+  saving,
+  result,
+  onEdit,
+  onSave,
+}: {
+  group: VoiceGroup;
+  providers: readonly ProviderUsage[];
+  saving: boolean;
+  result: SaveResult;
+  onEdit: () => void;
+  onSave: ReturnType<typeof useVoiceSettings>["save"];
+}) {
+  const [order, setOrder] = useState<readonly ProviderDraft[]>(() =>
+    orderProviders(group.priority, draftsFrom(providers)),
+  );
+  const [autoSwitch, setAutoSwitch] = useState(group.autoSwitch);
+  const [pause, setPause] = useState(group.pauseListenersWhenExhausted);
+  const [percent, setPercent] = useState(String(group.prepareAtPercent));
+  // A fresh read (after a save or Try again) replaces the values; typing never does.
+  useEffect(() => {
+    setOrder(orderProviders(group.priority, draftsFrom(providers)));
+    setAutoSwitch(group.autoSwitch);
+    setPause(group.pauseListenersWhenExhausted);
+    setPercent(String(group.prepareAtPercent));
+  }, [group, providers]);
+
+  const percentError = percentProblem(percent);
+  const valid =
+    percentError === null && order.every((d) => draftProblem(d) === null);
+  const edit =
+    <T,>(set: (value: T) => void) =>
+    (value: T) => {
+      onEdit();
+      set(value);
+    };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!valid) return;
+    onSave(
+      limitsBody(order, providers),
+      voiceBody(group, {
+        autoSwitch,
+        pauseListenersWhenExhausted: pause,
+        prepareAtPercent: Number(percent),
+        priority: order.map((d) => d.id),
+      }),
+    );
+  };
+
+  return (
+    <form
+      onSubmit={submit}
+      className="flex max-w-dialog min-w-0 flex-col"
+      aria-label="Voice"
+    >
+      <Section
+        title="Providers"
+        description="Live voice uses the first provider that still has room. Put them in the order to try them."
+      >
+        {order.length === 0 ? (
+          <EmptyState title="No voice provider yet">
+            Add a voice provider to let DJs talk live.
+          </EmptyState>
+        ) : (
+          <ul aria-label="Voice providers" className="flex min-w-0 flex-col">
+            {order.map((draft, index) => (
+              <ProviderRow
+                key={draft.id}
+                draft={draft}
+                provider={providers.find((p) => p.id === draft.id)}
+                index={index}
+                last={index === order.length - 1}
+                onChange={(next) =>
+                  edit(setOrder)(
+                    order.map((d) => (d.id === next.id ? next : d)),
+                  )
+                }
+                onMove={(direction) =>
+                  edit(setOrder)(moveItem(order, index, direction))
+                }
+              />
+            ))}
+          </ul>
+        )}
+      </Section>
+      <Section
+        title="Switching"
+        description="What happens as a provider runs low."
+      >
+        <Switch
+          label="Switch automatically"
+          checked={autoSwitch}
+          onCheckedChange={edit(setAutoSwitch)}
+        />
+        <TextField
+          label="Prepare backup at (percent)"
+          inputMode="numeric"
+          value={percent}
+          onChange={(e) => edit(setPercent)(e.target.value)}
+          hint="Get the next provider ready when this share of the allowance is used. A number from 1 to 100."
+          error={percentError ?? undefined}
+        />
+        <Switch
+          label="Pause live voice for listeners when the allowance is used up"
+          checked={pause}
+          onCheckedChange={edit(setPause)}
+        />
+        <p className="text-caption text-fg-muted">
+          Listeners keep the music and see "live voice paused". The DJ is never
+          cut off.
+        </p>
+      </Section>
+      <ResultNotice result={result} />
+      <Button
+        type="submit"
+        variant="primary"
+        disabled={saving || !valid}
+        focusableWhenDisabled
+        className="mt-4 self-start"
+      >
+        {saving ? "Saving" : "Save changes"}
+      </Button>
+    </form>
+  );
+}
+
+/** The Admin "Voice" settings page (ux-spec 6.5): provider order, allowances, switch points and what happens when one runs out. */
+export function VoiceScreen() {
+  const { load, reload, saving, result, save, clearResult } =
+    useVoiceSettings();
+  return (
+    <SettingsPage
+      title="Voice"
+      load={load.status === "ready" ? { status: "ready", value: load } : load}
+      reload={reload}
+    >
+      {(value) => (
+        <Form
+          group={value.group}
+          providers={value.providers}
+          saving={saving}
+          result={result}
+          onEdit={clearResult}
+          onSave={save}
+        />
+      )}
+    </SettingsPage>
+  );
+}

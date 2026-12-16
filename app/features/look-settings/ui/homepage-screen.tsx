@@ -5,9 +5,9 @@ import { TextField } from "../../../shared/ui/field";
 import { Section } from "../../../shared/ui/section";
 import { Switch } from "../../../shared/ui/toggle";
 import { BLOCK_LABELS, MAX_HOME_LINKS, MAX_LINK_LABEL, MAX_LINK_URL, homepageFromSettings, linksForSave, linksLookValid, moveBlock, type Homepage } from "../model/homepage";
-import { useGroup, type SaveResult } from "../model/useGroup";
-import { ResultNotice } from "./result-notice";
-import { SettingsPage } from "./settings-page";
+import { useGroup, type SaveResult } from "../../../entities/settings/useGroup";
+import { ResultNotice } from "../../../shared/ui/result-notice";
+import { SettingsPage } from "../../../shared/ui/settings-page";
 
 function BlockRow({ block, index, last, onChange, onMove }: { block: HomeBlockSetting; index: number; last: boolean; onChange: (enabled: boolean) => void; onMove: (direction: -1 | 1) => void }) {
   const name = BLOCK_LABELS[block.id];
