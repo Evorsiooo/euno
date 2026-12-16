@@ -67,13 +67,34 @@ export const NAVIGATION: Readonly<Record<ShellId, readonly NavEntry[]>> = {
 /** The embeddable frame. It has no menu: it is one compact row that another site puts in an iframe. */
 export const EMBED_PATH = "/embed";
 
+/**
+ * The three plain screens outside the shells (ux-spec 3.6): no menu, only the station name. They are never in a menu;
+ * the sign-in page is reached by the footer link and the other two by a link on the sign-in page or a code from an admin.
+ */
+export const AUTH_SCREENS = [
+  { screen: "sign-in", label: "Sign in", path: "/sign-in" },
+  { screen: "reset", label: "Use a reset code", path: "/sign-in/reset" },
+  { screen: "setup", label: "Set up", path: "/setup" },
+] as const;
+
+export type AuthScreenId = (typeof AUTH_SCREENS)[number]["screen"];
+
 export type Route =
   | { readonly kind: "page"; readonly shell: ShellId; readonly entry: NavEntry; readonly parent?: NavEntry }
-  | { readonly kind: "embed"; readonly path: typeof EMBED_PATH };
+  | { readonly kind: "embed"; readonly path: typeof EMBED_PATH }
+  | { readonly kind: "auth"; readonly screen: AuthScreenId; readonly label: string; readonly path: string };
+
+/** The address of a route, whatever its kind. */
+export function routePath(route: Route): string {
+  return route.kind === "page" ? route.entry.path : route.path;
+}
 
 /** Every reachable route, derived from the menus so a screen cannot exist without a menu entry. */
 export function allRoutes(): readonly Route[] {
-  const routes: Route[] = [{ kind: "embed", path: EMBED_PATH }];
+  const routes: Route[] = [
+    { kind: "embed", path: EMBED_PATH },
+    ...AUTH_SCREENS.map((a): Route => ({ kind: "auth", ...a })),
+  ];
   for (const shell of ["public", "studio", "admin"] as const) {
     for (const entry of NAVIGATION[shell]) {
       routes.push({ kind: "page", shell, entry });
@@ -88,7 +109,7 @@ export function allRoutes(): readonly Route[] {
 /** Finds the route for an address, ignoring a trailing slash. `undefined` means "no such page". */
 export function findRoute(pathname: string): Route | undefined {
   const clean = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
-  return allRoutes().find((route) => (route.kind === "embed" ? route.path : route.entry.path) === clean);
+  return allRoutes().find((route) => routePath(route) === clean);
 }
 
 /** Places where something that outlives navigation, or a module, can mount. Empty in Phase 3. */

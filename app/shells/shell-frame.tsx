@@ -65,6 +65,11 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
           <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
             {children}
           </main>
+          {shell === "public" ? (
+            <footer className="flex min-w-0 border-t border-line px-4 py-2">
+              <NavLink path="/sign-in" label="Sign in" current={false} />
+            </footer>
+          ) : null}
           {shell === "public" ? <Slot id="player.bar" /> : null}
         </div>
       </div>
