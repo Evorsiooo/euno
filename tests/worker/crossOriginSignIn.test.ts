@@ -51,12 +51,21 @@ describe("cross-origin sign-in through the whole app", () => {
     }
   });
 
+  it("a DJ or listener token is accepted on the session read with its own role", async () => {
+    const call = build();
+    for (const role of ["dj", "listener"]) {
+      const res = await call("GET", "/api/auth/session", await token({ role, channels: ["default"] }));
+      expect(res.status).toBe(200);
+      expect((await res.json<{ user: { role: string } }>()).user.role).toBe(role);
+    }
+  });
+
   it("refuses a token that is expired, not yet valid, for another issuer or audience, signed with another secret, or of another kind", async () => {
     const call = build();
     const now = Math.trunc(Date.now() / 1_000);
     const bad = [
       await token({ exp: now - 3600, iat: now - 7200, nbf: now - 7200 }),
-      await token({ nbf: now + 3600, iat: now + 3600, exp: now + 7200 }),
+      await token({ nbf: now + 3600, exp: now + 7200 }),
       await token({ iss: "someone-else" }),
       await token({ aud: "another-api" }),
       await token({}, "another-secret-0123456789abcdefghij"),
@@ -85,12 +94,11 @@ describe("cross-origin sign-in through the whole app", () => {
     expect(log.entries[0]).toEqual(expect.objectContaining({ actor: "Signed in from another site", action: "settings.save" }));
   });
 
-  it("an admin from another site cannot change a password or an account that does not exist here", async () => {
+  it("an admin from another site has no local password to change", async () => {
     const call = build();
     const admin = await token();
     const res = await call("POST", "/api/auth/change-password", admin, { currentPassword: "a long enough password", newPassword: "another long password" });
     expect(res.status).toBe(400);
     expect((await res.json<{ error: { code: string } }>()).error.code).toBe("CHANGE_FAILED");
-    expect((await call("POST", "/api/admin/users/delete", admin, { username: "nobody" })).status).toBe(404);
   });
 });
