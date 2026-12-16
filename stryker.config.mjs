@@ -33,6 +33,8 @@ export default {
     "platform/adapters/audit/SqlAuditLog.ts",
     "platform/adapters/library/SqlLibraryStore.ts",
     "worker/library.ts",
+    "platform/adapters/playlists/SqlPlaylistStore.ts",
+    "worker/playlists.ts",
     "worker/audit.ts",
     "platform/adapters/auth/SqlResetCodeStore.ts",
     "platform/adapters/auth/AccountService.ts",
