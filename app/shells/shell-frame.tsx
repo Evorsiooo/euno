@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { useStation } from "../entities/station/station";
 import { NAVIGATION, type NavEntry, type ShellId } from "../navigation/registry";
 import { Drawer } from "../shared/ui/drawer";
 import { IconButton } from "../shared/ui/button";
@@ -6,9 +7,6 @@ import { navigate } from "../navigation/location";
 import { AccountMenu } from "../widgets/account-menu";
 import { NavLink } from "./nav-link";
 import { Slot } from "./slot";
-
-/** Placeholder until the station's own name comes from the branding settings (Phase 4 step 1). */
-export const STATION_NAME = "Your station";
 
 function isInside(pathname: string, entry: NavEntry): boolean {
   return pathname === entry.path || pathname.startsWith(`${entry.path}/`);
@@ -39,6 +37,7 @@ function ShellNav({ shell, pathname, onNavigate }: { shell: ShellId; pathname: s
  * must survive that). The slots are not inside the changing page.
  */
 export function ShellFrame({ shell, pathname, children }: { shell: ShellId; pathname: string; children: ReactNode }) {
+  const { name: stationName } = useStation();
   const [menuOpen, setMenuOpen] = useState(false);
   return (
     <div className="flex min-h-dvh min-w-0 flex-col">
@@ -51,7 +50,7 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
       <Slot id="studio.session" />
       <div className="flex min-w-0 flex-1">
         <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col overflow-y-auto border-r border-line bg-canvas tablet:flex">
-          <p className="border-b border-line px-4 py-4 text-title font-semibold break-anywhere font-display">{STATION_NAME}</p>
+          <p className="border-b border-line px-4 py-4 text-title font-semibold break-anywhere font-display">{stationName}</p>
           <div className="flex-1">
             <ShellNav shell={shell} pathname={pathname} />
           </div>
@@ -63,7 +62,7 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="flex min-w-0 items-center gap-3 border-b border-line bg-canvas px-4 py-2 tablet:hidden">
-            <Drawer trigger={<IconButton label="Open menu" icon="menu" variant="secondary" />} title={STATION_NAME} closeLabel="Close menu" open={menuOpen} onOpenChange={setMenuOpen}>
+            <Drawer trigger={<IconButton label="Open menu" icon="menu" variant="secondary" />} title={stationName} closeLabel="Close menu" open={menuOpen} onOpenChange={setMenuOpen}>
               <ShellNav shell={shell} pathname={pathname} onNavigate={() => setMenuOpen(false)} />
               {shell === "public" ? null : (
                 <div className="border-t border-line p-3">
@@ -71,7 +70,7 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
                 </div>
               )}
             </Drawer>
-            <p className="min-w-0 text-title font-semibold break-anywhere font-display">{STATION_NAME}</p>
+            <p className="min-w-0 text-title font-semibold break-anywhere font-display">{stationName}</p>
           </header>
           <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
             {children}

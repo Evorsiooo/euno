@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useStation } from "../../../entities/station/station";
 import { postAuth, type AuthEndpoint, type AuthOutcome } from "./authRequest";
 
 export type AuthFormState = {
@@ -16,6 +17,7 @@ export function useAuthForm(endpoint: AuthEndpoint, onSuccess: (outcome: Extract
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<AuthFormState["failure"]>(null);
   const running = useRef<AbortController | null>(null);
+  const { requestTimeoutSeconds } = useStation();
   const successRef = useRef(onSuccess);
   successRef.current = onSuccess;
 
@@ -28,7 +30,7 @@ export function useAuthForm(endpoint: AuthEndpoint, onSuccess: (outcome: Extract
       running.current = controller;
       setPending(true);
       setFailure(null);
-      postAuth(endpoint, body, controller.signal).then(
+      postAuth(endpoint, body, controller.signal, requestTimeoutSeconds).then(
         (outcome) => {
           // The screen was left while the answer was being read: ignore it completely.
           if (controller.signal.aborted) return;
@@ -43,7 +45,7 @@ export function useAuthForm(endpoint: AuthEndpoint, onSuccess: (outcome: Extract
         },
       );
     },
-    [endpoint],
+    [endpoint, requestTimeoutSeconds],
   );
 
   return { pending, failure, submit };

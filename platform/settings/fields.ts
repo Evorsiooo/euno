@@ -21,6 +21,24 @@ export function num(def: number, min: number, max: number): FieldSpec<number> {
   return { default: def, schema: z.number().min(min).max(max) };
 }
 
+/** Short text of `min` to `max` characters after trimming (a station name, for example). */
+export function text(def: string, min: number, max: number): FieldSpec<string> {
+  return { default: def, schema: z.string().trim().min(min).max(max) };
+}
+
+/** A time zone name the runtime knows (for example `Europe/Paris`). */
+export function timeZone(def: string): FieldSpec<string> {
+  const known = (name: string): boolean => {
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: name });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  return { default: def, schema: z.string().max(64).refine(known) };
+}
+
 /** On or off. */
 export function flag(def: boolean): FieldSpec<boolean> {
   return { default: def, schema: z.boolean() };

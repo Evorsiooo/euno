@@ -6,6 +6,7 @@ import { field } from "../../../entities/session/json";
  */
 export const SETUP_STEPS: Readonly<Record<string, { readonly label: string; readonly hint: string; readonly path: string }>> = {
   admin: { label: "Create the admin account", hint: "Done when the first admin signs in.", path: "/admin/users" },
+  branding: { label: "Name your station", hint: "The name, tagline and time zone.", path: "/admin/settings/station" },
   limits: { label: "Choose your limits", hint: "Free plan, paid plan or custom.", path: "/admin/settings/limits" },
 };
 
