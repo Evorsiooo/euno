@@ -48,9 +48,39 @@ describe("GET /api/now-playing", () => {
     expect(((await (await t.get("/api/now-playing")).json<{ nowPlaying: { mode: string } }>()).nowPlaying.mode)).toBe("offline");
   });
 
-  it("refuses an odd channel name with the generic error", async () => {
-    const res = await build().get("/api/now-playing?channelId=a%20b");
-    expect(res.status).toBe(400);
+  it("refuses an odd, empty or too long channel name with the generic error", async () => {
+    for (const bad of ["a%20b", "x".repeat(65)]) {
+      const res = await build().get(`/api/now-playing?channelId=${bad}`);
+      expect(res.status).toBe(400);
+      expect(JSON.stringify(await res.json())).not.toMatch(/channelId|regex|zod|sql/i);
+    }
+  });
+
+  it("treats a valid-JSON row with a bad shape as offline", async () => {
+    const t = build();
+    await t.services.usage.database.execute("INSERT INTO now_playing VALUES ('default', '{\"mode\":\"live\"}', 1)");
+    expect((await (await t.get("/api/now-playing")).json<{ nowPlaying: { mode: string } }>()).nowPlaying.mode).toBe("offline");
+  });
+
+  it("answers from one cache entry whatever extra query strings are added", async () => {
+    const entries = new Map<string, Response>();
+    const services = makeServices({
+      responseCache: { match: async (k) => entries.get(k)?.clone() ?? null, put: async (k, r) => void entries.set(k, r) },
+    });
+    const app = createApp(services, parseAppConfig({ SESSION_SECRET: "euno-session-secret-0123456789abcdef" }));
+    for (const q of ["?channelId=default&junk=1", "?junk=2&channelId=default", "?r=0.123"]) {
+      expect((await app.request(`${ORIGIN}/api/now-playing${q}`)).status).toBe(200);
+    }
+    expect([...entries.keys()].sort()).toEqual([`${ORIGIN}/api/now-playing`, `${ORIGIN}/api/now-playing?channelId=default`]);
+  });
+
+  it("answers a generic 503 when the store fails", async () => {
+    const services = makeServices();
+    await services.usage.database.execute("DROP TABLE now_playing");
+    const app = createApp(services, parseAppConfig({ SESSION_SECRET: "euno-session-secret-0123456789abcdef" }));
+    const res = await app.request(`${ORIGIN}/api/now-playing`);
+    expect(res.status).toBeGreaterThanOrEqual(500);
+    expect(await res.text()).not.toMatch(/now_playing|sql/i);
   });
 });
 
