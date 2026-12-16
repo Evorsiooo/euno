@@ -47,6 +47,18 @@ test.describe("sign in", () => {
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.getByRole("alert")).toHaveText("Sign-in failed. Check your details and try again.");
     await expect(page.getByLabel("Username", { exact: true })).toHaveValue("nobody");
+    await expect(page.getByLabel("Password", { exact: true })).toHaveValue("wrong password here");
+  });
+
+  test("the error clears when the form is sent again", async ({ page }) => {
+    await answerWith(page, "/api/auth/sign-in", { status: 401, body: { ok: false } }, [], 300);
+    await openPage(page, "/sign-in", { width: 375 }, "light");
+    await fill(page, "Username", "a");
+    await fill(page, "Password", "b");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByRole("alert")).toBeVisible();
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByRole("alert")).toHaveCount(0);
   });
 
   test("too many tries and a server failure each have their own plain sentence", async ({ page }) => {
@@ -99,7 +111,7 @@ test.describe("reset code", () => {
     const hits: string[] = [];
     await answerWith(page, "/api/auth/reset", { status: 200, body: { ok: true } }, hits);
     await openPage(page, "/sign-in", { width: 375 }, "light");
-    await page.getByRole("button", { name: "Have a reset code?" }).click();
+    await page.getByRole("link", { name: "Have a reset code?" }).click();
     await expect(page).toHaveURL(/\/sign-in\/reset$/);
     await fill(page, "Reset code", "ABCD-1234");
     await fill(page, "New password", "a brand new password");
@@ -117,6 +129,41 @@ test.describe("reset code", () => {
     await fill(page, "New password", "a brand new password");
     await page.getByRole("button", { name: "Change password" }).click();
     await expect(page.getByRole("alert")).toHaveText("That code did not work. Ask an admin for a new one.");
+  });
+});
+
+test.describe("input the server refuses", () => {
+  const INVALID: Answer = { status: 400, body: { ok: false, error: { code: "INVALID_INPUT", message: "Invalid request parameters" } } };
+
+  test("reset and setup show their own plain hint, also at 320px without sideways scroll", async ({ page }) => {
+    await answerWith(page, "/api/auth/reset", INVALID);
+    await openPage(page, "/sign-in/reset", { width: 320 }, "dark");
+    await fill(page, "Reset code", "ABCD");
+    await fill(page, "New password", "x");
+    await page.getByRole("button", { name: "Change password" }).click();
+    await expect(page.getByRole("alert")).toHaveText("Check the new password. It may be too short.");
+
+    await answerWith(page, "/api/auth/setup", INVALID);
+    await openPage(page, "/setup", { width: 320 }, "dark");
+    await fill(page, "Setup code", "code");
+    await fill(page, "Username", "no spaces");
+    await fill(page, "Password", "x");
+    await page.getByRole("button", { name: "Create admin" }).click();
+    await expect(page.getByRole("alert")).toContainText("The username may use letters, numbers");
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+    expect(wide).toBe(false);
+  });
+
+  test("leaving the screen while the request runs does not move the person afterwards", async ({ page }) => {
+    await answerWith(page, "/api/auth/sign-in", OK_ADMIN, [], 600);
+    await openPage(page, "/sign-in", { width: 375 }, "light");
+    await fill(page, "Username", "admin");
+    await fill(page, "Password", "a long enough password");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("link", { name: "Have a reset code?" }).click();
+    await expect(page).toHaveURL(/\/sign-in\/reset$/);
+    await page.waitForTimeout(1000);
+    await expect(page).toHaveURL(/\/sign-in\/reset$/);
   });
 });
 

@@ -13,7 +13,9 @@ export type AuthOutcome =
 
 export type AuthEndpoint = "/api/auth/sign-in" | "/api/auth/reset" | "/api/auth/setup";
 
-const ROLES: readonly string[] = ["admin", "dj", "listener"];
+/** Written as a full record so a new role in `UserRole` fails typecheck here until it is listed. */
+const ROLE_NAMES: Record<UserRole, true> = { admin: true, dj: true, listener: true };
+const ROLES: readonly string[] = Object.keys(ROLE_NAMES);
 
 async function readBody(response: Response): Promise<unknown> {
   try {

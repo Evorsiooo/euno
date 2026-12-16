@@ -30,6 +30,8 @@ export function useAuthForm(endpoint: AuthEndpoint, onSuccess: (outcome: Extract
       setFailure(null);
       postAuth(endpoint, body, controller.signal).then(
         (outcome) => {
+          // The screen was left while the answer was being read: ignore it completely.
+          if (controller.signal.aborted) return;
           running.current = null;
           setPending(false);
           if (outcome.kind === "ok") successRef.current(outcome);

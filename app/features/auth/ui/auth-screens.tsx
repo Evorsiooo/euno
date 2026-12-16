@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { Button } from "../../../shared/ui/button";
 import { TextField } from "../../../shared/ui/field";
 import { Heading } from "../../../shared/ui/heading";
@@ -32,11 +32,17 @@ function AuthLayout({ stationName, title, children }: { stationName: string; tit
   );
 }
 
-function LinkButton({ label, onClick }: { label: string; onClick: () => void }) {
+/** A real link (opens in a new tab on Ctrl, Cmd or middle click) that changes screen without reloading otherwise. */
+function ScreenLink({ label, path, onNavigate }: { label: string; path: string; onNavigate: (path: string) => void }) {
+  const go = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    onNavigate(path);
+  };
   return (
-    <Button variant="quiet" onClick={onClick} className="self-start">
+    <a href={path} onClick={go} className="inline-flex min-h-touch max-w-full items-center self-start rounded-control px-4 font-semibold break-anywhere text-fg-muted hover:bg-control-hover hover:text-fg motion-press">
       {label}
-    </Button>
+    </a>
   );
 }
 
@@ -74,7 +80,7 @@ function SignIn({ onNavigate }: Pick<AuthScreensProps, "onNavigate">) {
         <TextField label="Username" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required value={username} onChange={(e) => setUsername(e.target.value)} />
         <TextField label="Password" name="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
       </Form>
-      <LinkButton label="Have a reset code?" onClick={() => onNavigate("/sign-in/reset")} />
+      <ScreenLink label="Have a reset code?" path="/sign-in/reset" onNavigate={onNavigate} />
     </>
   );
 }
@@ -88,7 +94,7 @@ function Reset({ onNavigate }: Pick<AuthScreensProps, "onNavigate">) {
     return (
       <>
         <Notice tone="synced">Your password was changed. Sign in with the new password.</Notice>
-        <Button variant="primary" size="primary" onClick={() => onNavigate("/sign-in")}>
+        <Button variant="primary" size="primary" autoFocus onClick={() => onNavigate("/sign-in")}>
           Go to sign in
         </Button>
       </>
@@ -100,7 +106,7 @@ function Reset({ onNavigate }: Pick<AuthScreensProps, "onNavigate">) {
         <TextField label="Reset code" name="code" autoComplete="off" autoCapitalize="none" spellCheck={false} required value={code} onChange={(e) => setCode(e.target.value)} />
         <TextField label="New password" name="new-password" type="password" autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
       </Form>
-      <LinkButton label="Back to sign in" onClick={() => onNavigate("/sign-in")} />
+      <ScreenLink label="Back to sign in" path="/sign-in" onNavigate={onNavigate} />
     </>
   );
 }
