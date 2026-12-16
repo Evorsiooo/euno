@@ -1,0 +1,272 @@
+import { field } from "../../../entities/session/json";
+import type { DriverLoader, ListenerJoin, ListenerVoiceDriver } from "./driver";
+import type { ListenerVoiceSettings } from "./settings";
+
+/**
+ * What the listener sees: `off` no live voice; `paused` voice allowance used up (music goes on); `connecting` asking or
+ * joining; `live` connected; `reconnecting` the connection dropped and the client is trying again.
+ */
+export type ListenerVoiceStatus = "off" | "paused" | "connecting" | "live" | "reconnecting";
+
+export type ListenerVoiceDeps = {
+  readonly channelId: string;
+  readonly settings: () => ListenerVoiceSettings;
+  /** The station's request time limit, in seconds, for each ask. */
+  readonly requestTimeoutSeconds: () => number;
+  readonly loadDriver: DriverLoader;
+  readonly onStatus: (status: ListenerVoiceStatus) => void;
+  readonly fetch?: typeof fetch;
+  readonly now?: () => number;
+  readonly random?: () => number;
+  readonly setTimeout?: (fn: () => void, ms: number) => unknown;
+  readonly clearTimeout?: (handle: unknown) => void;
+};
+
+type Answer = { readonly kind: "off" } | { readonly kind: "paused" } | { readonly kind: "joined"; readonly join: ListenerJoin } | { readonly kind: "failed" };
+
+function readJoin(join: unknown): ListenerJoin | null {
+  const providerId = field(join, "providerId");
+  const clientKind = field(join, "clientKind");
+  const endpoint = field(join, "endpoint");
+  const token = field(join, "token");
+  const expiresAtUtcMs = field(join, "expiresAtUtcMs");
+  const roomRef = field(join, "roomRef");
+  if (typeof providerId !== "string" || typeof clientKind !== "string" || typeof token !== "string") return null;
+  if (typeof roomRef !== "string" || typeof expiresAtUtcMs !== "number") return null;
+  if (endpoint !== null && typeof endpoint !== "string") return null;
+  return { providerId, clientKind, endpoint, token, expiresAtUtcMs, roomRef };
+}
+
+/** Reads the answer of `POST /api/voice/listen`. Anything unexpected is a failure. Exported for tests. */
+export function listenAnswer(status: number, body: unknown): Answer {
+  if (status !== 200 || field(body, "ok") !== true) return { kind: "failed" };
+  const state = field(body, "status");
+  if (state === "off") return { kind: "off" };
+  if (state === "paused") return { kind: "paused" };
+  if (state !== "joined") return { kind: "failed" };
+  const join = readJoin(field(body, "join"));
+  return join === null ? { kind: "failed" } : { kind: "joined", join };
+}
+
+/**
+ * Keeps one listener's live voice going: asks to listen, connects the provider's driver, asks again before the join runs
+ * out, follows a provider switch (connects the new room first, then leaves the old one), sends the "still here" signal
+ * while connected, and backs off after a failure. Music never depends on it: a failure only changes the status.
+ */
+export class ListenerVoiceClient {
+  private status: ListenerVoiceStatus = "off";
+  private running = false;
+  /** Grows on every start and stop, so a late answer from an earlier run is dropped. */
+  private generation = 0;
+  private failures = 0;
+  private current: { readonly join: ListenerJoin; readonly driver: ListenerVoiceDriver } | null = null;
+  private askTimer: unknown = null;
+  private beatTimer: unknown = null;
+  private abort: AbortController | null = null;
+
+  constructor(private readonly deps: ListenerVoiceDeps) {}
+
+  get currentStatus(): ListenerVoiceStatus {
+    return this.status;
+  }
+
+  /** Starts listening for live voice. Calling it again while running does nothing. */
+  start(): void {
+    if (this.running) return;
+    this.running = true;
+    this.generation += 1;
+    this.failures = 0;
+    this.setStatus("connecting");
+    void this.ask(this.generation);
+  }
+
+  /** Leaves and stops every timer. Safe to call twice. */
+  async stop(): Promise<void> {
+    this.running = false;
+    this.generation += 1;
+    this.cancelTimers();
+    this.abort?.abort();
+    this.abort = null;
+    await this.leave();
+    this.setStatus("off");
+  }
+
+  /** Asks again now (the tab came back, or the player says the station went live). Does nothing while stopped or already connecting. */
+  refresh(): void {
+    if (!this.running || this.status === "connecting") return;
+    this.cancelAsk();
+    void this.ask(this.generation);
+  }
+
+  private setStatus(next: ListenerVoiceStatus): void {
+    if (this.status === next) return;
+    this.status = next;
+    this.deps.onStatus(next);
+  }
+
+  private timeout(fn: () => void, ms: number): unknown {
+    return (this.deps.setTimeout ?? setTimeout)(fn, ms);
+  }
+
+  private clear(handle: unknown): void {
+    (this.deps.clearTimeout ?? ((h: unknown) => clearTimeout(h as ReturnType<typeof setTimeout>)))(handle);
+  }
+
+  private cancelAsk(): void {
+    if (this.askTimer !== null) this.clear(this.askTimer);
+    this.askTimer = null;
+  }
+
+  private cancelTimers(): void {
+    this.cancelAsk();
+    if (this.beatTimer !== null) this.clear(this.beatTimer);
+    this.beatTimer = null;
+  }
+
+  private scheduleAsk(generation: number, ms: number): void {
+    this.cancelAsk();
+    this.askTimer = this.timeout(() => {
+      this.askTimer = null;
+      void this.ask(generation);
+    }, ms);
+  }
+
+  private retryDelay(): number {
+    const { retryBaseMs, retryMaxMs } = this.deps.settings();
+    const wait = Math.min(retryMaxMs, retryBaseMs * 2 ** Math.min(Math.max(0, this.failures - 1), 20));
+    const random = this.deps.random ?? Math.random;
+    // Spread listeners out so a provider that comes back is not hit by all of them at once.
+    return Math.round(wait * (0.5 + random() / 2));
+  }
+
+  private async post(path: string, signal: AbortSignal): Promise<{ status: number; body: unknown } | null> {
+    const limit = AbortSignal.timeout(this.deps.requestTimeoutSeconds() * 1000);
+    try {
+      const response = await (this.deps.fetch ?? fetch)(path, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ channelId: this.deps.channelId }),
+        credentials: "same-origin",
+        signal: AbortSignal.any([signal, limit]),
+      });
+      return { status: response.status, body: await response.json().catch(() => null) };
+    } catch {
+      return null;
+    }
+  }
+
+  private async ask(generation: number): Promise<void> {
+    if (!this.running || generation !== this.generation) return;
+    this.abort?.abort();
+    const controller = new AbortController();
+    this.abort = controller;
+    const reply = await this.post("/api/voice/listen", controller.signal);
+    if (!this.running || generation !== this.generation) return;
+    const answer = reply === null ? ({ kind: "failed" } as const) : listenAnswer(reply.status, reply.body);
+    const { recheckMs } = this.deps.settings();
+    if (answer.kind === "off" || answer.kind === "paused") {
+      this.failures = 0;
+      await this.leave();
+      if (generation !== this.generation) return;
+      this.setStatus(answer.kind);
+      this.scheduleAsk(generation, recheckMs);
+      return;
+    }
+    if (answer.kind === "failed") {
+      this.failed(generation);
+      return;
+    }
+    await this.useJoin(answer.join, generation);
+  }
+
+  private failed(generation: number): void {
+    // Keep a working connection through a failed renewal; only a listener with nothing connected is "reconnecting".
+    if (this.current === null) this.setStatus(this.status === "connecting" ? "connecting" : "reconnecting");
+    this.failures += 1;
+    this.scheduleAsk(generation, this.retryDelay());
+  }
+
+  private async useJoin(join: ListenerJoin, generation: number): Promise<void> {
+    const same = this.current !== null && this.current.join.providerId === join.providerId && this.current.join.roomRef === join.roomRef;
+    if (!same) {
+      const driver = await this.deps.loadDriver(join.clientKind).catch(() => null);
+      if (generation !== this.generation) return;
+      if (driver === null) {
+        this.failed(generation);
+        return;
+      }
+      const previous = this.current;
+      try {
+        await driver.connect(join, () => this.closedByItself(driver, generation));
+      } catch {
+        await driver.disconnect().catch(() => undefined);
+        if (generation === this.generation) this.failed(generation);
+        return;
+      }
+      if (generation !== this.generation) {
+        await driver.disconnect().catch(() => undefined);
+        return;
+      }
+      this.current = { join, driver };
+      // The new room is up before the old one is left, so a switch has no silent gap on the listener's side.
+      if (previous !== null) await previous.driver.disconnect().catch(() => undefined);
+    } else if (this.current !== null) {
+      this.current = { join, driver: this.current.driver };
+    }
+    this.failures = 0;
+    this.setStatus("live");
+    this.startBeat(generation);
+    const { renewBeforeExpiryMs, retryBaseMs } = this.deps.settings();
+    const untilExpiry = join.expiresAtUtcMs - (this.deps.now ?? Date.now)();
+    this.scheduleAsk(generation, Math.max(retryBaseMs, untilExpiry - renewBeforeExpiryMs));
+  }
+
+  private closedByItself(driver: ListenerVoiceDriver, generation: number): void {
+    if (!this.running || generation !== this.generation || this.current?.driver !== driver) return;
+    this.current = null;
+    this.stopBeat();
+    this.setStatus("reconnecting");
+    this.failures = 0;
+    this.scheduleAsk(generation, this.retryDelay());
+  }
+
+  private async leave(): Promise<void> {
+    this.stopBeat();
+    const connected = this.current;
+    this.current = null;
+    if (connected !== null) await connected.driver.disconnect().catch(() => undefined);
+  }
+
+  private stopBeat(): void {
+    if (this.beatTimer !== null) this.clear(this.beatTimer);
+    this.beatTimer = null;
+  }
+
+  private startBeat(generation: number): void {
+    if (this.beatTimer !== null) return;
+    const tick = (): void => {
+      this.beatTimer = this.timeout(() => {
+        void this.beat(generation).finally(() => {
+          if (this.running && generation === this.generation && this.current !== null && this.beatTimer !== null) tick();
+        });
+      }, this.deps.settings().heartbeatIntervalMs);
+    };
+    tick();
+  }
+
+  private async beat(generation: number): Promise<void> {
+    const controller = new AbortController();
+    const reply = await this.post("/api/voice/heartbeat", controller.signal);
+    if (!this.running || generation !== this.generation || reply === null) return;
+    // "off": the show ended. Stop counting and ask again, which will answer off or a new show.
+    if (reply.status === 200 && field(reply.body, "status") === "off") {
+      this.stopBeat();
+      this.refreshAfterOff(generation);
+    }
+  }
+
+  private refreshAfterOff(generation: number): void {
+    this.cancelAsk();
+    void this.ask(generation);
+  }
+}
