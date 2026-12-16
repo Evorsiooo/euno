@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { UsersScreen } from "./features/users/ui/users-screen";
 import { AuthScreens } from "./features/auth/ui/auth-screens";
 import { navigate, usePathname } from "./navigation/location";
@@ -14,6 +14,14 @@ import { TooltipProvider } from "./shared/ui/tooltip";
  */
 const SHOWCASE_PATH = "/design-showcase";
 const Showcase = import.meta.env.DEV ? lazy(() => import("./widgets/showcase")) : null;
+
+/** The screens built so far, by address. Every other address still shows the empty frame (Phase 4 builds them one step at a time). */
+const SCREENS: Readonly<Record<string, () => ReactNode>> = { "/admin/users": () => <UsersScreen /> };
+
+function Screen({ path, title }: { path: string; title: string }) {
+  const build = SCREENS[path];
+  return build === undefined ? <FramePage title={title} /> : build();
+}
 
 function titleOf(route: ReturnType<typeof findRoute>): string {
   if (route === undefined) return "Page not found";
@@ -49,7 +57,7 @@ export function App() {
   return (
     <TooltipProvider>
       <ShellFrame shell={route?.shell ?? "public"} pathname={pathname}>
-        {route === undefined ? <NotFoundPage /> : route.entry.path === "/admin/users" ? <UsersScreen /> : <FramePage title={route.entry.label} />}
+        {route === undefined ? <NotFoundPage /> : <Screen path={route.entry.path} title={route.entry.label} />}
       </ShellFrame>
     </TooltipProvider>
   );

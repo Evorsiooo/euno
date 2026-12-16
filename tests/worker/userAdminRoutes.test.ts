@@ -129,10 +129,19 @@ describe("DJs and users routes", () => {
     expect((await t.call("GET", "/api/admin/users", admin)).status).toBe(403);
     await addUser(t, boss2, "boss3", "admin");
     expect((await t.call("POST", "/api/admin/users/delete", boss2, { username: "boss3" })).status).toBe(200);
-    await t.services.usage.database.execute("UPDATE users SET role = 'listener' WHERE username = 'admin'");
-    // The store itself refuses to remove the only admin even if a caller skips the self check.
-    const last = await t.services.usage.database.query<{ id: string }>("SELECT id FROM users WHERE username = 'boss2'");
-    expect(last.rows).toHaveLength(1);
+  });
+
+  it("filters by role and pages together", async () => {
+    const t = build();
+    const admin = await adminCookie(t);
+    for (const name of ["dj1", "dj2", "dj3"]) await addUser(t, admin, name, "dj");
+    await addUser(t, admin, "lis1", "listener");
+    await t.services.settings.save("accounts", { ...t.services.settings.peek("accounts"), listPageSize: 2 });
+    const first = await (await t.call("GET", "/api/admin/users?role=dj", admin)).json<{ users: { username: string }[]; next: string | null }>();
+    expect(first.users.map((u) => u.username)).toEqual(["dj1", "dj2"]);
+    const second = await (await t.call("GET", `/api/admin/users?role=dj&after=${first.next}`, admin)).json<{ users: { username: string }[]; next: string | null }>();
+    expect(second.users.map((u) => u.username)).toEqual(["dj3"]);
+    expect(second.next).toBeNull();
   });
 
   it("deletes an account and its sign-in stops working at once", async () => {

@@ -104,4 +104,56 @@ describe("user administration", () => {
     expect(await t.service.deleteUser(first.id, "bbb")).toBe("done");
     expect(second === null ? null : await t.users.findById(second.id)).toBeNull();
   });
+
+  it("passes the store's last-admin and not-found answers through, for role and delete", async () => {
+    const t = build();
+    const first = await setup(t, "aaa");
+    await add(t, "bbb", "dj");
+    const other = await t.users.findByUsername("bbb");
+    const real = t.users.changeRole.bind(t.users);
+    const realDelete = t.users.deleteById.bind(t.users);
+    t.users.changeRole = () => Promise.resolve("last_admin");
+    t.users.deleteById = () => Promise.resolve("last_admin");
+    expect(await t.service.changeUserRole(first.id, "bbb", "listener")).toBe("last_admin");
+    expect(await t.service.deleteUser(first.id, "bbb")).toBe("last_admin");
+    t.users.changeRole = () => Promise.resolve("not_found");
+    t.users.deleteById = () => Promise.resolve("not_found");
+    expect(await t.service.changeUserRole(first.id, "bbb", "listener")).toBe("not_found");
+    expect(await t.service.deleteUser(first.id, "bbb")).toBe("not_found");
+    t.users.changeRole = real;
+    t.users.deleteById = realDelete;
+    expect(other?.role).toBe("dj");
+  });
+
+  it("two admins demoting each other at once leave exactly one admin", async () => {
+    const t = build();
+    const a = await setup(t, "aaa");
+    await add(t, "bbb", "admin");
+    const b = await t.users.findByUsername("bbb");
+    const results = await Promise.all([t.users.changeRole(a.id, "listener"), t.users.changeRole(b?.id ?? "", "listener")]);
+    expect(results.filter((r) => r === "changed")).toHaveLength(1);
+    expect(results.filter((r) => r === "last_admin")).toHaveLength(1);
+    expect((await t.service.listUsers(a.id, { role: "admin" })).users).toHaveLength(1);
+  });
+
+  it("filters by role and continues after a name in one query", async () => {
+    const t = build();
+    const me = await setup(t, "aaa");
+    await add(t, "dj1", "dj");
+    await add(t, "lis1", "listener");
+    await add(t, "dj2", "dj");
+    const rows = await t.users.list({ role: "dj", afterUsername: "dj1", limit: 10 });
+    expect(rows.map((r) => r.username)).toEqual(["dj2"]);
+    expect((await t.service.listUsers(me.id, { role: "dj", afterUsername: "dj2" })).users).toEqual([]);
+  });
+
+  it("holds the username and password length limits exactly", async () => {
+    const t = build({ policy: { usernameMinLength: 3, usernameMaxLength: 5, passwordMinLength: 12, passwordMaxLength: 12 } });
+    expect(await t.service.createUser("abc", "a".repeat(12), "dj")).toBe("created");
+    expect(await t.service.createUser("abcde", "a".repeat(12), "dj")).toBe("created");
+    expect(await t.service.createUser("ab", "a".repeat(12), "dj")).toBe("invalid_input");
+    expect(await t.service.createUser("abcdef", "a".repeat(12), "dj")).toBe("invalid_input");
+    expect(await t.service.createUser("okay", "a".repeat(11), "dj")).toBe("invalid_input");
+    expect(await t.service.createUser("okay", "a".repeat(13), "dj")).toBe("invalid_input");
+  });
 });

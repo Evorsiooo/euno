@@ -184,6 +184,32 @@ test.describe("Manage", () => {
     await expect(row(page, "bob")).toContainText("DJ");
   });
 
+  test("changing a role under a filter keeps the dialog open on 'Role saved.' and does not reopen it later", async ({ page }) => {
+    await open(page, fresh());
+    await page.getByRole("tab", { name: "DJs" }).click();
+    const dialog = await manage(page, "anna");
+    await dialog.getByLabel("Role").selectOption("listener");
+    await dialog.getByRole("button", { name: "Save role" }).click();
+    await expect(dialog.getByRole("status")).toHaveText("Role saved.");
+    await expect(dialog.getByRole("button", { name: "Save role" })).toBeDisabled();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await page.getByRole("tab", { name: "Everyone" }).click();
+    await expect(row(page, "anna")).toContainText("Listener");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  test("Copy says so when it works, and does not crash when the clipboard is missing", async ({ page }) => {
+    await open(page, fresh());
+    const dialog = await manage(page, "anna");
+    await dialog.getByRole("button", { name: "Issue reset code" }).click();
+    await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true }));
+    await dialog.getByRole("button", { name: "Copy code" }).click();
+    await expect(dialog.getByText("Could not copy. Select the code and copy it by hand.")).toBeVisible();
+    await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.resolve() }, configurable: true }));
+    await dialog.getByRole("button", { name: "Copy code" }).click();
+    await expect(dialog.getByText("Code copied.")).toBeVisible();
+  });
+
   test("the last-admin rule has its own sentence", async ({ page }) => {
     const mock = fresh();
     await open(page, mock);
@@ -272,7 +298,10 @@ test.describe("layout and keyboard", () => {
     const dialog = page.getByRole("dialog");
     for (let i = 0; i < 8; i += 1) {
       await page.keyboard.press("Tab");
-      expect(await page.evaluate(() => document.activeElement?.closest("[role=dialog]") !== null)).toBe(true);
+      // Focus may rest for a moment on the dialog's own invisible focus guard before it wraps back inside.
+      await expect
+        .poll(() => page.evaluate(() => document.activeElement?.closest("[role=dialog]") !== null || document.activeElement?.hasAttribute("data-base-ui-focus-guard") === true))
+        .toBe(true);
     }
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);

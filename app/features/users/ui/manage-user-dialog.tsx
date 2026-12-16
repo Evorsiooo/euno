@@ -12,16 +12,20 @@ import { ROLE_OPTIONS } from "./roles";
 function RoleSection({ user, onChanged }: { user: UserRow; onChanged: () => void }) {
   const action = useUserAction();
   const [role, setRole] = useState<UserRole>(user.role);
+  // The role as last saved here, so the button is right even when the row has left a filtered list.
+  const [saved, setSaved] = useState<UserRole>(user.role);
   const save = () => {
     void action.run("POST", "/api/admin/users/role", { username: user.username, role }).then((result) => {
-      if (result?.kind === "ok") onChanged();
+      if (result?.kind !== "ok") return;
+      setSaved(role);
+      onChanged();
     });
   };
   return (
     <section className="flex min-w-0 flex-col gap-3">
       <SelectField label="Role" name="role" options={ROLE_OPTIONS} value={role} onChange={(e) => setRole(e.target.value as UserRole)} />
       {action.outcome === null ? null : action.outcome.kind === "ok" ? <Notice tone="synced">Role saved.</Notice> : <Notice tone="error">{changeMessage(action.outcome)}</Notice>}
-      <Button variant="secondary" onClick={save} disabled={action.pending || role === user.role} focusableWhenDisabled className="self-start">
+      <Button variant="secondary" onClick={save} disabled={action.pending || role === saved} focusableWhenDisabled className="self-start">
         {action.pending ? "Saving role" : "Save role"}
       </Button>
     </section>
@@ -31,10 +35,17 @@ function RoleSection({ user, onChanged }: { user: UserRow; onChanged: () => void
 function ResetSection({ user }: { user: UserRow }) {
   const action = useUserAction();
   const [copyFailed, setCopyFailed] = useState(false);
+  const [copied, setCopied] = useState(false);
   const issued = action.outcome?.kind === "ok" ? resetCodeFromAnswer(action.outcome.body) : null;
   const copy = (code: string) => {
     setCopyFailed(false);
-    navigator.clipboard.writeText(code).catch(() => setCopyFailed(true));
+    // The clipboard is missing outside secure pages and some in-app browsers, and then the call throws at once.
+    new Promise<void>((resolve, reject) => {
+      navigator.clipboard.writeText(code).then(resolve, reject);
+    }).then(
+      () => setCopied(true),
+      () => setCopyFailed(true),
+    );
   };
   return (
     <section className="flex min-w-0 flex-col gap-3">
@@ -51,6 +62,7 @@ function ResetSection({ user }: { user: UserRow }) {
         <>
           <p className="min-w-0 rounded-control bg-surface-muted p-3 font-mono text-heading break-anywhere text-fg select-all">{issued.code}</p>
           <p className="text-body text-fg-muted">This code is shown once. It works one time and expires at {new Date(issued.expiresAtUtcMs).toLocaleString()}.</p>
+          {copied ? <Notice tone="synced">Code copied.</Notice> : null}
           {copyFailed ? <Notice tone="warn">Could not copy. Select the code and copy it by hand.</Notice> : null}
           <Button variant="secondary" onClick={() => copy(issued.code)} className="self-start">
             Copy code

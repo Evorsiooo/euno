@@ -29,7 +29,7 @@ export function useUserList(filter: RoleFilter): { readonly state: UserListState
         const page = reply !== null && reply.status === 200 ? pageFromAnswer(reply.body) : null;
         setState((now) => {
           if (page !== null) return { status: "ready", ...page, loadingMore: false, moreFailed: false };
-          return now.status === "ready" ? now : { status: "error" };
+          return now.status === "ready" ? { ...now, loadingMore: false } : { status: "error" };
         });
       })
       .catch(() => undefined);

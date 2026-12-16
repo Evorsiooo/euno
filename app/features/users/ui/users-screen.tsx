@@ -92,9 +92,10 @@ export function UsersScreen() {
   const [filter, setFilter] = useState<RoleFilter>("all");
   const { state, reload, more } = useUserList(filter);
   const [creating, setCreating] = useState(false);
-  const [managingName, setManagingName] = useState<string | null>(null);
-  // The row as last loaded, so the dialog shows the saved role after a change.
-  const managing = state.status === "ready" ? (state.users.find((u) => u.username === managingName) ?? null) : null;
+  const [opened, setOpened] = useState<UserRow | null>(null);
+  // The row as last loaded. If a change makes it leave the filtered list, the dialog stays open on the row as it was
+  // opened, so the person still reads "Role saved." instead of the dialog vanishing.
+  const managing = (state.status === "ready" ? state.users.find((u) => u.username === opened?.username) : undefined) ?? opened;
   return (
     <>
       <TopBar
@@ -107,10 +108,10 @@ export function UsersScreen() {
         }
       />
       <div className="min-w-0 p-4 tablet:p-6">
-        <Body state={state} filter={filter} reload={reload} more={more} onManage={(user) => setManagingName(user.username)} />
+        <Body state={state} filter={filter} reload={reload} more={more} onManage={setOpened} />
       </div>
       <CreateUserDialog open={creating} onOpenChange={setCreating} onCreated={reload} />
-      <ManageUserDialog user={managing} onClose={() => setManagingName(null)} onChanged={reload} />
+      <ManageUserDialog user={managing} onClose={() => setOpened(null)} onChanged={reload} />
     </>
   );
 }
