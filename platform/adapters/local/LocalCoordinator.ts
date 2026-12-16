@@ -2,6 +2,7 @@ import type {
   Coordinator,
   LeaseAcquireResult,
   LeaseRequest,
+  LeaseState,
   RateLimitRequest,
   RateLimitResult,
   UsageIncrement,
@@ -14,6 +15,7 @@ import { MemoryUsageStore } from "../usage/MemoryUsageStore";
 interface LocalLeaseRecord {
   holderId: string;
   expiresAtUtcMs: number;
+  epoch: number;
 }
 
 interface LocalRateLimitRecord {
@@ -54,6 +56,7 @@ export class LocalCoordinator implements Coordinator, UsageStore {
           acquired: false,
           currentHolderId: existing.holderId,
           expiresAtUtcMs: existing.expiresAtUtcMs,
+          epoch: existing.epoch,
         };
       }
       existing.expiresAtUtcMs = nextExpiryUtcMs;
@@ -61,17 +64,22 @@ export class LocalCoordinator implements Coordinator, UsageStore {
         acquired: true,
         currentHolderId: request.holderId,
         expiresAtUtcMs: nextExpiryUtcMs,
+        epoch: existing.epoch,
       };
     }
 
+    // A takeover: the epoch is the larger of "previous + 1" and now (same rule as `SqlCoordinator`).
+    const epoch = Math.max((existing?.epoch ?? 0) + 1, nowUtcMs);
     this.leases.set(request.channelId, {
       holderId: request.holderId,
       expiresAtUtcMs: nextExpiryUtcMs,
+      epoch,
     });
     return {
       acquired: true,
       currentHolderId: request.holderId,
       expiresAtUtcMs: nextExpiryUtcMs,
+      epoch,
     };
   }
 
@@ -83,17 +91,18 @@ export class LocalCoordinator implements Coordinator, UsageStore {
     const existing = this.leases.get(request.channelId);
 
     if (existing === undefined) {
-      return { acquired: false, currentHolderId: null, expiresAtUtcMs: 0 };
+      return { acquired: false, currentHolderId: null, expiresAtUtcMs: 0, epoch: 0 };
     }
     if (existing.expiresAtUtcMs <= nowUtcMs) {
       this.leases.delete(request.channelId);
-      return { acquired: false, currentHolderId: null, expiresAtUtcMs: 0 };
+      return { acquired: false, currentHolderId: null, expiresAtUtcMs: 0, epoch: 0 };
     }
     if (existing.holderId !== request.holderId) {
       return {
         acquired: false,
         currentHolderId: existing.holderId,
         expiresAtUtcMs: existing.expiresAtUtcMs,
+        epoch: existing.epoch,
       };
     }
     existing.expiresAtUtcMs = nextExpiryUtcMs;
@@ -101,7 +110,20 @@ export class LocalCoordinator implements Coordinator, UsageStore {
       acquired: true,
       currentHolderId: request.holderId,
       expiresAtUtcMs: nextExpiryUtcMs,
+      epoch: existing.epoch,
     };
+  }
+
+  /** The active lease of `channelId`, or `null`. */
+  async getLease(channelId: string): Promise<LeaseState | null> {
+    if (channelId.trim().length === 0) {
+      throw new Error("channelId must be a non-empty string");
+    }
+    const existing = this.leases.get(channelId);
+    if (existing === undefined || existing.expiresAtUtcMs <= Math.trunc(this.nowFn())) {
+      return null;
+    }
+    return { holderId: existing.holderId, epoch: existing.epoch, expiresAtUtcMs: existing.expiresAtUtcMs };
   }
 
   /** Releases an active lease if and only if currently held by `holderId`. */
@@ -121,7 +143,8 @@ export class LocalCoordinator implements Coordinator, UsageStore {
     if (existing.holderId !== holderId) {
       return false;
     }
-    this.leases.delete(channelId);
+    // Kept as an expired record, so the next takeover still gets a larger epoch.
+    existing.expiresAtUtcMs = 0;
     return true;
   }
 
@@ -135,8 +158,9 @@ export class LocalCoordinator implements Coordinator, UsageStore {
     if (existing === undefined) {
       return false;
     }
-    this.leases.delete(channelId);
-    return existing.expiresAtUtcMs > nowUtcMs;
+    const wasActive = existing.expiresAtUtcMs > nowUtcMs;
+    existing.expiresAtUtcMs = 0;
+    return wasActive;
   }
 
   /** Returns the number of currently tracked rate-limit buckets. */

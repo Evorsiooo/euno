@@ -104,6 +104,8 @@ export const RATE_LIMITS_GROUP = defineGroup("rateLimits", "admin", {
   "studio.lease.acquire": rate(30, 60),
   "studio.lease.renew": rate(60, 60),
   "studio.lease.release": rate(30, 60),
+  /** A DJ moving faders sends many commands; the browser batches slider moves, so this is a ceiling, not a target. */
+  "studio.command": rate(600, 60),
   "auth.signIn": rate(10, 60),
   "auth.signOut": rate(30, 60),
   "auth.setup": rate(5, 300),
@@ -335,6 +337,10 @@ export const STUDIO_PROTOCOL_GROUP = defineGroup("studioProtocol", "public", {
   maxIdLength: int(STUDIO_MAX_ID_LENGTH, 1, 1_024),
   /** Furthest ahead (ms) a studio command may ask listeners to apply it. */
   maxApplyAheadMs: int(DEFAULT_STUDIO_MAX_APPLY_AHEAD_MS, 0, 60_000),
+  /** Tries to save a command when other requests change the same session at once, before the DJ is told it is busy. */
+  commandSaveAttempts: int(5, 1, 50),
+  /** Seconds the public sync answer may be stored and reused. `0`: never stored. A listener polls about once a second, so keep it small. */
+  syncCacheSeconds: int(1, 0, 60),
 });
 
 /**

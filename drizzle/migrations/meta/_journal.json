@@ -64,6 +64,13 @@
       "when": 1797436215416,
       "tag": "0008_library_tracks",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797437901789,
+      "tag": "0009_studio_sessions_and_lease_epoch",
+      "breakpoints": true
     }
   ]
 }

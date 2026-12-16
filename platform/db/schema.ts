@@ -120,6 +120,8 @@ export const channelLeases = sqliteTable(
     sessionId: text("session_id").notNull(),
     acquiredAtUtcMs: integer("acquired_at_utc_ms").notNull(),
     expiresAtUtcMs: integer("expires_at_utc_ms").notNull(),
+    /** Fencing epoch: grows on every takeover, see `LeaseAcquireResult.epoch`. */
+    epoch: integer("epoch").notNull().default(0),
   },
   (table) => [index("channel_leases_expires_idx").on(table.expiresAtUtcMs)],
 );
@@ -179,6 +181,20 @@ export const usageCounters = sqliteTable(
 export const voiceSessions = sqliteTable("voice_sessions", {
   channelId: text("channel_id").primaryKey(),
   stateJson: text("state_json").notNull(),
+  version: integer("version").notNull(),
+  updatedAtUtcMs: integer("updated_at_utc_ms").notNull(),
+});
+
+/**
+ * The studio command log of each channel's current live session (Phase 4 step 4): the bounded log with its
+ * current snapshot, as JSON. `version` makes every save a compare-and-set. `epoch` is the highest lease epoch that
+ * wrote, so a holder that lost the lease cannot write late (a fencing token checked by the save itself).
+ */
+export const studioSessions = sqliteTable("studio_sessions", {
+  channelId: text("channel_id").primaryKey(),
+  sessionId: text("session_id").notNull(),
+  logJson: text("log_json").notNull(),
+  epoch: integer("epoch").notNull(),
   version: integer("version").notNull(),
   updatedAtUtcMs: integer("updated_at_utc_ms").notNull(),
 });

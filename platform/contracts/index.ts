@@ -49,6 +49,7 @@ export {
 } from "./permissions";
 export type {
   Coordinator,
+  LeaseState,
   LeaseAcquireResult,
   LeaseRequest,
   RateLimitRequest,

@@ -22,6 +22,7 @@ import { registerRoutes, type ResponseCache, type RouteRuntimeDeps } from "./htt
 export type { ResponseCache };
 import { createApiRoutes } from "./routes";
 import type { UsageRuntime } from "./services";
+import type { StudioSessionService } from "./studioSessions";
 import type { VoiceShowService } from "./voiceShows";
 
 /**
@@ -36,6 +37,8 @@ export interface AppServices {
   readonly voice: VoiceRouter | null;
   /** Live voice shows (join, listen, end). Null when no voice provider is set up. */
   readonly voiceShows?: VoiceShowService | null;
+  /** Live studio command log and sync. Null when the host has none. */
+  readonly studioSessions?: StudioSessionService | null;
   /**
    * Lazy cleanup (ADR 0003, decision 6), or null when the host cannot run it yet
    * (for example, no object storage is wired). The app pokes it on admin and
@@ -223,6 +226,7 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
     resolveCoordinator: () => services.coordinator,
     resolveSettings: () => services.settings ?? null,
     resolveVoice: () => services.voiceShows ?? null,
+    resolveStudioSessions: () => services.studioSessions ?? null,
     resolveUsageAdmin: () => services.usage.admin,
     resolveCleanupAdmin: () =>
       cleanup === null ? null : { settingsStore: cleanup.settingsStore, invalidate: cleanup.invalidate },
