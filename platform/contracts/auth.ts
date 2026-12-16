@@ -130,6 +130,21 @@ export interface UserStore {
   hasAdmin(): Promise<boolean>;
   /** Replaces the stored password hash. False when the account no longer exists. */
   updatePasswordHash(id: string, passwordHash: string): Promise<boolean>;
+  /** Accounts in username order, one page. `afterUsername` continues after that name; `limit` is the page size. */
+  list(query: UserListQuery): Promise<readonly UserRecord[]>;
+  /**
+   * Sets the role in one conditional write that never leaves the station without an admin: demoting the only
+   * admin changes nothing and answers `"last_admin"`. `"not_found"` when the account is gone.
+   */
+  changeRole(id: string, role: UserRole): Promise<"changed" | "last_admin" | "not_found">;
+  /** Deletes the account (its reset code goes with it), refusing to delete the only admin, in one conditional write. */
+  deleteById(id: string): Promise<"deleted" | "last_admin" | "not_found">;
+}
+
+export interface UserListQuery {
+  readonly role?: UserRole;
+  readonly afterUsername?: string;
+  readonly limit: number;
 }
 
 /**
@@ -166,9 +181,25 @@ export interface AccountOperations {
   changePassword(userId: string, currentPassword: string, newPassword: string): Promise<ChangePasswordResult>;
   /** The name and role to show for a signed-in person, or null when the account is gone. */
   describeAccount(userId: string): Promise<{ readonly username: string; readonly role: UserRole } | null>;
+  /** Admin: one page of accounts in username order, optionally one role. `next` is where the next page starts, or null at the end. */
+  listUsers(actorId: string, query: { readonly role?: UserRole; readonly afterUsername?: string }): Promise<UserListPage>;
+  /** Admin: creates a DJ, listener or admin account. */
+  createUser(username: string, password: string, role: UserRole): Promise<CreateUserResult>;
+  /** Admin: changes another person's role. Never the actor's own, and never leaves the station without an admin. */
+  changeUserRole(actorId: string, username: string, role: UserRole): Promise<UserChangeResult>;
+  /** Admin: deletes another person's account. Never the actor's own, and never the only admin. */
+  deleteUser(actorId: string, username: string): Promise<UserChangeResult>;
   /** The length rules a new username or password must meet (the admin's `accounts` settings). Not secret. */
   rules(): Promise<AccountRules>;
 }
+
+export interface UserListPage {
+  readonly users: readonly { readonly username: string; readonly role: UserRole; readonly createdAtUtcMs: number; readonly you: boolean }[];
+  readonly next: string | null;
+}
+
+export type CreateUserResult = "created" | "invalid_input" | "username_taken";
+export type UserChangeResult = "done" | "not_found" | "last_admin" | "self";
 
 export type ChangePasswordResult = "done" | "invalid_input" | "refused";
 

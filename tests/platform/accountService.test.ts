@@ -1,49 +1,7 @@
 import { describe, expect, it } from "vitest";
-import {
-  AccountService,
-  SqlResetCodeStore,
-  SqlUserStore,
-  WebCryptoAuthProvider,
-  normalizeResetCode,
-  normalizeUsername,
-  type AccountPolicy,
-} from "../../platform/adapters/auth";
+import { normalizeResetCode, normalizeUsername } from "../../platform/adapters/auth";
 import { makePrincipal } from "../../platform/contracts";
-import { SETTINGS_GROUPS } from "../../platform/settings";
-import { openTestDatabase } from "../worker/support/services";
-
-const SECRET = "euno-session-secret-0123456789abcdef";
-const SETUP = "correct horse";
-const POLICY: AccountPolicy = { ...SETTINGS_GROUPS.accounts.defaults };
-
-function build(over: { policy?: Partial<AccountPolicy>; setupCode?: string | null; now?: () => number } = {}) {
-  const db = openTestDatabase();
-  const hasher = new WebCryptoAuthProvider({
-    session: { cookieName: "s", sessionSecret: SECRET, ttlSeconds: 60, secure: true, sameSite: "Lax", path: "/" },
-    pbkdf2Iterations: 1_000,
-  });
-  const users = new SqlUserStore(db);
-  const resetCodes = new SqlResetCodeStore(db);
-  const logs: string[] = [];
-  const service = new AccountService({
-    users,
-    resetCodes,
-    hasher,
-    policy: () => Promise.resolve({ ...POLICY, ...over.policy }),
-    setupCode: over.setupCode === undefined ? SETUP : over.setupCode,
-    nowFn: over.now ?? Date.now,
-    log: (detail) => logs.push(detail),
-  });
-  return { db, users, resetCodes, hasher, service, logs };
-}
-
-const GOOD_PASSWORD = "a long enough password";
-
-async function setup(t: ReturnType<typeof build>, username = "Station-Admin") {
-  const result = await t.service.setupFirstAdmin(SETUP, username, GOOD_PASSWORD);
-  if (!result.ok) throw new Error("setup failed");
-  return result.user;
-}
+import { build, GOOD_PASSWORD, SETUP, setup } from "./support/accountHarness";
 
 describe("normalising names and codes", () => {
   it("lowercases and trims usernames; strips dashes and spaces from codes", () => {
@@ -248,58 +206,5 @@ describe("user store additions", () => {
     expect(await t.users.updatePasswordHash("nope", "h")).toBe(false);
     expect(await t.users.updatePasswordHash(user.id, "h2")).toBe(true);
     expect((await t.users.findById(user.id))?.passwordHash).toBe("h2");
-  });
-});
-
-describe("change password, account description and rules", () => {
-  it("changes the password only with the right current one", async () => {
-    const t = build();
-    const user = await setup(t);
-    expect(await t.service.changePassword(user.id, "wrong wrong wrong", "another long password")).toBe("refused");
-    expect(await t.service.changePassword(user.id, GOOD_PASSWORD, "another long password")).toBe("done");
-    expect((await t.service.signIn("station-admin", GOOD_PASSWORD)).ok).toBe(false);
-    expect((await t.service.signIn("station-admin", "another long password")).ok).toBe(true);
-  });
-
-  it("checks the current password before the length of the new one", async () => {
-    const t = build();
-    const user = await setup(t);
-    expect(await t.service.changePassword(user.id, "wrong wrong wrong", "x")).toBe("refused");
-    expect(await t.service.changePassword(user.id, GOOD_PASSWORD, "x")).toBe("invalid_input");
-    expect((await t.service.signIn("station-admin", GOOD_PASSWORD)).ok).toBe(true);
-  });
-
-  it("refuses an empty or over-long current password, an unknown account and a signed-in-from-elsewhere id", async () => {
-    const t = build({ policy: { passwordMaxLength: 30 } });
-    const user = await setup(t);
-    expect(await t.service.changePassword(user.id, "", "another long password")).toBe("refused");
-    expect(await t.service.changePassword(user.id, "p".repeat(31), "another long password")).toBe("refused");
-    expect(await t.service.changePassword("missing-id", GOOD_PASSWORD, "another long password")).toBe("refused");
-    expect(await t.service.changePassword("sso:someone", GOOD_PASSWORD, "another long password")).toBe("refused");
-  });
-
-  it("refuses when the account disappears before the save", async () => {
-    const t = build();
-    const user = await setup(t);
-    const original = t.users.updatePasswordHash.bind(t.users);
-    t.users.updatePasswordHash = async (id, hash) => {
-      await t.db.execute("DELETE FROM users");
-      return original(id, hash);
-    };
-    expect(await t.service.changePassword(user.id, GOOD_PASSWORD, "another long password")).toBe("refused");
-  });
-
-  it("describes a local account, and gives nothing for a deleted or outside account", async () => {
-    const t = build();
-    const user = await setup(t);
-    expect(await t.service.describeAccount(user.id)).toEqual({ username: "station-admin", role: "admin" });
-    expect(await t.service.describeAccount("sso:someone")).toBeNull();
-    await t.db.execute("DELETE FROM users");
-    expect(await t.service.describeAccount(user.id)).toBeNull();
-  });
-
-  it("publishes only the four length rules, as saved", async () => {
-    const t = build({ policy: { passwordMinLength: 21, usernameMinLength: 4, usernameMaxLength: 9, passwordMaxLength: 99 } });
-    expect(await t.service.rules()).toEqual({ usernameMinLength: 4, usernameMaxLength: 9, passwordMinLength: 21, passwordMaxLength: 99 });
   });
 });

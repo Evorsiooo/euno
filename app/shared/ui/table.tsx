@@ -10,7 +10,7 @@ export function Table({ className, label, ...rest }: ComponentProps<"table"> & {
   return (
     // The wrapper can scroll sideways, so it takes keyboard focus (arrow keys then scroll it) in every browser, not only
     // in the ones that do this by themselves, and it has a name so a screen reader says what the region is (WCAG 2.1.1).
-    <div role="region" aria-label={label} tabIndex={0} className="min-w-0 overflow-x-auto">
+    <div role="region" aria-label={label} tabIndex={0} className="relative min-w-0 overflow-x-auto">
       <table className={cx("w-full min-w-table border-collapse text-left text-caption", className)} {...rest} />
     </div>
   );

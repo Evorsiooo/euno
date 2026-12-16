@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect } from "react";
+import { UsersScreen } from "./features/users/ui/users-screen";
 import { AuthScreens } from "./features/auth/ui/auth-screens";
 import { navigate, usePathname } from "./navigation/location";
 import { findRoute } from "./navigation/registry";
@@ -48,7 +49,7 @@ export function App() {
   return (
     <TooltipProvider>
       <ShellFrame shell={route?.shell ?? "public"} pathname={pathname}>
-        {route === undefined ? <NotFoundPage /> : <FramePage title={route.entry.label} />}
+        {route === undefined ? <NotFoundPage /> : route.entry.path === "/admin/users" ? <UsersScreen /> : <FramePage title={route.entry.label} />}
       </ShellFrame>
     </TooltipProvider>
   );

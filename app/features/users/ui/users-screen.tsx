@@ -1,0 +1,116 @@
+import { useState } from "react";
+import { Button } from "../../../shared/ui/button";
+import { ErrorState, EmptyState } from "../../../shared/ui/states";
+import { Skeleton } from "../../../shared/ui/loading";
+import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "../../../shared/ui/table";
+import { Tabs } from "../../../shared/ui/tabs";
+import { TopBar } from "../../../shared/ui/top-bar";
+import type { RoleFilter, UserRow } from "../model/usersApi";
+import { useUserList, type UserListState } from "../model/useUsers";
+import { CreateUserDialog } from "./create-user-dialog";
+import { ManageUserDialog } from "./manage-user-dialog";
+import { ROLE_LABEL } from "./roles";
+
+const FILTERS = [
+  { id: "all", label: "Everyone" },
+  { id: "listener", label: "Listeners" },
+  { id: "dj", label: "DJs" },
+  { id: "admin", label: "Admins" },
+] as const;
+
+function Rows({ users, onManage }: { users: readonly UserRow[]; onManage: (user: UserRow) => void }) {
+  return (
+    <Table label="DJs and users">
+      <TableHead>
+        <TableRow className="hover:bg-surface-muted">
+          <TableHeaderCell>Username</TableHeaderCell>
+          <TableHeaderCell>Role</TableHeaderCell>
+          <TableHeaderCell>Created</TableHeaderCell>
+          <TableHeaderCell>
+            <span className="sr-only">Actions</span>
+          </TableHeaderCell>
+        </TableRow>
+      </TableHead>
+      <TableBody>
+        {users.map((user) => (
+          <TableRow key={user.username}>
+            <TableCell className="font-semibold">
+              {user.username}
+              {user.you ? <span className="font-normal text-fg-muted"> (you)</span> : null}
+            </TableCell>
+            <TableCell>{ROLE_LABEL[user.role]}</TableCell>
+            <TableCell>{new Date(user.createdAtUtcMs).toLocaleDateString()}</TableCell>
+            <TableCell>
+              {user.you ? null : (
+                <Button variant="secondary" aria-label={`Manage ${user.username}`} onClick={() => onManage(user)}>
+                  Manage
+                </Button>
+              )}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
+function Body({ state, filter, reload, more, onManage }: { state: UserListState; filter: RoleFilter; reload: () => void; more: () => void; onManage: (user: UserRow) => void }) {
+  if (state.status === "loading") {
+    return (
+      <div role="status" aria-label="Loading users" className="flex flex-col gap-2">
+        <Skeleton className="h-touch" />
+        <Skeleton className="h-touch" />
+        <Skeleton className="h-touch" />
+      </div>
+    );
+  }
+  if (state.status === "error") {
+    return (
+      <ErrorState title="Could not load users" action={<Button onClick={reload}>Try again</Button>}>
+        Check your connection and try again.
+      </ErrorState>
+    );
+  }
+  if (state.users.length === 0) {
+    return <EmptyState title={filter === "all" ? "No people yet" : "No people with this role."}>{filter === "all" ? "Use New user to add someone." : "Choose another filter to see everyone."}</EmptyState>;
+  }
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <Rows users={state.users} onManage={onManage} />
+      {state.moreFailed ? <ErrorState title="Could not load more">Try again in a moment.</ErrorState> : null}
+      {state.next === null ? null : (
+        <Button variant="secondary" onClick={more} disabled={state.loadingMore} focusableWhenDisabled className="self-start">
+          {state.loadingMore ? "Loading" : "Show more"}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** The Admin "DJs and users" screen (ux-spec 5.5): who can do what. */
+export function UsersScreen() {
+  const [filter, setFilter] = useState<RoleFilter>("all");
+  const { state, reload, more } = useUserList(filter);
+  const [creating, setCreating] = useState(false);
+  const [managingName, setManagingName] = useState<string | null>(null);
+  // The row as last loaded, so the dialog shows the saved role after a change.
+  const managing = state.status === "ready" ? (state.users.find((u) => u.username === managingName) ?? null) : null;
+  return (
+    <>
+      <TopBar
+        title="DJs and users"
+        tools={<Tabs variant="segmented" label="Filter by role" items={FILTERS} onValueChange={(id) => setFilter(id as RoleFilter)} />}
+        end={
+          <Button variant="primary" onClick={() => setCreating(true)}>
+            New user
+          </Button>
+        }
+      />
+      <div className="min-w-0 p-4 tablet:p-6">
+        <Body state={state} filter={filter} reload={reload} more={more} onManage={(user) => setManagingName(user.username)} />
+      </div>
+      <CreateUserDialog open={creating} onOpenChange={setCreating} onCreated={reload} />
+      <ManageUserDialog user={managing} onClose={() => setManagingName(null)} onChanged={reload} />
+    </>
+  );
+}
