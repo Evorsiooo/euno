@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { AuditScreen } from "./features/audit/ui/audit-screen";
+import { OverviewScreen } from "./features/setup/ui/overview-screen";
 import { UsersScreen } from "./features/users/ui/users-screen";
 import { AuthScreens } from "./features/auth/ui/auth-screens";
 import { navigate, usePathname } from "./navigation/location";
@@ -18,6 +19,7 @@ const Showcase = import.meta.env.DEV ? lazy(() => import("./widgets/showcase")) 
 
 /** The screens built so far, by address. Every other address still shows the empty frame (Phase 4 builds them one step at a time). */
 const SCREENS: Readonly<Record<string, () => ReactNode>> = {
+  "/admin": () => <OverviewScreen onNavigate={navigate} />,
   "/admin/users": () => <UsersScreen />,
   "/admin/settings/audit-log": () => <AuditScreen />,
 };
