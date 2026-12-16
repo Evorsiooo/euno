@@ -5,6 +5,7 @@ import { AppearanceScreen } from "./features/look-settings/ui/appearance-screen"
 import { HomepageScreen } from "./features/look-settings/ui/homepage-screen";
 import { StationScreen } from "./features/station-settings/ui/station-screen";
 import { UsersScreen } from "./features/users/ui/users-screen";
+import { LibraryScreen } from "./features/library/ui/library-screen";
 import { AuthScreens } from "./features/auth/ui/auth-screens";
 import { navigate, usePathname } from "./navigation/location";
 import { findRoute } from "./navigation/registry";
@@ -25,6 +26,7 @@ const Showcase = import.meta.env.DEV ? lazy(() => import("./widgets/showcase")) 
 const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/admin": () => <OverviewScreen onNavigate={navigate} />,
   "/admin/users": () => <UsersScreen />,
+  "/admin/library": () => <LibraryScreen />,
   "/admin/settings/station": () => <StationScreen />,
   "/admin/settings/appearance": () => <AppearanceScreen />,
   "/admin/settings/homepage": () => <HomepageScreen />,
