@@ -1,0 +1,157 @@
+import { tagKey, type Database, type LibraryStore, type NewTrack, type SqlParam, type Track, type TrackEdit, type TrackQuery, type UnusedObject } from "../../contracts";
+
+interface TrackRow extends Record<string, unknown> {
+  readonly id: string;
+  readonly stored_object_id: string;
+  readonly title: string;
+  readonly artist: string;
+  readonly album: string;
+  readonly artist_key: string;
+  readonly album_key: string;
+  readonly duration_ms: number;
+  readonly bpm: number | null;
+  readonly energy: number | null;
+  readonly camelot_key: string | null;
+  readonly integrated_lufs: number | null;
+  readonly cue_start_ms: number | null;
+  readonly cue_intro_ms: number | null;
+  readonly cue_outro_ms: number | null;
+  readonly cue_end_ms: number | null;
+  readonly is_jingle: number;
+  readonly allow_loop_mix: number;
+  readonly created_at_utc_ms: number;
+}
+
+const COLUMNS =
+  "id, stored_object_id, title, artist, album, artist_key, album_key, duration_ms, bpm, energy, camelot_key, integrated_lufs, cue_start_ms, cue_intro_ms, cue_outro_ms, cue_end_ms, is_jingle, allow_loop_mix, created_at_utc_ms";
+
+function toTrack(row: TrackRow): Track {
+  return {
+    id: row.id,
+    storedObjectId: row.stored_object_id,
+    title: row.title,
+    artist: row.artist,
+    album: row.album,
+    artistKey: row.artist_key,
+    albumKey: row.album_key,
+    durationMs: row.duration_ms,
+    bpm: row.bpm,
+    energy: row.energy,
+    camelotKey: row.camelot_key,
+    integratedLufs: row.integrated_lufs,
+    cues: { startMs: row.cue_start_ms, introMs: row.cue_intro_ms, outroMs: row.cue_outro_ms, endMs: row.cue_end_ms },
+    isJingle: row.is_jingle === 1,
+    allowLoopMix: row.allow_loop_mix === 1,
+    createdAtUtcMs: row.created_at_utc_ms,
+  };
+}
+
+/** Makes a search term safe inside LIKE: the characters LIKE treats as patterns match themselves. */
+function likePattern(term: string): string {
+  return `%${term.toLowerCase().replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_")}%`;
+}
+
+const placeholders = (count: number): string => Array.from({ length: count }, () => "?").join(", ");
+
+/** The track library in the app's own database (`tracks` table). */
+export class SqlLibraryStore implements LibraryStore {
+  constructor(private readonly db: Database) {}
+
+  async add(track: NewTrack): Promise<void> {
+    await this.db.execute(`INSERT INTO tracks (${COLUMNS}) VALUES (${placeholders(19)})`, [
+      track.id,
+      track.storedObjectId,
+      track.title,
+      track.artist,
+      track.album,
+      tagKey(track.artist),
+      tagKey(track.album),
+      track.durationMs,
+      track.bpm,
+      track.energy,
+      track.camelotKey,
+      track.integratedLufs,
+      track.cues.startMs,
+      track.cues.introMs,
+      track.cues.outroMs,
+      track.cues.endMs,
+      track.isJingle ? 1 : 0,
+      track.allowLoopMix ? 1 : 0,
+      Math.trunc(track.createdAtUtcMs),
+    ]);
+  }
+
+  async get(id: string): Promise<Track | null> {
+    const result = await this.db.query<TrackRow>(`SELECT ${COLUMNS} FROM tracks WHERE id = ?`, [id]);
+    const row = result.rows[0];
+    return row === undefined ? null : toTrack(row);
+  }
+
+  async list(query: TrackQuery): Promise<readonly Track[]> {
+    const where: string[] = [];
+    const params: SqlParam[] = [];
+    if (query.search !== undefined && query.search.length > 0) {
+      const pattern = likePattern(query.search);
+      where.push("(LOWER(title) LIKE ? ESCAPE '\\' OR LOWER(artist) LIKE ? ESCAPE '\\' OR LOWER(album) LIKE ? ESCAPE '\\')");
+      params.push(pattern, pattern, pattern);
+    }
+    if (query.jingle !== undefined) {
+      where.push("is_jingle = ?");
+      params.push(query.jingle ? 1 : 0);
+    }
+    if (query.after !== undefined) {
+      where.push("(created_at_utc_ms < ? OR (created_at_utc_ms = ? AND id < ?))");
+      params.push(query.after.createdAtUtcMs, query.after.createdAtUtcMs, query.after.id);
+    }
+    const clause = where.length === 0 ? "" : `WHERE ${where.join(" AND ")}`;
+    const result = await this.db.query<TrackRow>(
+      `SELECT ${COLUMNS} FROM tracks ${clause} ORDER BY created_at_utc_ms DESC, id DESC LIMIT ?`,
+      [...params, Math.trunc(query.limit)],
+    );
+    return result.rows.map(toTrack);
+  }
+
+  async edit(id: string, edit: TrackEdit): Promise<boolean> {
+    const result = await this.db.execute(
+      "UPDATE tracks SET title = ?, artist = ?, album = ?, artist_key = ?, album_key = ?, cue_start_ms = ?, cue_intro_ms = ?, cue_outro_ms = ?, cue_end_ms = ?, is_jingle = ?, allow_loop_mix = ? WHERE id = ?",
+      [
+        edit.title,
+        edit.artist,
+        edit.album,
+        tagKey(edit.artist),
+        tagKey(edit.album),
+        edit.cues.startMs,
+        edit.cues.introMs,
+        edit.cues.outroMs,
+        edit.cues.endMs,
+        edit.isJingle ? 1 : 0,
+        edit.allowLoopMix ? 1 : 0,
+        id,
+      ],
+    );
+    return result.rowsWritten > 0;
+  }
+
+  async remove(ids: readonly string[]): Promise<readonly UnusedObject[]> {
+    if (ids.length === 0) return [];
+    const marks = placeholders(ids.length);
+    const used = await this.db.query<{ stored_object_id: string }>(`SELECT DISTINCT stored_object_id FROM tracks WHERE id IN (${marks})`, ids);
+    await this.db.execute(`DELETE FROM tracks WHERE id IN (${marks})`, ids);
+    const objectIds = used.rows.map((row) => row.stored_object_id);
+    if (objectIds.length === 0) return [];
+    const unused = await this.db.query<{ id: string; target_id: string; object_key: string }>(
+      `SELECT id, target_id, object_key FROM stored_objects WHERE id IN (${placeholders(objectIds.length)}) AND NOT EXISTS (SELECT 1 FROM tracks WHERE tracks.stored_object_id = stored_objects.id)`,
+      objectIds,
+    );
+    return unused.rows.map((row) => ({ storedObjectId: row.id, targetId: row.target_id, objectKey: row.object_key }));
+  }
+
+  async forgetObjects(storedObjectIds: readonly string[]): Promise<void> {
+    if (storedObjectIds.length === 0) return;
+    // A track added in the meantime keeps its object: the row goes only while nothing refers to it.
+    await this.db.execute(
+      `DELETE FROM stored_objects WHERE id IN (${placeholders(storedObjectIds.length)}) AND NOT EXISTS (SELECT 1 FROM tracks WHERE tracks.stored_object_id = stored_objects.id)`,
+      storedObjectIds,
+    );
+  }
+}

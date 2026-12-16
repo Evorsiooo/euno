@@ -29,6 +29,8 @@ const SENTENCES: Readonly<Record<string, (target: string | null) => string>> = {
   "usage.save": () => "Saved the usage limits",
   "usage.preset_applied": (t) => `Applied the ${t ?? ""} limits preset`.replace("  ", " "),
   "cleanup.save": () => "Saved the cleanup settings",
+  "library.track_edit": () => "Edited a track",
+  "library.track_delete": (t) => `Deleted ${t ?? "some"} ${t === "1" ? "track" : "tracks"}`,
 };
 
 /** One plain sentence for an entry. Unknown kinds get a general one, never the raw code. */

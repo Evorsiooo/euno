@@ -4,12 +4,14 @@ import type { SettingsRuntime } from "./routes";
 import { WebCryptoAuthProvider } from "../platform/adapters/auth";
 import { createAccountRuntime } from "./accounts";
 import { createAuditRuntime } from "./audit";
+import { createLibraryRuntime } from "./library";
 import { SETTINGS_GROUPS } from "../platform/settings";
 import type { VoiceRouter } from "../platform/adapters/voice";
 import {
   makePrincipal,
   type AuthVerificationResult,
   type Coordinator,
+  type ObjectStorage,
   type RateLimitRequest,
   type RateLimitResult,
   type SessionPrincipal,
@@ -40,6 +42,8 @@ export interface AppServices {
    * studio requests; it decides on its own whether a sweep is due.
    */
   readonly cleanup: CleanupServices | null;
+  /** Object storage (uploads, deletes), or null when none is set up. The Library cannot add or remove audio without it. */
+  readonly storage?: ObjectStorage | null;
   /**
    * The admin setting groups (rate limits, lease lifetime, timings, auth tuning and the rest), or
    * null: every setting then keeps its seed default and the settings routes answer 503.
@@ -211,9 +215,11 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
   const auth = createAuth(config, services.settings ?? null);
   const accounts = createAccountRuntime(services, config, auth);
   const audit = createAuditRuntime(services, (id) => accounts?.service.describeAccount(id) ?? Promise.resolve(null));
+  const library = createLibraryRuntime(services);
   const routes = createApiRoutes<AppBindings>({
     resolveAccounts: () => accounts,
     resolveAudit: () => audit,
+    resolveLibrary: () => library,
     resolveCoordinator: () => services.coordinator,
     resolveSettings: () => services.settings ?? null,
     resolveVoice: () => services.voiceShows ?? null,

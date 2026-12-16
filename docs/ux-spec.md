@@ -143,7 +143,7 @@ Navigation, in this order (Decided, from design-guide 10.2; 7 top-level items): 
 - **Purpose:** hold and prepare the tracks.
 - **Path:** open Library; add files; wait for them to be prepared; fix tags; flag jingles; put tracks in playlists.
 - **Main action:** **Add tracks** (button that opens a file picker, plus drag and drop of files or a folder, and import of `.m3u` or `.pls` playlist files).
-- **Table:** title, artist, album, length, status (Preparing, Ready, Failed), Jingle (yes or no), playlists. Search, filter by status and jingle, sort, "Show more" paging.
+- **Table:** title, artist, album, length, Jingle (yes or no), playlists. Search, filter by jingle, "Show more" paging; newest first (decided 2026-12-16: a track appears here once its audio is stored and checked, so Preparing and Failed show only in the Add tracks panel; other sort orders can come later).
 - **Add tracks flow:** a progress panel lists each file: Preparing, Uploading, Done or Failed (with "Retry" and the reason in plain words such as "File type not supported"). Over 10 s shows a bar and an estimate, with Cancel. Leaving while files upload asks first ("Uploads are still running. Leave anyway?"). A playlist import shows a short report: what was added and what was skipped.
 - **Edit a track:** a panel or dialog (full screen on phone): title, artist, album, cue points (start, intro, outro, end, set by `Prepare`, adjustable), Jingle, loop-mix allowed. Save changes. "Preview" plays the track in the browser (not on air).
 - **Bulk:** select rows, then "Add to playlist" or "Delete". Delete names the count and the result ("Delete 12 tracks? They are also removed from playlists. This cannot be undone."). Tracks in use by a scheduled show say so.

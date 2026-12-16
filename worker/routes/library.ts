@@ -1,0 +1,151 @@
+import { z } from "zod";
+import { hasPermission, type Track, type TrackEdit, type TrackQuery } from "../../platform/contracts";
+import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
+import { routeRateLimit } from "./rateLimitSeed";
+
+/** What the Library routes need from the host (built in `worker/library.ts`). */
+export interface LibraryRuntime {
+  readonly settings: () => Promise<{ readonly listPageSize: number; readonly maxTagLength: number; readonly maxBulkTracks: number; readonly searchMaxLength: number }>;
+  /** One page, newest first. `more` says whether an older page exists. */
+  list(query: Omit<TrackQuery, "limit">): Promise<{ readonly tracks: readonly Track[]; readonly more: boolean }>;
+  edit(id: string, edit: TrackEdit): Promise<"done" | "not_found" | "invalid">;
+  /** Removes the tracks and, once nothing refers to them, their audio. */
+  remove(ids: readonly string[]): Promise<void>;
+}
+
+export interface LibraryRouteServices<TBindings> {
+  readonly resolveLibrary?: (bindings: TBindings) => LibraryRuntime | null;
+}
+
+const idSchema = z.string().regex(/^[0-9a-f-]{36}$/);
+const cursorSchema = z.string().regex(/^\d{1,16}\.[0-9a-f-]{36}$/);
+const listSchema = z.object({
+  search: z.string().max(500).optional(),
+  jingle: z.enum(["yes", "no"]).optional(),
+  after: cursorSchema.optional(),
+});
+const cueSchema = z.number().int().min(0).nullable();
+const editSchema = z
+  .object({
+    id: idSchema,
+    title: z.string().max(5_000),
+    artist: z.string().max(5_000),
+    album: z.string().max(5_000),
+    cues: z.object({ startMs: cueSchema, introMs: cueSchema, outroMs: cueSchema, endMs: cueSchema }).strict(),
+    isJingle: z.boolean(),
+    allowLoopMix: z.boolean(),
+  })
+  .strict();
+const deleteSchema = z.object({ ids: z.array(idSchema).min(1).max(500) }).strict();
+
+/** What the screen needs of one track. The stored-object id and the repeat-avoidance keys stay on the server. */
+export interface TrackRow {
+  readonly id: string;
+  readonly title: string;
+  readonly artist: string;
+  readonly album: string;
+  readonly durationMs: number;
+  readonly bpm: number | null;
+  readonly integratedLufs: number | null;
+  readonly cues: Track["cues"];
+  readonly isJingle: boolean;
+  readonly allowLoopMix: boolean;
+  readonly createdAtUtcMs: number;
+}
+
+function toRow(track: Track): TrackRow {
+  return {
+    id: track.id,
+    title: track.title,
+    artist: track.artist,
+    album: track.album,
+    durationMs: track.durationMs,
+    bpm: track.bpm,
+    integratedLufs: track.integratedLufs,
+    cues: track.cues,
+    isJingle: track.isJingle,
+    allowLoopMix: track.allowLoopMix,
+    createdAtUtcMs: track.createdAtUtcMs,
+  };
+}
+
+function queryOf(input: z.infer<typeof listSchema>): Omit<TrackQuery, "limit"> {
+  const [at = "0", id = ""] = input.after?.split(".") ?? [];
+  return {
+    ...(input.search === undefined ? {} : { search: input.search.trim() }),
+    ...(input.jingle === undefined ? {} : { jingle: input.jingle === "yes" }),
+    ...(input.after === undefined ? {} : { after: { createdAtUtcMs: Number(at), id } }),
+  };
+}
+
+function noStore(response: Response): Response {
+  response.headers.set("cache-control", "no-store");
+  return response;
+}
+
+/**
+ * The Library admin routes (ux-spec 5.2): list, edit one track, delete several. Adding tracks is the upload
+ * routes. Everything needs `library:write` (admin, site-wide) and is never cached.
+ */
+export function createLibraryRoutes<TBindings>(services?: LibraryRouteServices<TBindings>): readonly RegisteredRoute<TBindings>[] {
+  const library = (bindings: TBindings) => services?.resolveLibrary?.(bindings) ?? null;
+  const unavailable = () => noStore(jsonError(503, "SERVICE_UNAVAILABLE", "Service unavailable"));
+  const invalid = () => noStore(jsonError(400, "INVALID_INPUT", "Invalid request parameters"));
+  const allowed = ({ principal }: { principal: Parameters<typeof hasPermission>[0] }) => hasPermission(principal, "library:write");
+  return [
+    defineRoute({
+      method: "GET",
+      path: "/api/admin/library",
+      auth: { mode: "required" },
+      authorize: allowed,
+      rateLimit: routeRateLimit("admin.library.read"),
+      inputSchema: listSchema,
+      handler: async ({ bindings, input }) => {
+        const runtime = library(bindings);
+        if (runtime === null) return unavailable();
+        const { searchMaxLength } = await runtime.settings();
+        if ((input.search?.length ?? 0) > searchMaxLength) return invalid();
+        const page = await runtime.list(queryOf(input));
+        const last = page.tracks.at(-1);
+        return noStore(
+          Response.json({ ok: true, tracks: page.tracks.map(toRow), next: page.more && last !== undefined ? `${last.createdAtUtcMs}.${last.id}` : null }),
+        );
+      },
+    }),
+    defineRoute({
+      method: "POST",
+      path: "/api/admin/library/edit",
+      auth: { mode: "required" },
+      authorize: allowed,
+      rateLimit: routeRateLimit("admin.library.write"),
+      inputSchema: editSchema,
+      audit: ({ input }) => ({ action: "library.track_edit", target: input.id }),
+      handler: async ({ bindings, input }) => {
+        const runtime = library(bindings);
+        if (runtime === null) return unavailable();
+        const { id, ...edit } = input;
+        const result = await runtime.edit(id, edit);
+        if (result === "invalid") return invalid();
+        return noStore(result === "done" ? Response.json({ ok: true }) : jsonError(404, "NOT_FOUND", "Not found"));
+      },
+    }),
+    defineRoute({
+      method: "POST",
+      path: "/api/admin/library/delete",
+      auth: { mode: "required" },
+      authorize: allowed,
+      rateLimit: routeRateLimit("admin.library.write"),
+      inputSchema: deleteSchema,
+      audit: ({ input }) => ({ action: "library.track_delete", target: String(new Set(input.ids).size) }),
+      handler: async ({ bindings, input }) => {
+        const runtime = library(bindings);
+        if (runtime === null) return unavailable();
+        const ids = [...new Set(input.ids)];
+        const { maxBulkTracks } = await runtime.settings();
+        if (ids.length > maxBulkTracks) return invalid();
+        await runtime.remove(ids);
+        return noStore(Response.json({ ok: true }));
+      },
+    }),
+  ];
+}

@@ -57,6 +57,13 @@
       "when": 1797431302234,
       "tag": "0007_audit_log",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797436215416,
+      "tag": "0008_library_tracks",
+      "breakpoints": true
     }
   ]
 }

@@ -7,6 +7,8 @@
 export { sanitizeObjectKey } from "./objectKey";
 export { normalizeUsername } from "./auth";
 export type { AuditAction, AuditActorKind, AuditEntry, AuditLog, AuditQuery, NewAuditEntry } from "./audit";
+export { tagKey } from "./library";
+export type { LibraryStore, NewTrack, Track, TrackCues, TrackEdit, TrackQuery, UnusedObject } from "./library";
 export type {
   AccountOperations,
   IssueResetCodeResult,
