@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { accentIsReadable } from "../../platform/settings/lookGroups";
 import { createApp } from "../../worker/app";
 import { parseAppConfig } from "../../worker/config";
 import { makeServices } from "./support/services";
@@ -37,6 +38,25 @@ describe("appearance settings", () => {
     }
     expect((await put({ accentHue: 0, accentChroma: 0, themeDefault: "light" })).status).toBe(200);
     expect((await put({ accentHue: 360, accentChroma: 0.17, themeDefault: "system" })).status).toBe(200);
+  });
+});
+
+describe("the accent readability rule", () => {
+  it("accepts every hue at the strengths the picker allows, and refuses a colour whose label cannot be read", () => {
+    for (let hue = 0; hue <= 360; hue += 10) {
+      expect(accentIsReadable(hue, 0.17)).toBe(true);
+      expect(accentIsReadable(hue, 0)).toBe(true);
+    }
+    // Far outside what the picker allows, the maths does say no, so the rule is not a stub.
+    expect([0, 90, 180, 270].some((hue) => !accentIsReadable(hue, 0.4))).toBe(true);
+  });
+
+  it("refuses values that are not plain numbers", async () => {
+    const t = build();
+    const admin = await t.admin();
+    for (const bad of [{ accentHue: "150" }, { accentChroma: null }, { accentHue: 1e400 }]) {
+      expect((await t.call("PUT", "/api/admin/settings/appearance", admin, { accentHue: 150, accentChroma: 0.165, themeDefault: "system", ...bad })).status).toBe(400);
+    }
   });
 });
 

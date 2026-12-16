@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { HOME_BLOCK_IDS, type HomeBlockSetting, type HomeLink } from "../../core";
+import { HOME_BLOCK_IDS, MAX_LINK_LABEL, MAX_LINK_URL, type HomeBlockSetting, type HomeLink } from "../../core";
 import type { FieldSpec } from "./fields";
 
 /** One of a fixed list of words (a theme choice, for example). */
@@ -28,12 +28,12 @@ function isWebAddress(value: string): boolean {
   }
 }
 
-/** A short list of links: a label of 1 to 60 characters and a web address (http or https) of at most 300. */
+/** A short list of links: a label of 1 to `MAX_LINK_LABEL` characters and a web address (http or https) of at most `MAX_LINK_URL`. */
 export function linkList(def: readonly HomeLink[], maxItems: number): FieldSpec<readonly HomeLink[]> {
   return {
     default: def,
     schema: z
-      .array(z.object({ label: z.string().trim().min(1).max(60), url: z.string().trim().max(300).refine(isWebAddress) }).strict())
+      .array(z.object({ label: z.string().trim().min(1).max(MAX_LINK_LABEL), url: z.string().trim().max(MAX_LINK_URL).refine(isWebAddress) }).strict())
       .max(maxItems)
       .readonly(),
   };

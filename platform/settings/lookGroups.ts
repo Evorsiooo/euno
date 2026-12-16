@@ -12,6 +12,11 @@ import {
 import { defineGroup, num } from "./fields";
 import { choice, homeBlocks, linkList } from "./fieldsMore";
 
+/** True when the button label stays readable on the accent for this hue and strength. Exported for tests. */
+export function accentIsReadable(hue: number, chroma: number): boolean {
+  return accentLabelContrast(hue, chroma) >= MIN_ACCENT_LABEL_CONTRAST;
+}
+
 /**
  * The station's look (ux-spec 6.2): the accent colour and the default theme. Public, because every page applies it. Lightness
  * stays fixed in the tokens; the label on the accent must stay readable, so a hue and chroma that fail it are refused.
@@ -24,7 +29,7 @@ export const APPEARANCE_GROUP = defineGroup(
     accentChroma: num(DEFAULT_ACCENT_CHROMA, 0, MAX_ACCENT_CHROMA),
     themeDefault: choice(DEFAULT_THEME_CHOICE, THEME_CHOICES),
   },
-  (v) => accentLabelContrast(v.accentHue, v.accentChroma) >= MIN_ACCENT_LABEL_CONTRAST,
+  (v) => accentIsReadable(v.accentHue, v.accentChroma),
 );
 
 /** The Public Home's blocks and custom links (ux-spec 6.3). Public: the Home reads it. The Home itself is built in step 3. */

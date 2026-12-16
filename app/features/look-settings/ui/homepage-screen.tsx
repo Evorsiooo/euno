@@ -1,10 +1,10 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { HomeBlockSetting, HomeLink } from "../../../../core";
 import { Button } from "../../../shared/ui/button";
 import { TextField } from "../../../shared/ui/field";
 import { Section } from "../../../shared/ui/section";
 import { Switch } from "../../../shared/ui/toggle";
-import { BLOCK_LABELS, MAX_HOME_LINKS, homepageFromSettings, linksForSave, linksLookValid, moveBlock, type Homepage } from "../model/homepage";
+import { BLOCK_LABELS, MAX_HOME_LINKS, MAX_LINK_LABEL, MAX_LINK_URL, homepageFromSettings, linksForSave, linksLookValid, moveBlock, type Homepage } from "../model/homepage";
 import { useGroup, type SaveResult } from "../model/useGroup";
 import { ResultNotice } from "./result-notice";
 import { SettingsPage } from "./settings-page";
@@ -29,8 +29,8 @@ function BlockRow({ block, index, last, onChange, onMove }: { block: HomeBlockSe
 function LinkRow({ link, index, onChange, onRemove }: { link: HomeLink; index: number; onChange: (next: HomeLink) => void; onRemove: () => void }) {
   return (
     <li className="flex min-w-0 flex-col gap-2 border-b border-line py-3 last:border-b-0">
-      <TextField label={`Link ${index + 1} label`} maxLength={60} value={link.label} onChange={(e) => onChange({ ...link, label: e.target.value })} />
-      <TextField label={`Link ${index + 1} address`} type="url" inputMode="url" autoCapitalize="none" spellCheck={false} maxLength={300} value={link.url} onChange={(e) => onChange({ ...link, url: e.target.value })} />
+      <TextField label={`Link ${index + 1} label`} maxLength={MAX_LINK_LABEL} value={link.label} onChange={(e) => onChange({ ...link, label: e.target.value })} />
+      <TextField label={`Link ${index + 1} address`} type="url" inputMode="url" autoCapitalize="none" spellCheck={false} maxLength={MAX_LINK_URL} value={link.url} onChange={(e) => onChange({ ...link, url: e.target.value })} />
       <Button variant="secondary" aria-label={`Remove link ${index + 1}`} onClick={onRemove} className="self-start">
         Remove
       </Button>
@@ -45,6 +45,12 @@ function Form({ initial, saving, result, onSave, onEdit }: { initial: Homepage; 
     onEdit();
     setDraft({ ...draft, ...next });
   };
+  // Link rows are keyed by place, so after Remove the focused button would belong to the next row: focus goes to "Add a link" instead.
+  const addRef = useRef<HTMLButtonElement>(null);
+  const [removed, setRemoved] = useState(0);
+  useEffect(() => {
+    if (removed > 0) addRef.current?.focus();
+  }, [removed]);
   const valid = linksLookValid(draft.links);
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -75,11 +81,14 @@ function Form({ initial, saving, result, onSave, onEdit }: { initial: Homepage; 
               link={link}
               index={index}
               onChange={(next) => edit({ links: draft.links.map((l, i) => (i === index ? next : l)) })}
-              onRemove={() => edit({ links: draft.links.filter((_, i) => i !== index) })}
+              onRemove={() => {
+                edit({ links: draft.links.filter((_, i) => i !== index) });
+                setRemoved((n) => n + 1);
+              }}
             />
           ))}
         </ul>
-        <Button variant="secondary" disabled={draft.links.length >= MAX_HOME_LINKS} focusableWhenDisabled onClick={() => edit({ links: [...draft.links, { label: "", url: "" }] })} className="self-start">
+        <Button ref={addRef} variant="secondary" disabled={draft.links.length >= MAX_HOME_LINKS} focusableWhenDisabled onClick={() => edit({ links: [...draft.links, { label: "", url: "" }] })} className="self-start">
           Add a link
         </Button>
         {valid ? null : <p role="status" className="text-caption break-anywhere text-error">Each link needs a label and a web address that starts with https:// or http://.</p>}

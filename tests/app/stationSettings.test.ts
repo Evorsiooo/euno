@@ -25,11 +25,11 @@ describe("the public station settings answer", () => {
 
 describe("the accent and theme answer", () => {
   it("keeps the starting look for values outside the bounds or of the wrong type", () => {
-    for (const appearance of [{ accentHue: 361 }, { accentHue: -1 }, { accentChroma: 0.41 }, { accentChroma: "0.1" }, { themeDefault: "sepia" }]) {
+    for (const appearance of [{ accentHue: 361 }, { accentHue: -1 }, { accentChroma: 0.41 }, { accentChroma: 0.171 }, { accentHue: 150, accentChroma: 0.4 }, { accentChroma: "0.1" }, { themeDefault: "sepia" }]) {
       expect(stationFromAnswer({ settings: { appearance } })).toEqual(STATION_FALLBACK);
     }
     expect(stationFromAnswer({ settings: { appearance: { accentHue: 0, accentChroma: 0 } } })).toMatchObject({ accentHue: 0, accentChroma: 0 });
-    expect(stationFromAnswer({ settings: { appearance: { accentHue: 360, accentChroma: 0.4 } } })).toMatchObject({ accentHue: 360, accentChroma: 0.4 });
+    expect(stationFromAnswer({ settings: { appearance: { accentHue: 360, accentChroma: 0.17 } } })).toMatchObject({ accentHue: 360, accentChroma: 0.17 });
   });
 });
 

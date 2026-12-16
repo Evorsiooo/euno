@@ -7,7 +7,10 @@ import {
   DEFAULT_STATION_TAGLINE,
   DEFAULT_STATION_TIME_ZONE,
   DEFAULT_THEME_CHOICE,
+  MAX_ACCENT_CHROMA,
+  MIN_ACCENT_LABEL_CONTRAST,
   THEME_CHOICES,
+  accentLabelContrast,
   type ThemeChoice,
 } from "../../../core";
 import { field } from "../session/json";
@@ -48,13 +51,17 @@ function numberOr(value: unknown, min: number, max: number, fallback: number): n
 export function stationFromAnswer(body: unknown): StationSettings {
   const station = field(body, "settings", "station");
   const look = field(body, "settings", "appearance");
+  // The server already refuses an unreadable accent; the browser checks again so a bad or old cached answer cannot apply one.
+  const hue = numberOr(field(look, "accentHue"), 0, 360, STATION_FALLBACK.accentHue);
+  const chroma = numberOr(field(look, "accentChroma"), 0, MAX_ACCENT_CHROMA, STATION_FALLBACK.accentChroma);
+  const readable = accentLabelContrast(hue, chroma) >= MIN_ACCENT_LABEL_CONTRAST;
   return {
     name: textOr(field(station, "name"), STATION_FALLBACK.name),
     tagline: textOr(field(station, "tagline"), STATION_FALLBACK.tagline, true),
     timeZone: textOr(field(station, "timeZone"), STATION_FALLBACK.timeZone),
     requestTimeoutSeconds: numberOr(field(station, "requestTimeoutSeconds"), 1, Number.MAX_SAFE_INTEGER, STATION_FALLBACK.requestTimeoutSeconds),
-    accentHue: numberOr(field(look, "accentHue"), 0, 360, STATION_FALLBACK.accentHue),
-    accentChroma: numberOr(field(look, "accentChroma"), 0, 0.4, STATION_FALLBACK.accentChroma),
+    accentHue: readable ? hue : STATION_FALLBACK.accentHue,
+    accentChroma: readable ? chroma : STATION_FALLBACK.accentChroma,
     themeDefault: THEME_CHOICES.find((choice) => choice === field(look, "themeDefault")) ?? STATION_FALLBACK.themeDefault,
   };
 }

@@ -249,6 +249,8 @@ export {
   HOME_BLOCK_IDS,
   MAX_ACCENT_CHROMA,
   MAX_HOME_LINKS,
+  MAX_LINK_LABEL,
+  MAX_LINK_URL,
   THEME_CHOICES,
   type HomeBlockId,
   type HomeBlockSetting,

@@ -17,6 +17,9 @@ export interface HomeLink {
 
 /** Most custom links the Home can show. A safety bound, not a design limit. */
 export const MAX_HOME_LINKS = 12;
+/** Longest link label and web address (characters). */
+export const MAX_LINK_LABEL = 60;
+export const MAX_LINK_URL = 300;
 
 export const DEFAULT_ACCENT_HUE = 150;
 export const DEFAULT_ACCENT_CHROMA = 0.165;

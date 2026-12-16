@@ -1,4 +1,4 @@
-import { HOME_BLOCK_IDS, MAX_HOME_LINKS, type HomeBlockId, type HomeBlockSetting, type HomeLink } from "../../../../core";
+import { HOME_BLOCK_IDS, MAX_HOME_LINKS, MAX_LINK_LABEL, MAX_LINK_URL, type HomeBlockId, type HomeBlockSetting, type HomeLink } from "../../../../core";
 import { field } from "../../../entities/session/json";
 
 export type Homepage = { readonly blocks: readonly HomeBlockSetting[]; readonly links: readonly HomeLink[] };
@@ -11,7 +11,7 @@ export const BLOCK_LABELS: Readonly<Record<HomeBlockId, string>> = {
   links: "Custom links",
 };
 
-export { MAX_HOME_LINKS };
+export { MAX_HOME_LINKS, MAX_LINK_LABEL, MAX_LINK_URL };
 
 /** Reads the admin read of the `homepage` group. Null when it does not have the expected shape. Exported for tests. */
 export function homepageFromSettings(settings: unknown): Homepage | null {
@@ -55,7 +55,7 @@ export function linksForSave(links: readonly HomeLink[]): readonly HomeLink[] {
 /** True when every kept row has a label and a web address (http or https): what the server will accept. */
 export function linksLookValid(links: readonly HomeLink[]): boolean {
   return linksForSave(links).every((link) => {
-    if (link.label === "" || link.label.length > 60 || link.url.length > 300) return false;
+    if (link.label === "" || link.label.length > MAX_LINK_LABEL || link.url.length > MAX_LINK_URL) return false;
     try {
       const protocol = new URL(link.url).protocol;
       return protocol === "https:" || protocol === "http:";

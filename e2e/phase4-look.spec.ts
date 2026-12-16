@@ -117,6 +117,10 @@ test.describe("Homepage page", () => {
     expect((mock.puts[0]?.body as { links: unknown[] }).links).toEqual([{ label: "About", url: "https://example.org/about" }]);
     await page.getByRole("button", { name: "Remove link 1" }).click();
     await expect(page.getByLabel("Link 1 label")).toHaveValue("");
+    await page.getByRole("button", { name: "Remove link 1" }).click();
+    await expect(page.getByLabel("Link 1 label")).toHaveCount(0);
+    // After Remove the focus goes to "Add a link", never to a button that now belongs to another row.
+    await expect(page.getByRole("button", { name: "Add a link" })).toBeFocused();
   });
 
   test("the Add button stops at the most links", async ({ page }) => {
