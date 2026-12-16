@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { homeFor, outcomeOf } from "../../app/features/auth/model/authRequest";
+import { changePasswordMessage, changePasswordOutcome } from "../../app/features/account/model/changePassword";
+import { stateFromAnswer } from "../../app/features/account/model/sessionStore";
+import { homeFor, shellsFor } from "../../app/entities/session/roles";
+import { outcomeOf } from "../../app/features/auth/model/authRequest";
 import { failureMessage } from "../../app/features/auth/model/messages";
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -39,5 +42,36 @@ describe("auth answers", () => {
       }
     }
     expect(failureMessage("sign-in", { kind: "refused" })).toBe(failureMessage("sign-in", { kind: "invalid" }));
+  });
+});
+
+describe("session and change-password answers", () => {
+  it("reads the session answer, including a person signed in from another site (no name)", () => {
+    expect(stateFromAnswer(200, { ok: true, user: { username: "anna", role: "dj" } })).toEqual({ status: "signed-in", username: "anna", role: "dj" });
+    expect(stateFromAnswer(200, { ok: true, user: { username: null, role: "admin" } })).toEqual({ status: "signed-in", username: null, role: "admin" });
+    expect(stateFromAnswer(401, {})).toEqual({ status: "signed-out" });
+    expect(stateFromAnswer(503, {})).toEqual({ status: "unavailable" });
+    expect(stateFromAnswer(200, { user: { username: "a", role: "root" } })).toEqual({ status: "unavailable" });
+    expect(stateFromAnswer(200, null)).toEqual({ status: "unavailable" });
+  });
+
+  it("maps change-password answers", async () => {
+    expect(await changePasswordOutcome(json(200, { ok: true }))).toBe("done");
+    expect(await changePasswordOutcome(json(429, {}))).toBe("rate_limited");
+    expect(await changePasswordOutcome(json(401, {}))).toBe("refused");
+    expect(await changePasswordOutcome(json(400, { error: { code: "CHANGE_FAILED" } }))).toBe("refused");
+    expect(await changePasswordOutcome(json(400, { error: { code: "INVALID_INPUT" } }))).toBe("invalid");
+    expect(await changePasswordOutcome(json(500, {}))).toBe("unavailable");
+  });
+
+  it("lists the shells a role may open", () => {
+    expect(shellsFor("listener").map((s) => s.path)).toEqual(["/"]);
+    expect(shellsFor("dj").map((s) => s.path)).toEqual(["/", "/studio"]);
+    expect(shellsFor("admin").map((s) => s.path)).toEqual(["/", "/studio", "/admin"]);
+  });
+
+  it("states the length rule only when it is known, and never reveals more", () => {
+    expect(changePasswordMessage("invalid", 12)).toBe("The new password needs at least 12 characters.");
+    expect(changePasswordMessage("invalid", null)).toBe("Check the new password. It may be too short.");
   });
 });

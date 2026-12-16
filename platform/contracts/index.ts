@@ -9,6 +9,8 @@ export type {
   AccountOperations,
   IssueResetCodeResult,
   RedeemResetCodeResult,
+  ChangePasswordResult,
+  AccountRules,
   SetupResult,
   SignInResult,
   AuthProvider,

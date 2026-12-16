@@ -4,7 +4,7 @@ import { TextField } from "../../../shared/ui/field";
 import { Heading } from "../../../shared/ui/heading";
 import { Notice } from "../../../shared/ui/notice";
 import { Surface } from "../../../shared/ui/surface";
-import { homeFor } from "../model/authRequest";
+import { homeFor } from "../../../entities/session/roles";
 import { failureMessage, type AuthScreen } from "../model/messages";
 import { useAuthForm } from "../model/useAuthForm";
 

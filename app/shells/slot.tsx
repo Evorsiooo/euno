@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { FRAME_SLOTS, type FrameSlotId } from "../navigation/registry";
 
 /**
@@ -6,6 +7,10 @@ import { FRAME_SLOTS, type FrameSlotId } from "../navigation/registry";
  * that changes between screens, so it is not recreated when the person navigates.
  * `FRAME_SLOTS` lists the closed set of slot names.
  */
-export function Slot({ id }: { id: FrameSlotId }) {
-  return <div data-slot={id} data-slot-shell={FRAME_SLOTS[id].shell} />;
+export function Slot({ id, children, className }: { id: FrameSlotId; children?: ReactNode; className?: string }) {
+  return (
+    <div data-slot={id} data-slot-shell={FRAME_SLOTS[id].shell} className={className}>
+      {children}
+    </div>
+  );
 }

@@ -1,6 +1,9 @@
 import {
   makePrincipal,
   type AccountOperations,
+  type AccountRules,
+  type ChangePasswordResult,
+  type UserRole,
   type IssueResetCodeResult,
   type RedeemResetCodeResult,
   type SetupResult,
@@ -178,6 +181,45 @@ export class AccountService implements AccountOperations {
           issuedAtUtcMs: principal.issuedAtUtcMs,
           expiresAtUtcMs: principal.expiresAtUtcMs,
         });
+  }
+
+  /**
+   * Checks the current password first (the same work whether or not it is right), then the new one's length, so a
+   * short new password does not hide a wrong current one. Other signed-in sessions stay valid: sessions are signed
+   * cookies with no stored list to end (ux-spec 3.6).
+   */
+  async changePassword(userId: string, currentPassword: string, newPassword: string): Promise<ChangePasswordResult> {
+    if (userId.startsWith("sso:")) {
+      return "refused";
+    }
+    const policy = await this.options.policy();
+    const user = await this.options.users.findById(userId);
+    const stored = user?.passwordHash ?? (await this.getDummyHash());
+    const currentOk =
+      currentPassword.length > 0 &&
+      currentPassword.length <= policy.passwordMaxLength &&
+      (await this.options.hasher.verifyPassword(currentPassword, stored));
+    if (user === null || !currentOk) {
+      return "refused";
+    }
+    if (!this.passwordOk(newPassword, policy)) {
+      return "invalid_input";
+    }
+    const passwordHash = await this.options.hasher.hashPassword(newPassword);
+    return (await this.options.users.updatePasswordHash(user.id, passwordHash)) ? "done" : "refused";
+  }
+
+  async describeAccount(userId: string): Promise<{ readonly username: string; readonly role: UserRole } | null> {
+    if (userId.startsWith("sso:")) {
+      return null;
+    }
+    const user = await this.options.users.findById(userId);
+    return user === null ? null : { username: user.username, role: user.role };
+  }
+
+  async rules(): Promise<AccountRules> {
+    const { usernameMinLength, usernameMaxLength, passwordMinLength, passwordMaxLength } = await this.options.policy();
+    return { usernameMinLength, usernameMaxLength, passwordMinLength, passwordMaxLength };
   }
 
   private usernameOk(name: string, policy: AccountPolicy): boolean {

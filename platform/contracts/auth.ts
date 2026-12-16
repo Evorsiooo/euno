@@ -162,4 +162,20 @@ export interface AccountOperations {
   issueResetCode(username: string): Promise<IssueResetCodeResult>;
   redeemResetCode(code: string, newPassword: string): Promise<RedeemResetCodeResult>;
   recheck(principal: SessionPrincipal): Promise<SessionPrincipal | null>;
+  /** A signed-in person changes their own password. `refused` covers a wrong current password and an account that is gone, with no way to tell them apart. */
+  changePassword(userId: string, currentPassword: string, newPassword: string): Promise<ChangePasswordResult>;
+  /** The name and role to show for a signed-in person, or null when the account is gone. */
+  describeAccount(userId: string): Promise<{ readonly username: string; readonly role: UserRole } | null>;
+  /** The length rules a new username or password must meet (the admin's `accounts` settings). Not secret. */
+  rules(): Promise<AccountRules>;
+}
+
+export type ChangePasswordResult = "done" | "invalid_input" | "refused";
+
+/** What a person typing a username or password may be told up front. */
+export interface AccountRules {
+  readonly usernameMinLength: number;
+  readonly usernameMaxLength: number;
+  readonly passwordMinLength: number;
+  readonly passwordMaxLength: number;
 }

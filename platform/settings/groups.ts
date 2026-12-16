@@ -104,6 +104,8 @@ export const RATE_LIMITS_GROUP = defineGroup("rateLimits", "admin", {
   "auth.signOut": rate(30, 60),
   "auth.setup": rate(5, 300),
   "auth.resetRedeem": rate(10, 300),
+  "auth.session": rate(60, 60),
+  "auth.changePassword": rate(10, 300),
   "admin.accounts.resetCode": rate(30, 60),
   "studio.voice.join": rate(30, 60),
   "studio.voice.end": rate(30, 60),

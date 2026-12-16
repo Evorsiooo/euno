@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { hasPermission, type AccountOperations, type ChannelScope, type UserRole } from "../../platform/contracts";
 import { routeRateLimit } from "./rateLimitSeed";
+import { SERVER_GROUP, publicCacheControl } from "../../platform/settings";
+import type { SettingsRouteServices } from "./settings";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
 
 /** What the account routes need from the running app. Null from the resolver means "not set up": the routes answer 503. */
@@ -31,6 +33,7 @@ const setupSchema = z.object({ setupCode: z.string(), username: z.string(), pass
 const redeemSchema = z.object({ code: z.string(), password: z.string() }).strict();
 const issueSchema = z.object({ username: z.string() }).strict();
 const nothingSchema = z.object({}).strict();
+const changePasswordSchema = z.object({ currentPassword: z.string(), newPassword: z.string() }).strict();
 
 type Resolve<TBindings> = (bindings: TBindings) => AccountRuntime | null;
 
@@ -75,6 +78,70 @@ function signInRoutes<TBindings>(resolve: Resolve<TBindings>): readonly Register
         const response = noStore(Response.json({ ok: true }));
         response.headers.append("set-cookie", accounts.clearSessionCookie());
         return response;
+      },
+    }),
+  ];
+}
+
+/** Who is signed in, and the account rules a form may state up front. */
+function sessionRoutes<TBindings>(resolve: Resolve<TBindings>, settings?: SettingsRouteServices<TBindings>): readonly RegisteredRoute<TBindings>[] {
+  return [
+    defineRoute({
+      method: "GET",
+      path: "/api/auth/session",
+      auth: { mode: "required" },
+      authorize: () => true,
+      rateLimit: routeRateLimit("auth.session"),
+      inputSchema: nothingSchema,
+      handler: async ({ bindings, principal }) => {
+        const accounts = resolve(bindings);
+        if (accounts === null || principal === null) {
+          return unavailable();
+        }
+        const account = await accounts.service.describeAccount(principal.userId);
+        // Signed in from another site: there is no local name, only the role.
+        return noStore(Response.json({ ok: true, user: { username: account?.username ?? null, role: principal.role } }));
+      },
+    }),
+    defineRoute({
+      method: "POST",
+      path: "/api/auth/change-password",
+      auth: { mode: "required" },
+      authorize: () => true,
+      rateLimit: routeRateLimit("auth.changePassword"),
+      inputSchema: changePasswordSchema,
+      handler: async ({ bindings, principal, input }) => {
+        const accounts = resolve(bindings);
+        if (accounts === null || principal === null) {
+          return unavailable();
+        }
+        const result = await accounts.service.changePassword(principal.userId, input.currentPassword, input.newPassword);
+        if (result === "done") {
+          return noStore(Response.json({ ok: true }));
+        }
+        return result === "invalid_input"
+          ? noStore(jsonError(400, "INVALID_INPUT", "Invalid request parameters"))
+          : noStore(jsonError(400, "CHANGE_FAILED", "Change failed."));
+      },
+    }),
+    defineRoute({
+      method: "GET",
+      path: "/api/auth/rules",
+      auth: { mode: "public" },
+      authorize: () => true,
+      // The seed cache time; the admin's saved `server` value replaces it in the handler (as on /api/health).
+      rateLimit: { mode: "cacheable-read", cacheControl: publicCacheControl(SERVER_GROUP.defaults) },
+      inputSchema: z.object({}),
+      handler: async ({ bindings }) => {
+        const accounts = resolve(bindings);
+        if (accounts === null) {
+          return unavailable();
+        }
+        const server = await settings?.resolveSettings?.(bindings)?.get("server");
+        return Response.json(
+          { ok: true, rules: await accounts.service.rules() },
+          server === undefined ? undefined : { headers: { "cache-control": publicCacheControl(server) } },
+        );
       },
     }),
   ];
@@ -156,7 +223,7 @@ function resetRoutes<TBindings>(resolve: Resolve<TBindings>): readonly Registere
  * Sign-in, sign-out, first-admin setup and recovery codes (ADR 0004). Failures are vague on
  * purpose: the same answer for an unknown user and a wrong password, and for every setup refusal.
  */
-export function createAccountRoutes<TBindings>(services?: AccountRouteServices<TBindings>): readonly RegisteredRoute<TBindings>[] {
+export function createAccountRoutes<TBindings>(services?: AccountRouteServices<TBindings> & SettingsRouteServices<TBindings>): readonly RegisteredRoute<TBindings>[] {
   const resolve: Resolve<TBindings> = (bindings) => services?.resolveAccounts?.(bindings) ?? null;
-  return [...signInRoutes(resolve), setupRoute(resolve), ...resetRoutes(resolve)];
+  return [...signInRoutes(resolve), setupRoute(resolve), ...resetRoutes(resolve), ...sessionRoutes(resolve, services)];
 }
