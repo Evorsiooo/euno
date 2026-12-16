@@ -1,4 +1,15 @@
-import { tagKey, type Database, type LibraryStore, type NewTrack, type SqlParam, type Track, type TrackEdit, type TrackQuery, type UnusedObject } from "../../contracts";
+import {
+  tagKey,
+  type Database,
+  type LibraryStore,
+  type NewTrack,
+  type SqlParam,
+  type SqlStatement,
+  type Track,
+  type TrackEdit,
+  type TrackQuery,
+  type UnusedObject,
+} from "../../contracts";
 
 interface TrackRow extends Record<string, unknown> {
   readonly id: string;
@@ -39,7 +50,12 @@ function toTrack(row: TrackRow): Track {
     energy: row.energy,
     camelotKey: row.camelot_key,
     integratedLufs: row.integrated_lufs,
-    cues: { startMs: row.cue_start_ms, introMs: row.cue_intro_ms, outroMs: row.cue_outro_ms, endMs: row.cue_end_ms },
+    cues: {
+      startMs: row.cue_start_ms,
+      introMs: row.cue_intro_ms,
+      outroMs: row.cue_outro_ms,
+      endMs: row.cue_end_ms,
+    },
     isJingle: row.is_jingle === 1,
     allowLoopMix: row.allow_loop_mix === 1,
     createdAtUtcMs: row.created_at_utc_ms,
@@ -53,12 +69,11 @@ function likePattern(term: string): string {
 
 const placeholders = (count: number): string => Array.from({ length: count }, () => "?").join(", ");
 
-/** The track library in the app's own database (`tracks` table). */
-export class SqlLibraryStore implements LibraryStore {
-  constructor(private readonly db: Database) {}
-
-  async add(track: NewTrack): Promise<void> {
-    await this.db.execute(`INSERT INTO tracks (${COLUMNS}) VALUES (${placeholders(19)})`, [
+/** The statement that adds one track. Shared with `finalize`, which adds it in the same step as the stored object. */
+export function trackInsert(track: NewTrack): SqlStatement {
+  return {
+    sql: `INSERT INTO tracks (${COLUMNS}) VALUES (${placeholders(19)})`,
+    params: [
       track.id,
       track.storedObjectId,
       track.title,
@@ -78,7 +93,17 @@ export class SqlLibraryStore implements LibraryStore {
       track.isJingle ? 1 : 0,
       track.allowLoopMix ? 1 : 0,
       Math.trunc(track.createdAtUtcMs),
-    ]);
+    ],
+  };
+}
+
+/** The track library in the app's own database (`tracks` table). */
+export class SqlLibraryStore implements LibraryStore {
+  constructor(private readonly db: Database) {}
+
+  async add(track: NewTrack): Promise<void> {
+    const statement = trackInsert(track);
+    await this.db.execute(statement.sql, statement.params);
   }
 
   async get(id: string): Promise<Track | null> {
@@ -104,10 +129,10 @@ export class SqlLibraryStore implements LibraryStore {
       params.push(query.after.createdAtUtcMs, query.after.createdAtUtcMs, query.after.id);
     }
     const clause = where.length === 0 ? "" : `WHERE ${where.join(" AND ")}`;
-    const result = await this.db.query<TrackRow>(
-      `SELECT ${COLUMNS} FROM tracks ${clause} ORDER BY created_at_utc_ms DESC, id DESC LIMIT ?`,
-      [...params, Math.trunc(query.limit)],
-    );
+    const result = await this.db.query<TrackRow>(`SELECT ${COLUMNS} FROM tracks ${clause} ORDER BY created_at_utc_ms DESC, id DESC LIMIT ?`, [
+      ...params,
+      Math.trunc(query.limit),
+    ]);
     return result.rows.map(toTrack);
   }
 
@@ -139,11 +164,19 @@ export class SqlLibraryStore implements LibraryStore {
     await this.db.execute(`DELETE FROM tracks WHERE id IN (${marks})`, ids);
     const objectIds = used.rows.map((row) => row.stored_object_id);
     if (objectIds.length === 0) return [];
-    const unused = await this.db.query<{ id: string; target_id: string; object_key: string }>(
+    const unused = await this.db.query<{
+      id: string;
+      target_id: string;
+      object_key: string;
+    }>(
       `SELECT id, target_id, object_key FROM stored_objects WHERE id IN (${placeholders(objectIds.length)}) AND NOT EXISTS (SELECT 1 FROM tracks WHERE tracks.stored_object_id = stored_objects.id)`,
       objectIds,
     );
-    return unused.rows.map((row) => ({ storedObjectId: row.id, targetId: row.target_id, objectKey: row.object_key }));
+    return unused.rows.map((row) => ({
+      storedObjectId: row.id,
+      targetId: row.target_id,
+      objectKey: row.object_key,
+    }));
   }
 
   async forgetObjects(storedObjectIds: readonly string[]): Promise<void> {
