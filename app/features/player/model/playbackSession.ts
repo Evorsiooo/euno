@@ -82,6 +82,8 @@ export class PlaybackSession {
   private snapshot: PlayerSnapshot = EMPTY;
   private readonly stopPage: () => void;
   private closed = false;
+  private clockSeq = 0;
+  private timelineSeq = 0;
 
   constructor(options: PlaybackSessionOptions) {
     this.o = options;
@@ -99,6 +101,11 @@ export class PlaybackSession {
       rampStepMs: this.settings.rateRampStepMs,
       canPreservePitch: options.canPreservePitch,
     });
+    // A device that cannot keep pitch when speed changes must not do tempo matching (ADR 0001, decision 9).
+    if (!options.canPreservePitch) {
+      const caps = { ...this.state.tier, allowTempoMatch: false };
+      this.state = reducePlayback(this.state, { type: "tier_changed", now: monoMs(options.monoNow()), tier: caps }, this.settings.machine).state;
+    }
     this.stopPage = options.page.onWake(() => this.dispatch((now) => ({ type: "woke", now, randomUnit: this.o.random() })));
     this.afkTimer = options.timers.setInterval(() => this.tickIdle(), this.settings.idleCheckIntervalMs);
   }
@@ -148,7 +155,10 @@ export class PlaybackSession {
     this.runAfk({ type: "user_confirm", nowMonoMs: this.o.monoNow(), intent: this.state.intent });
   }
 
-  /** New settings from the server: the idle prompt and the machine's numbers change from the next step on. */
+  /**
+   * New settings from the server: the idle prompt and the machine's numbers change from the next step on.
+   * The deck pre-roll, the speed ease-back step and the idle check interval are read once, when the session is made.
+   */
   applySettings(settings: PlayerSettings): void {
     this.settings = settings;
     this.runAfk({ type: "update_config", config: settings.afk, nowMonoMs: this.o.monoNow() });
@@ -194,32 +204,35 @@ export class PlaybackSession {
     }
   }
 
-  /** Reads the server clock once and anchors it at the middle of the round trip. */
+  /** Reads the server clock once and anchors it at the middle of the round trip. A newer read wins over an older one. */
   private async syncClock(): Promise<boolean> {
-    const controller = this.newRequest();
+    const request = this.newRequest();
     const sentAt = this.o.monoNow();
+    this.clockSeq += 1;
+    const mine = this.clockSeq;
     try {
-      const utc = await this.o.sources.fetchServerTime(this.o.channelId, controller.signal);
+      const utc = await request.limit(this.o.sources.fetchServerTime(this.o.channelId, request.controller.signal));
       const receivedAt = this.o.monoNow();
-      if (this.closed || !Number.isFinite(utc)) return false;
-      const midpoint = (sentAt + receivedAt) / 2;
-      this.clock = { utc, atMono: midpoint };
+      if (this.closed || mine !== this.clockSeq || !Number.isFinite(utc)) return false;
+      this.clock = { utc, atMono: (sentAt + receivedAt) / 2 };
       this.dispatch((now) => ({ type: "clock_synced", now, serverNowUtcMs: utcMs(this.serverNow() ?? utc) }));
       return true;
     } catch {
       // The machine asks again on its own; the listener sees nothing.
       return false;
     } finally {
-      this.aborts.delete(controller);
+      request.done();
     }
   }
 
   private async loadTimeline(): Promise<void> {
     if (this.clock === null && !(await this.syncClock())) return;
-    const controller = this.newRequest();
+    const request = this.newRequest();
+    this.timelineSeq += 1;
+    const mine = this.timelineSeq;
     try {
-      const raw = await this.o.sources.fetchTimeline(this.o.channelId, controller.signal);
-      if (this.closed) return;
+      const raw = await request.limit(this.o.sources.fetchTimeline(this.o.channelId, request.controller.signal));
+      if (this.closed || mine !== this.timelineSeq) return;
       const { items } = parseScheduledTimeline(raw);
       const serverNow = this.serverNow();
       if (serverNow === null) return;
@@ -227,14 +240,29 @@ export class PlaybackSession {
     } catch {
       // Quiet on purpose: the machine's refresh cooldown decides when to ask again.
     } finally {
-      this.aborts.delete(controller);
+      request.done();
     }
   }
 
-  private newRequest(): AbortController {
+  /**
+   * One request with the station's time limit. `limit` ends the wait when the time is up or the session closes,
+   * even if the read ignores its cancel signal. `done` must be called when the request is over.
+   */
+  private newRequest(): { readonly controller: AbortController; readonly limit: <T>(read: Promise<T>) => Promise<T>; readonly done: () => void } {
     const controller = new AbortController();
     this.aborts.add(controller);
-    return controller;
+    const seconds = this.settings.requestTimeoutSeconds;
+    const timer = seconds === undefined ? undefined : this.o.timers.setTimeout(() => controller.abort(), seconds * 1_000);
+    const cancelled = new Promise<never>((_, reject) => controller.signal.addEventListener("abort", () => reject(new Error("cancelled"))));
+    cancelled.catch(() => undefined);
+    return {
+      controller,
+      limit: (read) => Promise.race([read, cancelled]),
+      done: () => {
+        if (timer !== undefined) this.o.timers.clearTimeout(timer);
+        this.aborts.delete(controller);
+      },
+    };
   }
 
   private tickIdle(): void {

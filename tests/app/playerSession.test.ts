@@ -233,3 +233,44 @@ describe("PlaybackSession", () => {
     expect(t.elements.A.playing || t.elements.B.playing).toBe(false);
   });
 });
+
+describe("PlaybackSession: tempo, time limits and ordering", () => {
+  it("switches tempo matching off on a device that cannot keep pitch", () => {
+    const mk = (canPreservePitch: boolean) =>
+      new PlaybackSession({
+        channelId: "main",
+        sources: { fetchServerTime: () => Promise.resolve(0), fetchTimeline: () => Promise.resolve([]) },
+        page: { onWake: () => () => undefined },
+        elements: { A: new FakeElement(), B: new FakeElement() },
+        context: fakeContext(),
+        timers: { setTimeout: () => 1, clearTimeout: () => undefined, setInterval: () => 1, clearInterval: () => undefined },
+        monoNow: () => 1_000,
+        random: () => 0.5,
+        canPreservePitch,
+      });
+    const without = mk(false);
+    const withPitch = mk(true);
+    expect(without.machineState().tier.allowTempoMatch).toBe(false);
+    expect(withPitch.machineState().tier.allowTempoMatch).toBe(true);
+    without.close();
+    withPitch.close();
+  });
+
+  it("a read that never answers is given up on after the station's time limit", async () => {
+    const settings = { ...PLAYER_FALLBACK, requestTimeoutSeconds: 5 };
+    let reads = 0;
+    const t = setup(() => [], { settings });
+    // Replace the schedule read with one that never answers.
+    (t.session as unknown as { o: { sources: PlayerSources } }).o.sources.fetchTimeline = () => {
+      reads += 1;
+      return new Promise(() => undefined);
+    };
+    t.session.play();
+    await t.flush();
+    expect(reads).toBe(1);
+    await t.advance(6_000);
+    await t.advance(60_000);
+    expect(reads).toBeGreaterThan(1);
+    t.session.close();
+  });
+});
