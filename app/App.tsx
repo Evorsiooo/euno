@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
-import { usePathname } from "./navigation/location";
+import { AuthScreens } from "./features/auth/ui/auth-screens";
+import { navigate, usePathname } from "./navigation/location";
 import { findRoute } from "./navigation/registry";
 import { EmbedShell } from "./shells/embed-shell";
 import { FramePage, NotFoundPage } from "./shells/frame-page";
@@ -13,11 +14,17 @@ import { TooltipProvider } from "./shared/ui/tooltip";
 const SHOWCASE_PATH = "/design-showcase";
 const Showcase = import.meta.env.DEV ? lazy(() => import("./widgets/showcase")) : null;
 
+function titleOf(route: ReturnType<typeof findRoute>): string {
+  if (route === undefined) return "Page not found";
+  if (route.kind === "embed") return "Player";
+  return route.kind === "auth" ? route.label : route.entry.label;
+}
+
 /** The app root: picks the page frame for the address. The pages are empty frames until Phase 4. */
 export function App() {
   const pathname = usePathname();
   const route = findRoute(pathname);
-  const pageTitle = route === undefined ? "Page not found" : route.kind === "embed" ? "Player" : route.entry.label;
+  const pageTitle = titleOf(route);
   useEffect(() => {
     document.title = `${pageTitle} - ${STATION_NAME}`;
   }, [pageTitle]);
@@ -34,6 +41,9 @@ export function App() {
 
   if (route?.kind === "embed") {
     return <EmbedShell />;
+  }
+  if (route?.kind === "auth") {
+    return <AuthScreens screen={route.screen} stationName={STATION_NAME} onNavigate={navigate} />;
   }
   return (
     <TooltipProvider>

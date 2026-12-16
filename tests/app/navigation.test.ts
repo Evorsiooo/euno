@@ -7,6 +7,7 @@ import {
   FRAME_SLOTS,
   MODULE_SLOT_HOSTS,
   NAVIGATION,
+  routePath,
   TOP_LEVEL_CAP,
   type ShellId,
 } from "../../app/navigation/registry";
@@ -50,14 +51,14 @@ describe("closed navigation registry", () => {
   });
 
   it("has no duplicate or malformed paths and no orphan route", () => {
-    const paths = allRoutes().map((r) => (r.kind === "embed" ? r.path : r.entry.path));
+    const paths = allRoutes().map(routePath);
     expect(new Set(paths).size).toBe(paths.length);
     for (const path of paths) {
       expect(path.startsWith("/")).toBe(true);
       expect(path.length === 1 || !path.endsWith("/")).toBe(true);
     }
     for (const route of allRoutes()) {
-      const path = route.kind === "embed" ? route.path : route.entry.path;
+      const path = routePath(route);
       expect(findRoute(path)).toEqual(route);
     }
   });
