@@ -267,3 +267,40 @@ export const playlistTracks = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.playlistId, table.trackId] }), index("playlist_tracks_order_idx").on(table.playlistId, table.position)],
 );
+
+/**
+ * The show schedule (Phase 4 step 3). One row per show rule; repeats are worked out when read, nothing is stored per
+ * airing. DJ ids and skipped dates are JSON lists inside the row so one show is always one atomic write. Dates are the
+ * station's local civil dates (`YYYY-MM-DD`), the start time is `HH:MM`.
+ */
+export const shows = sqliteTable(
+  "shows",
+  {
+    id: text("id").primaryKey(),
+    title: text("title").notNull(),
+    description: text("description").notNull(),
+    djIdsJson: text("dj_ids_json").notNull(),
+    startDate: text("start_date").notNull(),
+    startTime: text("start_time").notNull(),
+    durationMinutes: integer("duration_minutes").notNull(),
+    repeat: text("repeat").notNull(),
+    untilDate: text("until_date"),
+    skipDatesJson: text("skip_dates_json").notNull(),
+    createdAtUtcMs: integer("created_at_utc_ms").notNull(),
+  },
+  (table) => [
+    check("shows_duration_check", sql`${table.durationMinutes} > 0`),
+    check("shows_repeat_check", sql`${table.repeat} IN ('none', 'weekly', 'biweekly')`),
+  ],
+);
+
+/**
+ * One row (`id = 1`). Every schedule write first moves `revision` forward only if the writer saw the current one, and
+ * leaves its own `last_token`; the write itself applies only while that token is still there. Two admins saving at
+ * the same moment therefore cannot both pass the overlap check.
+ */
+export const scheduleState = sqliteTable("schedule_state", {
+  id: integer("id").primaryKey(),
+  revision: integer("revision").notNull(),
+  lastToken: text("last_token").notNull(),
+});
