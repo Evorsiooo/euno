@@ -40,6 +40,27 @@ A serverless webradio only stays within free-tier compute, database, and egress 
 - **Control Plane (Low Volume, Consistent):** Channel-scoped (`channelId`) schedule definitions, authoritative timeline progression, and atomic live DJ leases write infrequently on state changes through a secure-by-default typed route builder, serving listeners from one shared manifest. No edge-cache or Cache API code exists (VERIFIED); cacheable reads set cache headers. A host-specific caching layer is not decided.
 - **Zero-VPS Ingest:** Media preparation, structural validation, and metadata work that cannot fit within serverless request limits must happen client-side in the studio/admin browser or via direct object storage workflows—never by requiring a dedicated background VPS.
 
+## Schedule (Phase 4 step 3, part A)
+
+**Rules** (`core/schedule/`, pure code). A show is set in the station's time zone (the `station.timeZone` setting): first local date, wall-clock start `HH:MM`, length in minutes, repeat (`none`, `weekly`, `biweekly`), an optional last date, and dates to skip. Decided 2026-12-16: a time that does not exist on the day clocks jump forward starts at the first moment after the jump; a time that happens twice starts at the first one; a show's length is real elapsed time. A show that overlaps another is refused when it is saved (decided 2026-12-12); the check compares real occurrences day by day for `schedule.conflictCheckDays` days from the show's first day, so a clash that only appears around a clock change is found. Back-to-back shows are allowed. Two admins saving at once cannot both pass the check (each save is guarded by a revision number in `schedule_state`).
+
+**Public route, cached, no query string:** `GET /api/schedule`
+
+```
+{ "ok": true,
+  "serverTimeUtcMs": 1790000000000,      // when this answer was built; the cache may make it stale, use /api/clock to sync
+  "timeZone": "Europe/Paris",
+  "fromUtcMs": 1789938000000,            // start of the station's local day when built
+  "toUtcMs": 1790542800000,              // fromUtcMs + schedule.publicWindowDays local days
+  "shows": [                             // every airing that is on air at some moment in the window, by start time
+    { "showId": "…", "title": "…", "description": "…", "hosts": ["djname"],
+      "startUtcMs": 1790000000000, "endUtcMs": 1790003600000 } ] }
+```
+
+"On now" is a show with `startUtcMs <= now < endUtcMs`, using the synced clock; "up next" is the first show after that. The answer holds at most `schedule.publicMaxShows` airings. No account ids, no hidden fields. Cache time is the `server` group's public cache setting.
+
+**Admin routes** (`schedule:write`, admin only, never cached): `GET /api/admin/schedule` (the rules and the time zone: `{ ok, timeZone, shows: [{ id, title, description, djs: [{id, username}], startDate, startTime, durationMinutes, repeat, untilDate, skipDates }] }`), `POST /api/admin/schedule/save` (create without `id`, change with `id`; answers `409` with `error.code` `SCHEDULE_CONFLICT` and `conflict: { showId, title, startUtcMs }` for an overlap), `POST /api/admin/schedule/delete` (`{ id, scope: "all" | "one" | "later", date }`; for a repeating show `one` skips that date and `later` ends the show the day before; a one-off show is removed whatever the scope). All limits (lengths, counts, horizon) are the admin `schedule` settings group. Not built yet: the playlist a show plays when no DJ is live, show artwork (needs uploads), and the Auto-DJ advance that follows the schedule.
+
 ## Cross-Cutting System Invariants
 
 - **Three Clock Roles:** Client and sync code must never mix wall-clock time (`Date.now()`-style local clocks) with elapsed timers or shared schedule math. Keep *server-offset time* (sync/schedule), *monotonic elapsed timers* (watchdogs/timeouts/drift), and *local display time* strictly separate.
