@@ -267,3 +267,15 @@ export {
   hashOfAudioKey,
   type AudioKind,
 } from "./library/audio";
+export {
+  analyzeTrack,
+  DEFAULT_PREPARE_ANALYSIS_OPTIONS,
+  estimateTempo,
+  findCuePoints,
+  measureIntegratedLufs,
+  measureTruePeakDb,
+  type DecodedPcm,
+  type PrepareAnalysis,
+  type PrepareAnalysisOptions,
+  type PreparedCues,
+} from "./prepare";
