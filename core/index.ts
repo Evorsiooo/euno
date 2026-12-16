@@ -264,3 +264,13 @@ export {
   type HomeLink,
   type ThemeChoice,
 } from "./station/home";
+export {
+  AUDIO_CONTENT_TYPES,
+  AUDIO_HEAD_BYTES,
+  SHA256_HEX,
+  audioKindOf,
+  audioKindOfContentType,
+  audioObjectKey,
+  hashOfAudioKey,
+  type AudioKind,
+} from "./library/audio";

@@ -1,8 +1,8 @@
 import { defineGroup, int } from "./fields";
 
 /**
- * The Library (ux-spec 5.2): page size of the track table, the longest tag text, and how many tracks one bulk change may
- * touch. UNVALIDATED starting values. The bulk limit stays under 90 because one query may carry 100 values on the smallest
+ * The Library (ux-spec 5.2): page size of the track table, the longest tag text, how many tracks one bulk change may
+ * touch, and the upload limits. UNVALIDATED starting values. The bulk limit stays under 90 because one query may carry 100 values on the smallest
  * supported database.
  */
 export const LIBRARY_GROUP = defineGroup("library", "admin", {
@@ -10,4 +10,16 @@ export const LIBRARY_GROUP = defineGroup("library", "admin", {
   maxTagLength: int(200, 20, 1_000),
   maxBulkTracks: int(50, 1, 90),
   searchMaxLength: int(100, 10, 500),
+  /** Largest audio file one upload may carry, in bytes (seed 100 MB: a long mp3 or m4a). */
+  maxUploadBytes: int(100_000_000, 1_000, Number.MAX_SAFE_INTEGER),
+  /** How long an upload link works, in seconds. */
+  uploadLinkSeconds: int(900, 60, 604_800),
+  /** Files one start or finish request may carry (under 90 for the same reason as the bulk limit). */
+  maxFilesPerRequest: int(50, 1, 90),
+  /** Longest track, in milliseconds (seed 4 hours). */
+  maxTrackMs: int(14_400_000, 1_000, 86_400_000),
+  /** Database rows one finished upload is counted as when the usage limits are checked (the reservation, the stored object, the track and the clean-up). */
+  rowsPerUpload: int(4, 1, 100),
+  /** Requests one upload start and finish are counted as when the usage limits are checked. */
+  requestsPerUpload: int(2, 1, 100),
 });

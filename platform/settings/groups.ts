@@ -117,6 +117,7 @@ export const RATE_LIMITS_GROUP = defineGroup("rateLimits", "admin", {
   "admin.setup.read": rate(60, 60),
   "admin.library.read": rate(120, 60),
   "admin.library.write": rate(60, 60),
+  "admin.library.upload": rate(120, 60),
   "admin.accounts.resetCode": rate(30, 60),
   "studio.voice.join": rate(30, 60),
   "studio.voice.end": rate(30, 60),
