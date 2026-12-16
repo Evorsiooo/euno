@@ -30,6 +30,8 @@ function toPlaylist(row: PlaylistRow): Playlist {
   };
 }
 
+const NAME_CHUNK = 90;
+
 const placeholders = (count: number): string => Array.from({ length: count }, () => "?").join(", ");
 
 function isUniqueError(error: unknown): boolean {
@@ -137,7 +139,7 @@ export class SqlPlaylistStore implements PlaylistStore {
     if (position === undefined) return false;
     const up = direction === "up";
     const neighbour = await this.db.query<{ track_id: string; position: number }>(
-      `SELECT track_id, position FROM playlist_tracks WHERE playlist_id = ? AND (position ${up ? "<" : ">"} ? OR (position = ? AND track_id ${up ? "<" : ">"} ?)) ORDER BY position ${up ? "DESC" : "ASC"}, track_id ${up ? "DESC" : "ASC"} LIMIT 1`,
+      `SELECT pt.track_id, pt.position FROM playlist_tracks pt JOIN tracks t ON t.id = pt.track_id WHERE pt.playlist_id = ? AND (pt.position ${up ? "<" : ">"} ? OR (pt.position = ? AND pt.track_id ${up ? "<" : ">"} ?)) ORDER BY pt.position ${up ? "DESC" : "ASC"}, pt.track_id ${up ? "DESC" : "ASC"} LIMIT 1`,
       [id, position, position, trackId],
     );
     const other = neighbour.rows[0];
@@ -153,12 +155,15 @@ export class SqlPlaylistStore implements PlaylistStore {
 
   async namesForTracks(trackIds: readonly string[]): Promise<ReadonlyMap<string, readonly string[]>> {
     const names = new Map<string, string[]>();
-    if (trackIds.length === 0) return names;
-    const result = await this.db.query<{ track_id: string; name: string }>(
-      `SELECT pt.track_id, p.name FROM playlist_tracks pt JOIN playlists p ON p.id = pt.playlist_id WHERE pt.track_id IN (${placeholders(trackIds.length)}) ORDER BY LOWER(p.name), p.id`,
-      trackIds,
-    );
-    for (const row of result.rows) names.set(row.track_id, [...(names.get(row.track_id) ?? []), row.name]);
+    // One query carries at most 90 values: the smallest supported database allows 100.
+    for (let start = 0; start < trackIds.length; start += NAME_CHUNK) {
+      const chunk = trackIds.slice(start, start + NAME_CHUNK);
+      const result = await this.db.query<{ track_id: string; name: string }>(
+        `SELECT pt.track_id, p.name FROM playlist_tracks pt JOIN playlists p ON p.id = pt.playlist_id WHERE pt.track_id IN (${placeholders(chunk.length)}) ORDER BY LOWER(p.name), p.id`,
+        chunk,
+      );
+      for (const row of result.rows) names.set(row.track_id, [...(names.get(row.track_id) ?? []), row.name]);
+    }
     return names;
   }
 }

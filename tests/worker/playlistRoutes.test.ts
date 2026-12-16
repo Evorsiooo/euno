@@ -221,6 +221,40 @@ describe("Playlist routes", () => {
     expect((await t.store.namesForTracks([])).size).toBe(0);
   });
 
+  it("looks up names for more tracks than one query may carry", async () => {
+    const t = build();
+    const id = "00000000-0000-0000-0000-0000000000f2";
+    await t.store.create(id, { name: "Big", mode: "general", interval: null, weight: 1, jingleMode: false, enabled: true }, 1);
+    const ids: string[] = [];
+    for (let n = 1; n <= 130; n += 1) ids.push(await t.track(n));
+    await t.store.addTracks(id, ids.slice(0, 100));
+    const names = await t.store.namesForTracks(ids);
+    expect(names.size).toBe(100);
+    expect(names.get(ids[99] as string)).toEqual(["Big"]);
+    expect(names.has(ids[100] as string)).toBe(false);
+  });
+
+  it("answers 404 for an unknown playlist and 400 for a bad continue marker", async () => {
+    const t = build();
+    const admin = await adminCookie(t);
+    const none = "00000000-0000-0000-0000-000000000099";
+    const one = await t.track(1);
+    for (const path of ["add", "remove"]) expect((await t.call("POST", `/api/admin/playlists/tracks/${path}`, admin, { id: none, trackIds: [one] })).status).toBe(404);
+    expect((await t.call("POST", "/api/admin/playlists/delete", admin, { id: none })).status).toBe(404);
+    const id = await create(t, admin);
+    expect((await t.call("GET", `/api/admin/playlists/tracks?id=${id}&after=nonsense`, admin)).status).toBe(400);
+  });
+
+  it("removes a deleted track from playlists in the same unit as the delete", async () => {
+    const t = build();
+    const admin = await adminCookie(t);
+    const id = await create(t, admin);
+    const a = await t.track(1);
+    await t.call("POST", "/api/admin/playlists/tracks/add", admin, { id, trackIds: [a] });
+    await t.library.remove([a]);
+    expect((await t.db.query("SELECT 1 FROM playlist_tracks")).rows).toEqual([]);
+  });
+
   it("writes audit entries without values", async () => {
     const t = build();
     const admin = await adminCookie(t);

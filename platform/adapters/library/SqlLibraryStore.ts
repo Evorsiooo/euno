@@ -136,7 +136,11 @@ export class SqlLibraryStore implements LibraryStore {
     if (ids.length === 0) return [];
     const marks = placeholders(ids.length);
     const used = await this.db.query<{ stored_object_id: string }>(`SELECT DISTINCT stored_object_id FROM tracks WHERE id IN (${marks})`, ids);
-    await this.db.execute(`DELETE FROM tracks WHERE id IN (${marks})`, ids);
+    // A deleted track leaves every playlist; the rows go in the same unit, so this does not depend on foreign keys being enforced.
+    await this.db.batch([
+      { sql: `DELETE FROM playlist_tracks WHERE track_id IN (${marks})`, params: ids },
+      { sql: `DELETE FROM tracks WHERE id IN (${marks})`, params: ids },
+    ]);
     const objectIds = used.rows.map((row) => row.stored_object_id);
     if (objectIds.length === 0) return [];
     const unused = await this.db.query<{ id: string; target_id: string; object_key: string }>(
