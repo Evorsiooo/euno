@@ -50,7 +50,7 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
       <Slot id="studio.session" />
       <div className="flex min-w-0 flex-1">
         <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col overflow-y-auto border-r border-line bg-canvas tablet:flex">
-          <p className="border-b border-line px-4 py-4 text-title font-semibold break-anywhere font-display">{stationName}</p>
+          <p data-testid="brand-row" className="flex h-[4.25rem] shrink-0 items-center border-b border-line px-4 text-title font-semibold break-anywhere font-display">{stationName}</p>
           <div className="flex-1">
             <ShellNav shell={shell} pathname={pathname} />
           </div>
