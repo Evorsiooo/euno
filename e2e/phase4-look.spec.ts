@@ -156,8 +156,20 @@ test.describe("Rotation settings page (Phase 4 step 2, part E3)", () => {
     await expect(page.getByLabel("Same artist again after (minutes)")).toHaveValue("60");
     await expect(page.getByLabel("Same album again after (minutes)")).toHaveValue("120");
     await page.getByLabel("Same artist again after (minutes)").fill("0");
+    // Ask at the very moment "Saved." first appears in the page, before any later effect could have run.
+    await page.evaluate(() => {
+      const w = window as unknown as { askedAtSaved?: boolean };
+      const watch = new MutationObserver(() => {
+        if (w.askedAtSaved !== undefined || !document.body.textContent?.includes("Saved.")) return;
+        const e = new Event("beforeunload", { cancelable: true });
+        window.dispatchEvent(e);
+        w.askedAtSaved = e.defaultPrevented;
+      });
+      watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { askedAtSaved?: boolean }).askedAtSaved)).toBe(false);
     // After a save nothing is "unsaved": closing the page must not ask.
     expect(await page.evaluate(() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; })).toBe(false);
     expect(mock.puts).toEqual([{ key: "rotation", body: { trackSeparationMinutes: 240, artistSeparationMinutes: 0, albumSeparationMinutes: 120 } }]);
