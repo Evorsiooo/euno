@@ -25,6 +25,8 @@ export function createDailyDriver(
 ): ListenerVoiceDriver {
   let call: DailyCallLike | null = null;
   let wanted = false;
+  let volume = 1;
+  let blocked = false;
   const elements = new Map<string, HTMLMediaElement>();
   const cleanUp = (): void => {
     for (const element of elements.values()) {
@@ -35,15 +37,27 @@ export function createDailyDriver(
   };
   return {
     async connect(join: ListenerJoin, onClosed: () => void): Promise<void> {
+      const previous = call;
+      call = null;
+      cleanUp();
+      if (previous !== null) {
+        await previous.leave().catch(() => undefined);
+        await Promise.resolve(previous.destroy()).catch(() => undefined);
+      }
       const next = lib.createCallObject({ subscribeToTracksAutomatically: true, audioSource: false, videoSource: false });
       next.on("track-started", ((event: TrackEvent) => {
         if (event.track.kind !== "audio") return;
         const element = makeElement();
         element.autoplay = true;
+        element.volume = volume;
         element.srcObject = new MediaStream([event.track]);
         elements.get(event.track.id)?.remove();
         elements.set(event.track.id, element);
         host.append(element);
+        // A browser may refuse to start audio before a tap; remember it so the page can offer a tap.
+        void Promise.resolve(element.play?.()).catch(() => {
+          blocked = true;
+        });
       }));
       next.on("track-stopped", ((event: TrackEvent) => {
         const element = elements.get(event.track.id);
@@ -51,7 +65,7 @@ export function createDailyDriver(
         elements.delete(event.track.id);
       }));
       const closed = (): void => {
-        if (wanted) onClosed();
+        if (wanted && call === next) onClosed();
       };
       next.on("left-meeting", closed);
       next.on("error", closed);
@@ -65,8 +79,17 @@ export function createDailyDriver(
       }
       call = next;
     },
+    isAudioBlocked: () => blocked,
+    async resumeAudio(): Promise<void> {
+      await Promise.all([...elements.values()].map((element) => Promise.resolve(element.play()).then(() => (blocked = false), () => undefined)));
+    },
+    setVolume(next: number): void {
+      volume = Math.min(1, Math.max(0, next));
+      for (const element of elements.values()) element.volume = volume;
+    },
     async disconnect(): Promise<void> {
       wanted = false;
+      blocked = false;
       const current = call;
       call = null;
       cleanUp();

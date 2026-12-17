@@ -62,4 +62,22 @@ describe("Daily listener driver", () => {
     await driver.disconnect();
     await driver.disconnect();
   });
+  it("reports blocked audio, resumes it, and applies the volume", async () => {
+    const f = fake();
+    const driver = createDailyDriver(f.lib, { append: () => undefined }, element);
+    await driver.connect(join, () => undefined);
+    let allow = false;
+    const el = { autoplay: false, srcObject: null as unknown, volume: 1, remove: vi.fn(), play: vi.fn(() => (allow ? Promise.resolve() : Promise.reject(new Error("blocked")))) };
+    const d2 = createDailyDriver(f.lib, { append: () => undefined }, () => el as unknown as HTMLMediaElement);
+    await d2.connect(join, () => undefined);
+    (f.handlers.get("track-started") as (e: unknown) => void)({ track: { kind: "audio", id: "a" } });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(d2.isAudioBlocked?.()).toBe(true);
+    d2.setVolume?.(0.3);
+    expect(el.volume).toBe(0.3);
+    allow = true;
+    await d2.resumeAudio?.();
+    expect(d2.isAudioBlocked?.()).toBe(false);
+  });
 });

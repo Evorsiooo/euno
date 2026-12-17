@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createLiveKitDriver, type LiveKitModuleLike } from "../../app/features/voice-listener/model/drivers/livekit";
 
-function fakeLib(opts: { failConnect?: boolean } = {}) {
+function fakeLib(opts: { failConnect?: boolean; blocked?: boolean } = {}) {
   const handlers = new Map<string, (...a: never[]) => void>();
   const room = {
     on: (e: string, h: (...a: never[]) => void) => void handlers.set(e, h),
@@ -9,12 +9,14 @@ function fakeLib(opts: { failConnect?: boolean } = {}) {
       if (opts.failConnect) throw new Error("no");
     }),
     disconnect: vi.fn(async () => undefined),
+    canPlaybackAudio: !opts.blocked,
+    startAudio: vi.fn(async () => undefined),
   };
   const lib: LiveKitModuleLike = {
     Room: function () {
       return room;
     } as unknown as LiveKitModuleLike["Room"],
-    RoomEvent: { TrackSubscribed: "sub", TrackUnsubscribed: "unsub", Disconnected: "disc" },
+    RoomEvent: { TrackSubscribed: "sub", TrackUnsubscribed: "unsub", Disconnected: "disc", AudioPlaybackStatusChanged: "audio" },
     Track: { Kind: { Audio: "audio" } },
   };
   return { lib, room, handlers };
@@ -55,6 +57,49 @@ describe("LiveKit listener driver", () => {
     const bad = createLiveKitDriver(fakeLib({ failConnect: true }).lib, { append: () => undefined });
     await expect(bad.connect(join, () => undefined)).rejects.toThrow();
     await bad.disconnect();
+  });
+  it("a failed connect closes the half-open room", async () => {
+    const { lib, room } = fakeLib({ failConnect: true });
+    const driver = createLiveKitDriver(lib, { append: () => undefined });
+    await expect(driver.connect(join, () => undefined)).rejects.toThrow();
+    expect(room.disconnect).toHaveBeenCalled();
+  });
+  it("blocked audio is reported and resumed from a tap", async () => {
+    const { lib, room } = fakeLib({ blocked: true });
+    const driver = createLiveKitDriver(lib, { append: () => undefined });
+    await driver.connect(join, () => undefined);
+    expect(driver.isAudioBlocked?.()).toBe(true);
+    await driver.resumeAudio?.();
+    expect(room.startAudio).toHaveBeenCalled();
+  });
+  it("applies the volume to new and existing audio, and removes an unsubscribed track", async () => {
+    const { lib, handlers } = fakeLib();
+    const driver = createLiveKitDriver(lib, { append: () => undefined });
+    await driver.connect(join, () => undefined);
+    const element = { remove: vi.fn(), volume: 1 };
+    const track = { kind: "audio", attach: () => element, detach: vi.fn() };
+    (handlers.get("sub") as (t: unknown) => void)(track);
+    driver.setVolume?.(0.4);
+    expect(element.volume).toBe(0.4);
+    (handlers.get("unsub") as (t: unknown) => void)(track);
+    expect(element.remove).toHaveBeenCalled();
+    expect(track.detach).toHaveBeenCalled();
+  });
+  it("a second connect closes the first room without reporting a drop", async () => {
+    const lib = fakeLib().lib;
+    const rooms: { disconnect: ReturnType<typeof vi.fn> }[] = [];
+    const R = lib.Room;
+    lib.Room = function () {
+      const r = new (R as unknown as new () => { disconnect: ReturnType<typeof vi.fn> })();
+      rooms.push(r);
+      return r;
+    } as unknown as typeof lib.Room;
+    const closed = vi.fn();
+    const driver = createLiveKitDriver(lib, { append: () => undefined });
+    await driver.connect(join, closed);
+    await driver.connect(join, closed);
+    expect(closed).not.toHaveBeenCalled();
+    expect(rooms.length).toBe(2);
   });
   it("disconnect twice is safe", async () => {
     const driver = createLiveKitDriver(fakeLib().lib, { append: () => undefined });
