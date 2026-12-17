@@ -24,8 +24,10 @@ import {
   STUDIO_MAX_TEXT_LENGTH,
 } from "../../core";
 import { APPEARANCE_GROUP, HOMEPAGE_GROUP } from "./lookGroups";
+import { ACCOUNTS_GROUP } from "./accountsGroup";
 import { AUDIT_GROUP } from "./auditGroup";
 import { LIBRARY_GROUP } from "./libraryGroup";
+import { PLAYLISTS_GROUP, ROTATION_GROUP } from "./playlistsGroup";
 import { PLAYER_GROUP, TAB_OWNERSHIP_GROUP } from "./playerGroup";
 import { PREPARE_GROUP } from "./prepareGroup";
 import { STATION_GROUP } from "./stationGroup";
@@ -114,6 +116,8 @@ export const RATE_LIMITS_GROUP = defineGroup("rateLimits", "admin", {
   "admin.setup.read": rate(60, 60),
   "admin.library.read": rate(120, 60),
   "admin.library.write": rate(60, 60),
+  "admin.playlists.read": rate(120, 60),
+  "admin.playlists.write": rate(60, 60),
   "admin.library.upload": rate(120, 60),
   "admin.accounts.resetCode": rate(30, 60),
   "studio.voice.join": rate(30, 60),
@@ -349,27 +353,6 @@ export const SECURITY_GROUP = defineGroup(
   (v) => v.pbkdf2Iterations <= v.pbkdf2MaxAcceptedIterations,
 );
 
-/**
- * Accounts and recovery (group 17): what a username and password must look like, and how long a
- * recovery code lives. All are UNVALIDATED starting values. They apply to new accounts and new
- * passwords only; an existing password is never checked against them at sign-in.
- */
-export const ACCOUNTS_GROUP = defineGroup(
-  "accounts",
-  "admin",
-  {
-    usernameMinLength: int(3, 1, 64),
-    usernameMaxLength: int(64, 1, 256),
-    passwordMinLength: int(10, 1, 256),
-    /** Also the longest password sign-in will hash, so a huge value cannot be used to burn CPU. */
-    passwordMaxLength: int(128, 8, 1_024),
-    resetCodeLifetimeSeconds: int(3_600, 60, 604_800),
-    /** How many accounts one page of the DJs and users table holds. */
-    listPageSize: int(50, 1, 500),
-  },
-  (v) => v.usernameMinLength <= v.usernameMaxLength && v.passwordMinLength <= v.passwordMaxLength,
-);
-
 export const SETTINGS_GROUPS = {
   voice: VOICE_GROUP,
   rateLimits: RATE_LIMITS_GROUP,
@@ -391,6 +374,8 @@ export const SETTINGS_GROUPS = {
   storage: STORAGE_GROUP,
   audit: AUDIT_GROUP,
   library: LIBRARY_GROUP,
+  playlists: PLAYLISTS_GROUP,
+  rotation: ROTATION_GROUP,
   prepare: PREPARE_GROUP,
   station: STATION_GROUP,
   appearance: APPEARANCE_GROUP,

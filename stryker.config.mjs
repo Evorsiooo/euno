@@ -40,6 +40,8 @@ export default {
     "core/prepare/loudnessMeter.ts",
     "app/features/library-upload/model/prepare/pool.ts",
     "worker/library.ts",
+    "platform/adapters/playlists/SqlPlaylistStore.ts",
+    "worker/playlists.ts",
     "worker/audit.ts",
     "platform/adapters/auth/SqlResetCodeStore.ts",
     "platform/adapters/auth/AccountService.ts",

@@ -228,3 +228,42 @@ export const nowPlaying = sqliteTable("now_playing", {
   payloadJson: text("payload_json").notNull(),
   updatedAtUtcMs: integer("updated_at_utc_ms").notNull(),
 });
+
+/**
+ * Playlists (ux-spec 5.3). `mode` is how the playlist plays; `interval_value` is the X of the two "once per X" modes and
+ * is empty for the others. At most one playlist is the fallback, which the partial unique index enforces. `weight`
+ * is the relative chance among playlists of the same priority in general rotation.
+ */
+export const playlists = sqliteTable(
+  "playlists",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    mode: text("mode").notNull(),
+    intervalValue: integer("interval_value"),
+    weight: integer("weight").notNull().default(1),
+    jingleMode: integer("jingle_mode").notNull().default(0),
+    enabled: integer("enabled").notNull().default(1),
+    createdAtUtcMs: integer("created_at_utc_ms").notNull(),
+  },
+  (table) => [
+    check("playlists_mode_check", sql`${table.mode} IN ('general', 'once_per_x_songs', 'once_per_x_minutes', 'sequential', 'fallback')`),
+    check("playlists_weight_check", sql`${table.weight} >= 1`),
+    uniqueIndex("playlists_one_fallback_idx").on(table.mode).where(sql`${table.mode} = 'fallback'`),
+  ],
+);
+
+/** The tracks of a playlist in play order (`position`, then the track id). A track leaves every playlist when it is deleted. */
+export const playlistTracks = sqliteTable(
+  "playlist_tracks",
+  {
+    playlistId: text("playlist_id")
+      .notNull()
+      .references(() => playlists.id, { onDelete: "cascade" }),
+    trackId: text("track_id")
+      .notNull()
+      .references(() => tracks.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.playlistId, table.trackId] }), index("playlist_tracks_order_idx").on(table.playlistId, table.position)],
+);
