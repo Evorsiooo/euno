@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../../shared/ui/button";
 import { TextField } from "../../../shared/ui/field";
 import { Section } from "../../../shared/ui/section";
@@ -125,6 +125,19 @@ function Form({
     setPause(group.pauseListenersWhenExhausted);
     setPercent(String(group.prepareAtPercent));
   }, [group, providers]);
+
+  // Unsaved changes: the page asks before the tab is closed or reloaded. "Saved" ends it at once; the page then reads the saved values again.
+  const baseline = JSON.stringify([orderProviders(group.priority, draftsFrom(providers)), group.autoSwitch, group.pauseListenersWhenExhausted, String(group.prepareAtPercent)]);
+  const dirty = result !== "saved" && JSON.stringify([order, autoSwitch, pause, percent]) !== baseline;
+  const dirtyNow = useRef(dirty);
+  dirtyNow.current = dirty;
+  useEffect(() => {
+    const guard = (event: BeforeUnloadEvent) => {
+      if (dirtyNow.current) event.preventDefault();
+    };
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, []);
 
   const percentError = percentProblem(percent);
   const valid =

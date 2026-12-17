@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { FRAME_PAGES, LONG, SHOWCASE_PATH, THEMES, openPage } from "./uiHelpers";
+import { FRAME_PAGES, LONG, SHOWCASE_PATH, THEMES, openPage, stubNowPlaying } from "./uiHelpers";
 
 /**
  * Phase 3 keyboard checks (roadmap, Phase 3 exit gate), in Chromium and WebKit:
@@ -94,12 +94,9 @@ for (const theme of THEMES) {
     for (const target of FRAME_PAGES) {
       for (const width of [320, 375, 768, 1280]) {
         test(`${target.name} at ${width}px`, async ({ page }) => {
+          if (target.path === "/embed") await stubNowPlaying(page);
           await openPage(page, target.path, { width, height: 900 }, theme);
-          if (target.path === "/embed") {
-            // The embed frame holds only an empty slot: Tab leaves the page at once.
-            expect(await tagStops(page)).toBe(0);
-            return;
-          }
+          if (target.path === "/embed") await expect(page.getByRole("region", { name: "Radio player" })).toContainText("Slow Morning");
           await expectTabOrder(page, `${target.path} ${width}px`);
         });
       }

@@ -5,6 +5,7 @@ import { Drawer } from "../shared/ui/drawer";
 import { IconButton } from "../shared/ui/button";
 import { navigate } from "../navigation/location";
 import { AccountMenu } from "../widgets/account-menu";
+import { PlayerBar } from "../widgets/player";
 import { NavLink } from "./nav-link";
 import { Slot } from "./slot";
 
@@ -50,7 +51,7 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
       <Slot id="studio.session" />
       <div className="flex min-w-0 flex-1">
         <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col overflow-y-auto border-r border-line bg-canvas tablet:flex">
-          <p className="border-b border-line px-4 py-4 text-title font-semibold break-anywhere font-display">{stationName}</p>
+          <p data-testid="brand-row" className="flex min-h-bar shrink-0 items-center py-2 border-b border-line px-4 text-title font-semibold break-anywhere font-display">{stationName}</p>
           <div className="flex-1">
             <ShellNav shell={shell} pathname={pathname} />
           </div>
@@ -80,7 +81,11 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
               <AccountMenu onNavigate={navigate} compact />
             </footer>
           ) : null}
-          {shell === "public" ? <Slot id="player.bar" /> : null}
+          {shell === "public" ? (
+            <Slot id="player.bar">
+              <PlayerBar />
+            </Slot>
+          ) : null}
         </div>
       </div>
     </div>

@@ -115,6 +115,18 @@ test.describe("Voice settings page", () => {
     await expect(page.getByLabel("Daily allowance (minutes)")).toHaveValue("10000");
   });
 
+  test("closing the page asks only while there are unsaved changes", async ({ page }) => {
+    await open(page, fresh());
+    const asks = () => page.evaluate(() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
+    await expect(page.getByLabel("Daily allowance (minutes)")).toBeVisible();
+    expect(await asks()).toBe(false);
+    await page.getByRole("button", { name: "Move Daily up" }).click();
+    expect(await asks()).toBe(true);
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await saved(page);
+    expect(await asks()).toBe(false);
+  });
+
   test("Enter in a field saves", async ({ page }) => {
     await open(page, fresh());
     await page.getByLabel("Prepare backup at (percent)").focus();

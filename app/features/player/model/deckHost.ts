@@ -1,0 +1,282 @@
+import { mediaMs, type DeckId, type MonoMs, type PlaybackCommand, type PlaybackEvent } from "../../../../core";
+
+/** The part of an audio element the player uses. A real `HTMLAudioElement` fits; tests pass a fake. */
+export interface DeckElement {
+  src: string;
+  preload: string;
+  currentTime: number;
+  playbackRate: number;
+  preservesPitch: boolean;
+  readonly duration: number;
+  readonly ended: boolean;
+  play(): Promise<void>;
+  pause(): void;
+  load(): void;
+  removeAttribute(name: string): void;
+  addEventListener(type: string, listener: () => void, options?: { once?: boolean }): void;
+}
+
+export interface GainLike {
+  cancelScheduledValues(time: number): unknown;
+  setValueAtTime(value: number, time: number): unknown;
+  linearRampToValueAtTime(value: number, time: number): unknown;
+  value: number;
+}
+
+/** The part of the Web Audio context the player uses. */
+export interface AudioContextLike {
+  readonly currentTime: number;
+  readonly state: string;
+  resume(): Promise<void>;
+  createGain(): { readonly gain: GainLike; connect(next: unknown): unknown };
+  createMediaElementSource(element: DeckElement): { connect(next: unknown): { connect(next: unknown): unknown } };
+  readonly destination: unknown;
+  addEventListener(type: "statechange", listener: () => void): void;
+}
+
+/** Timers the host uses. Tests replace them. */
+export interface DeckTimers {
+  setTimeout(run: () => void, ms: number): number;
+  clearTimeout(id: number): void;
+  setInterval(run: () => void, ms: number): number;
+  clearInterval(id: number): void;
+}
+
+export type SendEvent = (build: (now: MonoMs) => PlaybackEvent) => void;
+
+export interface DeckHostOptions {
+  readonly elements: Readonly<Record<DeckId, DeckElement>>;
+  readonly context: AudioContextLike;
+  readonly timers: DeckTimers;
+  /** The server's time now, from the machine's own clock reading. */
+  readonly serverNowUtcMs: () => number;
+  readonly send: SendEvent;
+  readonly random: () => number;
+  /** How early a deck with lead-in starts before it must be heard; its gain opens on the audio clock. Admin setting. */
+  readonly preRollMs: number;
+  /** How often a speed ramp steps. Admin setting. */
+  readonly rampStepMs: number;
+  /** Whether the element keeps pitch when its speed changes. Without it tempo matching must be off. */
+  readonly canPreservePitch: boolean;
+}
+
+type DeckCommand = Extract<
+  PlaybackCommand,
+  { type: "load_deck" | "play_deck" | "pause_deck" | "release_deck" | "seek_deck" | "set_deck_rate" | "ramp_deck_rate" | "schedule_transition" | "unlock_audio" | "cancel_transition" }
+>;
+
+/**
+ * Carries out the playback machine's deck commands on two audio elements and one audio context, and reports
+ * what the elements do back as events. It holds no rules: when to load, fade or recover is the machine's job.
+ */
+export class DeckHost {
+  private readonly o: DeckHostOptions;
+  private readonly gains: Record<DeckId, { readonly gain: GainLike }>;
+  private readonly master: { readonly gain: GainLike; connect(next: unknown): unknown };
+  private readonly generation: Record<DeckId, number> = { A: 0, B: 0 };
+  private readonly expectedPause: Record<DeckId, boolean> = { A: false, B: false };
+  private readonly rampTimer: Partial<Record<DeckId, number>> = {};
+  private readonly startTimer: Partial<Record<DeckId, number>> = {};
+
+  constructor(options: DeckHostOptions) {
+    this.o = options;
+    const { context, elements } = options;
+    // Each deck has its own gain (fades run on the audio clock); both go through one master gain (the volume).
+    this.master = context.createGain();
+    this.master.connect(context.destination);
+    const makeGain = (deck: DeckId): { readonly gain: GainLike } => {
+      const node = context.createGain();
+      context.createMediaElementSource(elements[deck]).connect(node).connect(this.master);
+      return node;
+    };
+    this.gains = { A: makeGain("A"), B: makeGain("B") };
+    for (const deck of ["A", "B"] as const) this.listen(deck);
+    context.addEventListener("statechange", () => {
+      if (context.state !== "running") this.o.send((now) => ({ type: "audio_interrupted", now }));
+    });
+  }
+
+  /** The listener's volume, `0` to `1`. It applies to both decks. */
+  setVolume(volume: number): void {
+    this.master.gain.value = Math.min(1, Math.max(0, volume));
+  }
+
+  /** Whether this device can change speed without changing pitch (tempo matching needs it). */
+  get tempoCapable(): boolean {
+    return this.o.canPreservePitch;
+  }
+
+  private listen(deck: DeckId): void {
+    const el = this.o.elements[deck];
+    el.addEventListener("timeupdate", () =>
+      this.o.send((now) => ({ type: "deck_progress", now, deck, generation: this.generation[deck], mediaMs: mediaMs(el.currentTime * 1_000) })),
+    );
+    el.addEventListener("error", () =>
+      this.o.send((now) => ({ type: "deck_error", now, deck, generation: this.generation[deck], code: "network", randomUnit: this.o.random() })),
+    );
+    el.addEventListener("pause", () => {
+      if (!this.expectedPause[deck] && !el.ended) {
+        this.o.send((now) => ({ type: "deck_paused", now, deck, generation: this.generation[deck] }));
+      }
+    });
+  }
+
+  /** Carries out one command. Unknown kinds are ignored on purpose (a newer machine than host). */
+  execute(command: PlaybackCommand): void {
+    switch (command.type) {
+      case "unlock_audio":
+        void this.o.context.resume().then(
+          () => this.o.send((now) => ({ type: "audio_unlocked", now })),
+          () => this.o.send((now) => ({ type: "audio_interrupted", now })),
+        );
+        return;
+      case "load_deck":
+      case "play_deck":
+      case "pause_deck":
+      case "release_deck":
+      case "seek_deck":
+      case "set_deck_rate":
+      case "ramp_deck_rate":
+      case "schedule_transition":
+      case "cancel_transition":
+        this.deckCommand(command);
+        return;
+      default:
+        return;
+    }
+  }
+
+  private deckCommand(command: DeckCommand): void {
+    switch (command.type) {
+      case "load_deck":
+        this.load(command);
+        return;
+      case "play_deck":
+        this.expectedPause[command.deck] = false;
+        this.play(command.deck, command.positionMs);
+        return;
+      case "pause_deck":
+        this.stop(command.deck, false);
+        return;
+      case "release_deck":
+        this.stop(command.deck, true);
+        return;
+      case "seek_deck":
+        this.o.elements[command.deck].currentTime = command.positionMs / 1_000;
+        return;
+      case "set_deck_rate":
+        this.o.elements[command.deck].playbackRate = command.rate;
+        return;
+      case "ramp_deck_rate":
+        this.ramp(command);
+        return;
+      case "schedule_transition":
+        this.transition(command);
+        return;
+      case "cancel_transition":
+        this.o.timers.clearTimeout(this.startTimer[command.toDeck] ?? 0);
+        return;
+      default:
+        return;
+    }
+  }
+
+  private load(cmd: Extract<PlaybackCommand, { type: "load_deck" }>): void {
+    const el = this.o.elements[cmd.deck];
+    const gain = this.gains[cmd.deck].gain;
+    gain.cancelScheduledValues(0);
+    gain.value = cmd.gain;
+    this.generation[cmd.deck] = cmd.generation;
+    this.expectedPause[cmd.deck] = false;
+    this.o.timers.clearInterval(this.rampTimer[cmd.deck] ?? 0);
+    this.o.timers.clearTimeout(this.startTimer[cmd.deck] ?? 0);
+    el.preservesPitch = true;
+    el.playbackRate = 1;
+    el.preload = "auto";
+    el.src = cmd.item.mediaUrl;
+    el.addEventListener(
+      "canplay",
+      () => {
+        if (this.generation[cmd.deck] !== cmd.generation) return;
+        el.currentTime = cmd.startPositionMs / 1_000;
+        const durationMs = Number.isFinite(el.duration) ? Math.round(el.duration * 1_000) : 0;
+        this.o.send((now) => ({ type: "deck_ready", now, deck: cmd.deck, generation: cmd.generation, durationMs }));
+      },
+      { once: true },
+    );
+  }
+
+  private play(deck: DeckId, positionMs: number): void {
+    const el = this.o.elements[deck];
+    if (Math.abs(el.currentTime * 1_000 - positionMs) > 300) el.currentTime = positionMs / 1_000;
+    el.play().catch(() => {
+      this.o.send((now) => ({ type: "audio_interrupted", now }));
+    });
+  }
+
+  private stop(deck: DeckId, release: boolean): void {
+    const el = this.o.elements[deck];
+    this.expectedPause[deck] = true;
+    if (release) {
+      this.o.timers.clearInterval(this.rampTimer[deck] ?? 0);
+      this.o.timers.clearTimeout(this.startTimer[deck] ?? 0);
+    }
+    el.pause();
+    if (release) {
+      el.removeAttribute("src");
+      el.load();
+    }
+  }
+
+  private ramp(cmd: Extract<PlaybackCommand, { type: "ramp_deck_rate" }>): void {
+    const { timers, serverNowUtcMs, elements } = this.o;
+    timers.clearInterval(this.rampTimer[cmd.deck] ?? 0);
+    const step = (): void => {
+      if (this.generation[cmd.deck] !== cmd.generation) {
+        timers.clearInterval(this.rampTimer[cmd.deck] ?? 0);
+        return;
+      }
+      const into = serverNowUtcMs() - cmd.startsAtUtcMs;
+      const progress = cmd.durationMs === 0 ? (into >= 0 ? 1 : 0) : Math.min(1, Math.max(0, into / cmd.durationMs));
+      elements[cmd.deck].playbackRate = cmd.fromRate + (cmd.toRate - cmd.fromRate) * progress;
+      if (progress >= 1) timers.clearInterval(this.rampTimer[cmd.deck] ?? 0);
+    };
+    step();
+    this.rampTimer[cmd.deck] = timers.setInterval(step, this.o.rampStepMs);
+  }
+
+  private transition(cmd: Extract<PlaybackCommand, { type: "schedule_transition" }>): void {
+    const { context, timers } = this.o;
+    const delayMs = Math.max(0, cmd.startsAtUtcMs - this.o.serverNowUtcMs());
+    // The fade is placed on the audio clock, so a throttled page cannot delay it.
+    const when = context.currentTime + delayMs / 1_000;
+    const fadeS = cmd.fadeMs / 1_000;
+    const ramp = (deck: DeckId, from: number, to: number): void => {
+      const g = this.gains[deck].gain;
+      g.cancelScheduledValues(0);
+      g.setValueAtTime(from, context.currentTime);
+      g.setValueAtTime(from, when);
+      if (fadeS > 0) g.linearRampToValueAtTime(to, when + fadeS);
+      else g.setValueAtTime(to, when);
+    };
+    ramp(cmd.toDeck, 0, cmd.toGain);
+    ramp(cmd.fromDeck, cmd.fromGain, 0);
+    const begin = (positionMs: number): void => {
+      if (this.generation[cmd.toDeck] !== cmd.toGeneration) return;
+      this.expectedPause[cmd.toDeck] = false;
+      this.play(cmd.toDeck, positionMs);
+    };
+    // A media element cannot start on the audio clock, so a deck with lead-in starts a little early, silent
+    // behind its gain; only the moment it becomes audible is exact.
+    const preRoll = Math.min(this.o.preRollMs, cmd.toStartPositionMs, delayMs);
+    timers.clearTimeout(this.startTimer[cmd.toDeck] ?? 0);
+    if (preRoll > 0) {
+      this.startTimer[cmd.toDeck] = timers.setTimeout(
+        () => begin(cmd.toStartPositionMs - preRoll + Math.max(0, preRoll - (cmd.startsAtUtcMs - this.o.serverNowUtcMs()))),
+        delayMs - preRoll,
+      );
+    } else {
+      this.startTimer[cmd.toDeck] = timers.setTimeout(() => begin(cmd.toStartPositionMs), delayMs);
+    }
+  }
+}

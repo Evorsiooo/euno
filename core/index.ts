@@ -226,6 +226,13 @@ export {
 export { DEFAULT_VOICE_LEVELLER_SHAPE } from "./studio/talkDetector";
 
 export {
+  DEFAULT_LISTENER_VOICE_HEARTBEAT_MS,
+  DEFAULT_LISTENER_VOICE_RETRY_JITTER,
+  LISTENER_VOICE_BOUNDS,
+  DEFAULT_LISTENER_VOICE_RECHECK_MS,
+  DEFAULT_LISTENER_VOICE_RENEW_BEFORE_MS,
+  DEFAULT_LISTENER_VOICE_RETRY_BASE_MS,
+  DEFAULT_LISTENER_VOICE_RETRY_MAX_MS,
   DEFAULT_CLIENT_REQUEST_TIMEOUT_SECONDS,
   DEFAULT_STATION_NAME,
   DEFAULT_STATION_TAGLINE,
@@ -267,3 +274,17 @@ export {
   hashOfAudioKey,
   type AudioKind,
 } from "./library/audio";
+export { baseName, isPlaylistFileName, matchEntries, parsePlaylistFile, playlistNameOf } from "./library/playlistFile";
+export type { AddedFile, ImportMatch, ParsedPlaylist, PlaylistEntry } from "./library/playlistFile";
+export {
+  analyzeTrack,
+  DEFAULT_PREPARE_ANALYSIS_OPTIONS,
+  estimateTempo,
+  findCuePoints,
+  measureIntegratedLufs,
+  measureTruePeakDb,
+  type DecodedPcm,
+  type PrepareAnalysis,
+  type PrepareAnalysisOptions,
+  type PreparedCues,
+} from "./prepare";

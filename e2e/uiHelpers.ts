@@ -260,3 +260,10 @@ export async function measureTargets(page: Page): Promise<Finding[]> {
     return findings;
   });
 }
+
+/** The embed frame reads the station's now-playing answer; tests answer it so the frame is filled. */
+export async function stubNowPlaying(page: Page): Promise<void> {
+  await page.route("**/api/now-playing**", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, nowPlaying: { mode: "auto_dj", voiceLive: false, track: { title: "Slow Morning", artist: "The Quiet Hours" } } }) }),
+  );
+}

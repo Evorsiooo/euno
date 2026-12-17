@@ -1,11 +1,16 @@
-import { lazy, Suspense, useEffect, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
 import { AuditScreen } from "./features/audit/ui/audit-screen";
 import { OverviewScreen } from "./features/setup/ui/overview-screen";
 import { AppearanceScreen } from "./features/look-settings/ui/appearance-screen";
 import { HomepageScreen } from "./features/look-settings/ui/homepage-screen";
 import { VoiceScreen } from "./features/voice-settings/ui/voice-screen";
+import { PlaylistsScreen } from "./features/playlists/ui/playlists-screen";
+import { RotationScreen } from "./features/look-settings/ui/rotation-screen";
 import { StationScreen } from "./features/station-settings/ui/station-screen";
 import { UsersScreen } from "./features/users/ui/users-screen";
+import { LibraryScreen } from "./features/library/ui/library-screen";
+import { useUploadQueue } from "./features/library-upload/model/useUploadQueue";
+import { AddTracksButton, DropArea, UploadPanel } from "./features/library-upload/ui/upload-panel";
 import { AuthScreens } from "./features/auth/ui/auth-screens";
 import { navigate, usePathname } from "./navigation/location";
 import { findRoute } from "./navigation/registry";
@@ -22,14 +27,32 @@ import { TooltipProvider } from "./shared/ui/tooltip";
 const SHOWCASE_PATH = "/design-showcase";
 const Showcase = import.meta.env.DEV ? lazy(() => import("./widgets/showcase")) : null;
 
+/** The Library with its Add tracks flow: the button, the progress panel and file drops share one upload queue, and added tracks refresh the table. */
+function LibraryPage() {
+  const reload = useRef<(() => void) | null>(null);
+  const queue = useUploadQueue(() => reload.current?.());
+  return (
+    <DropArea onChoose={queue.add}>
+      <LibraryScreen
+        reloadRef={reload}
+        addTracks={<AddTracksButton onChoose={queue.add} />}
+        uploads={<UploadPanel rows={queue.rows} reports={queue.reports} onRetry={queue.retry} onRetryAll={queue.retryAll} onCancel={queue.cancel} onClear={queue.clear} />}
+      />
+    </DropArea>
+  );
+}
+
 /** The screens built so far, by address. Every other address still shows the empty frame (Phase 4 builds them one step at a time). */
 const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/admin": () => <OverviewScreen onNavigate={navigate} />,
+  "/admin/playlists": () => <PlaylistsScreen />,
   "/admin/users": () => <UsersScreen />,
+  "/admin/library": () => <LibraryPage />,
   "/admin/settings/station": () => <StationScreen />,
   "/admin/settings/appearance": () => <AppearanceScreen />,
   "/admin/settings/homepage": () => <HomepageScreen />,
   "/admin/settings/voice": () => <VoiceScreen />,
+  "/admin/settings/rotation": () => <RotationScreen />,
   "/admin/settings/audit-log": () => <AuditScreen />,
 };
 
