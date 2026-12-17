@@ -8,7 +8,7 @@ import { Heading } from "./heading";
  */
 export function TopBar({ title, level = 1, tools, end, className }: { title: string; level?: 1 | 2; tools?: ReactNode; end?: ReactNode; className?: string }) {
   return (
-    <header className={cx("flex min-w-0 flex-wrap items-center gap-3 border-b border-line bg-canvas px-4 py-3 tablet:min-h-[4.25rem] tablet:py-0", className)}>
+    <header className={cx("flex min-w-0 flex-wrap items-center gap-3 border-b border-line bg-canvas px-4 py-3 tablet:min-h-bar tablet:py-0", className)}>
       <Heading level={level} size="title" className="max-w-full">
         {title}
       </Heading>
