@@ -27,3 +27,13 @@ export const MESSAGES = {
 
 export const startReason = (reason: string): string => START_REASONS[reason] ?? "Could not start this upload. Try again.";
 export const finishReason = (reason: string): string => FINISH_REASONS[reason] ?? "Could not finish this upload. Try again.";
+
+/** The word shown for each step of a file in the panel. */
+export const STATUS_LABEL = {
+  waiting: "Waiting",
+  preparing: "Preparing",
+  uploading: "Uploading",
+  finishing: "Finishing",
+  done: "Done",
+  failed: "Failed",
+} as const;
