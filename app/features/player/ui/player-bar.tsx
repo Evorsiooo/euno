@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { PlaybackStatus, TimelineItem } from "../../../../core";
 import { useStation } from "../../../entities/station/station";
 import { Button, IconButton } from "../../../shared/ui/button";
@@ -103,23 +103,32 @@ function progressOf(current: TimelineItem | null): PlayerView["progress"] {
   return { elapsedMs: Math.max(0, serverNow - current.startUtcMs), totalMs: current.durationMs };
 }
 
+/** The text of a track, with `null` for each part the station did not give. */
+function textParts(info: ReturnType<typeof trackInfoFor>): { title: string | null; artist: string | null; album: string | null; cover: string | null } {
+  return { title: info?.title ?? null, artist: info?.artist ?? null, album: info?.album ?? null, cover: info?.coverUrl ?? null };
+}
+
 /** Builds what the views show from the player's state and the station's name. */
 function useView(stationName: string): { view: PlayerView; media: MediaInfo | null } {
   const snap = usePlayerSnapshot();
   const available = usePlayerAvailable();
   useSecondTick(snap.current !== null);
-  const info = trackInfoFor(snap.current);
+  const { title, artist, album, cover } = textParts(trackInfoFor(snap.current));
   const view: PlayerView = {
     status: snap.status,
     wantsPlay: snap.wantsPlay,
     available,
-    title: info?.title ?? stationName,
-    artist: info?.artist ?? "",
-    album: info?.album ?? "",
-    coverUrl: info?.coverUrl ?? null,
+    title: title ?? stationName,
+    artist: artist ?? "",
+    album: album ?? "",
+    coverUrl: cover,
     progress: progressOf(snap.current),
   };
-  const media: MediaInfo | null = info === null ? null : { title: info.title, artist: info.artist, album: info.album, artworkUrl: info.coverUrl };
+  // Rebuilt only when the text changes, so the system media controls are not redrawn every second.
+  const media = useMemo<MediaInfo | null>(
+    () => (title === null ? null : { title, artist: artist ?? "", album: album ?? "", artworkUrl: cover ?? null }),
+    [title, artist, album, cover],
+  );
   return { view, media };
 }
 

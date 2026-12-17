@@ -104,3 +104,54 @@ for (const theme of THEMES) {
     });
   }
 }
+
+async function configureWith(page: Page, settings: Record<string, unknown>, broken = false): Promise<void> {
+  await page.evaluate(
+    async ({ url, over, bad }) => {
+      const mod = (await import(/* @vite-ignore */ url)) as RuntimeModule;
+      const t0 = Date.now();
+      const items = [{ channelId: "default", itemId: "a", trackId: "a", mediaUrl: bad ? "/media/missing.wav" : "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=", startUtcMs: t0 - 1_000, durationMs: 600_000, cueInMs: 0, integratedLufs: null, truePeakDb: null, isJingle: false }];
+      mod.configurePlayer({
+        sources: { fetchServerTime: () => Promise.resolve(Date.now()), fetchTimeline: () => Promise.resolve(items) },
+        trackInfo: () => ({ title: "Slow Morning", artist: "The Quiet Hours", album: "Late Sessions", coverUrl: null }),
+        settings: over as never,
+      });
+    },
+    { url: RUNTIME_URL, over: settings, bad: broken },
+  );
+}
+
+const SETTINGS = { machine: { reconnectBaseDelayMs: 100, maxReconnectAttempts: 1 }, afk: { enabled: false, idlePromptAfterMs: 7_200_000, autoPauseAfterPromptMs: 300_000 }, idleCheckIntervalMs: 200, deckPreRollMs: 400, rateRampStepMs: 50, requestTimeoutSeconds: undefined };
+
+test("the idle question appears, Keep listening clears it, silence pauses the sound", async ({ page }) => {
+  await openPage(page, "/", { width: 375 }, "light");
+  await configureWith(page, { ...SETTINGS, afk: { enabled: true, idlePromptAfterMs: 1_000, autoPauseAfterPromptMs: 1_500 } });
+  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+  const question = page.getByRole("dialog", { name: "Are you still listening?" });
+  await expect(question).toBeVisible({ timeout: 6_000 });
+  await question.getByRole("button", { name: "Keep listening" }).click();
+  await expect(question).toHaveCount(0);
+  await expect(question).toBeVisible({ timeout: 6_000 });
+  // No answer: the player pauses and the bar offers Play again.
+  await expect(question).toHaveCount(0, { timeout: 6_000 });
+  await expect(bar(page).getByRole("button", { name: "Play", exact: true })).toBeVisible();
+});
+
+test("a file that cannot be played ends in a plain offline message, never a technical one", async ({ page }) => {
+  await openPage(page, "/", { width: 375 }, "light");
+  await configureWith(page, SETTINGS, true);
+  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+  await bar(page).getByRole("button", { name: "Open now playing" }).click();
+  const dialog = page.getByRole("dialog", { name: "Now playing" });
+  await expect(dialog).toContainText(/Reconnecting|Offline/, { timeout: 15_000 });
+  await expect(dialog).not.toContainText(/error|404|decode|network/i);
+});
+
+test("the system media controls show the track and only offer play and pause", async ({ page }) => {
+  await openPage(page, "/", { width: 375 }, "light");
+  await configure(page, true);
+  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+  await expect(bar(page).getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  const meta = await page.evaluate(() => ({ title: navigator.mediaSession.metadata?.title, artist: navigator.mediaSession.metadata?.artist, state: navigator.mediaSession.playbackState }));
+  expect(meta).toEqual({ title: "Slow Morning", artist: "The Quiet Hours", state: "playing" });
+});
