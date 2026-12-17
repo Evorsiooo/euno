@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { analyzeTrack, estimateTempo, findCuePoints, measureIntegratedLufs, measureTruePeakDb } from "../../core/prepare";
 
@@ -76,19 +76,16 @@ describe("loudness", () => {
       bytes.writeFloatLE(l[i] ?? 0, i * 8);
       bytes.writeFloatLE(r[i] ?? 0, i * 8 + 4);
     }
-    let out: string;
-    try {
-      out = execFileSync("ffmpeg", ["-hide_banner", "-f", "f32le", "-ar", String(RATE), "-ac", "2", "-i", "-", "-af", "ebur128", "-f", "null", "-"], {
-        input: bytes,
-        stdio: ["pipe", "pipe", "pipe"],
-        encoding: "utf8",
-      });
-    } catch (e) {
-      const err = e as { code?: string; stderr?: string };
-      if (err.code === "ENOENT") return;
-      out = err.stderr ?? "";
-    }
-    const match = /I:\s+(-?\d+\.\d+) LUFS/.exec(out);
+    const run = spawnSync("ffmpeg", ["-hide_banner", "-f", "f32le", "-ar", String(RATE), "-ac", "2", "-i", "-", "-af", "ebur128", "-f", "null", "-"], {
+      input: bytes,
+      encoding: "utf8",
+    });
+    if (run.error !== undefined) return; // ffmpeg is not installed here
+    // ebur128 prints its summary on stderr.
+    const out = run.stderr;
+    // The summary at the end ("Integrated loudness:  I: -14.4 LUFS") is the last such figure; earlier lines are running values.
+    const match = [...out.matchAll(/I:\s+(-?\d+\.\d+) LUFS/g)].at(-1) ?? null;
+    expect(match).not.toBeNull();
     if (match === null) return;
     expect(measureIntegratedLufs([l, r], RATE)).toBeCloseTo(Number(match[1]), 0);
   });
@@ -112,7 +109,7 @@ describe("true peak", () => {
 
 describe("tempo", () => {
   for (const bpm of [90, 120, 128, 140]) {
-    it(`${bpm === 140 ? "" : ""}finds ${bpm} BPM within 1 BPM`, () => {
+    it(`finds ${bpm} BPM within 1 BPM`, () => {
       const t = estimateTempo({ sampleRate: RATE, channels: [beats(bpm, 40)] }, LIMITS);
       expect(t.bpm).not.toBeNull();
       expect(Math.abs((t.bpm ?? 0) - bpm)).toBeLessThan(1);

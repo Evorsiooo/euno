@@ -156,6 +156,7 @@ export class UploadQueue {
   }
 
   private async prepareOne(entry: Entry, signal: AbortSignal): Promise<void> {
+    if (signal.aborted) return;
     this.set(entry, { status: "preparing", message: null, percent: null });
     if (entry.prepared !== null) return;
     try {

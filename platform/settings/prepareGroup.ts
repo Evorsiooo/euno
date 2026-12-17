@@ -11,11 +11,11 @@ export const PREPARE_GROUP = defineGroup(
   "admin",
   {
     /** Tracks analysed at the same time. The browser also caps this at the number of processor cores it reports. */
-    parallelJobs: int(2, 1, 16),
+    parallelJobs: int(2, 1, 8),
     /** Longest one track may take to analyse before it is given up (seconds). */
     jobTimeoutSeconds: int(120, 5, 3_600),
-    /** Longest track that is analysed (seconds). Decoded audio is large: 5 minutes of stereo at 44.1 kHz is about 106 MB. */
-    maxTrackSeconds: int(900, 10, 14_400),
+    /** Longest track that is analysed (seconds). Decoded audio is large (5 minutes of stereo at 44.1 kHz is about 106 MB, and the file is decoded before its length is known), so the top is 1 hour. */
+    maxTrackSeconds: int(900, 10, 3_600),
     /** Sample rate the audio is decoded at for analysis. Fixed, so results do not depend on the file. */
     decodeSampleRate: int(44_100, 8_000, 96_000),
     silenceDb: num(D.silenceDb, -120, 0),

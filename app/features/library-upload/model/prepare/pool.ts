@@ -6,6 +6,8 @@ interface Job {
   readonly signal: AbortSignal;
   readonly resolve: (analysis: PrepareAnalysis) => void;
   readonly reject: (error: PrepareError) => void;
+  /** Removes the listener that drops the job while it waits. Set by `analyze`. */
+  forget?: () => void;
 }
 
 export interface PoolDeps {
@@ -41,6 +43,7 @@ export function createPreparePool(deps: PoolDeps): PreparePool {
   }
 
   async function run(job: Job): Promise<void> {
+    job.forget?.();
     const settings = deps.settings();
     let worker: WorkerLike | null = null;
     let timer: unknown = null;
@@ -97,17 +100,16 @@ export function createPreparePool(deps: PoolDeps): PreparePool {
         if (disposed || signal.aborted) return reject(new PrepareError("cancelled"));
         const job: Job = { file, signal, resolve, reject };
         waiting.push(job);
-        signal.addEventListener(
-          "abort",
-          () => {
-            const at = waiting.indexOf(job);
-            if (at >= 0) {
-              waiting.splice(at, 1);
-              reject(new PrepareError("cancelled"));
-            }
-          },
-          { once: true },
-        );
+        // While the job waits, an abort removes it. Once it starts, `run` takes over the listener and removes it when the job ends.
+        const dropWhileWaiting = (): void => {
+          const at = waiting.indexOf(job);
+          if (at >= 0) {
+            waiting.splice(at, 1);
+            reject(new PrepareError("cancelled"));
+          }
+        };
+        signal.addEventListener("abort", dropWhileWaiting, { once: true });
+        job.forget = () => signal.removeEventListener("abort", dropWhileWaiting);
         pump();
       });
     },
