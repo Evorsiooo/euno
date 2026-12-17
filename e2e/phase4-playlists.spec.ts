@@ -129,9 +129,9 @@ test.describe("editor", () => {
     await mode.selectOption("once_per_x_minutes");
     await expect(page.getByLabel("Play one every X minutes")).toBeVisible();
     await mode.selectOption("fallback");
-    await expect(page.getByLabel("Playlist is on")).toHaveCount(0);
+    await expect(page.getByRole("switch", { name: "Playlist is on" })).toHaveCount(0);
     await mode.selectOption("sequential");
-    await expect(page.getByLabel("Playlist is on")).toBeVisible();
+    await expect(page.getByRole("switch", { name: "Playlist is on" })).toBeVisible();
   });
 
   test("checks what was typed before sending anything", async ({ page }) => {
@@ -155,7 +155,7 @@ test.describe("editor", () => {
     await page.getByLabel("Name").fill("  Night  ");
     await page.getByLabel("How it plays").selectOption("once_per_x_minutes");
     await page.getByLabel("Play one every X minutes").fill("30");
-    await page.getByLabel("Do not show these tracks in Now playing or History").click();
+    await page.getByRole("switch", { name: "Do not show these tracks in Now playing or History" }).click();
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByRole("heading", { name: "Tracks (0)" })).toBeVisible();
     expect(mock.posts[0]).toEqual({ path: "/save", body: { name: "Night", mode: "once_per_x_minutes", interval: 30, weight: 1, jingleMode: true, enabled: true } });
