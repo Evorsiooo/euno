@@ -1,4 +1,4 @@
-import { matchEntries, parsePlaylistFile, playlistNameOf, type AddedFile } from "../../../../core";
+import { baseName, matchEntries, parsePlaylistFile, playlistNameOf, type AddedFile } from "../../../../core";
 
 /** What the Add tracks panel needs to bring a playlist file in once its audio files are in the Library (ux-spec 5.2). */
 export type ImportLimits = {
@@ -21,6 +21,8 @@ export type ImportReport = {
   readonly added: number;
   /** File names the playlist lists that were not among the added files. */
   readonly missing: readonly string[];
+  /** Entries that matched a file added with the playlist, but that file is not a new track (already in the Library, or it failed). */
+  readonly unavailable?: readonly string[];
   readonly repeats: number;
   /** Lines that were web addresses or had no name. */
   readonly skipped: number;
@@ -58,12 +60,15 @@ function idOf(body: unknown): string | null {
  * Entries with no matching file are listed in the report, never guessed. If nothing matches, no playlist is made.
  * Never throws.
  */
-export async function importPlaylist(input: { readonly fileName: string; readonly text: string; readonly added: readonly AddedFile[]; readonly limits: ImportLimits; readonly send: ImportSend }): Promise<ImportReport> {
+export async function importPlaylist(input: { readonly fileName: string; readonly text: string; readonly added: readonly AddedFile[]; readonly unavailable?: readonly string[]; readonly limits: ImportLimits; readonly send: ImportSend }): Promise<ImportReport> {
   const { fileName, text, added, limits, send } = input;
   const parsed = parsePlaylistFile(text, limits.maxEntries);
   const match = matchEntries(parsed.entries, added);
   const playlistName = (playlistNameOf(fileName) || "Imported playlist").slice(0, Math.max(1, limits.maxNameLength)).trim();
-  const base = { playlistName, missing: match.missing, repeats: match.repeats, skipped: parsed.skipped, truncated: parsed.truncated };
+  const unusable = new Set((input.unavailable ?? []).map((name) => baseName(name).toLowerCase()));
+  const unavailable = match.missing.filter((name) => unusable.has(baseName(name).toLowerCase()));
+  const missing = match.missing.filter((name) => !unusable.has(baseName(name).toLowerCase()));
+  const base = { playlistName, missing, unavailable, repeats: match.repeats, skipped: parsed.skipped, truncated: parsed.truncated };
   if (match.trackIds.length === 0) return { ...base, result: "nothing", added: 0 };
   const saved = await safely(() => send("/api/admin/playlists/save", { name: playlistName, mode: "general", interval: null, weight: 1, jingleMode: false, enabled: true }));
   const id = saved !== null && saved.status >= 200 && saved.status < 300 ? idOf(saved.body) : null;
@@ -92,6 +97,8 @@ function leftOut(report: ImportReport): readonly string[] {
   const lines: string[] = [];
   const { missing, repeats, skipped } = report;
   if (missing.length > 0) lines.push(`Skipped ${missing.length} ${plural(missing.length, "entry", "entries")} with no matching file: ${missing.slice(0, 5).join(", ")}${missing.length > 5 ? " and more" : ""}.`);
+  const { unavailable = [] } = report;
+  if (unavailable.length > 0) lines.push(`Skipped ${unavailable.length} ${plural(unavailable.length, "entry", "entries")} whose file was already in the Library or could not be added: ${unavailable.slice(0, 5).join(", ")}${unavailable.length > 5 ? " and more" : ""}.`);
   if (repeats > 0) lines.push(`Left out ${repeats} repeated ${plural(repeats, "entry", "entries")}.`);
   if (skipped > 0) lines.push(`Skipped ${skipped} web ${plural(skipped, "address", "addresses")} or empty ${plural(skipped, "line", "lines")}.`);
   if (report.truncated) lines.push("The file had more entries than the limit; the rest were not read.");

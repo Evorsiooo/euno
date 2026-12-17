@@ -125,15 +125,17 @@ export function UploadPanel({
           </Button>
         ) : null}
       </div>
-      {reports.map((lines, index) => (
-        <div key={index} role="status" className="flex min-w-0 flex-col gap-1 text-caption text-fg">
+      <div role="status" className="flex min-w-0 flex-col gap-2">
+        {reports.map((lines, index) => (
+          <div key={index} className="flex min-w-0 flex-col gap-1 text-caption text-fg">
           {lines.map((line) => (
             <p key={line} className="break-anywhere">
               {line}
             </p>
           ))}
-        </div>
-      ))}
+          </div>
+        ))}
+      </div>
       <ul className="flex min-w-0 flex-col divide-y divide-line">
         {rows.map((row) => (
           <Row key={row.id} row={row} onRetry={onRetry} />

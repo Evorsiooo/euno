@@ -75,7 +75,7 @@ export function useUploadQueue(onAdded: () => void): {
   readonly clear: () => void;
 } {
   const [reports, setReports] = useState<readonly (readonly string[])[]>([]);
-  const pending = useRef<{ ids: readonly string[]; files: readonly File[] }[]>([]);
+  const pending = useRef<{ ids: readonly string[]; names: ReadonlyMap<string, string>; files: readonly File[] }[]>([]);
   const settings = useRef(UPLOAD_FALLBACK);
   const onAddedRef = useRef(onAdded);
   onAddedRef.current = onAdded;
@@ -119,12 +119,16 @@ export function useUploadQueue(onAdded: () => void): {
     const ready = pending.current.filter((batch) => batch.ids.every(ended));
     pending.current = pending.current.filter((batch) => !ready.includes(batch));
     for (const batch of ready) {
-      const added = batch.ids.flatMap((id) => {
+      // File names were taken when the files were added, so a Clear of finished rows cannot lose a match.
+      const added: { fileName: string; trackId: string }[] = [];
+      const unavailable: string[] = [];
+      for (const id of batch.ids) {
+        const fileName = batch.names.get(id) ?? "";
         const trackId = queue.queue.trackIdOf(id);
-        const name = rowsNow.find((row) => row.id === id)?.name;
-        return trackId === null || name === undefined ? [] : [{ fileName: name, trackId }];
-      });
-      void importAll(batch.files, added, settings.current.importLimits).then((lines) => setReports((now) => [...now, ...lines]));
+        if (trackId === null) unavailable.push(fileName);
+        else added.push({ fileName, trackId });
+      }
+      void importAll(batch.files, added, unavailable, settings.current.importLimits).then((lines) => setReports((now) => [...now, ...lines]));
     }
   };
   useEffect(() => queue.queue.subscribe(() => flush.current()), [queue]);
@@ -135,10 +139,11 @@ export function useUploadQueue(onAdded: () => void): {
     reports,
     add: (files) => {
       const isPlaylist = (file: File) => /\.(m3u8?|pls)$/i.test(file.name);
-      const ids = queue.queue.add(files.filter((file) => !isPlaylist(file)));
+      const audio = files.filter((file) => !isPlaylist(file));
+      const ids = queue.queue.add(audio);
       const lists = files.filter(isPlaylist);
       if (lists.length > 0) {
-        pending.current.push({ ids, files: lists });
+        pending.current.push({ ids, names: new Map(ids.map((id, index) => [id, audio[index]?.name ?? ""])), files: lists });
         flush.current();
       }
     },
@@ -162,12 +167,12 @@ async function send(path: string, body: unknown): Promise<{ status: number; body
 }
 
 /** Brings each playlist file in with the files added alongside it, and gives one short report per file. */
-async function importAll(files: readonly File[], added: readonly { fileName: string; trackId: string }[], limits: ImportLimits): Promise<readonly (readonly string[])[]> {
+async function importAll(files: readonly File[], added: readonly { fileName: string; trackId: string }[], unavailable: readonly string[], limits: ImportLimits): Promise<readonly (readonly string[])[]> {
   const reports: (readonly string[])[] = [];
   for (const file of files) {
     const text = await readPlaylistText(file, limits.maxFileBytes);
     if (text === null) reports.push([`Could not read "${file.name}". It may be too big.`]);
-    else reports.push(reportLines(await importPlaylist({ fileName: file.name, text, added, limits, send })));
+    else reports.push(reportLines(await importPlaylist({ fileName: file.name, text, added, unavailable, limits, send })));
   }
   return reports;
 }
