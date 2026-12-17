@@ -73,6 +73,35 @@ test.describe("shell geometry", () => {
     });
   }
 
+  for (const width of WIDTHS.filter((w) => w >= TABLET_PX)) {
+    for (const theme of THEMES) {
+      for (const path of ["/admin", "/studio", "/admin/settings/limits", "/admin/users"]) {
+        test(`station name row and page header line up at ${width}px, ${theme}, ${path}`, async ({ page }) => {
+          await openPage(page, path, { width }, theme);
+          const brand = await page.getByTestId("brand-row").boundingBox();
+          const bar = await page.locator("main#main header").first().boundingBox();
+          expect(brand).not.toBeNull();
+          expect(bar).not.toBeNull();
+          // Same top, same height: the two thin lines meet and the two texts share one vertical centre.
+          expect(Math.abs((brand?.y ?? 0) - (bar?.y ?? 99))).toBeLessThanOrEqual(1);
+          expect(Math.abs((brand?.height ?? 0) - (bar?.height ?? 99))).toBeLessThanOrEqual(1);
+          const centres = await page.evaluate(() => {
+            const centre = (el: Element | null): number => {
+              if (el === null) return -1;
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              const r = range.getBoundingClientRect();
+              return r.top + r.height / 2;
+            };
+            return [centre(document.querySelector('[data-testid="brand-row"]')), centre(document.querySelector("main#main header h1, main#main header h2"))];
+          });
+          expect(centres[0]).toBeGreaterThan(0);
+          expect(Math.abs((centres[0] ?? 0) - (centres[1] ?? 99))).toBeLessThanOrEqual(2);
+        });
+      }
+    }
+  }
+
   for (const width of WIDTHS.filter((w) => w < TABLET_PX)) {
     test(`header with the menu button across the window at ${width}px`, async ({ page }) => {
       await openPage(page, "/admin", { width }, "light");
