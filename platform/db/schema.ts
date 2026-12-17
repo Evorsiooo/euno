@@ -220,6 +220,16 @@ export const tracks = sqliteTable(
 );
 
 /**
+ * What each channel is playing now, for the public now-playing route. Written by the Auto-DJ `advance` step and the
+ * live studio; `payload_json` is a `NowPlayingSnapshot`. One row per channel, replaced on each change.
+ */
+export const nowPlaying = sqliteTable("now_playing", {
+  channelId: text("channel_id").primaryKey(),
+  payloadJson: text("payload_json").notNull(),
+  updatedAtUtcMs: integer("updated_at_utc_ms").notNull(),
+});
+
+/**
  * Playlists (ux-spec 5.3). `mode` is how the playlist plays; `interval_value` is the X of the two "once per X" modes and
  * is empty for the others. At most one playlist is the fallback, which the partial unique index enforces. `weight`
  * is the relative chance among playlists of the same priority in general rotation.

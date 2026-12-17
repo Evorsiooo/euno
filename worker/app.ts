@@ -6,6 +6,7 @@ import { createAccountRuntime } from "./accounts";
 import { createAuditRuntime } from "./audit";
 import { createLibraryRuntime } from "./library";
 import { createPlaylistRuntime } from "./playlists";
+import { createNowPlayingRuntime } from "./nowPlaying";
 import { createUploadRuntime } from "./libraryUpload";
 import { SETTINGS_GROUPS } from "../platform/settings";
 import type { VoiceRouter } from "../platform/adapters/voice";
@@ -219,12 +220,14 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
   const audit = createAuditRuntime(services, (id) => accounts?.service.describeAccount(id) ?? Promise.resolve(null));
   const library = createLibraryRuntime(services);
   const playlists = createPlaylistRuntime(services);
+  const nowPlaying = createNowPlayingRuntime(services);
   const upload = createUploadRuntime(services);
   const routes = createApiRoutes<AppBindings>({
     resolveAccounts: () => accounts,
     resolveAudit: () => audit,
     resolveLibrary: () => library,
     resolvePlaylists: () => playlists,
+    resolveNowPlaying: () => nowPlaying,
     resolveUpload: () => upload,
     resolveCoordinator: () => services.coordinator,
     resolveSettings: () => services.settings ?? null,
