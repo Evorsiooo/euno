@@ -24,7 +24,7 @@ import { Case, Group, Pair } from "./parts";
 import { LONG, LONG_UNBROKEN, SHORT } from "./sample-text";
 
 const VARIANTS: readonly ButtonVariant[] = ["primary", "strong", "secondary", "quiet", "danger"];
-const ICONS: readonly IconName[] = ["on-air", "synced", "warn", "error", "info", "close", "check", "menu"];
+const ICONS: readonly IconName[] = ["on-air", "synced", "warn", "error", "info", "close", "check", "menu", "play", "pause"];
 
 function Buttons() {
   return (
