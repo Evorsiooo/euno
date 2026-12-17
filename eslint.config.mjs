@@ -467,6 +467,19 @@ export default tseslint.config(
     },
   },
   {
+    // The listener's browser drivers are the one place in `app/` that may import a voice provider's browser library (ADR 0003,
+    // decision 7). Each is loaded with a dynamic import, only when a join for that provider arrives.
+    files: ["app/features/voice-listener/model/drivers/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [...VENDOR_SDK_PATTERNS.filter((pattern) => pattern !== "livekit-client"), ...HONO_PATTERNS],
+        },
+      ],
+    },
+  },
+  {
     files: ["worker/http/**/*.ts"],
     rules: {
       "no-restricted-imports": [
