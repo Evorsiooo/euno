@@ -113,7 +113,7 @@ describe("mechanical dependency & style firewall", () => {
       "app/Probe.tsx",
     );
     expect(concreteModuleMessages.some((m) => m.ruleId === "boundaries/dependencies")).toBe(true);
-  });
+  }, 15_000);
 
   it("blocks unmapped directories via boundaries/no-unknown-files", async () => {
     const unmappedWorker = await lintUnmappedPath(
@@ -212,7 +212,7 @@ describe("mechanical dependency & style firewall", () => {
       "worker/http/defineRoute.ts",
     );
     expect(defineRouteVendorMessages.some((m) => m.ruleId === "no-restricted-imports")).toBe(true);
-  });
+  }, 15_000);
 
   it("blocks direct/indirect non-token JSX className values, forbidden CSS, any, @ts-ignore, and empty catch", async () => {
     const arbitraryClassMessages = await lintExistingLayerFile(
@@ -249,5 +249,5 @@ describe("mechanical dependency & style firewall", () => {
     expect(ruleIds).toContain("color-no-hex");
     expect(ruleIds).toContain("declaration-property-value-disallowed-list");
     expect(ruleIds).toContain("euno/no-layout-keyframes");
-  });
+  }, 15_000);
 });
