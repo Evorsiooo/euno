@@ -17,6 +17,7 @@ const VENDOR_SDK_PATTERNS = [
   "@libsql/*",
   "livekit-client",
   "livekit-server-sdk",
+  "@daily-co/daily-js",
 ];
 
 const HONO_PATTERNS = ["hono", "hono/*"];
@@ -462,6 +463,19 @@ export default tseslint.config(
         "error",
         {
           patterns: [...VENDOR_SDK_PATTERNS, ...HONO_PATTERNS],
+        },
+      ],
+    },
+  },
+  {
+    // The listener's browser drivers are the one place in `app/` that may import a voice provider's browser library (ADR 0003,
+    // decision 7). Each is loaded with a dynamic import, only when a join for that provider arrives.
+    files: ["app/features/voice-listener/model/drivers/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [...VENDOR_SDK_PATTERNS.filter((pattern) => pattern !== "livekit-client" && pattern !== "@daily-co/daily-js"), ...HONO_PATTERNS],
         },
       ],
     },

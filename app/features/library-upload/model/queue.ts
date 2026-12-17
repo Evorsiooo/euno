@@ -46,6 +46,7 @@ export class UploadQueue {
   private snapshot: readonly FileRow[] = [];
   private controller: AbortController | null = null;
   private running = false;
+  private readonly tracks = new Map<string, string>();
 
   constructor(private readonly deps: QueueDeps) {}
 
@@ -61,10 +62,14 @@ export class UploadQueue {
     return this.entries.some((entry) => entry.row.status !== "done" && entry.row.status !== "failed");
   }
 
-  add(files: readonly File[]): void {
+  /** Adds files and gives back the row ids, in the order of the files. */
+  add(files: readonly File[]): readonly string[] {
+    const ids: string[] = [];
     for (const file of files) {
+      const id = this.deps.newId();
+      ids.push(id);
       this.entries.push({
-        row: { id: this.deps.newId(), name: file.name, status: "waiting", message: null, percent: null },
+        row: { id, name: file.name, status: "waiting", message: null, percent: null },
         file,
         prepared: null,
         upload: null,
@@ -72,6 +77,12 @@ export class UploadQueue {
     }
     this.publish();
     void this.run();
+    return ids;
+  }
+
+  /** The track a finished file became, or null (not finished, failed, or already stored: the server does not say which track that is). */
+  trackIdOf(id: string): string | null {
+    return this.tracks.get(id) ?? null;
   }
 
   retry(id: string): void {
@@ -236,6 +247,7 @@ export class UploadQueue {
       if (answers === null || answer === undefined) this.fail(entry, MESSAGES.requestFailed);
       else if (answer.status === "added") {
         added = true;
+        this.tracks.set(entry.row.id, answer.trackId);
         this.set(entry, { status: "done", message: null, percent: null });
       } else this.fail(entry, finishReason(answer.reason));
     }

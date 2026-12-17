@@ -35,7 +35,7 @@ function LibraryPage() {
       <LibraryScreen
         reloadRef={reload}
         addTracks={<AddTracksButton onChoose={queue.add} />}
-        uploads={<UploadPanel rows={queue.rows} onRetry={queue.retry} onRetryAll={queue.retryAll} onCancel={queue.cancel} onClear={queue.clear} />}
+        uploads={<UploadPanel rows={queue.rows} reports={queue.reports} onRetry={queue.retry} onRetryAll={queue.retryAll} onCancel={queue.cancel} onClear={queue.clear} />}
       />
     </DropArea>
   );

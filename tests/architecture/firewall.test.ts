@@ -22,6 +22,8 @@ const eslint = new ESLint({
             "app/features/station-status/helper.ts",
             "worker/services/x.ts",
             "unknown/dir/x.ts",
+            "app/features/station-status/ui/VendorProbe.tsx",
+            "app/features/voice-listener/ui/VendorProbe.tsx",
           ],
         },
       },
@@ -114,6 +116,14 @@ describe("mechanical dependency & style firewall", () => {
     );
     expect(concreteModuleMessages.some((m) => m.ruleId === "boundaries/dependencies")).toBe(true);
   }, 15_000);
+
+  it("lets only the voice drivers folder import the provider voice libraries", async () => {
+    const code = `import { Room } from "livekit-client";\nexport const r = Room;\n`;
+    for (const file of ["app/features/station-status/ui/VendorProbe.tsx", "app/features/voice-listener/ui/VendorProbe.tsx"]) {
+      const messages = await lintExistingLayerFile(code, file);
+      expect(messages.some((m) => m.ruleId === "no-restricted-imports" || m.ruleId === "boundaries/dependencies")).toBe(true);
+    }
+  });
 
   it("blocks unmapped directories via boundaries/no-unknown-files", async () => {
     const unmappedWorker = await lintUnmappedPath(
