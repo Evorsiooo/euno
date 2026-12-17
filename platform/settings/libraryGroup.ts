@@ -10,6 +10,9 @@ export const LIBRARY_GROUP = defineGroup("library", "admin", {
   maxTagLength: int(200, 20, 1_000),
   maxBulkTracks: int(50, 1, 90),
   searchMaxLength: int(100, 10, 500),
+  /** Playlist files (`.m3u`, `.m3u8`, `.pls`) added in Add tracks: the biggest file and the most entries one may bring in. */
+  maxImportFileBytes: int(1_000_000, 1_000, 50_000_000),
+  maxImportEntries: int(2_000, 1, 100_000),
   /** Largest audio file one upload may carry, in bytes (seed 100 MB: a long mp3 or m4a). */
   maxUploadBytes: int(100_000_000, 1_000, Number.MAX_SAFE_INTEGER),
   /** How long an upload link works, in seconds. */
