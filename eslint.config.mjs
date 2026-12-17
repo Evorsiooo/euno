@@ -17,6 +17,7 @@ const VENDOR_SDK_PATTERNS = [
   "@libsql/*",
   "livekit-client",
   "livekit-server-sdk",
+  "@daily-co/daily-js",
 ];
 
 const HONO_PATTERNS = ["hono", "hono/*"];
@@ -474,7 +475,7 @@ export default tseslint.config(
       "no-restricted-imports": [
         "error",
         {
-          patterns: [...VENDOR_SDK_PATTERNS.filter((pattern) => pattern !== "livekit-client"), ...HONO_PATTERNS],
+          patterns: [...VENDOR_SDK_PATTERNS.filter((pattern) => pattern !== "livekit-client" && pattern !== "@daily-co/daily-js"), ...HONO_PATTERNS],
         },
       ],
     },
