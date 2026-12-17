@@ -1,0 +1,96 @@
+import { describe, expect, it } from "vitest";
+import { makePrepare } from "../../app/features/library-upload/model/browserPrepare";
+import { readId3, readMp4, titleFromName } from "../../app/features/library-upload/model/tags";
+import type { PreparePool } from "../../app/features/library-upload/model/prepare";
+
+const enc = (text: string) => [...new TextEncoder().encode(text)];
+const bytes = (...parts: number[][]) => Uint8Array.from(parts.flat());
+const be32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+const syncsafe = (n: number) => [(n >>> 21) & 127, (n >>> 14) & 127, (n >>> 7) & 127, n & 127];
+
+function id3Frame(id: string, encoding: number, text: number[], version = 3): number[] {
+  const body = [encoding, ...text];
+  return [...enc(id), ...(version === 4 ? syncsafe(body.length) : be32(body.length)), 0, 0, ...body];
+}
+function id3(frames: number[][], version = 3): Uint8Array {
+  const all = frames.flat();
+  return bytes(enc("ID3"), [version, 0, 0], syncsafe(all.length), all);
+}
+const box = (name: string, ...inner: number[][]) => {
+  const body = inner.flat();
+  return [...be32(8 + body.length), ...enc(name), ...body];
+};
+const item = (name: number[], text: string) => {
+  const data = box("data", [0, 0, 0, 1, 0, 0, 0, 0], enc(text));
+  return [...be32(8 + data.length), ...name, ...data];
+};
+
+describe("ID3 tags", () => {
+  it("reads title, artist and album from version 2.3 frames", () => {
+    const tag = id3([id3Frame("TIT2", 0, enc("Night Drive")), id3Frame("TPE1", 3, enc("Aya")), id3Frame("TALB", 0, enc("Roads"))]);
+    expect(readId3(tag)).toEqual({ title: "Night Drive", artist: "Aya", album: "Roads" });
+  });
+  it("reads version 2.4 sizes and UTF-16 text with a byte order mark", () => {
+    const utf16 = [0xff, 0xfe, ...[..."Été"].flatMap((c) => [c.charCodeAt(0) & 255, c.charCodeAt(0) >> 8])];
+    expect(readId3(id3([id3Frame("TIT2", 1, utf16, 4)], 4)).title).toBe("Été");
+  });
+  it("keeps the first value of a frame with several, and stops at padding", () => {
+    const tag = bytes([...id3([id3Frame("TIT2", 3, [...enc("One"), 0, ...enc("Two")])])], [0, 0, 0, 0, 0, 0]);
+    expect(readId3(tag).title).toBe("One");
+  });
+  it("gives nothing for no tag, a cut tag or a frame that claims too much", () => {
+    expect(readId3(bytes(enc("not a tag at all")))).toEqual({ title: "", artist: "", album: "" });
+    expect(readId3(id3([id3Frame("TIT2", 0, enc("Cut"))]).subarray(0, 14)).title).toBe("");
+  });
+});
+
+describe("m4a tags", () => {
+  it("reads iTunes-style tags", () => {
+    const ilst = box("ilst", item([0xa9, 0x6e, 0x61, 0x6d], "Morning"), item([0xa9, 0x41, 0x52, 0x54], "Aya"), item([0xa9, 0x61, 0x6c, 0x62], "Roads"));
+    const file = bytes(box("ftyp", enc("M4A "), [0, 0, 0, 0]), box("moov", box("udta", box("meta", [0, 0, 0, 0], ilst))));
+    expect(readMp4(file)).toEqual({ title: "Morning", artist: "Aya", album: "Roads" });
+  });
+  it("gives nothing when there are no tags or the boxes are broken", () => {
+    expect(readMp4(bytes(box("ftyp", enc("M4A "))))).toEqual({ title: "", artist: "", album: "" });
+    expect(readMp4(bytes([0, 0, 0, 200], enc("moov")))).toEqual({ title: "", artist: "", album: "" });
+  });
+});
+
+describe("title from the file name", () => {
+  it("drops the folder and the extension", () => {
+    expect(titleFromName("music/My Song.mp3")).toBe("My Song");
+    expect(titleFromName("C:\\a\\b.final.m4a")).toBe("b.final");
+    expect(titleFromName(".mp3")).toBe(".mp3");
+  });
+});
+
+const ANALYSIS = { durationMs: 1234, bpm: 120, bpmConfidence: 0.9, integratedLufs: -14, truePeakDb: -1, cues: { startMs: 0, introMs: 100, outroMs: 1000, endMs: 1234 } };
+const pool: PreparePool = { analyze: async () => ANALYSIS, dispose: () => undefined };
+const fileOf = (name: string, data: Uint8Array) => new File([data as BlobPart], name);
+const never = new AbortController().signal;
+
+describe("prepare one file", () => {
+  it("hashes the bytes, reads the tags and keeps the analysis", async () => {
+    const file = fileOf("x.mp3", id3([id3Frame("TIT2", 0, enc("Night Drive"))]));
+    const result = await makePrepare(pool, () => 200)(file, never);
+    expect(result).toMatchObject({ kind: "mp3", title: "Night Drive", artist: "", durationMs: 1234, bpm: 120, energy: null, camelotKey: null, integratedLufs: -14 });
+    expect(result.hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(result.body).toBe(file);
+  });
+  it("uses the file name when there is no title, and cuts tags to the admin limit", async () => {
+    const long = id3([id3Frame("TPE1", 0, enc("A".repeat(50)))]);
+    const result = await makePrepare(pool, () => 10)(fileOf("folder/My Song.mp3", long), never);
+    expect(result.title).toBe("My Song");
+    expect(result.artist).toBe("A".repeat(10));
+  });
+  it("accepts an m4a by its first bytes and refuses other formats, whatever the name says", async () => {
+    const m4a = bytes(box("ftyp", enc("M4A "), [0, 0, 0, 0]));
+    expect((await makePrepare(pool, () => 200)(fileOf("a.bin", m4a), never)).kind).toBe("m4a");
+    await expect(makePrepare(pool, () => 200)(fileOf("a.mp3", bytes(enc("RIFFxxxxWAVE"))), never)).rejects.toThrow();
+  });
+  it("stops when cancelled before it starts analysing", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    await expect(makePrepare(pool, () => 200)(fileOf("a.mp3", id3([])), controller.signal)).rejects.toThrow();
+  });
+});

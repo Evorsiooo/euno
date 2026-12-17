@@ -1,4 +1,4 @@
-import { finishReason, MESSAGES, startReason } from "./messages";
+import { finishReason, MESSAGES, prepareReason, startReason } from "./messages";
 import type { FileRow, FinishAnswer, FinishBody, PrepareFile, PrepareResult, PutBytes, StartAnswer, UploadApi, UploadLimits } from "./types";
 
 export interface QueueDeps {
@@ -18,6 +18,8 @@ interface Entry {
   prepared: PrepareResult | null;
   upload: { readonly id: string; readonly url: string; readonly contentType: string } | null;
 }
+
+const isEnded = (entry: Entry): boolean => entry.row.status === "done" || entry.row.status === "failed";
 
 /** Runs `work` on every item, at most `limit` at a time. Never rejects on its own: `work` handles its own failures. */
 async function eachLimited<T>(items: readonly T[], limit: number, work: (item: T) => Promise<void>): Promise<void> {
@@ -124,11 +126,18 @@ export class UploadQueue {
     this.running = true;
     try {
       for (;;) {
-        const { batch, parallel } = this.deps.limits();
+        const limits = this.deps.limits();
+        const { batch } = limits;
         const chunk = this.entries.filter((entry) => entry.row.status === "waiting").slice(0, Math.max(1, batch));
         if (chunk.length === 0) break;
         this.controller = new AbortController();
-        await this.round(chunk, parallel, this.controller.signal);
+        const signal = this.controller.signal;
+        try {
+          await this.round(chunk, limits, signal);
+        } catch {
+          // A cancel makes the requests reject; anything else is a real failure and is shown on the rows below.
+          if (!signal.aborted) for (const entry of chunk) if (!isEnded(entry)) this.fail(entry, MESSAGES.requestFailed);
+        }
       }
     } finally {
       this.running = false;
@@ -136,13 +145,15 @@ export class UploadQueue {
     }
   }
 
-  private async round(chunk: readonly Entry[], parallel: number, signal: AbortSignal): Promise<void> {
+  private async round(chunk: readonly Entry[], limits: UploadLimits, signal: AbortSignal): Promise<void> {
+    const { parallel } = limits;
     await eachLimited(chunk, parallel, (entry) => this.prepareOne(entry, signal));
     const ready = chunk.filter((entry) => entry.row.status === "preparing" && entry.prepared !== null);
     if (ready.length === 0 || signal.aborted) return;
     const answers = await this.deps.api.start(
       ready.map((entry) => ({ hash: entry.prepared?.hash ?? "", bytes: entry.prepared?.body.size ?? 0, kind: entry.prepared?.kind ?? "mp3" })),
       signal,
+      limits.requestSeconds,
     );
     if (signal.aborted) return;
     if (answers === null) {
@@ -150,9 +161,9 @@ export class UploadQueue {
       return;
     }
     const sending = this.applyStart(ready, answers);
-    await eachLimited(sending, parallel, (entry) => this.sendOne(entry, signal));
+    await eachLimited(sending, parallel, (entry) => this.sendOne(entry, signal, limits.stallSeconds));
     const sent = sending.filter((entry) => entry.row.status === "finishing");
-    if (sent.length > 0 && !signal.aborted) await this.finishAll(sent, signal);
+    if (sent.length > 0 && !signal.aborted) await this.finishAll(sent, signal, limits.requestSeconds);
   }
 
   private async prepareOne(entry: Entry, signal: AbortSignal): Promise<void> {
@@ -161,17 +172,18 @@ export class UploadQueue {
     if (entry.prepared !== null) return;
     try {
       entry.prepared = await this.deps.prepare(entry.file, signal);
-    } catch {
+    } catch (error) {
       // A cancel has already marked the row; anything else means this file cannot be used.
-      if (!signal.aborted) this.fail(entry, MESSAGES.prepareFailed);
+      if (!signal.aborted) this.fail(entry, prepareReason(error));
     }
   }
 
   /** Marks files that need no upload and returns the ones that do. */
   private applyStart(ready: readonly Entry[], answers: readonly StartAnswer[]): Entry[] {
     const sending: Entry[] = [];
-    for (const entry of ready) {
-      const answer = answers.find((candidate) => candidate.hash === entry.prepared?.hash);
+    ready.forEach((entry, index) => {
+      // The server answers in the order of the request; the hash check guards against a mismatch.
+      const answer = answers[index]?.hash === entry.prepared?.hash ? answers[index] : undefined;
       if (answer === undefined) this.fail(entry, MESSAGES.requestFailed);
       else if (answer.status === "exists") this.set(entry, { status: "done", message: MESSAGES.alreadyStored, percent: null });
       else if (answer.status === "refused") this.fail(entry, startReason(answer.reason));
@@ -180,16 +192,16 @@ export class UploadQueue {
         this.set(entry, { status: "uploading", percent: 0 });
         sending.push(entry);
       }
-    }
+    });
     return sending;
   }
 
-  private async sendOne(entry: Entry, signal: AbortSignal): Promise<void> {
+  private async sendOne(entry: Entry, signal: AbortSignal, stallSeconds: number): Promise<void> {
     const { prepared, upload } = entry;
     if (prepared === null || upload === null) return;
     let accepted = false;
     try {
-      accepted = await this.deps.put(upload.url, prepared.body, upload.contentType, signal, (percent) => this.set(entry, { percent }));
+      accepted = await this.deps.put(upload.url, prepared.body, upload.contentType, signal, (percent) => this.set(entry, { percent }), stallSeconds);
     } catch {
       accepted = false;
     }
@@ -198,7 +210,7 @@ export class UploadQueue {
     else this.fail(entry, MESSAGES.uploadFailed);
   }
 
-  private async finishAll(sent: readonly Entry[], signal: AbortSignal): Promise<void> {
+  private async finishAll(sent: readonly Entry[], signal: AbortSignal, timeoutSeconds: number): Promise<void> {
     const items: FinishBody[] = [];
     for (const entry of sent) {
       const { prepared, upload } = entry;
@@ -216,7 +228,7 @@ export class UploadQueue {
       };
       items.push({ ...details, uploadId: upload.id, isJingle: false, allowLoopMix: false });
     }
-    const answers = await this.deps.api.finish(items, signal);
+    const answers = await this.deps.api.finish(items, signal, timeoutSeconds);
     if (signal.aborted) return;
     let added = false;
     for (const entry of sent) {

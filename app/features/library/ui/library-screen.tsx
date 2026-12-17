@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type MutableRefObject, type ReactNode } from "react";
 import { Button } from "../../../shared/ui/button";
 import { ConfirmDialog } from "../../../shared/ui/dialog";
 import { TextField } from "../../../shared/ui/field";
@@ -107,15 +107,21 @@ function Body({ state, filtered, reload, more, onClear, ...rows }: BodyProps) {
   );
 }
 
+/** Hands the table's reload to the page around the screen, if it asked for it. */
+function shareReload(ref: MutableRefObject<(() => void) | null> | undefined, reload: () => void): void {
+  if (ref !== undefined) ref.current = reload;
+}
+
 /**
  * The Admin Library screen (ux-spec 5.2): find, edit and delete tracks. `addTracks` is the slot for the Add tracks button
- * (the upload step fills it); until then the screen has no main button.
+ * and `uploads` the panel above the table (the Add tracks flow fills both). `reloadRef` receives the table's reload so the flow can refresh it.
  */
-export function LibraryScreen({ addTracks }: { addTracks?: ReactNode }) {
+export function LibraryScreen({ addTracks, uploads, reloadRef }: { addTracks?: ReactNode; uploads?: ReactNode; reloadRef?: MutableRefObject<(() => void) | null> }) {
   const [typed, setTyped] = useState("");
   const [search, setSearch] = useState("");
   const [jingle, setJingle] = useState<JingleFilter>("all");
   const { state, reload, more } = useTrackList(search, jingle);
+  shareReload(reloadRef, reload);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [opened, setOpened] = useState<TrackRow | null>(null);
   const removal = useLibraryAction();
@@ -168,6 +174,7 @@ export function LibraryScreen({ addTracks }: { addTracks?: ReactNode }) {
         {...(addTracks === undefined ? {} : { end: addTracks })}
       />
       <div className="flex min-w-0 flex-col gap-4 p-4 tablet:p-6">
+        {uploads}
         {count === 0 ? null : (
           <div className="flex min-w-0 flex-wrap items-center gap-3" role="group" aria-label="Selected tracks">
             <p role="status" className="text-body font-semibold text-fg">{count === 1 ? "1 track selected" : `${count} tracks selected`}</p>
