@@ -62,7 +62,9 @@ test.describe("add tracks", () => {
     const file = seen.starts[0]?.files[0];
     expect(file).toMatchObject({ bytes: MP3.length, kind: "mp3" });
     expect(file?.hash).toMatch(/^[0-9a-f]{64}$/);
-    expect(seen.puts).toEqual([{ url: `${BUCKET}${file?.hash}`, type: "audio/mpeg", size: MP3.length }]);
+    // WebKit does not show a test the body of an upload made from a file (it reads as empty), so the size is checked where it is visible.
+    const blind = test.info().project.name === "webkit";
+    expect(seen.puts).toEqual([{ url: `${BUCKET}${file?.hash}`, type: "audio/mpeg", size: blind ? 0 : MP3.length }]);
     const item = seen.finishes[0]?.items[0] ?? {};
     expect(item).toMatchObject({ title: "Night Drive", artist: "Aya", album: "Roads", isJingle: false, allowLoopMix: false, energy: null, camelotKey: null });
     expect(item.durationMs as number).toBeGreaterThan(5_500);
