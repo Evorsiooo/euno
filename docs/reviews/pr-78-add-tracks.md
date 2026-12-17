@@ -20,3 +20,6 @@ Independent read-only review, 2026-12-17. First verdict: FAIL (3 blockers). All 
 
 ## Second round (reviewer warnings)
 Fixed: start, finish and the byte upload now have time limits (admin settings, seeds 60 s) and a stall watchdog; the test mp3 has a stated origin (e2e/fixtures/README.md, generated, no third-party material); a test keeps the built-in fallback numbers equal to the admin seeds (batch fallback is now 50, the seed). Recorded as open in the roadmap: leave-anyway prompt, time estimate, folder drops, playlist import, memory per file, screen-reader announcement of single rows, bucket CORS (UNKNOWN).
+
+## Third round
+The request limit now uses the shared `requestLimit` (no `AbortSignal.any` or `timeout`), tested with those removed. The e2e upload test sends to a real local server that counts the bytes: the full file arrives in Chromium and WebKit (WebKit's earlier 0 bytes was a test-tool limit of the route mock, not a real problem).

@@ -48,7 +48,11 @@ describe("upload requests", () => {
 describe("request time limit", () => {
   it("counts a request that takes longer than the limit as failed, but a cancel still rejects", async () => {
     vi.stubGlobal("fetch", vi.fn((_url: string, init: RequestInit) => new Promise((_resolve, reject) => init.signal?.addEventListener("abort", () => reject(new DOMException("x", "AbortError"))))));
+    // Older phone browsers have neither of these: the limit must not need them.
+    vi.stubGlobal("AbortSignal", Object.assign(function Fake() {}, { prototype: AbortSignal.prototype }));
     expect(await uploadApi.start(files, signal, 0.05)).toBeNull();
+    vi.unstubAllGlobals();
+    vi.stubGlobal("fetch", vi.fn((_url: string, init: RequestInit) => new Promise((_resolve, reject) => init.signal?.addEventListener("abort", () => reject(new DOMException("x", "AbortError"))))));
     const controller = new AbortController();
     const pending = uploadApi.start(files, controller.signal, 30);
     controller.abort();

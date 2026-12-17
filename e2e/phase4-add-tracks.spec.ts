@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { openPage, THEMES } from "./uiHelpers";
 
@@ -13,13 +14,33 @@ const BUCKET = "https://bucket.test/";
 const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
 type Seen = { starts: { files: { hash: string; bytes: number; kind: string }[] }[]; finishes: { items: Record<string, unknown>[] }[]; puts: { url: string; type: string; size: number }[] };
-type Options = { start?: (hash: string) => Record<string, unknown> };
+type Options = { start?: (hash: string) => Record<string, unknown>; bucket?: string };
+type Received = { method: string; url: string; type: string; size: number };
+
+/** A real bucket stand-in on a local port: it allows the browser's cross-origin PUT and counts the bytes it really received. */
+async function startBucket(): Promise<{ url: string; received: Received[]; server: Server }> {
+  const received: Received[] = [];
+  const server = createServer((req, res) => {
+    const cors = { "access-control-allow-origin": "*", "access-control-allow-methods": "PUT", "access-control-allow-headers": "content-type" };
+    if (req.method === "OPTIONS") return void res.writeHead(204, cors).end();
+    let size = 0;
+    req.on("data", (chunk: Buffer) => void (size += chunk.length));
+    req.on("end", () => {
+      received.push({ method: req.method ?? "", url: req.url ?? "", type: req.headers["content-type"] ?? "", size });
+      res.writeHead(200, cors).end();
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = (server.address() as { port: number }).port;
+  return { url: `http://127.0.0.1:${port}/`, received, server };
+}
 
 async function serve(page: Page, options: Options = {}): Promise<Seen> {
   const seen: Seen = { starts: [], finishes: [], puts: [] };
   const added: { title: string }[] = [];
   await page.route("**/api/admin/settings/**", (route) => json(route, { ok: false }, 404));
   await page.route(`${BUCKET}**`, async (route) => {
+    if (options.bucket !== undefined) return route.continue();
     const req = route.request();
     seen.puts.push({ url: req.url(), type: req.headers()["content-type"] ?? "", size: req.postDataBuffer()?.length ?? 0 });
     await route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" }, body: "" });
@@ -36,7 +57,7 @@ async function serve(page: Page, options: Options = {}): Promise<Seen> {
       seen.starts.push(start);
       return json(route, {
         ok: true,
-        files: start.files.map((f) => options.start?.(f.hash) ?? { hash: f.hash, status: "upload", uploadId: "11111111-1111-1111-1111-111111111111", uploadUrl: `${BUCKET}${f.hash}`, contentType: "audio/mpeg" }),
+        files: start.files.map((f) => options.start?.(f.hash) ?? { hash: f.hash, status: "upload", uploadId: "11111111-1111-1111-1111-111111111111", uploadUrl: `${options.bucket ?? BUCKET}${f.hash}`, contentType: "audio/mpeg" }),
       });
     }
     const finish = body as Seen["finishes"][number];
@@ -52,7 +73,8 @@ const panel = (page: Page) => page.getByRole("region", { name: "Adding tracks" }
 
 test.describe("add tracks", () => {
   test("prepares a real mp3 in the browser, uploads it and the track appears in the table", async ({ page }) => {
-    const seen = await serve(page);
+    const bucket = await startBucket();
+    const seen = await serve(page, { bucket: bucket.url });
     await openPage(page, "/admin/library", { width: 1280, height: 800 }, "light");
     await expect(page.getByText("Your library is empty.")).toBeVisible();
     await choose(page);
@@ -62,9 +84,9 @@ test.describe("add tracks", () => {
     const file = seen.starts[0]?.files[0];
     expect(file).toMatchObject({ bytes: MP3.length, kind: "mp3" });
     expect(file?.hash).toMatch(/^[0-9a-f]{64}$/);
-    // WebKit does not show a test the body of an upload made from a file (it reads as empty), so the size is checked where it is visible.
-    const blind = test.info().project.name === "webkit";
-    expect(seen.puts).toEqual([{ url: `${BUCKET}${file?.hash}`, type: "audio/mpeg", size: blind ? 0 : MP3.length }]);
+    // The bucket is a real local server, so this is the number of bytes that really arrived (the same in both browsers).
+    expect(bucket.received).toEqual([{ method: "PUT", url: `/${file?.hash}`, type: "audio/mpeg", size: MP3.length }]);
+    bucket.server.close();
     const item = seen.finishes[0]?.items[0] ?? {};
     expect(item).toMatchObject({ title: "Night Drive", artist: "Aya", album: "Roads", isJingle: false, allowLoopMix: false, energy: null, camelotKey: null });
     expect(item.durationMs as number).toBeGreaterThan(5_500);
