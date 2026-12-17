@@ -9,7 +9,7 @@ export interface PrepareSettings extends PrepareAnalysisOptions {
 }
 
 /** Why a track could not be analysed. Codes only: the screen chooses the words (ADR 0004, decision 6). */
-export type PrepareErrorCode = "unreadable" | "too_long" | "timeout" | "cancelled" | "failed";
+export type PrepareErrorCode = "unreadable" | "unsupported" | "too_long" | "timeout" | "cancelled" | "failed";
 
 export class PrepareError extends Error {
   constructor(readonly code: PrepareErrorCode) {
