@@ -1,0 +1,232 @@
+import { finishReason, MESSAGES, startReason } from "./messages";
+import type { FileRow, FinishAnswer, FinishBody, PrepareFile, PrepareResult, PutBytes, StartAnswer, UploadApi, UploadLimits } from "./types";
+
+export interface QueueDeps {
+  readonly prepare: PrepareFile;
+  readonly api: UploadApi;
+  readonly put: PutBytes;
+  /** Read at the start of each round, so a changed admin setting applies to the next files. */
+  readonly limits: () => UploadLimits;
+  readonly newId: () => string;
+  /** Called after any track was added, so a list can refresh. */
+  readonly onAdded?: () => void;
+}
+
+interface Entry {
+  row: FileRow;
+  readonly file: File;
+  prepared: PrepareResult | null;
+  upload: { readonly id: string; readonly url: string; readonly contentType: string } | null;
+}
+
+/** Runs `work` on every item, at most `limit` at a time. Never rejects on its own: `work` handles its own failures. */
+async function eachLimited<T>(items: readonly T[], limit: number, work: (item: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  const lane = async (): Promise<void> => {
+    while (next < items.length) {
+      const item = items[next];
+      next += 1;
+      if (item !== undefined) await work(item);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, lane));
+}
+
+/**
+ * The Add tracks queue (ux-spec 5.2). Files go through four steps in rounds of up to `batch` files: prepare in the browser, ask the
+ * server for upload links (`start`), send the bytes straight to storage, then ask the server to check and add them (`finish`).
+ * A file that fails keeps its prepared bytes, so Retry skips the slow step. The queue is plain code with injected parts, so it
+ * is tested without a browser; `useUploadQueue` connects it to React.
+ */
+export class UploadQueue {
+  private readonly entries: Entry[] = [];
+  private readonly listeners = new Set<() => void>();
+  private snapshot: readonly FileRow[] = [];
+  private controller: AbortController | null = null;
+  private running = false;
+
+  constructor(private readonly deps: QueueDeps) {}
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  getSnapshot = (): readonly FileRow[] => this.snapshot;
+
+  /** True while any file is still being worked on (the page asks before it is left). */
+  isBusy(): boolean {
+    return this.entries.some((entry) => entry.row.status !== "done" && entry.row.status !== "failed");
+  }
+
+  add(files: readonly File[]): void {
+    for (const file of files) {
+      this.entries.push({
+        row: { id: this.deps.newId(), name: file.name, status: "waiting", message: null, percent: null },
+        file,
+        prepared: null,
+        upload: null,
+      });
+    }
+    this.publish();
+    void this.run();
+  }
+
+  retry(id: string): void {
+    const entry = this.entries.find((candidate) => candidate.row.id === id);
+    if (entry?.row.status !== "failed") return;
+    entry.upload = null;
+    this.set(entry, { status: "waiting", message: null, percent: null });
+    void this.run();
+  }
+
+  retryAllFailed(): void {
+    for (const entry of this.entries) {
+      if (entry.row.status === "failed") {
+        entry.upload = null;
+        this.set(entry, { status: "waiting", message: null, percent: null });
+      }
+    }
+    void this.run();
+  }
+
+  /** Stops everything that is not done. Those files show as cancelled and can be retried. */
+  cancel(): void {
+    this.controller?.abort();
+    for (const entry of this.entries) {
+      if (entry.row.status !== "done" && entry.row.status !== "failed") this.set(entry, { status: "failed", message: MESSAGES.cancelled, percent: null });
+    }
+  }
+
+  /** Removes finished and failed rows from the panel. */
+  clearFinished(): void {
+    const keep = this.entries.filter((entry) => entry.row.status !== "done" && entry.row.status !== "failed");
+    this.entries.splice(0, this.entries.length, ...keep);
+    this.publish();
+  }
+
+  private publish(): void {
+    this.snapshot = this.entries.map((entry) => entry.row);
+    for (const listener of this.listeners) listener();
+  }
+
+  private set(entry: Entry, change: Partial<FileRow>): void {
+    entry.row = { ...entry.row, ...change };
+    this.publish();
+  }
+
+  private fail(entry: Entry, message: string): void {
+    this.set(entry, { status: "failed", message, percent: null });
+  }
+
+  private async run(): Promise<void> {
+    if (this.running) return;
+    this.running = true;
+    try {
+      for (;;) {
+        const { batch, parallel } = this.deps.limits();
+        const chunk = this.entries.filter((entry) => entry.row.status === "waiting").slice(0, Math.max(1, batch));
+        if (chunk.length === 0) break;
+        this.controller = new AbortController();
+        await this.round(chunk, parallel, this.controller.signal);
+      }
+    } finally {
+      this.running = false;
+      this.controller = null;
+    }
+  }
+
+  private async round(chunk: readonly Entry[], parallel: number, signal: AbortSignal): Promise<void> {
+    await eachLimited(chunk, parallel, (entry) => this.prepareOne(entry, signal));
+    const ready = chunk.filter((entry) => entry.row.status === "preparing" && entry.prepared !== null);
+    if (ready.length === 0 || signal.aborted) return;
+    const answers = await this.deps.api.start(
+      ready.map((entry) => ({ hash: entry.prepared?.hash ?? "", bytes: entry.prepared?.body.size ?? 0, kind: entry.prepared?.kind ?? "mp3" })),
+      signal,
+    );
+    if (signal.aborted) return;
+    if (answers === null) {
+      for (const entry of ready) this.fail(entry, MESSAGES.requestFailed);
+      return;
+    }
+    const sending = this.applyStart(ready, answers);
+    await eachLimited(sending, parallel, (entry) => this.sendOne(entry, signal));
+    const sent = sending.filter((entry) => entry.row.status === "finishing");
+    if (sent.length > 0 && !signal.aborted) await this.finishAll(sent, signal);
+  }
+
+  private async prepareOne(entry: Entry, signal: AbortSignal): Promise<void> {
+    if (signal.aborted) return;
+    this.set(entry, { status: "preparing", message: null, percent: null });
+    if (entry.prepared !== null) return;
+    try {
+      entry.prepared = await this.deps.prepare(entry.file, signal);
+    } catch {
+      // A cancel has already marked the row; anything else means this file cannot be used.
+      if (!signal.aborted) this.fail(entry, MESSAGES.prepareFailed);
+    }
+  }
+
+  /** Marks files that need no upload and returns the ones that do. */
+  private applyStart(ready: readonly Entry[], answers: readonly StartAnswer[]): Entry[] {
+    const sending: Entry[] = [];
+    for (const entry of ready) {
+      const answer = answers.find((candidate) => candidate.hash === entry.prepared?.hash);
+      if (answer === undefined) this.fail(entry, MESSAGES.requestFailed);
+      else if (answer.status === "exists") this.set(entry, { status: "done", message: MESSAGES.alreadyStored, percent: null });
+      else if (answer.status === "refused") this.fail(entry, startReason(answer.reason));
+      else {
+        entry.upload = { id: answer.uploadId, url: answer.uploadUrl, contentType: answer.contentType };
+        this.set(entry, { status: "uploading", percent: 0 });
+        sending.push(entry);
+      }
+    }
+    return sending;
+  }
+
+  private async sendOne(entry: Entry, signal: AbortSignal): Promise<void> {
+    const { prepared, upload } = entry;
+    if (prepared === null || upload === null) return;
+    let accepted = false;
+    try {
+      accepted = await this.deps.put(upload.url, prepared.body, upload.contentType, signal, (percent) => this.set(entry, { percent }));
+    } catch {
+      accepted = false;
+    }
+    if (signal.aborted) return;
+    if (accepted) this.set(entry, { status: "finishing", percent: null });
+    else this.fail(entry, MESSAGES.uploadFailed);
+  }
+
+  private async finishAll(sent: readonly Entry[], signal: AbortSignal): Promise<void> {
+    const items: FinishBody[] = [];
+    for (const entry of sent) {
+      const { prepared, upload } = entry;
+      if (prepared === null || upload === null) continue;
+      const details = {
+        durationMs: prepared.durationMs,
+        title: prepared.title,
+        artist: prepared.artist,
+        album: prepared.album,
+        bpm: prepared.bpm,
+        energy: prepared.energy,
+        camelotKey: prepared.camelotKey,
+        integratedLufs: prepared.integratedLufs,
+        cues: prepared.cues,
+      };
+      items.push({ ...details, uploadId: upload.id, isJingle: false, allowLoopMix: false });
+    }
+    const answers = await this.deps.api.finish(items, signal);
+    if (signal.aborted) return;
+    let added = false;
+    for (const entry of sent) {
+      const answer: FinishAnswer | undefined = answers?.find((candidate) => candidate.uploadId === entry.upload?.id);
+      if (answers === null || answer === undefined) this.fail(entry, MESSAGES.requestFailed);
+      else if (answer.status === "added") {
+        added = true;
+        this.set(entry, { status: "done", message: null, percent: null });
+      } else this.fail(entry, finishReason(answer.reason));
+    }
+    if (added) this.deps.onAdded?.();
+  }
+}
