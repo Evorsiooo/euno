@@ -9,6 +9,8 @@ export { normalizeUsername } from "./auth";
 export type { AuditAction, AuditActorKind, AuditEntry, AuditLog, AuditQuery, NewAuditEntry } from "./audit";
 export type { NowPlayingMode, NowPlayingSnapshot, NowPlayingStore, NowPlayingTrack } from "./nowPlaying";
 export { tagKey } from "./library";
+export { PLAYLIST_MODES, isPlaylistMode, modeHasInterval } from "./playlists";
+export type { Playlist, PlaylistDraft, PlaylistMode, PlaylistStore, PlaylistTrack } from "./playlists";
 export type { KnownObject, LibraryStore, NewStoredObject, NewTrack, PendingUpload, UploadStore, Track, TrackCues, TrackEdit, TrackQuery, UnusedObject } from "./library";
 export type {
   AccountOperations,
