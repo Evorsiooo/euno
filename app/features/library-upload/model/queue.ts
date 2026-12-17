@@ -1,4 +1,4 @@
-import { finishReason, MESSAGES, startReason } from "./messages";
+import { finishReason, MESSAGES, prepareReason, startReason } from "./messages";
 import type { FileRow, FinishAnswer, FinishBody, PrepareFile, PrepareResult, PutBytes, StartAnswer, UploadApi, UploadLimits } from "./types";
 
 export interface QueueDeps {
@@ -18,6 +18,8 @@ interface Entry {
   prepared: PrepareResult | null;
   upload: { readonly id: string; readonly url: string; readonly contentType: string } | null;
 }
+
+const isEnded = (entry: Entry): boolean => entry.row.status === "done" || entry.row.status === "failed";
 
 /** Runs `work` on every item, at most `limit` at a time. Never rejects on its own: `work` handles its own failures. */
 async function eachLimited<T>(items: readonly T[], limit: number, work: (item: T) => Promise<void>): Promise<void> {
@@ -128,7 +130,13 @@ export class UploadQueue {
         const chunk = this.entries.filter((entry) => entry.row.status === "waiting").slice(0, Math.max(1, batch));
         if (chunk.length === 0) break;
         this.controller = new AbortController();
-        await this.round(chunk, parallel, this.controller.signal);
+        const signal = this.controller.signal;
+        try {
+          await this.round(chunk, parallel, signal);
+        } catch {
+          // A cancel makes the requests reject; anything else is a real failure and is shown on the rows below.
+          if (!signal.aborted) for (const entry of chunk) if (!isEnded(entry)) this.fail(entry, MESSAGES.requestFailed);
+        }
       }
     } finally {
       this.running = false;
@@ -161,17 +169,18 @@ export class UploadQueue {
     if (entry.prepared !== null) return;
     try {
       entry.prepared = await this.deps.prepare(entry.file, signal);
-    } catch {
+    } catch (error) {
       // A cancel has already marked the row; anything else means this file cannot be used.
-      if (!signal.aborted) this.fail(entry, MESSAGES.prepareFailed);
+      if (!signal.aborted) this.fail(entry, prepareReason(error));
     }
   }
 
   /** Marks files that need no upload and returns the ones that do. */
   private applyStart(ready: readonly Entry[], answers: readonly StartAnswer[]): Entry[] {
     const sending: Entry[] = [];
-    for (const entry of ready) {
-      const answer = answers.find((candidate) => candidate.hash === entry.prepared?.hash);
+    ready.forEach((entry, index) => {
+      // The server answers in the order of the request; the hash check guards against a mismatch.
+      const answer = answers[index]?.hash === entry.prepared?.hash ? answers[index] : undefined;
       if (answer === undefined) this.fail(entry, MESSAGES.requestFailed);
       else if (answer.status === "exists") this.set(entry, { status: "done", message: MESSAGES.alreadyStored, percent: null });
       else if (answer.status === "refused") this.fail(entry, startReason(answer.reason));
@@ -180,7 +189,7 @@ export class UploadQueue {
         this.set(entry, { status: "uploading", percent: 0 });
         sending.push(entry);
       }
-    }
+    });
     return sending;
   }
 

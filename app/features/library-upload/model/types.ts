@@ -67,7 +67,7 @@ export interface UploadApi {
 /** Sends the bytes to the upload link. Resolves true when storage accepted them. */
 export type PutBytes = (url: string, body: Blob, contentType: string, signal: AbortSignal, onProgress: (percent: number) => void) => Promise<boolean>;
 
-/** Limits the queue works within (admin settings `library.maxFilesPerRequest` and `library.uploadParallel`). */
+/** Limits the queue works within (admin settings `library.maxFilesPerRequest` and `prepare.parallelJobs`). */
 export interface UploadLimits {
   readonly batch: number;
   readonly parallel: number;

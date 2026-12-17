@@ -104,7 +104,7 @@ describe("upload queue", () => {
     r.queue.add(files("bad", "ok"));
     await settle(r.queue);
     expect(states(r.queue)).toEqual(["bad:failed", "ok:done"]);
-    expect(r.queue.getSnapshot()[0]?.message).toBe("File type not supported.");
+    expect(r.queue.getSnapshot()[0]?.message).toBe("This file could not be used.");
   });
 
   it("fails every file when the start request fails, and Retry runs them again", async () => {
@@ -171,4 +171,68 @@ describe("upload queue", () => {
     r.queue.clearFinished();
     expect(calls).toBe(before);
   });
+
+  it("matches answers by position, so two files with the same bytes get their own answers", async () => {
+    const dup = rigDuplicate();
+    dup.queue.add(files("one", "two"));
+    await settle(dup.queue);
+    expect(states(dup.queue)).toEqual(["one:done", "two:failed"]);
+    expect(dup.queue.getSnapshot()[1]?.message).toBe("This file was added twice in one go.");
+    expect(dup.puts).toHaveLength(1);
+    expect(dup.finishes[0]).toHaveLength(1);
+  });
+
+  it("a cancel while a request is running leaves no unhandled error, and later files still run", async () => {
+    const unhandled: unknown[] = [];
+    const listener = (reason: unknown) => void unhandled.push(reason);
+    process.on("unhandledRejection", listener);
+    let startCalls = 0;
+    const api: UploadApi = {
+      start: (items, signal) =>
+        startCalls++ === 0
+          ? new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(new DOMException("x", "AbortError"))))
+          : Promise.resolve(items.map((f) => ({ hash: f.hash, status: "exists" as const }))),
+      finish: async () => [],
+    };
+    const queue = new UploadQueue({ prepare: async (f) => prepared(f.name), api, put: async () => true, limits: () => ({ batch: 10, parallel: 2 }), newId: () => `r${Math.random()}` });
+    queue.add(files("a"));
+    await new Promise((r) => setTimeout(r, 5));
+    queue.cancel();
+    queue.add(files("b"));
+    await settle(queue);
+    await new Promise((r) => setTimeout(r, 5));
+    process.off("unhandledRejection", listener);
+    expect(unhandled).toEqual([]);
+    expect(states(queue)).toEqual(["a:failed", "b:done"]);
+  });
+
+  it("uses plain words for each kind of preparation failure", async () => {
+    const codes = ["unsupported", "too_long", "timeout", "unreadable", "other"];
+    const r = rig({ prepare: async (f) => Promise.reject(Object.assign(new Error("x"), { code: f.name })) });
+    r.queue.add(files(...codes));
+    await settle(r.queue);
+    expect(r.queue.getSnapshot().map((row) => row.message)).toEqual([
+      "File type not supported.",
+      "This track is too long.",
+      "This track took too long to read. Try again.",
+      "This file could not be read.",
+      "This file could not be used.",
+    ]);
+  });
 });
+
+function rigDuplicate() {
+  const puts: string[] = [];
+  const finishes: FinishBody[][] = [];
+  const api: UploadApi = {
+    async start(items) {
+      return items.map((f, i): StartAnswer => (i === 0 ? { hash: f.hash, status: "upload", uploadId: "11111111-1111-1111-1111-111111111111", uploadUrl: "https://bucket/x", contentType: "audio/mpeg" } : { hash: f.hash, status: "refused", reason: "duplicate" }));
+    },
+    async finish(items) {
+      finishes.push([...items]);
+      return items.map((i): FinishAnswer => ({ uploadId: i.uploadId, status: "added", trackId: "t" }));
+    },
+  };
+  const queue = new UploadQueue({ prepare: async () => prepared("same"), api, put: async (url) => (puts.push(url), true), limits: () => ({ batch: 10, parallel: 2 }), newId: () => `r${puts.length}${Math.random()}` });
+  return { queue, puts, finishes };
+}

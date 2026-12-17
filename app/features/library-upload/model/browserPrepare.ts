@@ -1,6 +1,6 @@
 import { audioKindOf, AUDIO_HEAD_BYTES } from "../../../../core";
 import { readId3, readMp4, titleFromName } from "./tags";
-import type { PreparePool } from "./prepare";
+import { PrepareError, type PreparePool } from "./prepare";
 import type { PrepareFile } from "./types";
 
 const hex = (bytes: ArrayBuffer): string => [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -13,9 +13,9 @@ const hex = (bytes: ArrayBuffer): string => [...new Uint8Array(bytes)].map((byte
 export function makePrepare(pool: PreparePool, maxTagLength: () => number): PrepareFile {
   return async (file, signal) => {
     const bytes = await file.arrayBuffer();
-    if (signal.aborted) throw new Error("cancelled");
+    if (signal.aborted) throw new PrepareError("cancelled");
     const kind = audioKindOf(new Uint8Array(bytes, 0, Math.min(AUDIO_HEAD_BYTES, bytes.byteLength)));
-    if (kind === null) throw new Error("unsupported");
+    if (kind === null) throw new PrepareError("unsupported");
     const [hash, analysis] = await Promise.all([crypto.subtle.digest("SHA-256", bytes).then(hex), pool.analyze(file, signal)]);
     const tags = kind === "mp3" ? readId3(new Uint8Array(bytes)) : readMp4(new Uint8Array(bytes));
     const limit = maxTagLength();
