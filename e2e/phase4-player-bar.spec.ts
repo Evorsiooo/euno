@@ -155,6 +155,9 @@ test("the system media controls show the track and only offer play and pause", a
   await configure(page, true);
   await bar(page).getByRole("button", { name: "Play", exact: true }).click();
   await expect(bar(page).getByRole("button", { name: "Pause", exact: true })).toBeVisible();
-  const meta = await page.evaluate(() => ({ title: navigator.mediaSession.metadata?.title, artist: navigator.mediaSession.metadata?.artist, state: navigator.mediaSession.playbackState }));
-  expect(meta).toEqual({ title: "Slow Morning", artist: "The Quiet Hours", state: "playing" });
+  // The system media panel is told a moment after the bar changes, so wait for it instead of reading once.
+  await expect
+    .poll(() => page.evaluate(() => ({ title: navigator.mediaSession.metadata?.title, artist: navigator.mediaSession.metadata?.artist, state: navigator.mediaSession.playbackState })))
+    .toEqual({ title: "Slow Morning", artist: "The Quiet Hours", state: "playing" });
+});
 });
