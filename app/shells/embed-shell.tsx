@@ -1,4 +1,5 @@
-import { EmbedFrame } from "../features/embed-player/ui/embed-frame";
+import { EmbedFrame } from "../widgets/embed";
+import { Slot } from "./slot";
 
 /**
  * The frame another website puts in an `<iframe>`: one row with the now-playing player. It has no menu and no page
@@ -8,7 +9,7 @@ export function EmbedShell() {
   return (
     <div className="flex min-h-dvh min-w-0 items-center bg-canvas p-3">
       <div className="min-w-0 flex-1">
-        <EmbedFrame />
+        <EmbedFrame play={<Slot id="embed.player" />} />
       </div>
     </div>
   );

@@ -1,10 +1,10 @@
 import { useEffect } from "react";
-import { Slot } from "../../../shells/slot";
+import type { ReactNode } from "react";
 import { useEmbed } from "../model/useEmbed";
 import { EmbedPlayer } from "./embed-player";
 
 /** The embed frame's content: the now-playing row, with the frame's own theme from the `embed` settings. */
-export function EmbedFrame() {
+export function EmbedFrame({ play }: { play?: ReactNode }) {
   const { state, settings, retry } = useEmbed();
   useEffect(() => {
     const root = document.documentElement;
@@ -13,7 +13,7 @@ export function EmbedFrame() {
   }, [settings.theme]);
   return (
     <div className="min-w-0">
-      <EmbedPlayer state={state} onRetry={retry} play={<Slot id="embed.player" />} />
+      <EmbedPlayer state={state} onRetry={retry} play={play} />
     </div>
   );
 }

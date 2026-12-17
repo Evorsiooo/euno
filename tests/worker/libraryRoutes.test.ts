@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SETTINGS_GROUPS } from "../../platform/settings";
 import { SqlLibraryStore } from "../../platform/adapters/library";
 import type { NewTrack, ObjectStorage } from "../../platform/contracts";
 import { createApp } from "../../worker/app";
@@ -27,31 +28,76 @@ function build(withStorage = true) {
   const call = (method: string, path: string, cookie: string | undefined, body?: unknown) =>
     app.request(`https://euno.test${path}`, {
       method,
-      headers: { "content-type": "application/json", ...(cookie === undefined ? {} : { cookie }) },
+      headers: {
+        "content-type": "application/json",
+        ...(cookie === undefined ? {} : { cookie }),
+      },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
   const object = async (id: string) =>
-    db.execute("INSERT INTO stored_objects (id, target_id, object_key, content_hash_sha256, bytes, content_type, ref_count, created_at_utc_ms) VALUES (?, 'main', ?, ?, 10, 'audio/mpeg', 1, 1)", [id, `audio/${id}`, `hash-${id}`]);
+    db.execute(
+      "INSERT INTO stored_objects (id, target_id, object_key, content_hash_sha256, bytes, content_type, ref_count, created_at_utc_ms) VALUES (?, 'main', ?, ?, 10, 'audio/mpeg', 1, 1)",
+      [id, `audio/${id}`, `hash-${id}`],
+    );
   const track = async (n: number, extra: Partial<NewTrack> = {}) => {
     const id = `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
     const objectId = extra.storedObjectId ?? `obj-${n}`;
     if (extra.storedObjectId === undefined) await object(objectId);
-    await store.add({ id, storedObjectId: objectId, title: `Song ${n}`, artist: "Artist A", album: "Album A", durationMs: 200_000, bpm: null, energy: null, camelotKey: null, integratedLufs: null, cues: NO_CUES, isJingle: false, allowLoopMix: false, createdAtUtcMs: 1_000 + n, ...extra });
+    await store.add({
+      id,
+      storedObjectId: objectId,
+      title: `Song ${n}`,
+      artist: "Artist A",
+      album: "Album A",
+      durationMs: 200_000,
+      bpm: null,
+      energy: null,
+      camelotKey: null,
+      integratedLufs: null,
+      cues: NO_CUES,
+      isJingle: false,
+      allowLoopMix: false,
+      createdAtUtcMs: 1_000 + n,
+      ...extra,
+    });
     return id;
   };
-  return { services, call, store, track, deleted, db, failDeletes: () => (failDelete = true) };
+  return {
+    services,
+    call,
+    store,
+    track,
+    deleted,
+    db,
+    failDeletes: () => (failDelete = true),
+  };
 }
 type Built = ReturnType<typeof build>;
 const cookieOf = (res: Response): string => (res.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
-const adminCookie = async (t: Built) => cookieOf(await t.call("POST", "/api/auth/setup", undefined, { setupCode: SETUP, username: "admin", password: PASSWORD }));
-const list = async (t: Built, cookie: string, query = "") => (await t.call("GET", `/api/admin/library${query}`, cookie)).json<{ tracks: { id: string; title: string }[]; next: string | null }>();
+const adminCookie = async (t: Built) =>
+  cookieOf(
+    await t.call("POST", "/api/auth/setup", undefined, {
+      setupCode: SETUP,
+      username: "admin",
+      password: PASSWORD,
+    }),
+  );
+const list = async (t: Built, cookie: string, query = "") =>
+  (await t.call("GET", `/api/admin/library${query}`, cookie)).json<{
+    tracks: { id: string; title: string }[];
+    next: string | null;
+  }>();
 
 describe("Library routes", () => {
   it("lists newest first in pages and continues from the marker", async () => {
     const t = build();
     const admin = await adminCookie(t);
     for (let n = 1; n <= 5; n += 1) await t.track(n);
-    await t.call("PUT", "/api/admin/settings/library", admin, { listPageSize: 2, maxTagLength: 200, maxBulkTracks: 50, searchMaxLength: 100 });
+    await t.call("PUT", "/api/admin/settings/library", admin, {
+      ...SETTINGS_GROUPS.library.defaults,
+      listPageSize: 2,
+      maxBulkTracks: 50,
+    });
     const first = await list(t, admin);
     expect(first.tracks.map((x) => x.title)).toEqual(["Song 5", "Song 4"]);
     const second = await list(t, admin, `?after=${first.next}`);
@@ -65,7 +111,11 @@ describe("Library routes", () => {
     const t = build();
     const admin = await adminCookie(t);
     for (let n = 1; n <= 5; n += 1) await t.track(n, { createdAtUtcMs: 5_000 });
-    await t.call("PUT", "/api/admin/settings/library", admin, { listPageSize: 2, maxTagLength: 200, maxBulkTracks: 50, searchMaxLength: 100 });
+    await t.call("PUT", "/api/admin/settings/library", admin, {
+      ...SETTINGS_GROUPS.library.defaults,
+      listPageSize: 2,
+      maxBulkTracks: 50,
+    });
     const seen: string[] = [];
     let next: string | null = null;
     do {
@@ -114,11 +164,34 @@ describe("Library routes", () => {
     const t = build();
     const admin = await adminCookie(t);
     const id = await t.track(1);
-    const cues = { startMs: 1_000, introMs: 5_000, outroMs: 190_000, endMs: 199_000 };
-    const res = await t.call("POST", "/api/admin/library/edit", admin, { id, title: "  New title ", artist: " The ARTIST ", album: "", cues, isJingle: true, allowLoopMix: true });
+    const cues = {
+      startMs: 1_000,
+      introMs: 5_000,
+      outroMs: 190_000,
+      endMs: 199_000,
+    };
+    const res = await t.call("POST", "/api/admin/library/edit", admin, {
+      id,
+      title: "  New title ",
+      artist: " The ARTIST ",
+      album: "",
+      cues,
+      isJingle: true,
+      allowLoopMix: true,
+    });
     expect(res.status).toBe(200);
     const track = await t.store.get(id);
-    expect(track).toEqual(expect.objectContaining({ title: "New title", artist: "The ARTIST", artistKey: "the artist", albumKey: "", cues, isJingle: true, allowLoopMix: true }));
+    expect(track).toEqual(
+      expect.objectContaining({
+        title: "New title",
+        artist: "The ARTIST",
+        artistKey: "the artist",
+        albumKey: "",
+        cues,
+        isJingle: true,
+        allowLoopMix: true,
+      }),
+    );
     const audit = await (await t.call("GET", "/api/admin/audit", admin)).json<{ entries: { action: string; target: string }[] }>();
     expect(audit.entries[0]).toEqual(expect.objectContaining({ action: "library.track_edit", target: id }));
   });
@@ -127,7 +200,15 @@ describe("Library routes", () => {
     const t = build();
     const admin = await adminCookie(t);
     const id = await t.track(1);
-    const body = { id, title: "T", artist: "", album: "", cues: NO_CUES, isJingle: false, allowLoopMix: false };
+    const body = {
+      id,
+      title: "T",
+      artist: "",
+      album: "",
+      cues: NO_CUES,
+      isJingle: false,
+      allowLoopMix: false,
+    };
     const edit = (change: object) => t.call("POST", "/api/admin/library/edit", admin, { ...body, ...change });
     expect((await edit({ title: "   " })).status).toBe(400);
     expect((await edit({ artist: "x".repeat(201) })).status).toBe(400);
@@ -146,12 +227,21 @@ describe("Library routes", () => {
     const c = await t.track(3);
     expect((await t.call("POST", "/api/admin/library/delete", admin, { ids: [a] })).status).toBe(200);
     expect(t.deleted).toEqual([]);
-    expect((await t.call("POST", "/api/admin/library/delete", admin, { ids: [b, c] })).status).toBe(200);
+    expect(
+      (
+        await t.call("POST", "/api/admin/library/delete", admin, {
+          ids: [b, c],
+        })
+      ).status,
+    ).toBe(200);
     expect(t.deleted.sort()).toEqual(["main/audio/obj-1", "main/audio/obj-3"]);
     expect((await t.db.query("SELECT id FROM stored_objects")).rows).toEqual([]);
     expect((await list(t, admin)).tracks).toEqual([]);
     const audit = await (await t.call("GET", "/api/admin/audit", admin)).json<{ entries: { action: string; target: string }[] }>();
-    expect(audit.entries.map((e) => [e.action, e.target])).toEqual([["library.track_delete", "2"], ["library.track_delete", "1"]]);
+    expect(audit.entries.map((e) => [e.action, e.target])).toEqual([
+      ["library.track_delete", "2"],
+      ["library.track_delete", "1"],
+    ]);
   });
 
   it("keeps the stored-object row when the bucket cannot delete, and ignores unknown or repeated ids", async () => {
@@ -159,7 +249,9 @@ describe("Library routes", () => {
     const admin = await adminCookie(t);
     const a = await t.track(1);
     t.failDeletes();
-    const res = await t.call("POST", "/api/admin/library/delete", admin, { ids: [a, a, "11111111-1111-1111-1111-111111111111"] });
+    const res = await t.call("POST", "/api/admin/library/delete", admin, {
+      ids: [a, a, "11111111-1111-1111-1111-111111111111"],
+    });
     expect(res.status).toBe(200);
     expect((await list(t, admin)).tracks).toEqual([]);
     expect((await t.db.query("SELECT id FROM stored_objects")).rows).toHaveLength(1);
@@ -168,7 +260,11 @@ describe("Library routes", () => {
   it("refuses more tracks than the bulk setting allows, and bad ids", async () => {
     const t = build();
     const admin = await adminCookie(t);
-    await t.call("PUT", "/api/admin/settings/library", admin, { listPageSize: 50, maxTagLength: 200, maxBulkTracks: 2, searchMaxLength: 100 });
+    await t.call("PUT", "/api/admin/settings/library", admin, {
+      ...SETTINGS_GROUPS.library.defaults,
+      listPageSize: 50,
+      maxBulkTracks: 2,
+    });
     const ids = [1, 2, 3].map((n) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`);
     expect((await t.call("POST", "/api/admin/library/delete", admin, { ids })).status).toBe(400);
     expect((await t.call("POST", "/api/admin/library/delete", admin, { ids: ["x"] })).status).toBe(400);
@@ -179,11 +275,26 @@ describe("Library routes", () => {
     const t = build();
     const admin = await adminCookie(t);
     expect((await t.call("GET", "/api/admin/library", undefined)).status).toBe(401);
-    await t.call("POST", "/api/admin/users", admin, { username: "dj1", password: PASSWORD, role: "dj" });
-    const dj = cookieOf(await t.call("POST", "/api/auth/sign-in", undefined, { username: "dj1", password: PASSWORD }));
+    await t.call("POST", "/api/admin/users", admin, {
+      username: "dj1",
+      password: PASSWORD,
+      role: "dj",
+    });
+    const dj = cookieOf(
+      await t.call("POST", "/api/auth/sign-in", undefined, {
+        username: "dj1",
+        password: PASSWORD,
+      }),
+    );
     expect(dj).not.toBe("");
     expect((await t.call("GET", "/api/admin/library", dj)).status).toBe(403);
-    expect((await t.call("POST", "/api/admin/library/delete", dj, { ids: ["00000000-0000-0000-0000-000000000001"] })).status).toBe(403);
+    expect(
+      (
+        await t.call("POST", "/api/admin/library/delete", dj, {
+          ids: ["00000000-0000-0000-0000-000000000001"],
+        })
+      ).status,
+    ).toBe(403);
   });
 });
 

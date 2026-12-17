@@ -102,3 +102,16 @@ describe("homepage settings", () => {
     expect((await t.call("PUT", "/api/admin/settings/appearance", undefined, {})).status).toBe(401);
   });
 });
+
+describe("listener voice settings", () => {
+  it("are part of the public read, with the seeds, and are saved within their bounds", async () => {
+    const t = build();
+    const body = await (await t.call("GET", "/api/station-settings", undefined)).json<{ settings: { listenerVoice: Record<string, number> } }>();
+    expect(body.settings.listenerVoice).toMatchObject({ heartbeatIntervalMs: 60_000, recheckMs: 60_000 });
+    const admin = await t.admin();
+    const put = (patch: object) => t.call("PUT", "/api/admin/settings/listenerVoice", admin, { ...body.settings.listenerVoice, ...patch });
+    expect((await put({ heartbeatIntervalMs: 30_000 })).status).toBe(200);
+    expect((await put({ heartbeatIntervalMs: 5 })).status).toBe(400);
+    expect((await put({ retryBaseMs: 90_000, retryMaxMs: 1_000 })).status).toBe(400);
+  });
+});

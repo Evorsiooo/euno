@@ -1,0 +1,39 @@
+# Putting your station on another website
+
+Any website can show your station's player. You paste a small snippet; the station does the rest.
+
+## The player (iframe)
+
+Replace `https://radio.example.com` with your station's address and paste this where you want the player:
+
+```html
+<iframe
+  src="https://radio.example.com/embed"
+  title="Radio player"
+  width="100%"
+  height="120"
+  style="border: 0; max-width: 640px;"
+  allow="autoplay"
+  loading="lazy"
+></iframe>
+```
+
+- It is one compact row (track, mode, Play, "Open station") and works from 320 px wide. You choose the frame size.
+- The theme (light, dark or follow the visitor's device) and how often it refreshes are admin settings in the `embed` group.
+- While the page is in a background tab the player stops asking the station for updates.
+
+## The now-playing data
+
+Your own page can read what is on air without the iframe:
+
+```
+GET https://radio.example.com/api/now-playing
+```
+
+It answers with JSON: `mode` (`live`, `auto_dj` or `offline`), `voiceLive`, and `track` (`title` and `artist`, or `null`). It is public, cached and open to every website, so reading it from a page needs no sign-in and costs the station nothing per visitor. Please read it at most every 15 seconds and only while your page is visible. A query string does not change the answer.
+
+## What is not settled yet (UNKNOWN until a real run)
+
+- Whether your host lets other sites frame `/embed`. This repository sets no frame-blocking header; a host or proxy in front of the station may add one.
+- How phones treat audio that starts inside a frame.
+- The Play button inside the frame arrives with the schedule route (Phase 4 step 3); until then the frame shows what is on air with an "Open station" link.
