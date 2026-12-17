@@ -17,3 +17,6 @@ Independent read-only review, 2026-12-17. First verdict: FAIL (3 blockers). All 
 - Upload speed reuses `prepare.parallelJobs`; there is no separate setting.
 - Not tested: StrictMode double effect; ID3 v2.2 and UTF-16BE; broken MP4 sizes.
 - Failure messages of single rows are not announced by screen readers, only the summary.
+
+## Second round (reviewer warnings)
+Fixed: start, finish and the byte upload now have time limits (admin settings, seeds 60 s) and a stall watchdog; the test mp3 has a stated origin (e2e/fixtures/README.md, generated, no third-party material); a test keeps the built-in fallback numbers equal to the admin seeds (batch fallback is now 50, the seed). Recorded as open in the roadmap: leave-anyway prompt, time estimate, folder drops, playlist import, memory per file, screen-reader announcement of single rows, bucket CORS (UNKNOWN).

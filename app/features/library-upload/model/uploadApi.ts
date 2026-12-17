@@ -1,12 +1,14 @@
 import { field } from "../../../entities/session/json";
 import type { FinishAnswer, FinishBody, PutBytes, StartAnswer, StartFileBody, UploadApi } from "./types";
 
-async function post(path: string, body: unknown, signal: AbortSignal): Promise<unknown> {
+async function post(path: string, body: unknown, outer: AbortSignal, timeoutSeconds: number): Promise<unknown> {
+  // A request that takes longer than the admin's limit counts as failed; a cancel still rejects so the caller can tell the difference.
+  const signal = AbortSignal.any([outer, AbortSignal.timeout(timeoutSeconds * 1000)]);
   try {
     const response = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin", signal });
     return response.ok ? await response.json().catch(() => null) : null;
   } catch (error) {
-    if (signal.aborted) throw error;
+    if (outer.aborted) throw error;
     return null;
   }
 }
@@ -46,26 +48,42 @@ function list<T>(body: unknown, key: string, read: (item: unknown) => T | null):
 
 /** The two upload requests. Null means the request failed or the answer had the wrong shape. */
 export const uploadApi: UploadApi = {
-  async start(files: readonly StartFileBody[], signal) {
-    return list(await post("/api/admin/library/upload/start", { files }, signal), "files", startAnswer);
+  async start(files: readonly StartFileBody[], signal, timeoutSeconds) {
+    return list(await post("/api/admin/library/upload/start", { files }, signal, timeoutSeconds), "files", startAnswer);
   },
-  async finish(items: readonly FinishBody[], signal) {
-    return list(await post("/api/admin/library/upload/finish", { items }, signal), "items", finishAnswer);
+  async finish(items: readonly FinishBody[], signal, timeoutSeconds) {
+    return list(await post("/api/admin/library/upload/finish", { items }, signal, timeoutSeconds), "items", finishAnswer);
   },
 };
 
-/** Sends the bytes with one PUT to the upload link (a plain request so the page can show progress). True when storage accepted them. */
-export const putBytes: PutBytes = (url, body, contentType, signal, onProgress) =>
+/**
+ * Sends the bytes with one PUT to the upload link (a plain request so the page can show progress). True when storage accepted them.
+ * A watchdog gives the upload up when no progress arrives for `stallSeconds`.
+ */
+export const putBytes: PutBytes = (url, body, contentType, signal, onProgress, stallSeconds) =>
   new Promise((resolve) => {
     const request = new XMLHttpRequest();
+    let watchdog: ReturnType<typeof setTimeout> | undefined;
+    const arm = (): void => {
+      clearTimeout(watchdog);
+      watchdog = setTimeout(() => request.abort(), stallSeconds * 1000);
+    };
+    const end = (ok: boolean): void => {
+      clearTimeout(watchdog);
+      signal.removeEventListener("abort", onAbort);
+      resolve(ok);
+    };
+    const onAbort = (): void => request.abort();
     request.open("PUT", url);
     request.setRequestHeader("content-type", contentType);
     request.upload.onprogress = (event) => {
+      arm();
       if (event.lengthComputable && event.total > 0) onProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
     };
-    request.onload = () => resolve(request.status >= 200 && request.status < 300);
-    request.onerror = () => resolve(false);
-    request.onabort = () => resolve(false);
-    signal.addEventListener("abort", () => request.abort(), { once: true });
+    request.onload = () => end(request.status >= 200 && request.status < 300);
+    request.onerror = () => end(false);
+    request.onabort = () => end(false);
+    signal.addEventListener("abort", onAbort, { once: true });
+    arm();
     request.send(body);
   });

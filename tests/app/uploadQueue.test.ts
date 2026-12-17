@@ -52,7 +52,7 @@ function rig(opts: { batch?: number; start?: (f: StartFileBody) => StartAnswer; 
       onProgress(50);
       return opts.put ? opts.put() : true;
     },
-    limits: () => ({ batch: opts.batch ?? 10, parallel: 2 }),
+    limits: () => ({ batch: opts.batch ?? 10, parallel: 2, requestSeconds: 60, stallSeconds: 60 }),
     newId: () => `row${ids++}`,
     onAdded: () => void (added.count += 1),
   });
@@ -194,7 +194,7 @@ describe("upload queue", () => {
           : Promise.resolve(items.map((f) => ({ hash: f.hash, status: "exists" as const }))),
       finish: async () => [],
     };
-    const queue = new UploadQueue({ prepare: async (f) => prepared(f.name), api, put: async () => true, limits: () => ({ batch: 10, parallel: 2 }), newId: () => `r${Math.random()}` });
+    const queue = new UploadQueue({ prepare: async (f) => prepared(f.name), api, put: async () => true, limits: () => ({ batch: 10, parallel: 2, requestSeconds: 60, stallSeconds: 60 }), newId: () => `r${Math.random()}` });
     queue.add(files("a"));
     await new Promise((r) => setTimeout(r, 5));
     queue.cancel();
@@ -233,6 +233,6 @@ function rigDuplicate() {
       return items.map((i): FinishAnswer => ({ uploadId: i.uploadId, status: "added", trackId: "t" }));
     },
   };
-  const queue = new UploadQueue({ prepare: async () => prepared("same"), api, put: async (url) => (puts.push(url), true), limits: () => ({ batch: 10, parallel: 2 }), newId: () => `r${puts.length}${Math.random()}` });
+  const queue = new UploadQueue({ prepare: async () => prepared("same"), api, put: async (url) => (puts.push(url), true), limits: () => ({ batch: 10, parallel: 2, requestSeconds: 60, stallSeconds: 60 }), newId: () => `r${puts.length}${Math.random()}` });
   return { queue, puts, finishes };
 }

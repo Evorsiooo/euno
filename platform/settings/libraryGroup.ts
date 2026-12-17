@@ -18,6 +18,10 @@ export const LIBRARY_GROUP = defineGroup("library", "admin", {
   maxFilesPerRequest: int(50, 1, 90),
   /** Longest track, in milliseconds (seed 4 hours). */
   maxTrackMs: int(14_400_000, 1_000, 86_400_000),
+  /** Longest one start or finish request may take before the file is shown as failed, in seconds. */
+  uploadRequestSeconds: int(60, 5, 3_600),
+  /** How long the bytes of one file may go without any progress before the upload is given up, in seconds. */
+  uploadStallSeconds: int(60, 5, 3_600),
   /** Database rows one finished upload is counted as when the usage limits are checked (the reservation, the stored object, the track and the clean-up). */
   rowsPerUpload: int(4, 1, 100),
   /** Requests one upload start and finish are counted as when the usage limits are checked. */

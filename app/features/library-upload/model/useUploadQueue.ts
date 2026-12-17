@@ -8,10 +8,13 @@ import { putBytes, uploadApi } from "./uploadApi";
 import { DEFAULT_PREPARE_ANALYSIS_OPTIONS } from "../../../../core";
 
 /** The admin numbers this flow reads. Until they arrive (or if they cannot be read) these cautious values are used. */
-const FALLBACK: { prepare: PrepareSettings; batch: number; maxTagLength: number } = {
+/** Equal to the seeds of the admin groups `prepare` and `library` (a test keeps them equal), so a page that cannot read the settings behaves like a fresh install. */
+export const UPLOAD_FALLBACK: { prepare: PrepareSettings; batch: number; maxTagLength: number; requestSeconds: number; stallSeconds: number } = {
   prepare: { ...DEFAULT_PREPARE_ANALYSIS_OPTIONS, parallelJobs: 2, jobTimeoutSeconds: 120, maxTrackSeconds: 900, decodeSampleRate: 44_100 },
-  batch: 10,
+  batch: 50,
   maxTagLength: 200,
+  requestSeconds: 60,
+  stallSeconds: 60,
 };
 
 const num = (value: unknown): number | undefined => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
@@ -26,19 +29,21 @@ async function readGroup(key: string): Promise<unknown> {
 }
 
 /** Reads the `prepare` and `library` settings once, before the first file is added; every round then asks for the latest read. */
-async function readSettings(): Promise<typeof FALLBACK> {
+async function readSettings(): Promise<typeof UPLOAD_FALLBACK> {
   const [prepare, library] = await Promise.all([readGroup("prepare"), readGroup("library")]);
-  const merged: Record<string, unknown> = { ...FALLBACK.prepare };
+  const merged: Record<string, unknown> = { ...UPLOAD_FALLBACK.prepare };
   if (typeof prepare === "object" && prepare !== null) {
-    for (const key of Object.keys(FALLBACK.prepare)) {
+    for (const key of Object.keys(UPLOAD_FALLBACK.prepare)) {
       const value = num((prepare as Record<string, unknown>)[key]);
       if (value !== undefined) merged[key] = value;
     }
   }
   return {
     prepare: merged as unknown as PrepareSettings,
-    batch: num(field(library, "maxFilesPerRequest")) ?? FALLBACK.batch,
-    maxTagLength: num(field(library, "maxTagLength")) ?? FALLBACK.maxTagLength,
+    batch: num(field(library, "maxFilesPerRequest")) ?? UPLOAD_FALLBACK.batch,
+    maxTagLength: num(field(library, "maxTagLength")) ?? UPLOAD_FALLBACK.maxTagLength,
+    requestSeconds: num(field(library, "uploadRequestSeconds")) ?? UPLOAD_FALLBACK.requestSeconds,
+    stallSeconds: num(field(library, "uploadStallSeconds")) ?? UPLOAD_FALLBACK.stallSeconds,
   };
 }
 
@@ -54,7 +59,7 @@ export function useUploadQueue(onAdded: () => void): {
   readonly cancel: () => void;
   readonly clear: () => void;
 } {
-  const settings = useRef(FALLBACK);
+  const settings = useRef(UPLOAD_FALLBACK);
   const onAddedRef = useRef(onAdded);
   onAddedRef.current = onAdded;
   const queue = useMemo(() => {
@@ -63,7 +68,7 @@ export function useUploadQueue(onAdded: () => void): {
       prepare: makePrepare(pool, () => settings.current.maxTagLength),
       api: uploadApi,
       put: putBytes,
-      limits: (): UploadLimits => ({ batch: settings.current.batch, parallel: settings.current.prepare.parallelJobs }),
+      limits: (): UploadLimits => ({ batch: settings.current.batch, parallel: settings.current.prepare.parallelJobs, requestSeconds: settings.current.requestSeconds, stallSeconds: settings.current.stallSeconds }),
       newId: () => crypto.randomUUID(),
       onAdded: () => onAddedRef.current(),
     });
