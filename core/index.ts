@@ -274,6 +274,8 @@ export {
   hashOfAudioKey,
   type AudioKind,
 } from "./library/audio";
+export { baseName, isPlaylistFileName, matchEntries, parsePlaylistFile, playlistNameOf } from "./library/playlistFile";
+export type { AddedFile, ImportMatch, ParsedPlaylist, PlaylistEntry } from "./library/playlistFile";
 export {
   analyzeTrack,
   DEFAULT_PREPARE_ANALYSIS_OPTIONS,
