@@ -160,4 +160,4 @@ test("the system media controls show the track and only offer play and pause", a
     .poll(() => page.evaluate(() => ({ title: navigator.mediaSession.metadata?.title, artist: navigator.mediaSession.metadata?.artist, state: navigator.mediaSession.playbackState })))
     .toEqual({ title: "Slow Morning", artist: "The Quiet Hours", state: "playing" });
 });
-});
+
