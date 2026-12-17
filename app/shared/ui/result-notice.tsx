@@ -1,5 +1,7 @@
-import { Notice } from "../../../shared/ui/notice";
-import type { SaveResult } from "../model/useGroup";
+import { Notice } from "./notice";
+
+/** The result of the last save. Only these words are shown, never the server's. */
+export type SaveResult = "saved" | "invalid" | "failed" | null;
 
 /** The words for the last save. Never the server's own. */
 export function ResultNotice({ result }: { result: SaveResult }) {

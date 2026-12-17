@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../../shared/ui/button";
 import { TextField } from "../../../shared/ui/field";
 import { Section } from "../../../shared/ui/section";
-import { useGroup } from "../model/useGroup";
-import { ResultNotice } from "./result-notice";
-import { SettingsPage } from "./settings-page";
+import { useGroup } from "../../../entities/settings/useGroup";
+import { ResultNotice } from "../../../shared/ui/result-notice";
+import { SettingsPage } from "../../../shared/ui/settings-page";
 import { badFields, FIELDS, rotationBody, rotationFromSettings, sameRotation, type RotationForm } from "../model/rotation";
 
 function Form({ initial, onSave, onEdit, saving, result }: { initial: RotationForm; onSave: (body: unknown) => void; onEdit: () => void; saving: boolean; result: Parameters<typeof ResultNotice>[0]["result"] }) {

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { field } from "../../../entities/session/json";
-import { refreshStation } from "../../../entities/station/station";
+import type { SaveResult } from "../../shared/ui/result-notice";
+import { field } from "../session/json";
+import { refreshStation } from "../station/station";
 
 export type GroupLoad<T> = { readonly status: "loading" } | { readonly status: "error" } | { readonly status: "ready"; readonly value: T };
-/** The result of the last save. Only these words are shown, never the server's. */
-export type SaveResult = "saved" | "invalid" | "failed" | null;
+export type { SaveResult };
 
 /**
  * Reads one admin setting group (`/api/admin/settings/<key>`) and saves it. `parse` turns the answer into the screen's own

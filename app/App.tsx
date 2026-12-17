@@ -3,6 +3,7 @@ import { AuditScreen } from "./features/audit/ui/audit-screen";
 import { OverviewScreen } from "./features/setup/ui/overview-screen";
 import { AppearanceScreen } from "./features/look-settings/ui/appearance-screen";
 import { HomepageScreen } from "./features/look-settings/ui/homepage-screen";
+import { VoiceScreen } from "./features/voice-settings/ui/voice-screen";
 import { PlaylistsScreen } from "./features/playlists/ui/playlists-screen";
 import { RotationScreen } from "./features/look-settings/ui/rotation-screen";
 import { StationScreen } from "./features/station-settings/ui/station-screen";
@@ -50,6 +51,7 @@ const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/admin/settings/station": () => <StationScreen />,
   "/admin/settings/appearance": () => <AppearanceScreen />,
   "/admin/settings/homepage": () => <HomepageScreen />,
+  "/admin/settings/voice": () => <VoiceScreen />,
   "/admin/settings/rotation": () => <RotationScreen />,
   "/admin/settings/audit-log": () => <AuditScreen />,
 };
