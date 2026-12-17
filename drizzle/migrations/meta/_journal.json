@@ -64,6 +64,13 @@
       "when": 1797436215416,
       "tag": "0008_library_tracks",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797437381253,
+      "tag": "0009_now_playing",
+      "breakpoints": true
     }
   ]
 }
