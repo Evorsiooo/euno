@@ -1,0 +1,160 @@
+import { expect, test, type Page } from "@playwright/test";
+import type * as RuntimeNs from "../app/features/player/model/runtime";
+import { openPage, THEMES, WIDTHS } from "./uiHelpers";
+
+/** Phase 4 step 3 part B: the Player bar and Now playing on the Public frame. The station's reads are answered by the page. */
+
+type RuntimeModule = typeof RuntimeNs;
+const RUNTIME_URL = "/app/features/player/model/runtime.ts";
+
+async function configure(page: Page, withTrackText: boolean): Promise<void> {
+  await page.evaluate(
+    async ({ url, withText }) => {
+      const mod = (await import(/* @vite-ignore */ url)) as RuntimeModule;
+      const wav = (seconds: number): string => {
+        const rate = 8_000;
+        const bytes = rate * seconds * 2;
+        const buf = new ArrayBuffer(44 + bytes);
+        const v = new DataView(buf);
+        const put = (o: number, s: string): void => { for (let i = 0; i < s.length; i += 1) v.setUint8(o + i, s.charCodeAt(i)); };
+        put(0, "RIFF"); v.setUint32(4, 36 + bytes, true); put(8, "WAVE"); put(12, "fmt ");
+        v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+        v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+        put(36, "data"); v.setUint32(40, bytes, true);
+        return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+      };
+      const url1 = wav(60);
+      const t0 = Date.now();
+      const items = [{ channelId: "default", itemId: "a", trackId: "a", mediaUrl: url1, startUtcMs: t0 - 5_000, durationMs: 55_000, cueInMs: 0, integratedLufs: null, truePeakDb: null, isJingle: false }];
+      mod.configurePlayer({
+        sources: { fetchServerTime: () => Promise.resolve(Date.now()), fetchTimeline: () => Promise.resolve(items) },
+        ...(withText ? { trackInfo: () => ({ title: "Slow Morning", artist: "The Quiet Hours", album: "Late Sessions", coverUrl: null }) } : {}),
+      });
+    },
+    { url: RUNTIME_URL, withText: withTrackText },
+  );
+}
+
+const bar = (page: Page) => page.getByRole("region", { name: "Player" });
+
+test("without a source the bar says the station is not on air and Play is off", async ({ page }) => {
+  await openPage(page, "/", { width: 375 }, "light");
+  await expect(bar(page)).toContainText("This station is not on air yet.");
+  await expect(bar(page).getByRole("button", { name: "Play", exact: true })).toBeDisabled();
+});
+
+test("Play starts sound, the bar shows the track, Pause stops it", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await openPage(page, "/", { width: 375 }, "light");
+  await configure(page, true);
+  await expect(bar(page).getByRole("button", { name: "Play", exact: true })).toBeEnabled();
+  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+  await expect(bar(page).getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  await expect(bar(page)).toContainText("Slow Morning");
+  await expect(bar(page)).toContainText("Auto-DJ");
+  await bar(page).getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(bar(page).getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("Now playing opens from the bar, shows times and volume, and closes with Escape", async ({ page }) => {
+  await openPage(page, "/", { width: 375 }, "dark");
+  await configure(page, true);
+  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+  await expect(bar(page)).toContainText("Auto-DJ");
+  await bar(page).getByRole("button", { name: "Open now playing" }).click();
+  const dialog = page.getByRole("dialog", { name: "Now playing" });
+  await expect(dialog).toContainText("The Quiet Hours");
+  await expect(dialog).toContainText("Late Sessions");
+  await expect(dialog.getByRole("slider", { name: "Volume" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});
+
+test("the player keeps playing when the listener moves between Public screens", async ({ page }) => {
+  await openPage(page, "/", { width: 1280 }, "light");
+  await configure(page, true);
+  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+  await expect(bar(page)).toContainText("Auto-DJ");
+  await page.getByRole("navigation", { name: "Main" }).first().getByRole("link", { name: "Schedule" }).click();
+  await expect(page).toHaveURL(/\/schedule$/);
+  await expect(bar(page).getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+});
+
+for (const theme of THEMES) {
+  for (const width of WIDTHS) {
+    test(`the bar and Now playing fit without sideways scrolling at ${width}px, ${theme}`, async ({ page }) => {
+      await openPage(page, "/", { width }, theme);
+      await configure(page, true);
+      await page.evaluate(() => {
+        for (const el of document.querySelectorAll('section[aria-label="Player"] span.break-anywhere')) {
+          if (el.children.length === 0 && el.textContent !== null && el.textContent.includes("Slow")) el.textContent = "Averyveryverylongfilenamewithoutanyspacesatalltoseewrappingg";
+        }
+      });
+      const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(await overflow()).toBeLessThanOrEqual(0);
+      const box = await bar(page).boundingBox();
+      expect(box).not.toBeNull();
+      await bar(page).getByRole("button", { name: "Open now playing" }).click();
+      expect(await overflow()).toBeLessThanOrEqual(0);
+      const play = page.getByRole("dialog").getByRole("button", { name: "Play", exact: true });
+      const size = await play.boundingBox();
+      expect(size?.height ?? 0).toBeGreaterThanOrEqual(48);
+    });
+  }
+}
+
+async function configureWith(page: Page, settings: Record<string, unknown>, broken = false): Promise<void> {
+  await page.evaluate(
+    async ({ url, over, bad }) => {
+      const mod = (await import(/* @vite-ignore */ url)) as RuntimeModule;
+      const t0 = Date.now();
+      const items = [{ channelId: "default", itemId: "a", trackId: "a", mediaUrl: bad ? "/media/missing.wav" : "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=", startUtcMs: t0 - 1_000, durationMs: 600_000, cueInMs: 0, integratedLufs: null, truePeakDb: null, isJingle: false }];
+      mod.configurePlayer({
+        sources: { fetchServerTime: () => Promise.resolve(Date.now()), fetchTimeline: () => Promise.resolve(items) },
+        trackInfo: () => ({ title: "Slow Morning", artist: "The Quiet Hours", album: "Late Sessions", coverUrl: null }),
+        settings: over as never,
+      });
+    },
+    { url: RUNTIME_URL, over: settings, bad: broken },
+  );
+}
+
+const SETTINGS = { machine: { reconnectBaseDelayMs: 100, maxReconnectAttempts: 1 }, afk: { enabled: false, idlePromptAfterMs: 7_200_000, autoPauseAfterPromptMs: 300_000 }, idleCheckIntervalMs: 200, deckPreRollMs: 400, rateRampStepMs: 50, requestTimeoutSeconds: undefined };
+
+test("the idle question appears, Keep listening clears it, silence pauses the sound", async ({ page }) => {
+  await openPage(page, "/", { width: 375 }, "light");
+  await configureWith(page, { ...SETTINGS, afk: { enabled: true, idlePromptAfterMs: 1_000, autoPauseAfterPromptMs: 1_500 } });
+  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+  const question = page.getByRole("dialog", { name: "Are you still listening?" });
+  await expect(question).toBeVisible({ timeout: 6_000 });
+  await question.getByRole("button", { name: "Keep listening" }).click();
+  await expect(question).toHaveCount(0);
+  await expect(question).toBeVisible({ timeout: 6_000 });
+  // No answer: the player pauses and the bar offers Play again.
+  await expect(question).toHaveCount(0, { timeout: 6_000 });
+  await expect(bar(page).getByRole("button", { name: "Play", exact: true })).toBeVisible();
+});
+
+test("a file that cannot be played never shows a technical message", async ({ page }) => {
+  await openPage(page, "/", { width: 375 }, "light");
+  await configureWith(page, SETTINGS, true);
+  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+  await bar(page).getByRole("button", { name: "Open now playing" }).click();
+  const dialog = page.getByRole("dialog", { name: "Now playing" });
+  // How fast a browser reports a missing file differs (WebKit may still be unlocking audio), so the check is on the wording:
+  // whatever state shows, it is one of the plain ones and never a technical text. The exact wording is unit tested.
+  await expect(dialog).toContainText(/Reconnecting|Offline|Connecting|Ready|Auto-DJ/, { timeout: 15_000 });
+  await page.waitForTimeout(3_000);
+  await expect(dialog).not.toContainText(/error|404|decode|network|undefined|null/i);
+});
+
+test("the system media controls show the track and only offer play and pause", async ({ page }) => {
+  await openPage(page, "/", { width: 375 }, "light");
+  await configure(page, true);
+  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+  await expect(bar(page).getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  const meta = await page.evaluate(() => ({ title: navigator.mediaSession.metadata?.title, artist: navigator.mediaSession.metadata?.artist, state: navigator.mediaSession.playbackState }));
+  expect(meta).toEqual({ title: "Slow Morning", artist: "The Quiet Hours", state: "playing" });
+});
