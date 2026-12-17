@@ -194,8 +194,8 @@ test.describe("editor", () => {
     await row(page, "Morning mix").getByRole("button", { name: "Edit Morning mix" }).click();
     await page.getByLabel("Name").fill("Typed but not saved");
     await page.getByRole("button", { name: "Add tracks" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Add Song 1" }).click();
-    await expect(page.getByRole("dialog").getByText('Added "Song 1".')).toBeVisible().catch(() => undefined);
+    await page.getByRole("dialog").getByRole("button", { name: "Add Song 1 by Artist 1" }).click();
+    await expect(page.getByRole("dialog").getByText('Added "Song 1".')).toBeVisible();
     await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
     await expect(page.getByRole("heading", { name: "Tracks (1)" })).toBeVisible();
     await expect(page.getByLabel("Name")).toHaveValue("Typed but not saved");
@@ -221,8 +221,8 @@ test.describe("tracks", () => {
     const mock = fresh([item({ mode: "sequential", tracks: [uuid(1), uuid(2), uuid(3)] })]);
     await open(page, mock);
     await row(page, "Morning mix").getByRole("button", { name: "Edit Morning mix" }).click();
-    await expect(page.getByRole("button", { name: "Move Song 1 up" })).toBeDisabled();
-    await page.getByRole("button", { name: "Move Song 3 up" }).click();
+    await expect(page.getByRole("button", { name: "Move Song 1 by Artist 1 up" })).toBeDisabled();
+    await page.getByRole("button", { name: "Move Song 3 by Artist 3 up" }).click();
     await expect(page.getByRole("listitem").nth(1)).toContainText("Song 3");
     expect(mock.posts.at(-1)).toEqual({ path: "/tracks/move", body: { id: uuid(50), trackId: uuid(3), direction: "up" } });
   });
@@ -232,7 +232,7 @@ test.describe("tracks", () => {
     await open(page, mock);
     await row(page, "Morning mix").getByRole("button", { name: "Edit Morning mix" }).click();
     await expect(page.getByRole("button", { name: /Move Song/ })).toHaveCount(0);
-    await page.getByRole("button", { name: "Remove Song 1" }).click();
+    await page.getByRole("button", { name: "Remove Song 1 by Artist 1" }).click();
     await expect(page.getByText('Removed "Song 1".')).toBeVisible();
     await expect(page.getByRole("heading", { name: "Tracks (1)" })).toBeVisible();
   });
@@ -241,8 +241,10 @@ test.describe("tracks", () => {
     await open(page, fresh([item({ tracks: [uuid(1)] })]));
     await row(page, "Morning mix").getByRole("button", { name: "Edit Morning mix" }).click();
     await page.getByRole("button", { name: "Add tracks" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Add Song 1" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Add Song 1 by Artist 1" }).click();
+    await expect(page.getByRole("dialog").getByText('"Song 1" is already in this playlist.')).toBeVisible();
     await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByText('"Song 1" is already in this playlist.')).toBeVisible();
   });
 

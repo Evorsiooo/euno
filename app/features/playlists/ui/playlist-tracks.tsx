@@ -43,12 +43,18 @@ function AddTracks({ playlist, say, onAdded }: { playlist: PlaylistRow; say: Say
   const [shown, setShown] = useState("");
   const { state, reload, more } = usePagedTracks(open ? `/api/admin/library${shown === "" ? "" : `?search=${encodeURIComponent(shown)}`}` : null);
   const change = useChange();
+  const [inside, setInside] = useState("");
   const add = (track: TrackRow) =>
     void change.run("/api/admin/playlists/tracks/add", { id: playlist.id, trackIds: [track.id] }).then((result) => {
       if (result === null) return;
-      if (result.outcome !== "ok") return say(failureText(result.outcome), "error");
+      if (result.outcome !== "ok") {
+        setInside(failureText(result.outcome));
+        return say(failureText(result.outcome), "error");
+      }
       const added = (result.body as { added?: unknown } | null)?.added;
-      say(added === 0 ? `"${track.title}" is already in this playlist.` : `Added "${track.title}".`);
+      const text = added === 0 ? `"${track.title}" is already in this playlist.` : `Added "${track.title}".`;
+      setInside(text);
+      say(text);
       onAdded();
     });
   return (
@@ -70,6 +76,9 @@ function AddTracks({ playlist, say, onAdded }: { playlist: PlaylistRow; say: Say
             Search
           </Button>
         </form>
+        <p role="status" aria-live="polite" className="min-w-0 text-body text-fg-muted empty:hidden">
+          {inside}
+        </p>
         {state.status === "loading" ? (
           <Loading label="Loading tracks" />
         ) : state.status === "error" ? (
@@ -84,7 +93,7 @@ function AddTracks({ playlist, say, onAdded }: { playlist: PlaylistRow; say: Say
               {state.tracks.map((track) => (
                 <li key={track.id} className="flex min-w-0 items-center justify-between gap-3">
                   <span className="min-w-0 break-anywhere">{trackLine(track)}</span>
-                  <Button variant="secondary" aria-label={`Add ${track.title}`} disabled={change.pending} focusableWhenDisabled onClick={() => add(track)}>
+                  <Button variant="secondary" aria-label={`Add ${trackLine(track)}`} disabled={change.pending} focusableWhenDisabled onClick={() => add(track)}>
                     Add
                   </Button>
                 </li>
@@ -146,15 +155,15 @@ export function PlaylistTracks({ playlist, limits, onChanged }: { playlist: Play
                 <span className="flex flex-wrap gap-2">
                   {sequential ? (
                     <>
-                      <Button variant="secondary" aria-label={`Move ${track.title} up`} disabled={change.pending || index === 0} focusableWhenDisabled onClick={() => act("/api/admin/playlists/tracks/move", { trackId: track.id, direction: "up" }, `Moved "${track.title}" up.`)}>
+                      <Button variant="secondary" aria-label={`Move ${trackLine(track)} up`} disabled={change.pending || index === 0} focusableWhenDisabled onClick={() => act("/api/admin/playlists/tracks/move", { trackId: track.id, direction: "up" }, `Moved "${track.title}" up.`)}>
                         Up
                       </Button>
-                      <Button variant="secondary" aria-label={`Move ${track.title} down`} disabled={change.pending || (index === state.tracks.length - 1 && state.next === null)} focusableWhenDisabled onClick={() => act("/api/admin/playlists/tracks/move", { trackId: track.id, direction: "down" }, `Moved "${track.title}" down.`)}>
+                      <Button variant="secondary" aria-label={`Move ${trackLine(track)} down`} disabled={change.pending || (index === state.tracks.length - 1 && state.next === null)} focusableWhenDisabled onClick={() => act("/api/admin/playlists/tracks/move", { trackId: track.id, direction: "down" }, `Moved "${track.title}" down.`)}>
                         Down
                       </Button>
                     </>
                   ) : null}
-                  <Button variant="secondary" aria-label={`Remove ${track.title}`} disabled={change.pending} focusableWhenDisabled onClick={() => act("/api/admin/playlists/tracks/remove", { trackIds: [track.id] }, `Removed "${track.title}".`)}>
+                  <Button variant="secondary" aria-label={`Remove ${trackLine(track)}`} disabled={change.pending} focusableWhenDisabled onClick={() => act("/api/admin/playlists/tracks/remove", { trackIds: [track.id] }, `Removed "${track.title}".`)}>
                     Remove
                   </Button>
                 </span>

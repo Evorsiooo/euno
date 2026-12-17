@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "../../../shared/ui/button";
 import { Skeleton } from "../../../shared/ui/loading";
 import { EmptyState, ErrorState } from "../../../shared/ui/states";
@@ -52,11 +52,19 @@ export function PlaylistsScreen() {
   const { state, reload } = usePlaylistList();
   // `null` is the list; "new" is an empty editor; anything else is the id of a playlist being edited.
   const [open, setOpen] = useState<string | null>(null);
+  // A playlist just created opens once the list has read it back, so the editor never flashes the list in between.
+  const [created, setCreated] = useState<string | null>(null);
+  useEffect(() => {
+    if (created !== null && state.status === "ready" && state.playlists.some((p) => p.id === created)) {
+      setOpen(created);
+      setCreated(null);
+    }
+  }, [created, state]);
 
   if (open !== null && state.status === "ready") {
     const playlist = state.playlists.find((p) => p.id === open) ?? null;
     if (open === "new" || playlist !== null) {
-      return <PlaylistEditor playlist={playlist} limits={state.limits} atLimit={state.playlists.length >= state.limits.maxPlaylists} onChanged={reload} onOpen={setOpen} onBack={() => setOpen(null)} />;
+      return <PlaylistEditor playlist={playlist} limits={state.limits} atLimit={state.playlists.length >= state.limits.maxPlaylists} onChanged={reload} onOpen={setCreated} onBack={() => setOpen(null)} />;
     }
   }
   const limits: Limits | null = state.status === "ready" ? state.limits : null;

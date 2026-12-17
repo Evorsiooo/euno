@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "../../../shared/ui/button";
-import { ConfirmDialog } from "../../../shared/ui/dialog";
+import { ConfirmDialog, Dialog } from "../../../shared/ui/dialog";
 import { TextField } from "../../../shared/ui/field";
 import { Notice } from "../../../shared/ui/notice";
 import { SelectField } from "../../../shared/ui/select";
@@ -13,19 +13,12 @@ import { PlaylistTracks } from "./playlist-tracks";
 type Message = { readonly tone: "synced" | "error"; readonly text: string } | null;
 
 function LeaveDialog({ open, onStay, onLeave }: { open: boolean; onStay: () => void; onLeave: () => void }) {
-  if (!open) return null;
-  // The confirm dialog opens from its own button; this one button is the only way to reach it.
   return (
-    <Notice tone="warn" title="Leave without saving?">
-      <div className="flex flex-wrap gap-3 pt-2">
-        <Button variant="secondary" onClick={onStay} autoFocus>
-          Keep editing
-        </Button>
-        <Button variant="danger" onClick={onLeave}>
-          Leave without saving
-        </Button>
-      </div>
-    </Notice>
+    <Dialog open={open} onOpenChange={(next) => (next ? undefined : onStay())} title="Leave without saving?" description="Your changes to the details are not saved." closeLabel="Keep editing">
+      <Button variant="danger" onClick={onLeave} className="self-start">
+        Leave without saving
+      </Button>
+    </Dialog>
   );
 }
 
