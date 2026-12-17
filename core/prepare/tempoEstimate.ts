@@ -99,16 +99,21 @@ function bestLagOf(scores: Float64Array, minLag: number, maxLag: number): number
   return bestLag;
 }
 
+/** The strongest peak within two frames of `lag`, or 0 when there is none. */
+function peakNear(scores: Float64Array, lag: number): number {
+  let best = 0;
+  for (let l = lag - 2; l <= lag + 2; l += 1) {
+    const here = scores[l] ?? 0;
+    if (here >= (scores[l - 1] ?? 0) && here >= (scores[l + 1] ?? 0) && here > (scores[best] ?? 0)) best = l;
+  }
+  return best;
+}
+
 /** A strong repeat at half the best lag is the real beat when it is nearly as strong: take it. */
 function preferShorterBeat(scores: Float64Array, lag: number, minLag: number): number {
   const half = Math.round(lag / 2);
   if (half < minLag) return lag;
-  let candidate = 0;
-  for (let l = half - 2; l <= half + 2; l += 1) {
-    const here = scores[l] ?? 0;
-    const isPeak = here >= (scores[l - 1] ?? 0) && here >= (scores[l + 1] ?? 0);
-    if (isPeak && here > (scores[candidate] ?? 0)) candidate = l;
-  }
+  const candidate = peakNear(scores, half);
   return candidate !== 0 && (scores[candidate] ?? 0) >= HALF_LAG_SHARE * (scores[lag] ?? 0) ? candidate : lag;
 }
 

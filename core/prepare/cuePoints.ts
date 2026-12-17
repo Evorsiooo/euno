@@ -53,10 +53,13 @@ function holds(levels: Float64Array, from: number, run: number, threshold: numbe
   return true;
 }
 
-export function findCuePoints(pcm: DecodedPcm, limits: CueLimits): PreparedCues {
-  const levels = windowLevelsDb(pcm);
+/** Window numbers of the first and last sound, the intro and the outro; null when the track has no sound. */
+function markWindows(
+  levels: Float64Array,
+  limits: CueLimits,
+): { readonly loud: number; readonly intro: number; readonly outro: number; readonly last: number } | null {
   const loud = levels.findIndex((v) => v > limits.silenceDb);
-  if (loud < 0) return NO_CUES;
+  if (loud < 0) return null;
   let last = levels.length - 1;
   while (last > loud && !((levels[last] ?? -Infinity) > limits.silenceDb)) last -= 1;
   const threshold = Math.max(limits.silenceDb, usualLevel(levels, loud, last, limits.silenceDb) - limits.fullLevelWithinDb);
@@ -68,11 +71,18 @@ export function findCuePoints(pcm: DecodedPcm, limits: CueLimits): PreparedCues 
   let outro = last;
   while (outro >= intro + run - 1 && !holds(levels, outro - run + 1, run, threshold)) outro -= 1;
   if (outro < intro + run - 1) outro = last;
+  return { loud, intro, outro, last };
+}
+
+export function findCuePoints(pcm: DecodedPcm, limits: CueLimits): PreparedCues {
+  const levels = windowLevelsDb(pcm);
+  const marks = markWindows(levels, limits);
+  if (marks === null) return NO_CUES;
   const ms = (w: number): number => Math.round(w * WINDOW_MS);
   const durationMs = Math.round(((pcm.channels[0]?.length ?? 0) / pcm.sampleRate) * 1000);
-  const endMs = Math.min(durationMs, ms(last + 1));
-  const startMs = ms(loud);
-  const introMs = Math.min(endMs, Math.max(startMs, ms(intro)));
-  const outroMs = Math.min(endMs, Math.max(introMs, ms(outro + 1)));
+  const endMs = Math.min(durationMs, ms(marks.last + 1));
+  const startMs = ms(marks.loud);
+  const introMs = Math.min(endMs, Math.max(startMs, ms(marks.intro)));
+  const outroMs = Math.min(endMs, Math.max(introMs, ms(marks.outro + 1)));
   return { startMs, introMs, outroMs, endMs };
 }

@@ -61,7 +61,12 @@ export class UploadQueue {
 
   add(files: readonly File[]): void {
     for (const file of files) {
-      this.entries.push({ row: { id: this.deps.newId(), name: file.name, status: "waiting", message: null, percent: null }, file, prepared: null, upload: null });
+      this.entries.push({
+        row: { id: this.deps.newId(), name: file.name, status: "waiting", message: null, percent: null },
+        file,
+        prepared: null,
+        upload: null,
+      });
     }
     this.publish();
     void this.run();
@@ -197,7 +202,17 @@ export class UploadQueue {
     for (const entry of sent) {
       const { prepared, upload } = entry;
       if (prepared === null || upload === null) continue;
-      const { kind: _kind, body: _body, hash: _hash, ...details } = prepared;
+      const details = {
+        durationMs: prepared.durationMs,
+        title: prepared.title,
+        artist: prepared.artist,
+        album: prepared.album,
+        bpm: prepared.bpm,
+        energy: prepared.energy,
+        camelotKey: prepared.camelotKey,
+        integratedLufs: prepared.integratedLufs,
+        cues: prepared.cues,
+      };
       items.push({ ...details, uploadId: upload.id, isJingle: false, allowLoopMix: false });
     }
     const answers = await this.deps.api.finish(items, signal);

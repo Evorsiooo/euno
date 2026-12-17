@@ -27,6 +27,8 @@ import {
 import { APPEARANCE_GROUP, HOMEPAGE_GROUP } from "./lookGroups";
 import { AUDIT_GROUP } from "./auditGroup";
 import { LIBRARY_GROUP } from "./libraryGroup";
+import { STORAGE_GROUP } from "./storageGroup";
+import { PREPARE_GROUP } from "./prepareGroup";
 import { STATION_GROUP } from "./stationGroup";
 import { defineGroup, flag, idList, int, intList, num, originList, rate, type GroupValues, type SettingsGroup } from "./fields";
 
@@ -50,46 +52,42 @@ const K = DEFAULT_TRACK_SELECTION_TUNING;
 const D = DEFAULT_TALK_DETECTOR_CONFIG;
 
 /** Voice: provider order, switching, pausing, and how the provider calls are tuned (groups 1, 2, 3). */
-export const VOICE_GROUP = defineGroup(
-  "voice",
-  "admin",
-  {
-    /** Automatic switching to the next provider when one runs low. Off keeps the active provider. */
-    autoSwitch: flag(true),
-    /** When the provider in use has no budget left, listeners hear "live voice paused". The DJ is never cut. */
-    pauseListenersWhenExhausted: flag(true),
-    /** Provider ids, best first. A provider that is not set up is skipped; one not listed is tried last. */
-    priority: idList(["cloudflare", "daily", "livekit"], 16),
-    /** Percent of the hard limit at which the next provider is prepared (a choice made for Euno, not a provider figure). */
-    prepareAtPercent: int(70, 1, 100),
-    /** How long one call to a voice provider may take, in ms. */
-    requestTimeoutMs: int(10_000, 100, 120_000),
-    /** Longest join token life Euno asks a provider for, in seconds. The default is Cloudflare's 100-day API limit. */
-    maxTokenLifeSeconds: int(100 * 24 * 60 * 60, 60, 31_536_000),
-    /** A provider answer with at least this HTTP status counts as "unavailable". */
-    unavailableFromStatus: int(500, 400, 599),
-    /** Further statuses that count as "unavailable" (429 is a provider asking us to back off). */
-    unavailableStatuses: intList([429], 400, 599, 20),
-    /**
-     * How long one issued join stays valid, in seconds. Each issued join is counted as this many
-     * minutes of use (an upper bound), so a shorter life counts less but needs more re-joins.
-     * UNVALIDATED starting value.
-     */
-    joinTtlSeconds: int(600, 60, 86_400),
-    /**
-     * Minutes counted against the provider's allowance when a listener joins (not the join's whole
-     * life). Listeners then add `listenerHeartbeatMinutes` for each "still here" signal they send, so
-     * only time spent connected is counted. DJ joins still count their whole life. UNVALIDATED.
-     */
-    listenerJoinMinutes: int(1, 0, 60),
-    /** Minutes counted for each accepted "still here" signal from a listener. UNVALIDATED. */
-    listenerHeartbeatMinutes: int(1, 1, 60),
-    /** A show with no join for this long is over; the next DJ join starts a new show on the best provider. UNVALIDATED. */
-    sessionIdleSeconds: int(6 * 60 * 60, 60, 7 * 86_400),
-    /** How many times a join retries when another request changed the same show at the same moment. UNVALIDATED. */
-    saveAttempts: int(3, 1, 10),
-  },
-);
+export const VOICE_GROUP = defineGroup("voice", "admin", {
+  /** Automatic switching to the next provider when one runs low. Off keeps the active provider. */
+  autoSwitch: flag(true),
+  /** When the provider in use has no budget left, listeners hear "live voice paused". The DJ is never cut. */
+  pauseListenersWhenExhausted: flag(true),
+  /** Provider ids, best first. A provider that is not set up is skipped; one not listed is tried last. */
+  priority: idList(["cloudflare", "daily", "livekit"], 16),
+  /** Percent of the hard limit at which the next provider is prepared (a choice made for Euno, not a provider figure). */
+  prepareAtPercent: int(70, 1, 100),
+  /** How long one call to a voice provider may take, in ms. */
+  requestTimeoutMs: int(10_000, 100, 120_000),
+  /** Longest join token life Euno asks a provider for, in seconds. The default is Cloudflare's 100-day API limit. */
+  maxTokenLifeSeconds: int(100 * 24 * 60 * 60, 60, 31_536_000),
+  /** A provider answer with at least this HTTP status counts as "unavailable". */
+  unavailableFromStatus: int(500, 400, 599),
+  /** Further statuses that count as "unavailable" (429 is a provider asking us to back off). */
+  unavailableStatuses: intList([429], 400, 599, 20),
+  /**
+   * How long one issued join stays valid, in seconds. Each issued join is counted as this many
+   * minutes of use (an upper bound), so a shorter life counts less but needs more re-joins.
+   * UNVALIDATED starting value.
+   */
+  joinTtlSeconds: int(600, 60, 86_400),
+  /**
+   * Minutes counted against the provider's allowance when a listener joins (not the join's whole
+   * life). Listeners then add `listenerHeartbeatMinutes` for each "still here" signal they send, so
+   * only time spent connected is counted. DJ joins still count their whole life. UNVALIDATED.
+   */
+  listenerJoinMinutes: int(1, 0, 60),
+  /** Minutes counted for each accepted "still here" signal from a listener. UNVALIDATED. */
+  listenerHeartbeatMinutes: int(1, 1, 60),
+  /** A show with no join for this long is over; the next DJ join starts a new show on the best provider. UNVALIDATED. */
+  sessionIdleSeconds: int(6 * 60 * 60, 60, 7 * 86_400),
+  /** How many times a join retries when another request changed the same show at the same moment. UNVALIDATED. */
+  saveAttempts: int(3, 1, 10),
+});
 
 /** Request limits per route scope (group 4). The scope names are in the route files. */
 export const RATE_LIMITS_GROUP = defineGroup("rateLimits", "admin", {
@@ -309,19 +307,6 @@ export const HTTP_GROUP = defineGroup("http", "admin", {
   preflightMaxAgeSeconds: int(600, 0, 86_400),
 });
 
-/**
- * The main storage bucket (group 17): whether new uploads may go there, its order among buckets,
- * and the size where uploads move on to the next bucket. The seed cap is the R2 free allowance
- * (10 GB-month a month, VERIFIED in Cloudflare's R2 pricing page on 2026-12-11), counted as
- * 10,000,000,000 bytes to stay on the safe side of either meaning of "GB". Uploads stop there
- * until the admin raises it.
- */
-export const STORAGE_GROUP = defineGroup("storage", "admin", {
-  primaryEnabled: flag(true),
-  primaryPriority: int(0, 0, 1_000),
-  primarySoftCapBytes: int(10_000_000_000, 0, Number.MAX_SAFE_INTEGER),
-});
-
 /** Tab ownership: how playback moves between browser tabs of one station. */
 export const TAB_OWNERSHIP_GROUP = defineGroup("tabOwnership", "public", {
   /** Fade (ms) when playback moves to another tab. `0` cuts at once. */
@@ -399,6 +384,7 @@ export const SETTINGS_GROUPS = {
   storage: STORAGE_GROUP,
   audit: AUDIT_GROUP,
   library: LIBRARY_GROUP,
+  prepare: PREPARE_GROUP,
   station: STATION_GROUP,
   appearance: APPEARANCE_GROUP,
   homepage: HOMEPAGE_GROUP,

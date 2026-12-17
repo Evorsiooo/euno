@@ -1,0 +1,144 @@
+import type { PrepareAnalysis, PrepareAnalysisOptions } from "../../../../../core";
+import { PrepareError, type Decoder, type PreparePool, type PrepareSettings, type WorkerLike, type WorkerReply } from "./types";
+
+interface Job {
+  readonly file: Blob;
+  readonly signal: AbortSignal;
+  readonly resolve: (analysis: PrepareAnalysis) => void;
+  readonly reject: (error: PrepareError) => void;
+}
+
+export interface PoolDeps {
+  readonly settings: () => PrepareSettings;
+  readonly makeWorker: () => WorkerLike;
+  readonly decode: Decoder;
+  /** Processor cores the browser reports; the pool never runs more jobs than this. */
+  readonly cores: number;
+  readonly setTimer?: (run: () => void, ms: number) => unknown;
+  readonly clearTimer?: (id: unknown) => void;
+}
+
+/**
+ * A bounded pool of analysis jobs. Each job decodes its file on the main thread, then hands the channels to a fresh worker. A job
+ * ends by an answer, a time limit, a cancel or an error; its worker is always stopped, so a stuck job never holds a lane. The limit
+ * on parallel jobs is `min(setting, cores)`, read again for every job so a changed setting applies to the next track.
+ */
+export function createPreparePool(deps: PoolDeps): PreparePool {
+  const waiting: Job[] = [];
+  const running = new Set<() => void>();
+  const setTimer = deps.setTimer ?? ((run, ms) => setTimeout(run, ms));
+  const clearTimer = deps.clearTimer ?? ((id) => clearTimeout(id as ReturnType<typeof setTimeout>));
+  let disposed = false;
+
+  const limit = (): number => Math.max(1, Math.min(deps.settings().parallelJobs, deps.cores));
+
+  function pump(): void {
+    while (!disposed && running.size < limit()) {
+      const job = waiting.shift();
+      if (job === undefined) return;
+      void run(job);
+    }
+  }
+
+  async function run(job: Job): Promise<void> {
+    const settings = deps.settings();
+    let worker: WorkerLike | null = null;
+    let timer: unknown = null;
+    let finished = false;
+    const stop = (): void => {
+      worker?.terminate();
+      if (timer !== null) clearTimer(timer);
+      running.delete(cancel);
+    };
+    const end = (settle: () => void): void => {
+      if (finished) return;
+      finished = true;
+      stop();
+      job.signal.removeEventListener("abort", cancel);
+      settle();
+      pump();
+    };
+    const fail = (code: PrepareError["code"]): void => end(() => job.reject(new PrepareError(code)));
+    function cancel(): void {
+      fail("cancelled");
+    }
+    running.add(cancel);
+    job.signal.addEventListener("abort", cancel);
+    timer = setTimer(() => fail("timeout"), settings.jobTimeoutSeconds * 1000);
+    try {
+      const bytes = await job.file.arrayBuffer();
+      if (finished) return;
+      const decoded = await deps.decode(bytes, settings.decodeSampleRate).catch(() => null);
+      if (finished) return;
+      if (decoded === null) return fail("unreadable");
+      const seconds = (decoded.channels[0]?.length ?? 0) / decoded.sampleRate;
+      if (!(seconds > 0)) return fail("unreadable");
+      if (seconds > settings.maxTrackSeconds) return fail("too_long");
+      worker = deps.makeWorker();
+      worker.onmessage = (event: { readonly data: WorkerReply }) => {
+        const reply = event.data;
+        if (reply.ok) end(() => job.resolve(reply.analysis));
+        else fail("failed");
+      };
+      worker.onerror = () => fail("failed");
+      const options = analysisOptionsOf(settings);
+      worker.postMessage(
+        { sampleRate: decoded.sampleRate, channels: decoded.channels, options },
+        decoded.channels.map((channel) => channel.buffer as ArrayBuffer),
+      );
+    } catch {
+      fail("failed");
+    }
+  }
+
+  return {
+    analyze(file, signal) {
+      return new Promise<PrepareAnalysis>((resolve, reject) => {
+        if (disposed || signal.aborted) return reject(new PrepareError("cancelled"));
+        const job: Job = { file, signal, resolve, reject };
+        waiting.push(job);
+        signal.addEventListener(
+          "abort",
+          () => {
+            const at = waiting.indexOf(job);
+            if (at >= 0) {
+              waiting.splice(at, 1);
+              reject(new PrepareError("cancelled"));
+            }
+          },
+          { once: true },
+        );
+        pump();
+      });
+    },
+    dispose() {
+      disposed = true;
+      for (const job of waiting.splice(0)) job.reject(new PrepareError("cancelled"));
+      for (const cancel of [...running]) cancel();
+    },
+  };
+}
+
+/** The analysis numbers out of the settings: everything but the pool's own limits. */
+function analysisOptionsOf(settings: PrepareSettings): PrepareAnalysisOptions {
+  return {
+    silenceDb: settings.silenceDb,
+    fullLevelWithinDb: settings.fullLevelWithinDb,
+    cueSmoothingMs: settings.cueSmoothingMs,
+    minBpm: settings.minBpm,
+    maxBpm: settings.maxBpm,
+    tempoAnalysisSeconds: settings.tempoAnalysisSeconds,
+    minTempoConfidence: settings.minTempoConfidence,
+    minBeatContrast: settings.minBeatContrast,
+  };
+}
+
+/** The pool the app uses: a module worker per job, the browser's decoder, the reported core count. */
+export function createBrowserPreparePool(settings: () => PrepareSettings): PreparePool {
+  return createPreparePool({
+    settings,
+    makeWorker: () => new Worker(new URL("./analysis.worker.ts", import.meta.url), { type: "module" }) as unknown as WorkerLike,
+    decode: async (bytes, rate) => (await import("./decode")).decodeInBrowser(bytes, rate),
+    cores: navigator.hardwareConcurrency || 2,
+  });
+}

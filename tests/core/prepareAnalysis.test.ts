@@ -28,9 +28,10 @@ function beats(bpm: number, seconds: number, noise = 0.01): Float32Array {
   const gap = (60 / bpm) * RATE;
   for (let n = 0; n * gap < out.length; n += 1) {
     const at = Math.round(n * gap);
-    for (let i = 0; i < 6000 && at + i < out.length; i += 1) out[at + i] += 0.8 * Math.exp(-i / 900) * Math.sin((2 * Math.PI * 60 * i) / RATE);
+    for (let i = 0; i < 6000 && at + i < out.length; i += 1)
+      out[at + i] = (out[at + i] ?? 0) + 0.8 * Math.exp(-i / 900) * Math.sin((2 * Math.PI * 60 * i) / RATE);
   }
-  for (let i = 0; i < out.length; i += 1) out[i] += noise * (rnd() - 0.5);
+  for (let i = 0; i < out.length; i += 1) out[i] = (out[i] ?? 0) + noise * (rnd() - 0.5);
   return out;
 }
 
