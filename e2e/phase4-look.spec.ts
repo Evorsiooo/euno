@@ -143,3 +143,53 @@ test.describe("look settings layout", () => {
     }
   }
 });
+
+test.describe("Rotation settings page (Phase 4 step 2, part E3)", () => {
+  const ROTATION = { trackSeparationMinutes: 240, artistSeparationMinutes: 60, albumSeparationMinutes: 120 };
+  const withRotation = (over: Partial<Mock> = {}) => fresh({ ...over, groups: { ...fresh().groups, rotation: ROTATION } });
+
+  test("shows the three windows with their saved numbers and saves changed ones", async ({ page }) => {
+    const mock = withRotation();
+    await open(page, mock, "/admin/settings/rotation");
+    await expect(page.getByRole("heading", { level: 1, name: "Rotation" })).toBeVisible();
+    await expect(page.getByLabel("Same track again after (minutes)")).toHaveValue("240");
+    await expect(page.getByLabel("Same artist again after (minutes)")).toHaveValue("60");
+    await expect(page.getByLabel("Same album again after (minutes)")).toHaveValue("120");
+    await page.getByLabel("Same artist again after (minutes)").fill("0");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+    expect(mock.puts).toEqual([{ key: "rotation", body: { trackSeparationMinutes: 240, artistSeparationMinutes: 0, albumSeparationMinutes: 120 } }]);
+  });
+
+  test("a number that is not whole is refused before anything is sent, and what was typed stays", async ({ page }) => {
+    const mock = withRotation();
+    await open(page, mock, "/admin/settings/rotation");
+    await page.getByLabel("Same track again after (minutes)").fill("1.5");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Enter a whole number of minutes.")).toBeVisible();
+    await expect(page.getByLabel("Same track again after (minutes)")).toHaveValue("1.5");
+    expect(mock.puts).toEqual([]);
+  });
+
+  test("a refused save and a failed load each say so in plain words", async ({ page }) => {
+    const mock = withRotation({ putStatus: 400 });
+    await open(page, mock, "/admin/settings/rotation");
+    await page.getByLabel("Same album again after (minutes)").fill("99999999");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Check the details and try again.")).toBeVisible();
+    const down = withRotation({ failLoad: true });
+    const other = await page.context().newPage();
+    await open(other, down, "/admin/settings/rotation");
+    await expect(other.getByText("Could not load these settings")).toBeVisible();
+  });
+
+  for (const width of WIDTHS) {
+    for (const theme of THEMES) {
+      test(`fits at ${width}px in ${theme}`, async ({ page }) => {
+        await open(page, withRotation(), "/admin/settings/rotation", width, theme);
+        await expect(page.getByLabel("Same track again after (minutes)")).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      });
+    }
+  }
+});
