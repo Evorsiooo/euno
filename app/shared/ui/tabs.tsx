@@ -14,12 +14,15 @@ export function Tabs({
   items,
   label,
   defaultId,
+  value,
   variant = "line",
   onValueChange,
 }: {
   items: readonly TabItem[];
   label: string;
   defaultId?: string;
+  /** Set to control the current tab from outside (for example to reset it). */
+  value?: string;
   variant?: "line" | "segmented";
   onValueChange?: (id: string) => void;
 }) {
@@ -27,7 +30,7 @@ export function Tabs({
   const segmented = variant === "segmented";
   return (
     <BaseTabs.Root
-      defaultValue={defaultId ?? first}
+      {...(value === undefined ? { defaultValue: defaultId ?? first } : { value })}
       onValueChange={onValueChange === undefined ? undefined : (value) => onValueChange(String(value))}
       className={cx("flex flex-col", segmented ? "max-w-full min-w-0" : "min-w-0 gap-4")}
     >
