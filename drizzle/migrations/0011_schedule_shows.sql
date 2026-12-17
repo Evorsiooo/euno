@@ -19,3 +19,6 @@ CREATE TABLE `shows` (
 	CONSTRAINT "shows_duration_check" CHECK("shows"."duration_minutes" > 0),
 	CONSTRAINT "shows_repeat_check" CHECK("shows"."repeat" IN ('none', 'weekly', 'biweekly'))
 );
+
+--> statement-breakpoint
+INSERT INTO schedule_state (id, revision, last_token) VALUES (1, 0, '');
