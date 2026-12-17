@@ -6,7 +6,7 @@
  * - M3U: one location per line; `#` lines are comments, except `#EXTINF:<seconds>,<title>` which describes the next location.
  * - PLS: an INI-style `[playlist]` with numbered keys `File1=`, `Title1=`, `Length1=`.
  *
- * Web addresses are never followed: an entry that is a web address is skipped, so a playlist file cannot make the page fetch
+ * Web addresses are never followed: an entry that is a web address (anything with `://` except `file://`) is skipped, so a playlist file cannot make the page fetch
  * anything. Only the file name at the end of a location is used, to match files the person added at the same time.
  */
 
@@ -27,13 +27,21 @@ export interface ParsedPlaylist {
   readonly truncated: boolean;
 }
 
-const WEB = /^[a-z][a-z0-9+.-]{1,15}:\/\//i;
+const WEB = /^(?!file:)[a-z][a-z0-9+.-]{1,15}:\/\//i;
 
 /** The name at the end of a location, or "" when there is none. A `file://` prefix and a drive letter are tolerated. */
 export function baseName(location: string): string {
+  const isFile = /^file:\/\//i.test(location.trim());
   const trimmed = location.trim().replace(/^file:\/\/\/?/i, "");
   const parts = trimmed.split(/[\\/]/);
-  return (parts[parts.length - 1] ?? "").trim();
+  const last = (parts[parts.length - 1] ?? "").trim();
+  if (!isFile) return last;
+  // A `file://` address writes spaces and other characters as %20 and the like; a bad escape leaves the text as it is.
+  try {
+    return decodeURIComponent(last);
+  } catch {
+    return last;
+  }
 }
 
 /** A playlist's name from its file name: no folder, no `.m3u`/`.m3u8`/`.pls` ending. */
@@ -53,6 +61,17 @@ function secondsOf(text: string | undefined): number | null {
   return value > 0 ? value : null;
 }
 
+/** Reads `#EXTINF:<seconds>,<title>` by hand (a pattern with two optional parts around spaces can take quadratic time on a long line). Null for any other `#` line. */
+function extinf(line: string): { title: string | null; seconds: number | null } | null {
+  const tag = "#EXTINF:";
+  if (!line.toUpperCase().startsWith(tag)) return null;
+  const rest = line.slice(tag.length);
+  const comma = rest.indexOf(",");
+  const length = (comma === -1 ? rest : rest.slice(0, comma)).trim().split(".")[0];
+  const title = comma === -1 ? "" : rest.slice(comma + 1).trim();
+  return { title: title === "" ? null : title, seconds: secondsOf(length) };
+}
+
 function readM3u(lines: readonly string[]): Raw[] {
   const out: Raw[] = [];
   let pending: { title: string | null; seconds: number | null } | null = null;
@@ -60,11 +79,8 @@ function readM3u(lines: readonly string[]): Raw[] {
     const text = line.trim();
     if (text === "") continue;
     if (text.startsWith("#")) {
-      const info = /^#EXTINF:\s*(-?\d*(?:\.\d+)?)\s*(?:,(.*))?$/i.exec(text);
-      if (info !== null) {
-        const title = (info[2] ?? "").trim();
-        pending = { title: title === "" ? null : title, seconds: secondsOf(info[1]?.split(".")[0]) };
-      }
+      const info = extinf(text);
+      if (info !== null) pending = info;
       continue;
     }
     out.push({ location: text, title: pending?.title ?? null, seconds: pending?.seconds ?? null });

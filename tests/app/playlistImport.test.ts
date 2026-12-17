@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { importPlaylist, readPlaylistText, reportLines, type ImportSend } from "../../app/features/library-upload/model/playlistImport";
 
-const LIMITS = { maxFileBytes: 100, maxEntries: 100, maxTracksPerChange: 2 };
+const LIMITS = { maxFileBytes: 100, maxEntries: 100, maxTracksPerChange: 2, maxNameLength: 100 };
 const FILE = "#EXTM3U\na.mp3\nb.mp3\nmissing.mp3\nhttp://x/y.mp3\nA.mp3\nc.mp3\n";
 const ADDED = ["a", "b", "c"].map((n) => ({ fileName: `${n}.mp3`, trackId: `t-${n}` }));
 
@@ -42,6 +42,13 @@ describe("importPlaylist", () => {
     const half = await importPlaylist({ fileName: "x.m3u", text: FILE, added: ADDED, limits: LIMITS, send: fake({ add: (n) => (n === 2 ? 503 : 200) }).send });
     expect(half).toMatchObject({ result: "failed", added: 2 });
     expect(reportLines(half).join(" ")).toContain("2 tracks were added before it stopped");
+  });
+  it("cuts a long name to the limit and treats a request that throws as a failure", async () => {
+    const { calls, send } = fake();
+    await importPlaylist({ fileName: `${"n".repeat(300)}.m3u`, text: "a.mp3", added: ADDED, limits: { ...LIMITS, maxNameLength: 10 }, send });
+    expect(calls[0]?.body.name).toBe("n".repeat(10));
+    const report = await importPlaylist({ fileName: "x.m3u", text: FILE, added: ADDED, limits: LIMITS, send: async () => { throw new Error("down"); } });
+    expect(report).toMatchObject({ result: "failed", added: 0 });
   });
   it("names the playlist when the file has no usable name, and carries the entry limit", async () => {
     const { calls, send } = fake();

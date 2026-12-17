@@ -8,6 +8,8 @@ export type ImportLimits = {
   readonly maxEntries: number;
   /** Most tracks one add request may carry (`playlists.maxTracksPerChange`). */
   readonly maxTracksPerChange: number;
+  /** Longest playlist name (`playlists.maxNameLength`); a longer file name is cut to it. */
+  readonly maxNameLength: number;
 };
 
 export type ImportSend = (path: string, body: unknown) => Promise<{ readonly status: number; readonly body: unknown } | null>;
@@ -36,6 +38,15 @@ export async function readPlaylistText(file: Pick<File, "size" | "text">, maxByt
   }
 }
 
+/** Runs one request; a request that throws counts as no answer. */
+async function safely(run: () => ReturnType<ImportSend>): ReturnType<ImportSend> {
+  try {
+    return await run();
+  } catch {
+    return null;
+  }
+}
+
 function idOf(body: unknown): string | null {
   const id = typeof body === "object" && body !== null ? (body as { id?: unknown }).id : undefined;
   return typeof id === "string" ? id : null;
@@ -51,10 +62,10 @@ export async function importPlaylist(input: { readonly fileName: string; readonl
   const { fileName, text, added, limits, send } = input;
   const parsed = parsePlaylistFile(text, limits.maxEntries);
   const match = matchEntries(parsed.entries, added);
-  const playlistName = playlistNameOf(fileName) || "Imported playlist";
+  const playlistName = (playlistNameOf(fileName) || "Imported playlist").slice(0, Math.max(1, limits.maxNameLength)).trim();
   const base = { playlistName, missing: match.missing, repeats: match.repeats, skipped: parsed.skipped, truncated: parsed.truncated };
   if (match.trackIds.length === 0) return { ...base, result: "nothing", added: 0 };
-  const saved = await send("/api/admin/playlists/save", { name: playlistName, mode: "general", interval: null, weight: 1, jingleMode: false, enabled: true });
+  const saved = await safely(() => send("/api/admin/playlists/save", { name: playlistName, mode: "general", interval: null, weight: 1, jingleMode: false, enabled: true }));
   const id = saved !== null && saved.status >= 200 && saved.status < 300 ? idOf(saved.body) : null;
   if (id === null) return { ...base, result: "failed", added: 0 };
   const outcome = await addInChunks(send, id, match.trackIds, limits.maxTracksPerChange);
@@ -66,7 +77,7 @@ async function addInChunks(send: ImportSend, id: string, trackIds: readonly stri
   let added = 0;
   const step = Math.max(1, perRequest);
   for (let start = 0; start < trackIds.length; start += step) {
-    const reply = await send("/api/admin/playlists/tracks/add", { id, trackIds: trackIds.slice(start, start + step) });
+    const reply = await safely(() => send("/api/admin/playlists/tracks/add", { id, trackIds: trackIds.slice(start, start + step) }));
     const count = reply !== null && reply.status >= 200 && reply.status < 300 ? (reply.body as { added?: unknown } | null)?.added : undefined;
     if (typeof count !== "number") return { added, complete: false };
     added += count;
@@ -96,3 +107,4 @@ export function reportLines(report: ImportReport): readonly string[] {
   const first = report.result === "nothing" ? `No tracks from "${name}" matched the files you added, so no playlist was made.` : `Made the playlist "${name}" with ${added} ${plural(added, "track", "tracks")}.`;
   return [first, ...leftOut(report)];
 }
+

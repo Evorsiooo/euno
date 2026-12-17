@@ -52,6 +52,26 @@ describe("M3U", () => {
   });
 });
 
+describe("hostile input", () => {
+  it("reads a very long line quickly", () => {
+    const started = Date.now();
+    parsePlaylistFile(`#EXTINF:${" ".repeat(200_000)}x\na.mp3`, 10);
+    parsePlaylistFile(`[playlist]${" ".repeat(200_000)}x\nFile1=a.mp3`, 10);
+    parsePlaylistFile(`File1${" ".repeat(200_000)}=x`, 10);
+    parsePlaylistFile(`#EXTINF:${"1".repeat(200_000)},${",".repeat(100_000)}\n${"a".repeat(200_000)}`, 10);
+    expect(Date.now() - started).toBeLessThan(2_000);
+  });
+  it("keeps file:// entries as files, decoding their escapes, and still skips other web addresses", () => {
+    const parsed = parsePlaylistFile("file:///home/me/My%20Song.mp3\nfile:///bad%ZZ.mp3\nhttp://x/a.mp3", 10);
+    expect(parsed.entries.map((e) => e.fileName)).toEqual(["My Song.mp3", "bad%ZZ.mp3"]);
+    expect(parsed.skipped).toBe(1);
+  });
+  it("reads length and title from extended info lines in odd shapes", () => {
+    const parsed = parsePlaylistFile("#extinf: 12.7 , Title, with comma \na.mp3\n#EXTINF:abc\nb.mp3\n#EXTINF:5\nc.mp3", 10);
+    expect(parsed.entries.map((e) => [e.title, e.seconds])).toEqual([["Title, with comma", 12], [null, null], [null, 5]]);
+  });
+});
+
 describe("PLS", () => {
   const FILE = "[playlist]\nNumberOfEntries=3\nFile2=b.mp3\nTitle2=Second\nLength2=100\nFile1=C:\\a.mp3\nTitle1=First\nLength1=-1\nFile3=http://x/y.mp3\nVersion=2\n";
   it("orders by number, reads titles and lengths, and skips web addresses", () => {
