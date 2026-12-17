@@ -21,13 +21,18 @@ function Form({ initial, onSave, onEdit, saving, result }: { initial: RotationFo
     if (result === "saved") setBaseline(sent.current);
   }, [result]);
   const bad = tried ? badFields(form) : [];
-  const dirty = !sameRotation(form, baseline);
+  // "Saved" ends "unsaved" in the same render; the baseline catches up in a later effect.
+  const dirty = result !== "saved" && !sameRotation(form, baseline);
+  // Read at the moment the page closes, so the answer never lags a render behind.
+  const dirtyNow = useRef(dirty);
+  dirtyNow.current = dirty;
   useEffect(() => {
-    if (!dirty) return undefined;
-    const guard = (event: BeforeUnloadEvent) => event.preventDefault();
+    const guard = (event: BeforeUnloadEvent) => {
+      if (dirtyNow.current) event.preventDefault();
+    };
     window.addEventListener("beforeunload", guard);
     return () => window.removeEventListener("beforeunload", guard);
-  }, [dirty]);
+  }, []);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
