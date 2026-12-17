@@ -11,7 +11,6 @@ import {
   DEFAULT_STALE_AFTER_MS,
   DEFAULT_STUDIO_LOG_MAX_ENTRIES,
   DEFAULT_STUDIO_MAX_APPLY_AHEAD_MS,
-  DEFAULT_TAB_HANDOFF_FADE_MS,
   DEFAULT_TALK_DETECTOR_CONFIG,
   DEFAULT_TARGET_LUFS,
   DEFAULT_TIER_LADDER_CONFIG,
@@ -27,6 +26,7 @@ import {
 import { APPEARANCE_GROUP, HOMEPAGE_GROUP } from "./lookGroups";
 import { AUDIT_GROUP } from "./auditGroup";
 import { LIBRARY_GROUP } from "./libraryGroup";
+import { PLAYER_GROUP, TAB_OWNERSHIP_GROUP } from "./playerGroup";
 import { STATION_GROUP } from "./stationGroup";
 import { LISTENER_VOICE_GROUP } from "./listenerVoiceGroup";
 import { defineGroup, flag, idList, int, intList, num, originList, rate, type GroupValues, type SettingsGroup } from "./fields";
@@ -323,11 +323,6 @@ export const STORAGE_GROUP = defineGroup("storage", "admin", {
   primarySoftCapBytes: int(10_000_000_000, 0, Number.MAX_SAFE_INTEGER),
 });
 
-/** Tab ownership: how playback moves between browser tabs of one station. */
-export const TAB_OWNERSHIP_GROUP = defineGroup("tabOwnership", "public", {
-  /** Fade (ms) when playback moves to another tab. `0` cuts at once. */
-  handoffFadeMs: int(DEFAULT_TAB_HANDOFF_FADE_MS, 0, 10_000),
-});
 
 /** Studio command limits (group 14). */
 export const STUDIO_PROTOCOL_GROUP = defineGroup("studioProtocol", "public", {
@@ -403,6 +398,7 @@ export const SETTINGS_GROUPS = {
   station: STATION_GROUP,
   appearance: APPEARANCE_GROUP,
   homepage: HOMEPAGE_GROUP,
+  player: PLAYER_GROUP,
   listenerVoice: LISTENER_VOICE_GROUP,
 } as const;
 

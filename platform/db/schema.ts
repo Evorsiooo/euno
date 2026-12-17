@@ -218,3 +218,13 @@ export const tracks = sqliteTable(
     index("tracks_object_idx").on(table.storedObjectId),
   ],
 );
+
+/**
+ * What each channel is playing now, for the public now-playing route. Written by the Auto-DJ `advance` step and the
+ * live studio; `payload_json` is a `NowPlayingSnapshot`. One row per channel, replaced on each change.
+ */
+export const nowPlaying = sqliteTable("now_playing", {
+  channelId: text("channel_id").primaryKey(),
+  payloadJson: text("payload_json").notNull(),
+  updatedAtUtcMs: integer("updated_at_utc_ms").notNull(),
+});
