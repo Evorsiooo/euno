@@ -1,3 +1,4 @@
+import { DEFAULT_TAB_HANDOFF_FADE_MS } from "../../core";
 import { defineGroup, flag, int } from "./fields";
 
 /**
@@ -17,4 +18,10 @@ export const PLAYER_GROUP = defineGroup("player", "public", {
   idleCheckIntervalMs: int(15_000, 1_000, 600_000),
   deckPreRollMs: int(400, 0, 10_000),
   rateRampStepMs: int(50, 10, 5_000),
+});
+
+/** Tab ownership: how playback moves between browser tabs of one station. */
+export const TAB_OWNERSHIP_GROUP = defineGroup("tabOwnership", "public", {
+  /** Fade (ms) when playback moves to another tab. `0` cuts at once. */
+  handoffFadeMs: int(DEFAULT_TAB_HANDOFF_FADE_MS, 0, 10_000),
 });
