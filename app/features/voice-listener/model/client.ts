@@ -1,4 +1,5 @@
 import { field } from "../../../entities/session/json";
+import { requestLimit } from "../../../entities/session/requestLimit";
 import type { DriverLoader, ListenerJoin, ListenerVoiceDriver } from "./driver";
 import type { ListenerVoiceSettings } from "./settings";
 
@@ -144,18 +145,20 @@ export class ListenerVoiceClient {
   }
 
   private async post(path: string, signal: AbortSignal): Promise<{ status: number; body: unknown } | null> {
-    const limit = AbortSignal.timeout(this.deps.requestTimeoutSeconds() * 1000);
+    const limit = requestLimit(signal, this.deps.requestTimeoutSeconds());
     try {
       const response = await (this.deps.fetch ?? fetch)(path, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ channelId: this.deps.channelId }),
         credentials: "same-origin",
-        signal: AbortSignal.any([signal, limit]),
+        signal: limit.signal,
       });
       return { status: response.status, body: await response.json().catch(() => null) };
     } catch {
       return null;
+    } finally {
+      limit.done();
     }
   }
 

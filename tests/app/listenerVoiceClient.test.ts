@@ -263,3 +263,39 @@ describe("listener voice client", () => {
     await s.client.stop();
   });
 });
+
+describe("ListenerVoiceClient on a browser without AbortSignal.timeout and AbortSignal.any", () => {
+  it("still gives up on a request that never answers", async () => {
+    vi.useFakeTimers();
+    const signal = AbortSignal as unknown as { timeout?: unknown; any?: unknown };
+    const saved = { timeout: signal.timeout, any: signal.any };
+    signal.timeout = undefined;
+    signal.any = undefined;
+    try {
+      const statuses: ListenerVoiceStatus[] = [];
+      let aborted = false;
+      const client = new ListenerVoiceClient({
+        channelId: "main",
+        settings: () => ({ ...LISTENER_VOICE_FALLBACK, retryBaseMs: 1000, retryMaxMs: 8000, retryJitterRatio: 0 }),
+        requestTimeoutSeconds: () => 5,
+        loadDriver: async () => null,
+        onStatus: (s) => statuses.push(s),
+        fetch: ((_path: string, init?: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => {
+              aborted = true;
+              reject(new Error("aborted"));
+            });
+          })) as unknown as typeof fetch,
+      });
+      client.start();
+      await vi.advanceTimersByTimeAsync(6_000);
+      expect(aborted).toBe(true);
+      await client.stop();
+    } finally {
+      signal.timeout = saved.timeout;
+      signal.any = saved.any;
+      vi.useRealTimers();
+    }
+  });
+});
