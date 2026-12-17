@@ -75,7 +75,7 @@ test.describe("shell geometry", () => {
 
   for (const width of WIDTHS.filter((w) => w >= TABLET_PX)) {
     for (const theme of THEMES) {
-      for (const path of ["/admin", "/studio", "/admin/settings/limits"]) {
+      for (const path of ["/admin", "/studio", "/admin/settings/limits", "/admin/users"]) {
         test(`station name row and page header line up at ${width}px, ${theme}, ${path}`, async ({ page }) => {
           await openPage(page, path, { width }, theme);
           const brand = await page.getByTestId("brand-row").boundingBox();
