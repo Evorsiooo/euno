@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../../shared/ui/button";
 import { TextField } from "../../../shared/ui/field";
 import { Section } from "../../../shared/ui/section";
@@ -10,9 +10,18 @@ import { badFields, FIELDS, rotationBody, rotationFromSettings, sameRotation, ty
 function Form({ initial, onSave, onEdit, saving, result }: { initial: RotationForm; onSave: (body: unknown) => void; onEdit: () => void; saving: boolean; result: Parameters<typeof ResultNotice>[0]["result"] }) {
   const [form, setForm] = useState(initial);
   const [tried, setTried] = useState(false);
-  useEffect(() => setForm(initial), [initial]);
+  // What is saved: the loaded values, then whatever was last saved, so "unsaved" ends after a successful save.
+  const [baseline, setBaseline] = useState(initial);
+  const sent = useRef(initial);
+  useEffect(() => {
+    setForm(initial);
+    setBaseline(initial);
+  }, [initial]);
+  useEffect(() => {
+    if (result === "saved") setBaseline(sent.current);
+  }, [result]);
   const bad = tried ? badFields(form) : [];
-  const dirty = !sameRotation(form, initial);
+  const dirty = !sameRotation(form, baseline);
   useEffect(() => {
     if (!dirty) return undefined;
     const guard = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -22,7 +31,9 @@ function Form({ initial, onSave, onEdit, saving, result }: { initial: RotationFo
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
-    if (badFields(form).length === 0) onSave(rotationBody(form));
+    if (badFields(form).length !== 0) return;
+    sent.current = form;
+    onSave(rotationBody(form));
   };
   return (
     <form onSubmit={submit} noValidate className="flex max-w-dialog min-w-0 flex-col" aria-label="Rotation">

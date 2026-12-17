@@ -158,6 +158,8 @@ test.describe("Rotation settings page (Phase 4 step 2, part E3)", () => {
     await page.getByLabel("Same artist again after (minutes)").fill("0");
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+    // After a save nothing is "unsaved": closing the page must not ask.
+    expect(await page.evaluate(() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; })).toBe(false);
     expect(mock.puts).toEqual([{ key: "rotation", body: { trackSeparationMinutes: 240, artistSeparationMinutes: 0, albumSeparationMinutes: 120 } }]);
   });
 
@@ -177,6 +179,11 @@ test.describe("Rotation settings page (Phase 4 step 2, part E3)", () => {
     await page.getByLabel("Same album again after (minutes)").fill("99999999");
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("Check the details and try again.")).toBeVisible();
+    expect(mock.puts).toEqual([{ key: "rotation", body: { trackSeparationMinutes: 240, artistSeparationMinutes: 60, albumSeparationMinutes: 99_999_999 } }]);
+    await page.getByLabel("Same album again after (minutes)").fill("");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Enter a whole number of minutes.")).toBeVisible();
+    expect(mock.puts).toHaveLength(1);
     const down = withRotation({ failLoad: true });
     const other = await page.context().newPage();
     await open(other, down, "/admin/settings/rotation");
