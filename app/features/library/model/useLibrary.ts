@@ -15,6 +15,7 @@ export function useTrackList(search: string, jingle: JingleFilter): { readonly s
   const [round, setRound] = useState(0);
   const running = useRef<AbortController | null>(null);
   const shownQuery = useRef<string | null>(null);
+  const firstPage = useRef(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -23,8 +24,10 @@ export function useTrackList(search: string, jingle: JingleFilter): { readonly s
     const key = `${search}\n${jingle}`;
     if (shownQuery.current !== key) setState({ status: "loading" });
     shownQuery.current = key;
+    firstPage.current = true;
     send("GET", listPath(search, jingle, null), undefined, controller.signal)
       .then((reply) => {
+        firstPage.current = false;
         const page = reply !== null && reply.status === 200 ? pageFromAnswer(reply.body) : null;
         setState((now) => {
           if (page !== null) return { status: "ready", ...page, loadingMore: false, moreFailed: false };
@@ -42,7 +45,7 @@ export function useTrackList(search: string, jingle: JingleFilter): { readonly s
 
   const more = useCallback(() => {
     const current = latest.current;
-    if (current.status !== "ready" || current.next === null || current.loadingMore) return;
+    if (current.status !== "ready" || current.next === null || current.loadingMore || firstPage.current) return;
     const controller = new AbortController();
     running.current = controller;
     setState({ ...current, loadingMore: true, moreFailed: false });

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "../../../shared/ui/button";
 import { ConfirmDialog } from "../../../shared/ui/dialog";
 import { TextField } from "../../../shared/ui/field";
@@ -119,6 +119,7 @@ export function LibraryScreen({ addTracks }: { addTracks?: ReactNode }) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [opened, setOpened] = useState<TrackRow | null>(null);
   const removal = useLibraryAction();
+  const searchRef = useRef<HTMLFormElement>(null);
 
   // Forget a selection that is no longer on screen (a new search, or tracks that were deleted).
   useEffect(() => {
@@ -144,6 +145,7 @@ export function LibraryScreen({ addTracks }: { addTracks?: ReactNode }) {
       if (result?.kind !== "ok") return;
       setSelected(new Set());
       reload();
+      searchRef.current?.querySelector("input")?.focus();
     });
   };
   const count = selected.size;
@@ -157,10 +159,10 @@ export function LibraryScreen({ addTracks }: { addTracks?: ReactNode }) {
         title="Library"
         tools={
           <>
-            <form role="search" onSubmit={submit} className="min-w-0 flex-1">
+            <form ref={searchRef} role="search" onSubmit={submit} className="min-w-0 flex-1">
               <TextField label="Search tracks" hideLabel type="search" name="search" placeholder="Search title, artist or album" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
             </form>
-            <Tabs variant="segmented" label="Filter by jingle" items={FILTERS} onValueChange={(id) => setJingle(id as JingleFilter)} />
+            <Tabs variant="segmented" label="Filter by jingle" items={FILTERS} value={jingle} onValueChange={(id) => setJingle(id as JingleFilter)} />
           </>
         }
         {...(addTracks === undefined ? {} : { end: addTracks })}
@@ -168,9 +170,9 @@ export function LibraryScreen({ addTracks }: { addTracks?: ReactNode }) {
       <div className="flex min-w-0 flex-col gap-4 p-4 tablet:p-6">
         {count === 0 ? null : (
           <div className="flex min-w-0 flex-wrap items-center gap-3" role="group" aria-label="Selected tracks">
-            <p className="text-body font-semibold text-fg">{count === 1 ? "1 track selected" : `${count} tracks selected`}</p>
+            <p role="status" className="text-body font-semibold text-fg">{count === 1 ? "1 track selected" : `${count} tracks selected`}</p>
             <ConfirmDialog
-              trigger={<Button variant="danger">Delete</Button>}
+              trigger={<Button variant="danger" disabled={removal.pending} focusableWhenDisabled>Delete</Button>}
               title={count === 1 ? "Delete 1 track?" : `Delete ${count} tracks?`}
               description="They are also removed from playlists. This cannot be undone."
               confirmLabel={count === 1 ? "Delete track" : "Delete tracks"}

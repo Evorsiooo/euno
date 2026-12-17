@@ -79,6 +79,7 @@ test.describe("list, search and filter", () => {
     await expect(page.getByText("No tracks match.")).toBeVisible();
     await page.getByRole("button", { name: "Clear filters" }).click();
     await expect(page.getByRole("row")).toHaveCount(4);
+    await expect(page.getByRole("tab", { name: "All", exact: true })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("searchbox", { name: "Search tracks" })).toHaveValue("");
   });
 
@@ -186,6 +187,7 @@ test.describe("delete", () => {
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete tracks" }).click();
     await expect(page.getByRole("row")).toHaveCount(2);
     await expect(page.getByText("tracks selected")).toHaveCount(0);
+    await expect(page.getByRole("searchbox", { name: "Search tracks" })).toBeFocused();
     expect(mock.posts).toEqual([{ path: "/api/admin/library/delete", body: { ids: [id(1), id(3)] } }]);
   });
 
