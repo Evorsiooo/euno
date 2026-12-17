@@ -27,3 +27,18 @@ describe("embedFromAnswer", () => {
     expect(embedFromAnswer({ settings: { embed: { pollIntervalSeconds: 30, theme: "dark" } } })).toEqual({ pollIntervalSeconds: 30, theme: "dark" });
   });
 });
+
+import { EMBED_GROUP } from "../../platform/settings/embedGroup";
+
+describe("the frame's fallback values match the server's starting values", () => {
+  it("is the same", () => {
+    expect(EMBED_FALLBACK).toEqual({ pollIntervalSeconds: EMBED_GROUP.defaults.pollIntervalSeconds, theme: EMBED_GROUP.defaults.theme });
+  });
+  it("accepts the server's bounds and refuses just outside them", () => {
+    expect(EMBED_GROUP.schema.safeParse({ pollIntervalSeconds: 5, theme: "dark" }).success).toBe(true);
+    expect(EMBED_GROUP.schema.safeParse({ pollIntervalSeconds: 300, theme: "dark" }).success).toBe(true);
+    expect(EMBED_GROUP.schema.safeParse({ pollIntervalSeconds: 4, theme: "dark" }).success).toBe(false);
+    expect(embedFromAnswer({ settings: { embed: { pollIntervalSeconds: 4 } } }).pollIntervalSeconds).toBe(15);
+    expect(embedFromAnswer({ settings: { embed: { pollIntervalSeconds: 301 } } }).pollIntervalSeconds).toBe(15);
+  });
+});

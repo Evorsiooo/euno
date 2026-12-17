@@ -19,7 +19,7 @@ Replace `https://radio.example.com` with your station's address and paste this w
 ```
 
 - It is one compact row (track, mode, Play, "Open station") and works from 320 px wide. You choose the frame size.
-- The theme (light, dark or follow the visitor's device) and how often it refreshes are admin settings in the `embed` group.
+- The theme (light, dark or follow the visitor's device) and how often it refreshes (every 15 seconds by default; a longer time uses fewer requests) are admin settings in the `embed` group.
 - While the page is in a background tab the player stops asking the station for updates.
 
 ## The now-playing data
@@ -30,7 +30,7 @@ Your own page can read what is on air without the iframe:
 GET https://radio.example.com/api/now-playing
 ```
 
-It answers with JSON: `mode` (`live`, `auto_dj` or `offline`), `voiceLive`, and `track` (`title` and `artist`, or `null`). It is public, cached and open to every website, so reading it from a page needs no sign-in and costs the station nothing per visitor. Please read it at most every 15 seconds and only while your page is visible. A query string does not change the answer.
+It answers with JSON: `mode` (`live`, `auto_dj` or `offline`), `voiceLive`, and `track` (`title` and `artist`, or `null`). It is public, cached and open to every website, so reading it from a page needs no sign-in. Most requests are answered from the cache, but a request that reaches the station's server still counts against a free hosting plan, so please read it no more often than every 15 seconds, and only while your page is visible. A longer interval protects the free plan. A query string does not change the answer.
 
 ## What is not settled yet (UNKNOWN until a real run)
 

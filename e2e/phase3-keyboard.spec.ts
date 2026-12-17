@@ -94,12 +94,14 @@ for (const theme of THEMES) {
     for (const target of FRAME_PAGES) {
       for (const width of [320, 375, 768, 1280]) {
         test(`${target.name} at ${width}px`, async ({ page }) => {
-          await openPage(page, target.path, { width, height: 900 }, theme);
           if (target.path === "/embed") {
-            // The embed frame holds only an empty slot: Tab leaves the page at once.
-            expect(await tagStops(page)).toBe(0);
-            return;
+            // The embed frame reads the station's now-playing answer; the test answers it, so the frame is filled.
+            await page.route("**/api/now-playing**", (route) =>
+              route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, nowPlaying: { mode: "auto_dj", voiceLive: false, track: { title: "Slow Morning", artist: "The Quiet Hours" } } }) }),
+            );
           }
+          await openPage(page, target.path, { width, height: 900 }, theme);
+          if (target.path === "/embed") await expect(page.getByRole("region", { name: "Radio player" })).toContainText("Slow Morning");
           await expectTabOrder(page, `${target.path} ${width}px`);
         });
       }
