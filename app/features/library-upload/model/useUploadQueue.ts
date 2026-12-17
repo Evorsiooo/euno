@@ -1,20 +1,22 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { field } from "../../../entities/session/json";
 import { makePrepare } from "./browserPrepare";
 import { createBrowserPreparePool, type PrepareSettings } from "./prepare";
 import { UploadQueue } from "./queue";
 import type { FileRow, UploadLimits } from "./types";
 import { putBytes, uploadApi } from "./uploadApi";
+import { importPlaylist, readPlaylistText, reportLines, type ImportLimits } from "./playlistImport";
 import { DEFAULT_PREPARE_ANALYSIS_OPTIONS } from "../../../../core";
 
 /** The admin numbers this flow reads. Until they arrive (or if they cannot be read) these cautious values are used. */
 /** Equal to the seeds of the admin groups `prepare` and `library` (a test keeps them equal), so a page that cannot read the settings behaves like a fresh install. */
-export const UPLOAD_FALLBACK: { prepare: PrepareSettings; batch: number; maxTagLength: number; requestSeconds: number; stallSeconds: number } = {
+export const UPLOAD_FALLBACK: { prepare: PrepareSettings; batch: number; maxTagLength: number; requestSeconds: number; stallSeconds: number; importLimits: ImportLimits } = {
   prepare: { ...DEFAULT_PREPARE_ANALYSIS_OPTIONS, parallelJobs: 2, jobTimeoutSeconds: 120, maxTrackSeconds: 900, decodeSampleRate: 44_100 },
   batch: 50,
   maxTagLength: 200,
   requestSeconds: 60,
   stallSeconds: 60,
+  importLimits: { maxFileBytes: 1_000_000, maxEntries: 2_000, maxTracksPerChange: 50, maxNameLength: 100 },
 };
 
 const num = (value: unknown): number | undefined => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
@@ -28,9 +30,19 @@ async function readGroup(key: string): Promise<unknown> {
   }
 }
 
+function importLimitsOf(library: unknown, playlists: unknown): ImportLimits {
+  const d = UPLOAD_FALLBACK.importLimits;
+  return {
+    maxFileBytes: num(field(library, "maxImportFileBytes")) ?? d.maxFileBytes,
+    maxEntries: num(field(library, "maxImportEntries")) ?? d.maxEntries,
+    maxTracksPerChange: num(field(playlists, "maxTracksPerChange")) ?? d.maxTracksPerChange,
+    maxNameLength: num(field(playlists, "maxNameLength")) ?? d.maxNameLength,
+  };
+}
+
 /** Reads the `prepare` and `library` settings once, before the first file is added; every round then asks for the latest read. */
 async function readSettings(): Promise<typeof UPLOAD_FALLBACK> {
-  const [prepare, library] = await Promise.all([readGroup("prepare"), readGroup("library")]);
+  const [prepare, library, playlists] = await Promise.all([readGroup("prepare"), readGroup("library"), readGroup("playlists")]);
   const merged: Record<string, unknown> = { ...UPLOAD_FALLBACK.prepare };
   if (typeof prepare === "object" && prepare !== null) {
     for (const key of Object.keys(UPLOAD_FALLBACK.prepare)) {
@@ -44,6 +56,7 @@ async function readSettings(): Promise<typeof UPLOAD_FALLBACK> {
     maxTagLength: num(field(library, "maxTagLength")) ?? UPLOAD_FALLBACK.maxTagLength,
     requestSeconds: num(field(library, "uploadRequestSeconds")) ?? UPLOAD_FALLBACK.requestSeconds,
     stallSeconds: num(field(library, "uploadStallSeconds")) ?? UPLOAD_FALLBACK.stallSeconds,
+    importLimits: importLimitsOf(library, playlists),
   };
 }
 
@@ -53,12 +66,16 @@ async function readSettings(): Promise<typeof UPLOAD_FALLBACK> {
  */
 export function useUploadQueue(onAdded: () => void): {
   readonly rows: readonly FileRow[];
+  /** One short report (a few lines) per playlist file that was brought in. */
+  readonly reports: readonly (readonly string[])[];
   readonly add: (files: readonly File[]) => void;
   readonly retry: (id: string) => void;
   readonly retryAll: () => void;
   readonly cancel: () => void;
   readonly clear: () => void;
 } {
+  const [reports, setReports] = useState<readonly (readonly string[])[]>([]);
+  const pending = useRef<{ ids: readonly string[]; files: readonly File[] }[]>([]);
   const settings = useRef(UPLOAD_FALLBACK);
   const onAddedRef = useRef(onAdded);
   onAddedRef.current = onAdded;
@@ -95,13 +112,62 @@ export function useUploadQueue(onAdded: () => void): {
     return () => window.removeEventListener("beforeunload", ask);
   }, [queue]);
 
+  const flush = useRef(() => undefined as void);
+  flush.current = () => {
+    const rowsNow = queue.queue.getSnapshot();
+    const ended = (id: string) => ["done", "failed"].includes(rowsNow.find((row) => row.id === id)?.status ?? "done");
+    const ready = pending.current.filter((batch) => batch.ids.every(ended));
+    pending.current = pending.current.filter((batch) => !ready.includes(batch));
+    for (const batch of ready) {
+      const added = batch.ids.flatMap((id) => {
+        const trackId = queue.queue.trackIdOf(id);
+        const name = rowsNow.find((row) => row.id === id)?.name;
+        return trackId === null || name === undefined ? [] : [{ fileName: name, trackId }];
+      });
+      void importAll(batch.files, added, settings.current.importLimits).then((lines) => setReports((now) => [...now, ...lines]));
+    }
+  };
+  useEffect(() => queue.queue.subscribe(() => flush.current()), [queue]);
+
   const rows = useSyncExternalStore(queue.queue.subscribe, queue.queue.getSnapshot);
   return {
     rows,
-    add: (files) => queue.queue.add(files),
+    reports,
+    add: (files) => {
+      const isPlaylist = (file: File) => /\.(m3u8?|pls)$/i.test(file.name);
+      const ids = queue.queue.add(files.filter((file) => !isPlaylist(file)));
+      const lists = files.filter(isPlaylist);
+      if (lists.length > 0) {
+        pending.current.push({ ids, files: lists });
+        flush.current();
+      }
+    },
     retry: (id) => queue.queue.retry(id),
     retryAll: () => queue.queue.retryAllFailed(),
     cancel: () => queue.queue.cancel(),
-    clear: () => queue.queue.clearFinished(),
+    clear: () => {
+      queue.queue.clearFinished();
+      setReports([]);
+    },
   };
+}
+
+async function send(path: string, body: unknown): Promise<{ status: number; body: unknown } | null> {
+  try {
+    const response = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin" });
+    return { status: response.status, body: await response.json().catch(() => null) };
+  } catch {
+    return null;
+  }
+}
+
+/** Brings each playlist file in with the files added alongside it, and gives one short report per file. */
+async function importAll(files: readonly File[], added: readonly { fileName: string; trackId: string }[], limits: ImportLimits): Promise<readonly (readonly string[])[]> {
+  const reports: (readonly string[])[] = [];
+  for (const file of files) {
+    const text = await readPlaylistText(file, limits.maxFileBytes);
+    if (text === null) reports.push([`Could not read "${file.name}". It may be too big.`]);
+    else reports.push(reportLines(await importPlaylist({ fileName: file.name, text, added, limits, send })));
+  }
+  return reports;
 }

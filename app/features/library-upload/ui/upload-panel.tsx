@@ -5,7 +5,7 @@ import { Surface } from "../../../shared/ui/surface";
 import { STATUS_LABEL } from "../model/messages";
 import type { FileRow } from "../model/types";
 
-const ACCEPT = "audio/mpeg,audio/mp4,.mp3,.m4a";
+const ACCEPT = "audio/mpeg,audio/mp4,.mp3,.m4a,.m3u,.m3u8,.pls";
 
 /** The main button of the Library: opens the file picker. The chosen files go to `onChoose`. */
 export function AddTracksButton({ onChoose }: { onChoose: (files: readonly File[]) => void }) {
@@ -84,27 +84,30 @@ function Row({ row, onRetry }: { row: FileRow; onRetry: (id: string) => void }) 
  */
 export function UploadPanel({
   rows,
+  reports = [],
   onRetry,
   onRetryAll,
   onCancel,
   onClear,
 }: {
   rows: readonly FileRow[];
+  /** Short reports of imported playlist files, one list of lines each. */
+  reports?: readonly (readonly string[])[];
   onRetry: (id: string) => void;
   onRetryAll: () => void;
   onCancel: () => void;
   onClear: () => void;
 }) {
-  if (rows.length === 0) return null;
+  if (rows.length === 0 && reports.length === 0) return null;
   const busy = rows.some((row) => row.status !== "done" && row.status !== "failed");
   const failed = rows.some((row) => row.status === "failed");
-  const finished = rows.some((row) => row.status === "done" || row.status === "failed");
+  const finished = reports.length > 0 || rows.some((row) => row.status === "done" || row.status === "failed");
   return (
     <Surface aria-label="Adding tracks" role="region" className="flex flex-col gap-2">
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         <h2 className="text-body font-semibold text-fg">Adding tracks</h2>
         <p role="status" className="min-w-0 flex-1 text-caption text-fg-muted">
-          {summary(rows)}
+          {rows.length === 0 ? "Playlist file" : summary(rows)}
         </p>
         {busy ? (
           <Button variant="secondary" onClick={onCancel}>
@@ -122,6 +125,15 @@ export function UploadPanel({
           </Button>
         ) : null}
       </div>
+      {reports.map((lines, index) => (
+        <div key={index} role="status" className="flex min-w-0 flex-col gap-1 text-caption text-fg">
+          {lines.map((line) => (
+            <p key={line} className="break-anywhere">
+              {line}
+            </p>
+          ))}
+        </div>
+      ))}
       <ul className="flex min-w-0 flex-col divide-y divide-line">
         {rows.map((row) => (
           <Row key={row.id} row={row} onRetry={onRetry} />

@@ -133,6 +133,28 @@ test.describe("add tracks", () => {
   });
 });
 
+test.describe("playlist file", () => {
+  test("a playlist file added with its audio makes a playlist and reports what matched", async ({ page }) => {
+    const seen = await serve(page);
+    const calls: { path: string; body: Record<string, unknown> }[] = [];
+    await page.route("**/api/admin/playlists/**", (route) => {
+      const path = new URL(route.request().url()).pathname;
+      calls.push({ path, body: JSON.parse(route.request().postData() ?? "{}") as Record<string, unknown> });
+      return json(route, path.endsWith("/save") ? { ok: true, id: "22222222-2222-2222-2222-222222222222" } : { ok: true, added: 1 });
+    });
+    await openPage(page, "/admin/library", { width: 1280, height: 800 }, "light");
+    await page.getByTestId("add-tracks-input").setInputFiles([
+      { name: "night-drive.mp3", mimeType: "audio/mpeg", buffer: MP3 },
+      { name: "evening.m3u", mimeType: "audio/x-mpegurl", buffer: Buffer.from("#EXTM3U\nnight-drive.mp3\nmissing.mp3\n") },
+    ]);
+    await expect(panel(page)).toContainText('Made the playlist "evening" with 1 track.', { timeout: 30_000 });
+    await expect(panel(page)).toContainText("Skipped 1 entry with no matching file: missing.mp3.");
+    expect(seen.finishes).toHaveLength(1);
+    expect(calls.map((c) => c.path)).toEqual(["/api/admin/playlists/save", "/api/admin/playlists/tracks/add"]);
+    expect(calls[1]?.body).toEqual({ id: "22222222-2222-2222-2222-222222222222", trackIds: ["t"] });
+  });
+});
+
 test.describe("layout", () => {
   for (const theme of THEMES) {
     for (const width of [320, 375, 768, 1280]) {
