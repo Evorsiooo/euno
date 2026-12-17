@@ -20,7 +20,7 @@ export type MediaMetadataFactory = (init: {
   title: string;
   artist: string;
   album: string;
-  artwork: readonly { src: string }[];
+  artwork: { src: string }[];
 }) => unknown;
 
 /**

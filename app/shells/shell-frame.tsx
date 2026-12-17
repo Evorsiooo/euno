@@ -5,6 +5,7 @@ import { Drawer } from "../shared/ui/drawer";
 import { IconButton } from "../shared/ui/button";
 import { navigate } from "../navigation/location";
 import { AccountMenu } from "../widgets/account-menu";
+import { PlayerBar } from "../widgets/player";
 import { NavLink } from "./nav-link";
 import { Slot } from "./slot";
 
@@ -80,7 +81,11 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
               <AccountMenu onNavigate={navigate} compact />
             </footer>
           ) : null}
-          {shell === "public" ? <Slot id="player.bar" /> : null}
+          {shell === "public" ? (
+            <Slot id="player.bar">
+              <PlayerBar />
+            </Slot>
+          ) : null}
         </div>
       </div>
     </div>
