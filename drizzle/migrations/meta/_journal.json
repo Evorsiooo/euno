@@ -71,6 +71,13 @@
       "when": 1797437381253,
       "tag": "0009_now_playing",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797467995588,
+      "tag": "0010_playlists",
+      "breakpoints": true
     }
   ]
 }

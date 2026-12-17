@@ -3,8 +3,10 @@ import { AuditScreen } from "./features/audit/ui/audit-screen";
 import { OverviewScreen } from "./features/setup/ui/overview-screen";
 import { AppearanceScreen } from "./features/look-settings/ui/appearance-screen";
 import { HomepageScreen } from "./features/look-settings/ui/homepage-screen";
+import { PlaylistsScreen } from "./features/playlists/ui/playlists-screen";
 import { StationScreen } from "./features/station-settings/ui/station-screen";
 import { UsersScreen } from "./features/users/ui/users-screen";
+import { LibraryScreen } from "./features/library/ui/library-screen";
 import { AuthScreens } from "./features/auth/ui/auth-screens";
 import { navigate, usePathname } from "./navigation/location";
 import { findRoute } from "./navigation/registry";
@@ -24,7 +26,9 @@ const Showcase = import.meta.env.DEV ? lazy(() => import("./widgets/showcase")) 
 /** The screens built so far, by address. Every other address still shows the empty frame (Phase 4 builds them one step at a time). */
 const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/admin": () => <OverviewScreen onNavigate={navigate} />,
+  "/admin/playlists": () => <PlaylistsScreen />,
   "/admin/users": () => <UsersScreen />,
+  "/admin/library": () => <LibraryScreen />,
   "/admin/settings/station": () => <StationScreen />,
   "/admin/settings/appearance": () => <AppearanceScreen />,
   "/admin/settings/homepage": () => <HomepageScreen />,

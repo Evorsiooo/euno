@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { FRAME_PAGES, LONG, SHOWCASE_PATH, THEMES, openPage } from "./uiHelpers";
+import { FRAME_PAGES, LONG, SHOWCASE_PATH, THEMES, openPage, stubNowPlaying } from "./uiHelpers";
 
 /**
  * Phase 3 keyboard checks (roadmap, Phase 3 exit gate), in Chromium and WebKit:
@@ -94,12 +94,7 @@ for (const theme of THEMES) {
     for (const target of FRAME_PAGES) {
       for (const width of [320, 375, 768, 1280]) {
         test(`${target.name} at ${width}px`, async ({ page }) => {
-          if (target.path === "/embed") {
-            // The embed frame reads the station's now-playing answer; the test answers it, so the frame is filled.
-            await page.route("**/api/now-playing**", (route) =>
-              route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, nowPlaying: { mode: "auto_dj", voiceLive: false, track: { title: "Slow Morning", artist: "The Quiet Hours" } } }) }),
-            );
-          }
+          if (target.path === "/embed") await stubNowPlaying(page);
           await openPage(page, target.path, { width, height: 900 }, theme);
           if (target.path === "/embed") await expect(page.getByRole("region", { name: "Radio player" })).toContainText("Slow Morning");
           await expectTabOrder(page, `${target.path} ${width}px`);

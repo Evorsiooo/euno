@@ -53,7 +53,13 @@
   }
 }
 
+/* Bottom padding that keeps a bar clear of a phone's home indicator, never less than the normal 8 px. */
+@utility pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
 /* Motion blocks: compositor-only, built from the closed duration and easing tokens. */
+
 @utility motion-fade {
   transition-property: opacity;
   transition-duration: var(--motion-duration-base);
