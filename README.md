@@ -2,7 +2,7 @@
 
 A source-available (FSL-1.1-MIT, converts to MIT), serverless, browser-mixed webradio platform — combining an **"Icecast" audio/broadcast core** with an **"Azuracast" public player, schedule, live studio, and admin layer**.
 
-> **Status:** Phases 0 to 3 are complete (Phase 2: core broadcast engine & `platform/` spine, [phase-2-final](docs/reviews/phase-2-final.md); Phase 3: UI plan, tokens, shared blocks and empty page frames, [phase-3-final](docs/reviews/phase-3-final.md); each with CI green and a stored independent review). Some things are only checked by tests, not by real accounts or phones yet; the roadmap lists them as UNKNOWN. Phase 4 (the real screens) is next. See the [Build Roadmap](docs/roadmap.md) and [Open Questions](docs/open-questions.md).
+> **Status:** Phases 0 to 3 are complete (Phase 2: core broadcast engine & `platform/` spine, [phase-2-final](docs/reviews/phase-2-final.md); Phase 3: UI plan, tokens, shared blocks and empty page frames, [phase-3-final](docs/reviews/phase-3-final.md); each with CI green and a stored independent review). Some things are only checked by tests, not by real accounts or phones yet; the roadmap lists them as UNKNOWN. Phase 4 (the real screens) is being built. See the [Build Roadmap](docs/roadmap.md) and [Open Questions](docs/open-questions.md).
 
 ## Quick Verification Commands
 
@@ -29,7 +29,7 @@ Required bindings declared in [wrangler.jsonc](wrangler.jsonc):
 - `COORDINATOR` — SQLite-backed Durable Object (`ChannelCoordinator`, `new_sqlite_classes` Free-plan migration)
 - `ASSETS` — Workers Static Assets (`dist/client`, SPA fallback)
 - The app applies its own migrations on the first request (ADR 0003); you run no migration command. Do not mix: running `wrangler d1 migrations apply` on a database the app has already migrated fails with "table exists".
-- Current deploy scope: empty page frames (the real screens are Phase 4) plus `/api/health` and `/api/clock`; sign-in needs only the setup code below.
+- Current deploy scope: the Phase 4 screens are being added (see the [roadmap](docs/roadmap.md) checklist); sign-in needs only the setup code below.
 - Secrets (`npx wrangler secret put <NAME>`):
   - `SESSION_SECRET` (optional, minimum 32 characters; if unset the app makes one and keeps it in its database, see ADR 0004)
   - `CROSS_ORIGIN_SSO_SECRET` (optional; minimum 32 characters for signed external-site SSO handoff)
