@@ -9,18 +9,18 @@ import { Heading } from "./heading";
  */
 export function TopBar({ title, level = 1, tools, end, className }: { title: string; level?: 1 | 2; tools?: ReactNode; end?: ReactNode; className?: string }) {
   return (
-    <header className={cx("z-2 flex min-w-0 flex-wrap items-center gap-x-3 border-b border-line bg-canvas px-3 tablet:sticky tablet:top-0 tablet:h-bar tablet:flex-nowrap tablet:px-5", className)}>
-      <div className="flex min-h-bar min-w-0 items-center">
+    <header className={cx("z-2 flex min-w-0 flex-wrap items-center gap-x-3 border-b border-line bg-canvas tablet:sticky tablet:top-0 tablet:h-bar tablet:flex-nowrap tablet:px-5", className)}>
+      <div className="flex min-h-bar min-w-0 items-center pl-3 tablet:pl-0">
         <Heading level={level} size="heading" className="max-w-full">
           {title}
         </Heading>
       </div>
       {tools === undefined ? null : (
-        <div className="order-3 -mx-3 flex min-w-0 basis-full flex-wrap items-center gap-2 border-t border-line px-3 py-2 tablet:order-2 tablet:mx-0 tablet:flex-1 tablet:basis-0 tablet:flex-nowrap tablet:border-t-0 tablet:p-0">
+        <div className="order-3 flex min-w-0 basis-full flex-wrap items-center gap-2 border-t border-line px-3 py-2 tablet:order-2 tablet:flex-1 tablet:basis-0 tablet:flex-nowrap tablet:border-t-0 tablet:p-0">
           {tools}
         </div>
       )}
-      {end === undefined ? null : <div className="order-2 ml-auto flex max-w-full min-w-0 items-center gap-2 tablet:order-3">{end}</div>}
+      {end === undefined ? null : <div className="order-2 ml-auto flex max-w-full min-w-0 items-center gap-2 pr-3 tablet:order-3 tablet:pr-0">{end}</div>}
     </header>
   );
 }
