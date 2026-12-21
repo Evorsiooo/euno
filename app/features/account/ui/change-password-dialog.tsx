@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Button } from "../../../shared/ui/button";
+import { Button, IconButton } from "../../../shared/ui/button";
 import { Dialog } from "../../../shared/ui/dialog";
 import { TextField } from "../../../shared/ui/field";
 import { Notice } from "../../../shared/ui/notice";
@@ -44,7 +44,7 @@ function Form() {
 /** "Change password" from the account menu (ux-spec 3.6). The form is rebuilt each time the dialog opens, so nothing typed is kept. */
 export function ChangePasswordDialog() {
   return (
-    <Dialog trigger={<Button variant="quiet" className="justify-start border border-transparent px-3! font-medium">Change password</Button>} title="Change password" closeLabel="Close">
+    <Dialog trigger={<IconButton label="Change password" title="Change password" icon="key" className="min-h-8 w-8 min-w-8" />} title="Change password" closeLabel="Close">
       <Form />
     </Dialog>
   );

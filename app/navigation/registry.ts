@@ -16,6 +16,8 @@ export type NavEntry = {
   readonly id: string;
   readonly label: string;
   readonly path: string;
+  /** Small heading above a run of entries in the side menu. */
+  readonly group?: string;
   /** Second level (two levels at most). Shown under the entry while the person is inside it. */
   readonly children?: readonly NavEntry[];
 };
@@ -45,7 +47,7 @@ const SETTINGS_PAGES: readonly NavEntry[] = [
 export const NAVIGATION: Readonly<Record<ShellId, readonly NavEntry[]>> = {
   public: [
     { id: "home", label: "Home", path: "/" },
-    { id: "schedule", label: "Schedule", path: "/schedule" },
+    { id: "schedule", group: "Radio", label: "Schedule", path: "/schedule" },
     { id: "replays", label: "Replays", path: "/replays" },
   ],
   studio: [
@@ -55,12 +57,12 @@ export const NAVIGATION: Readonly<Record<ShellId, readonly NavEntry[]>> = {
   ],
   admin: [
     { id: "overview", label: "Overview", path: "/admin" },
-    { id: "library", label: "Library", path: "/admin/library" },
-    { id: "playlists", label: "Playlists", path: "/admin/playlists" },
+    { id: "library", group: "Radio", label: "Library", path: "/admin/library" },
+    { id: "playlists", group: "Radio", label: "Playlists", path: "/admin/playlists" },
     { id: "schedule", label: "Schedule", path: "/admin/schedule" },
-    { id: "users", label: "DJs and users", path: "/admin/users" },
-    { id: "history", label: "History", path: "/admin/history" },
-    { id: "settings", label: "Settings", path: "/admin/settings", children: SETTINGS_PAGES },
+    { id: "users", group: "People", label: "DJs and users", path: "/admin/users" },
+    { id: "history", group: "Station", label: "History", path: "/admin/history" },
+    { id: "settings", group: "Station", label: "Settings", path: "/admin/settings", children: SETTINGS_PAGES },
   ],
 };
 

@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from "react";
-import { Button } from "../../../shared/ui/button";
-import { Dialog } from "../../../shared/ui/dialog";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Button, IconButton } from "../../../shared/ui/button";
+import { cx } from "../../../shared/ui/cx";
 import { TextField } from "../../../shared/ui/field";
 import { Notice } from "../../../shared/ui/notice";
 import { Switch } from "../../../shared/ui/toggle";
@@ -56,18 +56,42 @@ function Form({ track, onSaved }: { track: TrackRow; onSaved: () => void }) {
       <Switch label="Jingle" checked={isJingle} onCheckedChange={setIsJingle} />
       <Switch label="Allow loop mix" checked={allowLoopMix} onCheckedChange={setAllowLoopMix} />
       {action.outcome === null ? null : action.outcome.kind === "ok" ? <Notice tone="synced">Changes saved.</Notice> : <Notice tone="error">{editMessage(action.outcome)}</Notice>}
-      <Button type="submit" variant="primary" disabled={action.pending} focusableWhenDisabled>
+      <Button type="submit" variant="strong" className="self-start" disabled={action.pending} focusableWhenDisabled>
         {action.pending ? "Saving changes" : saved ? "Save again" : "Save changes"}
       </Button>
     </form>
   );
 }
 
-/** "Edit track" (ux-spec 5.2). The form is rebuilt for each track, so nothing typed leaks between tracks. */
-export function EditTrackDialog({ track, onClose, onSaved }: { track: TrackRow | null; onClose: () => void; onSaved: () => void }) {
+/**
+ * "Edit track" (ux-spec 5.2) as the list's detail column. It is rebuilt for each track, so nothing typed leaks
+ * between tracks. With no track open a wide window keeps the column, with one line saying what it is for.
+ */
+export function EditTrackPane({ track, onClose, onSaved }: { track: TrackRow | null; onClose: () => void; onSaved: () => void }) {
+  const head = useRef<HTMLDivElement>(null);
+  const id = track?.id;
+  useEffect(() => {
+    if (id !== undefined) head.current?.focus();
+  }, [id]);
   return (
-    <Dialog open={track !== null} onOpenChange={(open) => !open && onClose()} title="Edit track" closeLabel="Close">
-      {track === null ? null : <Form key={track.id} track={track} onSaved={onSaved} />}
-    </Dialog>
+    <section
+      aria-label="Edit track"
+      onKeyDown={(event) => event.key === "Escape" && track !== null && onClose()}
+      className={cx("min-w-0 flex-col border-l border-line bg-canvas desktop:flex desktop:w-pane desktop:shrink-0", track === null ? "hidden" : "flex flex-1 desktop:flex-none")}
+    >
+      {track === null ? (
+        <p className="sticky top-bar p-6 text-center text-fg-muted">Choose a track to see and edit it.</p>
+      ) : (
+        <div className="min-w-0 desktop:sticky desktop:top-bar desktop:max-h-dvh desktop:overflow-y-auto desktop:pb-14">
+          <div ref={head} tabIndex={-1} className="flex min-h-bar items-center gap-2 border-b border-line pr-3 pl-5 outline-none">
+            <h2 className="min-w-0 flex-1 text-title font-semibold">Edit track</h2>
+            <IconButton label="Close" icon="close" onClick={onClose} />
+          </div>
+          <div className="min-w-0 p-3 tablet:p-5">
+            <Form key={track.id} track={track} onSaved={onSaved} />
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
