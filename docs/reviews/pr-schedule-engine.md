@@ -12,3 +12,7 @@ Independent read-only review of head af376f1 (2026-12-21). Verdict then: **BLOCK
 | W5: a failed time zone read checked a save in the default zone | Fixed: the request fails. VERIFIED |
 
 Noted, not changed: changing the station time zone does not re-check saved shows; finished one-off shows count toward `maxShows`; the audit entry for a new show has no target.
+
+## Re-check
+
+Re-check of 56feb31 (2026-12-21): PASS with warning W3.

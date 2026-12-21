@@ -24,7 +24,7 @@ export interface SettingsServiceOptions {
 
 type Snapshot = { readonly [K in SettingsGroupKey]: SettingsOf<K> };
 
-function defaultsSnapshot(): Snapshot {
+export function defaultsSnapshot(): Snapshot {
   return Object.fromEntries(SETTINGS_GROUP_KEYS.map((key) => [key, SETTINGS_GROUPS[key].defaults])) as unknown as Snapshot;
 }
 

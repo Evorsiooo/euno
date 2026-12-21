@@ -1,0 +1,257 @@
+import {
+  advanceTimeline,
+  BaseTrackSelector,
+  EMPTY_AUTO_DJ_STATE,
+  occurrencesBetween,
+  onAirAt,
+  onAirItem,
+  upcomingItems,
+  type AutoDjState,
+  type AutoDjTrack,
+  type PlaylistRule,
+} from "../core";
+import { SqlAutoDjStore } from "../platform/adapters/autoDj";
+import { SqlNowPlayingStore } from "../platform/adapters/nowPlaying";
+import { SqlScheduleStore } from "../platform/adapters/schedule";
+import type { AutoDjPlaylist, AutoDjStore, AutoDjTrackRow, NowPlayingSnapshot, NowPlayingStore, ScheduleStore, StorageTargetId } from "../platform/contracts";
+import { defaultsSnapshot } from "../platform/adapters/settings";
+import type { AppServices } from "./app";
+import type { SettingsRuntime } from "./routes/settings";
+import type { AutoDjRuntime, PublicTimeline } from "./routes/timeline";
+
+export interface AutoDjDeps {
+  readonly store: AutoDjStore;
+  readonly schedule: ScheduleStore;
+  readonly nowPlaying: NowPlayingStore;
+  readonly settings: SettingsRuntime["get"];
+  /** The address listeners fetch the audio from, or null when the storage target is gone. */
+  readonly mediaUrl: (targetId: StorageTargetId, objectKey: string) => string | null;
+  readonly now: () => number;
+}
+
+function parseState(json: string | null): AutoDjState {
+  if (json === null) return EMPTY_AUTO_DJ_STATE;
+  try {
+    const value = JSON.parse(json) as Partial<AutoDjState> | null;
+    return value !== null && Array.isArray(value.items) && Array.isArray(value.history)
+      ? { items: value.items, history: value.history, nonJinglePlayCount: value.nonJinglePlayCount ?? 0, playlists: value.playlists ?? {} }
+      : EMPTY_AUTO_DJ_STATE;
+  } catch {
+    return EMPTY_AUTO_DJ_STATE;
+  }
+}
+
+function toTrack(row: AutoDjTrackRow, playlist: AutoDjPlaylist | undefined, mediaUrl: string): AutoDjTrack {
+  const hidden = row.isJingle || playlist?.jingleMode === true;
+  return {
+    trackId: row.id,
+    playlistId: row.playlistId,
+    artistKey: row.artistKey,
+    albumKey: row.albumKey,
+    durationMs: row.durationMs,
+    bpm: row.bpm,
+    energy: row.energy,
+    camelotKey: row.camelotKey,
+    weight: 1,
+    isJingle: hidden,
+    isPlayable: true,
+    orderIndex: row.position,
+    mediaUrl,
+    title: row.title,
+    artist: row.artist,
+    album: row.album,
+    hidden,
+    cue: {
+      trackId: row.id,
+      durationMs: row.durationMs,
+      bpm: row.bpm,
+      beatOffsetMs: null,
+      cueInMs: row.cues.startMs,
+      cueOutMs: row.cues.endMs,
+      introEndMs: row.cues.introMs,
+      outroStartMs: row.cues.outroMs,
+      integratedLufs: row.integratedLufs,
+      truePeakDb: null,
+      allowLoopMix: row.allowLoopMix,
+      isJingle: hidden,
+    },
+  };
+}
+
+const LIBRARY_RULE: PlaylistRule = { playlistId: "", mode: "general", priority: 0, weight: 1 };
+
+function toRule(playlist: AutoDjPlaylist): PlaylistRule {
+  return {
+    playlistId: playlist.id,
+    mode: playlist.mode,
+    priority: 0,
+    weight: playlist.weight,
+    ...(playlist.mode === "once_per_x_songs" && playlist.interval !== null ? { oncePerSongs: playlist.interval } : {}),
+    ...(playlist.mode === "once_per_x_minutes" && playlist.interval !== null ? { oncePerMinutes: playlist.interval } : {}),
+  };
+}
+
+/** The modes that can carry a station on their own. */
+const ROTATION_MODES: readonly string[] = ["general", "sequential", "fallback"];
+
+/**
+ * What may play: the enabled playlists' tracks. When none of them can carry the rotation (there are no playlists, or
+ * only "every X" ones), the library is the rotation.
+ */
+async function loadCandidates(deps: AutoDjDeps, state: AutoDjState, maxCandidates: number) {
+  const playlists = await deps.store.playlists((await deps.settings("playlists")).maxPlaylists);
+  const needsLibrary = !playlists.some((p) => ROTATION_MODES.includes(p.mode));
+  const perPlaylist = Math.max(5, Math.floor(maxCandidates / Math.max(1, playlists.length)));
+  const shuffled = playlists.filter((p) => p.mode !== "sequential").map((p) => p.id);
+  const cursors = playlists
+    .filter((p) => p.mode === "sequential")
+    .map((p) => {
+      const cursor = state.playlists[p.id]?.sequentialCursor;
+      return { playlistId: p.id, after: cursor === undefined ? null : { position: cursor.orderIndex, trackId: cursor.trackId } };
+    });
+  const rows = [
+    ...(await deps.store.sample(shuffled, perPlaylist)),
+    ...(await deps.store.inOrder(cursors, perPlaylist)),
+    ...(needsLibrary ? await deps.store.librarySample(maxCandidates) : []),
+  ];
+  const tracks = rows.flatMap((row) => {
+    const url = deps.mediaUrl(row.targetId, row.objectKey);
+    return url === null ? [] : [toTrack(row, playlists.find((p) => p.id === row.playlistId), url)];
+  });
+  return { tracks, rules: [...playlists.map(toRule), ...(needsLibrary ? [LIBRARY_RULE] : [])] };
+}
+
+/** Which playlist a show asks for at a time, from the shows stored now. */
+async function showPlaylists(deps: AutoDjDeps, fromUtcMs: number, toUtcMs: number): Promise<(utcMs: number) => string | null> {
+  const [{ shows }, station, schedule] = await Promise.all([deps.schedule.read(), deps.settings("station"), deps.settings("schedule")]);
+  const withPlaylist = new Map(shows.flatMap((show) => (show.playlistId === null ? [] : [[show.id, show.playlistId] as const])));
+  if (withPlaylist.size === 0) return () => null;
+  const airings = occurrencesBetween(shows, station.timeZone, fromUtcMs, toUtcMs, schedule.maxDurationMinutes);
+  return (utcMs) => withPlaylist.get(onAirAt(airings, utcMs)?.showId ?? "") ?? null;
+}
+
+async function extend(deps: AutoDjDeps, channelId: string, state: AutoDjState, now: number): Promise<{ state: AutoDjState; added: number }> {
+  const [autoDj, rotation, transitions, loudness] = await Promise.all([
+    deps.settings("autoDj"),
+    deps.settings("rotation"),
+    deps.settings("transitions"),
+    deps.settings("loudness"),
+  ]);
+  const { tracks, rules } = await loadCandidates(deps, state, autoDj.maxCandidates);
+  if (tracks.length === 0) return { state, added: 0 };
+  const lookaheadMs = autoDj.lookaheadSeconds * 1_000;
+  const longestTrackMs = Math.max(...tracks.map((track) => track.durationMs));
+  const showPlaylistAt = await showPlaylists(deps, now, now + lookaheadMs + longestTrackMs);
+  return advanceTimeline(state, {
+    channelId,
+    nowUtcMs: now,
+    lookaheadMs,
+    maxNewItems: autoDj.maxNewItems,
+    historyLimit: autoDj.historyLimit,
+    tracks,
+    playlists: rules,
+    showPlaylistAt,
+    separation: {
+      trackSeparationMs: rotation.trackSeparationMinutes * 60_000,
+      artistSeparationMs: rotation.artistSeparationMinutes * 60_000,
+      albumSeparationMs: rotation.albumSeparationMinutes * 60_000,
+    },
+    mix: {
+      crossfadeMs: transitions.crossfadeMs,
+      minimalMaxCrossfadeMs: transitions.minimalMaxCrossfadeMs,
+      minTempoRatio: transitions.minTempoRatio,
+      maxTempoRatio: transitions.maxTempoRatio,
+      tempoReturnMs: transitions.tempoReturnMs,
+      targetLufs: loudness.targetLufs,
+      loudnessLimits: { maxBoostDb: loudness.maxBoostDb, maxCutDb: loudness.maxCutDb, maxTruePeakDb: loudness.maxTruePeakDb },
+    },
+    selector: new BaseTrackSelector(await deps.settings("trackSelection")),
+  });
+}
+
+function snapshotOf(state: AutoDjState, now: number): NowPlayingSnapshot {
+  const current = onAirItem(state, now);
+  if (current === null) return { mode: "offline", track: null, voiceLive: false };
+  const track = current.hidden
+    ? null
+    : { title: current.title, artist: current.artist, album: current.album, durationMs: current.item.durationMs, startedAtUtcMs: current.item.startUtcMs };
+  return { mode: "auto_dj", track, voiceLive: false };
+}
+
+/** Writes the now-playing row when what is on air changed. A live show's row belongs to the studio and is left alone. */
+async function publish(deps: AutoDjDeps, channelId: string, state: AutoDjState, now: number): Promise<void> {
+  // The Auto-DJ never ran on this channel, so it has nothing to say about it.
+  if (state.items.length === 0) return;
+  const stored = await deps.nowPlaying.read(channelId);
+  if (stored?.snapshot.mode === "live") return;
+  const next = snapshotOf(state, now);
+  if (JSON.stringify(stored?.snapshot) !== JSON.stringify(next)) await deps.nowPlaying.write(channelId, next, now);
+}
+
+export function makeAutoDjRuntime(deps: AutoDjDeps): AutoDjRuntime {
+  /** Brings the channel's timeline up to date and returns it. Writes only when something changed. */
+  const tick = async (channelId: string): Promise<{ state: AutoDjState; now: number }> => {
+    const now = deps.now();
+    const stored = await deps.store.read(channelId);
+    let state = parseState(stored.stateJson);
+    const { refillSeconds } = await deps.settings("autoDj");
+    const last = state.items.at(-1);
+    const low = last === undefined || last.item.startUtcMs < now + refillSeconds * 1_000;
+    // An unknown channel name from a visitor must never create a row.
+    try {
+      if (low && (channelId === "default" || (await deps.store.channelExists(channelId)))) {
+        const next = await extend(deps, channelId, state, now);
+        if (next.added > 0) {
+          const saved = await deps.store.save(channelId, JSON.stringify(next.state), stored.revision, now);
+          // Another request got there first: its timeline is the one every listener must get.
+          state = saved ? next.state : parseState((await deps.store.read(channelId)).stateJson);
+        }
+      }
+      await publish(deps, channelId, state, now);
+    } catch (error) {
+      // What is already stored is still good to play; the next request tries again.
+      console.error("auto-dj refill failed", error);
+    }
+    return { state, now };
+  };
+
+  return {
+    async timeline(channelId): Promise<PublicTimeline> {
+      const { state, now } = await tick(channelId);
+      const upcoming = upcomingItems(state, now);
+      const tracks = Object.fromEntries(
+        upcoming.filter((entry) => !entry.hidden).map((entry) => [entry.item.trackId, { title: entry.title, artist: entry.artist, album: entry.album }]),
+      );
+      return { serverTimeUtcMs: now, items: upcoming.map((entry) => entry.item), tracks };
+    },
+    async refresh(channelId) {
+      await tick(channelId);
+    },
+  };
+}
+
+/** Wires the Auto-DJ to the app's own database, settings and storage. */
+export function createAutoDjRuntime(services: AppServices): AutoDjRuntime {
+  const db = services.usage.database;
+  return makeAutoDjRuntime({
+    store: new SqlAutoDjStore(db),
+    schedule: new SqlScheduleStore(db),
+    nowPlaying: new SqlNowPlayingStore(db),
+    settings: async (key) => {
+      try {
+        if (services.settings) return await services.settings.get(key);
+      } catch (error) {
+        console.error("auto-dj settings read failed", error);
+      }
+      return defaultsSnapshot()[key];
+    },
+    mediaUrl: (targetId, objectKey) => {
+      try {
+        return services.storage?.getPublicUrl(targetId, objectKey) ?? null;
+      } catch {
+        return null;
+      }
+    },
+    now: () => Date.now(),
+  });
+}

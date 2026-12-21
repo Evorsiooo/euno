@@ -7,6 +7,7 @@ import { createLibraryRoutes, type LibraryRouteServices } from "./library";
 import { createPlaylistRoutes, type PlaylistRouteServices } from "./playlists";
 import { createLibraryUploadRoutes, type UploadRouteServices } from "./libraryUpload";
 import { createScheduleRoutes, type ScheduleRouteServices } from "./schedule";
+import { createTimelineRoute, type TimelineRouteServices } from "./timeline";
 import { createSetupRoutes } from "./setup";
 import { createNowPlayingRoute, type NowPlayingRouteServices } from "./nowPlaying";
 import { createClockRoute } from "./clock";
@@ -18,6 +19,7 @@ import { createAdminUsageRoutes, type UsageRouteServices } from "./usage";
 
 export type { FinishItem, FinishResult, StartFile, StartResult, UploadRouteServices, UploadRuntime } from "./libraryUpload";
 export type { ScheduleRouteServices, ScheduleRuntime } from "./schedule";
+export type { AutoDjRuntime, TimelineRouteServices } from "./timeline";
 export type { LibraryRouteServices, LibraryRuntime } from "./library";
 export type { PlaylistRouteServices, PlaylistRuntime } from "./playlists";
 export type { AuditRouteServices, AuditRuntime } from "./audit";
@@ -44,6 +46,7 @@ export interface WorkerRouteServices<TBindings>
     PlaylistRouteServices<TBindings>,
     UploadRouteServices<TBindings>,
     ScheduleRouteServices<TBindings>,
+    TimelineRouteServices<TBindings>,
     VoiceRouteServices<TBindings>,
     NowPlayingRouteServices<TBindings> {}
 
@@ -69,5 +72,6 @@ export function createApiRoutes<TBindings>(
     ...createScheduleRoutes<TBindings>(services),
     ...createVoiceRoutes<TBindings>(services),
     createNowPlayingRoute<TBindings>(services),
+    createTimelineRoute<TBindings>(services),
   ];
 }

@@ -3,6 +3,8 @@ import type { ShowRule } from "../../core";
 /** A show as stored: the rule plus when it was first saved. */
 export interface StoredShow extends ShowRule {
   readonly createdAtUtcMs: number;
+  /** What Auto-DJ plays during the show when no DJ is live; null for the usual rotation. */
+  readonly playlistId: string | null;
 }
 
 /** Every show and the revision they were read at. A write must name the revision it was based on. */
