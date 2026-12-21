@@ -340,14 +340,14 @@ Open review findings for step 3:
 - [ ] A tab re-claimed during a fade cancels the fade (R pr-30)
 
 #### Step 5: update notice
-- [ ] Admin only notice from the public GitHub Releases API, cached, no token or station data, off switch (zero calls), fails silently (ADR4.7, F5)
-- [ ] Sanitized release notes, https links only, length cap (ADR4.7)
-- [ ] Behind a `platform/` seam, never on listener or hot paths (ADR4.7)
-- [ ] Updates page and a "sync your repo" guide (UX6.11)
-- [ ] The release check works on the Workers runtime, tested with the real fetch options (R pr-update-notice, PR 92)
-- [ ] No release yet counts as no newer release, not a failed check (R pr-update-notice, PR 92)
-- [ ] The sync guide merges the release tag, not `main` (R pr-update-notice, PR 92)
-- [ ] Overview shows the "Update available" notice (UX5.1)
+- [x] Admin only notice from the public GitHub Releases API, cached, no token or station data, off switch (zero calls), fails silently (ADR4.7, F5)
+- [x] Sanitized release notes, https links only, length cap (ADR4.7)
+- [x] Behind a `platform/` seam, never on listener or hot paths (ADR4.7)
+- [x] Updates page and a "sync your repo" guide (UX6.11)
+- [x] The release check works on the Workers runtime, tested with the real fetch options (R pr-update-notice, PR 92)
+- [x] No release yet counts as no newer release, not a failed check (R pr-update-notice, PR 92)
+- [x] The sync guide merges the release tag, not `main` (R pr-update-notice, PR 92)
+- [x] Overview shows the "Update available" notice (UX5.1)
 
 #### Whole phase and carried items
 - [ ] Every data screen has loading, empty (first run and no match), filled and error states with the listed timings (UX1, DG3)

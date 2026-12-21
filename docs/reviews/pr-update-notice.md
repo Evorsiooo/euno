@@ -61,3 +61,5 @@ Do not tick:
 7. "The sync guide merges the release tag, not `main`". Only the plain-copy steps do. The fork steps (Sync fork) still bring `main`; the guide says so. Fix: give forks the same tag merge commands, then tick. My earlier PASS did not count this against the guide.
 
 Checked: 18 update unit and route tests and 16 `phase4-updates` browser tests (Chromium) pass on this head. CI had only just started.
+
+Re-check of head `7c4339b`: box 7 now passes. One set of tag merge commands serves forks and plain copies, and the guide says not to use Sync fork. Tick all 8. Only docs changed.
