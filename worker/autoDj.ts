@@ -91,24 +91,34 @@ function toRule(playlist: AutoDjPlaylist): PlaylistRule {
   };
 }
 
-/** What may play: the enabled playlists' tracks, or the whole library when no playlist has any. */
+/** The modes that can carry a station on their own. */
+const ROTATION_MODES: readonly string[] = ["general", "sequential", "fallback"];
+
+/**
+ * What may play: the enabled playlists' tracks. When none of them can carry the rotation (there are no playlists, or
+ * only "every X" ones), the library is the rotation.
+ */
 async function loadCandidates(deps: AutoDjDeps, state: AutoDjState, maxCandidates: number) {
   const playlists = await deps.store.playlists((await deps.settings("playlists")).maxPlaylists);
-  const toTracks = (rows: readonly AutoDjTrackRow[]) =>
-    rows.flatMap((row) => {
-      const url = deps.mediaUrl(row.targetId, row.objectKey);
-      return url === null ? [] : [toTrack(row, playlists.find((p) => p.id === row.playlistId), url)];
-    });
-  if (playlists.length === 0) return { tracks: toTracks(await deps.store.librarySample(maxCandidates)), rules: [LIBRARY_RULE] };
-  const perPlaylist = Math.max(5, Math.floor(maxCandidates / playlists.length));
+  const needsLibrary = !playlists.some((p) => ROTATION_MODES.includes(p.mode));
+  const perPlaylist = Math.max(5, Math.floor(maxCandidates / Math.max(1, playlists.length)));
   const shuffled = playlists.filter((p) => p.mode !== "sequential").map((p) => p.id);
-  const rows = [...(await deps.store.sample(shuffled, perPlaylist))];
-  for (const playlist of playlists.filter((p) => p.mode === "sequential")) {
-    const cursor = state.playlists[playlist.id]?.sequentialCursor;
-    const after = cursor === undefined ? null : { position: cursor.orderIndex, trackId: cursor.trackId };
-    rows.push(...(await deps.store.inOrder(playlist.id, after, perPlaylist)));
-  }
-  return { tracks: toTracks(rows), rules: playlists.map(toRule) };
+  const cursors = playlists
+    .filter((p) => p.mode === "sequential")
+    .map((p) => {
+      const cursor = state.playlists[p.id]?.sequentialCursor;
+      return { playlistId: p.id, after: cursor === undefined ? null : { position: cursor.orderIndex, trackId: cursor.trackId } };
+    });
+  const rows = [
+    ...(await deps.store.sample(shuffled, perPlaylist)),
+    ...(await deps.store.inOrder(cursors, perPlaylist)),
+    ...(needsLibrary ? await deps.store.librarySample(maxCandidates) : []),
+  ];
+  const tracks = rows.flatMap((row) => {
+    const url = deps.mediaUrl(row.targetId, row.objectKey);
+    return url === null ? [] : [toTrack(row, playlists.find((p) => p.id === row.playlistId), url)];
+  });
+  return { tracks, rules: [...playlists.map(toRule), ...(needsLibrary ? [LIBRARY_RULE] : [])] };
 }
 
 /** Which playlist a show asks for at a time, from the shows stored now. */
@@ -188,15 +198,20 @@ export function makeAutoDjRuntime(deps: AutoDjDeps): AutoDjRuntime {
     const last = state.items.at(-1);
     const low = last === undefined || last.item.startUtcMs < now + refillSeconds * 1_000;
     // An unknown channel name from a visitor must never create a row.
-    if (low && (channelId === "default" || (await deps.store.channelExists(channelId)))) {
-      const next = await extend(deps, channelId, state, now);
-      if (next.added > 0) {
-        const saved = await deps.store.save(channelId, JSON.stringify(next.state), stored.revision, now);
-        // Another request got there first: its timeline is the one every listener must get.
-        state = saved ? next.state : parseState((await deps.store.read(channelId)).stateJson);
+    try {
+      if (low && (channelId === "default" || (await deps.store.channelExists(channelId)))) {
+        const next = await extend(deps, channelId, state, now);
+        if (next.added > 0) {
+          const saved = await deps.store.save(channelId, JSON.stringify(next.state), stored.revision, now);
+          // Another request got there first: its timeline is the one every listener must get.
+          state = saved ? next.state : parseState((await deps.store.read(channelId)).stateJson);
+        }
       }
+      await publish(deps, channelId, state, now);
+    } catch (error) {
+      // What is already stored is still good to play; the next request tries again.
+      console.error("auto-dj refill failed", error);
     }
-    await publish(deps, channelId, state, now);
     return { state, now };
   };
 

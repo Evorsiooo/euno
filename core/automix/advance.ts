@@ -91,11 +91,18 @@ function shapeOf(item: ScheduledTimelineItem): TempoShape {
   return { ratio: item.tempoRatio ?? 1, holdMs: item.tempoHoldMs ?? 0, returnMs: item.tempoReturnMs ?? 0 };
 }
 
+const isEveryX = (rule: PlaylistRule): boolean => rule.mode === "once_per_x_songs" || rule.mode === "once_per_x_minutes";
+
+/**
+ * The rules for one pick. During a show with its own playlist, that playlist is the whole rotation (in order when it is a
+ * sequential one); the "every X" playlists, which carry station IDs, keep playing.
+ */
 function rulesFor(input: AdvanceInput, memory: AutoDjState["playlists"], showPlaylist: string | null): readonly PlaylistRule[] {
   const rules = input.playlists.map((rule) => ({ ...rule, ...memory[rule.playlistId] }));
   const show = rules.find((rule) => rule.playlistId === showPlaylist);
-  // During a show with its own playlist, that playlist is the only choice (it outranks every other rule).
-  return show === undefined ? rules : [{ ...show, mode: "scheduled_override", isActiveSchedule: true }, ...rules.filter((rule) => rule !== show)];
+  if (show === undefined) return rules;
+  const rotation: PlaylistRule = { ...show, mode: show.mode === "sequential" ? "sequential" : "general" };
+  return [rotation, ...rules.filter((rule) => rule !== show && isEveryX(rule))];
 }
 
 interface Placement {

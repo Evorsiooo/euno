@@ -150,4 +150,16 @@ describe("advanceTimeline", () => {
     expect(items.filter((item) => item.startUtcMs < NOW + 5 * MINUTE).every((item) => item.trackId === "x")).toBe(true);
     expect(items.filter((item) => item.startUtcMs > NOW + 9 * MINUTE).some((item) => item.trackId !== "x")).toBe(true);
   });
+
+  it("keeps a show's sequential playlist in order, with station IDs still playing", () => {
+    const show = [1, 2, 3, 4].map((n) => track(`s${n}`, { orderIndex: n, playlistId: "show" }));
+    const jingle = track("j", { isJingle: true, playlistId: "ids", durationMs: 10_000 });
+    const rules: PlaylistRule[] = [
+      GENERAL,
+      { playlistId: "show", mode: "sequential", priority: 0, weight: 1 },
+      { playlistId: "ids", mode: "once_per_x_songs", priority: 0, weight: 1, oncePerSongs: 2 },
+    ];
+    const items = timelineOf(advanceTimeline(EMPTY_AUTO_DJ_STATE, input({ tracks: [...input().tracks, ...show, jingle], playlists: rules, showPlaylistAt: () => "show", maxNewItems: 6 })).state);
+    expect(items.map((item) => item.trackId)).toEqual(["s1", "s2", "j", "s3", "s4", "j"]);
+  });
 });

@@ -38,6 +38,12 @@ export interface AutoDjTrackRow {
   readonly allowLoopMix: boolean;
 }
 
+/** Where a playlist was left; `after` is null for one that has not played yet. */
+export interface AutoDjCursor {
+  readonly playlistId: string;
+  readonly after: { readonly position: number; readonly trackId: string } | null;
+}
+
 export interface AutoDjStore {
   read(channelId: string): Promise<{ readonly revision: number; readonly stateJson: string | null }>;
   /** False when somebody else wrote since `expectedRevision` was read; nothing is written then. */
@@ -47,8 +53,8 @@ export interface AutoDjStore {
   playlists(limit: number): Promise<readonly AutoDjPlaylist[]>;
   /** A random sample of up to `perPlaylist` tracks of each playlist. */
   sample(playlistIds: readonly string[], perPlaylist: number): Promise<readonly AutoDjTrackRow[]>;
-  /** The tracks of one playlist in play order, starting after the given place and wrapping to the top. */
-  inOrder(playlistId: string, after: { readonly position: number; readonly trackId: string } | null, limit: number): Promise<readonly AutoDjTrackRow[]>;
-  /** A random sample of the whole library, for a station with no usable playlist. */
+  /** Up to `perPlaylist` tracks of each playlist in play order, starting after its cursor and wrapping to the top. */
+  inOrder(cursors: readonly AutoDjCursor[], perPlaylist: number): Promise<readonly AutoDjTrackRow[]>;
+  /** A random sample of the library for a station with no rotation playlist: no jingles, nothing from "every X" playlists. */
   librarySample(limit: number): Promise<readonly AutoDjTrackRow[]>;
 }

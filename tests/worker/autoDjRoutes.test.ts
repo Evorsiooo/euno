@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { SqlAutoDjStore } from "../../platform/adapters/autoDj";
 import { SqlLibraryStore } from "../../platform/adapters/library";
 import { SqlNowPlayingStore } from "../../platform/adapters/nowPlaying";
 import { SqlPlaylistStore } from "../../platform/adapters/playlists";
@@ -109,4 +110,51 @@ describe("GET /api/timeline", () => {
     await t.get("/api/timeline");
     expect((await t.nowPlaying.read("default"))?.snapshot.mode).toBe("live");
   });
+
+  it("plays the library between station IDs when the only playlist is an every-X one", async () => {
+    const t = build();
+    const id = await t.addTrack(1);
+    await t.addTrack(2);
+    await t.addTrack(3);
+    const playlistId = "00000000-0000-0000-0000-0000000000a2";
+    await t.playlists.create(playlistId, { name: "IDs", mode: "once_per_x_songs", interval: 2, weight: 1, jingleMode: true, enabled: true }, NOW);
+    await t.playlists.addTracks(playlistId, [id]);
+    const body = await (await t.get("/api/timeline")).json<Timeline>();
+    const ids = body.items.map((item) => item.trackId);
+    expect(ids.filter((trackId) => trackId !== id).length).toBeGreaterThan(ids.length / 2);
+    expect(ids).toContain(id);
+  });
+
+  it("reads many sequential playlists in few queries and continues each after its cursor", async () => {
+    const t = build();
+    const ids = [await t.addTrack(1), await t.addTrack(2), await t.addTrack(3)];
+    const cursors = [];
+    for (let n = 0; n < 40; n += 1) {
+      const playlistId = `00000000-0000-0000-0001-${String(n).padStart(12, "0")}`;
+      await t.playlists.create(playlistId, { name: `P${n}`, mode: "sequential", interval: null, weight: 1, jingleMode: false, enabled: true }, NOW);
+      await t.playlists.addTracks(playlistId, ids);
+      cursors.push({ playlistId, after: n === 0 ? { position: (await t.playlists.tracks(playlistId, { limit: 10 }))[1]!.position, trackId: ids[1]! } : null });
+    }
+    const query = vi.spyOn(t.db, "query");
+    const rows = await new SqlAutoDjStore(t.db).inOrder(cursors, 2);
+    expect(query).toHaveBeenCalledTimes(2);
+    const of = (playlistId: string) => rows.filter((row) => row.playlistId === playlistId).map((row) => row.id);
+    expect(of(cursors[0]!.playlistId).sort()).toEqual([ids[0], ids[2]].sort());
+    expect(of(cursors[39]!.playlistId).sort()).toEqual([ids[0], ids[1]].sort());
+  });
+
+  it("still answers with the stored timeline when a refill fails", async () => {
+    const t = build();
+    await t.addTrack(1);
+    const first = await (await t.get("/api/timeline")).json<Timeline>();
+    vi.setSystemTime(NOW + 14 * 60_000);
+    await t.db.execute("ALTER TABLE playlists RENAME TO playlists_gone");
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const res = await t.get("/api/timeline");
+    expect(res.status).toBe(200);
+    expect((await res.json<Timeline>()).items.at(-1)).toEqual(first.items.at(-1));
+    expect(quiet).toHaveBeenCalled();
+    quiet.mockRestore();
+  });
 });
+

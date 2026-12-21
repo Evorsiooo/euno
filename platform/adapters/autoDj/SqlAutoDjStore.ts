@@ -1,4 +1,4 @@
-import { isPlaylistMode, type AutoDjPlaylist, type AutoDjStore, type AutoDjTrackRow, type Database, type SqlParam } from "../../contracts";
+import { isPlaylistMode, type AutoDjCursor, type AutoDjPlaylist, type AutoDjStore, type AutoDjTrackRow, type Database } from "../../contracts";
 
 interface TrackSqlRow extends Record<string, unknown> {
   readonly playlist_id: string;
@@ -29,6 +29,8 @@ const TRACK =
 const AUDIO = "JOIN stored_objects o ON o.id = t.stored_object_id";
 /** Below the bound-value limit of a single query. */
 const CHUNK = 90;
+/** Three bound values each. */
+const CURSOR_CHUNK = 30;
 
 function toRow(row: TrackSqlRow): AutoDjTrackRow {
   return {
@@ -105,21 +107,31 @@ export class SqlAutoDjStore implements AutoDjStore {
     return rows;
   }
 
-  async inOrder(playlistId: string, after: { readonly position: number; readonly trackId: string } | null, limit: number): Promise<readonly AutoDjTrackRow[]> {
-    const select = `SELECT pt.playlist_id, pt.position, ${TRACK} FROM playlist_tracks pt JOIN tracks t ON t.id = pt.track_id ${AUDIO} WHERE pt.playlist_id = ?`;
-    const read = async (where: string, params: readonly SqlParam[], count: number) => {
-      const result = await this.db.query<TrackSqlRow>(`${select} ${where} ORDER BY pt.position, pt.track_id LIMIT ?`, [playlistId, ...params, Math.trunc(count)]);
-      return result.rows.map(toRow);
-    };
-    if (after === null) return read("", [], limit);
-    const rest = await read("AND (pt.position > ? OR (pt.position = ? AND pt.track_id > ?))", [after.position, after.position, after.trackId], limit);
-    if (rest.length >= limit) return rest;
-    const top = await read("AND (pt.position < ? OR (pt.position = ? AND pt.track_id <= ?))", [after.position, after.position, after.trackId], limit - rest.length);
-    return [...rest, ...top];
+  async inOrder(cursors: readonly AutoDjCursor[], perPlaylist: number): Promise<readonly AutoDjTrackRow[]> {
+    const rows: AutoDjTrackRow[] = [];
+    // One query for many playlists: a free database plan caps the number of queries in a request.
+    for (let start = 0; start < cursors.length; start += CURSOR_CHUNK) {
+      const chunk = cursors.slice(start, start + CURSOR_CHUNK);
+      const result = await this.db.query<TrackSqlRow>(
+        `WITH c(playlist_id, position, track_id) AS (VALUES ${chunk.map(() => "(?, ?, ?)").join(", ")})
+          SELECT * FROM (SELECT pt.playlist_id, pt.position, ${TRACK}, ROW_NUMBER() OVER (PARTITION BY pt.playlist_id
+            ORDER BY CASE WHEN c.position IS NULL OR pt.position > c.position OR (pt.position = c.position AND pt.track_id > c.track_id) THEN 0 ELSE 1 END, pt.position, pt.track_id) AS pick
+          FROM c JOIN playlist_tracks pt ON pt.playlist_id = c.playlist_id JOIN tracks t ON t.id = pt.track_id ${AUDIO}) WHERE pick <= ?`,
+        [...chunk.flatMap((cursor) => [cursor.playlistId, cursor.after?.position ?? null, cursor.after?.trackId ?? null]), Math.trunc(perPlaylist)],
+      );
+      rows.push(...result.rows.map(toRow));
+    }
+    return rows;
   }
 
   async librarySample(limit: number): Promise<readonly AutoDjTrackRow[]> {
-    const result = await this.db.query<TrackSqlRow>(`SELECT '' AS playlist_id, 0 AS position, ${TRACK} FROM tracks t ${AUDIO} ORDER BY RANDOM() LIMIT ?`, [Math.trunc(limit)]);
+    const result = await this.db.query<TrackSqlRow>(
+      `SELECT '' AS playlist_id, 0 AS position, ${TRACK} FROM tracks t ${AUDIO} WHERE t.is_jingle = 0 AND NOT EXISTS (
+        SELECT 1 FROM playlist_tracks pt JOIN playlists p ON p.id = pt.playlist_id
+        WHERE pt.track_id = t.id AND p.enabled = 1 AND p.mode IN ('once_per_x_songs', 'once_per_x_minutes')
+      ) ORDER BY RANDOM() LIMIT ?`,
+      [Math.trunc(limit)],
+    );
     return result.rows.map(toRow);
   }
 }
