@@ -37,7 +37,8 @@ async function configure(page: Page, withTrackText: boolean): Promise<void> {
 
 const bar = (page: Page) => page.getByRole("region", { name: "Player" });
 
-test("without a source the bar says the station is not on air and Play is off", async ({ page }) => {
+test("with an empty timeline the bar says the station is not on air and Play is off", async ({ page }) => {
+  await page.route("**/api/timeline*", (route) => route.fulfill({ json: { ok: true, serverTimeUtcMs: Date.now(), items: [], tracks: {} } }));
   await openPage(page, "/", { width: 375 }, "light");
   await expect(bar(page)).toContainText("This station is not on air yet.");
   await expect(bar(page).getByRole("button", { name: "Play", exact: true })).toBeDisabled();
@@ -161,3 +162,63 @@ test("the system media controls show the track and only offer play and pause", a
     .toEqual({ title: "Slow Morning", artist: "The Quiet Hours", state: "playing" });
 });
 
+
+async function answerVoice(page: Page, status: "off" | "paused"): Promise<string[]> {
+  const asks: string[] = [];
+  await page.route("**/api/voice/listen", (route) => {
+    asks.push(route.request().method());
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, status }) });
+  });
+  return asks;
+}
+
+test("while the voice allowance is used up the bar says so and the music goes on", async ({ page }) => {
+  const asks = await answerVoice(page, "paused");
+  await openPage(page, "/", { width: 375 }, "light");
+  await configure(page, true);
+  expect(asks).toEqual([]);
+  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+  await expect(bar(page)).toContainText("Live voice paused. Music continues.");
+  await expect(bar(page).getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  await bar(page).getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(bar(page)).not.toContainText("Live voice");
+});
+
+test("with no live voice the bar says nothing about it", async ({ page }) => {
+  const asks = await answerVoice(page, "off");
+  await openPage(page, "/", { width: 375 }, "light");
+  await configure(page, true);
+  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+  await expect.poll(() => asks.length).toBeGreaterThan(0);
+  await expect(bar(page)).not.toContainText("voice");
+});
+
+/** A driver whose voice the browser blocks until a tap, served in place of the provider libraries. */
+const BLOCKED_DRIVER = `let blocked = true;
+export const loadListenerDriver = async () => ({
+  connect: async () => {},
+  disconnect: async () => {},
+  isAudioBlocked: () => blocked,
+  resumeAudio: async () => { blocked = false; },
+  setVolume: () => {},
+});`;
+
+for (const width of [320, 1280]) {
+  test(`a blocked voice shows a button that starts it, at ${width}px`, async ({ page }) => {
+    await page.route("**/voice-listener/model/drivers/index.ts*", (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: BLOCKED_DRIVER }));
+    const join = { providerId: "cloudflare", clientKind: "cloudflare-realtimekit", endpoint: null, token: "t", expiresAtUtcMs: Date.now() + 3_600_000, roomRef: "r" };
+    await page.route("**/api/voice/listen", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, status: "joined", join }) }));
+    await page.route("**/api/voice/heartbeat", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, status: "counted" }) }));
+    await openPage(page, "/", { width }, "light");
+    await configure(page, true);
+    // Play once: the press that starts the music comes before the voice has arrived.
+    await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+    const unblock = bar(page).getByRole("button", { name: "Turn on voice" });
+    await expect(unblock).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: `test-results/voice-blocked-${width}.png` });
+    await unblock.click();
+    await expect(unblock).toBeHidden();
+    await expect(bar(page)).toContainText("Live voice");
+  });
+}

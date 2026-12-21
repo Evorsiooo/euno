@@ -15,6 +15,19 @@ export interface LeaseAcquireResult {
   readonly acquired: boolean;
   readonly currentHolderId: string | null;
   readonly expiresAtUtcMs: number;
+  /**
+   * The fencing epoch of the lease: it grows on every takeover and stays the same while the same
+   * holder keeps or renews the lease. `0` when no lease is held. A write that follows the lease
+   * carries it, so a holder that lost the lease cannot write late.
+   */
+  readonly epoch: number;
+}
+
+/** An active lease, as read back by {@link Coordinator.getLease}. */
+export interface LeaseState {
+  readonly holderId: string;
+  readonly epoch: number;
+  readonly expiresAtUtcMs: number;
 }
 
 export interface RateLimitRequest {
@@ -34,6 +47,8 @@ export interface Coordinator {
   acquireLease(request: LeaseRequest): Promise<LeaseAcquireResult>;
   renewLease(request: LeaseRequest): Promise<LeaseAcquireResult>;
   releaseLease(channelId: string, holderId: string): Promise<boolean>;
+  /** The active (unexpired) lease of `channelId`, or `null`. */
+  getLease(channelId: string): Promise<LeaseState | null>;
   /** Releases any active lease for `channelId` regardless of holder (admin override). */
   forceReleaseLease(channelId: string): Promise<boolean>;
   checkAndIncrementRateLimit(request: RateLimitRequest): Promise<RateLimitResult>;

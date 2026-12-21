@@ -1,0 +1,48 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { withPages } from "../../hosts/node/pages";
+
+let root = "";
+const api = (request: Request) => new Response(`api ${new URL(request.url).pathname}`);
+
+beforeAll(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), "euno-pages-"));
+  fs.mkdirSync(path.join(root, "assets"));
+  fs.writeFileSync(path.join(root, "index.html"), "<!doctype html><title>page</title>");
+  fs.writeFileSync(path.join(root, "assets", "index-abc.js"), "export {};");
+  fs.writeFileSync(path.join(root, ".assetsignore"), "hidden");
+});
+afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
+
+const get = async (address: string, webRoot = root) => withPages(webRoot, api)(new Request(`https://euno.test${address}`));
+
+describe("Node host pages", () => {
+  it.each(["/", "/sign-in", "/embed", "/admin/settings/limits"])("answers %s with the page", async (address) => {
+    const response = await get(address);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("text/html");
+    expect(response.headers.get("cache-control")).toBe("no-cache");
+    expect(await response.text()).toContain("<title>page</title>");
+  });
+
+  it("sends a built file with its type and a long cache time", async () => {
+    const response = await get("/assets/index-abc.js");
+    expect(response.headers.get("content-type")).toContain("javascript");
+    expect(response.headers.get("cache-control")).toContain("immutable");
+    expect(await response.text()).toBe("export {};");
+  });
+
+  it("keeps the API, missing built files and hidden files apart from the page", async () => {
+    expect(await (await get("/api/health")).text()).toBe("api /api/health");
+    expect((await get("/assets/gone.js")).status).toBe(404);
+    expect((await get("/.assetsignore")).status).toBe(404);
+    expect(await (await get("/..%2f..%2fetc/passwd")).text()).not.toContain("root:");
+  });
+
+  it("serves the API only when the pages were not built", async () => {
+    expect(await (await get("/sign-in", path.join(root, "none"))).text()).toBe("api /sign-in");
+    expect((await get("/api/health", path.join(root, "none"))).status).toBe(200);
+  });
+});

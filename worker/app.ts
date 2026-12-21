@@ -6,8 +6,10 @@ import { createAccountRuntime } from "./accounts";
 import { createAuditRuntime } from "./audit";
 import { createLibraryRuntime } from "./library";
 import { createPlaylistRuntime } from "./playlists";
+import { createAutoDjRuntime } from "./autoDj";
 import { createNowPlayingRuntime } from "./nowPlaying";
 import { createUploadRuntime } from "./libraryUpload";
+import { createScheduleRuntime } from "./schedule";
 import { SETTINGS_GROUPS } from "../platform/settings";
 import type { VoiceRouter } from "../platform/adapters/voice";
 import {
@@ -25,6 +27,7 @@ import { registerRoutes, type ResponseCache, type RouteRuntimeDeps } from "./htt
 export type { ResponseCache };
 import { createApiRoutes } from "./routes";
 import type { UsageRuntime } from "./services";
+import type { StudioSessionService } from "./studioSessions";
 import type { VoiceShowService } from "./voiceShows";
 
 /**
@@ -39,6 +42,8 @@ export interface AppServices {
   readonly voice: VoiceRouter | null;
   /** Live voice shows (join, listen, end). Null when no voice provider is set up. */
   readonly voiceShows?: VoiceShowService | null;
+  /** Live studio command log and sync. Null when the host has none. */
+  readonly studioSessions?: StudioSessionService | null;
   /**
    * Lazy cleanup (ADR 0003, decision 6), or null when the host cannot run it yet
    * (for example, no object storage is wired). The app pokes it on admin and
@@ -220,8 +225,10 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
   const audit = createAuditRuntime(services, (id) => accounts?.service.describeAccount(id) ?? Promise.resolve(null));
   const library = createLibraryRuntime(services);
   const playlists = createPlaylistRuntime(services);
-  const nowPlaying = createNowPlayingRuntime(services);
+  const autoDj = createAutoDjRuntime(services);
+  const nowPlaying = createNowPlayingRuntime(services, autoDj);
   const upload = createUploadRuntime(services);
+  const schedule = createScheduleRuntime(services, (id) => accounts?.service.describeAccount(id) ?? Promise.resolve(null));
   const routes = createApiRoutes<AppBindings>({
     resolveAccounts: () => accounts,
     resolveAudit: () => audit,
@@ -229,9 +236,12 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
     resolvePlaylists: () => playlists,
     resolveNowPlaying: () => nowPlaying,
     resolveUpload: () => upload,
+    resolveSchedule: () => schedule,
+    resolveAutoDj: () => autoDj,
     resolveCoordinator: () => services.coordinator,
     resolveSettings: () => services.settings ?? null,
     resolveVoice: () => services.voiceShows ?? null,
+    resolveStudioSessions: () => services.studioSessions ?? null,
     resolveUsageAdmin: () => services.usage.admin,
     resolveCleanupAdmin: () =>
       cleanup === null ? null : { settingsStore: cleanup.settingsStore, invalidate: cleanup.invalidate },

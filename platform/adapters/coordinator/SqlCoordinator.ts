@@ -3,6 +3,7 @@ import type {
   Database,
   LeaseAcquireResult,
   LeaseRequest,
+  LeaseState,
   RateLimitRequest,
   RateLimitResult,
   UsageIncrement,
@@ -22,6 +23,7 @@ export interface SqlCoordinatorOptions {
 interface LeaseRow extends Record<string, unknown> {
   readonly holder_id: string;
   readonly expires_at_utc_ms: number;
+  readonly epoch: number;
 }
 
 interface RateRow extends Record<string, unknown> {
@@ -36,7 +38,7 @@ interface UsageRow extends Record<string, unknown> {
   readonly used: number;
 }
 
-const NOT_HELD: LeaseAcquireResult = { acquired: false, currentHolderId: null, expiresAtUtcMs: 0 };
+const NOT_HELD: LeaseAcquireResult = { acquired: false, currentHolderId: null, expiresAtUtcMs: 0, epoch: 0 };
 
 /**
  * `Coordinator` and `UsageStore` on top of the app's own `Database` (ADR 0003, decision 4;
@@ -63,24 +65,29 @@ export class SqlCoordinator implements Coordinator, UsageStore {
       const now = Math.trunc(this.nowFn());
       const expiresAt = now + ttlMs;
       const won = await this.db.query<LeaseRow>(
-        `INSERT INTO channel_leases (channel_id, holder_id, session_id, acquired_at_utc_ms, expires_at_utc_ms)
-         VALUES (?, ?, ?, ?, ?)
+        // The epoch of a takeover is the larger of "previous + 1" and the time of the takeover, so it
+        // still grows when the sweep has deleted the expired row (the time is later than any earlier epoch).
+        `INSERT INTO channel_leases (channel_id, holder_id, session_id, acquired_at_utc_ms, expires_at_utc_ms, epoch)
+         VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT(channel_id) DO UPDATE SET
            acquired_at_utc_ms = CASE WHEN channel_leases.holder_id = excluded.holder_id AND channel_leases.expires_at_utc_ms > ?
              THEN channel_leases.acquired_at_utc_ms ELSE excluded.acquired_at_utc_ms END,
            holder_id = excluded.holder_id,
            session_id = excluded.session_id,
-           expires_at_utc_ms = excluded.expires_at_utc_ms
+           expires_at_utc_ms = excluded.expires_at_utc_ms,
+           epoch = CASE WHEN channel_leases.holder_id = excluded.holder_id AND channel_leases.expires_at_utc_ms > ?
+             THEN channel_leases.epoch ELSE max(channel_leases.epoch + 1, ?) END
          WHERE channel_leases.holder_id = excluded.holder_id OR channel_leases.expires_at_utc_ms <= ?
-         RETURNING holder_id, expires_at_utc_ms`,
-        [request.channelId, request.holderId, request.holderId, now, expiresAt, now, now],
+         RETURNING holder_id, expires_at_utc_ms, epoch`,
+        [request.channelId, request.holderId, request.holderId, now, expiresAt, now, now, now, now, now],
       );
-      if (won.rows.length > 0) {
-        return { acquired: true, currentHolderId: request.holderId, expiresAtUtcMs: expiresAt };
+      const row = won.rows[0];
+      if (row !== undefined) {
+        return { acquired: true, currentHolderId: request.holderId, expiresAtUtcMs: expiresAt, epoch: row.epoch };
       }
       const current = await this.readLease(request.channelId);
       if (current !== undefined) {
-        return { acquired: false, currentHolderId: current.holder_id, expiresAtUtcMs: current.expires_at_utc_ms };
+        return { acquired: false, currentHolderId: current.holder_id, expiresAtUtcMs: current.expires_at_utc_ms, epoch: current.epoch };
       }
     }
     return NOT_HELD;
@@ -93,24 +100,34 @@ export class SqlCoordinator implements Coordinator, UsageStore {
     const renewed = await this.db.query<LeaseRow>(
       `UPDATE channel_leases SET expires_at_utc_ms = ?
        WHERE channel_id = ? AND holder_id = ? AND expires_at_utc_ms > ?
-       RETURNING holder_id, expires_at_utc_ms`,
+       RETURNING holder_id, expires_at_utc_ms, epoch`,
       [expiresAt, request.channelId, request.holderId, now],
     );
-    if (renewed.rows.length > 0) {
-      return { acquired: true, currentHolderId: request.holderId, expiresAtUtcMs: expiresAt };
+    const renewedRow = renewed.rows[0];
+    if (renewedRow !== undefined) {
+      return { acquired: true, currentHolderId: request.holderId, expiresAtUtcMs: expiresAt, epoch: renewedRow.epoch };
     }
     const current = await this.readLease(request.channelId);
     if (current === undefined || current.expires_at_utc_ms <= now) {
       return NOT_HELD;
     }
-    return { acquired: false, currentHolderId: current.holder_id, expiresAtUtcMs: current.expires_at_utc_ms };
+    return { acquired: false, currentHolderId: current.holder_id, expiresAtUtcMs: current.expires_at_utc_ms, epoch: current.epoch };
+  }
+
+  async getLease(channelId: string): Promise<LeaseState | null> {
+    assertLeaseIds(channelId);
+    const now = Math.trunc(this.nowFn());
+    const current = await this.readLease(channelId);
+    return current === undefined || current.expires_at_utc_ms <= now
+      ? null
+      : { holderId: current.holder_id, epoch: current.epoch, expiresAtUtcMs: current.expires_at_utc_ms };
   }
 
   async releaseLease(channelId: string, holderId: string): Promise<boolean> {
     assertLeaseIds(channelId, holderId);
     const now = Math.trunc(this.nowFn());
     const released = await this.db.query(
-      "DELETE FROM channel_leases WHERE channel_id = ? AND holder_id = ? AND expires_at_utc_ms > ? RETURNING channel_id",
+      "UPDATE channel_leases SET expires_at_utc_ms = 0 WHERE channel_id = ? AND holder_id = ? AND expires_at_utc_ms > ? RETURNING channel_id",
       [channelId, holderId, now],
     );
     return released.rows.length > 0;
@@ -119,11 +136,16 @@ export class SqlCoordinator implements Coordinator, UsageStore {
   async forceReleaseLease(channelId: string): Promise<boolean> {
     assertLeaseIds(channelId);
     const now = Math.trunc(this.nowFn());
-    const removed = await this.db.query<LeaseRow>(
-      "DELETE FROM channel_leases WHERE channel_id = ? RETURNING holder_id, expires_at_utc_ms",
-      [channelId],
+    // Ended, not deleted: the row keeps the epoch, so the next takeover still gets a larger one.
+    const before = await this.readLease(channelId);
+    if (before === undefined || before.expires_at_utc_ms <= now) {
+      return false;
+    }
+    const ended = await this.db.query(
+      "UPDATE channel_leases SET expires_at_utc_ms = 0 WHERE channel_id = ? AND expires_at_utc_ms > ? RETURNING channel_id",
+      [channelId, now],
     );
-    return (removed.rows[0]?.expires_at_utc_ms ?? 0) > now;
+    return ended.rows.length > 0;
   }
 
   /**
@@ -197,7 +219,7 @@ export class SqlCoordinator implements Coordinator, UsageStore {
 
   private async readLease(channelId: string): Promise<LeaseRow | undefined> {
     const result = await this.db.query<LeaseRow>(
-      "SELECT holder_id, expires_at_utc_ms FROM channel_leases WHERE channel_id = ?",
+      "SELECT holder_id, expires_at_utc_ms, epoch FROM channel_leases WHERE channel_id = ?",
       [channelId],
     );
     return result.rows[0];

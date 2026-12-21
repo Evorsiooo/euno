@@ -6,16 +6,21 @@ import { createUserAdminRoutes } from "./userAdmin";
 import { createLibraryRoutes, type LibraryRouteServices } from "./library";
 import { createPlaylistRoutes, type PlaylistRouteServices } from "./playlists";
 import { createLibraryUploadRoutes, type UploadRouteServices } from "./libraryUpload";
+import { createScheduleRoutes, type ScheduleRouteServices } from "./schedule";
+import { createTimelineRoute, type TimelineRouteServices } from "./timeline";
 import { createSetupRoutes } from "./setup";
 import { createNowPlayingRoute, type NowPlayingRouteServices } from "./nowPlaying";
 import { createClockRoute } from "./clock";
 import { createAdminPingRoute, createHealthRoute } from "./health";
 import { createSettingsRoutes, type SettingsRouteServices } from "./settings";
+import { createStudioSessionRoutes, type StudioSessionRouteServices } from "./studio";
 import { createStudioLeaseRoutes, type StudioLeaseRouteServices } from "./studioLease";
 import { createVoiceRoutes, type VoiceRouteServices } from "./voice";
 import { createAdminUsageRoutes, type UsageRouteServices } from "./usage";
 
 export type { FinishItem, FinishResult, StartFile, StartResult, UploadRouteServices, UploadRuntime } from "./libraryUpload";
+export type { ScheduleRouteServices, ScheduleRuntime } from "./schedule";
+export type { AutoDjRuntime, TimelineRouteServices } from "./timeline";
 export type { LibraryRouteServices, LibraryRuntime } from "./library";
 export type { PlaylistRouteServices, PlaylistRuntime } from "./playlists";
 export type { AuditRouteServices, AuditRuntime } from "./audit";
@@ -23,6 +28,7 @@ export type { AccountRouteServices, AccountRuntime } from "./accounts";
 export type { CleanupAdminServices, CleanupRouteServices } from "./cleanup";
 export type { SettingsRouteServices, SettingsRuntime } from "./settings";
 export type { StudioLeaseRouteServices } from "./studioLease";
+export type { StudioSessionRouteServices, StudioSessions } from "./studio";
 export type { VoiceRouteServices } from "./voice";
 export type { NowPlayingRouteServices, NowPlayingRuntime } from "./nowPlaying";
 export type { UsageAdminServices, UsagePresetInfo, UsageRouteServices } from "./usage";
@@ -41,8 +47,11 @@ export interface WorkerRouteServices<TBindings>
     LibraryRouteServices<TBindings>,
     PlaylistRouteServices<TBindings>,
     UploadRouteServices<TBindings>,
+    ScheduleRouteServices<TBindings>,
+    TimelineRouteServices<TBindings>,
     VoiceRouteServices<TBindings>,
-    NowPlayingRouteServices<TBindings> {}
+    NowPlayingRouteServices<TBindings>,
+    StudioSessionRouteServices<TBindings> {}
 
 /** Builds the complete ordered list of typed Worker API routes. */
 export function createApiRoutes<TBindings>(
@@ -63,7 +72,10 @@ export function createApiRoutes<TBindings>(
     ...createLibraryRoutes<TBindings>(services),
     ...createPlaylistRoutes<TBindings>(services),
     ...createLibraryUploadRoutes<TBindings>(services),
+    ...createScheduleRoutes<TBindings>(services),
     ...createVoiceRoutes<TBindings>(services),
     createNowPlayingRoute<TBindings>(services),
+    ...createStudioSessionRoutes<TBindings>(services),
+    createTimelineRoute<TBindings>(services),
   ];
 }

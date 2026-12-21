@@ -26,7 +26,10 @@ const config: Config = { channelId: "default", sources: null, trackInfo: () => n
  */
 export function configurePlayer(next: { channelId?: string; sources?: PlayerSources; trackInfo?: Config["trackInfo"]; settings?: PlayerSettings }): void {
   if (next.channelId !== undefined) config.channelId = next.channelId;
-  if (next.sources !== undefined) config.sources = next.sources;
+  if (next.sources !== undefined) {
+    config.sources = next.sources;
+    onAir = true;
+  }
   if (next.trackInfo !== undefined) config.trackInfo = next.trackInfo;
   if (next.settings !== undefined) {
     config.settings = next.settings;
@@ -43,9 +46,24 @@ function emit(): void {
   for (const listener of [...listeners]) listener();
 }
 
-/** Whether the player can start: it has a source for the schedule. */
+/** The channel the player plays. */
+export function playerChannelId(): string {
+  return config.channelId;
+}
+
+/** `false` after the schedule answered that there is nothing to play. Until it answers, the station is taken to be on air. */
+let onAir = true;
+
+/** `from` is the source that gave the answer: a late answer from a source that has since been replaced is ignored. */
+export function setPlayerOnAir(next: boolean, from: PlayerSources): void {
+  if (from !== config.sources || onAir === next) return;
+  onAir = next;
+  emit();
+}
+
+/** Whether the player can start: it has a source for the schedule, and the schedule is not empty. */
 export function playerConfigured(): boolean {
-  return config.sources !== null;
+  return config.sources !== null && onAir;
 }
 
 /** `playerConfigured` for a screen: it redraws when the page gives the player its source. */
@@ -117,6 +135,7 @@ export function resetPlayerForTests(): void {
   session?.close();
   session = null;
   config.sources = null;
+  onAir = true;
   config.trackInfo = () => null;
   config.settings = PLAYER_FALLBACK;
   emit();

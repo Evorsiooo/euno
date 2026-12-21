@@ -130,6 +130,18 @@ export {
   type TrackSelector,
 } from "./automix/trackSelector";
 export {
+  advanceTimeline,
+  EMPTY_AUTO_DJ_STATE,
+  onAirItem,
+  upcomingItems,
+  type AdvanceInput,
+  type AutoDjItem,
+  type AutoDjMix,
+  type AutoDjState,
+  type AutoDjTrack,
+  type PlaylistMemory,
+} from "./automix/advance";
+export {
   computeVirtualOnAirCursor,
   DEFAULT_CROSSFADE_MS,
   MINIMAL_TIER_MAX_CROSSFADE_MS,
@@ -288,3 +300,4 @@ export {
   type PrepareAnalysisOptions,
   type PreparedCues,
 } from "./prepare";
+export * from "./schedule";

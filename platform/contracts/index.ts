@@ -52,6 +52,7 @@ export {
 } from "./permissions";
 export type {
   Coordinator,
+  LeaseState,
   LeaseAcquireResult,
   LeaseRequest,
   RateLimitRequest,
@@ -113,3 +114,5 @@ export type {
   VoiceUsageMetric,
   VoiceUsageSink,
 } from "./voiceTransport";
+export type { ScheduleSnapshot, ScheduleStore, StoredShow } from "./schedule";
+export type { AutoDjCursor, AutoDjPlaylist, AutoDjStore, AutoDjTrackRow } from "./autoDj";

@@ -5,9 +5,10 @@ import { Button, IconButton } from "../../../shared/ui/button";
 import { Dialog } from "../../../shared/ui/dialog";
 import { Slider } from "../../../shared/ui/slider";
 import { VisuallyHidden } from "../../../shared/ui/visually-hidden";
-import { attachMediaSession, setMusicAudioSession, type MediaInfo } from "../model/mediaSession";
+import { togglePlayback, useListenerActivity } from "../model/controls";
+import { attachMediaSession, type MediaInfo } from "../model/mediaSession";
 import { currentSession, ensureSession, setPlayerVolume, trackInfoFor, usePlayerAvailable, usePlayerSnapshot, usePlayerVolume } from "../model/runtime";
-import { formatClock, showsPause, statusWords } from "../model/wording";
+import { formatClock, showsPause, statusWords, voiceWords, type VoiceState } from "../model/wording";
 
 export type PlayerView = {
   readonly status: PlaybackStatus;
@@ -30,12 +31,52 @@ function Cover({ url }: { url: string | null }) {
   );
 }
 
+/** The live voice, as the widget hands it over. The player does not know how voice works. */
+export type VoiceControls = {
+  readonly status: VoiceState;
+  readonly isBlocked: () => boolean;
+  readonly resume: () => void;
+};
+
+const NO_VOICE: VoiceControls = { status: "off", isBlocked: () => false, resume: () => undefined };
+
+/** Re-renders once a second while something on screen changes with time. */
+function useSecondTick(active: boolean): void {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    const id = window.setInterval(() => tick((n) => n + 1), 1_000);
+    return () => window.clearInterval(id);
+  }, [active]);
+}
+
+/** The voice line, with a button when the browser needs a tap before it plays the voice. */
+export function VoiceLine({ voice, className }: { voice: VoiceControls; className: string }) {
+  // The browser tells nobody when it blocks or allows the voice, so look again every second while voice is live.
+  useSecondTick(voice.status === "live");
+  const words = voiceWords(voice.status);
+  if (words === null) return null;
+  return (
+    <div className={`flex min-w-0 flex-wrap items-center gap-2 ${className}`}>
+      <p className="min-w-0 text-caption text-fg-muted break-anywhere" role="status">
+        {words}
+      </p>
+      {voice.status === "live" && voice.isBlocked() ? (
+        <Button variant="secondary" onClick={voice.resume}>
+          Turn on voice
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 /** The bar at the bottom of every Public screen. Pure: it shows what it is given. */
-export function PlayerBarView({ view, onToggle, onOpen }: { view: PlayerView; onToggle: () => void; onOpen: () => void }) {
+export function PlayerBarView({ view, voice, onToggle, onOpen }: { view: PlayerView; voice: VoiceControls; onToggle: () => void; onOpen: () => void }) {
   const words = statusWords(view.status);
   const pause = showsPause(view.status, view.wantsPlay);
   return (
-    <section aria-label="Player" className="flex min-w-0 items-center gap-3 border-t border-line bg-canvas px-4 py-2 pb-safe">
+    <section aria-label="Player" className="min-w-0 border-t border-line bg-canvas px-4 py-2 pb-safe">
+      <div className="flex min-w-0 items-center gap-3">
       <Button variant="quiet" onClick={onOpen} className="!justify-start !text-fg min-w-0 flex-1 gap-3 !px-0 text-left" aria-label="Open now playing">
         <Cover url={view.coverUrl} />
         <span className="flex min-w-0 flex-1 flex-col">
@@ -49,14 +90,16 @@ export function PlayerBarView({ view, onToggle, onOpen }: { view: PlayerView; on
         variant="primary"
         size="primary"
         onClick={onToggle}
-        disabled={!view.available}
+        disabled={!view.available && !view.wantsPlay}
       />
+      </div>
+      <VoiceLine voice={voice} className="pt-1" />
     </section>
   );
 }
 
 /** The larger view: cover, text, the long status line, times, volume, and the main button. */
-export function NowPlayingView({ view, volume, onVolume, onToggle }: { view: PlayerView; volume: number; onVolume: (percent: number) => void; onToggle: () => void }) {
+export function NowPlayingView({ view, voice, volume, onVolume, onToggle }: { view: PlayerView; voice: VoiceControls; volume: number; onVolume: (percent: number) => void; onToggle: () => void }) {
   const words = statusWords(view.status);
   const pause = showsPause(view.status, view.wantsPlay);
   return (
@@ -73,6 +116,7 @@ export function NowPlayingView({ view, volume, onVolume, onToggle }: { view: Pla
         </div>
       </div>
       {words.note === null ? null : <p className="text-body text-fg-muted">{words.note}</p>}
+      <VoiceLine voice={voice} className="" />
       {view.progress === null ? null : (
         <p className="flex justify-between text-caption tabular-nums text-fg-muted">
           <span>{formatClock(view.progress.elapsedMs)}</span>
@@ -85,16 +129,6 @@ export function NowPlayingView({ view, volume, onVolume, onToggle }: { view: Pla
       <Slider label="Volume" value={volume} min={0} max={100} step={5} onValueChange={onVolume} valueText={(v) => `${v} percent`} />
     </div>
   );
-}
-
-/** Re-renders once a second while a track is on air, so the elapsed time moves. */
-function useSecondTick(active: boolean): void {
-  const [, tick] = useState(0);
-  useEffect(() => {
-    if (!active) return;
-    const id = window.setInterval(() => tick((n) => n + 1), 1_000);
-    return () => window.clearInterval(id);
-  }, [active]);
 }
 
 function progressOf(current: TimelineItem | null): PlayerView["progress"] {
@@ -132,16 +166,8 @@ function useView(stationName: string): { view: PlayerView; media: MediaInfo | nu
   return { view, media };
 }
 
-function toggle(status: PlaybackStatus, wantsPlay: boolean): void {
-  const session = ensureSession();
-  if (session === null) return;
-  setMusicAudioSession(navigator);
-  if (showsPause(status, wantsPlay)) session.pause();
-  else session.play();
-}
-
 /** The persistent player for the Public frame: the bar, the Now playing dialog, the idle question, the system media controls. */
-export function PlayerBar() {
+export function PlayerBar({ voice = NO_VOICE }: { voice?: VoiceControls }) {
   const { name } = useStation();
   const { view, media: info } = useView(name);
   const snap = usePlayerSnapshot();
@@ -158,26 +184,21 @@ export function PlayerBar() {
     return media.detach;
   }, [info, view.status, view.wantsPlay]);
 
-  // The idle clock counts a press or a key as a sign the listener is there.
-  useEffect(() => {
-    const seen = (): void => currentSession()?.noteActivity();
-    window.addEventListener("pointerdown", seen);
-    window.addEventListener("keydown", seen);
-    return () => {
-      window.removeEventListener("pointerdown", seen);
-      window.removeEventListener("keydown", seen);
-    };
-  }, []);
+  useListenerActivity();
 
-  const onToggle = (): void => toggle(view.status, view.wantsPlay);
+  const onToggle = (): void => {
+    // A press is the tap a browser waits for before it plays a voice that arrived by itself.
+    voice.resume();
+    togglePlayback(view.status, view.wantsPlay);
+  };
   return (
     <>
-      <PlayerBarView view={view} onToggle={onToggle} onOpen={() => setOpen(true)} />
+      <PlayerBarView view={view} voice={voice} onToggle={onToggle} onOpen={() => setOpen(true)} />
       <VisuallyHidden>
         <span role="status">{info === null ? "" : `Now playing: ${info.title}${info.artist === "" ? "" : ` by ${info.artist}`}`}</span>
       </VisuallyHidden>
       <Dialog open={open} onOpenChange={setOpen} title="Now playing" closeLabel="Close">
-        <NowPlayingView view={view} volume={volume} onVolume={setPlayerVolume} onToggle={onToggle} />
+        <NowPlayingView view={view} voice={voice} volume={volume} onVolume={setPlayerVolume} onToggle={onToggle} />
       </Dialog>
       <Dialog open={snap.idlePrompt} onOpenChange={(next) => { if (!next) currentSession()?.pause(); }} title="Are you still listening?" closeLabel="Stop">
         <Button variant="primary" size="primary" onClick={() => currentSession()?.confirmListening()}>

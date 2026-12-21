@@ -1,4 +1,3 @@
-import fs from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -15,91 +14,9 @@ vi.mock("cloudflare:workers", () => ({
 
 import { ChannelCoordinator } from "../../platform/adapters/cloudflare/ChannelCoordinator";
 import { CloudflareCoordinator } from "../../platform/adapters/cloudflare/CloudflareCoordinator";
-import { SqlCoordinator } from "../../platform/adapters/coordinator";
-import { LocalCoordinator } from "../../platform/adapters/local/LocalCoordinator";
-import { LocalDatabase } from "../../platform/adapters/local/LocalDatabase";
+import type { UsageReading } from "../../platform/contracts";
+import { COORDINATOR_CASES } from "./coordinatorCases";
 import { createFakeDoState } from "./fakeDoState";
-import { migrationSql, openLibsql } from "./libsqlHelper";
-import type { Coordinator, UsageIncrement, UsageReading } from "../../platform/contracts";
-
-interface CoordinatorHarness {
-  readonly coord: Coordinator;
-  readonly addUsage: (increments: readonly UsageIncrement[], nowUtcMs: number) => Promise<void>;
-  readonly readCurrentUsage: (nowUtcMs: number) => Promise<readonly UsageReading[]>;
-  /** Rate-limit buckets whose window has not ended yet (a finished one may or may not still be stored). */
-  readonly getRateLimitCount: (nowUtcMs: number) => Promise<number>;
-  readonly cleanup: () => void;
-  /** Set when the harness needs async set-up (schema) before the first call. */
-  readonly ready?: Promise<unknown>;
-}
-
-const COORDINATOR_CASES: readonly { readonly name: string; readonly create: () => CoordinatorHarness }[] = [
-  {
-    name: "LocalCoordinator",
-    create: () => {
-      const local = new LocalCoordinator();
-      return {
-        coord: local,
-        addUsage: (inc, now) => local.addUsage(inc, now),
-        readCurrentUsage: (now) => local.readCurrentUsage(now),
-        getRateLimitCount: () => Promise.resolve(local.getRateLimitBucketCount()),
-        cleanup: () => {},
-      };
-    },
-  },
-  {
-    name: "ChannelCoordinator (DO SQLite)",
-    create: () => {
-      const { state, db } = createFakeDoState();
-      const channelDo = new ChannelCoordinator(state, {} as Env);
-      return {
-        coord: channelDo,
-        addUsage: (inc, now) => channelDo.addUsage(inc, now),
-        readCurrentUsage: (now) => channelDo.readCurrentUsage(now),
-        getRateLimitCount: () =>
-          Promise.resolve(Number((db.prepare("SELECT COUNT(*) AS cnt FROM rate_limits").get() as { cnt: number }).cnt)),
-        cleanup: () => db.close(),
-      };
-    },
-  },
-  {
-    name: "SqlCoordinator (local SQLite)",
-    create: () => {
-      const db = new LocalDatabase();
-      for (const file of ["0000_married_madrox.sql", "0001_dapper_harry_osborn.sql", "0004_sql_coordinator_tables.sql"]) {
-        db.execRaw(fs.readFileSync(`drizzle/migrations/${file}`, "utf8").replaceAll("--> statement-breakpoint", ""));
-      }
-      const sql = new SqlCoordinator({ db });
-      return {
-        coord: sql,
-        addUsage: (inc, now) => sql.addUsage(inc, now),
-        readCurrentUsage: (now) => sql.readCurrentUsage(now),
-        getRateLimitCount: async (now) =>
-          Number((await db.query<{ n: number }>("SELECT COUNT(*) AS n FROM rate_limits WHERE reset_at_utc_ms > ?", [now])).rows[0]?.n),
-        cleanup: () => db.close(),
-      };
-    },
-  },
-  {
-    name: "SqlCoordinator (real libSQL engine, local file)",
-    create: () => {
-      const opened = openLibsql(
-        undefined,
-        migrationSql(["0000_married_madrox.sql", "0001_dapper_harry_osborn.sql", "0004_sql_coordinator_tables.sql"]),
-      );
-      const sql = new SqlCoordinator({ db: opened.db });
-      return {
-        coord: sql,
-        ready: opened.ready,
-        addUsage: (inc, now) => sql.addUsage(inc, now),
-        readCurrentUsage: (now) => sql.readCurrentUsage(now),
-        getRateLimitCount: async (now) =>
-          Number((await opened.db.query<{ n: number }>("SELECT COUNT(*) AS n FROM rate_limits WHERE reset_at_utc_ms > ?", [now])).rows[0]?.n),
-        cleanup: opened.cleanup,
-      };
-    },
-  },
-];
 
 describe("platform coordinator, lease, rate-limit, and usage counters", () => {
   afterEach(() => {
@@ -121,8 +38,33 @@ describe("platform coordinator, lease, rate-limit, and usage counters", () => {
         const losers = [resA, resB].filter((r) => !r.acquired);
         expect(winners).toHaveLength(1);
         expect(losers).toEqual([
-          { acquired: false, currentHolderId: winners[0]?.currentHolderId, expiresAtUtcMs: 1_700_000_030_000 },
+          { acquired: false, currentHolderId: winners[0]?.currentHolderId, expiresAtUtcMs: 1_700_000_030_000, epoch: 1_700_000_000_000 },
         ]);
+      } finally {
+        harness.cleanup();
+      }
+    });
+
+    it("keeps the lease epoch while held and gives every takeover a larger one, even within one millisecond", async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(1_700_000_000_000);
+      const harness = create();
+      await harness.ready;
+      try {
+        const lease = (holderId: string) => harness.coord.acquireLease({ channelId: "c", holderId, ttlSeconds: 10 });
+        const first = (await lease("a")).epoch;
+        expect((await lease("a")).epoch).toBe(first);
+        expect(await harness.coord.getLease("c")).toMatchObject({ holderId: "a", epoch: first });
+        await harness.coord.releaseLease("c", "a");
+        expect(await harness.coord.getLease("c")).toBeNull();
+        const second = (await lease("a")).epoch;
+        expect(second).toBeGreaterThan(first);
+        await harness.coord.forceReleaseLease("c");
+        const third = (await lease("b")).epoch;
+        expect(third).toBeGreaterThan(second);
+        vi.setSystemTime(1_700_000_010_000);
+        expect(await harness.coord.getLease("c")).toBeNull();
+        expect((await lease("a")).epoch).toBeGreaterThan(third);
       } finally {
         harness.cleanup();
       }
@@ -138,6 +80,7 @@ describe("platform coordinator, lease, rate-limit, and usage counters", () => {
           acquired: true,
           currentHolderId: "dj-1",
           expiresAtUtcMs: 1_700_000_010_000,
+          epoch: 1_700_000_000_000,
         });
 
         vi.setSystemTime(1_700_000_005_000);
@@ -145,12 +88,14 @@ describe("platform coordinator, lease, rate-limit, and usage counters", () => {
           acquired: true,
           currentHolderId: "dj-1",
           expiresAtUtcMs: 1_700_000_025_000,
+          epoch: 1_700_000_000_000,
         });
 
         expect(await harness.coord.renewLease({ channelId: "ch-main", holderId: "dj-2", ttlSeconds: 20 })).toEqual({
           acquired: false,
           currentHolderId: "dj-1",
           expiresAtUtcMs: 1_700_000_025_000,
+          epoch: 1_700_000_000_000,
         });
         expect(await harness.coord.releaseLease("ch-main", "dj-2")).toBe(false);
 
@@ -160,6 +105,7 @@ describe("platform coordinator, lease, rate-limit, and usage counters", () => {
           acquired: false,
           currentHolderId: null,
           expiresAtUtcMs: 0,
+          epoch: 0,
         });
 
         // Expired renew, expired release, and expired-TTL takeover
@@ -169,6 +115,7 @@ describe("platform coordinator, lease, rate-limit, and usage counters", () => {
           acquired: false,
           currentHolderId: null,
           expiresAtUtcMs: 0,
+          epoch: 0,
         });
         await harness.coord.acquireLease({ channelId: "ch-main", holderId: "dj-1", ttlSeconds: 5 });
         vi.setSystemTime(1_700_000_035_000);
@@ -180,6 +127,7 @@ describe("platform coordinator, lease, rate-limit, and usage counters", () => {
           acquired: true,
           currentHolderId: "dj-2",
           expiresAtUtcMs: 1_700_000_055_000,
+          epoch: 1_700_000_040_000,
         });
         expect(await harness.coord.forceReleaseLease("ch-missing")).toBe(false);
         expect(await harness.coord.forceReleaseLease("ch-main")).toBe(true);

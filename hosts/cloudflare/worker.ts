@@ -14,7 +14,7 @@ import { BUNDLED_MIGRATIONS } from "../../platform/db/bundledMigrations";
 import { createApp, type AppBindings, type AppServices, type ResponseCache } from "../../worker/app";
 import { BootstrapError, prepareConfig } from "../../worker/bootstrap";
 import { parseAppConfig, type ConfigSource } from "../../worker/config";
-import { createCleanupServices, createUsageRuntime, createVoiceRouter, createVoiceShowService } from "../../worker/services";
+import { createCleanupServices, createUsageRuntime, createVoiceRouter, createVoiceShowService, createStudioSessionService } from "../../worker/services";
 import { createR2Storage, parseR2Config } from "./r2Storage";
 
 /**
@@ -128,6 +128,7 @@ async function buildRuntime(env: Env): Promise<HostRuntime> {
     voice,
     responseCache: workerResponseCache,
     voiceShows: createVoiceShowService(voice, usage, voiceLog),
+    studioSessions: createStudioSessionService(coordinator, usage, voiceLog),
     // Cleanup and the Library delete objects, so they run only when R2 storage is set up (`R2_PUBLIC_URL`).
     storage,
     cleanup:

@@ -32,6 +32,8 @@ import { LIBRARY_GROUP } from "./libraryGroup";
 import { PLAYLISTS_GROUP, ROTATION_GROUP } from "./playlistsGroup";
 import { PLAYER_GROUP, TAB_OWNERSHIP_GROUP } from "./playerGroup";
 import { PREPARE_GROUP } from "./prepareGroup";
+import { SCHEDULE_GROUP } from "./scheduleGroup";
+import { AUTO_DJ_GROUP } from "./autoDjGroup";
 import { STATION_GROUP } from "./stationGroup";
 import { LISTENER_VOICE_GROUP } from "./listenerVoiceGroup";
 import { defineGroup, flag, idList, int, intList, num, originList, rate, type GroupValues, type SettingsGroup } from "./fields";
@@ -106,6 +108,8 @@ export const RATE_LIMITS_GROUP = defineGroup("rateLimits", "admin", {
   "studio.lease.acquire": rate(30, 60),
   "studio.lease.renew": rate(60, 60),
   "studio.lease.release": rate(30, 60),
+  /** A DJ moving faders sends many commands; the browser batches slider moves, so this is a ceiling, not a target. */
+  "studio.command": rate(600, 60),
   "auth.signIn": rate(10, 60),
   "auth.signOut": rate(30, 60),
   "auth.setup": rate(5, 300),
@@ -121,6 +125,8 @@ export const RATE_LIMITS_GROUP = defineGroup("rateLimits", "admin", {
   "admin.playlists.read": rate(120, 60),
   "admin.playlists.write": rate(60, 60),
   "admin.library.upload": rate(120, 60),
+  "admin.schedule.read": rate(120, 60),
+  "admin.schedule.write": rate(60, 60),
   "admin.accounts.resetCode": rate(30, 60),
   "studio.voice.join": rate(30, 60),
   "studio.voice.end": rate(30, 60),
@@ -316,11 +322,22 @@ export const HTTP_GROUP = defineGroup("http", "admin", {
 /** Studio command limits (group 14). */
 export const STUDIO_PROTOCOL_GROUP = defineGroup("studioProtocol", "public", {
   /** Recent commands kept so a late listener can catch up. */
-  logMaxEntries: int(DEFAULT_STUDIO_LOG_MAX_ENTRIES, 1, 100_000),
+  // The log is one database row, and D1 caps a row at 2,000,000 bytes, so the ceiling keeps a save possible.
+  logMaxEntries: int(DEFAULT_STUDIO_LOG_MAX_ENTRIES, 1, 2_000),
   maxTextLength: int(STUDIO_MAX_TEXT_LENGTH, 1, 10_000),
   maxIdLength: int(STUDIO_MAX_ID_LENGTH, 1, 1_024),
   /** Furthest ahead (ms) a studio command may ask listeners to apply it. */
   maxApplyAheadMs: int(DEFAULT_STUDIO_MAX_APPLY_AHEAD_MS, 0, 60_000),
+  /** Tries to save a command when other requests change the same session at once, before the DJ is told it is busy. */
+  commandSaveAttempts: int(5, 1, 50),
+  /** Seconds the public sync answer may be stored and reused. `0`: never stored. UNVALIDATED. */
+  syncCacheSeconds: int(2, 0, 60),
+  /** Seconds a listener waits between two sync reads while a show is live. Every read counts as a request. UNVALIDATED. */
+  livePollSeconds: int(5, 1, 60),
+  /** The same while no show is live. UNVALIDATED. */
+  idlePollSeconds: int(60, 5, 3_600),
+  /** Most recent commands sent with each sync answer; the snapshot already holds the state they led to. */
+  syncMaxCommands: int(20, 0, 200),
 });
 
 /**
@@ -366,6 +383,8 @@ export const SETTINGS_GROUPS = {
   playlists: PLAYLISTS_GROUP,
   rotation: ROTATION_GROUP,
   prepare: PREPARE_GROUP,
+  schedule: SCHEDULE_GROUP,
+  autoDj: AUTO_DJ_GROUP,
   station: STATION_GROUP,
   appearance: APPEARANCE_GROUP,
   homepage: HOMEPAGE_GROUP,

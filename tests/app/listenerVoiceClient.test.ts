@@ -31,6 +31,9 @@ function setup(answers: Array<{ status: number; body: unknown } | "fail">, opts:
         log.push(`connect ${kind}`);
       },
       disconnect: async () => void log.push(`disconnect ${kind}`),
+      setVolume: (v) => void log.push(`volume ${kind} ${v}`),
+      resumeAudio: async () => void log.push(`resume ${kind}`),
+      isAudioBlocked: () => true,
     };
   };
   const queue = [...answers];
@@ -297,5 +300,20 @@ describe("ListenerVoiceClient on a browser without AbortSignal.timeout and Abort
       signal.any = saved.any;
       vi.useRealTimers();
     }
+  });
+});
+
+describe("listener voice volume and blocked audio", () => {
+  it("gives each driver the volume, before it connects and when it changes, and passes a tap on", async () => {
+    const t = setup([joined(join("livekit", "r1", 3_600_000))]);
+    t.client.setVolume(0.4);
+    t.client.start();
+    await vi.waitFor(() => expect(t.client.currentStatus).toBe("live"));
+    expect(t.log.indexOf("volume livekit 0.4")).toBeLessThan(t.log.indexOf("connect livekit"));
+    t.client.setVolume(0.9);
+    expect(t.log).toContain("volume livekit 0.9");
+    expect(t.client.isAudioBlocked()).toBe(true);
+    await t.client.resumeAudio();
+    expect(t.log).toContain("resume livekit");
   });
 });
