@@ -42,6 +42,8 @@ export default {
     "worker/library.ts",
     "platform/adapters/playlists/SqlPlaylistStore.ts",
     "worker/playlists.ts",
+    "worker/schedule.ts",
+    "platform/adapters/schedule/SqlScheduleStore.ts",
     "worker/audit.ts",
     "platform/adapters/auth/SqlResetCodeStore.ts",
     "platform/adapters/auth/AccountService.ts",

@@ -8,6 +8,7 @@ import { createLibraryRuntime } from "./library";
 import { createPlaylistRuntime } from "./playlists";
 import { createNowPlayingRuntime } from "./nowPlaying";
 import { createUploadRuntime } from "./libraryUpload";
+import { createScheduleRuntime } from "./schedule";
 import { SETTINGS_GROUPS } from "../platform/settings";
 import type { VoiceRouter } from "../platform/adapters/voice";
 import {
@@ -222,6 +223,7 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
   const playlists = createPlaylistRuntime(services);
   const nowPlaying = createNowPlayingRuntime(services);
   const upload = createUploadRuntime(services);
+  const schedule = createScheduleRuntime(services, (id) => accounts?.service.describeAccount(id) ?? Promise.resolve(null));
   const routes = createApiRoutes<AppBindings>({
     resolveAccounts: () => accounts,
     resolveAudit: () => audit,
@@ -229,6 +231,7 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
     resolvePlaylists: () => playlists,
     resolveNowPlaying: () => nowPlaying,
     resolveUpload: () => upload,
+    resolveSchedule: () => schedule,
     resolveCoordinator: () => services.coordinator,
     resolveSettings: () => services.settings ?? null,
     resolveVoice: () => services.voiceShows ?? null,
