@@ -141,6 +141,7 @@ export {
   type AutoDjTrack,
   type PlaylistMemory,
 } from "./automix/advance";
+export { arePlayHoursValid, playsAt, type PlayHours, type PlayWindow } from "./automix/playHours";
 export {
   computeVirtualOnAirCursor,
   DEFAULT_CROSSFADE_MS,

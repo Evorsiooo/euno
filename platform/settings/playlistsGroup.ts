@@ -14,6 +14,7 @@ export const PLAYLISTS_GROUP = defineGroup("playlists", "admin", {
   maxTracksPerChange: int(50, 1, 90),
   maxTracksPerPlaylist: int(5_000, 1, 100_000),
   trackPageSize: int(50, 1, 500),
+  maxPlayWindows: int(10, 1, 100),
 });
 
 /**
