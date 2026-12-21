@@ -1,26 +1,43 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useStation } from "../../../entities/station/station";
 import { ListenerVoiceClient, type ListenerVoiceStatus } from "./client";
 import type { DriverLoader } from "./driver";
 import { LISTENER_VOICE_FALLBACK, listenerVoiceFromAnswer, type ListenerVoiceSettings } from "./settings";
 
-/** No provider library is bundled yet, so a join of any kind fails quietly and the status shows "reconnecting" (part B adds the drivers). */
-const NO_DRIVERS: DriverLoader = () => Promise.resolve(null);
+export type ListenerVoice = {
+  readonly status: ListenerVoiceStatus;
+  /** Whether the browser is blocking the voice until a tap. Read at render time. */
+  readonly isBlocked: () => boolean;
+  /** Call from a tap. */
+  readonly resume: () => void;
+};
 
 /**
  * A listener's live voice for one channel. While `enabled`, the client asks to listen, connects, renews, follows switches and
  * sends the "still here" signal; when `enabled` turns false, the page is left or hidden-then-closed (`pagehide`) it leaves. Coming back to
- * a hidden tab asks again. `loadDriver` decides which provider libraries exist in this build; pass a function that does not change
- * between renders (a changed function restarts the client).
+ * a hidden tab asks again. `volume` is `0` to `1`. `loadDriver` decides which provider libraries exist in this build; pass a
+ * function that does not change between renders (a changed function restarts the client).
  */
-export function useListenerVoice(channelId: string, enabled: boolean, loadDriver: DriverLoader = NO_DRIVERS): ListenerVoiceStatus {
+export function useListenerVoice(channelId: string, enabled: boolean, loadDriver: DriverLoader, volume: number): ListenerVoice {
   const [status, setStatus] = useState<ListenerVoiceStatus>("off");
   const station = useStation();
   const timeoutRef = useRef(station.requestTimeoutSeconds);
   timeoutRef.current = station.requestTimeoutSeconds;
   const settingsRef = useRef<ListenerVoiceSettings>(LISTENER_VOICE_FALLBACK);
+  const clientRef = useRef<ListenerVoiceClient | null>(null);
+  const volumeRef = useRef(volume);
+  volumeRef.current = volume;
+  // The settings are read the first time voice is wanted, not on every page load.
+  const wanted = useRef(false);
+  wanted.current ||= enabled;
+  const everWanted = wanted.current;
 
   useEffect(() => {
+    clientRef.current?.setVolume(volume);
+  }, [volume]);
+
+  useEffect(() => {
+    if (!everWanted) return;
     const controller = new AbortController();
     fetch("/api/station-settings", { credentials: "same-origin", signal: controller.signal })
       .then(async (response) => (response.status === 200 ? listenerVoiceFromAnswer(await response.json().catch(() => null)) : null))
@@ -29,7 +46,7 @@ export function useListenerVoice(channelId: string, enabled: boolean, loadDriver
       })
       .catch(() => undefined);
     return () => controller.abort();
-  }, []);
+  }, [everWanted]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -43,6 +60,8 @@ export function useListenerVoice(channelId: string, enabled: boolean, loadDriver
         if (!stale) setStatus(next);
       },
     });
+    client.setVolume(volumeRef.current);
+    clientRef.current = client;
     // A client that was stopped must not change the shown status: its late "off" would overwrite a newer client's.
     client.start();
     const onVisible = (): void => {
@@ -56,6 +75,7 @@ export function useListenerVoice(channelId: string, enabled: boolean, loadDriver
     window.addEventListener("pagehide", onLeave);
     return () => {
       stale = true;
+      clientRef.current = null;
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("pagehide", onLeave);
       void client.stop();
@@ -63,5 +83,7 @@ export function useListenerVoice(channelId: string, enabled: boolean, loadDriver
     };
   }, [channelId, enabled, loadDriver]);
 
-  return enabled ? status : "off";
+  const isBlocked = useCallback(() => clientRef.current?.isAudioBlocked() ?? false, []);
+  const resume = useCallback(() => void clientRef.current?.resumeAudio().catch(() => undefined), []);
+  return { status: enabled ? status : "off", isBlocked, resume };
 }
