@@ -8,18 +8,16 @@ They are in the notice and on the release page it links to. Look for anything yo
 
 ## 2. Bring in the new code
 
-Merging the release tag brings exactly what the notice describes.
+Merge the tag of the release named in the notice, so you get exactly what the notice describes. This is the same for a fork and for a plain copy. Do not use GitHub's **Sync fork** button: it brings the newest code, including changes that are not released yet.
 
-**If GitHub shows your repository as a fork** (this brings the newest code, which can include changes not yet released): open it on GitHub, choose **Sync fork**, then **Update branch** ([GitHub's guide](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/syncing-a-fork), read 2026-12-21). If GitHub reports conflicts, it offers a pull request to resolve them.
-
-**Otherwise** (a plain copy), use git on your computer:
+On your computer, with your own tag in place of `v1.2.3`:
 
 ```bash
 git clone <address of your repository>
 cd <its folder>
 git remote add upstream https://github.com/Evorsiooo/euno.git
 git fetch upstream --tags
-git merge v1.2.3   # the tag of the release in the notice
+git merge v1.2.3
 git push
 ```
 

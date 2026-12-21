@@ -43,3 +43,21 @@ Independent read-only review of head `f52fe5e`, against ADR 0004 decision 7. Beh
 - Small: a mistyped or private `repository` setting also answers 404, so it shows "No newer release was found" instead of "Could not check".
 
 Checks: typecheck, lint pass, 1,159 tests pass (1 skipped). CI: lint, unit tests and build pass; both E2E jobs still running.
+
+## Roadmap boxes, "Step 5: update notice" (head `c47aed4`)
+
+Checked in code. 7 pass, 1 does not.
+
+Tick:
+1. Admin only notice ... fails silently.
+2. Sanitized release notes, https links only, length cap.
+3. Behind a `platform/` seam, never on listener or hot paths.
+4. Updates page and a "sync your repo" guide.
+5. The release check works on the Workers runtime (I ran it on a local Workers runtime; the repository test only checks the fetch options with a stand-in).
+6. No release yet counts as no newer release.
+8. Overview shows the "Update available" notice.
+
+Do not tick:
+7. "The sync guide merges the release tag, not `main`". Only the plain-copy steps do. The fork steps (Sync fork) still bring `main`; the guide says so. Fix: give forks the same tag merge commands, then tick. My earlier PASS did not count this against the guide.
+
+Checked: 18 update unit and route tests and 16 `phase4-updates` browser tests (Chromium) pass on this head. CI had only just started.
