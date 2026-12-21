@@ -282,6 +282,7 @@ export {
   AUDIO_HEAD_BYTES,
   SHA256_HEX,
   audioKindOf,
+  isConvertibleAudio,
   audioKindOfContentType,
   audioObjectKey,
   hashOfAudioKey,

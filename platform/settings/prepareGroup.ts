@@ -18,6 +18,8 @@ export const PREPARE_GROUP = defineGroup(
     maxTrackSeconds: int(900, 10, 3_600),
     /** Sample rate the audio is decoded at for analysis. Fixed, so results do not depend on the file. */
     decodeSampleRate: int(44_100, 8_000, 96_000),
+    /** Bit rate of the m4a made from a WAV, FLAC, Ogg or WebM file. */
+    convertBitrateKbps: int(192, 96, 320),
     silenceDb: num(D.silenceDb, -120, 0),
     fullLevelWithinDb: num(D.fullLevelWithinDb, 0, 40),
     cueSmoothingMs: int(D.cueSmoothingMs, 50, 10_000),
