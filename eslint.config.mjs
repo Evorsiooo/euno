@@ -475,7 +475,16 @@ export default tseslint.config(
       "no-restricted-imports": [
         "error",
         {
-          patterns: [...VENDOR_SDK_PATTERNS.filter((pattern) => pattern !== "livekit-client" && pattern !== "@daily-co/daily-js"), ...HONO_PATTERNS],
+          patterns: [
+            {
+              group: [
+                ...VENDOR_SDK_PATTERNS.filter((pattern) => !["livekit-client", "@daily-co/daily-js"].includes(pattern)),
+                // The one `@cloudflare/*` package allowed here: the listener's RealtimeKit library.
+                "!@cloudflare/realtimekit",
+                ...HONO_PATTERNS,
+              ],
+            },
+          ],
         },
       ],
     },
