@@ -24,7 +24,7 @@ const show = (over: Partial<Show> = {}): Show => ({
   ...over,
 });
 
-type Mock = { shows: Show[]; posts: { path: string; body: Record<string, unknown> }[]; conflict?: boolean; fail?: boolean };
+type Mock = { shows: Show[]; posts: { path: string; body: Record<string, unknown> }[]; conflict?: boolean; fail?: boolean; failPost?: boolean };
 
 async function mockAdmin(page: Page, mock: Mock): Promise<void> {
   await page.route("**/api/admin/users**", (route) => {
@@ -41,6 +41,7 @@ async function mockAdmin(page: Page, mock: Mock): Promise<void> {
     }
     const body = JSON.parse(request.postData() ?? "{}") as Record<string, unknown>;
     mock.posts.push({ path: new URL(request.url()).pathname.replace("/api/admin/schedule", ""), body });
+    if (mock.failPost === true) return json(route, 503, { ok: false, error: { code: "SERVICE_UNAVAILABLE", message: "x" } });
     if (mock.conflict === true) {
       return json(route, 409, { ok: false, error: { code: "SCHEDULE_CONFLICT", message: "x" }, conflict: { showId: uuid(1), title: "Morning Show", startUtcMs: Date.parse("2026-12-28T08:30:00Z") } });
     }
@@ -114,6 +115,15 @@ test.describe("admin schedule", () => {
     expect(mock.posts[0]).toEqual({ path: "/delete", body: { id: uuid(1), scope: "one", date: "2026-12-28" } });
     // Back on the week that was being looked at.
     await expect(page.getByText("Week of Monday 28 December")).toBeVisible();
+  });
+
+  test("a delete that fails says so on the form", async ({ page }) => {
+    await openAdmin(page, { shows: [show()], posts: [], failPost: true });
+    await page.getByRole("button", { name: /^Edit Morning Show/ }).click();
+    await page.getByRole("button", { name: "Delete show" }).click();
+    await page.getByRole("button", { name: "Only this one" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(page.getByRole("alert")).toContainText("Something went wrong");
   });
 
   test("leaving with unsaved changes asks first", async ({ page }) => {

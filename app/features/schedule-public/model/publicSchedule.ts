@@ -15,6 +15,8 @@ export type PublicShow = {
 export type PublicSchedule = {
   /** How far the server's clock is ahead of this device's. */
   readonly clockOffsetMs: number;
+  /** The answer holds nothing from this moment on. */
+  readonly toUtcMs: number;
   readonly shows: readonly PublicShow[];
 };
 
@@ -29,11 +31,12 @@ function showFrom(item: unknown): PublicShow | null {
 export function scheduleFromAnswer(body: unknown, nowMs: number): PublicSchedule | null {
   const items = field(body, "shows");
   const server = field(body, "serverTimeUtcMs");
-  if (!Array.isArray(items) || typeof server !== "number") return null;
+  const toUtcMs = field(body, "toUtcMs");
+  if (!Array.isArray(items) || typeof server !== "number" || typeof toUtcMs !== "number") return null;
   const shows = (items as unknown[]).map(showFrom);
   if (shows.some((s) => s === null)) return null;
   // The answer may come from a cache, so its time can be old; only a server clock ahead of this device is believed.
-  return { clockOffsetMs: Math.max(0, server - nowMs), shows: (shows as PublicShow[]).sort((a, b) => a.startUtcMs - b.startUtcMs) };
+  return { clockOffsetMs: Math.max(0, server - nowMs), toUtcMs, shows: (shows as PublicShow[]).sort((a, b) => a.startUtcMs - b.startUtcMs) };
 }
 
 export type State = { readonly status: "loading" } | { readonly status: "error" } | ({ readonly status: "ready" } & PublicSchedule);
@@ -46,11 +49,19 @@ export function usePublicSchedule(): { readonly state: State; readonly reload: (
     send("GET", "/api/schedule", undefined, controller.signal)
       .then((reply) => {
         const schedule = reply !== null && reply.status === 200 ? scheduleFromAnswer(reply.body, Date.now()) : null;
-        setState(schedule === null ? { status: "error" } : { status: "ready", ...schedule });
+        setState((now) => (schedule !== null ? { status: "ready", ...schedule } : now.status === "ready" ? now : { status: "error" }));
       })
       .catch(() => undefined);
     return () => controller.abort();
   }, [round]);
+  // A page left open reads again when the visitor comes back to it, keeping what is shown until the answer arrives.
+  useEffect(() => {
+    const again = () => {
+      if (document.visibilityState === "visible") setRound((n) => n + 1);
+    };
+    document.addEventListener("visibilitychange", again);
+    return () => document.removeEventListener("visibilitychange", again);
+  }, []);
   const reload = useCallback(() => {
     setState({ status: "loading" });
     setRound((n) => n + 1);
@@ -60,12 +71,13 @@ export function usePublicSchedule(): { readonly state: State; readonly reload: (
 
 export type Day = { readonly day: number; readonly shows: readonly PublicShow[] };
 
-/** The week from today in the visitor's time zone. A show that is on now but began yesterday is listed today. */
-export function weekFrom(shows: readonly PublicShow[], nowMs: number, timeZone: string): readonly Day[] {
+/** The week from today in the visitor's time zone, cut to the days the answer covers. A show that is on now but began yesterday is listed today. */
+export function weekFrom(shows: readonly PublicShow[], nowMs: number, timeZone: string, toUtcMs: number): readonly Day[] {
   const today = dayNumberAt(nowMs, timeZone);
   const listedOn = (show: PublicShow) => {
     const started = dayNumberAt(show.startUtcMs, timeZone);
     return show.endUtcMs > nowMs ? Math.max(started, today) : started;
   };
-  return Array.from({ length: 7 }, (_, i) => ({ day: today + i, shows: shows.filter((show) => listedOn(show) === today + i) }));
+  const length = Math.min(7, Math.max(1, dayNumberAt(toUtcMs - 1, timeZone) - today + 1));
+  return Array.from({ length }, (_, i) => ({ day: today + i, shows: shows.filter((show) => listedOn(show) === today + i) }));
 }

@@ -1,4 +1,4 @@
-import { dateOfDayNumber, dayNumber, occurrencesBetween, wallClockToUtc } from "../../../../core";
+import { dateOfDayNumber, dayNumber, dayNumberAt, occurrencesBetween, wallClockToUtc } from "../../../../core";
 import type { Show } from "./scheduleApi";
 
 export type View = "day" | "week" | "month";
@@ -29,7 +29,7 @@ export function step(view: View, day: number, direction: 1 | -1): number {
   return day + direction * (view === "week" ? 7 : 1);
 }
 
-/** Every airing that starts on one of the days (days are in the station's time zone). */
+/** Every airing on each of the days (days are in the station's time zone); a show that runs past midnight is on both. */
 export function calendar(shows: readonly Show[], timeZone: string, days: readonly number[]): readonly CalendarDay[] {
   const first = days[0] ?? 0;
   const last = days[days.length - 1] ?? first;
@@ -40,8 +40,8 @@ export function calendar(shows: readonly Show[], timeZone: string, days: readonl
   return days.map((day, i) => ({
     day,
     airings: found
-      .filter((o) => o.startUtcMs >= (starts[i] ?? 0) && o.startUtcMs < (starts[i + 1] ?? 0))
-      .map((o) => ({ show: byId.get(o.showId) as Show, date: dateOfDayNumber(day), startUtcMs: o.startUtcMs, endUtcMs: o.endUtcMs })),
+      .filter((o) => o.startUtcMs < (starts[i + 1] ?? 0) && o.endUtcMs > (starts[i] ?? 0))
+      .map((o) => ({ show: byId.get(o.showId) as Show, date: dateOfDayNumber(dayNumberAt(o.startUtcMs, timeZone)), startUtcMs: o.startUtcMs, endUtcMs: o.endUtcMs })),
   }));
 }
 

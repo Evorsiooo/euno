@@ -108,7 +108,7 @@ export function SchedulePage() {
         ) : (
           <>
             <p className="text-caption break-anywhere text-fg-muted">Times in your time zone: {timeZone}</p>
-            <Week days={weekFrom(state.shows, nowMs, timeZone)} nowMs={nowMs} timeZone={timeZone} />
+            <Week days={weekFrom(state.shows, nowMs, timeZone, state.toUtcMs)} nowMs={nowMs} timeZone={timeZone} />
           </>
         )}
       </div>

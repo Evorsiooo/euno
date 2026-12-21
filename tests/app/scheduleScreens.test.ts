@@ -12,8 +12,9 @@ describe("admin schedule model", () => {
     expect(week).toHaveLength(7);
     expect(week[0]?.airings.map((a) => a.date)).toEqual(["2026-12-21"]);
     expect(week[0]?.airings[0]?.startUtcMs).toBe(Date.parse("2026-12-21T22:00:00Z"));
-    // A show that runs past midnight is listed only on the day it starts.
-    expect(week[1]?.airings).toEqual([]);
+    // A show that runs past midnight is on the next day too, and still names the day it started.
+    expect(week[1]?.airings.map((a) => a.date)).toEqual(["2026-12-21"]);
+    expect(week[2]?.airings).toEqual([]);
   });
 
   it("moves by day, week and month", () => {
@@ -47,12 +48,14 @@ describe("public schedule model", () => {
   const show = (start: string, end: string) => ({ showId: start, title: "t", description: "", hosts: [], startUtcMs: Date.parse(start), endUtcMs: Date.parse(end) });
 
   it("lists a show that began yesterday and is still on under today", () => {
-    const week = weekFrom([show("2026-12-20T23:00:00Z", "2026-12-21T02:00:00Z")], Date.parse("2026-12-21T01:00:00Z"), "UTC");
+    const week = weekFrom([show("2026-12-20T23:00:00Z", "2026-12-21T02:00:00Z")], Date.parse("2026-12-21T01:00:00Z"), "UTC", Date.parse("2026-12-24T00:00:00Z"));
+    // Days the answer does not cover are not shown as empty.
+    expect(week).toHaveLength(3);
     expect(week[0]?.shows).toHaveLength(1);
   });
 
   it("does not believe an old server time from a cached answer", () => {
-    expect(publicFromAnswer({ serverTimeUtcMs: 1_000, shows: [] }, 60_000)?.clockOffsetMs).toBe(0);
-    expect(publicFromAnswer({ serverTimeUtcMs: 1_000, shows: [{}] }, 0)).toBeNull();
+    expect(publicFromAnswer({ serverTimeUtcMs: 1_000, toUtcMs: 2_000, shows: [] }, 60_000)?.clockOffsetMs).toBe(0);
+    expect(publicFromAnswer({ serverTimeUtcMs: 1_000, toUtcMs: 2_000, shows: [{}] }, 0)).toBeNull();
   });
 });
