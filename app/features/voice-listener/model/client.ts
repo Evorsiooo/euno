@@ -68,6 +68,8 @@ export class ListenerVoiceClient {
   /** The generation whose ask is running now. Only one ask runs at a time. */
   private busy: number | null = null;
   private abort: AbortController | null = null;
+  /** The listener's voice volume, `0` to `1`, given to every driver. */
+  private volume = 1;
 
   constructor(private readonly deps: ListenerVoiceDeps) {}
 
@@ -101,6 +103,22 @@ export class ListenerVoiceClient {
     if (!this.running || this.busy === this.generation) return;
     this.cancelAsk();
     void this.ask(this.generation);
+  }
+
+  /** Sets the voice volume now and for every later connection. */
+  setVolume(volume: number): void {
+    this.volume = volume;
+    this.current?.driver.setVolume?.(volume);
+  }
+
+  /** Whether the browser is blocking the voice until the listener taps. */
+  isAudioBlocked(): boolean {
+    return this.current?.driver.isAudioBlocked?.() ?? false;
+  }
+
+  /** Call from a tap: starts voice the browser blocked. */
+  async resumeAudio(): Promise<void> {
+    await this.current?.driver.resumeAudio?.();
   }
 
   private setStatus(next: ListenerVoiceStatus): void {
@@ -211,6 +229,7 @@ export class ListenerVoiceClient {
       return false;
     }
     const previous = this.current;
+    driver.setVolume?.(this.volume);
     try {
       await driver.connect(join, () => this.closedByItself(driver, generation));
     } catch {

@@ -43,6 +43,11 @@ function emit(): void {
   for (const listener of [...listeners]) listener();
 }
 
+/** The channel the player plays. */
+export function playerChannelId(): string {
+  return config.channelId;
+}
+
 /** Whether the player can start: it has a source for the schedule. */
 export function playerConfigured(): boolean {
   return config.sources !== null;
