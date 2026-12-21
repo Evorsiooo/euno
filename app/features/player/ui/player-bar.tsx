@@ -39,8 +39,20 @@ export type VoiceControls = {
 
 const NO_VOICE: VoiceControls = { status: "off", isBlocked: () => false, resume: () => undefined };
 
+/** Re-renders once a second while something on screen changes with time. */
+function useSecondTick(active: boolean): void {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    const id = window.setInterval(() => tick((n) => n + 1), 1_000);
+    return () => window.clearInterval(id);
+  }, [active]);
+}
+
 /** The voice line, with a button when the browser needs a tap before it plays the voice. */
 function VoiceLine({ voice, className }: { voice: VoiceControls; className: string }) {
+  // The browser tells nobody when it blocks or allows the voice, so look again every second while voice is live.
+  useSecondTick(voice.status === "live");
   const words = voiceWords(voice.status);
   if (words === null) return null;
   return (
@@ -116,16 +128,6 @@ export function NowPlayingView({ view, voice, volume, onVolume, onToggle }: { vi
       <Slider label="Volume" value={volume} min={0} max={100} step={5} onValueChange={onVolume} valueText={(v) => `${v} percent`} />
     </div>
   );
-}
-
-/** Re-renders once a second while a track is on air, so the elapsed time moves. */
-function useSecondTick(active: boolean): void {
-  const [, tick] = useState(0);
-  useEffect(() => {
-    if (!active) return;
-    const id = window.setInterval(() => tick((n) => n + 1), 1_000);
-    return () => window.clearInterval(id);
-  }, [active]);
 }
 
 function progressOf(current: TimelineItem | null): PlayerView["progress"] {
