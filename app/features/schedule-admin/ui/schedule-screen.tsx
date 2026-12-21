@@ -8,7 +8,8 @@ import { Tabs } from "../../../shared/ui/tabs";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { calendar, dayLabel, daysOf, monthLabel, step, type View } from "../model/calendar";
 import { useSchedule, type ScheduleState } from "../model/useSchedule";
-import { CalendarView } from "./calendar-view";
+import { CalendarView, type CalendarProps } from "./calendar-view";
+import { HourGrid } from "./hour-grid";
 import { ShowEditor, type Target } from "./show-editor";
 
 const VIEWS = [
@@ -35,6 +36,25 @@ function title(view: View, day: number): string {
   return view === "day" ? dayLabel(day) : `Week of ${dayLabel(first)}`;
 }
 
+/**
+ * A day is always an hour-by-hour grid. A week is one on a wide screen and a list of days on a narrow one, where seven
+ * columns do not fit. A month is a grid of days.
+ */
+function Days(props: CalendarProps) {
+  if (props.view === "month") return <CalendarView {...props} />;
+  if (props.view === "day") return <HourGrid {...props} />;
+  return (
+    <>
+      <div className="hidden min-w-0 desktop:block">
+        <HourGrid {...props} />
+      </div>
+      <div className="min-w-0 desktop:hidden">
+        <CalendarView {...props} />
+      </div>
+    </>
+  );
+}
+
 type Ready = Extract<ScheduleState, { status: "ready" }>;
 
 function Calendar({ state, onOpen }: { state: Ready; onOpen: (target: Target) => void }) {
@@ -57,14 +77,14 @@ function Calendar({ state, onOpen }: { state: Ready; onOpen: (target: Target) =>
       </div>
       <p className="text-caption break-anywhere text-fg-muted">Times are in the station's time zone: {state.timeZone}</p>
       {state.shows.length === 0 ? <EmptyState title="No shows yet">Auto-DJ plays on its own until you add one.</EmptyState> : null}
-      <CalendarView
+      <Days
         view={view}
         days={days}
         today={today}
         nowMs={now}
         timeZone={state.timeZone}
         onOpen={(airing) => onOpen({ show: airing.show, date: airing.date })}
-        onNew={(d) => onOpen({ show: null, date: dateOfDayNumber(d) })}
+        onNew={(d, time) => onOpen({ show: null, date: dateOfDayNumber(d), ...(time === undefined ? {} : { time }) })}
       />
     </div>
   );

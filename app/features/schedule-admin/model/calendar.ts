@@ -69,3 +69,22 @@ export function timeRange(startUtcMs: number, endUtcMs: number, timeZone: string
   const time = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit" });
   return `${time.format(startUtcMs)} to ${time.format(endUtcMs)}`;
 }
+
+/** One hour of a day on the station's clock: the airings that start in it and those still running from before. */
+export type HourCell = { readonly hour: number; readonly starting: readonly Airing[]; readonly running: readonly Airing[] };
+
+export function hoursOf({ day, airings }: CalendarDay, timeZone: string): readonly HourCell[] {
+  return Array.from({ length: 24 }, (_, hour) => {
+    const from = wallClockToUtc(day, hour * 60, timeZone);
+    const to = hour === 23 ? wallClockToUtc(day + 1, 0, timeZone) : wallClockToUtc(day, (hour + 1) * 60, timeZone);
+    return {
+      hour,
+      starting: airings.filter((a) => a.startUtcMs >= from && a.startUtcMs < to),
+      // The first hour also shows a show that started the day before.
+      running: airings.filter((a) => a.startUtcMs < from && a.endUtcMs > from),
+    };
+  });
+}
+
+/** "08:00" for an hour of the day. */
+export const hourLabel = (hour: number): string => `${String(hour).padStart(2, "0")}:00`;

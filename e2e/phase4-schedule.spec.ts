@@ -126,6 +126,17 @@ test.describe("admin schedule", () => {
     await expect(page.getByRole("alert")).toContainText("Something went wrong");
   });
 
+  test("the week is an hour grid on a wide screen, and an empty slot starts a show then", async ({ page }) => {
+    const mock: Mock = { shows: [show()], posts: [] };
+    await openAdmin(page, mock);
+    const grid = page.getByRole("table", { name: "Week by hour" });
+    await expect(grid.getByRole("row", { name: /^09:00/ }).getByRole("button", { name: /^Edit Morning Show/ })).toBeVisible();
+    await expect(grid.getByRole("row", { name: /^10:00/ })).toContainText("Morning Show continues");
+    await grid.getByRole("button", { name: "New show on Wednesday 23 December at 14:00" }).click();
+    await expect(page.getByLabel("Starts")).toHaveValue("14:00");
+    await expect(page.getByLabel("Date", { exact: true })).toHaveValue("2026-12-23");
+  });
+
   test("leaving with unsaved changes asks first", async ({ page }) => {
     await openAdmin(page, { shows: [show()], posts: [] });
     await page.getByRole("button", { name: /^Edit Morning Show/ }).click();
@@ -137,7 +148,7 @@ test.describe("admin schedule", () => {
 
   test("the show on air is marked, and Month and Day views work", async ({ page }) => {
     await openAdmin(page, { shows: [show()], posts: [] });
-    await expect(page.getByText("On now")).toBeVisible();
+    await expect(page.getByText("On now").filter({ visible: true })).toBeVisible();
     await page.getByRole("tab", { name: "Month" }).click();
     await expect(page.getByRole("button", { name: /^Edit Morning Show/ })).toHaveCount(2);
     await page.getByRole("tab", { name: "Day" }).click();

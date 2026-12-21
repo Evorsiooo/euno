@@ -4,14 +4,14 @@ import { Heading } from "../../../shared/ui/heading";
 import { StatusBadge } from "../../../shared/ui/status-badge";
 import { dayLabel, shortDayLabel, timeRange, type Airing, type CalendarDay, type View } from "../model/calendar";
 
-type Props = {
+export type CalendarProps = {
   readonly view: View;
   readonly days: readonly CalendarDay[];
   readonly today: number;
   readonly nowMs: number;
   readonly timeZone: string;
   readonly onOpen: (airing: Airing) => void;
-  readonly onNew: (day: number) => void;
+  readonly onNew: (day: number, time?: string) => void;
 };
 
 const GRID: Record<View, string> = {
@@ -20,7 +20,7 @@ const GRID: Record<View, string> = {
   month: "grid-cols-1 desktop:grid-cols-7",
 };
 
-function AiringCard({ airing, nowMs, timeZone, onOpen }: { airing: Airing } & Pick<Props, "nowMs" | "timeZone" | "onOpen">) {
+export function AiringCard({ airing, nowMs, timeZone, onOpen }: { airing: Airing } & Pick<CalendarProps, "nowMs" | "timeZone" | "onOpen">) {
   const onNow = airing.startUtcMs <= nowMs && nowMs < airing.endUtcMs;
   const range = timeRange(airing.startUtcMs, airing.endUtcMs, timeZone);
   return (
@@ -44,7 +44,7 @@ function AiringCard({ airing, nowMs, timeZone, onOpen }: { airing: Airing } & Pi
 const dayOf = (airing: Airing): number => Date.parse(`${airing.date}T00:00:00Z`) / 86_400_000;
 
 /** The days of the view. A narrow screen lists them; a wide one puts a week or a month in seven columns. */
-export function CalendarView({ view, days, today, nowMs, timeZone, onOpen, onNew }: Props) {
+export function CalendarView({ view, days, today, nowMs, timeZone, onOpen, onNew }: CalendarProps) {
   // A month starts in the column of its weekday (Monday first).
   const lead = view === "month" ? (((days[0]?.day ?? 0) + 3) % 7) : 0;
   return (

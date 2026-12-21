@@ -9,7 +9,7 @@ import { DeleteShow, type DeleteScope } from "./delete-show";
 import { AboutFields, TimeFields, type SetField } from "./show-fields";
 
 /** What the editor was opened for: a new show on a date, or an airing of a saved one. */
-export type Target = { readonly show: Show | null; readonly date: string };
+export type Target = { readonly show: Show | null; readonly date: string; readonly time?: string };
 
 type Props = {
   readonly target: Target;
@@ -36,8 +36,8 @@ function useLeaveGuard(dirty: boolean): void {
 
 /** The show form (ux-spec 5.4). A failed save keeps what was typed. */
 export function ShowEditor({ target, timeZone, people, playlists, onDone }: Props) {
-  const { show, date } = target;
-  const [saved] = useState<ShowForm>(() => (show === null ? newForm(date) : formOf(show)));
+  const { show, date, time } = target;
+  const [saved] = useState<ShowForm>(() => (show === null ? newForm(date, time) : formOf(show)));
   const [form, setForm] = useState<ShowForm>(saved);
   const [tried, setTried] = useState(false);
   const [message, setMessage] = useState<string | null>(null);

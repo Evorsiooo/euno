@@ -27,8 +27,8 @@ export type ShowForm = {
   readonly playlistId: string;
 };
 
-export function newForm(date: string): ShowForm {
-  return { title: "", description: "", djIds: [], date, time: "", length: "60", repeat: "none", until: "", skipDates: [], playlistId: "" };
+export function newForm(date: string, time = ""): ShowForm {
+  return { title: "", description: "", djIds: [], date, time, length: "60", repeat: "none", until: "", skipDates: [], playlistId: "" };
 }
 
 export function formOf(show: Show): ShowForm {
