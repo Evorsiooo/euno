@@ -10,6 +10,7 @@ import { createAutoDjRuntime } from "./autoDj";
 import { createNowPlayingRuntime } from "./nowPlaying";
 import { createUploadRuntime } from "./libraryUpload";
 import { createScheduleRuntime } from "./schedule";
+import { makeUpdatesRuntime } from "./updates";
 import { SETTINGS_GROUPS } from "../platform/settings";
 import type { VoiceRouter } from "../platform/adapters/voice";
 import {
@@ -229,6 +230,7 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
   const nowPlaying = createNowPlayingRuntime(services, autoDj);
   const upload = createUploadRuntime(services);
   const schedule = createScheduleRuntime(services, (id) => accounts?.service.describeAccount(id) ?? Promise.resolve(null));
+  const updates = makeUpdatesRuntime({ settings: services.settings === undefined ? null : () => services.settings!.get("updates") });
   const routes = createApiRoutes<AppBindings>({
     resolveAccounts: () => accounts,
     resolveAudit: () => audit,
@@ -238,6 +240,7 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
     resolveUpload: () => upload,
     resolveSchedule: () => schedule,
     resolveAutoDj: () => autoDj,
+    resolveUpdates: () => updates,
     resolveCoordinator: () => services.coordinator,
     resolveSettings: () => services.settings ?? null,
     resolveVoice: () => services.voiceShows ?? null,
