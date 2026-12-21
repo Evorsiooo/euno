@@ -9,7 +9,8 @@ export function Timetable(props: CalendarProps) {
   const nowMin = Math.round((nowMs + offsetAt(nowMs, timeZone) - today * 86_400_000) / 60_000);
   const columns: TimetableColumn[] = days.map((cell) => ({
     key: String(cell.day),
-    heading: shortDayLabel(cell.day),
+    heading: shortDayLabel(cell.day).dayAndDate,
+    headingMore: shortDayLabel(cell.day).month,
     label: dayLabel(cell.day),
     today: cell.day === today,
     onNew: (hour) => props.onNew(cell.day, hour === undefined ? undefined : hourText(hour)),

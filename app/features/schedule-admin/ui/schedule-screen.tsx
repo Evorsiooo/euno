@@ -4,9 +4,11 @@ import { Button, IconButton } from "../../../shared/ui/button";
 import { Skeleton } from "../../../shared/ui/loading";
 import { Notice } from "../../../shared/ui/notice";
 import { ErrorState } from "../../../shared/ui/states";
+import { Strip } from "../../../shared/ui/strip";
 import { Tabs } from "../../../shared/ui/tabs";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { calendar, daysOf, rangeLabel, step, type View } from "../model/calendar";
+import { useRoomyBar } from "../model/useRoomyBar";
 import { useSchedule, type ScheduleState } from "../model/useSchedule";
 import { CalendarView } from "./calendar-view";
 import { NowStrip } from "./now-strip";
@@ -34,7 +36,7 @@ type Ready = Extract<ScheduleState, { status: "ready" }>;
 
 type Week = { readonly view: View; readonly picked: number | null };
 
-/** The page bar's tools: move through time and choose day, week or month. */
+/** The tools above the calendar: move through time and choose day, week or month. */
 function Tools({ week, today, onChange }: { week: Week; today: number; onChange: (next: Week) => void }) {
   const { view, picked } = week;
   const day = picked ?? today;
@@ -43,7 +45,7 @@ function Tools({ week, today, onChange }: { week: Week; today: number; onChange:
       <IconButton label="Previous" icon="previous" variant="secondary" onClick={() => onChange({ view, picked: step(view, day, -1) })} />
       <IconButton label="Next" icon="next" variant="secondary" onClick={() => onChange({ view, picked: step(view, day, 1) })} />
       <Button onClick={() => onChange({ view, picked: null })}>Today</Button>
-      <p role="status" className="min-w-0 font-semibold break-anywhere">
+      <p role="status" className="min-w-0 font-semibold whitespace-nowrap">
         {rangeLabel(view, daysOf(view, day))}
       </p>
       <div className="ml-auto">
@@ -83,6 +85,7 @@ export function ScheduleScreen() {
   const [message, setMessage] = useState<string | null>(null);
   const [week, setWeek] = useState<Week>({ view: "week", picked: null });
   const now = useNow();
+  const roomy = useRoomyBar();
   const ready = state.status === "ready" ? state : null;
   const done = (text: string | null) => {
     setTarget(null);
@@ -93,18 +96,20 @@ export function ScheduleScreen() {
     setMessage(null);
     setTarget(next);
   };
+  const tools = ready === null ? null : <Tools week={week} today={dayNumberAt(now, ready.timeZone)} onChange={setWeek} />;
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <TopBar
         title="Schedule"
-        {...(ready === null ? {} : { tools: <Tools week={week} today={dayNumberAt(now, ready.timeZone)} onChange={setWeek} /> })}
+        {...(tools !== null && roomy ? { tools } : {})}
         end={
           <Button variant="primary" disabled={ready === null} focusableWhenDisabled onClick={() => ready !== null && open({ show: null, date: dateOfDayNumber(dayNumberAt(Date.now(), ready.timeZone)) })}>
             New show
           </Button>
         }
       />
+      {tools === null || roomy ? null : <Strip>{tools}</Strip>}
       {message === null ? null : <Notice tone="synced" className="rounded-none">{message}</Notice>}
       {state.status === "loading" ? (
         <div role="status" aria-label="Loading the schedule" className="flex flex-col gap-2 p-3 tablet:p-5">

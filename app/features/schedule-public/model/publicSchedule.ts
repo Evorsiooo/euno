@@ -74,12 +74,10 @@ export type Day = { readonly day: number; readonly shows: readonly PublicShow[] 
 /** The week from today in the visitor's time zone, cut to the days the answer covers. A show that is on now but began yesterday is listed today. */
 export function weekFrom(shows: readonly PublicShow[], nowMs: number, timeZone: string, toUtcMs: number): readonly Day[] {
   const today = dayNumberAt(nowMs, timeZone);
-  const listedOn = (show: PublicShow) => {
-    const started = dayNumberAt(show.startUtcMs, timeZone);
-    return show.endUtcMs > nowMs ? Math.max(started, today) : started;
-  };
+  // A show that runs past midnight is listed on both of its days.
+  const coversDay = (show: PublicShow, day: number) => dayNumberAt(show.startUtcMs, timeZone) <= day && day <= dayNumberAt(show.endUtcMs - 1, timeZone);
   const length = Math.min(7, Math.max(1, dayNumberAt(toUtcMs - 1, timeZone) - today + 1));
-  return Array.from({ length }, (_, i) => ({ day: today + i, shows: shows.filter((show) => listedOn(show) === today + i) }));
+  return Array.from({ length }, (_, i) => ({ day: today + i, shows: shows.filter((show) => coversDay(show, today + i)) }));
 }
 
 /** A show cut to one day of the visitor's clock, in minutes after midnight. */

@@ -20,6 +20,8 @@ export type TimetableBlock = {
 export type TimetableColumn = {
   readonly key: string;
   readonly heading: string;
+  /** Added to the heading only where the screen is wide enough for it, for example the month. */
+  readonly headingMore?: string;
   /** The full day, as a screen reader says it. */
   readonly label: string;
   readonly today: boolean;
@@ -39,6 +41,15 @@ function hourRange(blocks: readonly TimetableBlock[]): Hours {
 
 const share = (minutes: number, { first, last }: Hours) => ((minutes - first * 60) / ((last - first) * 60)) * 100;
 
+/**
+ * The least height of an hour, in rem. A long day gets tighter hours so it still fits one screen, and short blocks make
+ * them taller, so every block keeps a line of text without covering the next one.
+ */
+function hourHeight(blocks: readonly TimetableBlock[], rows: number): number {
+  const shortest = Math.max(1, Math.min(60, ...blocks.map((b) => b.endMin - b.startMin)));
+  return Math.min(5, Math.max(rows > 17 ? 1.5 : 2.25, 66 / shortest));
+}
+
 const TONE = { accent: "border-accent bg-accent-soft", quiet: "border-line-strong bg-surface-muted" };
 
 function Block({ block, hours }: { block: TimetableBlock; hours: Hours }) {
@@ -52,8 +63,8 @@ function Block({ block, hours }: { block: TimetableBlock; hours: Hours }) {
       title={`${block.title}, ${block.detail}`}
       onClick={block.onOpen}
       // Position and height come from the block's own times.
-      style={{ top: `${share(block.startMin, hours)}%`, height: `max(1.5rem, calc(${share(block.endMin, hours) - share(block.startMin, hours)}% - 2px))` }}
-      className={cx("absolute inset-x-1 flex min-w-0 flex-col overflow-hidden rounded-control border px-1.5 py-0.5 text-left text-caption text-fg", TONE[block.tone], block.current && "ring-2 ring-synced", block.past && "opacity-60")}
+      style={{ top: `${share(block.startMin, hours)}%`, height: `calc(${share(block.endMin, hours) - share(block.startMin, hours)}% - 2px)` }}
+      className={cx("absolute inset-x-1 flex min-w-0 flex-col overflow-hidden rounded-control border px-1.5 text-left text-caption text-fg", TONE[block.tone], block.current && "ring-2 ring-synced", block.past && "opacity-60")}
     >
       <span className="flex min-w-0 shrink-0 items-center gap-1 font-semibold">
         {block.warn ? <Icon name="warn" className="size-3 shrink-0 text-warn" /> : null}
@@ -89,7 +100,10 @@ function Column({ column, hours, nowMin }: { column: TimetableColumn; hours: Hou
 function Heading({ column }: { column: TimetableColumn }) {
   const inner = (
     <>
-      <span className={cx("truncate rounded-pill px-2", column.today && "bg-accent font-semibold text-accent-fg")}>{column.heading}</span>
+      <span className={cx("truncate rounded-pill px-2", column.today && "bg-accent font-semibold text-accent-fg")}>
+        {column.heading}
+        {column.headingMore === undefined ? null : <span className="hidden desktop:inline"> {column.headingMore}</span>}
+      </span>
       {column.today ? <span className="sr-only">Today</span> : null}
     </>
   );
@@ -106,7 +120,8 @@ function Heading({ column }: { column: TimetableColumn }) {
 
 /** Days side by side, hour by hour, filling the space it is given. */
 export function Timetable({ label, columns, nowMin }: { label: string; columns: readonly TimetableColumn[]; nowMin: number }) {
-  const hours = hourRange(columns.flatMap((c) => c.blocks));
+  const blocks = columns.flatMap((c) => c.blocks);
+  const hours = hourRange(blocks);
   const rows = hours.last - hours.first;
   const template = `3.5rem repeat(${columns.length}, minmax(0, 1fr))`;
   return (
@@ -118,7 +133,7 @@ export function Timetable({ label, columns, nowMin }: { label: string; columns: 
         ))}
       </div>
       {/* Every hour keeps a readable height; taller screens stretch them to fill the page. */}
-      <div className="grid min-w-0 flex-1" style={{ gridTemplateColumns: template, minHeight: `${rows * 2.25}rem` }}>
+      <div className="grid min-w-0 flex-1" style={{ gridTemplateColumns: template, minHeight: `${rows * hourHeight(blocks, rows)}rem` }}>
         <div aria-hidden="true" className="grid text-right text-caption text-fg-muted" style={{ gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}>
           {Array.from({ length: rows }, (_, i) => (
             <span key={i} className="pr-2">

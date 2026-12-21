@@ -55,8 +55,8 @@ export function dayLabel(day: number): string {
 }
 
 /** "Mon 21 Dec" for a day number. */
-export function shortDayLabel(day: number): string {
-  return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(day * 86_400_000);
+export function shortDayLabel(day: number): { readonly dayAndDate: string; readonly month: string } {
+  return { dayAndDate: `${part(day, { weekday: "short" })} ${part(day, { day: "numeric" })}`, month: part(day, { month: "short" }) };
 }
 
 /** "December 2026" for a day number. */

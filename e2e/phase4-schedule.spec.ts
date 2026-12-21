@@ -147,6 +147,18 @@ test.describe("admin schedule", () => {
     await expect(page.getByText("Not filled with music:")).toBeHidden();
   });
 
+  test("on a tablet the tools keep their words whole and short shows do not cover each other", async ({ page }) => {
+    const shows = [0, 1, 2].map((n) => show({ id: uuid(30 + n), title: `Quarter ${n}`, startTime: `12:${n === 0 ? "00" : n * 15}`, durationMinutes: 15 }));
+    await openAdmin(page, { shows, posts: [] }, 768);
+    const today = await page.getByRole("button", { name: "Today", exact: true }).boundingBox();
+    expect(today?.height).toBeLessThanOrEqual(48);
+    const boxes = [];
+    for (const n of [0, 1, 2]) boxes.push(await page.getByRole("button", { name: new RegExp(`^Edit Quarter ${n}`) }).boundingBox());
+    expect(boxes[0]!.y + boxes[0]!.height).toBeLessThanOrEqual(boxes[1]!.y);
+    expect(boxes[1]!.y + boxes[1]!.height).toBeLessThanOrEqual(boxes[2]!.y);
+    await expectFits(page);
+  });
+
   test("leaving with unsaved changes asks first", async ({ page }) => {
     await openAdmin(page, { shows: [show()], posts: [] });
     await page.getByRole("button", { name: /^Edit Morning Show/ }).click();
@@ -198,6 +210,15 @@ test.describe("public schedule", () => {
     await expect(page.getByText("Late Session").filter({ visible: true })).toBeHidden();
     await page.getByRole("group", { name: "Day" }).getByRole("button", { name: /23/ }).click();
     await expect(page.getByText("Late Session").filter({ visible: true })).toBeVisible();
+  });
+
+  test("a show past midnight is on both days of the phone list", async ({ page }) => {
+    const night = { showId: uuid(8), title: "Night Shift", description: "", hosts: [], startUtcMs: Date.parse("2026-12-22T22:00:00Z"), endUtcMs: Date.parse("2026-12-23T00:00:00Z") };
+    await openPublic(page, [night], 375);
+    for (const day of [/22/, /23/]) {
+      await page.getByRole("group", { name: "Day" }).getByRole("button", { name: day }).click();
+      await expect(page.getByText("Night Shift").filter({ visible: true })).toBeVisible();
+    }
   });
 
   test("says when nothing is scheduled, and when it cannot load", async ({ page }) => {

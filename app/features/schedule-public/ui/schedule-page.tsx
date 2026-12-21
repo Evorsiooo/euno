@@ -24,6 +24,10 @@ function useNow(offsetMs: number): number {
 
 const label = (day: number, weekday: "long" | "short") => new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday, day: "numeric", month: weekday === "long" ? "long" : "short" }).format(day * 86_400_000);
 
+const part = (day: number, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...options }).format(day * 86_400_000);
+const dayAndDate = (day: number) => `${part(day, { weekday: "short" })} ${part(day, { day: "numeric" })}`;
+const month = (day: number) => part(day, { month: "short" });
+
 function ShowRow({ show, nowMs, timeZone }: { show: PublicShow; nowMs: number; timeZone: string }) {
   const onNow = show.startUtcMs <= nowMs && nowMs < show.endUtcMs;
   return (
@@ -61,7 +65,8 @@ function WideWeek({ days, shows, nowMs, timeZone }: { days: readonly Day[]; show
   const today = days[0]?.day ?? 0;
   const columns: TimetableColumn[] = days.map(({ day }) => ({
     key: String(day),
-    heading: label(day, "short"),
+    heading: dayAndDate(day),
+    headingMore: month(day),
     label: label(day, "long"),
     today: day === today,
     blocks: blocksOn(shows, day, timeZone).map(({ show, startMin, endMin }) => {
