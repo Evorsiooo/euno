@@ -80,6 +80,8 @@ export function wallClockToUtc(day: number, minutesOfDay: number, timeZone: stri
   const asIfUtc = day * DAY_MS + minutesOfDay * 60_000;
   const before = offsetAt(asIfUtc - DAY_MS, timeZone);
   const after = offsetAt(asIfUtc + DAY_MS, timeZone);
+  // The same offset a day either side: no clock change nearby, so there is nothing to check.
+  if (before === after) return asIfUtc - before;
   const fits = [...new Set([before, after])].map((offset) => asIfUtc - offset).filter((utc) => offsetAt(utc, timeZone) === asIfUtc - utc);
   if (fits.length === 0) return asIfUtc - before;
   return Math.min(...fits);
