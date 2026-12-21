@@ -10,6 +10,7 @@ import {
   type ShowRepeat,
   type ShowRule,
 } from "../core";
+import { SqlPlaylistStore } from "../platform/adapters/playlists";
 import { SqlScheduleStore } from "../platform/adapters/schedule";
 import type { ScheduleStore, StoredShow, UserRole } from "../platform/contracts";
 import { SETTINGS_GROUPS } from "../platform/settings";
@@ -36,6 +37,7 @@ interface ScheduleDeps {
   readonly timeZone: () => Promise<string>;
   /** The account behind an id, or null when it is gone. */
   readonly describe: (userId: string) => Promise<{ readonly username: string; readonly role: UserRole } | null>;
+  readonly playlistExists: (playlistId: string) => Promise<boolean>;
   readonly now: () => number;
   readonly newId: () => string;
 }
@@ -107,6 +109,7 @@ export function makeScheduleRuntime(deps: ScheduleDeps): ScheduleRuntime {
         repeat: show.repeat,
         untilDate: show.untilDate,
         skipDates: show.skipDates,
+        playlistId: show.playlistId,
       }));
       return { timeZone, shows };
     },
@@ -121,6 +124,8 @@ export function makeScheduleRuntime(deps: ScheduleDeps): ScheduleRuntime {
       if (!fits(title, description, djIds, skipDates, settings) || checkRule(shape, settings) !== null) return { result: "invalid" };
       const people = await names(djIds);
       if (djIds.some((id) => !CAN_HOST.includes(people.get(id)?.role ?? "listener"))) return { result: "invalid" };
+      const playlistId = input.playlistId ?? null;
+      if (playlistId !== null && !(await deps.playlistExists(playlistId))) return { result: "invalid" };
       const timeZone = await deps.timeZone();
       let outcome: { result: "saved"; id: string } | { result: "conflict"; conflict: { showId: string; title: string; startUtcMs: number } } | { result: "not_found" } | { result: "invalid" } =
         { result: "invalid" };
@@ -137,7 +142,7 @@ export function makeScheduleRuntime(deps: ScheduleDeps): ScheduleRuntime {
           outcome = { result: "conflict", conflict: { showId: clash.showId, title: findShow(shows, clash.showId)?.title ?? "", startUtcMs: clash.startUtcMs } };
           return "stop";
         }
-        const saved = await deps.store.save({ ...rule, createdAtUtcMs: origin.createdAtUtcMs }, revision);
+        const saved = await deps.store.save({ ...rule, playlistId, createdAtUtcMs: origin.createdAtUtcMs }, revision);
         if (!saved) return "changed";
         outcome = { result: "saved", id: rule.id };
         return "done";
@@ -206,6 +211,7 @@ export function createScheduleRuntime(services: AppServices, describe: ScheduleD
       }
     },
     describe,
+    playlistExists: async (id) => (await new SqlPlaylistStore(services.usage.database).get(id)) !== null,
     now: () => Date.now(),
     newId: () => crypto.randomUUID(),
   });

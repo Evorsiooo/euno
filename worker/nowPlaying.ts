@@ -2,10 +2,19 @@ import { SqlNowPlayingStore } from "../platform/adapters/nowPlaying";
 import { SERVER_GROUP } from "../platform/settings";
 import type { AppServices } from "./app";
 import type { NowPlayingRuntime } from "./routes/nowPlaying";
+import type { AutoDjRuntime } from "./routes/timeline";
 
 /** Builds the now-playing runtime: the snapshot store on the app database and the cache times from the `server` settings. */
-export function createNowPlayingRuntime(services: AppServices): NowPlayingRuntime {
+export function createNowPlayingRuntime(services: AppServices, autoDj?: AutoDjRuntime): NowPlayingRuntime {
   return {
+    refresh: async (channelId) => {
+      try {
+        await autoDj?.refresh(channelId);
+      } catch (error) {
+        // The last written row is still a fair answer.
+        console.error("auto-dj refresh failed", error);
+      }
+    },
     store: new SqlNowPlayingStore(services.usage.database),
     server: async () => {
       try {

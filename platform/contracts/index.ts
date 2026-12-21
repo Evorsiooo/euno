@@ -114,3 +114,4 @@ export type {
   VoiceUsageSink,
 } from "./voiceTransport";
 export type { ScheduleSnapshot, ScheduleStore, StoredShow } from "./schedule";
+export type { AutoDjPlaylist, AutoDjStore, AutoDjTrackRow } from "./autoDj";

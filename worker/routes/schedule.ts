@@ -18,6 +18,7 @@ export interface AdminShow {
   readonly repeat: ShowRepeat;
   readonly untilDate: string | null;
   readonly skipDates: readonly string[];
+  readonly playlistId: string | null;
 }
 
 export interface SaveShowInput {
@@ -31,6 +32,7 @@ export interface SaveShowInput {
   readonly repeat: ShowRepeat;
   readonly untilDate: string | null;
   readonly skipDates: readonly string[];
+  readonly playlistId?: string | null | undefined;
 }
 
 /** The public schedule answer (documented in docs/architecture.md, "Schedule"). */
@@ -81,6 +83,7 @@ const saveSchema = z
     repeat: z.enum(["none", "weekly", "biweekly"]),
     untilDate: dateSchema.nullable(),
     skipDates: z.array(dateSchema).max(5_000),
+    playlistId: idSchema.nullable().optional(),
   })
   .strict();
 const deleteSchema = z.object({ id: idSchema, scope: z.enum(["all", "one", "later"]), date: dateSchema.optional() }).strict();
