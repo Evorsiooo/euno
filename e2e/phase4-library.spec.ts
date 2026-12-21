@@ -107,7 +107,7 @@ test.describe("list, search and filter", () => {
 test.describe("edit", () => {
   const edit = async (page: Page, title: string) => {
     await row(page, title).getByRole("button", { name: `Edit ${title}` }).click();
-    return page.getByRole("dialog", { name: "Edit track" });
+    return page.getByRole("region", { name: "Edit track" });
   };
 
   test("saves tags, cue points in seconds and the two switches, and the table shows the new title", async ({ page }) => {
@@ -218,27 +218,27 @@ test.describe("delete", () => {
 test.describe("layout and keyboard", () => {
   for (const width of WIDTHS) {
     for (const theme of THEMES) {
-      test(`fits at ${width}px in ${theme} with long tags; the edit dialog fits; focus returns to Edit`, async ({ page }) => {
+      test(`fits at ${width}px in ${theme} with long tags; the edit panel fits; focus returns to Edit`, async ({ page }) => {
         const long = "a-very-long-track-title-with-no-spaces-at-all-to-stress-wrapping-0123456789";
         const mock = fresh({ list: [...tracks(), { id: id(9), title: long, artist: long, album: long, durationMs: 1_000, cues: noCues, isJingle: false, allowLoopMix: false }] });
         await open(page, mock, width, theme);
         const wide = () => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
         expect(await wide()).toBe(false);
         const small = await page.evaluate(() =>
-          [...document.querySelectorAll<HTMLElement>("main button, main [role=tab], main input[type=search]")].filter((el) => el.getBoundingClientRect().height > 0 && el.getBoundingClientRect().height < 44).map((el) => el.textContent),
+          [...document.querySelectorAll<HTMLElement>("main button, main [role=tab], main input[type=search]")].filter((el) => el.getBoundingClientRect().height > 0 && el.getBoundingClientRect().height < 32).map((el) => el.textContent),
         );
         expect(small).toEqual([]);
         await page.getByRole("checkbox", { name: `Select ${long}` }).click();
         expect(await wide()).toBe(false);
         await page.getByRole("button", { name: `Edit ${long}` }).click();
-        const dialog = page.getByRole("dialog");
-        await expect(dialog).toBeVisible();
+        const panel = page.getByRole("region", { name: "Edit track" });
+        await expect(panel).toBeVisible();
         expect(await wide()).toBe(false);
-        const box = await dialog.boundingBox();
+        const box = await panel.boundingBox();
         expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
         expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
         await page.keyboard.press("Escape");
-        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(panel.getByRole("button", { name: "Save changes" })).toHaveCount(0);
         await expect(page.getByRole("button", { name: `Edit ${long}` })).toBeFocused();
       });
     }

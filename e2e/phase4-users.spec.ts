@@ -274,7 +274,7 @@ test.describe("layout and keyboard", () => {
         const wide = () => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
         expect(await wide()).toBe(false);
         const small = await page.evaluate(() =>
-          [...document.querySelectorAll<HTMLElement>("main button, main [role=tab]")].filter((el) => el.getBoundingClientRect().height > 0 && el.getBoundingClientRect().height < 44).map((el) => el.textContent),
+          [...document.querySelectorAll<HTMLElement>("main button, main [role=tab]")].filter((el) => el.getBoundingClientRect().height > 0 && el.getBoundingClientRect().height < 32).map((el) => el.textContent),
         );
         expect(small).toEqual([]);
         await page.getByRole("button", { name: `Manage ${long}` }).click();

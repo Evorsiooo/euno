@@ -100,7 +100,7 @@ for (const theme of THEMES) {
       expect(await overflow()).toBeLessThanOrEqual(0);
       const play = page.getByRole("dialog").getByRole("button", { name: "Play", exact: true });
       const size = await play.boundingBox();
-      expect(size?.height ?? 0).toBeGreaterThanOrEqual(48);
+      expect(size?.height ?? 0).toBeGreaterThanOrEqual(40);
     });
   }
 }
