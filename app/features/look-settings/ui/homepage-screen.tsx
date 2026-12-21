@@ -57,7 +57,7 @@ function Form({ initial, saving, result, onSave, onEdit }: { initial: Homepage; 
     if (valid) onSave({ blocks: draft.blocks, links: linksForSave(draft.links) });
   };
   return (
-    <form onSubmit={submit} className="flex max-w-dialog min-w-0 flex-col" aria-label="Homepage">
+    <form onSubmit={submit} className="flex max-w-180 min-w-0 flex-col" aria-label="Homepage">
       <Section title="Blocks" description="Switch a block on or off and put them in the order visitors see.">
         <ul aria-label="Homepage blocks" className="flex min-w-0 flex-col">
           {draft.blocks.map((block, index) => (

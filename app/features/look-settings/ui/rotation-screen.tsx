@@ -41,7 +41,7 @@ function Form({ initial, onSave, onEdit, saving, result }: { initial: RotationFo
     onSave(rotationBody(form));
   };
   return (
-    <form onSubmit={submit} noValidate className="flex max-w-dialog min-w-0 flex-col" aria-label="Rotation">
+    <form onSubmit={submit} noValidate className="flex max-w-180 min-w-0 flex-col" aria-label="Rotation">
       <Section title="Repeat avoidance" description="How long Auto-DJ waits before it plays the same track, artist or album again. If every choice is blocked, it relaxes the rules rather than going silent.">
         {FIELDS.map((f) => (
           <TextField
