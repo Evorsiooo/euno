@@ -3,7 +3,7 @@
  * that into a real moment needs the zone's rules, including the two days a year the clocks change.
  *
  * Rules (decided 2026-12-16, same as the "compatible" rule of the JavaScript Temporal API):
- * - A wall-clock time that does not exist (the clocks jump forward) starts at the first moment after the jump.
+ * - A wall-clock time that does not exist (the clocks jump forward) is moved later by the length of the jump (02:30 becomes 03:30).
  * - A wall-clock time that happens twice (the clocks go back) starts at the first of the two.
  * - A show's length is real elapsed time, so on a clock-change day it ends at a different wall-clock time than usual.
  */

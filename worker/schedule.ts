@@ -1,4 +1,5 @@
 import {
+  airsOn,
   checkRule,
   dateOfDayNumber,
   dayNumber,
@@ -61,10 +62,13 @@ function afterRemoval(show: StoredShow, scope: "one" | "later", date: string | u
   const day = date === undefined ? null : dayNumber(date);
   if (date === undefined || day === null) return "invalid";
   if (scope === "one") {
+    if (!airsOn(show, date)) return "invalid";
     const skipDates = [...new Set([...show.skipDates, date])].sort();
     return skipDates.length > maxSkipDates ? "invalid" : { ...show, skipDates };
   }
-  return day - 1 >= (dayNumber(show.startDate) ?? day) ? { ...show, untilDate: dateOfDayNumber(day - 1) } : null;
+  // Never later than it already ends: that would bring ended dates back without an overlap check.
+  const last = Math.min(day - 1, show.untilDate === null ? day - 1 : (dayNumber(show.untilDate) ?? day - 1));
+  return last >= (dayNumber(show.startDate) ?? day) ? { ...show, untilDate: dateOfDayNumber(last) } : null;
 }
 
 function findShow(shows: readonly StoredShow[], id: string | undefined): StoredShow | null {
@@ -132,7 +136,7 @@ export function makeScheduleRuntime(deps: ScheduleDeps): ScheduleRuntime {
         }
         const origin = before === null ? { id: deps.newId(), createdAtUtcMs: deps.now() } : before;
         const rule: ShowRule = { id: origin.id, title, description, djIds, ...shape };
-        const clash = findConflict(rule, shows, timeZone, settings.conflictCheckDays, settings.maxDurationMinutes);
+        const clash = findConflict(rule, shows, timeZone, settings.conflictCheckDays, settings.maxDurationMinutes, dayNumberAt(deps.now(), timeZone));
         if (clash !== null) {
           outcome = { result: "conflict", conflict: { showId: clash.showId, title: findShow(shows, clash.showId)?.title ?? "", startUtcMs: clash.startUtcMs } };
           return "stop";
@@ -198,13 +202,8 @@ export function createScheduleRuntime(services: AppServices, describe: ScheduleD
         return SETTINGS_GROUPS.schedule.defaults;
       }
     },
-    timeZone: async () => {
-      try {
-        return (await services.settings?.get("station"))?.timeZone ?? SETTINGS_GROUPS.station.defaults.timeZone;
-      } catch {
-        return SETTINGS_GROUPS.station.defaults.timeZone;
-      }
-    },
+    // No fallback: checking or showing times in the wrong zone would be worse than failing the request.
+    timeZone: async () => (await services.settings?.get("station"))?.timeZone ?? SETTINGS_GROUPS.station.defaults.timeZone,
     describe,
     now: () => Date.now(),
     newId: () => crypto.randomUUID(),
