@@ -24,6 +24,7 @@ const eslint = new ESLint({
             "unknown/dir/x.ts",
             "app/features/station-status/ui/VendorProbe.tsx",
             "app/features/voice-listener/ui/VendorProbe.tsx",
+            "app/features/voice-listener/model/drivers/vendorProbe.ts",
           ],
         },
       },
@@ -124,6 +125,17 @@ describe("mechanical dependency & style firewall", () => {
       expect(messages.some((m) => m.ruleId === "no-restricted-imports" || m.ruleId === "boundaries/dependencies")).toBe(true);
     }
   });
+
+  it("lets the voice drivers folder import only the listener libraries", async () => {
+    const lint = (name: string) =>
+      lintUnmappedPath(`import * as lib from "${name}";\nexport const l = lib;\n`, "app/features/voice-listener/model/drivers/vendorProbe.ts");
+    for (const name of ["@cloudflare/realtimekit", "livekit-client", "@daily-co/daily-js"]) {
+      expect((await lint(name)).some((m) => m.ruleId === "no-restricted-imports")).toBe(false);
+    }
+    for (const name of ["@cloudflare/workers-types", "livekit-server-sdk", "hono"]) {
+      expect((await lint(name)).some((m) => m.ruleId === "no-restricted-imports")).toBe(true);
+    }
+  }, 15_000);
 
   it("blocks unmapped directories via boundaries/no-unknown-files", async () => {
     const unmappedWorker = await lintUnmappedPath(

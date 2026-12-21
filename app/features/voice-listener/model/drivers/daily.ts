@@ -1,4 +1,5 @@
 import type { ListenerJoin, ListenerVoiceDriver } from "../driver";
+import { createTrackAudio } from "./trackAudio";
 
 /**
  * The pieces of `@daily-co/daily-js` this driver uses. Written from Daily's reference (VERIFIED by reading, 2026-12-17):
@@ -21,49 +22,26 @@ type TrackEvent = { readonly track: MediaStreamTrack };
 export function createDailyDriver(
   lib: DailyModuleLike,
   host: { append(element: HTMLMediaElement): void },
-  makeElement: () => HTMLMediaElement = () => document.createElement("audio"),
+  makeElement?: () => HTMLMediaElement,
 ): ListenerVoiceDriver {
   let call: DailyCallLike | null = null;
   let wanted = false;
-  let volume = 1;
-  let blocked = false;
-  const elements = new Map<string, HTMLMediaElement>();
-  const cleanUp = (): void => {
-    for (const element of elements.values()) {
-      element.srcObject = null;
-      element.remove();
-    }
-    elements.clear();
+  const audio = createTrackAudio(host, makeElement);
+  const close = async (target: DailyCallLike): Promise<void> => {
+    await target.leave().catch(() => undefined);
+    await Promise.resolve(target.destroy()).catch(() => undefined);
   };
   return {
     async connect(join: ListenerJoin, onClosed: () => void): Promise<void> {
       const previous = call;
       call = null;
-      cleanUp();
-      if (previous !== null) {
-        await previous.leave().catch(() => undefined);
-        await Promise.resolve(previous.destroy()).catch(() => undefined);
-      }
+      audio.clear();
+      if (previous !== null) await close(previous);
       const next = lib.createCallObject({ subscribeToTracksAutomatically: true, audioSource: false, videoSource: false });
       next.on("track-started", ((event: TrackEvent) => {
-        if (event.track.kind !== "audio") return;
-        const element = makeElement();
-        element.autoplay = true;
-        element.volume = volume;
-        element.srcObject = new MediaStream([event.track]);
-        elements.get(event.track.id)?.remove();
-        elements.set(event.track.id, element);
-        host.append(element);
-        // A browser may refuse to start audio before a tap; remember it so the page can offer a tap.
-        void Promise.resolve(element.play?.()).catch(() => {
-          blocked = true;
-        });
+        if (event.track.kind === "audio") audio.add(event.track);
       }));
-      next.on("track-stopped", ((event: TrackEvent) => {
-        const element = elements.get(event.track.id);
-        element?.remove();
-        elements.delete(event.track.id);
-      }));
+      next.on("track-stopped", ((event: TrackEvent) => audio.remove(event.track.id)));
       const closed = (): void => {
         if (wanted && call === next) onClosed();
       };
@@ -79,23 +57,15 @@ export function createDailyDriver(
       }
       call = next;
     },
-    isAudioBlocked: () => blocked,
-    async resumeAudio(): Promise<void> {
-      await Promise.all([...elements.values()].map((element) => Promise.resolve(element.play()).then(() => (blocked = false), () => undefined)));
-    },
-    setVolume(next: number): void {
-      volume = Math.min(1, Math.max(0, next));
-      for (const element of elements.values()) element.volume = volume;
-    },
+    isAudioBlocked: () => audio.isBlocked(),
+    resumeAudio: () => audio.resume(),
+    setVolume: (next: number) => audio.setVolume(next),
     async disconnect(): Promise<void> {
       wanted = false;
-      blocked = false;
       const current = call;
       call = null;
-      cleanUp();
-      if (current === null) return;
-      await current.leave().catch(() => undefined);
-      await Promise.resolve(current.destroy()).catch(() => undefined);
+      audio.clear();
+      if (current !== null) await close(current);
     },
   };
 }
