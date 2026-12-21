@@ -1,7 +1,6 @@
 import type { MouseEvent } from "react";
 import { shellsFor, type UserRole } from "../../../entities/session/roles";
 import { Button, IconButton } from "../../../shared/ui/button";
-import { Icon } from "../../../shared/ui/icons";
 import { NavItem } from "../../../shared/ui/nav-item";
 import { Skeleton } from "../../../shared/ui/loading";
 import { signOut, useSession } from "../model/sessionStore";
@@ -58,11 +57,9 @@ export function AccountMenu({ onNavigate, compact = false }: { onNavigate: (path
   const name = session.username ?? "Signed in";
   return (
     <nav aria-label="Account" className="flex min-w-0 flex-col gap-0.5">
-      {shellsFor(session.role)
-        .filter((shell) => shell.path !== "/")
-        .map((shell) => (
-          <Link key={shell.path} label={shell.label} path={shell.path} onNavigate={onNavigate} />
-        ))}
+      {shellsFor(session.role).map((shell) => (
+        <Link key={shell.path} label={shell.label} path={shell.path} onNavigate={onNavigate} />
+      ))}
       <div className="flex min-w-0 items-center gap-2 px-1 pt-2">
         <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-pill bg-surface text-caption font-bold text-fg-muted uppercase">
           {name.slice(0, 1)}
@@ -71,19 +68,6 @@ export function AccountMenu({ onNavigate, compact = false }: { onNavigate: (path
           <span className="block truncate text-body font-semibold text-fg">{name}</span>
           <span className="block truncate text-caption text-fg-muted">{ROLE_LABEL[session.role]}</span>
         </p>
-        <a
-          href="/"
-          aria-label="Public site"
-          title="Public site"
-          className="flex size-8 shrink-0 items-center justify-center rounded-control text-fg-muted hover:bg-control-hover hover:text-fg"
-          onClick={(event) => {
-            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-            event.preventDefault();
-            onNavigate("/");
-          }}
-        >
-          <Icon name="external" className="size-4" />
-        </a>
         {session.username === null ? null : <ChangePasswordDialog />}
         <IconButton label="Sign out" title="Sign out" icon="signout" className="min-h-8 w-8 min-w-8" onClick={leave} />
       </div>

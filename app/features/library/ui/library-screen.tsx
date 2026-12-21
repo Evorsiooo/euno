@@ -193,7 +193,7 @@ export function LibraryScreen({ addTracks, uploads, reloadRef }: { addTracks?: R
         title="Library"
         tools={
           <>
-            <div className="order-1 min-w-0 tablet:order-none">
+            <div className="order-1 min-w-0 basis-full *:w-full tablet:order-none tablet:basis-auto">
               <Tabs variant="segmented" label="Filter by jingle" items={FILTERS} value={jingle} onValueChange={(id) => setJingle(id as JingleFilter)} />
             </div>
             <form ref={searchRef} role="search" onSubmit={submit} className="min-w-0 basis-full tablet:max-w-60 tablet:flex-1 tablet:basis-0">
