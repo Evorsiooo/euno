@@ -5,8 +5,9 @@ import { TextField } from "../../../shared/ui/field";
 import { Skeleton } from "../../../shared/ui/loading";
 import { Notice } from "../../../shared/ui/notice";
 import { EmptyState, ErrorState } from "../../../shared/ui/states";
-import { StatusBadge } from "../../../shared/ui/status-badge";
-import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "../../../shared/ui/table";
+import { cx } from "../../../shared/ui/cx";
+import { Strip } from "../../../shared/ui/strip";
+import { isRowClick, PHONE_HIDDEN, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "../../../shared/ui/table";
 import { Tabs } from "../../../shared/ui/tabs";
 import { Checkbox } from "../../../shared/ui/toggle";
 import { TopBar } from "../../../shared/ui/top-bar";
@@ -14,7 +15,7 @@ import { lengthText } from "../model/cues";
 import type { JingleFilter, TrackRow } from "../model/libraryApi";
 import { deleteMessage } from "../model/messages";
 import { useLibraryAction, useTrackList, type LibraryListState } from "../model/useLibrary";
-import { EditTrackDialog } from "./edit-track-dialog";
+import { EditTrackPane } from "./edit-track-pane";
 
 const FILTERS = [
   { id: "all", label: "All" },
@@ -22,42 +23,44 @@ const FILTERS = [
   { id: "no", label: "Not jingles" },
 ] as const;
 
-type RowsProps = { tracks: readonly TrackRow[]; selected: ReadonlySet<string>; onToggle: (id: string) => void; onToggleAll: () => void; onEdit: (track: TrackRow) => void };
+type RowsProps = { tracks: readonly TrackRow[]; selected: ReadonlySet<string>; onToggle: (id: string) => void; onToggleAll: () => void; onEdit: (track: TrackRow) => void; openId: string | null };
 
-function Rows({ tracks, selected, onToggle, onToggleAll, onEdit }: RowsProps) {
+function Rows({ tracks, selected, onToggle, onToggleAll, onEdit, openId }: RowsProps) {
   const all = tracks.length > 0 && tracks.every((t) => selected.has(t.id));
   return (
-    <Table label="Tracks">
+    <Table label="Tracks" columns="fixed">
       <TableHead>
         <TableRow className="hover:bg-surface-muted">
           <TableHeaderCell className="w-12">
-            <Checkbox label="" aria-label="Select all shown tracks" checked={all} onCheckedChange={onToggleAll} className="min-h-0" />
+            <Checkbox label="" aria-label="Select all shown tracks" checked={all} onCheckedChange={onToggleAll} />
           </TableHeaderCell>
           <TableHeaderCell>Title</TableHeaderCell>
-          <TableHeaderCell>Artist</TableHeaderCell>
-          <TableHeaderCell>Album</TableHeaderCell>
-          <TableHeaderCell numeric>Length</TableHeaderCell>
-          <TableHeaderCell>Jingle</TableHeaderCell>
-          <TableHeaderCell>
-            <span className="sr-only">Actions</span>
-          </TableHeaderCell>
+          <TableHeaderCell className={cx("w-1/4", PHONE_HIDDEN)}>Artist</TableHeaderCell>
+          <TableHeaderCell className={cx("w-1/5", PHONE_HIDDEN)}>Album</TableHeaderCell>
+          <TableHeaderCell numeric className="w-18">Length</TableHeaderCell>
+          <TableHeaderCell className={cx("w-20", PHONE_HIDDEN)}>Jingle</TableHeaderCell>
         </TableRow>
       </TableHead>
       <TableBody>
         {tracks.map((track) => (
-          <TableRow key={track.id} selected={selected.has(track.id)}>
+          <TableRow key={track.id} selected={selected.has(track.id) || track.id === openId} className="cursor-pointer" onClick={(e) => isRowClick(e.target) && onEdit(track)}>
             <TableCell>
-              <Checkbox label="" aria-label={`Select ${track.title}`} checked={selected.has(track.id)} onCheckedChange={() => onToggle(track.id)} className="min-h-0" />
+              <Checkbox label="" aria-label={`Select ${track.title}`} checked={selected.has(track.id)} onCheckedChange={() => onToggle(track.id)} />
             </TableCell>
-            <TableCell className="font-semibold">{track.title}</TableCell>
-            <TableCell>{track.artist}</TableCell>
-            <TableCell>{track.album}</TableCell>
-            <TableCell numeric>{lengthText(track.durationMs)}</TableCell>
-            <TableCell>{track.isJingle ? <StatusBadge signal="synced">Jingle</StatusBadge> : <span className="text-fg-muted">No</span>}</TableCell>
             <TableCell>
-              <Button variant="secondary" aria-label={`Edit ${track.title}`} onClick={() => onEdit(track)}>
-                Edit
-              </Button>
+              <button type="button" aria-label={`Edit ${track.title}`} data-edit={track.id} onClick={() => onEdit(track)} className="flex min-h-touch w-full min-w-0 flex-col justify-center text-left">
+                <span className="w-full truncate font-semibold">{track.title}</span>
+                {/* On a phone the artist and the jingle mark move under the title, where their columns are hidden. */}
+                {track.artist === "" && !track.isJingle ? null : (
+                  <span className="w-full truncate text-caption text-fg-muted tablet:hidden">{track.artist === "" ? "Jingle" : track.artist}</span>
+                )}
+              </button>
+            </TableCell>
+            <TableCell truncate className={PHONE_HIDDEN}>{track.artist}</TableCell>
+            <TableCell truncate className={cx("text-fg-muted", PHONE_HIDDEN)}>{track.album}</TableCell>
+            <TableCell numeric className="text-fg-muted">{lengthText(track.durationMs)}</TableCell>
+            <TableCell className={PHONE_HIDDEN}>
+              {track.isJingle ? <span className="rounded-pill bg-synced-soft px-2 py-0.5 text-caption font-semibold text-synced">Jingle</span> : null}
             </TableCell>
           </TableRow>
         ))}
@@ -71,7 +74,7 @@ type BodyProps = RowsProps & { state: LibraryListState; filtered: boolean; reloa
 function Body({ state, filtered, reload, more, onClear, ...rows }: BodyProps) {
   if (state.status === "loading") {
     return (
-      <div role="status" aria-label="Loading tracks" className="flex flex-col gap-2">
+      <div role="status" aria-label="Loading tracks" className="flex flex-col gap-2 p-3">
         <Skeleton className="h-touch" />
         <Skeleton className="h-touch" />
         <Skeleton className="h-touch" />
@@ -95,15 +98,35 @@ function Body({ state, filtered, reload, more, onClear, ...rows }: BodyProps) {
     );
   }
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="flex min-w-0 flex-col">
       <Rows {...rows} tracks={state.tracks} />
       {state.moreFailed ? <ErrorState title="Could not load more">Try again in a moment.</ErrorState> : null}
       {state.next === null ? null : (
-        <Button variant="secondary" onClick={more} disabled={state.loadingMore} focusableWhenDisabled className="self-start">
+        <Button variant="secondary" onClick={more} disabled={state.loadingMore} focusableWhenDisabled className="m-3 self-start">
           {state.loadingMore ? "Loading" : "Show more"}
         </Button>
       )}
     </div>
+  );
+}
+
+function Selection({ count, removal, onRemove, onClear }: { count: number; removal: ReturnType<typeof useLibraryAction>; onRemove: () => void; onClear: () => void }) {
+  if (count === 0) return null;
+  return (
+    <Strip tone="accent" role="group" aria-label="Selected tracks">
+      <p role="status" className="mr-2 font-semibold text-fg">{count === 1 ? "1 track selected" : `${count} tracks selected`}</p>
+      <ConfirmDialog
+        trigger={<Button variant="danger" disabled={removal.pending} focusableWhenDisabled>Delete</Button>}
+        title={count === 1 ? "Delete 1 track?" : `Delete ${count} tracks?`}
+        description="They are also removed from playlists. This cannot be undone."
+        confirmLabel={count === 1 ? "Delete track" : "Delete tracks"}
+        cancelLabel="Keep tracks"
+        onConfirm={onRemove}
+      />
+      <Button variant="quiet" onClick={onClear}>
+        Clear selection
+      </Button>
+    </Strip>
   );
 }
 
@@ -154,10 +177,15 @@ export function LibraryScreen({ addTracks, uploads, reloadRef }: { addTracks?: R
       searchRef.current?.querySelector("input")?.focus();
     });
   };
-  const count = selected.size;
   const filtered = search !== "" || jingle !== "all";
-  // The row as last loaded, so a save shows the new values if the dialog stays open.
+  // The row as last loaded, so a save shows the new values while the panel stays open.
   const editing = (state.status === "ready" ? state.tracks.find((t) => t.id === opened?.id) : undefined) ?? opened;
+  const close = () => {
+    const id = opened?.id;
+    setOpened(null);
+    // Back to the row that opened the panel.
+    setTimeout(() => document.querySelector<HTMLElement>(`[data-edit="${id}"]`)?.focus(), 0);
+  };
 
   return (
     <>
@@ -165,51 +193,46 @@ export function LibraryScreen({ addTracks, uploads, reloadRef }: { addTracks?: R
         title="Library"
         tools={
           <>
-            <form ref={searchRef} role="search" onSubmit={submit} className="min-w-0 flex-1">
+            <div className="order-1 min-w-0 tablet:order-none">
+              <Tabs variant="segmented" label="Filter by jingle" items={FILTERS} value={jingle} onValueChange={(id) => setJingle(id as JingleFilter)} />
+            </div>
+            <form ref={searchRef} role="search" onSubmit={submit} className="min-w-0 basis-full tablet:max-w-60 tablet:flex-1 tablet:basis-0">
               <TextField label="Search tracks" hideLabel type="search" name="search" placeholder="Search title, artist or album" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
             </form>
-            <Tabs variant="segmented" label="Filter by jingle" items={FILTERS} value={jingle} onValueChange={(id) => setJingle(id as JingleFilter)} />
           </>
         }
         {...(addTracks === undefined ? {} : { end: addTracks })}
       />
-      <div className="flex min-w-0 flex-col gap-4 p-4 tablet:p-6">
-        {uploads}
-        {count === 0 ? null : (
-          <div className="flex min-w-0 flex-wrap items-center gap-3" role="group" aria-label="Selected tracks">
-            <p role="status" className="text-body font-semibold text-fg">{count === 1 ? "1 track selected" : `${count} tracks selected`}</p>
-            <ConfirmDialog
-              trigger={<Button variant="danger" disabled={removal.pending} focusableWhenDisabled>Delete</Button>}
-              title={count === 1 ? "Delete 1 track?" : `Delete ${count} tracks?`}
-              description="They are also removed from playlists. This cannot be undone."
-              confirmLabel={count === 1 ? "Delete track" : "Delete tracks"}
-              cancelLabel="Keep tracks"
-              onConfirm={remove}
-            />
-            <Button variant="secondary" onClick={() => setSelected(new Set())}>
-              Clear selection
-            </Button>
-          </div>
-        )}
-        {removal.outcome === null || removal.outcome.kind === "ok" ? null : <Notice tone="error">{deleteMessage(removal.outcome)}</Notice>}
-        <Body
-          state={state}
-          filtered={filtered}
-          reload={reload}
-          more={more}
-          onClear={() => {
-            setTyped("");
-            setSearch("");
-            setJingle("all");
-          }}
-          tracks={shown}
-          selected={selected}
-          onToggle={toggle}
-          onToggleAll={toggleAll}
-          onEdit={setOpened}
-        />
+      <div className="flex min-w-0 flex-1 items-stretch">
+        {/* The list and the panel sit side by side on a wide window; below that the panel takes the list's place. */}
+        <div className={cx("min-w-0 flex-1 flex-col bg-surface", editing === null ? "flex" : "hidden desktop:flex")}>
+          {uploads === undefined ? null : <div className="min-w-0 px-3 *:my-3">{uploads}</div>}
+          <Selection count={selected.size} removal={removal} onRemove={remove} onClear={() => setSelected(new Set())} />
+          {removal.outcome === null || removal.outcome.kind === "ok" ? null : (
+            <div className="min-w-0 p-3">
+              <Notice tone="error">{deleteMessage(removal.outcome)}</Notice>
+            </div>
+          )}
+          <Body
+            state={state}
+            filtered={filtered}
+            reload={reload}
+            more={more}
+            onClear={() => {
+              setTyped("");
+              setSearch("");
+              setJingle("all");
+            }}
+            tracks={shown}
+            selected={selected}
+            onToggle={toggle}
+            onToggleAll={toggleAll}
+            onEdit={setOpened}
+            openId={editing?.id ?? null}
+          />
+        </div>
+        <EditTrackPane track={editing} onClose={close} onSaved={reload} />
       </div>
-      <EditTrackDialog track={editing} onClose={() => setOpened(null)} onSaved={reload} />
     </>
   );
 }

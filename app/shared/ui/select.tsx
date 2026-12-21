@@ -20,13 +20,13 @@ export function SelectField({ label, options, hint, className, ...rest }: Select
   const hintId = `${id}-hint`;
   return (
     <div className={cx("flex min-w-0 flex-col gap-1", className)}>
-      <label htmlFor={id} className="text-caption font-semibold break-anywhere text-fg">
+      <label htmlFor={id} className="text-label font-semibold break-anywhere text-fg">
         {label}
       </label>
       <select
         id={id}
         aria-describedby={hint === undefined ? undefined : hintId}
-        className="min-h-touch w-full min-w-0 rounded-control border border-line-strong bg-surface px-3 text-body text-fg disabled:opacity-50"
+        className="min-h-touch w-full min-w-0 rounded-control border border-line-strong bg-surface px-2.5 text-title text-fg tablet:text-body disabled:opacity-50"
         {...rest}
       >
         {options.map((option) => (

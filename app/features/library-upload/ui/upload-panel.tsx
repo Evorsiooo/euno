@@ -1,5 +1,6 @@
 import { useRef, type DragEvent, type ReactNode } from "react";
 import { Button } from "../../../shared/ui/button";
+import { Icon } from "../../../shared/ui/icons";
 import { ProgressBar } from "../../../shared/ui/progress";
 import { Surface } from "../../../shared/ui/surface";
 import { STATUS_LABEL } from "../model/messages";
@@ -13,6 +14,7 @@ export function AddTracksButton({ onChoose }: { onChoose: (files: readonly File[
   return (
     <>
       <Button variant="primary" onClick={() => input.current?.click()}>
+        <Icon name="plus" className="size-4" />
         Add tracks
       </Button>
       <input

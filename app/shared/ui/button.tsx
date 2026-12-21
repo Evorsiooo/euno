@@ -7,9 +7,9 @@ export type ButtonVariant = "primary" | "strong" | "secondary" | "quiet" | "dang
 export type ButtonSize = "regular" | "primary";
 
 const BASE =
-  "inline-flex max-w-full min-w-touch items-center justify-center gap-2 rounded-control py-2 text-center text-body font-semibold break-anywhere select-none motion-press data-disabled:opacity-50 data-disabled:cursor-not-allowed";
+  "inline-flex max-w-full min-w-touch items-center justify-center gap-2 rounded-control py-1 text-center text-body font-semibold break-anywhere select-none motion-press data-disabled:opacity-50 data-disabled:cursor-not-allowed";
 
-const TEXT_PADDING = "px-4";
+const TEXT_PADDING = "px-3.5";
 
 const VARIANT: Record<ButtonVariant, string> = {
   primary: "bg-accent text-accent-fg hover:bg-accent-hover",

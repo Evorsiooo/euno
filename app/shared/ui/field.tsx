@@ -1,6 +1,7 @@
 import { Field } from "@base-ui/react/field";
 import type { ComponentProps } from "react";
 import { cx } from "./cx";
+import { Icon } from "./icons";
 
 export type TextFieldProps = Omit<ComponentProps<typeof Field.Control>, "className" | "children"> & {
   /** Visible label, always shown outside the field (a placeholder is never a label). */
@@ -20,13 +21,21 @@ export type TextFieldProps = Omit<ComponentProps<typeof Field.Control>, "classNa
  */
 export function TextField({ label, hideLabel = false, hint, error, className, ...control }: TextFieldProps) {
   const invalid = error !== undefined && error !== "";
+  const search = control.type === "search";
   return (
     <Field.Root invalid={invalid} className={cx("flex min-w-0 flex-col gap-1", className)}>
-      <Field.Label className={hideLabel ? "sr-only" : "text-caption font-semibold break-anywhere text-fg"}>{label}</Field.Label>
-      <Field.Control
-        className="min-h-touch w-full min-w-0 rounded-control border border-line-strong bg-surface px-3 text-body text-fg data-invalid:border-error data-disabled:opacity-50"
-        {...control}
-      />
+      <Field.Label className={hideLabel ? "sr-only" : "text-label font-semibold break-anywhere text-fg"}>{label}</Field.Label>
+      <div className="relative flex min-w-0 items-center">
+        {search ? <Icon name="search" className="pointer-events-none absolute left-2.5 size-4 text-fg-muted" /> : null}
+        <Field.Control
+          className={cx(
+            // 16 px text on a phone, so that iOS does not zoom into a focused field.
+            "min-h-touch w-full min-w-0 rounded-control border border-line-strong bg-surface text-title text-fg tablet:text-body data-invalid:border-error data-disabled:opacity-50",
+            search ? "pr-2.5 pl-8" : "px-2.5",
+          )}
+          {...control}
+        />
+      </div>
       {hint === undefined ? null : <Field.Description className="text-caption break-anywhere text-fg-muted">{hint}</Field.Description>}
       {invalid ? <Field.Error match className="text-caption font-semibold break-anywhere text-error">{error}</Field.Error> : null}
     </Field.Root>

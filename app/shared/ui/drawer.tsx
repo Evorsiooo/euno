@@ -29,8 +29,8 @@ export function Drawer({
       <BaseDrawer.Portal>
         <BaseDrawer.Backdrop className="fixed inset-0 bg-overlay-scrim motion-fade data-starting-style:opacity-0 data-ending-style:opacity-0" />
         <BaseDrawer.Viewport className="fixed inset-0 flex items-stretch justify-start">
-          <BaseDrawer.Popup className="flex h-full w-72 max-w-full flex-col overflow-y-auto overscroll-contain border-r border-line bg-canvas text-fg shadow-overlay motion-slide data-starting-style:-translate-x-full data-ending-style:-translate-x-full">
-            <div className="flex min-w-0 items-center justify-between gap-3 border-b border-line px-4 py-2">
+          <BaseDrawer.Popup className="flex h-full w-full flex-col overflow-y-auto overscroll-contain border-r border-line bg-side text-fg shadow-overlay motion-slide data-starting-style:-translate-x-full data-ending-style:-translate-x-full">
+            <div className="flex min-w-0 items-center justify-between gap-3 border-b border-line px-3 py-1">
               <BaseDrawer.Title className="min-w-0 text-title font-semibold break-anywhere">{title}</BaseDrawer.Title>
               <BaseDrawer.Close render={<IconButton label={closeLabel} icon="close" />} />
             </div>

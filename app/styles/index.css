@@ -53,6 +53,32 @@
   }
 }
 
+/* A settings page: the list of settings pages in its own column under the page bar (tablet width up). */
+@media (width >= 48rem) {
+  .layout-settings {
+    display: grid;
+    grid-template-columns: 12.5rem minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-items: start;
+  }
+
+  .layout-settings > * {
+    grid-column: 2;
+  }
+
+  .layout-settings > header {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    align-self: stretch;
+  }
+
+  .layout-settings > nav {
+    grid-column: 1;
+    grid-row: 2 / span 8;
+    align-self: stretch;
+  }
+}
+
 /* Bottom padding that keeps a bar clear of a phone's home indicator, never less than the normal 8 px. */
 @utility pb-safe {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));

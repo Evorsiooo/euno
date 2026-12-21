@@ -1,13 +1,13 @@
 import type { ComponentProps } from "react";
 import { cx } from "./cx";
 
-/** Small group label above a run of nav items ("Radio", "Network"). */
+/** Small group label above a run of nav items ("Radio", "People"). */
 export function NavGroup({ label, className, ...rest }: Omit<ComponentProps<"p">, "children"> & { label: string }) {
-  return <p className={cx("px-3 pt-4 pb-1 text-caption text-fg-muted", className)} {...rest}>{label}</p>;
+  return <p className={cx("px-2.5 pt-3 pb-0.5 text-caption text-fg-muted", className)} {...rest}>{label}</p>;
 }
 
 /**
- * One link in the side navigation. The current page gets a white fill, a thin outline and bold text,
+ * One link in the side navigation. The current page gets a white fill, a thin outline, bold text and an accent bar,
  * and aria-current, so it never relies on colour alone.
  */
 export function NavItem({ current = false, className, ...rest }: ComponentProps<"a"> & { current?: boolean }) {
@@ -15,8 +15,10 @@ export function NavItem({ current = false, className, ...rest }: ComponentProps<
     <a
       aria-current={current ? "page" : undefined}
       className={cx(
-        "flex min-h-touch min-w-0 items-center gap-3 rounded-control border px-3 py-2 text-body break-anywhere select-none hover:bg-control-hover hover:text-fg",
-        current ? "border-line bg-surface font-semibold text-fg" : "border-transparent font-medium text-fg-muted",
+        "relative flex min-h-8 min-w-0 items-center gap-2.5 rounded-control border px-2.5 py-1 text-body break-anywhere select-none",
+        current
+          ? "border-line bg-surface font-semibold text-fg before:absolute before:top-1.5 before:bottom-1.5 before:-left-2 before:w-0.75 before:rounded-pill before:bg-accent"
+          : "border-transparent font-medium text-fg-muted hover:bg-control-hover hover:text-fg",
         className,
       )}
       {...rest}
