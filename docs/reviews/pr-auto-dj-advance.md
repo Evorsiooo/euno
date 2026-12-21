@@ -13,3 +13,7 @@ Independent read-only review of head d590976 (2026-12-21). Verdict then: **BLOCK
 | W6: refill CPU on Workers | UNKNOWN until measured there |
 
 Choice made after the review by the coordinating session, not by the owner (2026-12-21): station IDs and other "every X" playlists keep playing during a show that has its own playlist.
+
+## Re-check
+
+Re-check of ccb28b5 (2026-12-21): PASS with warnings W2, W4, W5, W6. B1, B2, W1 and W3 are fixed. W2 also: the in-order read now reads every track of each sequential playlist.

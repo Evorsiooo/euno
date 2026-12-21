@@ -1,0 +1,200 @@
+import { expect, test, type Page, type Route } from "@playwright/test";
+import { measureWidth, openPage, THEMES, WIDTHS } from "./uiHelpers";
+
+/** Phase 4: the Schedule screens, admin and public. The routes are answered by a small in-test store. */
+
+const json = (route: Route, status: number, body: unknown) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+const uuid = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
+/** Monday 21 December 2026, 10:00 in Paris. */
+const NOW = Date.parse("2026-12-21T09:00:00Z");
+
+type Show = Record<string, unknown> & { id: string; title: string };
+const show = (over: Partial<Show> = {}): Show => ({
+  id: uuid(1),
+  title: "Morning Show",
+  description: "Coffee and new music",
+  djs: [{ id: uuid(2), username: "sam" }],
+  startDate: "2026-12-21",
+  startTime: "09:30",
+  durationMinutes: 90,
+  repeat: "weekly",
+  untilDate: null,
+  skipDates: [],
+  playlistId: uuid(9),
+  ...over,
+});
+
+type Mock = { shows: Show[]; posts: { path: string; body: Record<string, unknown> }[]; conflict?: boolean; fail?: boolean; failPost?: boolean };
+
+async function mockAdmin(page: Page, mock: Mock): Promise<void> {
+  await page.route("**/api/admin/users**", (route) => {
+    const role = new URL(route.request().url()).searchParams.get("role");
+    const users = role === "dj" ? [{ id: uuid(2), username: "sam", role, createdAtUtcMs: 1 }] : [{ id: uuid(3), username: "admin", role, createdAtUtcMs: 1 }];
+    return json(route, 200, { ok: true, users, next: null });
+  });
+  await page.route("**/api/admin/playlists**", (route) => json(route, 200, { ok: true, playlists: [{ id: uuid(9), name: "Morning mix" }] }));
+  await page.route("**/api/admin/schedule**", (route) => {
+    const request = route.request();
+    if (request.method() === "GET") {
+      if (mock.fail === true) return json(route, 503, { ok: false, error: { code: "SERVICE_UNAVAILABLE", message: "x" } });
+      return json(route, 200, { ok: true, timeZone: "Europe/Paris", shows: mock.shows });
+    }
+    const body = JSON.parse(request.postData() ?? "{}") as Record<string, unknown>;
+    mock.posts.push({ path: new URL(request.url()).pathname.replace("/api/admin/schedule", ""), body });
+    if (mock.failPost === true) return json(route, 503, { ok: false, error: { code: "SERVICE_UNAVAILABLE", message: "x" } });
+    if (mock.conflict === true) {
+      return json(route, 409, { ok: false, error: { code: "SCHEDULE_CONFLICT", message: "x" }, conflict: { showId: uuid(1), title: "Morning Show", startUtcMs: Date.parse("2026-12-28T08:30:00Z") } });
+    }
+    return json(route, 200, { ok: true, id: uuid(5) });
+  });
+}
+
+async function expectFits(page: Page) {
+  const size = await measureWidth(page);
+  expect(size.overflowing).toEqual([]);
+  expect(size.scrollWidth).toBeLessThanOrEqual(size.clientWidth);
+}
+
+async function openAdmin(page: Page, mock: Mock, width = 1280, theme: "light" | "dark" = "light") {
+  await page.clock.setFixedTime(NOW);
+  await mockAdmin(page, mock);
+  await openPage(page, "/admin/schedule", { width, height: 900 }, theme);
+}
+
+const publicShows = [
+  { showId: uuid(1), title: "Morning Show", description: "Coffee and new music", hosts: ["sam"], startUtcMs: Date.parse("2026-12-21T08:30:00Z"), endUtcMs: Date.parse("2026-12-21T10:00:00Z") },
+  { showId: uuid(4), title: "Late Session", description: "", hosts: [], startUtcMs: Date.parse("2026-12-23T19:00:00Z"), endUtcMs: Date.parse("2026-12-23T21:00:00Z") },
+];
+
+async function openPublic(page: Page, shows: unknown[] | null, width = 1280, theme: "light" | "dark" = "light") {
+  await page.clock.setFixedTime(NOW);
+  await page.route("**/api/schedule", (route) =>
+    shows === null ? json(route, 503, { ok: false }) : json(route, 200, { ok: true, serverTimeUtcMs: NOW, timeZone: "Europe/Paris", fromUtcMs: NOW, toUtcMs: NOW + 8 * 86_400_000, shows }),
+  );
+  await openPage(page, "/schedule", { width, height: 900 }, theme);
+}
+
+test.describe("admin schedule", () => {
+  test("first run says so, and a new show is saved", async ({ page }) => {
+    const mock: Mock = { shows: [], posts: [] };
+    await openAdmin(page, mock);
+    await expect(page.getByText("No shows yet")).toBeVisible();
+    await page.getByRole("button", { name: "New show", exact: true }).click();
+    await page.getByRole("button", { name: "Save show" }).click();
+    await expect(page.getByText("Enter a title.")).toBeVisible();
+    await page.getByLabel("Title").fill("Drive time");
+    await page.getByRole("checkbox", { name: "sam" }).click();
+    await page.getByLabel("Starts").fill("17:00");
+    await page.getByLabel("Repeat").selectOption("weekly");
+    await page.getByLabel("Date to skip").fill("2026-12-28");
+    await page.getByRole("button", { name: "Add date" }).click();
+    await page.getByRole("button", { name: "Save show" }).click();
+    await expect(page.getByText("Saved.")).toBeVisible();
+    expect(mock.posts[0]?.body).toEqual({ title: "Drive time", description: "", djIds: [uuid(2)], startDate: "2026-12-21", startTime: "17:00", durationMinutes: 60, repeat: "weekly", untilDate: null, skipDates: ["2026-12-28"], playlistId: null });
+  });
+
+  test("an overlap is named and the form stays", async ({ page }) => {
+    const mock: Mock = { shows: [show()], posts: [], conflict: true };
+    await openAdmin(page, mock);
+    await page.getByRole("button", { name: /^Edit Morning Show/ }).click();
+    await page.getByLabel("Title").fill("Changed");
+    await page.getByRole("button", { name: "Save show" }).click();
+    await expect(page.getByRole("alert")).toContainText("This overlaps 'Morning Show' on Monday 28 December");
+    await expect(page.getByLabel("Title")).toHaveValue("Changed");
+    expect(mock.posts[0]?.body).toMatchObject({ id: uuid(1), playlistId: uuid(9), startTime: "09:30" });
+  });
+
+  test("removing one airing of a repeating show sends its date", async ({ page }) => {
+    const mock: Mock = { shows: [show()], posts: [] };
+    await openAdmin(page, mock);
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await page.getByRole("button", { name: /^Edit Morning Show/ }).click();
+    await page.getByRole("button", { name: "Delete show" }).click();
+    await page.getByRole("button", { name: "Only this one" }).click();
+    await expect(page.getByText("Removed.")).toBeVisible();
+    expect(mock.posts[0]).toEqual({ path: "/delete", body: { id: uuid(1), scope: "one", date: "2026-12-28" } });
+    // Back on the week that was being looked at.
+    await expect(page.getByText("Week of Monday 28 December")).toBeVisible();
+  });
+
+  test("a delete that fails says so on the form", async ({ page }) => {
+    await openAdmin(page, { shows: [show()], posts: [], failPost: true });
+    await page.getByRole("button", { name: /^Edit Morning Show/ }).click();
+    await page.getByRole("button", { name: "Delete show" }).click();
+    await page.getByRole("button", { name: "Only this one" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(page.getByRole("alert")).toContainText("Something went wrong");
+  });
+
+  test("leaving with unsaved changes asks first", async ({ page }) => {
+    await openAdmin(page, { shows: [show()], posts: [] });
+    await page.getByRole("button", { name: /^Edit Morning Show/ }).click();
+    await page.getByLabel("Title").fill("Half typed");
+    await page.getByRole("button", { name: "Back to schedule" }).click();
+    await page.getByRole("button", { name: "Keep editing" }).click();
+    await expect(page.getByLabel("Title")).toHaveValue("Half typed");
+  });
+
+  test("the show on air is marked, and Month and Day views work", async ({ page }) => {
+    await openAdmin(page, { shows: [show()], posts: [] });
+    await expect(page.getByText("On now")).toBeVisible();
+    await page.getByRole("tab", { name: "Month" }).click();
+    await expect(page.getByRole("button", { name: /^Edit Morning Show/ })).toHaveCount(2);
+    await page.getByRole("tab", { name: "Day" }).click();
+    await expect(page.getByRole("button", { name: /^Edit Morning Show/ })).toHaveCount(1);
+  });
+
+  test("a failed read offers Try again", async ({ page }) => {
+    const mock: Mock = { shows: [], posts: [], fail: true };
+    await openAdmin(page, mock);
+    await expect(page.getByText("Could not load the schedule")).toBeVisible();
+    mock.fail = false;
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByText("No shows yet")).toBeVisible();
+  });
+});
+
+test.describe("public schedule", () => {
+  test.use({ timezoneId: "Europe/Paris" });
+
+  test("lists the week in the visitor's time zone and marks the show on now", async ({ page }) => {
+    await openPublic(page, publicShows);
+    await expect(page.getByText("Times in your time zone: Europe/Paris")).toBeVisible();
+    await expect(page.getByText("On now").filter({ visible: true })).toBeVisible();
+    await expect(page.getByText("09:30 to 11:00").filter({ visible: true })).toBeVisible();
+    await expect(page.getByText("Late Session").filter({ visible: true })).toBeVisible();
+  });
+
+  test("a phone shows one day at a time", async ({ page }) => {
+    await openPublic(page, publicShows, 375);
+    await expect(page.getByText("Morning Show").filter({ visible: true })).toBeVisible();
+    await expect(page.getByText("Late Session").filter({ visible: true })).toBeHidden();
+    await page.getByRole("group", { name: "Day" }).getByRole("button", { name: /23/ }).click();
+    await expect(page.getByText("Late Session").filter({ visible: true })).toBeVisible();
+  });
+
+  test("says when nothing is scheduled, and when it cannot load", async ({ page }) => {
+    await openPublic(page, []);
+    await expect(page.getByText("No shows are scheduled.")).toBeVisible();
+    await page.unroute("**/api/schedule");
+    await openPublic(page, null);
+    await expect(page.getByText("Could not load the schedule")).toBeVisible();
+  });
+});
+
+test.describe("widths and themes", () => {
+  for (const theme of THEMES) {
+    for (const width of WIDTHS) {
+      test(`schedule screens fit at ${width} px, ${theme}`, async ({ page }) => {
+        await openAdmin(page, { shows: [show()], posts: [] }, width, theme);
+        await expect(page.getByRole("button", { name: /^Edit Morning Show/ })).toBeVisible();
+        await expectFits(page);
+        await page.getByRole("button", { name: /^Edit Morning Show/ }).click();
+        await expectFits(page);
+        await openPublic(page, publicShows, width, theme);
+        await expect(page.getByText("Morning Show").filter({ visible: true })).toBeVisible();
+        await expectFits(page);
+      });
+    }
+  }
+});

@@ -5,6 +5,8 @@ import { AppearanceScreen } from "./features/look-settings/ui/appearance-screen"
 import { HomepageScreen } from "./features/look-settings/ui/homepage-screen";
 import { VoiceScreen } from "./features/voice-settings/ui/voice-screen";
 import { PlaylistsScreen } from "./features/playlists/ui/playlists-screen";
+import { ScheduleScreen } from "./features/schedule-admin/ui/schedule-screen";
+import { SchedulePage } from "./features/schedule-public/ui/schedule-page";
 import { RotationScreen } from "./features/look-settings/ui/rotation-screen";
 import { StationScreen } from "./features/station-settings/ui/station-screen";
 import { UsersScreen } from "./features/users/ui/users-screen";
@@ -46,6 +48,8 @@ function LibraryPage() {
 const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/admin": () => <OverviewScreen onNavigate={navigate} />,
   "/admin/playlists": () => <PlaylistsScreen />,
+  "/admin/schedule": () => <ScheduleScreen />,
+  "/schedule": () => <SchedulePage />,
   "/admin/users": () => <UsersScreen />,
   "/admin/library": () => <LibraryPage />,
   "/admin/settings/station": () => <StationScreen />,
