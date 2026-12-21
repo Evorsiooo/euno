@@ -56,7 +56,7 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
   const [menuOpen, setMenuOpen] = useState(false);
   const section = NAVIGATION[shell].find((entry) => entry.children !== undefined && isInside(pathname, entry));
   return (
-    <div className="flex min-h-dvh min-w-0 flex-col">
+    <div data-shell={shell} className="flex min-h-dvh min-w-0 flex-col">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-10 focus:rounded-control focus:border focus:border-line-strong focus:bg-surface focus:px-4 focus:py-3 focus:font-semibold"

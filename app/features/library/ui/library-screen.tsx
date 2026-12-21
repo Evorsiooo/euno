@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent, type MutableRefObject, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type MutableRefObject, type ReactNode } from "react";
 import { Button } from "../../../shared/ui/button";
-import { ConfirmDialog } from "../../../shared/ui/dialog";
+import { ConfirmDialog, Dialog } from "../../../shared/ui/dialog";
 import { TextField } from "../../../shared/ui/field";
 import { Skeleton } from "../../../shared/ui/loading";
 import { Notice } from "../../../shared/ui/notice";
@@ -36,7 +36,7 @@ function Rows({ tracks, selected, onToggle, onToggleAll, onEdit, openId }: RowsP
           </TableHeaderCell>
           <TableHeaderCell>Title</TableHeaderCell>
           <TableHeaderCell className={cx("w-1/4", PHONE_HIDDEN)}>Artist</TableHeaderCell>
-          <TableHeaderCell className={cx("w-1/5", PHONE_HIDDEN)}>Album</TableHeaderCell>
+          <TableHeaderCell className="hidden w-1/5 desktop:table-cell">Album</TableHeaderCell>
           <TableHeaderCell numeric className="w-18">Length</TableHeaderCell>
           <TableHeaderCell className={cx("w-20", PHONE_HIDDEN)}>Jingle</TableHeaderCell>
         </TableRow>
@@ -57,7 +57,7 @@ function Rows({ tracks, selected, onToggle, onToggleAll, onEdit, openId }: RowsP
               </button>
             </TableCell>
             <TableCell truncate className={PHONE_HIDDEN}>{track.artist}</TableCell>
-            <TableCell truncate className={cx("text-fg-muted", PHONE_HIDDEN)}>{track.album}</TableCell>
+            <TableCell truncate className="hidden text-fg-muted desktop:table-cell">{track.album}</TableCell>
             <TableCell numeric className="text-fg-muted">{lengthText(track.durationMs)}</TableCell>
             <TableCell className={PHONE_HIDDEN}>
               {track.isJingle ? <span className="rounded-pill bg-synced-soft px-2 py-0.5 text-caption font-semibold text-synced">Jingle</span> : null}
@@ -148,6 +148,12 @@ export function LibraryScreen({ addTracks, uploads, reloadRef }: { addTracks?: R
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [opened, setOpened] = useState<TrackRow | null>(null);
   const removal = useLibraryAction();
+  const dirty = useRef(false);
+  const setDirty = useCallback((value: boolean) => {
+    dirty.current = value;
+  }, []);
+  // The track clicked while the open one has unsaved typing.
+  const [next, setNext] = useState<TrackRow | null>(null);
   const searchRef = useRef<HTMLFormElement>(null);
 
   // Forget a selection that is no longer on screen (a new search, or tracks that were deleted).
@@ -180,8 +186,13 @@ export function LibraryScreen({ addTracks, uploads, reloadRef }: { addTracks?: R
   const filtered = search !== "" || jingle !== "all";
   // The row as last loaded, so a save shows the new values while the panel stays open.
   const editing = (state.status === "ready" ? state.tracks.find((t) => t.id === opened?.id) : undefined) ?? opened;
+  const edit = (track: TrackRow) => {
+    if (opened !== null && track.id !== opened.id && dirty.current) setNext(track);
+    else setOpened(track);
+  };
   const close = () => {
     const id = opened?.id;
+    dirty.current = false;
     setOpened(null);
     // Back to the row that opened the panel.
     setTimeout(() => document.querySelector<HTMLElement>(`[data-edit="${id}"]`)?.focus(), 0);
@@ -197,7 +208,7 @@ export function LibraryScreen({ addTracks, uploads, reloadRef }: { addTracks?: R
               <Tabs variant="segmented" label="Filter by jingle" items={FILTERS} value={jingle} onValueChange={(id) => setJingle(id as JingleFilter)} />
             </div>
             <form ref={searchRef} role="search" onSubmit={submit} className="min-w-0 basis-full tablet:max-w-60 tablet:flex-1 tablet:basis-0">
-              <TextField label="Search tracks" hideLabel type="search" name="search" placeholder="Search title, artist or album" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
+              <TextField label="Search tracks" hideLabel type="search" name="search" placeholder="Search" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
             </form>
           </>
         }
@@ -227,11 +238,24 @@ export function LibraryScreen({ addTracks, uploads, reloadRef }: { addTracks?: R
             selected={selected}
             onToggle={toggle}
             onToggleAll={toggleAll}
-            onEdit={setOpened}
+            onEdit={edit}
             openId={editing?.id ?? null}
           />
         </div>
-        <EditTrackPane track={editing} onClose={close} onSaved={reload} />
+        <EditTrackPane track={editing} onClose={close} onSaved={reload} onDirty={setDirty} />
+        <Dialog open={next !== null} onOpenChange={(open) => (open ? undefined : setNext(null))} title="Leave without saving?" description="Your changes to this track are not saved." closeLabel="Keep editing">
+          <Button
+            variant="danger"
+            className="self-start"
+            onClick={() => {
+              dirty.current = false;
+              setOpened(next);
+              setNext(null);
+            }}
+          >
+            Leave without saving
+          </Button>
+        </Dialog>
       </div>
     </>
   );

@@ -48,7 +48,7 @@ export function Tabs({
             className={cx(
               "shrink-0 px-2.5 text-label whitespace-nowrap select-none",
               segmented
-                ? "flex min-h-8 flex-1 items-center justify-center rounded-control border border-transparent font-medium text-fg-muted hover:text-fg data-active:border-line data-active:bg-surface data-active:font-semibold data-active:text-fg data-active:shadow-raised"
+                ? "flex min-h-touch-small flex-1 items-center justify-center rounded-control border border-transparent font-medium text-fg-muted hover:text-fg data-active:border-line data-active:bg-surface data-active:font-semibold data-active:text-fg data-active:shadow-raised"
                 : "min-h-touch rounded-t-control font-semibold text-fg-muted hover:text-fg data-active:border-b-2 data-active:border-ink data-active:text-fg",
             )}
           >

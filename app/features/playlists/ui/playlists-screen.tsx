@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../../shared/ui/button";
-import { cx } from "../../../shared/ui/cx";
 import { Icon } from "../../../shared/ui/icons";
 import { Skeleton } from "../../../shared/ui/loading";
 import { EmptyState, ErrorState } from "../../../shared/ui/states";
 import { StatusBadge } from "../../../shared/ui/status-badge";
-import { isRowClick, PHONE_HIDDEN, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "../../../shared/ui/table";
+import { isRowClick, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "../../../shared/ui/table";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { modeText, type Limits, type PlaylistRow } from "../model/playlistsApi";
 import { usePlaylistList } from "../model/usePlaylists";
@@ -17,9 +16,9 @@ function Rows({ playlists, onOpen }: { playlists: readonly PlaylistRow[]; onOpen
       <TableHead>
         <TableRow className="hover:bg-surface-muted">
           <TableHeaderCell>Name</TableHeaderCell>
-          <TableHeaderCell className={cx("w-1/3", PHONE_HIDDEN)}>How it plays</TableHeaderCell>
+          <TableHeaderCell className="hidden w-1/3 desktop:table-cell">How it plays</TableHeaderCell>
           <TableHeaderCell numeric className="w-20">Tracks</TableHeaderCell>
-          <TableHeaderCell className={cx("w-20", PHONE_HIDDEN)}>Status</TableHeaderCell>
+          <TableHeaderCell className="hidden w-20 desktop:table-cell">Status</TableHeaderCell>
           <TableHeaderCell className="w-24">
             <span className="sr-only">Actions</span>
           </TableHeaderCell>
@@ -33,14 +32,14 @@ function Rows({ playlists, onOpen }: { playlists: readonly PlaylistRow[]; onOpen
                 <span className="min-w-0 truncate">{playlist.name}</span>
                 {playlist.mode === "fallback" ? <StatusBadge signal="synced">Fallback</StatusBadge> : null}
               </span>
-              {/* On a phone how it plays and whether it is off move under the name, where their columns are hidden. */}
-              <span className="block truncate text-caption font-normal text-fg-muted tablet:hidden">
+              {/* On a narrower window how it plays and whether it is off move under the name, where their columns are hidden. */}
+              <span className="block truncate text-caption font-normal text-fg-muted desktop:hidden">
                 {playlist.enabled ? modeText(playlist) : `Off. ${modeText(playlist)}`}
               </span>
             </TableCell>
-            <TableCell truncate className={PHONE_HIDDEN}>{modeText(playlist)}</TableCell>
+            <TableCell truncate className="hidden desktop:table-cell">{modeText(playlist)}</TableCell>
             <TableCell numeric className="text-fg-muted">{playlist.trackCount}</TableCell>
-            <TableCell className={cx("text-fg-muted", PHONE_HIDDEN)}>{playlist.enabled ? "On" : "Off"}</TableCell>
+            <TableCell className="hidden text-fg-muted desktop:table-cell">{playlist.enabled ? "On" : "Off"}</TableCell>
             <TableCell className="text-right">
               <Button variant="secondary" aria-label={`Edit ${playlist.name}`} onClick={() => onOpen(playlist.id)}>
                 Edit
