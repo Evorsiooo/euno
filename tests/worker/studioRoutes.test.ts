@@ -28,7 +28,9 @@ interface Sync {
   readonly sessionId?: string;
   readonly live?: boolean;
   readonly lastSeq?: number;
-  readonly sync?: { readonly kind: string; readonly entries?: readonly { readonly type: string; readonly actorId: string; readonly payload: Record<string, unknown> }[]; readonly snapshot?: { readonly live: boolean; readonly micMuted: Record<string, boolean> } };
+  readonly snapshot?: { readonly live: boolean; readonly micMuted: Record<string, boolean>; readonly decks: { readonly A: { readonly playing: boolean; readonly pfl: boolean } } };
+  readonly commands?: readonly { readonly type: string; readonly actorId: string; readonly seq: number; readonly payload: Record<string, unknown> }[];
+  readonly nextPollSeconds?: number;
 }
 
 function build() {
@@ -51,8 +53,8 @@ function build() {
   const lease = async (userId: string, channelId = "main") => (await services.coordinator.acquireLease({ channelId, holderId: userId, ttlSeconds: 30 })).epoch;
   const send = (principal: SessionPrincipal | null, body: unknown) =>
     appFor(principal).request("/api/studio/command", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-  const sync = async (query = "") => {
-    const res = await appFor(null).request(`/api/studio/sync?channelId=main${query}`);
+  const sync = async () => {
+    const res = await appFor(null).request("/api/studio/sync?channelId=main");
     return { res, body: await res.json<Sync>() };
   };
   return { services, studioSessions, lease, send, sync };
@@ -75,30 +77,44 @@ async function live() {
 }
 
 describe("studio command and sync routes", () => {
-  it("numbers commands on the server and lets anyone read them back without account ids", async () => {
+  it("numbers commands on the server and lets anyone read them back without account ids or mic state", async () => {
     const t = await live();
     // What the browser claims about itself is replaced.
     const res = await t.command({ ...duck(true), seq: 99, actorId: "someone-else", sentAtUtcMs: 1, channelId: "other" });
     expect(await res.json<Reply>()).toMatchObject({ ok: true, seq: 2 });
-    expect((await t.command({ type: "mic.mute", payload: { hostId: "dj-a", muted: true } })).status).toBe(200);
+    for (const private_ of [
+      { type: "mic.mute", payload: { hostId: "dj-a", muted: true } },
+      { type: "deck.pfl", payload: { deckId: "A", enabled: true } },
+    ]) {
+      expect((await t.command(private_)).status).toBe(200);
+    }
+    expect((await t.command({ type: "autodj.skip", payload: { reason: "private note" } })).status).toBe(200);
 
-    const { res: answer, body } = await t.sync(`&sinceSeq=0&sessionId=${t.sessionId}`);
-    expect(answer.headers.get("cache-control")).toBe("public, max-age=1");
-    expect(body).toMatchObject({ status: "ok", sessionId: t.sessionId, live: true, lastSeq: 3, sync: { kind: "deltas" } });
-    expect(body.sync?.entries?.map((e) => e.type)).toEqual(["broadcast.start", "autodj.duck", "mic.mute"]);
-    expect(body.sync?.entries?.every((e) => e.actorId === "host")).toBe(true);
-    expect(JSON.stringify(body)).not.toContain("dj-a");
-
-    // A browser that is on another session gets the current state, with no mic state in it.
-    const late = await t.sync("&sinceSeq=2&sessionId=old");
-    expect(late.body.sync).toMatchObject({ kind: "snapshot", snapshot: { live: true, micMuted: {} } });
+    const { res: answer, body } = await t.sync();
+    expect(answer.headers.get("cache-control")).toBe("public, max-age=2");
+    expect(body).toMatchObject({ status: "ok", sessionId: t.sessionId, live: true, lastSeq: 5, nextPollSeconds: 5 });
+    expect(body.commands?.map((c) => [c.seq, c.type])).toEqual([[1, "broadcast.start"], [2, "autodj.duck"], [5, "autodj.skip"]]);
+    expect(body.commands?.every((c) => c.actorId === "host")).toBe(true);
+    expect(body.snapshot).toMatchObject({ live: true, micMuted: {}, decks: { A: { pfl: false } } });
+    expect(JSON.stringify(body)).not.toMatch(/dj-a|private note|mic\.mute|muted/);
   });
 
-  it("answers none before any show, and takes the cache time from the admin settings", async () => {
+  it("answers none before any show, and takes the cache and poll times from the admin settings", async () => {
     const t = build();
-    expect((await t.sync()).body).toEqual({ status: "none" });
-    await t.services.settings.save("studioProtocol", { ...(await t.services.settings.get("studioProtocol")), syncCacheSeconds: 0 });
-    expect((await t.sync()).res.headers.get("cache-control")).toBe("no-store");
+    expect((await t.sync()).body).toEqual({ status: "none", nextPollSeconds: 60 });
+    await t.services.settings.save("studioProtocol", { ...(await t.services.settings.get("studioProtocol")), syncCacheSeconds: 0, idlePollSeconds: 120 });
+    const { res, body } = await t.sync();
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(body.nextPollSeconds).toBe(120);
+  });
+
+  it("sends only the admin's number of recent commands", async () => {
+    const t = await live();
+    await t.services.settings.save("studioProtocol", { ...(await t.services.settings.get("studioProtocol")), syncMaxCommands: 1 });
+    await t.command(duck(true));
+    expect((await t.sync()).body.commands?.map((c) => c.seq)).toEqual([2]);
+    await t.services.settings.save("studioProtocol", { ...(await t.services.settings.get("studioProtocol")), syncMaxCommands: 0 });
+    expect((await t.sync()).body.commands).toEqual([]);
   });
 
   it("answers 401 to anonymous callers and 403 to listeners and DJs of another channel", async () => {
@@ -115,7 +131,7 @@ describe("studio command and sync routes", () => {
     const epoch = await t.lease("dj-a");
     expect((await t.send(otherDj, { channelId: "main", epoch, command: start })).status).toBe(409);
     expect((await t.send(dj, { channelId: "main", epoch: epoch + 1, command: start })).status).toBe(409);
-    expect((await t.sync()).body).toEqual({ status: "none" });
+    expect((await t.sync()).body).toMatchObject({ status: "none" });
   });
 
   it("refuses commands that do not fit the show, and malformed ones with the generic 400", async () => {
@@ -133,14 +149,17 @@ describe("studio command and sync routes", () => {
     for (const end of ["release", "expire", "takeover"] as const) {
       vi.setSystemTime(T0);
       const t = await live();
+      await t.command({ type: "deck.load", payload: { deckId: "A", trackId: "track-1" } });
+      await t.command({ type: "deck.play", payload: { deckId: "A" } });
+      expect((await t.sync()).body.snapshot?.decks.A.playing).toBe(true);
       if (end === "release") await t.services.coordinator.releaseLease("main", "dj-a");
       if (end === "expire") vi.setSystemTime(T0 + 31_000);
       if (end === "takeover") await t.services.coordinator.forceReleaseLease("main");
 
       const nextEpoch = await t.lease(end === "takeover" ? "dj-b" : "dj-a");
       expect(nextEpoch).toBeGreaterThan(t.epoch);
-      const { body } = await t.sync(`&sinceSeq=1&sessionId=${t.sessionId}`);
-      expect(body).toMatchObject({ live: false, sync: { kind: "snapshot", snapshot: { live: false } } });
+      const { body } = await t.sync();
+      expect(body).toMatchObject({ live: false, commands: [], nextPollSeconds: 60, snapshot: { live: false, decks: { A: { playing: false } } } });
 
       // The old holder's late command is refused, and the new holder cannot write into the ended show.
       expect((await t.command(duck(true))).status).toBe(409);
@@ -166,16 +185,6 @@ describe("studio command and sync routes", () => {
     const replies = await Promise.all([true, false, true, false].map(async (d) => (await t.command(duck(d))).json<Reply>()));
     expect(replies.map((r) => r.seq).sort()).toEqual([2, 3, 4, 5]);
     expect((await t.sync()).body.lastSeq).toBe(5);
-  });
-
-  it("gives the snapshot once older commands have left the log", async () => {
-    const t = build();
-    await t.services.settings.save("studioProtocol", { ...(await t.services.settings.get("studioProtocol")), logMaxEntries: 1 });
-    const epoch = await t.lease("dj-a");
-    const started = await (await t.send(dj, { channelId: "main", epoch, command: start })).json<Reply>();
-    await t.send(dj, { channelId: "main", epoch, sessionId: started.sessionId, command: duck(true) });
-    expect((await t.sync("&sinceSeq=0")).body.sync?.kind).toBe("snapshot");
-    expect((await t.sync("&sinceSeq=1")).body.sync?.kind).toBe("deltas");
   });
 
   it("answers a plain 503 when the database fails", async () => {

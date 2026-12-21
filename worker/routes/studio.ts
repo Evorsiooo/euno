@@ -29,23 +29,24 @@ export type StudioSubmitOutcome =
   /** Other requests kept changing the session. */
   | { readonly status: "busy" };
 
-/** The studio state a listener or DJ browser gets: no account ids. */
+/** The studio state a listener or DJ browser gets: no account ids, no mic or headphone state. */
 export type StudioSyncOutcome =
-  | { readonly status: "none" }
+  | { readonly status: "none"; readonly nextPollSeconds: number }
   | {
       readonly status: "ok";
       readonly sessionId: string;
       readonly live: boolean;
       readonly lastSeq: number;
-      readonly sync:
-        | { readonly kind: "deltas"; readonly entries: readonly StudioCommand[] }
-        | { readonly kind: "snapshot"; readonly snapshot: StudioSnapshot };
+      readonly snapshot: StudioSnapshot;
+      /** The latest public commands, oldest first. Numbers may have gaps: private commands are left out. */
+      readonly commands: readonly StudioCommand[];
+      readonly nextPollSeconds: number;
     };
 
 /** The studio session operations the routes use. The host supplies the implementation (`worker/studioSessions.ts`), which logs failure detail itself and throws on failure. */
 export interface StudioSessions {
   submit(input: StudioSubmitInput): Promise<StudioSubmitOutcome>;
-  sync(channelId: string, sinceSeq: number, sessionId: string | undefined): Promise<StudioSyncOutcome>;
+  sync(channelId: string): Promise<StudioSyncOutcome>;
 }
 
 /** What the studio command and sync routes need, supplied by the host entry. */
@@ -71,19 +72,15 @@ const commandSchema = z.object({
   command: z.record(z.string(), z.unknown()),
 });
 
-const syncSchema = z.object({
-  channelId: channelIdSchema,
-  sinceSeq: z.coerce.number().int().min(0).default(0),
-  sessionId: z.string().trim().min(1).max(128).optional(),
-});
+const syncSchema = z.object({ channelId: channelIdSchema });
 
 const unavailable = (): Response => jsonError(503, "SERVICE_UNAVAILABLE", "Studio unavailable");
 
 /**
  * Studio command and sync routes. A DJ who holds the channel's lease sends commands; the server
  * checks the lease and its epoch, numbers each command and stamps its time, and keeps the bounded
- * log. Anyone can read the log back (`GET /api/studio/sync`) to start from the current state and
- * follow by polling. Every failure answers a short generic text.
+ * log. Anyone can read the current state (`GET /api/studio/sync`) and follow by polling, waiting
+ * `nextPollSeconds` between reads. The answer depends on the channel only, so one stored copy serves every listener. Every failure answers a short generic text.
  */
 export function createStudioSessionRoutes<TBindings>(
   services?: StudioSessionRouteServices<TBindings>,
@@ -138,7 +135,7 @@ export function createStudioSessionRoutes<TBindings>(
       rateLimit: {
         mode: "cacheable-read",
         cacheControl: `public, max-age=${STUDIO_PROTOCOL_GROUP.defaults.syncCacheSeconds}`,
-        cacheKeyParams: ["channelId", "sinceSeq", "sessionId"],
+        cacheKeyParams: ["channelId"],
       },
       inputSchema: syncSchema,
       handler: async ({ bindings, input }) => {
@@ -150,7 +147,7 @@ export function createStudioSessionRoutes<TBindings>(
         let seconds: number = STUDIO_PROTOCOL_GROUP.defaults.syncCacheSeconds;
         try {
           seconds = (await services?.resolveSettings?.(bindings)?.get("studioProtocol"))?.syncCacheSeconds ?? seconds;
-          outcome = await studio.sync(input.channelId, input.sinceSeq, input.sessionId);
+          outcome = await studio.sync(input.channelId);
         } catch {
           return unavailable();
         }

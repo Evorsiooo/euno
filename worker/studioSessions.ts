@@ -1,11 +1,11 @@
 import type { Coordinator } from "../platform/contracts";
 import type { SqlStudioSessionStore, StoredStudioSession } from "../platform/adapters/studio";
 import { STUDIO_PROTOCOL_GROUP, type SettingsOf } from "../platform/settings";
-import { appendStudioCommand, createStudioCommandLog, syncStudioLog } from "../core/studio/commandLog";
+import { appendStudioCommand, createStudioCommandLog } from "../core/studio/commandLog";
 import { parseStudioCommand } from "../core/studio/protocol";
 import { STUDIO_PROTOCOL_VERSION, type StudioCommand, type StudioCommandLogState } from "../core/studio/protocolTypes";
 import type { StudioSubmitInput, StudioSubmitOutcome, StudioSyncOutcome } from "./routes/studio";
-import type { StudioSnapshot } from "../core/studio/snapshot";
+import { applyStudioCommand, type StudioSnapshot } from "../core/studio/snapshot";
 
 /** The part of the admin settings the studio sessions read. */
 export interface StudioSessionSettings {
@@ -61,14 +61,33 @@ function stampAndParse(input: StudioSubmitInput, base: StudioCommandLogState, no
   );
 }
 
-/** Public copies carry no account ids: the host is just "host". */
-function publicCommand(command: StudioCommand): StudioCommand {
+/**
+ * The public copy of a command, or `null` for one listeners must not see (mic and headphone state). It carries no
+ * account id (the host is just "host") and no free text about why a track was skipped.
+ */
+function publicCommand(command: StudioCommand): StudioCommand | null {
+  if (command.type === "mic.mute" || command.type === "deck.pfl") return null;
   const base: StudioCommand = { ...command, actorId: "host" };
-  return base.type === "mic.mute" ? { ...base, payload: { ...base.payload, hostId: "host" } } : base;
+  return base.type === "autodj.skip" ? { ...base, payload: {} } : base;
 }
 
 function publicSnapshot(snapshot: StudioSnapshot): StudioSnapshot {
-  return { ...snapshot, micMuted: {} };
+  const { A, B } = snapshot.decks;
+  return { ...snapshot, micMuted: {}, decks: { A: { ...A, pfl: false }, B: { ...B, pfl: false } } };
+}
+
+/** A show whose lease ended is over: apply the same change `broadcast.end` makes, which also stops the decks. */
+function endedSnapshot(state: StudioCommandLogState, now: number): StudioSnapshot {
+  return applyStudioCommand(state.snapshot, {
+    version: STUDIO_PROTOCOL_VERSION,
+    channelId: state.channelId,
+    sessionId: state.sessionId,
+    seq: state.lastSeq,
+    sentAtUtcMs: now,
+    actorId: "server",
+    type: "broadcast.end",
+    payload: { reason: "lease_expired" },
+  });
 }
 
 /**
@@ -154,27 +173,27 @@ export class StudioSessionService {
     return saved === "saved" ? { status: "ok", seq: parsed.command.seq, sessionId: base.sessionId } : { status: "not_holder" };
   }
 
-  /** What a browser that has applied commands up to `sinceSeq` of session `sessionId` needs next. */
-  sync(channelId: string, sinceSeq: number, sessionId: string | undefined): Promise<StudioSyncOutcome> {
+  /** The current state of the channel's show, the latest commands, and how long to wait before asking again. */
+  sync(channelId: string): Promise<StudioSyncOutcome> {
     return this.logged("sync", async () => {
+      const settings = await this.settings();
       const stored: StoredStudioSession | null = await this.options.store.load(channelId);
       if (stored === null) {
-        return { status: "none" };
+        return { status: "none", nextPollSeconds: settings.idlePollSeconds };
       }
       const { state } = stored;
-      // A show whose lease ended (released, expired or taken over) is over, even with no `broadcast.end`.
+      // Released, expired or taken over, with no `broadcast.end`.
       const ended = state.snapshot.live && (await this.options.coordinator.getLease(channelId))?.epoch !== stored.epoch;
-      // A browser on an older session starts again from the snapshot, and so does one whose show just ended.
-      const synced = syncStudioLog(state, !ended && (sessionId === undefined || sessionId === state.sessionId) ? sinceSeq : -1);
+      const live = state.snapshot.live && !ended;
+      const recent = live ? state.entries.slice(Math.max(0, state.entries.length - settings.syncMaxCommands)) : [];
       return {
         status: "ok",
         sessionId: state.sessionId,
-        live: state.snapshot.live && !ended,
+        live,
         lastSeq: state.lastSeq,
-        sync:
-          synced.kind === "deltas"
-            ? { kind: "deltas", entries: synced.entries.map(publicCommand) }
-            : { kind: "snapshot", snapshot: publicSnapshot(ended ? { ...synced.snapshot, live: false } : synced.snapshot) },
+        snapshot: publicSnapshot(ended ? endedSnapshot(state, Math.trunc(this.nowFn())) : state.snapshot),
+        commands: recent.map(publicCommand).filter((c) => c !== null),
+        nextPollSeconds: live ? settings.livePollSeconds : settings.idlePollSeconds,
       };
     });
   }
