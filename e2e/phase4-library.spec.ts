@@ -21,6 +21,16 @@ function tracks(): Track[] {
 
 type Mock = { list: Track[]; pageSize: number; gets: string[]; posts: { path: string; body: Record<string, unknown> }[]; fail?: { status: number; code: string }; slow?: number };
 
+function listPage(mock: Mock, query: URLSearchParams) {
+  const search = (query.get("search") ?? "").toLowerCase();
+  const jingle = query.get("jingle");
+  const from = Number(query.get("after")?.split(".")[0] ?? "0");
+  const rows = mock.list.filter((t) => (search === "" || `${t.title} ${t.artist} ${t.album}`.toLowerCase().includes(search)) && (jingle === null || t.isJingle === (jingle === "yes")));
+  const shown = rows.slice(from, from + mock.pageSize);
+  const more = rows.length > from + mock.pageSize;
+  return { ok: true, tracks: shown, next: more ? `${from + mock.pageSize}.${id(0)}` : null };
+}
+
 async function mockLibrary(page: Page, mock: Mock): Promise<void> {
   await page.route("**/api/admin/library**", async (route) => {
     const req = route.request();
@@ -28,14 +38,8 @@ async function mockLibrary(page: Page, mock: Mock): Promise<void> {
     if (req.method() === "GET") {
       mock.gets.push(url.search);
       if (mock.fail !== undefined) return error(route, mock.fail.status, mock.fail.code);
-      const search = (url.searchParams.get("search") ?? "").toLowerCase();
-      const jingle = url.searchParams.get("jingle");
-      const after = Number(url.searchParams.get("after")?.split(".")[0] ?? "0");
-      const rows = mock.list.filter((t) => (search === "" || `${t.title} ${t.artist} ${t.album}`.toLowerCase().includes(search)) && (jingle === null || t.isJingle === (jingle === "yes")));
-      const from = after === 0 ? 0 : after;
-      const shown = rows.slice(from, from + mock.pageSize);
-      const more = rows.length > from + mock.pageSize;
-      return json(route, 200, { ok: true, tracks: shown, next: more ? `${from + mock.pageSize}.${id(0)}` : null });
+      if (url.pathname.endsWith("/preview")) return json(route, 200, { ok: true, url: "/preview-test.wav" });
+      return json(route, 200, listPage(mock, url.searchParams));
     }
     const body = JSON.parse(req.postData() ?? "{}") as Record<string, unknown>;
     mock.posts.push({ path: url.pathname, body });
@@ -101,6 +105,46 @@ test.describe("list, search and filter", () => {
     await page.getByRole("button", { name: "Show more" }).click();
     await expect(page.getByRole("row")).toHaveCount(4);
     await expect(page.getByRole("button", { name: "Show more" })).toHaveCount(0);
+  });
+});
+
+test.describe("preview", () => {
+  const silence = (): Buffer => {
+    const data = 8_000;
+    const wav = Buffer.alloc(44 + data, 128);
+    wav.write("RIFF", 0);
+    wav.writeUInt32LE(36 + data, 4);
+    wav.write("WAVEfmt ", 8);
+    wav.writeUInt32LE(16, 16);
+    wav.writeUInt16LE(1, 20);
+    wav.writeUInt16LE(1, 22);
+    wav.writeUInt32LE(8_000, 24);
+    wav.writeUInt32LE(8_000, 28);
+    wav.writeUInt16LE(1, 32);
+    wav.writeUInt16LE(8, 34);
+    wav.write("data", 36);
+    wav.writeUInt32LE(data, 40);
+    return wav;
+  };
+
+  test("the Preview button shows a player for the track", async ({ page }) => {
+    await page.route("**/preview-test.wav", (route) => route.fulfill({ status: 200, contentType: "audio/wav", body: silence() }));
+    await open(page, fresh());
+    await row(page, "Morning").getByRole("button", { name: /^Edit / }).click();
+    const dialog = page.getByRole("dialog", { name: "Edit track" });
+    await dialog.getByRole("button", { name: "Preview" }).click();
+    await expect(dialog.locator("audio")).toHaveAttribute("src", "/preview-test.wav");
+  });
+
+  test("a failed preview says so and keeps the form", async ({ page }) => {
+    const mock = fresh();
+    await open(page, mock);
+    await row(page, "Morning").getByRole("button", { name: /^Edit / }).click();
+    const dialog = page.getByRole("dialog", { name: "Edit track" });
+    mock.fail = { status: 503, code: "SERVICE_UNAVAILABLE" };
+    await dialog.getByRole("button", { name: "Preview" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("Could not play this track");
+    await expect(dialog.getByRole("button", { name: "Save changes" })).toBeVisible();
   });
 });
 
