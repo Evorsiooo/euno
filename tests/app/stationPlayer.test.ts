@@ -1,0 +1,51 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { playerConfigured, resetPlayerForTests } from "../../app/features/player/model/runtime";
+import { connectStationPlayer, OFF_AIR_RECHECK_MS, tracksFromAnswer } from "../../app/features/player/model/station";
+
+const answer = (body: unknown): Response => new Response(JSON.stringify(body), { status: 200 });
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  resetPlayerForTests();
+});
+
+describe("station player reads", () => {
+  it("keeps only tracks with a title, and no cover", () => {
+    const tracks = tracksFromAnswer({ tracks: { a: { title: "One", artist: 3 }, b: { title: " " }, c: null } });
+    expect([...tracks]).toEqual([["a", { title: "One", artist: "", album: "", coverUrl: null }]]);
+  });
+
+  it("turns Play off for an empty timeline, looks again later, and stops when told", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("document", { visibilityState: "visible" });
+    let items: unknown[] = [];
+    const asked: string[] = [];
+    const run = vi.fn((input: string | URL | Request) => {
+      const path = input as string;
+      asked.push(path);
+      return Promise.resolve(answer(path.startsWith("/api/timeline") ? { items, tracks: {} } : { settings: {} }));
+    });
+    const timelineAsks = () => asked.filter((path) => path.startsWith("/api/timeline")).length;
+    const stop = connectStationPlayer({ fetch: run, requestTimeoutSeconds: () => 10 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(playerConfigured()).toBe(false);
+    items = [{}];
+    await vi.advanceTimersByTimeAsync(OFF_AIR_RECHECK_MS);
+    expect(playerConfigured()).toBe(true);
+    expect(timelineAsks()).toBe(2);
+    items = [];
+    stop();
+    await vi.advanceTimersByTimeAsync(OFF_AIR_RECHECK_MS * 3);
+    expect(timelineAsks()).toBe(2);
+  });
+
+  it("leaves Play usable when the timeline cannot be read", async () => {
+    vi.stubGlobal("document", { visibilityState: "visible" });
+    const run = vi.fn(() => Promise.resolve(new Response("no", { status: 500 })));
+    const stop = connectStationPlayer({ fetch: run, requestTimeoutSeconds: () => 10 });
+    await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(2));
+    expect(playerConfigured()).toBe(true);
+    stop();
+  });
+});

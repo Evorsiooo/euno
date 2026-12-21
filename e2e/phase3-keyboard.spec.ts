@@ -94,7 +94,8 @@ for (const theme of THEMES) {
     for (const target of FRAME_PAGES) {
       for (const width of [320, 375, 768, 1280]) {
         test(`${target.name} at ${width}px`, async ({ page }) => {
-          if (target.path === "/embed") await stubNowPlaying(page);
+          // Also answers the timeline, so Play does not turn off while the controls are being counted.
+          await stubNowPlaying(page);
           await openPage(page, target.path, { width, height: 900 }, theme);
           if (target.path === "/embed") await expect(page.getByRole("region", { name: "Radio player" })).toContainText("Slow Morning");
           await expectTabOrder(page, `${target.path} ${width}px`);
