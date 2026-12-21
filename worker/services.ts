@@ -21,11 +21,13 @@ import {
 } from "../platform/adapters/usage";
 import { SqlVoiceSessionStore, VoiceRouter, createVoiceBudgetView, createVoiceUsageSink } from "../platform/adapters/voice";
 import { SERVER_GROUP } from "../platform/settings";
-import type { BotGuard, Database, ObjectStorage, UsageRecorder, UsageStore } from "../platform/contracts";
+import type { BotGuard, Coordinator, Database, ObjectStorage, UsageRecorder, UsageStore } from "../platform/contracts";
 import type { CleanupServices } from "./app";
 import type { VoiceConfig } from "./config";
 import type { UsageAdminServices } from "./routes";
 import type { S3TargetSettings } from "./storageConfig";
+import { SqlStudioSessionStore } from "../platform/adapters/studio";
+import { StudioSessionService } from "./studioSessions";
 import { VoiceShowService } from "./voiceShows";
 
 /** The usage pieces one running app shares: counting, checking, and what the admin routes need. */
@@ -167,6 +169,11 @@ export function createVoiceRouter(options: VoiceRuntimeOptions): VoiceRouter | n
 }
 
 /** The live-show service for the voice routes, or `null` when there is no router. Shows are kept in the app database. */
+/** The studio command log and sync. The lease is read back from `coordinator`; the log is kept in the app database. */
+export function createStudioSessionService(coordinator: Coordinator, usage: UsageRuntime, log: (detail: string) => void): StudioSessionService {
+  return new StudioSessionService({ store: new SqlStudioSessionStore(usage.database), coordinator, settings: usage.settings, log });
+}
+
 export function createVoiceShowService(router: VoiceRouter | null, usage: UsageRuntime, log: (detail: string) => void): VoiceShowService | null {
   return router === null
     ? null

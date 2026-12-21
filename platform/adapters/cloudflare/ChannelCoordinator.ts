@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import type { LeaseAcquireResult, LeaseRequest, RateLimitRequest, RateLimitResult, UsageIncrement, UsageReading } from "../../contracts";
+import type { LeaseAcquireResult, LeaseRequest, LeaseState, RateLimitRequest, RateLimitResult, UsageIncrement, UsageReading } from "../../contracts";
 import { validateLeaseRequest, validateRateLimitRequest } from "../coordinator/validate";
 import { assertValidIncrements } from "../usage/validate";
 import { currentWindowKeys, usageWindowKey } from "../usage/windows";
@@ -7,6 +7,7 @@ import { currentWindowKeys, usageWindowKey } from "../usage/windows";
 interface LeaseRow extends Record<string, SqlStorageValue> {
   holder_id: string;
   expires_at_utc_ms: number;
+  epoch: number;
 }
 
 interface RateLimitRow extends Record<string, SqlStorageValue> {
@@ -37,7 +38,8 @@ export class ChannelCoordinator extends DurableObject<Env> {
         CREATE TABLE IF NOT EXISTS channel_leases (
           channel_id TEXT PRIMARY KEY,
           holder_id TEXT NOT NULL,
-          expires_at_utc_ms INTEGER NOT NULL
+          expires_at_utc_ms INTEGER NOT NULL,
+          epoch INTEGER NOT NULL DEFAULT 0
         );
         CREATE TABLE IF NOT EXISTS rate_limits (
           bucket_key TEXT PRIMARY KEY,
@@ -55,6 +57,11 @@ export class ChannelCoordinator extends DurableObject<Env> {
           PRIMARY KEY (provider, metric, window_kind, window_key)
         );
       `);
+      // A Durable Object created before the epoch existed has the table without the column.
+      const columns = this.ctx.storage.sql.exec<{ name: string }>("PRAGMA table_info(channel_leases)").toArray();
+      if (!columns.some((c) => c.name === "epoch")) {
+        this.ctx.storage.sql.exec("ALTER TABLE channel_leases ADD COLUMN epoch INTEGER NOT NULL DEFAULT 0");
+      }
     });
   }
 
@@ -66,7 +73,8 @@ export class ChannelCoordinator extends DurableObject<Env> {
 
   /**
    * Atomically acquires an exclusive TTL lease for `request.channelId`,
-   * allowing re-entry by the same `holderId` or takeover after expiry.
+   * allowing re-entry by the same `holderId` or takeover after expiry. A takeover
+   * gets a larger epoch (the larger of "previous + 1" and now; same rule as `SqlCoordinator`).
    */
   async acquireLease(request: LeaseRequest): Promise<LeaseAcquireResult> {
     const ttlMs = validateLeaseRequest(request);
@@ -77,21 +85,23 @@ export class ChannelCoordinator extends DurableObject<Env> {
       const existing = this.readLeaseRow(request.channelId);
       if (existing !== undefined && existing.expires_at_utc_ms > nowUtcMs) {
         if (existing.holder_id !== request.holderId) {
-          return { acquired: false, currentHolderId: existing.holder_id, expiresAtUtcMs: existing.expires_at_utc_ms };
+          return { acquired: false, currentHolderId: existing.holder_id, expiresAtUtcMs: existing.expires_at_utc_ms, epoch: existing.epoch };
         }
         this.ctx.storage.sql.exec("UPDATE channel_leases SET expires_at_utc_ms = ? WHERE channel_id = ?", nextExpiryUtcMs, request.channelId);
-        return { acquired: true, currentHolderId: request.holderId, expiresAtUtcMs: nextExpiryUtcMs };
+        return { acquired: true, currentHolderId: request.holderId, expiresAtUtcMs: nextExpiryUtcMs, epoch: existing.epoch };
       }
 
+      const epoch = Math.max((existing?.epoch ?? 0) + 1, nowUtcMs);
       this.ctx.storage.sql.exec(
-        `INSERT INTO channel_leases (channel_id, holder_id, expires_at_utc_ms)
-         VALUES (?, ?, ?)
-         ON CONFLICT(channel_id) DO UPDATE SET holder_id = excluded.holder_id, expires_at_utc_ms = excluded.expires_at_utc_ms`,
+        `INSERT INTO channel_leases (channel_id, holder_id, expires_at_utc_ms, epoch)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(channel_id) DO UPDATE SET holder_id = excluded.holder_id, expires_at_utc_ms = excluded.expires_at_utc_ms, epoch = excluded.epoch`,
         request.channelId,
         request.holderId,
         nextExpiryUtcMs,
+        epoch,
       );
-      return { acquired: true, currentHolderId: request.holderId, expiresAtUtcMs: nextExpiryUtcMs };
+      return { acquired: true, currentHolderId: request.holderId, expiresAtUtcMs: nextExpiryUtcMs, epoch };
     });
   }
 
@@ -106,15 +116,11 @@ export class ChannelCoordinator extends DurableObject<Env> {
 
     return this.ctx.storage.transactionSync(() => {
       const existing = this.readLeaseRow(request.channelId);
-      if (existing === undefined) {
-        return { acquired: false, currentHolderId: null, expiresAtUtcMs: 0 };
-      }
-      if (existing.expires_at_utc_ms <= nowUtcMs) {
-        this.ctx.storage.sql.exec("DELETE FROM channel_leases WHERE channel_id = ?", request.channelId);
-        return { acquired: false, currentHolderId: null, expiresAtUtcMs: 0 };
+      if (existing === undefined || existing.expires_at_utc_ms <= nowUtcMs) {
+        return { acquired: false, currentHolderId: null, expiresAtUtcMs: 0, epoch: 0 };
       }
       if (existing.holder_id !== request.holderId) {
-        return { acquired: false, currentHolderId: existing.holder_id, expiresAtUtcMs: existing.expires_at_utc_ms };
+        return { acquired: false, currentHolderId: existing.holder_id, expiresAtUtcMs: existing.expires_at_utc_ms, epoch: existing.epoch };
       }
       this.ctx.storage.sql.exec(
         "UPDATE channel_leases SET expires_at_utc_ms = ? WHERE channel_id = ? AND holder_id = ?",
@@ -122,11 +128,22 @@ export class ChannelCoordinator extends DurableObject<Env> {
         request.channelId,
         request.holderId,
       );
-      return { acquired: true, currentHolderId: request.holderId, expiresAtUtcMs: nextExpiryUtcMs };
+      return { acquired: true, currentHolderId: request.holderId, expiresAtUtcMs: nextExpiryUtcMs, epoch: existing.epoch };
     });
   }
 
-  /** Releases an active lease if and only if it is currently owned by `holderId`. */
+  /** The active lease of `channelId`, or `null`. */
+  async getLease(channelId: string): Promise<LeaseState | null> {
+    if (channelId.trim().length === 0) {
+      throw new Error("channelId must be a non-empty string");
+    }
+    const existing = this.readLeaseRow(channelId);
+    return existing === undefined || existing.expires_at_utc_ms <= Date.now()
+      ? null
+      : { holderId: existing.holder_id, epoch: existing.epoch, expiresAtUtcMs: existing.expires_at_utc_ms };
+  }
+
+  /** Releases an active lease if and only if it is currently owned by `holderId`. The row stays, ended, to keep the epoch. */
   async releaseLease(channelId: string, holderId: string): Promise<boolean> {
     if (channelId.trim().length === 0 || holderId.trim().length === 0) {
       throw new Error("channelId and holderId must be non-empty strings");
@@ -135,21 +152,10 @@ export class ChannelCoordinator extends DurableObject<Env> {
 
     return this.ctx.storage.transactionSync(() => {
       const existing = this.readLeaseRow(channelId);
-      if (existing === undefined) {
+      if (existing === undefined || existing.expires_at_utc_ms <= nowUtcMs || existing.holder_id !== holderId) {
         return false;
       }
-      if (existing.expires_at_utc_ms <= nowUtcMs) {
-        this.ctx.storage.sql.exec("DELETE FROM channel_leases WHERE channel_id = ?", channelId);
-        return false;
-      }
-      if (existing.holder_id !== holderId) {
-        return false;
-      }
-      this.ctx.storage.sql.exec(
-        "DELETE FROM channel_leases WHERE channel_id = ? AND holder_id = ?",
-        channelId,
-        holderId,
-      );
+      this.ctx.storage.sql.exec("UPDATE channel_leases SET expires_at_utc_ms = 0 WHERE channel_id = ? AND holder_id = ?", channelId, holderId);
       return true;
     });
   }
@@ -166,7 +172,7 @@ export class ChannelCoordinator extends DurableObject<Env> {
       if (existing === undefined) {
         return false;
       }
-      this.ctx.storage.sql.exec("DELETE FROM channel_leases WHERE channel_id = ?", channelId);
+      this.ctx.storage.sql.exec("UPDATE channel_leases SET expires_at_utc_ms = 0 WHERE channel_id = ?", channelId);
       return existing.expires_at_utc_ms > nowUtcMs;
     });
   }
@@ -270,7 +276,7 @@ export class ChannelCoordinator extends DurableObject<Env> {
   private readLeaseRow(channelId: string): LeaseRow | undefined {
     return this.ctx.storage.sql
       .exec<LeaseRow>(
-        "SELECT holder_id, expires_at_utc_ms FROM channel_leases WHERE channel_id = ?",
+        "SELECT holder_id, expires_at_utc_ms, epoch FROM channel_leases WHERE channel_id = ?",
         channelId,
       )
       .toArray()[0];

@@ -5,7 +5,8 @@ import { Button, IconButton } from "../../../shared/ui/button";
 import { Dialog } from "../../../shared/ui/dialog";
 import { Slider } from "../../../shared/ui/slider";
 import { VisuallyHidden } from "../../../shared/ui/visually-hidden";
-import { attachMediaSession, setMusicAudioSession, type MediaInfo } from "../model/mediaSession";
+import { togglePlayback, useListenerActivity } from "../model/controls";
+import { attachMediaSession, type MediaInfo } from "../model/mediaSession";
 import { currentSession, ensureSession, setPlayerVolume, trackInfoFor, usePlayerAvailable, usePlayerSnapshot, usePlayerVolume } from "../model/runtime";
 import { formatClock, showsPause, statusWords, voiceWords, type VoiceState } from "../model/wording";
 
@@ -50,7 +51,7 @@ function useSecondTick(active: boolean): void {
 }
 
 /** The voice line, with a button when the browser needs a tap before it plays the voice. */
-function VoiceLine({ voice, className }: { voice: VoiceControls; className: string }) {
+export function VoiceLine({ voice, className }: { voice: VoiceControls; className: string }) {
   // The browser tells nobody when it blocks or allows the voice, so look again every second while voice is live.
   useSecondTick(voice.status === "live");
   const words = voiceWords(voice.status);
@@ -89,7 +90,7 @@ export function PlayerBarView({ view, voice, onToggle, onOpen }: { view: PlayerV
         variant="primary"
         size="primary"
         onClick={onToggle}
-        disabled={!view.available}
+        disabled={!view.available && !view.wantsPlay}
       />
       </div>
       <VoiceLine voice={voice} className="pt-1" />
@@ -165,14 +166,6 @@ function useView(stationName: string): { view: PlayerView; media: MediaInfo | nu
   return { view, media };
 }
 
-function toggle(status: PlaybackStatus, wantsPlay: boolean): void {
-  const session = ensureSession();
-  if (session === null) return;
-  setMusicAudioSession(navigator);
-  if (showsPause(status, wantsPlay)) session.pause();
-  else session.play();
-}
-
 /** The persistent player for the Public frame: the bar, the Now playing dialog, the idle question, the system media controls. */
 export function PlayerBar({ voice = NO_VOICE }: { voice?: VoiceControls }) {
   const { name } = useStation();
@@ -191,21 +184,12 @@ export function PlayerBar({ voice = NO_VOICE }: { voice?: VoiceControls }) {
     return media.detach;
   }, [info, view.status, view.wantsPlay]);
 
-  // The idle clock counts a press or a key as a sign the listener is there.
-  useEffect(() => {
-    const seen = (): void => currentSession()?.noteActivity();
-    window.addEventListener("pointerdown", seen);
-    window.addEventListener("keydown", seen);
-    return () => {
-      window.removeEventListener("pointerdown", seen);
-      window.removeEventListener("keydown", seen);
-    };
-  }, []);
+  useListenerActivity();
 
   const onToggle = (): void => {
     // A press is the tap a browser waits for before it plays a voice that arrived by itself.
     voice.resume();
-    toggle(view.status, view.wantsPlay);
+    togglePlayback(view.status, view.wantsPlay);
   };
   return (
     <>

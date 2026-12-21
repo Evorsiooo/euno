@@ -86,3 +86,45 @@ for (const theme of THEMES) {
     });
   }
 }
+
+test("Play starts the station's sound in the frame and Pause stops it", async ({ page }) => {
+  await answers(page, autoDj);
+  const bytes = 8_000 * 2 * 60;
+  const wav = Buffer.alloc(44 + bytes);
+  wav.write("RIFF", 0);
+  wav.writeUInt32LE(36 + bytes, 4);
+  wav.write("WAVEfmt ", 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8_000, 24);
+  wav.writeUInt32LE(16_000, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write("data", 36);
+  wav.writeUInt32LE(bytes, 40);
+  await page.route("**/test-track.wav", (route) => route.fulfill({ contentType: "audio/wav", body: wav }));
+  await page.route("**/api/clock*", (route) => route.fulfill({ json: { ok: true, channelId: "default", serverTimeUtcMs: Date.now() } }));
+  await page.route("**/api/timeline*", (route) =>
+    route.fulfill({
+      json: {
+        ok: true,
+        serverTimeUtcMs: Date.now(),
+        items: [{ channelId: "default", itemId: "a", trackId: "a", mediaUrl: "/test-track.wav", startUtcMs: Date.now() - 5_000, durationMs: 55_000, cueInMs: 0, integratedLufs: null, truePeakDb: null, isJingle: false }],
+        tracks: { a: { title: "Slow Morning", artist: "The Quiet Hours", album: "" } },
+      },
+    }),
+  );
+  await openPage(page, "/embed", { width: 375 }, "light");
+  const player = page.getByRole("region", { name: "Radio player" });
+  await player.getByRole("button", { name: "Play", exact: true }).click();
+  await player.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(player.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+});
+
+test("with an empty timeline the frame's Play is off", async ({ page }) => {
+  await answers(page, offline);
+  await page.route("**/api/timeline*", (route) => route.fulfill({ json: { ok: true, serverTimeUtcMs: Date.now(), items: [], tracks: {} } }));
+  await openPage(page, "/embed", { width: 320 }, "light");
+  await expect(page.getByRole("region", { name: "Radio player" }).getByRole("button", { name: "Play", exact: true })).toBeDisabled();
+});
