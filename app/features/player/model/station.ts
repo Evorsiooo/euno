@@ -52,6 +52,9 @@ export function connectStationPlayer(reads: StationReads): () => void {
   let recheckMs = OFF_AIR_RECHECK_MS;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
+  // What the last good answer said. A failed look after an empty one must be followed by another look, or Play would stay off.
+  let empty = false;
+
   const sources: PlayerSources = {
     async fetchTimeline(channelId, signal) {
       const body = await getJson(run, `/api/timeline?channelId=${encodeURIComponent(channelId)}`, signal);
@@ -59,8 +62,9 @@ export function connectStationPlayer(reads: StationReads): () => void {
       if (!Array.isArray(items)) throw new Error("unavailable");
       older = newer;
       newer = tracksFromAnswer(body);
-      setPlayerOnAir(items.length > 0, sources);
-      if (items.length === 0) lookAgain();
+      empty = items.length === 0;
+      setPlayerOnAir(!empty, sources);
+      if (empty) lookAgain();
       // The player checks every item itself and drops a bad one.
       return items as readonly ScheduledTimelineItem[];
     },
@@ -81,6 +85,7 @@ export function connectStationPlayer(reads: StationReads): () => void {
       await sources.fetchTimeline(playerChannelId(), limit.signal);
     } catch {
       // Unknown is not "off air": Play stays usable and the player retries on its own.
+      if (empty) lookAgain();
     } finally {
       limit.done();
     }

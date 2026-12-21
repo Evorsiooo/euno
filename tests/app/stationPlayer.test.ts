@@ -40,6 +40,22 @@ describe("station player reads", () => {
     expect(timelineAsks()).toBe(2);
   });
 
+  it("goes on looking after a failed look while off air", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("document", { visibilityState: "visible" });
+    let reply = () => answer({ items: [], tracks: {} });
+    const run = vi.fn((input: string | URL | Request) => Promise.resolve((input as string).startsWith("/api/timeline") ? reply() : answer({})));
+    const stop = connectStationPlayer({ fetch: run, requestTimeoutSeconds: () => 10 });
+    await vi.advanceTimersByTimeAsync(0);
+    reply = () => new Response("no", { status: 503 });
+    await vi.advanceTimersByTimeAsync(OFF_AIR_RECHECK_MS);
+    expect(playerConfigured()).toBe(false);
+    reply = () => answer({ items: [{}], tracks: {} });
+    await vi.advanceTimersByTimeAsync(OFF_AIR_RECHECK_MS);
+    expect(playerConfigured()).toBe(true);
+    stop();
+  });
+
   it("leaves Play usable when the timeline cannot be read", async () => {
     vi.stubGlobal("document", { visibilityState: "visible" });
     const run = vi.fn(() => Promise.resolve(new Response("no", { status: 500 })));

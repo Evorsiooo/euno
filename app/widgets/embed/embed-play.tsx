@@ -31,11 +31,17 @@ export function EmbedPlay() {
           togglePlayback(snap.status, snap.wantsPlay);
         }}
       />
-      {snap.idlePrompt ? (
-        <Button variant="secondary" onClick={() => currentSession()?.confirmListening()}>
-          Still listening
-        </Button>
-      ) : null}
+      {/* The region is always there, so a screen reader is told when the question appears. */}
+      <span aria-live="polite">
+        {snap.idlePrompt ? (
+          <>
+            <span className="sr-only">Are you still listening?</span>
+            <Button variant="secondary" onClick={() => currentSession()?.confirmListening()}>
+              Still listening
+            </Button>
+          </>
+        ) : null}
+      </span>
       <VoiceLine voice={voice} className="" />
     </div>
   );
