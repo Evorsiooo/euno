@@ -288,3 +288,4 @@ export {
   type PrepareAnalysisOptions,
   type PreparedCues,
 } from "./prepare";
+export * from "./schedule";

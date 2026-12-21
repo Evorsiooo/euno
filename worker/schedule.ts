@@ -1,0 +1,213 @@
+import {
+  airsOn,
+  checkRule,
+  dateOfDayNumber,
+  dayNumber,
+  dayNumberAt,
+  findConflict,
+  occurrencesBetween,
+  startOfLocalDay,
+  wallClockToUtc,
+  type ShowRepeat,
+  type ShowRule,
+} from "../core";
+import { SqlScheduleStore } from "../platform/adapters/schedule";
+import type { ScheduleStore, StoredShow, UserRole } from "../platform/contracts";
+import { SETTINGS_GROUPS } from "../platform/settings";
+import type { AppServices } from "./app";
+import type { AdminShow, PublicSchedule, SaveShowInput, ScheduleRuntime } from "./routes/schedule";
+
+interface ScheduleSettings {
+  readonly maxShows: number;
+  readonly maxTitleLength: number;
+  readonly maxDescriptionLength: number;
+  readonly maxDjsPerShow: number;
+  readonly maxSkipDates: number;
+  readonly minDurationMinutes: number;
+  readonly maxDurationMinutes: number;
+  readonly conflictCheckDays: number;
+  readonly publicWindowDays: number;
+  readonly publicMaxShows: number;
+  readonly saveAttempts: number;
+}
+
+interface ScheduleDeps {
+  readonly store: ScheduleStore;
+  readonly settings: () => Promise<ScheduleSettings>;
+  readonly timeZone: () => Promise<string>;
+  /** The account behind an id, or null when it is gone. */
+  readonly describe: (userId: string) => Promise<{ readonly username: string; readonly role: UserRole } | null>;
+  readonly now: () => number;
+  readonly newId: () => string;
+}
+
+const CAN_HOST: readonly UserRole[] = ["admin", "dj"];
+
+/** Whether the text and counts of a show fit the admin's limits. */
+function fits(title: string, description: string, djIds: readonly string[], skipDates: readonly string[], settings: ScheduleSettings): boolean {
+  return (
+    title.length > 0 &&
+    title.length <= settings.maxTitleLength &&
+    description.length <= settings.maxDescriptionLength &&
+    djIds.length <= settings.maxDjsPerShow &&
+    skipDates.length <= settings.maxSkipDates
+  );
+}
+
+/**
+ * What is left of a repeating show after the admin removes one date or all later dates: the changed show, or null when
+ * nothing is left. `"invalid"` when the date is missing or the skip list would grow past its limit.
+ */
+function afterRemoval(show: StoredShow, scope: "one" | "later", date: string | undefined, maxSkipDates: number): StoredShow | null | "invalid" {
+  const day = date === undefined ? null : dayNumber(date);
+  if (date === undefined || day === null) return "invalid";
+  if (scope === "one") {
+    if (!airsOn(show, date)) return "invalid";
+    const skipDates = [...new Set([...show.skipDates, date])].sort();
+    return skipDates.length > maxSkipDates ? "invalid" : { ...show, skipDates };
+  }
+  // Never later than it already ends: that would bring ended dates back without an overlap check.
+  const last = Math.min(day - 1, show.untilDate === null ? day - 1 : (dayNumber(show.untilDate) ?? day - 1));
+  return last >= (dayNumber(show.startDate) ?? day) ? { ...show, untilDate: dateOfDayNumber(last) } : null;
+}
+
+function findShow(shows: readonly StoredShow[], id: string | undefined): StoredShow | null {
+  return id === undefined ? null : (shows.find((show) => show.id === id) ?? null);
+}
+
+/** Builds the schedule runtime from its parts. Kept apart from the host wiring so tests can use fakes. */
+export function makeScheduleRuntime(deps: ScheduleDeps): ScheduleRuntime {
+  const names = async (ids: readonly string[]): Promise<Map<string, { username: string; role: UserRole } | null>> => {
+    const found = new Map<string, { username: string; role: UserRole } | null>();
+    for (const id of new Set(ids)) found.set(id, await deps.describe(id));
+    return found;
+  };
+
+  const retryWrite = async (attempt: (revision: number, shows: readonly StoredShow[]) => Promise<"done" | "stop" | "changed">): Promise<"done" | "stop" | "busy"> => {
+    const { saveAttempts } = await deps.settings();
+    for (let tries = 0; tries < saveAttempts; tries += 1) {
+      const snapshot = await deps.store.read();
+      const outcome = await attempt(snapshot.revision, snapshot.shows);
+      if (outcome !== "changed") return outcome;
+    }
+    return "busy";
+  };
+
+  return {
+    async admin() {
+      const [timeZone, snapshot] = await Promise.all([deps.timeZone(), deps.store.read()]);
+      const people = await names(snapshot.shows.flatMap((show) => show.djIds));
+      const shows: AdminShow[] = snapshot.shows.map((show) => ({
+        id: show.id,
+        title: show.title,
+        description: show.description,
+        djs: show.djIds.flatMap((id) => {
+          const person = people.get(id);
+          return person === null || person === undefined ? [] : [{ id, username: person.username }];
+        }),
+        startDate: show.startDate,
+        startTime: show.startTime,
+        durationMinutes: show.durationMinutes,
+        repeat: show.repeat,
+        untilDate: show.untilDate,
+        skipDates: show.skipDates,
+      }));
+      return { timeZone, shows };
+    },
+
+    async save(input: SaveShowInput) {
+      const settings = await deps.settings();
+      const title = input.title.trim();
+      const description = input.description.trim();
+      const djIds = [...new Set(input.djIds)];
+      const skipDates = [...new Set(input.skipDates)].sort();
+      const shape = { startDate: input.startDate, startTime: input.startTime, durationMinutes: input.durationMinutes, repeat: input.repeat, untilDate: input.untilDate, skipDates };
+      if (!fits(title, description, djIds, skipDates, settings) || checkRule(shape, settings) !== null) return { result: "invalid" };
+      const people = await names(djIds);
+      if (djIds.some((id) => !CAN_HOST.includes(people.get(id)?.role ?? "listener"))) return { result: "invalid" };
+      const timeZone = await deps.timeZone();
+      let outcome: { result: "saved"; id: string } | { result: "conflict"; conflict: { showId: string; title: string; startUtcMs: number } } | { result: "not_found" } | { result: "invalid" } =
+        { result: "invalid" };
+      const done = await retryWrite(async (revision, shows) => {
+        const before = findShow(shows, input.id);
+        if (before === null && (input.id !== undefined || shows.length >= settings.maxShows)) {
+          outcome = { result: input.id === undefined ? "invalid" : "not_found" };
+          return "stop";
+        }
+        const origin = before === null ? { id: deps.newId(), createdAtUtcMs: deps.now() } : before;
+        const rule: ShowRule = { id: origin.id, title, description, djIds, ...shape };
+        const clash = findConflict(rule, shows, timeZone, settings.conflictCheckDays, settings.maxDurationMinutes, dayNumberAt(deps.now(), timeZone));
+        if (clash !== null) {
+          outcome = { result: "conflict", conflict: { showId: clash.showId, title: findShow(shows, clash.showId)?.title ?? "", startUtcMs: clash.startUtcMs } };
+          return "stop";
+        }
+        const saved = await deps.store.save({ ...rule, createdAtUtcMs: origin.createdAtUtcMs }, revision);
+        if (!saved) return "changed";
+        outcome = { result: "saved", id: rule.id };
+        return "done";
+      });
+      return done === "busy" ? { result: "busy" } : outcome;
+    },
+
+    async remove(input) {
+      const { maxSkipDates } = await deps.settings();
+      let result: "done" | "not_found" | "invalid" = "not_found";
+      const done = await retryWrite(async (revision, shows) => {
+        const show = shows.find((candidate) => candidate.id === input.id);
+        if (show === undefined) return "stop";
+        const wholeShow = input.scope === "all" || show.repeat === "none";
+        const kept = wholeShow ? null : afterRemoval(show, input.scope === "one" ? "one" : "later", input.date, maxSkipDates);
+        if (kept === "invalid") {
+          result = "invalid";
+          return "stop";
+        }
+        const written = kept === null ? await deps.store.remove(show.id, revision) : await deps.store.save(kept, revision);
+        if (!written) return "changed";
+        result = "done";
+        return "done";
+      });
+      return done === "busy" ? "busy" : result;
+    },
+
+    async publicSchedule(): Promise<PublicSchedule> {
+      const [settings, timeZone, snapshot] = await Promise.all([deps.settings(), deps.timeZone(), deps.store.read()]);
+      const now = deps.now();
+      const fromUtcMs = startOfLocalDay(now, timeZone);
+      const toUtcMs = wallClockToUtc(dayNumberAt(now, timeZone) + settings.publicWindowDays, 0, timeZone);
+      const list = occurrencesBetween(snapshot.shows, timeZone, fromUtcMs, toUtcMs, settings.maxDurationMinutes).slice(0, settings.publicMaxShows);
+      const byId = new Map(snapshot.shows.map((show) => [show.id, show]));
+      const people = await names(list.flatMap((o) => byId.get(o.showId)?.djIds ?? []));
+      const shows = list.flatMap((o) => {
+        const show = byId.get(o.showId);
+        if (show === undefined) return [];
+        const hosts = show.djIds.flatMap((id) => {
+          const person = people.get(id);
+          return person === null || person === undefined ? [] : [person.username];
+        });
+        return [{ showId: show.id, title: show.title, description: show.description, hosts, startUtcMs: o.startUtcMs, endUtcMs: o.endUtcMs }];
+      });
+      return { serverTimeUtcMs: now, timeZone, fromUtcMs, toUtcMs, shows };
+    },
+  };
+}
+
+/** Wires the schedule to the app's own database and settings. */
+export function createScheduleRuntime(services: AppServices, describe: ScheduleDeps["describe"]): ScheduleRuntime {
+  return makeScheduleRuntime({
+    store: new SqlScheduleStore(services.usage.database),
+    settings: async () => {
+      try {
+        return (await services.settings?.get("schedule")) ?? SETTINGS_GROUPS.schedule.defaults;
+      } catch {
+        return SETTINGS_GROUPS.schedule.defaults;
+      }
+    },
+    // No fallback: checking or showing times in the wrong zone would be worse than failing the request.
+    timeZone: async () => (await services.settings?.get("station"))?.timeZone ?? SETTINGS_GROUPS.station.defaults.timeZone,
+    describe,
+    now: () => Date.now(),
+    newId: () => crypto.randomUUID(),
+  });
+}
+
+export type { ShowRepeat };
