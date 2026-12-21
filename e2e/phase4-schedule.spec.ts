@@ -123,7 +123,8 @@ test.describe("admin schedule", () => {
     await page.getByRole("button", { name: /^Edit Morning Show/ }).click();
     await page.getByRole("button", { name: "Delete show" }).click();
     await page.getByRole("button", { name: "Only this one" }).click();
-    await expect(page.getByRole("dialog")).toBeHidden();
+    // The question has closed, and the panel says what happened.
+    await expect(page.getByRole("button", { name: "Only this one" })).toBeHidden();
     await expect(page.getByRole("alert")).toContainText("Something went wrong");
   });
 
@@ -150,9 +151,12 @@ test.describe("admin schedule", () => {
     await openAdmin(page, { shows: [show()], posts: [] });
     await page.getByRole("button", { name: /^Edit Morning Show/ }).click();
     await page.getByLabel("Title").fill("Half typed");
-    await page.getByRole("button", { name: "Back to schedule" }).click();
+    await page.getByRole("button", { name: "Close" }).click();
     await page.getByRole("button", { name: "Keep editing" }).click();
     await expect(page.getByLabel("Title")).toHaveValue("Half typed");
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Leave without saving" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
   });
 
   test("the show on air is marked, and Month and Day views work", async ({ page }) => {

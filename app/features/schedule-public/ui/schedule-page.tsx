@@ -28,7 +28,7 @@ function ShowRow({ show, nowMs, timeZone }: { show: PublicShow; nowMs: number; t
   const onNow = show.startUtcMs <= nowMs && nowMs < show.endUtcMs;
   return (
     <li className="flex min-w-0 gap-3 border-b border-line bg-surface px-3 py-2">
-      <span className="w-18 shrink-0 text-caption font-semibold tabular-nums">{timeText(show, timeZone)}</span>
+      <span className="w-24 shrink-0 text-caption font-semibold tabular-nums">{timeText(show, timeZone)}</span>
       <span className="flex min-w-0 flex-1 flex-col items-start">
         <span className="font-semibold break-anywhere">{show.title}</span>
         {onNow ? <StatusBadge signal="synced">On now</StatusBadge> : null}
