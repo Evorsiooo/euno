@@ -12,4 +12,4 @@ Independent read-only review of head d590976 (2026-12-21). Verdict then: **BLOCK
 | W5: "never over a live show's row" is a read then a write | Open: to make the write conditional when the studio is built |
 | W6: refill CPU on Workers | UNKNOWN until measured there |
 
-Choice made after the review (2026-12-21): station IDs and other "every X" playlists keep playing during a show that has its own playlist.
+Choice made after the review by the coordinating session, not by the owner (2026-12-21): station IDs and other "every X" playlists keep playing during a show that has its own playlist.
