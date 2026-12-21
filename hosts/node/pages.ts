@@ -1,0 +1,68 @@
+import { readFile, stat } from "node:fs/promises";
+import { extname, join, resolve, sep } from "node:path";
+
+/**
+ * Serves the built web pages (`dist/client`) beside the API, the way the Cloudflare host's static assets do: a file
+ * that exists is sent as it is, and any other page address gets `index.html`, so `/sign-in` or `/embed` opens the app.
+ * Everything under `/api` goes to the shared app unchanged. A missing file under `/assets` stays a 404.
+ */
+type Api = (request: Request) => Response | Promise<Response>;
+
+const TYPES: Readonly<Record<string, string>> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".webp": "image/webp",
+  ".ico": "image/x-icon",
+  ".woff2": "font/woff2",
+  ".wasm": "application/wasm",
+  ".txt": "text/plain; charset=utf-8",
+  ".webmanifest": "application/manifest+json",
+};
+
+/** The file an address names inside `root`, or `null` when it names nothing that may be sent. */
+async function fileFor(root: string, pathname: string): Promise<string | null> {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    return null;
+  }
+  // Hidden files are build notes, and a `..` or a backslash is an attempt to leave the folder.
+  if (/\/\.|\\|\0/.test(decoded)) return null;
+  const path = join(root, decoded);
+  if (!path.startsWith(root + sep)) return null;
+  const found = await stat(path).catch(() => null);
+  return found?.isFile() === true ? path : null;
+}
+
+async function send(path: string, cache: string, method: string): Promise<Response> {
+  const body = await readFile(path);
+  return new Response(method === "HEAD" ? null : new Uint8Array(body), {
+    headers: {
+      "content-type": TYPES[extname(path).toLowerCase()] ?? "application/octet-stream",
+      "content-length": String(body.byteLength),
+      "cache-control": cache,
+    },
+  });
+}
+
+export function withPages(webRoot: string, api: Api): Api {
+  const root = resolve(webRoot);
+  return async (request) => {
+    const { pathname } = new URL(request.url);
+    if (pathname === "/api" || pathname.startsWith("/api/")) return api(request);
+    if (request.method !== "GET" && request.method !== "HEAD") return api(request);
+    const index = join(root, "index.html");
+    if ((await stat(index).catch(() => null)) === null) return api(request);
+    const file = await fileFor(root, pathname);
+    // Built files carry a hash of their content in the name, so they never change; the page itself may.
+    if (file !== null) return send(file, file.startsWith(join(root, "assets") + sep) ? "public, max-age=31536000, immutable" : "no-cache", request.method);
+    if (pathname.startsWith("/assets/") || pathname.includes("/.")) return new Response("Not found", { status: 404 });
+    return send(index, "no-cache", request.method);
+  };
+}
