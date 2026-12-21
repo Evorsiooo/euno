@@ -78,17 +78,6 @@ export function blocksOf({ day, airings }: CalendarDay, timeZone: string): reado
   return airings.map((airing) => ({ airing, startMin: Math.max(0, minuteOf(airing.startUtcMs)), endMin: Math.min(24 * 60, minuteOf(airing.endUtcMs)) }));
 }
 
-/** The hours the timetable shows: 07:00 to 23:00, wider when a show is earlier or later, so a usual week needs no scrolling. */
-export function hourRange(blocks: readonly Block[]): { readonly first: number; readonly last: number } {
-  return {
-    first: Math.min(7, ...blocks.map((b) => Math.floor(b.startMin / 60))),
-    last: Math.max(23, ...blocks.map((b) => Math.ceil(b.endMin / 60))),
-  };
-}
-
-/** "08:00" for an hour of the day. */
-export const hourLabel = (hour: number): string => `${String(hour).padStart(2, "0")}:00`;
-
 const part = (day: number, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...options }).format(day * 86_400_000);
 
 /** The heading of a calendar view, short: "Monday 21 December", "21 to 27 Dec", "28 Dec to 3 Jan" or "December 2026". */

@@ -180,9 +180,12 @@ test.describe("public schedule", () => {
   test("lists the week in the visitor's time zone and marks the show on now", async ({ page }) => {
     await openPublic(page, publicShows);
     await expect(page.getByText("Times in your time zone: Europe/Paris")).toBeVisible();
-    await expect(page.getByText("On now").filter({ visible: true })).toBeVisible();
-    await expect(page.getByText("09:30 to 11:00").filter({ visible: true })).toBeVisible();
-    await expect(page.getByText("Late Session").filter({ visible: true })).toBeVisible();
+    await expect(page.getByText(/On now/).filter({ visible: true })).toBeVisible();
+    // Wide screen: the week is a timetable, and a block opens the show's words.
+    await page.getByRole("button", { name: /^Morning Show, Monday 21 December, 09:30 to 11:00, on now$/ }).click();
+    await expect(page.getByRole("dialog")).toContainText("Coffee and new music");
+    await page.getByRole("button", { name: "Close" }).click();
+    await expect(page.getByRole("button", { name: /^Late Session/ })).toBeVisible();
   });
 
   test("a phone shows one day at a time", async ({ page }) => {

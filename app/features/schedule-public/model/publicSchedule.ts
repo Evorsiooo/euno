@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { dayNumberAt } from "../../../../core";
+import { dayNumberAt, offsetAt } from "../../../../core";
 import { send } from "../../../entities/http/send";
 import { field } from "../../../entities/session/json";
 
@@ -80,4 +80,16 @@ export function weekFrom(shows: readonly PublicShow[], nowMs: number, timeZone: 
   };
   const length = Math.min(7, Math.max(1, dayNumberAt(toUtcMs - 1, timeZone) - today + 1));
   return Array.from({ length }, (_, i) => ({ day: today + i, shows: shows.filter((show) => listedOn(show) === today + i) }));
+}
+
+/** A show cut to one day of the visitor's clock, in minutes after midnight. */
+export type DayBlock = { readonly show: PublicShow; readonly startMin: number; readonly endMin: number };
+
+export const minuteOfDay = (utcMs: number, day: number, timeZone: string): number => Math.round((utcMs + offsetAt(utcMs, timeZone) - day * 86_400_000) / 60_000);
+
+/** Every show with a part on that day, so one that runs past midnight is on both. */
+export function blocksOn(shows: readonly PublicShow[], day: number, timeZone: string): readonly DayBlock[] {
+  return shows
+    .map((show) => ({ show, startMin: Math.max(0, minuteOfDay(show.startUtcMs, day, timeZone)), endMin: Math.min(24 * 60, minuteOfDay(show.endUtcMs, day, timeZone)) }))
+    .filter((block) => block.endMin > block.startMin);
 }

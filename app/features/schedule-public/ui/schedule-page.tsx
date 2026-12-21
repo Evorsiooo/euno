@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../../shared/ui/button";
 import { cx } from "../../../shared/ui/cx";
+import { Dialog } from "../../../shared/ui/dialog";
 import { Heading } from "../../../shared/ui/heading";
 import { Skeleton } from "../../../shared/ui/loading";
 import { EmptyState, ErrorState } from "../../../shared/ui/states";
 import { StatusBadge } from "../../../shared/ui/status-badge";
+import { Timetable, type TimetableColumn } from "../../../shared/ui/timetable";
 import { TopBar } from "../../../shared/ui/top-bar";
-import { usePublicSchedule, weekFrom, type Day, type PublicShow } from "../model/publicSchedule";
+import { blocksOn, minuteOfDay, usePublicSchedule, weekFrom, type Day, type PublicShow } from "../model/publicSchedule";
 
 /** How often the "On now" mark is checked against the clock. */
 const CLOCK_TICK_MS = 30_000;
@@ -47,40 +49,70 @@ function DayShows({ day, nowMs, timeZone }: { day: Day; nowMs: number; timeZone:
   );
 }
 
-/** Narrow screens: one day at a time, picked from the week. Wide screens: the whole week side by side. */
-function Week({ days, nowMs, timeZone }: { days: readonly Day[]; nowMs: number; timeZone: string }) {
+const timeText = (show: PublicShow, timeZone: string) => {
+  const time = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit" });
+  return `${time.format(show.startUtcMs)} to ${time.format(show.endUtcMs)}`;
+};
+
+/** The week side by side. A block has room for a name and a time; pressing it shows the rest. */
+function WideWeek({ days, shows, nowMs, timeZone }: { days: readonly Day[]; shows: readonly PublicShow[]; nowMs: number; timeZone: string }) {
+  const [open, setOpen] = useState<PublicShow | null>(null);
+  const today = days[0]?.day ?? 0;
+  const columns: TimetableColumn[] = days.map(({ day }) => ({
+    key: String(day),
+    heading: label(day, "short"),
+    label: label(day, "long"),
+    today: day === today,
+    blocks: blocksOn(shows, day, timeZone).map(({ show, startMin, endMin }) => {
+      const current = show.startUtcMs <= nowMs && nowMs < show.endUtcMs;
+      return {
+        key: `${show.showId}-${show.startUtcMs}`,
+        startMin,
+        endMin,
+        title: show.title,
+        detail: timeText(show, timeZone),
+        name: `${show.title}, ${label(day, "long")}, ${timeText(show, timeZone)}${current ? ", on now" : ""}`,
+        tone: "accent",
+        current,
+        past: show.endUtcMs <= nowMs,
+        warn: false,
+        onOpen: () => setOpen(show),
+      };
+    }),
+  }));
+  return (
+    <>
+      <Timetable label="Week by hour" columns={columns} nowMin={minuteOfDay(nowMs, today, timeZone)} />
+      <Dialog open={open !== null} onOpenChange={(next) => (next ? undefined : setOpen(null))} title={open?.title ?? ""} {...(open === null ? {} : { description: timeText(open, timeZone) })} closeLabel="Close">
+        {open === null || open.hosts.length === 0 ? null : <p className="break-anywhere">With {open.hosts.join(", ")}</p>}
+        {open === null || open.description === "" ? null : <p className="break-anywhere">{open.description}</p>}
+      </Dialog>
+    </>
+  );
+}
+
+/** Narrow screens: one day at a time, picked from the week. */
+function NarrowWeek({ days, nowMs, timeZone }: { days: readonly Day[]; nowMs: number; timeZone: string }) {
   const [picked, setPicked] = useState<number | null>(null);
   const shown = days.find((d) => d.day === picked) ?? days[0];
   return (
-    <>
-      <div className="flex min-w-0 flex-col gap-3 desktop:hidden">
-        <div role="group" aria-label="Day" className="flex min-w-0 flex-wrap gap-2">
-          {days.map((d) => (
-            <Button key={d.day} aria-pressed={d === shown} variant={d === shown ? "strong" : "secondary"} onClick={() => setPicked(d.day)}>
-              {label(d.day, "short")}
-            </Button>
-          ))}
-        </div>
-        {shown === undefined ? null : (
-          <section aria-label={label(shown.day, "long")} className="flex min-w-0 flex-col gap-2">
-            <Heading level={2} size="title">
-              {label(shown.day, "long")}
-            </Heading>
-            <DayShows day={shown} nowMs={nowMs} timeZone={timeZone} />
-          </section>
-        )}
-      </div>
-      <div className="hidden min-w-0 grid-cols-7 gap-2 desktop:grid">
+    <div className="flex min-w-0 flex-col gap-3 p-4 tablet:hidden">
+      <div role="group" aria-label="Day" className="flex min-w-0 flex-wrap gap-2">
         {days.map((d) => (
-          <section key={d.day} aria-label={label(d.day, "long")} className="flex min-w-0 flex-col gap-2 rounded-surface bg-surface-muted p-2">
-            <Heading level={2} size="title" className="text-body">
-              {label(d.day, "short")}
-            </Heading>
-            <DayShows day={d} nowMs={nowMs} timeZone={timeZone} />
-          </section>
+          <Button key={d.day} aria-pressed={d === shown} variant={d === shown ? "strong" : "secondary"} onClick={() => setPicked(d.day)}>
+            {label(d.day, "short")}
+          </Button>
         ))}
       </div>
-    </>
+      {shown === undefined ? null : (
+        <section aria-label={label(shown.day, "long")} className="flex min-w-0 flex-col gap-2">
+          <Heading level={2} size="title">
+            {label(shown.day, "long")}
+          </Heading>
+          <DayShows day={shown} nowMs={nowMs} timeZone={timeZone} />
+        </section>
+      )}
+    </div>
   );
 }
 
@@ -92,26 +124,29 @@ export function SchedulePage() {
   return (
     <>
       <TopBar title="Schedule" />
-      <div className="flex min-w-0 flex-col gap-4 p-4 tablet:p-6">
-        {state.status === "loading" ? (
-          <div role="status" aria-label="Loading the schedule" className="flex flex-col gap-2">
-            <Skeleton className="h-touch" />
-            <Skeleton className="h-touch" />
-            <Skeleton className="h-touch" />
+      {state.status === "loading" ? (
+        <div role="status" aria-label="Loading the schedule" className="flex flex-col gap-2 p-4 tablet:p-6">
+          <Skeleton className="h-touch" />
+          <Skeleton className="h-touch" />
+          <Skeleton className="h-touch" />
+        </div>
+      ) : state.status === "error" ? (
+        <ErrorState title="Could not load the schedule" action={<Button onClick={reload}>Try again</Button>} className="m-4 tablet:m-6">
+          Try again.
+        </ErrorState>
+      ) : state.shows.length === 0 ? (
+        <EmptyState title="No shows are scheduled." className="m-4 tablet:m-6">
+          Auto-DJ music plays between shows.
+        </EmptyState>
+      ) : (
+        <div className="flex min-w-0 flex-1 flex-col">
+          <p className="border-b border-line bg-surface px-4 py-2 text-caption break-anywhere text-fg-muted">Times in your time zone: {timeZone}</p>
+          <NarrowWeek days={weekFrom(state.shows, nowMs, timeZone, state.toUtcMs)} nowMs={nowMs} timeZone={timeZone} />
+          <div className="hidden min-w-0 flex-1 flex-col tablet:flex">
+            <WideWeek days={weekFrom(state.shows, nowMs, timeZone, state.toUtcMs)} shows={state.shows} nowMs={nowMs} timeZone={timeZone} />
           </div>
-        ) : state.status === "error" ? (
-          <ErrorState title="Could not load the schedule" action={<Button onClick={reload}>Try again</Button>}>
-            Try again.
-          </ErrorState>
-        ) : state.shows.length === 0 ? (
-          <EmptyState title="No shows are scheduled.">Auto-DJ music plays between shows.</EmptyState>
-        ) : (
-          <>
-            <p className="text-caption break-anywhere text-fg-muted">Times in your time zone: {timeZone}</p>
-            <Week days={weekFrom(state.shows, nowMs, timeZone, state.toUtcMs)} nowMs={nowMs} timeZone={timeZone} />
-          </>
-        )}
-      </div>
+        </div>
+      )}
     </>
   );
 }
