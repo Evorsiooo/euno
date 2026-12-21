@@ -18,6 +18,7 @@ COPY package.json package-lock.json ./
 # Production dependencies only. The app itself is inside the bundle; the libSQL client (native code) is the one package it loads from here.
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 COPY --from=build /app/dist/node ./dist/node
+COPY --from=build /app/dist/client ./dist/client
 RUN mkdir -p /app/data && chown -R node:node /app
 USER node
 ENV PORT=8080

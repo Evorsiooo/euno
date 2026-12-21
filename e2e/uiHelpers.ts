@@ -263,6 +263,10 @@ export async function measureTargets(page: Page): Promise<Finding[]> {
 
 /** The embed frame reads the station's now-playing answer; tests answer it so the frame is filled. */
 export async function stubNowPlaying(page: Page): Promise<void> {
+  // Something to play, so the frame's Play button is on before the controls are counted.
+  await page.route("**/api/timeline*", (route) =>
+    route.fulfill({ json: { ok: true, serverTimeUtcMs: Date.now(), tracks: {}, items: [{ channelId: "default", itemId: "a", trackId: "a", mediaUrl: "/a.wav", startUtcMs: Date.now(), durationMs: 60_000, cueInMs: 0, integratedLufs: null, truePeakDb: null, isJingle: false }] } }),
+  );
   await page.route("**/api/now-playing**", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, nowPlaying: { mode: "auto_dj", voiceLive: false, track: { title: "Slow Morning", artist: "The Quiet Hours" } } }) }),
   );
