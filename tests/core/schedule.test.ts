@@ -23,7 +23,7 @@ describe("wallClockToUtc", () => {
     expect(iso(wallClockToUtc(day("2026-01-15"), 8 * 60, PARIS))).toBe("2026-01-15T07:00:00.000Z");
     expect(iso(wallClockToUtc(day("2026-07-15"), 8 * 60, PARIS))).toBe("2026-07-15T06:00:00.000Z");
   });
-  it("moves a time that does not exist to the first moment after the jump", () => {
+  it("moves a time that does not exist later by the length of the jump", () => {
     expect(iso(wallClockToUtc(day("2026-03-29"), 2 * 60 + 30, PARIS))).toBe("2026-03-29T01:30:00.000Z");
   });
   it("takes the first of a time that happens twice", () => {
@@ -81,36 +81,49 @@ describe("occurrencesBetween", () => {
 });
 
 describe("findConflict", () => {
+  const TODAY = day("2026-03-01");
+  it("finds a clash with an old repeating show whose first day is further back than the horizon", () => {
+    const old = rule({ id: "a", repeat: "weekly", startDate: "2024-01-01" });
+    const ahead = rule({ id: "b", startDate: "2026-03-02" });
+    expect(findConflict(old, [ahead], PARIS, 400, 1_440, TODAY)?.showId).toBe("b");
+    expect(findConflict(ahead, [old], PARIS, 400, 1_440, TODAY)?.showId).toBe("a");
+  });
+  it("finds a clash with a show booked further out than the horizon, in either order", () => {
+    const weekly = rule({ id: "a", repeat: "weekly", startDate: "2026-03-02" });
+    const far = rule({ id: "b", startDate: "2027-06-07" });
+    expect(findConflict(weekly, [far], PARIS, 400, 1_440, TODAY)?.showId).toBe("b");
+    expect(findConflict(far, [weekly], PARIS, 400, 1_440, TODAY)?.showId).toBe("a");
+  });
   it("refuses a plain overlap and names the other show", () => {
     const other = rule({ id: "b", startTime: "08:30" });
-    expect(findConflict(rule({ id: "a" }), [other], PARIS, 400, 1_440)?.showId).toBe("b");
+    expect(findConflict(rule({ id: "a" }), [other], PARIS, 400, 1_440, TODAY)?.showId).toBe("b");
   });
   it("allows back-to-back shows", () => {
-    expect(findConflict(rule({ id: "a" }), [rule({ id: "b", startTime: "09:00" })], PARIS, 400, 1_440)).toBeNull();
+    expect(findConflict(rule({ id: "a" }), [rule({ id: "b", startTime: "09:00" })], PARIS, 400, 1_440, TODAY)).toBeNull();
   });
   it("allows the same slot on different weeks of a biweekly pair", () => {
     const a = rule({ id: "a", repeat: "biweekly" });
     const b = rule({ id: "b", repeat: "biweekly", startDate: "2026-03-09" });
-    expect(findConflict(a, [b], PARIS, 400, 1_440)).toBeNull();
-    expect(findConflict(a, [rule({ id: "c", repeat: "weekly" })], PARIS, 400, 1_440)?.showId).toBe("c");
+    expect(findConflict(a, [b], PARIS, 400, 1_440, TODAY)).toBeNull();
+    expect(findConflict(a, [rule({ id: "c", repeat: "weekly" })], PARIS, 400, 1_440, TODAY)?.showId).toBe("c");
   });
   it("catches an overnight show that runs into the next morning", () => {
     const night = rule({ id: "a", startTime: "23:00", durationMinutes: 180, startDate: "2026-03-02" });
     const morning = rule({ id: "b", startTime: "01:00", startDate: "2026-03-03" });
-    expect(findConflict(night, [morning], PARIS, 400, 1_440)?.showId).toBe("b");
+    expect(findConflict(night, [morning], PARIS, 400, 1_440, TODAY)?.showId).toBe("b");
   });
   it("ignores the rule's own id and skipped or ended days", () => {
     const a = rule({ id: "a" });
-    expect(findConflict(a, [a], PARIS, 400, 1_440)).toBeNull();
-    expect(findConflict(a, [rule({ id: "b", skipDates: ["2026-03-02"], untilDate: "2026-03-02" })], PARIS, 400, 1_440)).toBeNull();
-    expect(findConflict(a, [rule({ id: "b", untilDate: "2026-03-09" })], PARIS, 400, 1_440)?.showId).toBe("b");
+    expect(findConflict(a, [a], PARIS, 400, 1_440, TODAY)).toBeNull();
+    expect(findConflict(a, [rule({ id: "b", skipDates: ["2026-03-02"], untilDate: "2026-03-02" })], PARIS, 400, 1_440, TODAY)).toBeNull();
+    expect(findConflict(a, [rule({ id: "b", untilDate: "2026-03-09" })], PARIS, 400, 1_440, TODAY)?.showId).toBe("b");
   });
   it("finds a clash that only appears after a clock change", () => {
     // 01:30 to 03:30 on the night the clocks jump is 1 real hour, so a 03:00 show on a later weekly copy never clashes,
     // but a one-off 02:30 show on that night does: its start moves to 03:30 local and the other show runs to 03:30.
     const a = rule({ id: "a", startDate: "2026-03-22", startTime: "01:30", durationMinutes: 120, repeat: "weekly" });
     const b = rule({ id: "b", startDate: "2026-03-29", startTime: "02:30", durationMinutes: 30, repeat: "none" });
-    expect(findConflict(b, [a], PARIS, 400, 1_440)?.showId).toBe("a");
+    expect(findConflict(b, [a], PARIS, 400, 1_440, TODAY)?.showId).toBe("a");
   });
   it("agrees with a brute-force comparison of expanded occurrences", () => {
     const arb = fc.record({
@@ -125,7 +138,7 @@ describe("findConflict", () => {
       fc.property(arb, arb, (x, y) => {
         const a = make("a", x);
         const b = make("b", y);
-        const found = findConflict(a, [b], PARIS, 120, 1_440) !== null;
+        const found = findConflict(a, [b], PARIS, 120, 1_440, TODAY) !== null;
         const from = Date.parse(a.startDate) - 3 * 86_400_000;
         const list = occurrencesBetween([a, b], PARIS, from, from + 200 * 86_400_000, 1_440);
         const mine = list.filter((o) => o.showId === "a" && o.startUtcMs < Date.parse(a.startDate) + 121 * 86_400_000);

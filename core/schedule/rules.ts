@@ -115,9 +115,11 @@ export interface ScheduleConflict {
 }
 
 /**
- * Finds the first overlap between `candidate` and the other rules, looking from the candidate's first day for
- * `horizonDays` days. A repeating show is compared day by day, so a clash that only appears around a clock change is found
- * (any clash further out than the horizon is not looked for). Rules with the candidate's own id are ignored.
+ * Finds the earliest overlap between `candidate` and the other rules. Each pair is compared from the latest of both first
+ * days and today (`todayDay`, a local day number) for `horizonDays` days, so an old repeating show is still checked
+ * against what is ahead, and a show booked far in the future is still found. A repeating show is compared day by day, so
+ * a clash that only appears around a clock change is found (a clash that first appears beyond the horizon is not looked
+ * for). Rules with the candidate's own id are ignored.
  */
 export function findConflict(
   candidate: ShowRule,
@@ -125,26 +127,38 @@ export function findConflict(
   timeZone: string,
   horizonDays: number,
   maxDurationMinutes: number,
+  todayDay: number,
 ): ScheduleConflict | null {
   const first = dayNumber(candidate.startDate);
   if (first === null) return null;
   const reach = Math.ceil(maxDurationMinutes / 1_440) + 1;
+  const own = new Map<number, ShowOccurrence>();
+  const mineOn = (day: number): ShowOccurrence => {
+    const known = own.get(day) ?? occurrenceOn(candidate, day, timeZone);
+    own.set(day, known);
+    return known;
+  };
   let best: ScheduleConflict | null = null;
-  const own = startDays(candidate, first, first + horizonDays);
-  for (const day of own) {
-    const mine = occurrenceOn(candidate, day, timeZone);
-    for (const other of others) {
-      if (other.id === candidate.id) continue;
-      for (const otherDay of startDays(other, day - reach, day + reach)) {
-        const theirs = occurrenceOn(other, otherDay, timeZone);
-        if (mine.startUtcMs < theirs.endUtcMs && theirs.startUtcMs < mine.endUtcMs && (best === null || theirs.startUtcMs < best.startUtcMs)) {
-          best = { showId: other.id, startUtcMs: theirs.startUtcMs };
-        }
-      }
+  for (const other of others) {
+    if (other.id === candidate.id) continue;
+    const from = Math.max(first, dayNumber(other.startDate) ?? first, todayDay);
+    for (const day of startDays(candidate, from - reach, from + horizonDays)) {
+      // Only days near one of the other show's days need the (costly) time zone conversion.
+      const theirs = startDays(other, day - reach, day + reach)
+        .map((otherDay) => occurrenceOn(other, otherDay, timeZone))
+        .find((o) => mineOn(day).startUtcMs < o.endUtcMs && o.startUtcMs < mineOn(day).endUtcMs);
+      if (theirs === undefined) continue;
+      if (best === null || theirs.startUtcMs < best.startUtcMs) best = { showId: other.id, startUtcMs: theirs.startUtcMs };
+      break;
     }
-    if (best !== null) return best;
   }
   return best;
+}
+
+/** Whether the rule starts an airing on that local date. */
+export function airsOn(rule: ShowRule, date: string): boolean {
+  const day = dayNumber(date);
+  return day !== null && startDays(rule, day, day).length === 1;
 }
 
 /** The show on air at a moment, if any (the earliest start wins when the data holds an overlap). */

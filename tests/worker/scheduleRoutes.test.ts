@@ -128,6 +128,16 @@ describe("Schedule routes", () => {
     expect((await adminList(t, admin)).shows).toHaveLength(0);
   });
 
+  it("never brings ended dates back, and refuses to skip a date the show does not air on", async () => {
+    const t = build();
+    const admin = await adminCookie(t);
+    const { id } = await (await save(t, admin, show({ untilDate: "2026-03-16" }))).json<{ id: string }>();
+    const del = (body: unknown) => t.call("POST", "/api/admin/schedule/delete", admin, body);
+    expect((await del({ id, scope: "one", date: "2026-03-10" })).status).toBe(400);
+    expect((await del({ id, scope: "later", date: "2026-04-20" })).status).toBe(200);
+    expect((await adminList(t, admin)).shows[0]?.untilDate).toBe("2026-03-16");
+  });
+
   it("is for admins only: nobody signed in gets 401, a DJ gets 403, the public read is open", async () => {
     const t = build();
     const admin = await adminCookie(t);
