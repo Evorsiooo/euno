@@ -19,7 +19,8 @@ export function createTrackAudio(
 ): TrackAudio {
   const elements = new Map<string, HTMLMediaElement>();
   let volume = 1;
-  let blocked = false;
+  /** Tracks the browser refused to start. A track that leaves takes its entry with it. */
+  const blocked = new Set<string>();
   const drop = (element: HTMLMediaElement): void => {
     element.srcObject = null;
     element.remove();
@@ -35,7 +36,7 @@ export function createTrackAudio(
       host.append(element);
       // A browser may refuse to start audio before a tap.
       void Promise.resolve(element.play?.()).catch(() => {
-        blocked = true;
+        if (elements.get(track.id) === element) blocked.add(track.id);
       });
     },
     remove(trackId): void {
@@ -43,20 +44,21 @@ export function createTrackAudio(
       if (element === undefined) return;
       drop(element);
       elements.delete(trackId);
+      blocked.delete(trackId);
     },
     ids: () => [...elements.keys()],
     clear(): void {
       for (const element of elements.values()) drop(element);
       elements.clear();
-      blocked = false;
+      blocked.clear();
     },
-    isBlocked: () => blocked,
+    isBlocked: () => blocked.size > 0,
     async resume(): Promise<void> {
       await Promise.all(
-        [...elements.values()].map((element) =>
+        [...elements].map(([id, element]) =>
           Promise.resolve(element.play()).then(
             () => {
-              blocked = false;
+              blocked.delete(id);
             },
             () => undefined,
           ),

@@ -44,3 +44,14 @@ export function formatClock(ms: number): string {
   const ss = String(s).padStart(2, "0");
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
 }
+
+/** The states of the live voice, as the voice client reports them. */
+export type VoiceState = "off" | "paused" | "connecting" | "live" | "reconnecting";
+
+/** The line about live voice, or `null` when there is nothing to say (music is never affected). */
+export function voiceWords(state: VoiceState): string | null {
+  if (state === "paused") return "Live voice paused. Music continues.";
+  if (state === "reconnecting") return "Reconnecting voice";
+  if (state === "live") return "Live voice";
+  return null;
+}
