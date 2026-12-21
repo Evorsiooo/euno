@@ -1,1 +1,1 @@
-export { SettingsService, SettingsValidationError, type SettingsServiceOptions } from "./SettingsService";
+export { SettingsService, SettingsValidationError, defaultsSnapshot, type SettingsServiceOptions } from "./SettingsService";

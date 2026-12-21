@@ -1,0 +1,153 @@
+import { describe, expect, it } from "vitest";
+import {
+  advanceTimeline,
+  BaseTrackSelector,
+  EMPTY_AUTO_DJ_STATE,
+  onAirItem,
+  parseScheduledTimeline,
+  upcomingItems,
+  type AdvanceInput,
+  type AutoDjState,
+  type AutoDjTrack,
+  type PlaylistRule,
+} from "../../core";
+
+const NOW = 1_800_000_000_000;
+const MINUTE = 60_000;
+
+function track(id: string, over: Partial<AutoDjTrack> & { cueOver?: Partial<AutoDjTrack["cue"]> } = {}): AutoDjTrack {
+  const { cueOver, ...rest } = over;
+  const durationMs = rest.durationMs ?? 3 * MINUTE;
+  const isJingle = rest.isJingle ?? false;
+  return {
+    trackId: id,
+    playlistId: "main",
+    artistKey: `artist-${id}`,
+    albumKey: `album-${id}`,
+    durationMs,
+    bpm: null,
+    energy: null,
+    camelotKey: null,
+    weight: 1,
+    isJingle,
+    isPlayable: true,
+    mediaUrl: `https://cdn.test/${id}`,
+    title: `Title ${id}`,
+    artist: `Artist ${id}`,
+    album: `Album ${id}`,
+    hidden: isJingle,
+    cue: {
+      trackId: id, durationMs, bpm: null, beatOffsetMs: null, cueInMs: null, cueOutMs: null, introEndMs: null, outroStartMs: null,
+      integratedLufs: -14, truePeakDb: null, allowLoopMix: false, isJingle, ...cueOver,
+    },
+    ...rest,
+  };
+}
+
+const GENERAL: PlaylistRule = { playlistId: "main", mode: "general", priority: 0, weight: 1 };
+
+function input(over: Partial<AdvanceInput> = {}): AdvanceInput {
+  return {
+    channelId: "default",
+    nowUtcMs: NOW,
+    lookaheadMs: 15 * MINUTE,
+    maxNewItems: 20,
+    historyLimit: 100,
+    tracks: ["a", "b", "c", "d", "e", "f", "g", "h"].map((id) => track(id)),
+    playlists: [GENERAL],
+    showPlaylistAt: () => null,
+    separation: { trackSeparationMs: 60 * MINUTE, artistSeparationMs: 0, albumSeparationMs: 0 },
+    mix: { crossfadeMs: 4_000, minimalMaxCrossfadeMs: 250, targetLufs: -14, loudnessLimits: {}, minTempoRatio: 0.92, maxTempoRatio: 1.08, tempoReturnMs: 20_000 },
+    selector: new BaseTrackSelector(),
+    ...over,
+  };
+}
+
+const timelineOf = (state: AutoDjState) => state.items.map((entry) => entry.item);
+
+describe("advanceTimeline", () => {
+  it("fills from now until the last item starts beyond the lookahead, overlapping by the crossfade", () => {
+    const { state, added } = advanceTimeline(EMPTY_AUTO_DJ_STATE, input());
+    const items = timelineOf(state);
+    expect(added).toBe(items.length);
+    expect(items[0]?.startUtcMs).toBe(NOW);
+    expect(items.at(-1)!.startUtcMs).toBeGreaterThanOrEqual(NOW + 15 * MINUTE);
+    for (let i = 1; i < items.length; i += 1) {
+      expect(items[i]!.startUtcMs).toBe(items[i - 1]!.startUtcMs + items[i - 1]!.durationMs - 4_000);
+    }
+    expect(parseScheduledTimeline(items).rejected).toBe(0);
+  });
+
+  it("does not repeat a track inside its separation window", () => {
+    const { state } = advanceTimeline(EMPTY_AUTO_DJ_STATE, input());
+    const ids = timelineOf(state).map((item) => item.trackId);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("changes nothing while the timeline already reaches far enough", () => {
+    const first = advanceTimeline(EMPTY_AUTO_DJ_STATE, input()).state;
+    const again = advanceTimeline(first, input({ nowUtcMs: NOW + 1_000 }));
+    expect(again.added).toBe(0);
+    expect(timelineOf(again.state)).toEqual(timelineOf(first));
+  });
+
+  it("keeps what was already on the timeline when it extends it", () => {
+    const first = advanceTimeline(EMPTY_AUTO_DJ_STATE, input()).state;
+    const later = NOW + 8 * MINUTE;
+    const next = advanceTimeline(first, input({ nowUtcMs: later }));
+    const kept = upcomingItems(first, later).map((entry) => entry.item);
+    expect(next.added).toBeGreaterThan(0);
+    expect(timelineOf(next.state).slice(0, kept.length)).toEqual(kept);
+  });
+
+  it("starts again at the current time after a quiet stretch", () => {
+    const first = advanceTimeline(EMPTY_AUTO_DJ_STATE, input()).state;
+    const muchLater = NOW + 24 * 60 * MINUTE;
+    const next = advanceTimeline(first, input({ nowUtcMs: muchLater }));
+    expect(timelineOf(next.state)[0]?.startUtcMs).toBe(muchLater);
+    expect(onAirItem(next.state, muchLater)?.item.startUtcMs).toBe(muchLater);
+  });
+
+  it("stops at the item limit and adds nothing when no track can play", () => {
+    expect(advanceTimeline(EMPTY_AUTO_DJ_STATE, input({ maxNewItems: 2 })).added).toBe(2);
+    expect(advanceTimeline(EMPTY_AUTO_DJ_STATE, input({ tracks: [] })).added).toBe(0);
+  });
+
+  it("honours cue points: playback starts at the start cue and ends at the end cue", () => {
+    const tracks = [track("a", { cueOver: { cueInMs: 2_000, cueOutMs: 100_000 } })];
+    const [first, second] = timelineOf(advanceTimeline(EMPTY_AUTO_DJ_STATE, input({ tracks, maxNewItems: 2 })).state);
+    expect(first).toMatchObject({ cueInMs: 2_000, durationMs: 98_000 });
+    expect(second?.startUtcMs).toBe(NOW + 94_000);
+  });
+
+  it("cuts straight to and from a jingle", () => {
+    const jingle = track("j", { isJingle: true, durationMs: 10_000, playlistId: "ids" });
+    const rules: PlaylistRule[] = [GENERAL, { playlistId: "ids", mode: "once_per_x_songs", priority: 0, weight: 1, oncePerSongs: 2 }];
+    const items = timelineOf(advanceTimeline(EMPTY_AUTO_DJ_STATE, input({ tracks: [...input().tracks, jingle], playlists: rules, maxNewItems: 8 })).state);
+    const at = items.findIndex((item) => item.trackId === "j");
+    expect(at).toBe(2);
+    expect(items[at]!.startUtcMs).toBe(items[at - 1]!.startUtcMs + items[at - 1]!.durationMs);
+    expect(items[at + 1]!.startUtcMs).toBe(items[at]!.startUtcMs + 10_000);
+    // Once per two songs: two songs, the jingle, two songs, the jingle.
+    expect(items.map((item) => item.trackId === "j")).toEqual([false, false, true, false, false, true, false, false]);
+  });
+
+  it("plays a sequential playlist in order, carrying its place across advances", () => {
+    const tracks = [1, 2, 3].map((n) => track(`s${n}`, { orderIndex: n }));
+    const rules: PlaylistRule[] = [{ ...GENERAL, mode: "sequential" }];
+    const separation = { trackSeparationMs: 0, artistSeparationMs: 0, albumSeparationMs: 0 };
+    const first = advanceTimeline(EMPTY_AUTO_DJ_STATE, input({ tracks, playlists: rules, separation, maxNewItems: 2 }));
+    const second = advanceTimeline(first.state, input({ tracks, playlists: rules, separation, maxNewItems: 2 }));
+    expect(timelineOf(second.state).map((item) => item.trackId)).toEqual(["s1", "s2", "s3", "s1"]);
+  });
+
+  it("plays only a show's playlist while the show is on", () => {
+    const special = track("x", { playlistId: "show" });
+    // The usual playlist far outweighs the show's one, so what is heard after the show does not depend on luck.
+    const rules: PlaylistRule[] = [{ ...GENERAL, weight: 1_000_000 }, { playlistId: "show", mode: "general", priority: 0, weight: 1 }];
+    const showPlaylistAt = (utc: number) => (utc < NOW + 5 * MINUTE ? "show" : null);
+    const items = timelineOf(advanceTimeline(EMPTY_AUTO_DJ_STATE, input({ tracks: [...input().tracks, special], playlists: rules, showPlaylistAt })).state);
+    expect(items.filter((item) => item.startUtcMs < NOW + 5 * MINUTE).every((item) => item.trackId === "x")).toBe(true);
+    expect(items.filter((item) => item.startUtcMs > NOW + 9 * MINUTE).some((item) => item.trackId !== "x")).toBe(true);
+  });
+});

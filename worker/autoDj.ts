@@ -14,15 +14,16 @@ import { SqlAutoDjStore } from "../platform/adapters/autoDj";
 import { SqlNowPlayingStore } from "../platform/adapters/nowPlaying";
 import { SqlScheduleStore } from "../platform/adapters/schedule";
 import type { AutoDjPlaylist, AutoDjStore, AutoDjTrackRow, NowPlayingSnapshot, NowPlayingStore, ScheduleStore, StorageTargetId } from "../platform/contracts";
-import { SETTINGS_GROUPS, type SettingsGroupKey, type SettingsValue } from "../platform/settings";
+import { defaultsSnapshot } from "../platform/adapters/settings";
 import type { AppServices } from "./app";
+import type { SettingsRuntime } from "./routes/settings";
 import type { AutoDjRuntime, PublicTimeline } from "./routes/timeline";
 
 export interface AutoDjDeps {
   readonly store: AutoDjStore;
   readonly schedule: ScheduleStore;
   readonly nowPlaying: NowPlayingStore;
-  readonly settings: <K extends SettingsGroupKey>(key: K) => Promise<SettingsValue<K>>;
+  readonly settings: SettingsRuntime["get"];
   /** The address listeners fetch the audio from, or null when the storage target is gone. */
   readonly mediaUrl: (targetId: StorageTargetId, objectKey: string) => string | null;
   readonly now: () => number;
@@ -169,10 +170,11 @@ function snapshotOf(state: AutoDjState, now: number): NowPlayingSnapshot {
 
 /** Writes the now-playing row when what is on air changed. A live show's row belongs to the studio and is left alone. */
 async function publish(deps: AutoDjDeps, channelId: string, state: AutoDjState, now: number): Promise<void> {
+  // The Auto-DJ never ran on this channel, so it has nothing to say about it.
+  if (state.items.length === 0) return;
   const stored = await deps.nowPlaying.read(channelId);
   if (stored?.snapshot.mode === "live") return;
   const next = snapshotOf(state, now);
-  if (stored === null && next.mode === "offline") return;
   if (JSON.stringify(stored?.snapshot) !== JSON.stringify(next)) await deps.nowPlaying.write(channelId, next, now);
 }
 
@@ -222,10 +224,11 @@ export function createAutoDjRuntime(services: AppServices): AutoDjRuntime {
     nowPlaying: new SqlNowPlayingStore(db),
     settings: async (key) => {
       try {
-        return (await services.settings?.get(key)) ?? SETTINGS_GROUPS[key].defaults;
-      } catch {
-        return SETTINGS_GROUPS[key].defaults;
+        if (services.settings) return await services.settings.get(key);
+      } catch (error) {
+        console.error("auto-dj settings read failed", error);
       }
+      return defaultsSnapshot()[key];
     },
     mediaUrl: (targetId, objectKey) => {
       try {

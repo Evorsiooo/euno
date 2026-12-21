@@ -172,7 +172,7 @@ describe("Schedule routes", () => {
 });
 
 describe("Schedule store", () => {
-  const stored = (id: string): StoredShow => ({ id, title: id, description: "", djIds: [], startDate: "2026-03-02", startTime: "08:00", durationMinutes: 60, repeat: "weekly", untilDate: null, skipDates: [], createdAtUtcMs: 1 });
+  const stored = (id: string): StoredShow => ({ id, title: id, description: "", djIds: [], startDate: "2026-03-02", startTime: "08:00", durationMinutes: 60, repeat: "weekly", untilDate: null, skipDates: [], playlistId: null, createdAtUtcMs: 1 });
 
   it("lets only one of two writers that read the same revision win", async () => {
     const t = build();
@@ -192,7 +192,7 @@ describe("Schedule store", () => {
     await t.store.save(stored("a"), 0);
     await t.services.usage.database.execute("UPDATE shows SET dj_ids_json = 'nope', skip_dates_json = '{}'");
     const [row] = (await t.store.read()).shows;
-    expect(row).toMatchObject({ djIds: [], skipDates: [], createdAtUtcMs: 1 });
+    expect(row).toMatchObject({ djIds: [], skipDates: [], playlistId: null, createdAtUtcMs: 1 });
   });
 
   it("makes two admins who save at the same moment retry until both are in or one is refused", async () => {
