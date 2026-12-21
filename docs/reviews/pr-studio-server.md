@@ -49,3 +49,16 @@ Independent read-only review of head `9001786`, checked against ADR 0001 decisio
 - W2: the answer is keyed by channel only; `sinceSeq` and `sessionId` are gone. Made-up channel ids still cost a database read (open, in the roadmap).
 - W3: the server sends the poll pace (5 s live, 60 s idle, admin settings); ADR 0001 decision 8 records the choice and the limits.
 - Small points: `logMaxEntries` now tops out at 2,000.
+
+## Re-check of head `8f5dea5`
+
+**Verdict: PASS with one small open point.** Merge once both E2E jobs are green.
+
+- B1 fixed: lint passes. The split kept all 21 coordinator tests (VERIFIED).
+- B2 fixed: mic and headphone commands are not sent, mic and headphone state is cleared, the skip reason is removed. Tested (VERIFIED by tests and reading).
+- W1 fixed: an ended show stops its decks. Tested.
+- W2 fixed for the query values: the cache key is the channel only. Still open: made-up channel ids cost one database read each (no coordinator call), and the route has no rate limit. Listed in the roadmap.
+- W3 settled: the server sends the poll pace (5 s live, 60 s idle, admin settings), recorded in ADR 0001 decision 8. The listener side still has to follow it.
+- `logMaxEntries` now tops out at 2,000.
+
+Checks on this head: typecheck, lint and style lint pass, 1,134 tests pass (1 skipped), `db:bundle` gives no change, migrations 0012 and 0013 are in order after the merge of main. CI: lint, unit tests and build pass; both E2E jobs still running at review time. The local Workers run was not repeated.
