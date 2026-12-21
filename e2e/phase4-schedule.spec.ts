@@ -79,6 +79,7 @@ test.describe("admin schedule", () => {
     const mock: Mock = { shows: [], posts: [] };
     await openAdmin(page, mock);
     await expect(page.getByText("No shows yet")).toBeVisible();
+    await expect(page.getByText("No shows in the next week.")).toBeVisible();
     await page.getByRole("button", { name: "New show", exact: true }).click();
     await page.getByRole("button", { name: "Save show" }).click();
     await expect(page.getByText("Enter a title.")).toBeVisible();
@@ -114,7 +115,7 @@ test.describe("admin schedule", () => {
     await expect(page.getByText("Removed.")).toBeVisible();
     expect(mock.posts[0]).toEqual({ path: "/delete", body: { id: uuid(1), scope: "one", date: "2026-12-28" } });
     // Back on the week that was being looked at.
-    await expect(page.getByText("Week of Monday 28 December")).toBeVisible();
+    await expect(page.getByText("28 Dec to 3 Jan")).toBeVisible();
   });
 
   test("a delete that fails says so on the form", async ({ page }) => {
@@ -126,12 +127,12 @@ test.describe("admin schedule", () => {
     await expect(page.getByRole("alert")).toContainText("Something went wrong");
   });
 
-  test("the week is an hour grid on a wide screen, and an empty slot starts a show then", async ({ page }) => {
-    const mock: Mock = { shows: [show()], posts: [] };
-    await openAdmin(page, mock);
-    const grid = page.getByRole("table", { name: "Week by hour" });
-    await expect(grid.getByRole("row", { name: /^09:00/ }).getByRole("button", { name: /^Edit Morning Show/ })).toBeVisible();
-    await expect(grid.getByRole("row", { name: /^10:00/ })).toContainText("Morning Show continues");
+  test("the week is a timetable on a wide screen, and an empty hour starts a show then", async ({ page }) => {
+    await openAdmin(page, { shows: [show()], posts: [] });
+    const grid = page.getByRole("group", { name: "Week by hour" });
+    await expect(grid.getByRole("group", { name: "Monday 21 December" }).getByRole("button", { name: /^Edit Morning Show/ })).toBeVisible();
+    // The whole week fits a 900 px high window without scrolling.
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
     await grid.getByRole("button", { name: "New show on Wednesday 23 December at 14:00" }).click();
     await expect(page.getByLabel("Starts")).toHaveValue("14:00");
     await expect(page.getByLabel("Date", { exact: true })).toHaveValue("2026-12-23");
@@ -156,7 +157,7 @@ test.describe("admin schedule", () => {
 
   test("the show on air is marked, and Month and Day views work", async ({ page }) => {
     await openAdmin(page, { shows: [show()], posts: [] });
-    await expect(page.getByText("On now").filter({ visible: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: /on now/ }).filter({ visible: true })).toBeVisible();
     await page.getByRole("tab", { name: "Month" }).click();
     await expect(page.getByRole("button", { name: /^Edit Morning Show/ })).toHaveCount(2);
     await page.getByRole("tab", { name: "Day" }).click();

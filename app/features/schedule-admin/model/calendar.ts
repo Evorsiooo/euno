@@ -1,4 +1,4 @@
-import { dateOfDayNumber, dayNumber, dayNumberAt, occurrencesBetween, wallClockToUtc } from "../../../../core";
+import { dateOfDayNumber, dayNumber, dayNumberAt, occurrencesBetween, offsetAt, wallClockToUtc } from "../../../../core";
 import type { Show } from "./scheduleApi";
 
 export type View = "day" | "week" | "month";
@@ -70,21 +70,43 @@ export function timeRange(startUtcMs: number, endUtcMs: number, timeZone: string
   return `${time.format(startUtcMs)} to ${time.format(endUtcMs)}`;
 }
 
-/** One hour of a day on the station's clock: the airings that start in it and those still running from before. */
-export type HourCell = { readonly hour: number; readonly starting: readonly Airing[]; readonly running: readonly Airing[] };
+/** An airing cut to one day, in minutes after midnight on the station's clock. */
+export type Block = { readonly airing: Airing; readonly startMin: number; readonly endMin: number };
 
-export function hoursOf({ day, airings }: CalendarDay, timeZone: string): readonly HourCell[] {
-  return Array.from({ length: 24 }, (_, hour) => {
-    const from = wallClockToUtc(day, hour * 60, timeZone);
-    const to = hour === 23 ? wallClockToUtc(day + 1, 0, timeZone) : wallClockToUtc(day, (hour + 1) * 60, timeZone);
-    return {
-      hour,
-      starting: airings.filter((a) => a.startUtcMs >= from && a.startUtcMs < to),
-      // The first hour also shows a show that started the day before.
-      running: airings.filter((a) => a.startUtcMs < from && a.endUtcMs > from),
-    };
-  });
+export function blocksOf({ day, airings }: CalendarDay, timeZone: string): readonly Block[] {
+  const minuteOf = (utcMs: number) => Math.round((utcMs + offsetAt(utcMs, timeZone) - day * 86_400_000) / 60_000);
+  return airings.map((airing) => ({ airing, startMin: Math.max(0, minuteOf(airing.startUtcMs)), endMin: Math.min(24 * 60, minuteOf(airing.endUtcMs)) }));
+}
+
+/** The hours the timetable shows: 07:00 to 23:00, wider when a show is earlier or later, so a usual week needs no scrolling. */
+export function hourRange(blocks: readonly Block[]): { readonly first: number; readonly last: number } {
+  return {
+    first: Math.min(7, ...blocks.map((b) => Math.floor(b.startMin / 60))),
+    last: Math.max(23, ...blocks.map((b) => Math.ceil(b.endMin / 60))),
+  };
 }
 
 /** "08:00" for an hour of the day. */
 export const hourLabel = (hour: number): string => `${String(hour).padStart(2, "0")}:00`;
+
+const part = (day: number, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...options }).format(day * 86_400_000);
+
+/** The heading of a calendar view, short: "Monday 21 December", "21 to 27 Dec", "28 Dec to 3 Jan" or "December 2026". */
+export function rangeLabel(view: View, days: readonly number[]): string {
+  const first = days[0] ?? 0;
+  const last = days[days.length - 1] ?? first;
+  if (view === "day") return dayLabel(first);
+  if (view === "month") return monthLabel(first);
+  const sameMonth = part(first, { month: "short" }) === part(last, { month: "short" });
+  return `${part(first, sameMonth ? { day: "numeric" } : { day: "numeric", month: "short" })} to ${part(last, { day: "numeric", month: "short" })}`;
+}
+
+/** What is on air at `nowMs` and what comes after it, looking a week ahead. */
+export function nowAndNext(shows: readonly Show[], timeZone: string, nowMs: number): { readonly current: Airing | null; readonly next: Airing | null } {
+  const today = dayNumberAt(nowMs, timeZone);
+  const airings = calendar(shows, timeZone, Array.from({ length: 8 }, (_, i) => today + i)).flatMap((d) => d.airings);
+  return {
+    current: airings.find((a) => a.startUtcMs <= nowMs && nowMs < a.endUtcMs) ?? null,
+    next: airings.find((a) => a.startUtcMs > nowMs) ?? null,
+  };
+}
