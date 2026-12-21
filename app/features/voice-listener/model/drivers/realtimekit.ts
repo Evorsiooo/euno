@@ -5,8 +5,8 @@ import { createTrackAudio } from "./trackAudio";
  * The pieces of `@cloudflare/realtimekit` this driver uses. Written from Cloudflare's Core SDK docs and the 2.2.0 type
  * definitions (VERIFIED by reading, 2026-12-21): `RealtimeKitClient.init({ authToken, defaults, modules })`, `join()`,
  * `leave()`, `self` `roomLeft` with a `state`, and the `participants.joined` / `audioSubscribed` maps whose entries carry
- * `audioEnabled` and `audioTrack`. In the default view mode the library receives audio from recent speakers only.
- * Nothing here has run against a real RealtimeKit app (UNKNOWN until the real-account run).
+ * `audioEnabled` and `audioTrack`. That the default view mode receives audio from recent speakers only is INFERRED from
+ * the view-modes page. Nothing here has run against a real RealtimeKit app (UNKNOWN until the real-account run).
  *
  * The library posts its logs, with the page address and device details, to Cloudflare. `modules` turns that off:
  * `logLevel: "off"` stops entries being collected (INFERRED from the 2.2.0 code, not observed on the network).
@@ -81,15 +81,19 @@ export function createRealtimeKitDriver(
       for (const map of [next.participants.joined, next.participants.audioSubscribed]) {
         for (const event of ["participantJoined", "participantLeft", "participantsCleared", "audioUpdate"]) map.on(event, changed);
       }
-      let reported = false;
+      let ended = false;
+      let joined = false;
       next.self.on("roomLeft", ({ state }) => {
         // "disconnected" means the library is reconnecting by itself.
-        if (state === "disconnected" || meeting !== next || reported) return;
-        reported = true;
-        onClosed();
+        if (state === "disconnected" || meeting !== next || ended) return;
+        ended = true;
+        // During the join the failure is reported by rejecting, below.
+        if (joined) onClosed();
       });
       try {
         await next.join();
+        // The room can end while the join is still running: that is a failed join, not a live one.
+        if (ended) throw new Error("ended");
         // A waiting room would leave the listener silent for good.
         if (next.self.roomState === "waitlisted") throw new Error("waitlisted");
       } catch (error) {
@@ -97,7 +101,13 @@ export function createRealtimeKitDriver(
         await leave(next);
         throw error;
       }
-      if (meeting === next) sync(next);
+      // Told to leave while joining: leave this room too.
+      if (meeting !== next) {
+        await leave(next);
+        return;
+      }
+      joined = true;
+      sync(next);
     },
     isAudioBlocked: () => audio.isBlocked(),
     resumeAudio: () => audio.resume(),

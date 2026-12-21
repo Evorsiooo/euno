@@ -91,6 +91,20 @@ describe("RealtimeKit listener driver", () => {
       await f.driver.disconnect();
     }
   });
+  it("rejects when the room ends during the join, without also reporting a drop", async () => {
+    const f = fake();
+    const closed = vi.fn();
+    f.meeting.join.mockImplementationOnce(async () => f.left("kicked"));
+    await expect(f.driver.connect(join, closed)).rejects.toThrow();
+    expect(closed).not.toHaveBeenCalled();
+    expect(f.meeting.leave).toHaveBeenCalled();
+  });
+  it("leaves the room when it was told to leave while joining", async () => {
+    const f = fake();
+    f.meeting.join.mockImplementationOnce(async () => void (await f.driver.disconnect()));
+    await f.driver.connect(join, () => undefined);
+    expect(f.meeting.leave).toHaveBeenCalledTimes(2);
+  });
   it("never joins when it was told to leave while the library was still starting", async () => {
     const f = fake();
     const started = f.driver.connect(join, () => undefined);
