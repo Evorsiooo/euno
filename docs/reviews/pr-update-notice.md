@@ -32,3 +32,14 @@ Independent read-only review of head `f52fe5e`, against ADR 0004 decision 7. Beh
 - Typecheck, lint, style lint pass; 1,156 tests pass (1 skipped).
 - CI: lint, unit tests and build pass; both E2E jobs still running at review time. Browser tests not repeated here.
 - Not checked: a real release, a real deploy.
+
+## Re-check of head `1f29cfc`
+
+**Verdict: PASS.** Merge once both E2E jobs are green.
+
+- B1 fixed: the real feed code on a local Workers runtime gives the release for 200, "none" for 404 and a failure for 302 (VERIFIED, against a local stand-in for GitHub).
+- No release yet now counts as "nothing newer". The guide merges the release tag. Bare links drop the final full stop.
+- Left as is, by choice: shared outgoing addresses and the shared promise. A live call to GitHub from here was refused with 403 and no calls left, which is that limit in practice.
+- Small: a mistyped or private `repository` setting also answers 404, so it shows "No newer release was found" instead of "Could not check".
+
+Checks: typecheck, lint pass, 1,159 tests pass (1 skipped). CI: lint, unit tests and build pass; both E2E jobs still running.
