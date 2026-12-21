@@ -36,6 +36,7 @@ import { SCHEDULE_GROUP } from "./scheduleGroup";
 import { AUTO_DJ_GROUP } from "./autoDjGroup";
 import { STATION_GROUP } from "./stationGroup";
 import { LISTENER_VOICE_GROUP } from "./listenerVoiceGroup";
+import { UPDATES_GROUP } from "./updatesGroup";
 import { defineGroup, flag, idList, int, intList, num, originList, rate, type GroupValues, type SettingsGroup } from "./fields";
 
 /**
@@ -391,15 +392,13 @@ export const SETTINGS_GROUPS = {
   player: PLAYER_GROUP,
   listenerVoice: LISTENER_VOICE_GROUP,
   embed: EMBED_GROUP,
+  updates: UPDATES_GROUP,
 } as const;
 
 /** The `server` setting group: timeouts, caches and retry timings. */
 export type ServerSettings = SettingsOf<"server">;
 
-/** The `Cache-Control` value for public read answers, from the `server` settings. */
-export function publicCacheControl(server: ServerSettings): string {
-  return `public, max-age=${server.publicCacheMaxAgeSeconds}, stale-while-revalidate=${server.publicCacheStaleSeconds}`;
-}
+export { publicCacheControl } from "./cacheControl";
 
 export type SettingsGroupKey = keyof typeof SETTINGS_GROUPS;
 

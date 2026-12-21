@@ -153,6 +153,7 @@ These phases are complete (their exit gates passed). The boxes are every promise
 4. (Carried from Phase 2 step 12: a lease epoch, a counter that grows on every takeover and is checked by the studio command route, so a stale holder's late command is refused.) Live Studio, built in this order: Simple Mode and the jingle pads first, DJ Desk Mode after them, and DJ Desk Mode is the first part to cut if the phase runs long (decided 2026-12-12). It includes the persistent Studio session controller with the "ON-AIR, return to Studio" bar, Voice-over-AutoDJ + DJ Desk + separated multi-track Replays and the public Show Replays view, and the checklist item: test broadcast. Dead-air protection (return to music after an admin-set silence) is built in the same step.
    - Step 4, server part built (review: [pr-studio-server](reviews/pr-studio-server.md)): the studio command and sync routes and the lease epoch ([ADR 0001](decisions/0001-core-broadcast-architecture.md), decision 8), table `studio_sessions` (migration 0013). Not built: the Studio screens and the browser that sends and applies commands; checking that a loaded track exists. The listener side polls at the pace the server gives (decision 8: 5 seconds while live, 60 otherwise, admin settings), and should not poll while nothing says a show is live. Live listeners still cost one request every 5 seconds each, about 138 listener-hours a day on Workers Free. **Open:** the public sync has no rate limit, so made-up channel ids cost one database read each (as on the other public reads); live voice sessions are not tied to the studio lease, settle with the Studio screens. UNKNOWN until a real deploy: real request counts, and the command rate limit (600 a minute) under fast fader moves.
 5. Admin "update available" notice (per [ADR 0004](decisions/0004-control-plane-concurrency-and-auth.md)): cached, unauthenticated public GitHub Releases check against the built-in deployed version, shown only in Admin with sanitized release notes, graceful failure, opt-out, and a link to a documented **"sync your repo"** guide (sync with upstream, re-check `app/custom/`, apply migrations if the host needs it, redeploy). It never updates the site itself.
+   - **Built (2026-12-21):** `GET /api/admin/updates`, the Updates page, the Overview line, the `updates` settings group and [sync-your-repo.md](sync-your-repo.md). The answer is kept in memory (6 hours, 10 minutes after a failure; admin settings), so each running server instance asks GitHub on its own. The deployed version is `core/updates/version.ts` and must be raised with each release. UNKNOWN until a release is published: the check against a real release.
 - **Exit gate:** Automated `401`/`403` AuthZ matrix across all non-public routes, 1,000-track batch quota check, live broadcast navigation survival, full Playwright E2E + chaos checks across Chromium + WebKit, voice tests (threshold crossing, automatic switching off, switch in the middle of a broadcast), and update-notice failure/opt-out/sanitization paths, and isolated adversarial review.
 
 ### Phase 4 checklist
@@ -339,14 +340,14 @@ Open review findings for step 3:
 - [ ] A tab re-claimed during a fade cancels the fade (R pr-30)
 
 #### Step 5: update notice
-- [ ] Admin only notice from the public GitHub Releases API, cached, no token or station data, off switch (zero calls), fails silently (ADR4.7, F5)
-- [ ] Sanitized release notes, https links only, length cap (ADR4.7)
-- [ ] Behind a `platform/` seam, never on listener or hot paths (ADR4.7)
-- [ ] Updates page and a "sync your repo" guide (UX6.11)
-- [ ] The release check works on the Workers runtime, tested with the real fetch options (R pr-update-notice, PR 92)
-- [ ] No release yet counts as no newer release, not a failed check (R pr-update-notice, PR 92)
-- [ ] The sync guide merges the release tag, not `main` (R pr-update-notice, PR 92)
-- [ ] Overview shows the "Update available" notice (UX5.1)
+- [x] Admin only notice from the public GitHub Releases API, cached, no token or station data, off switch (zero calls), fails silently (ADR4.7, F5)
+- [x] Sanitized release notes, https links only, length cap (ADR4.7)
+- [x] Behind a `platform/` seam, never on listener or hot paths (ADR4.7)
+- [x] Updates page and a "sync your repo" guide (UX6.11)
+- [x] The release check works on the Workers runtime, tested with the real fetch options (R pr-update-notice, PR 92)
+- [x] No release yet counts as no newer release, not a failed check (R pr-update-notice, PR 92)
+- [x] The sync guide merges the release tag, not `main` (R pr-update-notice, PR 92)
+- [x] Overview shows the "Update available" notice (UX5.1)
 
 #### Whole phase and carried items
 - [ ] Every data screen has loading, empty (first run and no match), filled and error states with the listed timings (UX1, DG3)
