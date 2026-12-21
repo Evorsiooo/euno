@@ -161,3 +161,33 @@ test("the system media controls show the track and only offer play and pause", a
     .toEqual({ title: "Slow Morning", artist: "The Quiet Hours", state: "playing" });
 });
 
+
+async function answerVoice(page: Page, status: "off" | "paused"): Promise<string[]> {
+  const asks: string[] = [];
+  await page.route("**/api/voice/listen", (route) => {
+    asks.push(route.request().method());
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, status }) });
+  });
+  return asks;
+}
+
+test("while the voice allowance is used up the bar says so and the music goes on", async ({ page }) => {
+  const asks = await answerVoice(page, "paused");
+  await openPage(page, "/", { width: 375 }, "light");
+  await configure(page, true);
+  expect(asks).toEqual([]);
+  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+  await expect(bar(page)).toContainText("Live voice paused. Music continues.");
+  await expect(bar(page).getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  await bar(page).getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(bar(page)).not.toContainText("Live voice");
+});
+
+test("with no live voice the bar says nothing about it", async ({ page }) => {
+  const asks = await answerVoice(page, "off");
+  await openPage(page, "/", { width: 375 }, "light");
+  await configure(page, true);
+  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+  await expect.poll(() => asks.length).toBeGreaterThan(0);
+  await expect(bar(page)).not.toContainText("voice");
+});
