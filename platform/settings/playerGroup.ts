@@ -10,6 +10,7 @@ import { defineGroup, flag, int } from "./fields";
  * - `idleCheckIntervalMs`: how often the player checks that idle time.
  * - `deckPreRollMs`: how early the next track's player starts, silent, so its fade-in can be exact.
  * - `rateRampStepMs`: how often a tempo-matching speed ease-back is updated.
+ * - `offAirRecheckMs`: while the station has nothing to play, how often an open page looks again.
  */
 export const PLAYER_GROUP = defineGroup("player", "public", {
   idlePromptEnabled: flag(false),
@@ -18,6 +19,7 @@ export const PLAYER_GROUP = defineGroup("player", "public", {
   idleCheckIntervalMs: int(15_000, 1_000, 600_000),
   deckPreRollMs: int(400, 0, 10_000),
   rateRampStepMs: int(50, 10, 5_000),
+  offAirRecheckMs: int(30_000, 5_000, 600_000),
 });
 
 /** Tab ownership: how playback moves between browser tabs of one station. */

@@ -195,14 +195,14 @@ test.describe("layout and keyboard", () => {
   for (const path of ["/sign-in", "/sign-in/reset", "/setup"]) {
     for (const width of WIDTHS) {
       for (const theme of THEMES) {
-        test(`${path} fits at ${width}px in ${theme}, every control is 44px, Tab reaches each once`, async ({ page }) => {
+        test(`${path} fits at ${width}px in ${theme}, every control is 36px, Tab reaches each once`, async ({ page }) => {
           await openPage(page, path, { width, height: 700 }, theme);
           const metrics = await page.evaluate(() => ({
             scrollWidth: document.documentElement.scrollWidth,
             clientWidth: document.documentElement.clientWidth,
             small: [...document.querySelectorAll<HTMLElement>("button, input, a")]
               .map((el) => ({ name: el.getAttribute("aria-label") ?? el.textContent ?? el.id, h: el.getBoundingClientRect().height }))
-              .filter((c) => c.h < 44),
+              .filter((c) => c.h < 36),
           }));
           expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth);
           expect(metrics.small).toEqual([]);

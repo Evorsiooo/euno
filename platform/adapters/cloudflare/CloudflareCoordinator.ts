@@ -2,6 +2,7 @@ import type {
   Coordinator,
   LeaseAcquireResult,
   LeaseRequest,
+  LeaseState,
   RateLimitRequest,
   RateLimitResult,
   UsageIncrement,
@@ -42,6 +43,11 @@ export class CloudflareCoordinator implements Coordinator, UsageStore {
   /** Extends an active lease held by `request.holderId`. */
   renewLease(request: LeaseRequest): Promise<LeaseAcquireResult> {
     return this.getChannelStub(request.channelId).renewLease(request);
+  }
+
+  /** The active lease of `channelId`, or `null`. */
+  getLease(channelId: string): Promise<LeaseState | null> {
+    return this.getChannelStub(channelId).getLease(channelId);
   }
 
   /** Releases an active lease only if currently owned by `holderId`. */

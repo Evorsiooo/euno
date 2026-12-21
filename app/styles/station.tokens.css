@@ -1,12 +1,12 @@
 /*
  * Station look: the only values an owner edits to re-theme the public site.
- * Hue is an angle from 0 to 360 on the oklch colour wheel (150 is green). Chroma is how strong
+ * Hue is an angle from 0 to 360 on the oklch colour wheel (135 is the default leaf green). Chroma is how strong
  * the colour is (0 is grey, 0.165 is the default, keep it at or below 0.17).
  * Lightness is fixed in tokens.css, so any hue keeps readable contrast; after a change, run
  * npm test (tests/app/tokens.test.ts re-checks the contrast with these two numbers).
  * Branding set in the Admin screen (Phase 4) replaces these values at run time.
  */
 :root {
-  --station-accent-hue: 150;
+  --station-accent-hue: 135;
   --station-accent-chroma: 0.165;
 }

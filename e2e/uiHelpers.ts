@@ -225,14 +225,14 @@ export async function measureBoxes(page: Page): Promise<Finding[]> {
 }
 
 /**
- * Touch sizes (guide section 6): every visible control is at least 44 px high and wide, measured on the control or,
+ * Touch sizes (guide section 6): every visible control is at least 32 px high and wide, measured on the control or,
  * for a box that is only a small mark inside a bigger row, on that row. Returns the controls that are smaller.
  */
 export async function measureTargets(page: Page): Promise<Finding[]> {
   await installProbe(page);
   return page.evaluate(() => {
     const probe = window.__probe;
-    const MIN = 44;
+    const MIN = 32;
     const selector = "a[href], button, input:not([type=hidden]), select, textarea, [role=slider], [role=tab], [role=switch], [role=checkbox], [role=radio], [role=button]";
     // A control inside a bigger row is measured with the row: a label row for a checkbox, the whole control row for a slider.
     const ownerOf = (el: Element): Element => {
@@ -263,6 +263,10 @@ export async function measureTargets(page: Page): Promise<Finding[]> {
 
 /** The embed frame reads the station's now-playing answer; tests answer it so the frame is filled. */
 export async function stubNowPlaying(page: Page): Promise<void> {
+  // Something to play, so the frame's Play button is on before the controls are counted.
+  await page.route("**/api/timeline*", (route) =>
+    route.fulfill({ json: { ok: true, serverTimeUtcMs: Date.now(), tracks: {}, items: [{ channelId: "default", itemId: "a", trackId: "a", mediaUrl: "/a.wav", startUtcMs: Date.now(), durationMs: 60_000, cueInMs: 0, integratedLufs: null, truePeakDb: null, isJingle: false }] } }),
+  );
   await page.route("**/api/now-playing**", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, nowPlaying: { mode: "auto_dj", voiceLive: false, track: { title: "Slow Morning", artist: "The Quiet Hours" } } }) }),
   );

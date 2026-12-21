@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Button } from "../../../shared/ui/button";
+import { cx } from "../../../shared/ui/cx";
+import { Icon } from "../../../shared/ui/icons";
 import { ErrorState, EmptyState } from "../../../shared/ui/states";
 import { Skeleton } from "../../../shared/ui/loading";
-import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "../../../shared/ui/table";
+import { isRowClick, PHONE_HIDDEN, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "../../../shared/ui/table";
 import { Tabs } from "../../../shared/ui/tabs";
 import { TopBar } from "../../../shared/ui/top-bar";
 import type { RoleFilter, UserRow } from "../model/usersApi";
@@ -20,27 +22,27 @@ const FILTERS = [
 
 function Rows({ users, onManage }: { users: readonly UserRow[]; onManage: (user: UserRow) => void }) {
   return (
-    <Table label="DJs and users">
+    <Table label="DJs and users" columns="fixed">
       <TableHead>
         <TableRow className="hover:bg-surface-muted">
           <TableHeaderCell>Username</TableHeaderCell>
-          <TableHeaderCell>Role</TableHeaderCell>
-          <TableHeaderCell>Created</TableHeaderCell>
-          <TableHeaderCell>
+          <TableHeaderCell className="w-24">Role</TableHeaderCell>
+          <TableHeaderCell className={cx("w-32", PHONE_HIDDEN)}>Created</TableHeaderCell>
+          <TableHeaderCell className="w-28">
             <span className="sr-only">Actions</span>
           </TableHeaderCell>
         </TableRow>
       </TableHead>
       <TableBody>
         {users.map((user) => (
-          <TableRow key={user.username}>
-            <TableCell className="font-semibold">
+          <TableRow key={user.username} {...(user.you ? {} : { className: "cursor-pointer", onClick: (e) => isRowClick(e.target) && onManage(user) })}>
+            <TableCell truncate className="font-semibold">
               {user.username}
               {user.you ? <span className="font-normal text-fg-muted"> (you)</span> : null}
             </TableCell>
-            <TableCell>{ROLE_LABEL[user.role]}</TableCell>
-            <TableCell>{new Date(user.createdAtUtcMs).toLocaleDateString()}</TableCell>
-            <TableCell>
+            <TableCell truncate>{ROLE_LABEL[user.role]}</TableCell>
+            <TableCell className={cx("text-fg-muted", PHONE_HIDDEN)}>{new Date(user.createdAtUtcMs).toLocaleDateString()}</TableCell>
+            <TableCell className="text-right">
               {user.you ? null : (
                 <Button variant="secondary" aria-label={`Manage ${user.username}`} onClick={() => onManage(user)}>
                   Manage
@@ -57,7 +59,7 @@ function Rows({ users, onManage }: { users: readonly UserRow[]; onManage: (user:
 function Body({ state, filter, reload, more, onManage }: { state: UserListState; filter: RoleFilter; reload: () => void; more: () => void; onManage: (user: UserRow) => void }) {
   if (state.status === "loading") {
     return (
-      <div role="status" aria-label="Loading users" className="flex flex-col gap-2">
+      <div role="status" aria-label="Loading users" className="flex flex-col gap-2 p-3">
         <Skeleton className="h-touch" />
         <Skeleton className="h-touch" />
         <Skeleton className="h-touch" />
@@ -66,20 +68,20 @@ function Body({ state, filter, reload, more, onManage }: { state: UserListState;
   }
   if (state.status === "error") {
     return (
-      <ErrorState title="Could not load users" action={<Button onClick={reload}>Try again</Button>}>
+      <ErrorState className="m-3" title="Could not load users" action={<Button onClick={reload}>Try again</Button>}>
         Check your connection and try again.
       </ErrorState>
     );
   }
   if (state.users.length === 0) {
-    return <EmptyState title={filter === "all" ? "No people yet" : "No people with this role."}>{filter === "all" ? "Use New user to add someone." : "Choose another filter to see everyone."}</EmptyState>;
+    return <EmptyState className="m-3" title={filter === "all" ? "No people yet" : "No people with this role."}>{filter === "all" ? "Use New user to add someone." : "Choose another filter to see everyone."}</EmptyState>;
   }
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="flex min-w-0 flex-col">
       <Rows users={state.users} onManage={onManage} />
       {state.moreFailed ? <ErrorState title="Could not load more">Try again in a moment.</ErrorState> : null}
       {state.next === null ? null : (
-        <Button variant="secondary" onClick={more} disabled={state.loadingMore} focusableWhenDisabled className="self-start">
+        <Button variant="secondary" onClick={more} disabled={state.loadingMore} focusableWhenDisabled className="m-3 self-start">
           {state.loadingMore ? "Loading" : "Show more"}
         </Button>
       )}
@@ -100,14 +102,19 @@ export function UsersScreen() {
     <>
       <TopBar
         title="DJs and users"
-        tools={<Tabs variant="segmented" label="Filter by role" items={FILTERS} onValueChange={(id) => setFilter(id as RoleFilter)} />}
+        tools={
+          <div className="min-w-0 basis-full *:w-full tablet:basis-auto">
+            <Tabs variant="segmented" label="Filter by role" items={FILTERS} onValueChange={(id) => setFilter(id as RoleFilter)} />
+          </div>
+        }
         end={
           <Button variant="primary" onClick={() => setCreating(true)}>
+            <Icon name="plus" />
             New user
           </Button>
         }
       />
-      <div className="min-w-0 p-4 tablet:p-6">
+      <div className="min-w-0 flex-1 bg-surface">
         <Body state={state} filter={filter} reload={reload} more={more} onManage={setOpened} />
       </div>
       <CreateUserDialog open={creating} onOpenChange={setCreating} onCreated={reload} />

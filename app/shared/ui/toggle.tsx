@@ -9,7 +9,7 @@ type SwitchRoot = ComponentProps<typeof BaseSwitch.Root>;
 
 const ROW = "flex min-w-0 min-h-touch cursor-pointer items-center gap-3 text-body text-fg";
 
-/** Checkbox with a visible label. The whole row is the target (44 px high). */
+/** Checkbox with a visible label. The whole row is the target (a full row). */
 export function Checkbox({ label, className, ...rest }: Omit<CheckboxRoot, "className"> & { label: string; className?: string }) {
   return (
     <label className={cx(ROW, className)}>

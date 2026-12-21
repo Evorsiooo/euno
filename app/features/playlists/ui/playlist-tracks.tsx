@@ -24,7 +24,7 @@ function More({ state, more }: { state: Extract<PagedState, { status: "ready" }>
     <>
       {state.moreFailed ? <ErrorState title="Could not load more">Try again in a moment.</ErrorState> : null}
       {state.next === null ? null : (
-        <Button variant="secondary" onClick={more} disabled={state.loadingMore} focusableWhenDisabled className="self-start">
+        <Button variant="secondary" onClick={more} disabled={state.loadingMore} focusableWhenDisabled className="m-3 self-start">
           {state.loadingMore ? "Loading" : "Show more"}
         </Button>
       )}
@@ -126,29 +126,31 @@ export function PlaylistTracks({ playlist, limits, onChanged }: { playlist: Play
       after();
     });
   return (
-    <section aria-labelledby="playlist-tracks-title" className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section aria-labelledby="playlist-tracks-title" className="flex min-w-0 flex-col border-t border-line">
+      <div className="flex min-h-bar flex-wrap items-center justify-between gap-3 border-b border-line px-3 py-2 tablet:px-5">
         <h2 id="playlist-tracks-title" className="text-title font-semibold">
           Tracks ({playlist.trackCount})
         </h2>
         <AddTracks playlist={playlist} say={say} onAdded={after} />
       </div>
-      <div role="status" aria-live="polite" className="min-w-0 empty:hidden">
+      <div role="status" aria-live="polite" className="min-w-0 empty:hidden *:m-3">
         {note === null ? null : <Notice tone={note.tone}>{note.text}</Notice>}
       </div>
       {state.status === "loading" ? (
-        <Loading label="Loading the tracks of this playlist" />
+        <div className="p-3">
+          <Loading label="Loading the tracks of this playlist" />
+        </div>
       ) : state.status === "error" ? (
-        <ErrorState title="Could not load tracks" action={<Button onClick={reload}>Try again</Button>}>
+        <ErrorState className="m-3" title="Could not load tracks" action={<Button onClick={reload}>Try again</Button>}>
           Check your connection and try again.
         </ErrorState>
       ) : state.tracks.length === 0 ? (
-        <EmptyState title="No tracks yet">Use Add tracks to choose from the Library. You can add up to {limits.maxTracksPerChange} at a time.</EmptyState>
+        <EmptyState className="m-3" title="No tracks yet">Use Add tracks to choose from the Library. You can add up to {limits.maxTracksPerChange} at a time.</EmptyState>
       ) : (
-        <div className="flex min-w-0 flex-col gap-3">
-          <ol className="flex min-w-0 flex-col gap-2">
+        <div className="flex min-w-0 flex-col">
+          <ol className="flex min-w-0 flex-col">
             {state.tracks.map((track, index) => (
-              <li key={track.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-line py-2">
+              <li key={track.id} className="flex min-h-11 min-w-0 flex-wrap items-center justify-between gap-3 border-b border-line px-3 py-1 tablet:px-5">
                 <span className="min-w-0 break-anywhere">
                   {trackLine(track)} <span className="text-fg-muted">({clock(track.durationMs)})</span>
                 </span>

@@ -25,7 +25,7 @@ describe("appearance settings", () => {
   it("starts green with the system theme, readable by anyone", async () => {
     const t = build();
     const body = await (await t.call("GET", "/api/station-settings", undefined)).json<{ settings: { appearance: unknown } }>();
-    expect(body.settings.appearance).toEqual({ accentHue: 150, accentChroma: 0.165, themeDefault: "system" });
+    expect(body.settings.appearance).toEqual({ accentHue: 135, accentChroma: 0.165, themeDefault: "system" });
   });
 
   it("saves a new accent and theme, and refuses values outside the bounds or an unknown theme", async () => {

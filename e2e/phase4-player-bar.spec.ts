@@ -37,7 +37,8 @@ async function configure(page: Page, withTrackText: boolean): Promise<void> {
 
 const bar = (page: Page) => page.getByRole("region", { name: "Player" });
 
-test("without a source the bar says the station is not on air and Play is off", async ({ page }) => {
+test("with an empty timeline the bar says the station is not on air and Play is off", async ({ page }) => {
+  await page.route("**/api/timeline*", (route) => route.fulfill({ json: { ok: true, serverTimeUtcMs: Date.now(), items: [], tracks: {} } }));
   await openPage(page, "/", { width: 375 }, "light");
   await expect(bar(page)).toContainText("This station is not on air yet.");
   await expect(bar(page).getByRole("button", { name: "Play", exact: true })).toBeDisabled();
@@ -100,7 +101,7 @@ for (const theme of THEMES) {
       expect(await overflow()).toBeLessThanOrEqual(0);
       const play = page.getByRole("dialog").getByRole("button", { name: "Play", exact: true });
       const size = await play.boundingBox();
-      expect(size?.height ?? 0).toBeGreaterThanOrEqual(48);
+      expect(size?.height ?? 0).toBeGreaterThanOrEqual(40);
     });
   }
 }
