@@ -1,6 +1,9 @@
 import { serve, type HttpBindings, type Http2Bindings } from "@hono/node-server";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { ConfigError } from "../../worker/config";
 import { visitorAddress } from "./clientAddress";
+import { withPages } from "./pages";
 import { CLIENT_ADDRESS_HEADER, buildNodeRuntime } from "./runtime";
 
 /**
@@ -32,13 +35,17 @@ async function main(): Promise<void> {
   const port = readPort(source.PORT);
   const trustedHeader = source.CLIENT_ADDRESS_HEADER?.trim().toLowerCase() || null;
   const runtime = await buildNodeRuntime(source);
+  // The built pages sit beside the bundle: `dist/node/server.mjs` and `dist/client/`.
+  const webRoot = fileURLToPath(new URL("../client/", import.meta.url));
+  if (!existsSync(webRoot)) console.error("euno: web pages not found, serving the API only (run the full build)");
+  const handle = withPages(webRoot, (request) => runtime.app.fetch(request));
   const server = serve(
     {
       port,
       fetch: async (request, env: HttpBindings | Http2Bindings) => {
         const headers = new Headers(request.headers);
         headers.set(CLIENT_ADDRESS_HEADER, visitorAddress(request.headers, env.incoming.socket, trustedHeader));
-        const response = await runtime.app.fetch(new Request(request, { headers }), env);
+        const response = await handle(new Request(request, { headers }));
         // No background timer: counters are written when a request finishes and the admin's interval has passed.
         runtime.services.usage.recorder.flushIfDue().catch(() => undefined);
         return response;
