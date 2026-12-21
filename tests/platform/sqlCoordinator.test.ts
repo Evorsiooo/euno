@@ -9,7 +9,7 @@ const T0 = 1_700_000_000_000;
 
 function openDb(maxBatchSize?: number): LocalDatabase {
   const db = new LocalDatabase(":memory:", maxBatchSize === undefined ? {} : { maxBatchSize });
-  for (const file of ["0000_married_madrox.sql", "0001_dapper_harry_osborn.sql", "0002_tidy_goblin_queen.sql", "0004_sql_coordinator_tables.sql"]) {
+  for (const file of ["0000_married_madrox.sql", "0001_dapper_harry_osborn.sql", "0002_tidy_goblin_queen.sql", "0004_sql_coordinator_tables.sql", "0013_studio_sessions_and_lease_epoch.sql"]) {
     db.execRaw(fs.readFileSync(`drizzle/migrations/${file}`, "utf8").replaceAll("--> statement-breakpoint", ""));
   }
   return db;
@@ -22,7 +22,7 @@ function build(maxBatchSize?: number) {
 }
 
 const lease = async (db: LocalDatabase) =>
-  (await db.query<{ holder_id: string; session_id: string; acquired_at_utc_ms: number; expires_at_utc_ms: number }>("SELECT * FROM channel_leases")).rows;
+  (await db.query<{ holder_id: string; session_id: string; acquired_at_utc_ms: number; expires_at_utc_ms: number; epoch: number }>("SELECT * FROM channel_leases")).rows;
 
 describe("SqlCoordinator", () => {
   it("keeps the first acquire time while the same holder re-acquires, and resets it on takeover", async () => {
@@ -30,7 +30,7 @@ describe("SqlCoordinator", () => {
     await coord.acquireLease({ channelId: "c", holderId: "a", ttlSeconds: 10 });
     clock.now = T0 + 5_000;
     await coord.acquireLease({ channelId: "c", holderId: "a", ttlSeconds: 10 });
-    expect(await lease(db)).toEqual([{ channel_id: "c", holder_id: "a", session_id: "a", acquired_at_utc_ms: T0, expires_at_utc_ms: T0 + 15_000 }]);
+    expect(await lease(db)).toEqual([{ channel_id: "c", holder_id: "a", session_id: "a", acquired_at_utc_ms: T0, expires_at_utc_ms: T0 + 15_000, epoch: T0 }]);
     clock.now = T0 + 20_000;
     await coord.acquireLease({ channelId: "c", holderId: "a", ttlSeconds: 10 });
     expect((await lease(db))[0]?.acquired_at_utc_ms).toBe(T0 + 20_000);
@@ -48,7 +48,7 @@ describe("SqlCoordinator", () => {
     expect((await db.query("SELECT 1 FROM channel_leases")).rows).toHaveLength(2);
     clock.now = T0 + 30_000;
     // Another holder's expired lease reads as free, not as held.
-    expect(await coord.renewLease({ channelId: "c1", holderId: "b", ttlSeconds: 10 })).toEqual({ acquired: false, currentHolderId: null, expiresAtUtcMs: 0 });
+    expect(await coord.renewLease({ channelId: "c1", holderId: "b", ttlSeconds: 10 })).toEqual({ acquired: false, currentHolderId: null, expiresAtUtcMs: 0, epoch: 0 });
     expect(await coord.forceReleaseLease("c1")).toBe(false);
   });
 
@@ -56,7 +56,7 @@ describe("SqlCoordinator", () => {
     const { clock, coord } = build();
     await coord.acquireLease({ channelId: "c", holderId: "a", ttlSeconds: 10 });
     clock.now = T0 + 10_000;
-    expect(await coord.renewLease({ channelId: "c", holderId: "b", ttlSeconds: 10 })).toEqual({ acquired: false, currentHolderId: null, expiresAtUtcMs: 0 });
+    expect(await coord.renewLease({ channelId: "c", holderId: "b", ttlSeconds: 10 })).toEqual({ acquired: false, currentHolderId: null, expiresAtUtcMs: 0, epoch: 0 });
     expect(await coord.forceReleaseLease("c")).toBe(false);
     await expect(coord.forceReleaseLease(" ")).rejects.toThrow("non-empty");
     await expect(coord.releaseLease("c", " ")).rejects.toThrow("non-empty");
@@ -127,7 +127,7 @@ describe("SqlCoordinator", () => {
     // Never finds a row and never wins: reports the lease as free rather than looping.
     reads = 0;
     const stuck = new SqlCoordinator({ db: { ...flaky, query: async () => ({ rows: [], rowsWritten: 0 }) }, nowFn: () => T0 });
-    expect(await stuck.acquireLease({ channelId: "c", holderId: "x", ttlSeconds: 10 })).toEqual({ acquired: false, currentHolderId: null, expiresAtUtcMs: 0 });
+    expect(await stuck.acquireLease({ channelId: "c", holderId: "x", ttlSeconds: 10 })).toEqual({ acquired: false, currentHolderId: null, expiresAtUtcMs: 0, epoch: 0 });
     await expect(stuck.checkAndIncrementRateLimit({ key: "k", maxRequests: 1, windowSeconds: 1 })).rejects.toThrow();
   });
 

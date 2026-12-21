@@ -18,6 +18,7 @@ import {
   createUsageRuntime,
   createVoiceRouter,
   createVoiceShowService,
+  createStudioSessionService,
 } from "../../worker/services";
 import { parseS3Target } from "../../worker/storageConfig";
 
@@ -96,6 +97,7 @@ export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntim
     settings: usage.settings,
     voice,
     voiceShows: createVoiceShowService(voice, usage, voiceLog),
+    studioSessions: createStudioSessionService(coordinator, usage, voiceLog),
     storage,
     cleanup: storage === null ? null : createCleanupServices({ db: database, storage, settings: usage.settings, log }),
     // `server.ts` overwrites this header on every request, so a visitor cannot set it.
