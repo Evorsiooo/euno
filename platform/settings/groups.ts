@@ -32,6 +32,7 @@ import { LIBRARY_GROUP } from "./libraryGroup";
 import { PLAYLISTS_GROUP, ROTATION_GROUP } from "./playlistsGroup";
 import { PLAYER_GROUP, TAB_OWNERSHIP_GROUP } from "./playerGroup";
 import { PREPARE_GROUP } from "./prepareGroup";
+import { SCHEDULE_GROUP } from "./scheduleGroup";
 import { STATION_GROUP } from "./stationGroup";
 import { LISTENER_VOICE_GROUP } from "./listenerVoiceGroup";
 import { defineGroup, flag, idList, int, intList, num, originList, rate, type GroupValues, type SettingsGroup } from "./fields";
@@ -121,6 +122,8 @@ export const RATE_LIMITS_GROUP = defineGroup("rateLimits", "admin", {
   "admin.playlists.read": rate(120, 60),
   "admin.playlists.write": rate(60, 60),
   "admin.library.upload": rate(120, 60),
+  "admin.schedule.read": rate(120, 60),
+  "admin.schedule.write": rate(60, 60),
   "admin.accounts.resetCode": rate(30, 60),
   "studio.voice.join": rate(30, 60),
   "studio.voice.end": rate(30, 60),
@@ -366,6 +369,7 @@ export const SETTINGS_GROUPS = {
   playlists: PLAYLISTS_GROUP,
   rotation: ROTATION_GROUP,
   prepare: PREPARE_GROUP,
+  schedule: SCHEDULE_GROUP,
   station: STATION_GROUP,
   appearance: APPEARANCE_GROUP,
   homepage: HOMEPAGE_GROUP,
