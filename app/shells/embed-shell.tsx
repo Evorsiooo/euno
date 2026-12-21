@@ -1,4 +1,4 @@
-import { EmbedFrame } from "../widgets/embed";
+import { EmbedFrame, EmbedPlay } from "../widgets/embed";
 import { Slot } from "./slot";
 
 /**
@@ -9,7 +9,13 @@ export function EmbedShell() {
   return (
     <div className="flex min-h-dvh min-w-0 items-center bg-canvas p-3">
       <div className="min-w-0 flex-1">
-        <EmbedFrame play={<Slot id="embed.player" />} />
+        <EmbedFrame
+          play={
+            <Slot id="embed.player">
+              <EmbedPlay />
+            </Slot>
+          }
+        />
       </div>
     </div>
   );

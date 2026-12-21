@@ -3,6 +3,7 @@ import { mediaMs, type DeckId, type MonoMs, type PlaybackCommand, type PlaybackE
 /** The part of an audio element the player uses. A real `HTMLAudioElement` fits; tests pass a fake. */
 export interface DeckElement {
   src: string;
+  crossOrigin?: string | null;
   preload: string;
   currentTime: number;
   playbackRate: number;
@@ -193,6 +194,9 @@ export class DeckHost {
     el.preservesPitch = true;
     el.playbackRate = 1;
     el.preload = "auto";
+    // Stored audio is on another address than the app. Without this the audio context gets silence from it, with no
+    // error, so the storage must also allow the site to read its files (CORS).
+    el.crossOrigin = "anonymous";
     el.src = cmd.item.mediaUrl;
     el.addEventListener(
       "canplay",
