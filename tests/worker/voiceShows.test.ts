@@ -161,6 +161,22 @@ describe("VoiceShowService: DJ", () => {
   });
 });
 
+describe("VoiceShowService: the studio lease", () => {
+  it("refuses a DJ without one, and ends the voice when it ends", async () => {
+    const { router, store } = rig();
+    let held = false;
+    const coordinator = { getLease: () => Promise.resolve(held ? { holderId: "dj", expiresAtUtcMs: NOW + 30_000, epoch: 1 } : null) };
+    const service = new VoiceShowService({ router, store, coordinator, log: () => undefined, nowFn: () => NOW });
+    await expect(service.joinAsDj("c", "dj", "host")).rejects.toMatchObject({ name: "VoiceUnavailableError" });
+    held = true;
+    await service.joinAsDj("c", "dj", "host");
+    expect((await service.joinAsListener("c", "l")).status).toBe("joined");
+    held = false;
+    expect(await service.joinAsListener("c", "l")).toEqual({ status: "off" });
+    expect(await store.load("c")).toBeNull();
+  });
+});
+
 function rigFailingStore(): VoiceShowService {
   const { router } = rig();
   const store = { load: () => Promise.reject(new Error("db down")) } as unknown as SqlVoiceSessionStore;

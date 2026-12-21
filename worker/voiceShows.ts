@@ -1,4 +1,4 @@
-import type { JoinDescriptor, ParticipantRole } from "../platform/contracts";
+import type { Coordinator, JoinDescriptor, ParticipantRole } from "../platform/contracts";
 import {
   VoiceTransportError,
   type SqlVoiceSessionStore,
@@ -16,6 +16,8 @@ export interface VoiceShowSettings {
 export interface VoiceShowServiceOptions {
   readonly router: VoiceRouter;
   readonly store: SqlVoiceSessionStore;
+  /** The studio lease. With it, a show's voice ends when the lease ends, and no DJ joins without one. */
+  readonly coordinator?: Pick<Coordinator, "getLease">;
   /** Admin settings. Without them the seed defaults apply. */
   readonly settings?: VoiceShowSettings;
   /** Receives detail for server logs. Never shown to visitors. */
@@ -56,7 +58,7 @@ export class VoiceUnavailableError extends Error {
  * Runs one live voice show per channel on top of the router: it keeps the show's state in the
  * database, issues joins for DJs and listeners, counts the use each join may cause, and ends a
  * show. State changes are compare-and-set saves, so any number of app instances can serve one
- * show. A show that has seen no DJ join for `voice.sessionIdleSeconds` is over.
+ * show. A show is over when the channel's studio lease ends, or after `voice.sessionIdleSeconds` with no DJ join.
  */
 export class VoiceShowService {
   private readonly nowFn: () => number;
@@ -89,10 +91,14 @@ export class VoiceShowService {
   private async liveShow(channelId: string, idleSeconds: number): Promise<StoredVoiceSession | null> {
     const stored = await this.options.store.load(channelId);
     if (stored === null) return null;
-    if (this.nowFn() - stored.updatedAtUtcMs <= idleSeconds * 1_000) return stored;
+    if (this.nowFn() - stored.updatedAtUtcMs <= idleSeconds * 1_000 && (await this.leaseHeld(channelId))) return stored;
     // If another request changed the show first, this one answers "no show" once; the next request sees the current show.
     await this.retire(stored);
     return null;
+  }
+
+  private async leaseHeld(channelId: string): Promise<boolean> {
+    return this.options.coordinator === undefined || (await this.options.coordinator.getLease(channelId)) !== null;
   }
 
   /**
@@ -124,6 +130,7 @@ export class VoiceShowService {
   }
 
   private async runDjJoin(channelId: string, participantId: string, role: Extract<ParticipantRole, "host" | "cohost">): Promise<DjJoinOutcome> {
+    if (!(await this.leaseHeld(channelId))) throw new Error("no studio lease on the channel");
     const settings = await this.voiceSettings();
     const request = { participantId, role, ttlSeconds: settings.joinTtlSeconds };
     for (let attempt = 0; attempt < settings.saveAttempts; attempt += 1) {

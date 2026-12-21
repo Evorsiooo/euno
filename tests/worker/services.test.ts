@@ -156,10 +156,11 @@ describe("createVoiceRouter with Daily and LiveKit", () => {
 
 describe("createVoiceShowService", () => {
   it("is null without a router, and otherwise stores shows in the app database", async () => {
-    const { usage } = makeServices();
-    expect(createVoiceShowService(null, usage, () => undefined)).toBeNull();
+    const { usage, coordinator } = makeServices();
+    expect(createVoiceShowService(null, usage, coordinator, () => undefined)).toBeNull();
     const router = createVoiceRouter({ config: parseAppConfig({ DAILY_API_KEY: "d" }).voice, usage, log: () => undefined, fetchFn: () => Promise.resolve(Response.json({ url: "https://x.daily.co/r", token: "t" })) });
-    const shows = createVoiceShowService(router, usage, () => undefined);
+    const shows = createVoiceShowService(router, usage, coordinator, () => undefined);
+    await coordinator.acquireLease({ channelId: "main", holderId: "dj", ttlSeconds: 30 });
     await shows?.joinAsDj("main", "dj", "host");
     const rows = await usage.database.query("SELECT channel_id FROM voice_sessions");
     expect(rows.rows).toEqual([{ channel_id: "main" }]);

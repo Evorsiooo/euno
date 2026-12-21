@@ -174,10 +174,15 @@ export function createStudioSessionService(coordinator: Coordinator, usage: Usag
   return new StudioSessionService({ store: new SqlStudioSessionStore(usage.database), coordinator, settings: usage.settings, log });
 }
 
-export function createVoiceShowService(router: VoiceRouter | null, usage: UsageRuntime, log: (detail: string) => void): VoiceShowService | null {
+export function createVoiceShowService(
+  router: VoiceRouter | null,
+  usage: UsageRuntime,
+  coordinator: Coordinator,
+  log: (detail: string) => void,
+): VoiceShowService | null {
   return router === null
     ? null
-    : new VoiceShowService({ router, store: new SqlVoiceSessionStore(usage.database), settings: usage.settings, log });
+    : new VoiceShowService({ router, store: new SqlVoiceSessionStore(usage.database), coordinator, settings: usage.settings, log });
 }
 
 export interface CleanupRuntimeOptions {

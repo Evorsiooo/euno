@@ -99,6 +99,17 @@ describe("studio command and sync routes", () => {
     expect(JSON.stringify(body)).not.toMatch(/dj-a|private note|mic\.mute|muted/);
   });
 
+  it("never lets a later command take effect before an earlier one", async () => {
+    const t = await live();
+    const later = Date.now() + 4_000;
+    await t.command({ ...duck(true), applyAtUtcMs: later });
+    await t.command(duck(false));
+    const { body } = await t.sync();
+    const last = body.commands?.at(-1) as { applyAtUtcMs?: number } | undefined;
+    expect(last?.applyAtUtcMs).toBeGreaterThanOrEqual(later - 100);
+    expect(body.snapshot).toMatchObject({ autodj: { ducked: false } });
+  });
+
   it("answers none before any show, and takes the cache and poll times from the admin settings", async () => {
     const t = build();
     expect((await t.sync()).body).toEqual({ status: "none", nextPollSeconds: 60 });
