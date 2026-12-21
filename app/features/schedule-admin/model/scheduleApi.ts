@@ -5,7 +5,18 @@ import { field } from "../../../entities/session/json";
 /** One show as the admin read gives it. */
 export type Show = ShowRule & { readonly djs: readonly Person[]; readonly playlistId: string | null };
 export type Person = { readonly id: string; readonly username: string };
-export type Choice = { readonly id: string; readonly name: string };
+export type Choice = { readonly id: string; readonly name: string; readonly totalDurationMs: number };
+
+/**
+ * A warning when the show's playlist has less music than the show is long (ux-spec 5.4); null when it is filled, or when
+ * the show uses the usual rotation.
+ */
+export function notFilled(playlistId: string | null, showMinutes: number, playlists: readonly Choice[]): string | null {
+  const playlist = playlists.find((p) => p.id === playlistId);
+  if (playlist === undefined || !(showMinutes > 0) || playlist.totalDurationMs >= showMinutes * 60_000) return null;
+  const minutes = Math.floor(playlist.totalDurationMs / 60_000);
+  return `Not filled with music: '${playlist.name}' has ${minutes} min for a ${showMinutes} min show, so tracks will repeat.`;
+}
 
 export const REPEATS: readonly { readonly value: ShowRepeat; readonly label: string }[] = [
   { value: "none", label: "Does not repeat" },
@@ -121,8 +132,11 @@ export function scheduleFromAnswer(body: unknown): { readonly timeZone: string; 
 export function playlistsFromAnswer(body: unknown): readonly Choice[] | null {
   const items = field(body, "playlists");
   if (!Array.isArray(items)) return null;
-  const choices = (items as unknown[]).map((item) => ({ id: text(field(item, "id")), name: text(field(item, "name")) }));
-  return choices.every((c) => c.id !== null && c.name !== null) ? (choices as Choice[]) : null;
+  const choices = (items as unknown[]).map((item) => {
+    const total = field(item, "totalDurationMs");
+    return { id: text(field(item, "id")), name: text(field(item, "name")), totalDurationMs: typeof total === "number" ? total : null };
+  });
+  return choices.every((c) => c.id !== null && c.name !== null && c.totalDurationMs !== null) ? (choices as Choice[]) : null;
 }
 
 export function usersPage(body: unknown): { readonly people: readonly Person[]; readonly next: string | null } | null {

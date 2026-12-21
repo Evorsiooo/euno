@@ -3,7 +3,7 @@ import { Button } from "../../../shared/ui/button";
 import { Dialog } from "../../../shared/ui/dialog";
 import { Notice } from "../../../shared/ui/notice";
 import { TopBar } from "../../../shared/ui/top-bar";
-import { bodyOf, failureText, formOf, formProblem, newForm, type Choice, type Person, type Show, type ShowForm } from "../model/scheduleApi";
+import { bodyOf, failureText, formOf, formProblem, newForm, notFilled, type Choice, type Person, type Show, type ShowForm } from "../model/scheduleApi";
 import { useChange } from "../model/useSchedule";
 import { DeleteShow, type DeleteScope } from "./delete-show";
 import { AboutFields, TimeFields, type SetField } from "./show-fields";
@@ -46,6 +46,7 @@ export function ShowEditor({ target, timeZone, people, playlists, onDone }: Prop
   const dirty = JSON.stringify(form) !== JSON.stringify(saved);
   const problem = tried ? formProblem(form) : null;
   useLeaveGuard(dirty);
+  const warning = notFilled(form.playlistId, Number(form.length), playlists);
 
   const set: SetField = (key, value) => setForm((now) => ({ ...now, [key]: value }));
   const change = (path: string, body: unknown, done: string) => {
@@ -83,6 +84,7 @@ export function ShowEditor({ target, timeZone, people, playlists, onDone }: Prop
           {show !== null && show.repeat !== "none" ? <p className="text-caption break-anywhere text-fg-muted">Changes apply to every airing of this show.</p> : null}
           <AboutFields form={form} problem={problem} people={choicesFor(show, people)} playlists={playlists} onChange={set} />
           <TimeFields form={form} problem={problem} timeZone={timeZone} onChange={set} />
+          {warning === null ? null : <Notice tone="warn">{warning}</Notice>}
           {message === null ? null : <Notice tone="error">{message}</Notice>}
           <div className="flex flex-wrap gap-3">
             <Button type="submit" variant="primary" disabled={pending} focusableWhenDisabled>

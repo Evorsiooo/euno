@@ -57,7 +57,7 @@ describe("Playlist routes", () => {
     expect(empty.limits.maxNameLength).toBe(LIMITS.maxNameLength);
     const id = await create(t, admin, { name: "  Morning mix  ", mode: "once_per_x_songs", interval: 5, weight: 3, jingleMode: true });
     const after = await (await t.call("GET", "/api/admin/playlists", admin)).json<{ playlists: Record<string, unknown>[] }>();
-    expect(after.playlists).toEqual([expect.objectContaining({ id, name: "Morning mix", mode: "once_per_x_songs", interval: 5, weight: 3, jingleMode: true, enabled: true, trackCount: 0 })]);
+    expect(after.playlists).toEqual([expect.objectContaining({ id, name: "Morning mix", mode: "once_per_x_songs", interval: 5, weight: 3, jingleMode: true, enabled: true, trackCount: 0, totalDurationMs: 0 })]);
     expect((await save(t, admin, { id, ...draft({ name: "Evening", enabled: false }) })).status).toBe(200);
     expect((await t.store.get(id))).toEqual(expect.objectContaining({ name: "Evening", mode: "general", interval: null, enabled: false }));
   });

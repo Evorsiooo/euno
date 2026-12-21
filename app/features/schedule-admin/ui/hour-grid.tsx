@@ -3,7 +3,7 @@ import { cx } from "../../../shared/ui/cx";
 import { dayLabel, hourLabel, hoursOf, shortDayLabel, type HourCell } from "../model/calendar";
 import { AiringCard, type CalendarProps } from "./calendar-view";
 
-function Cell({ cell, day, nowMs, timeZone, onOpen, onNew }: { cell: HourCell; day: number } & Pick<CalendarProps, "nowMs" | "timeZone" | "onOpen" | "onNew">) {
+function Cell({ cell, day, nowMs, timeZone, playlists, onOpen, onNew }: { cell: HourCell; day: number } & Pick<CalendarProps, "nowMs" | "timeZone" | "playlists" | "onOpen" | "onNew">) {
   const empty = cell.starting.length === 0 && cell.running.length === 0;
   return (
     <td className={cx("border border-line p-1 align-top", cell.running.length > 0 && "bg-surface-muted")}>
@@ -15,7 +15,7 @@ function Cell({ cell, day, nowMs, timeZone, onOpen, onNew }: { cell: HourCell; d
       {cell.starting.length === 0 ? null : (
         <ul className="flex min-w-0 flex-col gap-1">
           {cell.starting.map((airing) => (
-            <AiringCard key={`${airing.show.id}-${airing.startUtcMs}`} airing={airing} nowMs={nowMs} timeZone={timeZone} onOpen={onOpen} />
+            <AiringCard key={`${airing.show.id}-${airing.startUtcMs}`} airing={airing} nowMs={nowMs} timeZone={timeZone} playlists={playlists} onOpen={onOpen} />
           ))}
         </ul>
       )}
@@ -26,7 +26,7 @@ function Cell({ cell, day, nowMs, timeZone, onOpen, onNew }: { cell: HourCell; d
 }
 
 /** The hour-by-hour grid for a day or a week (ux-spec 5.4): one row per hour on the station's clock. */
-export function HourGrid({ view, days, today, nowMs, timeZone, onOpen, onNew }: CalendarProps) {
+export function HourGrid({ view, days, today, nowMs, timeZone, playlists, onOpen, onNew }: CalendarProps) {
   const columns = days.map((day) => ({ day: day.day, hours: hoursOf(day, timeZone) }));
   return (
     <table aria-label={view === "day" ? "Day by hour" : "Week by hour"} className="w-full table-fixed border-collapse">
@@ -52,7 +52,7 @@ export function HourGrid({ view, days, today, nowMs, timeZone, onOpen, onNew }: 
               {hourLabel(hour)}
             </th>
             {columns.map(({ day, hours }) => (
-              <Cell key={day} cell={hours[hour] as HourCell} day={day} nowMs={nowMs} timeZone={timeZone} onOpen={onOpen} onNew={onNew} />
+              <Cell key={day} cell={hours[hour] as HourCell} day={day} nowMs={nowMs} timeZone={timeZone} playlists={playlists} onOpen={onOpen} onNew={onNew} />
             ))}
           </tr>
         ))}

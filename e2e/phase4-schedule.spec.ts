@@ -32,7 +32,7 @@ async function mockAdmin(page: Page, mock: Mock): Promise<void> {
     const users = role === "dj" ? [{ id: uuid(2), username: "sam", role, createdAtUtcMs: 1 }] : [{ id: uuid(3), username: "admin", role, createdAtUtcMs: 1 }];
     return json(route, 200, { ok: true, users, next: null });
   });
-  await page.route("**/api/admin/playlists**", (route) => json(route, 200, { ok: true, playlists: [{ id: uuid(9), name: "Morning mix" }] }));
+  await page.route("**/api/admin/playlists**", (route) => json(route, 200, { ok: true, playlists: [{ id: uuid(9), name: "Morning mix", totalDurationMs: 42 * 60_000 }] }));
   await page.route("**/api/admin/schedule**", (route) => {
     const request = route.request();
     if (request.method() === "GET") {
@@ -135,6 +135,14 @@ test.describe("admin schedule", () => {
     await grid.getByRole("button", { name: "New show on Wednesday 23 December at 14:00" }).click();
     await expect(page.getByLabel("Starts")).toHaveValue("14:00");
     await expect(page.getByLabel("Date", { exact: true })).toHaveValue("2026-12-23");
+  });
+
+  test("a show longer than its playlist is marked, quietly", async ({ page }) => {
+    await openAdmin(page, { shows: [show()], posts: [] });
+    await page.getByRole("button", { name: /^Edit Morning Show.*not filled with music$/ }).filter({ visible: true }).click();
+    await expect(page.getByText("'Morning mix' has 42 min for a 90 min show")).toBeVisible();
+    await page.getByLabel("Length in minutes").fill("40");
+    await expect(page.getByText("Not filled with music:")).toBeHidden();
   });
 
   test("leaving with unsaved changes asks first", async ({ page }) => {

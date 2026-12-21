@@ -83,6 +83,7 @@ function Calendar({ state, onOpen }: { state: Ready; onOpen: (target: Target) =>
         today={today}
         nowMs={now}
         timeZone={state.timeZone}
+        playlists={state.playlists}
         onOpen={(airing) => onOpen({ show: airing.show, date: airing.date })}
         onNew={(d, time) => onOpen({ show: null, date: dateOfDayNumber(d), ...(time === undefined ? {} : { time }) })}
       />

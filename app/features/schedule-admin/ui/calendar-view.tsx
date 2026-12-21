@@ -2,6 +2,8 @@ import { Button } from "../../../shared/ui/button";
 import { cx } from "../../../shared/ui/cx";
 import { Heading } from "../../../shared/ui/heading";
 import { StatusBadge } from "../../../shared/ui/status-badge";
+import { Icon } from "../../../shared/ui/icons";
+import { notFilled, type Choice } from "../model/scheduleApi";
 import { dayLabel, shortDayLabel, timeRange, type Airing, type CalendarDay, type View } from "../model/calendar";
 
 export type CalendarProps = {
@@ -10,6 +12,7 @@ export type CalendarProps = {
   readonly today: number;
   readonly nowMs: number;
   readonly timeZone: string;
+  readonly playlists: readonly Choice[];
   readonly onOpen: (airing: Airing) => void;
   readonly onNew: (day: number, time?: string) => void;
 };
@@ -20,7 +23,8 @@ const GRID: Record<View, string> = {
   month: "grid-cols-1 desktop:grid-cols-7",
 };
 
-export function AiringCard({ airing, nowMs, timeZone, onOpen }: { airing: Airing } & Pick<CalendarProps, "nowMs" | "timeZone" | "onOpen">) {
+export function AiringCard({ airing, nowMs, timeZone, playlists, onOpen }: { airing: Airing } & Pick<CalendarProps, "nowMs" | "timeZone" | "playlists" | "onOpen">) {
+  const short = notFilled(airing.show.playlistId, airing.show.durationMinutes, playlists) !== null;
   const onNow = airing.startUtcMs <= nowMs && nowMs < airing.endUtcMs;
   const range = timeRange(airing.startUtcMs, airing.endUtcMs, timeZone);
   return (
@@ -28,7 +32,7 @@ export function AiringCard({ airing, nowMs, timeZone, onOpen }: { airing: Airing
       {/* The whole card opens the show, so its words get the full width of a narrow column. */}
       <button
         type="button"
-        aria-label={`Edit ${airing.show.title}, ${dayLabel(dayOf(airing))}, ${range}${onNow ? ", on now" : ""}`}
+        aria-label={`Edit ${airing.show.title}, ${dayLabel(dayOf(airing))}, ${range}${onNow ? ", on now" : ""}${short ? ", not filled with music" : ""}`}
         onClick={() => onOpen(airing)}
         className={cx("flex min-h-touch w-full min-w-0 flex-col items-start gap-1 rounded-control border bg-surface p-2 text-left hover:bg-control-hover", onNow ? "border-synced" : "border-line")}
       >
@@ -36,6 +40,12 @@ export function AiringCard({ airing, nowMs, timeZone, onOpen }: { airing: Airing
         <span className="text-caption break-anywhere text-fg-muted">{range}</span>
         <span className="min-w-0 font-semibold break-anywhere">{airing.show.title}</span>
         {airing.show.djs.length === 0 ? null : <span className="text-caption break-anywhere text-fg-muted">{airing.show.djs.map((dj) => dj.username).join(", ")}</span>}
+        {short ? (
+          <span className="flex min-w-0 items-start gap-1 text-caption break-anywhere text-fg-muted">
+            <Icon name="warn" className="size-4 shrink-0 text-warn" />
+            Not filled
+          </span>
+        ) : null}
       </button>
     </li>
   );
@@ -44,7 +54,7 @@ export function AiringCard({ airing, nowMs, timeZone, onOpen }: { airing: Airing
 const dayOf = (airing: Airing): number => Date.parse(`${airing.date}T00:00:00Z`) / 86_400_000;
 
 /** The days of the view. A narrow screen lists them; a wide one puts a week or a month in seven columns. */
-export function CalendarView({ view, days, today, nowMs, timeZone, onOpen, onNew }: CalendarProps) {
+export function CalendarView({ view, days, today, nowMs, timeZone, playlists, onOpen, onNew }: CalendarProps) {
   // A month starts in the column of its weekday (Monday first).
   const lead = view === "month" ? (((days[0]?.day ?? 0) + 3) % 7) : 0;
   return (
@@ -65,7 +75,7 @@ export function CalendarView({ view, days, today, nowMs, timeZone, onOpen, onNew
           {airings.length === 0 ? null : (
             <ul className="flex min-w-0 flex-col gap-2">
               {airings.map((airing) => (
-                <AiringCard key={`${airing.show.id}-${airing.startUtcMs}`} airing={airing} nowMs={nowMs} timeZone={timeZone} onOpen={onOpen} />
+                <AiringCard key={`${airing.show.id}-${airing.startUtcMs}`} airing={airing} nowMs={nowMs} timeZone={timeZone} playlists={playlists} onOpen={onOpen} />
               ))}
             </ul>
           )}
