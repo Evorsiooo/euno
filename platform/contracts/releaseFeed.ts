@@ -13,8 +13,9 @@ export interface ReleaseInfo {
 
 /**
  * Where the newest release comes from (ADR 0004, decision 7). The only outbound call the app's server makes.
- * `null` means "could not tell" (no network, a refusal, a bad answer) and is never an error for the caller.
+ * `"none"` means no release is published yet. `null` means "could not tell" (no network, a refusal, a bad
+ * answer) and is never an error for the caller.
  */
 export interface ReleaseFeed {
-  latest(): Promise<ReleaseInfo | null>;
+  latest(): Promise<ReleaseInfo | "none" | null>;
 }

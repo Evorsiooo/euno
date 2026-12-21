@@ -47,15 +47,19 @@ describe("GitHubReleaseFeed", () => {
     expect(await t.latest()).toEqual({ version: "1.2.0", name: "Summer", notes: "x".repeat(100), url: answer.html_url, publishedAtUtcMs: Date.parse(answer.published_at) });
     const [url, init] = t.fetchFn.mock.calls[0] ?? [];
     expect(url).toBe("https://api.github.com/repos/o/r/releases/latest");
-    expect(init).toMatchObject({ method: "GET", credentials: "omit", redirect: "error", headers: { "user-agent": "euno-update-check" } });
+    expect(init).toMatchObject({ method: "GET", credentials: "omit", redirect: "manual", headers: { "user-agent": "euno-update-check" } });
     expect(Object.keys((init?.headers ?? {}) as Record<string, string>)).toEqual(["accept", "user-agent"]);
+  });
+
+  it("says there is no release yet when GitHub answers 404", async () => {
+    expect(await feed(() => new Response("none", { status: 404 })).latest()).toBe("none");
   });
 
   it("gives null for every kind of failure or unusable release", async () => {
     const bad: readonly (() => Response | Promise<Response>)[] = [
       () => new Response("no", { status: 403 }),
       () => new Response("slow down", { status: 429 }),
-      () => new Response("none", { status: 404 }),
+      () => new Response(null, { status: 302, headers: { location: "https://example.com/" } }),
       () => new Response("not json", { status: 200 }),
       () => Response.json({ nothing: true }),
       () => Response.json({ ...answer, draft: true }),
@@ -75,7 +79,7 @@ describe("GitHubReleaseFeed", () => {
 
 const release = (v: string): ReleaseInfo => ({ version: v, name: v, notes: "", url: "https://example.com/r", publishedAtUtcMs: 0 });
 
-function runtime(found: ReleaseInfo | null | (() => Promise<ReleaseInfo | null>), changes: Partial<SettingsOf<"updates">> = {}) {
+function runtime(found: ReleaseInfo | "none" | null | (() => Promise<ReleaseInfo | "none" | null>), changes: Partial<SettingsOf<"updates">> = {}) {
   const clock = { now: 0 };
   const settings = { value: { ...UPDATES_GROUP.defaults, ...changes } };
   const latest = vi.fn(typeof found === "function" ? found : () => Promise.resolve(found));
@@ -88,6 +92,14 @@ describe("update check", () => {
   it("reports a newer release only", async () => {
     expect((await runtime(release("1.1.0")).check()).update?.version).toBe("1.1.0");
     for (const v of ["1.0.0", "0.9.0"]) expect(await runtime(release(v)).check()).toMatchObject({ status: "ok", update: null });
+  });
+
+  it("treats no release yet as nothing newer, and keeps it for the normal period", async () => {
+    const t = runtime("none", { cacheSeconds: 100, failureCacheSeconds: 30 });
+    expect(await t.check()).toMatchObject({ status: "ok", update: null });
+    t.clock.now = 99_000;
+    await t.check();
+    expect(t.latest).toHaveBeenCalledTimes(1);
   });
 
   it("asks once per period, and sooner after a failure", async () => {

@@ -46,3 +46,13 @@ describe("release notes", () => {
     expect(Date.now() - started).toBeLessThan(2_000);
   });
 });
+
+describe("bare links in release notes", () => {
+  it("leave the sentence's punctuation out of the address", () => {
+    expect(inlinesOf("See https://example.com/a.b.")).toEqual([
+      { kind: "text", text: "See " },
+      { kind: "link", text: "https://example.com/a.b", href: "https://example.com/a.b" },
+      { kind: "text", text: "." },
+    ]);
+  });
+});

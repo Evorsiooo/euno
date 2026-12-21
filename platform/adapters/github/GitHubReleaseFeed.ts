@@ -45,12 +45,13 @@ function releaseFromAnswer(answer: unknown, maxNotesLength: number): ReleaseInfo
 /**
  * Reads the latest published release from GitHub's public REST API (`GET /repos/{owner}/{repo}/releases/latest`,
  * documented to leave out drafts and pre-releases). A plain unauthenticated request: no token, no cookies, and nothing
- * that names the station. Every failure gives `null`.
+ * that names the station. GitHub answers 404 while
+ * a repository has no release: that gives `"none"`. Every failure gives `null`.
  */
 export class GitHubReleaseFeed implements ReleaseFeed {
   constructor(private readonly options: GitHubReleaseFeedOptions) {}
 
-  async latest(): Promise<ReleaseInfo | null> {
+  async latest(): Promise<ReleaseInfo | "none" | null> {
     const { repository, timeoutMs, maxNotesLength } = this.options;
     if (!REPOSITORY.test(repository)) return null;
     try {
@@ -58,9 +59,11 @@ export class GitHubReleaseFeed implements ReleaseFeed {
         method: "GET",
         headers: { accept: "application/vnd.github+json", "user-agent": "euno-update-check" },
         credentials: "omit",
-        redirect: "error",
+        // Workers accepts only "follow" and "manual". A redirect is then an answer that is not 200: a failure.
+        redirect: "manual",
         signal: AbortSignal.timeout(timeoutMs),
       });
+      if (response.status === 404) return "none";
       return response.status === 200 ? releaseFromAnswer(await response.json(), maxNotesLength) : null;
     } catch {
       return null;

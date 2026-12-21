@@ -14,7 +14,7 @@ export type Block =
   | { readonly kind: "list"; readonly items: readonly (readonly Inline[])[] };
 
 // Each part has a fixed longest length and excludes its own delimiter, so a hostile line cannot make matching slow.
-const PIECE = /\[([^\][]{1,300})\]\(([^()\s]{1,2000})\)|\*\*([^*]{1,500})\*\*|`([^`]{1,500})`|(https:\/\/[^\s<>()[\]]{1,2000})/g;
+const PIECE = /\[([^\][]{1,300})\]\(([^()\s]{1,2000})\)|\*\*([^*]{1,500})\*\*|`([^`]{1,500})`|(https:\/\/[^\s<>()[\]]{0,1999}[^\s<>()[\].,;:!?])/g;
 
 /** One match of `PIECE` as a piece to draw. A link whose address is not `https` stays as typed. */
 function pieceOf(match: RegExpMatchArray): Inline {

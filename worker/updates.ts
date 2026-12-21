@@ -1,5 +1,5 @@
 import { GitHubReleaseFeed } from "../platform/adapters/github/GitHubReleaseFeed";
-import type { ReleaseFeed, ReleaseInfo } from "../platform/contracts";
+import type { ReleaseFeed } from "../platform/contracts";
 import type { SettingsOf } from "../platform/settings";
 import { compareSemver, parseSemver } from "../core/updates/semver";
 import { APP_VERSION } from "../core/updates/version";
@@ -17,8 +17,11 @@ interface UpdatesDeps {
 interface Remembered {
   readonly key: string;
   readonly until: number;
-  readonly release: ReleaseInfo | null;
+  readonly release: Found;
 }
+
+/** A release, `"none"` when there is none yet, or null when the check failed. */
+type Found = Awaited<ReturnType<ReleaseFeed["latest"]>>;
 
 type MakeFeed = NonNullable<UpdatesDeps["makeFeed"]>;
 
@@ -28,9 +31,9 @@ type MakeFeed = NonNullable<UpdatesDeps["makeFeed"]>;
  */
 function rememberedFeed(makeFeed: MakeFeed, now: () => number) {
   let remembered: Remembered | null = null;
-  let running: { readonly key: string; readonly promise: Promise<ReleaseInfo | null> } | null = null;
+  let running: { readonly key: string; readonly promise: Promise<Found> } | null = null;
 
-  return async (settings: SettingsOf<"updates">): Promise<ReleaseInfo | null> => {
+  return async (settings: SettingsOf<"updates">): Promise<Found> => {
     const key = `${settings.repository}|${settings.maxNotesLength}`;
     if (remembered !== null && remembered.key === key && remembered.until > now()) return remembered.release;
     if (running !== null && running.key === key) return running.promise;
@@ -69,7 +72,7 @@ export function makeUpdatesRuntime(deps: UpdatesDeps): UpdatesRuntime {
       if (!settings.checkEnabled) return { enabled: false, current, status: "off", update: null, guideUrl };
       const release = await latest(settings);
       if (release === null) return { enabled: true, current, status: "unknown", update: null, guideUrl };
-      return { enabled: true, current, status: "ok", update: isNewer(release.version, current) ? release : null, guideUrl };
+      return { enabled: true, current, status: "ok", update: release !== "none" && isNewer(release.version, current) ? release : null, guideUrl };
     },
   };
 }
