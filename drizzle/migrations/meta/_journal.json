@@ -89,7 +89,14 @@
     {
       "idx": 12,
       "version": "6",
-      "when": 1797887452968,
+      "when": 1797885732801,
+      "tag": "0012_auto_dj",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1797888261043,
       "tag": "0013_studio_sessions_and_lease_epoch",
       "breakpoints": true
     }

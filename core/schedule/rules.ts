@@ -114,6 +114,20 @@ export interface ScheduleConflict {
   readonly startUtcMs: number;
 }
 
+/** How far apart two wall-clock readings and the real time between them can drift around a clock change. */
+const CLOCK_CHANGE_SLACK_MINUTES = 180;
+
+/**
+ * A cheap test on weekday and wall-clock time alone. Every airing of a show falls on its first weekday, so false means no
+ * airing of the one can ever overlap an airing of the other, and no dates or time zone work are needed.
+ */
+function mayOverlap(a: ShowRule, b: ShowRule): boolean {
+  const weekMinute = (show: ShowRule) => (dayNumber(show.startDate) ?? 0) * 1_440 + (minutesOfTime(show.startTime) ?? 0);
+  const week = 7 * 1_440;
+  const after = (((weekMinute(b) - weekMinute(a)) % week) + week) % week;
+  return after < a.durationMinutes + CLOCK_CHANGE_SLACK_MINUTES || week - after < b.durationMinutes + CLOCK_CHANGE_SLACK_MINUTES;
+}
+
 /**
  * Finds the earliest overlap between `candidate` and the other rules. Each pair is compared from the latest of both first
  * days and today (`todayDay`, a local day number) for `horizonDays` days, so an old repeating show is still checked
@@ -140,7 +154,7 @@ export function findConflict(
   };
   let best: ScheduleConflict | null = null;
   for (const other of others) {
-    if (other.id === candidate.id) continue;
+    if (other.id === candidate.id || !mayOverlap(candidate, other)) continue;
     const from = Math.max(first, dayNumber(other.startDate) ?? first, todayDay);
     for (const day of startDays(candidate, from - reach, from + horizonDays)) {
       // Only days near one of the other show's days need the (costly) time zone conversion.

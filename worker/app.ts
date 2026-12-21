@@ -6,6 +6,7 @@ import { createAccountRuntime } from "./accounts";
 import { createAuditRuntime } from "./audit";
 import { createLibraryRuntime } from "./library";
 import { createPlaylistRuntime } from "./playlists";
+import { createAutoDjRuntime } from "./autoDj";
 import { createNowPlayingRuntime } from "./nowPlaying";
 import { createUploadRuntime } from "./libraryUpload";
 import { createScheduleRuntime } from "./schedule";
@@ -224,7 +225,8 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
   const audit = createAuditRuntime(services, (id) => accounts?.service.describeAccount(id) ?? Promise.resolve(null));
   const library = createLibraryRuntime(services);
   const playlists = createPlaylistRuntime(services);
-  const nowPlaying = createNowPlayingRuntime(services);
+  const autoDj = createAutoDjRuntime(services);
+  const nowPlaying = createNowPlayingRuntime(services, autoDj);
   const upload = createUploadRuntime(services);
   const schedule = createScheduleRuntime(services, (id) => accounts?.service.describeAccount(id) ?? Promise.resolve(null));
   const routes = createApiRoutes<AppBindings>({
@@ -235,6 +237,7 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
     resolveNowPlaying: () => nowPlaying,
     resolveUpload: () => upload,
     resolveSchedule: () => schedule,
+    resolveAutoDj: () => autoDj,
     resolveCoordinator: () => services.coordinator,
     resolveSettings: () => services.settings ?? null,
     resolveVoice: () => services.voiceShows ?? null,

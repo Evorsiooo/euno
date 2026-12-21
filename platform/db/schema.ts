@@ -302,6 +302,8 @@ export const shows = sqliteTable(
     repeat: text("repeat").notNull(),
     untilDate: text("until_date"),
     skipDatesJson: text("skip_dates_json").notNull(),
+    /** What Auto-DJ plays during the show when no DJ is live; null for the usual rotation. */
+    playlistId: text("playlist_id").references(() => playlists.id, { onDelete: "set null" }),
     createdAtUtcMs: integer("created_at_utc_ms").notNull(),
   },
   (table) => [
@@ -319,4 +321,15 @@ export const scheduleState = sqliteTable("schedule_state", {
   id: integer("id").primaryKey(),
   revision: integer("revision").notNull(),
   lastToken: text("last_token").notNull(),
+});
+
+/**
+ * The Auto-DJ timeline of a channel (Phase 4 step 3): one JSON document, written only when it is filled further.
+ * `revision` guards the write, so of two requests that advance at the same moment only one wins.
+ */
+export const autoDjState = sqliteTable("auto_dj_state", {
+  channelId: text("channel_id").primaryKey(),
+  revision: integer("revision").notNull(),
+  stateJson: text("state_json").notNull(),
+  updatedAtUtcMs: integer("updated_at_utc_ms").notNull(),
 });

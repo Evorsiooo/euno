@@ -33,6 +33,7 @@ import { PLAYLISTS_GROUP, ROTATION_GROUP } from "./playlistsGroup";
 import { PLAYER_GROUP, TAB_OWNERSHIP_GROUP } from "./playerGroup";
 import { PREPARE_GROUP } from "./prepareGroup";
 import { SCHEDULE_GROUP } from "./scheduleGroup";
+import { AUTO_DJ_GROUP } from "./autoDjGroup";
 import { STATION_GROUP } from "./stationGroup";
 import { LISTENER_VOICE_GROUP } from "./listenerVoiceGroup";
 import { defineGroup, flag, idList, int, intList, num, originList, rate, type GroupValues, type SettingsGroup } from "./fields";
@@ -383,6 +384,7 @@ export const SETTINGS_GROUPS = {
   rotation: ROTATION_GROUP,
   prepare: PREPARE_GROUP,
   schedule: SCHEDULE_GROUP,
+  autoDj: AUTO_DJ_GROUP,
   station: STATION_GROUP,
   appearance: APPEARANCE_GROUP,
   homepage: HOMEPAGE_GROUP,

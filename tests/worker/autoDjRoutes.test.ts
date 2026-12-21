@@ -1,0 +1,160 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { SqlAutoDjStore } from "../../platform/adapters/autoDj";
+import { SqlLibraryStore } from "../../platform/adapters/library";
+import { SqlNowPlayingStore } from "../../platform/adapters/nowPlaying";
+import { SqlPlaylistStore } from "../../platform/adapters/playlists";
+import type { ObjectStorage } from "../../platform/contracts";
+import { createApp } from "../../worker/app";
+import { parseAppConfig } from "../../worker/config";
+import { makeServices } from "./support/services";
+
+const NOW = Date.parse("2026-03-02T10:00:00Z");
+const storage = { getPublicUrl: (_target: string, key: string) => `https://cdn.test/${key}` } as unknown as ObjectStorage;
+const NO_CUES = { startMs: null, introMs: null, outroMs: null, endMs: null };
+
+function build() {
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+  const services = makeServices({ storage });
+  const app = createApp(services, parseAppConfig({ SESSION_SECRET: "euno-session-secret-0123456789abcdef", SETUP_CODE: "code" }));
+  const db = services.usage.database;
+  const library = new SqlLibraryStore(db);
+  const addTrack = async (n: number, isJingle = false) => {
+    const id = `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
+    await db.execute(
+      "INSERT INTO stored_objects (id, target_id, object_key, content_hash_sha256, bytes, content_type, ref_count, created_at_utc_ms) VALUES (?, 'main', ?, ?, 10, 'audio/mpeg', 1, 1)",
+      [`obj-${n}`, `audio/${n}.mp3`, `hash-${n}`],
+    );
+    await library.add({
+      id, storedObjectId: `obj-${n}`, title: `Song ${n}`, artist: `Artist ${n}`, album: `Album ${n}`, durationMs: 180_000,
+      bpm: null, energy: null, camelotKey: null, integratedLufs: null, cues: NO_CUES, isJingle, allowLoopMix: false, createdAtUtcMs: n,
+    });
+    return id;
+  };
+  const get = (path: string) => app.request(`https://euno.test${path}`);
+  return { services, db, addTrack, get, playlists: new SqlPlaylistStore(db), nowPlaying: new SqlNowPlayingStore(db) };
+}
+
+interface Timeline {
+  serverTimeUtcMs: number;
+  items: { itemId: string; trackId: string; mediaUrl: string; startUtcMs: number; durationMs: number }[];
+  tracks: Record<string, { title: string; artist: string; album: string }>;
+}
+const rows = async (t: ReturnType<typeof build>) => (await t.db.query<{ revision: number }>("SELECT revision FROM auto_dj_state")).rows;
+
+afterEach(() => vi.useRealTimers());
+
+describe("GET /api/timeline", () => {
+  it("builds a timeline from the library when no playlist has tracks, and writes the now-playing row", async () => {
+    const t = build();
+    await t.addTrack(1);
+    await t.addTrack(2);
+    const res = await t.get("/api/timeline");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toMatch(/^public, max-age=\d+/);
+    const body = await res.json<Timeline>();
+    expect(body.serverTimeUtcMs).toBe(NOW);
+    expect(body.items[0]).toMatchObject({ startUtcMs: NOW });
+    expect(body.items[0]?.mediaUrl).toMatch(/^https:\/\/cdn\.test\/audio\/\d\.mp3$/);
+    expect(body.tracks[body.items[0]!.trackId]?.title).toMatch(/^Song \d$/);
+    const stored = await t.nowPlaying.read("default");
+    expect(stored?.snapshot).toMatchObject({ mode: "auto_dj", track: { startedAtUtcMs: NOW } });
+  });
+
+  it("writes once however many ask, until the timeline runs low", async () => {
+    const t = build();
+    await t.addTrack(1);
+    const first = await (await t.get("/api/timeline")).json<Timeline>();
+    await Promise.all([t.get("/api/timeline"), t.get("/api/now-playing"), t.get("/api/timeline")]);
+    expect(await rows(t)).toEqual([{ revision: 1 }]);
+    vi.setSystemTime(NOW + 14 * 60_000);
+    const later = await (await t.get("/api/timeline")).json<Timeline>();
+    expect(await rows(t)).toEqual([{ revision: 2 }]);
+    const onAir = later.items.find((item) => item.startUtcMs + item.durationMs > NOW + 14 * 60_000);
+    expect(first.items.map((item) => item.itemId)).toContain(onAir?.itemId);
+  });
+
+  it("gives every listener the same timeline when two requests advance at once", async () => {
+    const t = build();
+    await t.addTrack(1);
+    await t.addTrack(2);
+    await t.addTrack(3);
+    const [a, b] = await Promise.all([t.get("/api/timeline"), t.get("/api/timeline?x=1")]);
+    expect((await a.json<Timeline>()).items).toEqual((await b.json<Timeline>()).items);
+  });
+
+  it("answers an empty timeline for an empty library, and never creates a row for an unknown channel", async () => {
+    const t = build();
+    expect((await (await t.get("/api/timeline")).json<Timeline>()).items).toEqual([]);
+    await t.addTrack(1);
+    expect((await (await t.get("/api/timeline?channelId=nope")).json<Timeline>()).items).toEqual([]);
+    expect(await rows(t)).toEqual([]);
+    expect(await t.nowPlaying.read("nope")).toBeNull();
+  });
+
+  it("does not name a track hidden by Jingle Mode", async () => {
+    const t = build();
+    const id = await t.addTrack(1);
+    const playlistId = "00000000-0000-0000-0000-0000000000a1";
+    await t.playlists.create(playlistId, { name: "IDs", mode: "general", interval: null, weight: 1, jingleMode: true, enabled: true }, NOW);
+    await t.playlists.addTracks(playlistId, [id]);
+    const body = await (await t.get("/api/timeline")).json<Timeline>();
+    expect(body.items.length).toBeGreaterThan(0);
+    expect(body.tracks).toEqual({});
+    expect((await t.nowPlaying.read("default"))?.snapshot.track).toBeNull();
+  });
+
+  it("leaves a live show's now-playing row alone", async () => {
+    const t = build();
+    await t.addTrack(1);
+    await t.nowPlaying.write("default", { mode: "live", track: null, voiceLive: true }, 1);
+    await t.get("/api/timeline");
+    expect((await t.nowPlaying.read("default"))?.snapshot.mode).toBe("live");
+  });
+
+  it("plays the library between station IDs when the only playlist is an every-X one", async () => {
+    const t = build();
+    const id = await t.addTrack(1);
+    await t.addTrack(2);
+    await t.addTrack(3);
+    const playlistId = "00000000-0000-0000-0000-0000000000a2";
+    await t.playlists.create(playlistId, { name: "IDs", mode: "once_per_x_songs", interval: 2, weight: 1, jingleMode: true, enabled: true }, NOW);
+    await t.playlists.addTracks(playlistId, [id]);
+    const body = await (await t.get("/api/timeline")).json<Timeline>();
+    const ids = body.items.map((item) => item.trackId);
+    expect(ids.filter((trackId) => trackId !== id).length).toBeGreaterThan(ids.length / 2);
+    expect(ids).toContain(id);
+  });
+
+  it("reads many sequential playlists in few queries and continues each after its cursor", async () => {
+    const t = build();
+    const ids = [await t.addTrack(1), await t.addTrack(2), await t.addTrack(3)];
+    const cursors = [];
+    for (let n = 0; n < 40; n += 1) {
+      const playlistId = `00000000-0000-0000-0001-${String(n).padStart(12, "0")}`;
+      await t.playlists.create(playlistId, { name: `P${n}`, mode: "sequential", interval: null, weight: 1, jingleMode: false, enabled: true }, NOW);
+      await t.playlists.addTracks(playlistId, ids);
+      cursors.push({ playlistId, after: n === 0 ? { position: (await t.playlists.tracks(playlistId, { limit: 10 }))[1]!.position, trackId: ids[1]! } : null });
+    }
+    const query = vi.spyOn(t.db, "query");
+    const rows = await new SqlAutoDjStore(t.db).inOrder(cursors, 2);
+    expect(query).toHaveBeenCalledTimes(2);
+    const of = (playlistId: string) => rows.filter((row) => row.playlistId === playlistId).map((row) => row.id);
+    expect(of(cursors[0]!.playlistId).sort()).toEqual([ids[0], ids[2]].sort());
+    expect(of(cursors[39]!.playlistId).sort()).toEqual([ids[0], ids[1]].sort());
+  });
+
+  it("still answers with the stored timeline when a refill fails", async () => {
+    const t = build();
+    await t.addTrack(1);
+    const first = await (await t.get("/api/timeline")).json<Timeline>();
+    vi.setSystemTime(NOW + 14 * 60_000);
+    await t.db.execute("ALTER TABLE playlists RENAME TO playlists_gone");
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const res = await t.get("/api/timeline");
+    expect(res.status).toBe(200);
+    expect((await res.json<Timeline>()).items.at(-1)).toEqual(first.items.at(-1));
+    expect(quiet).toHaveBeenCalled();
+    quiet.mockRestore();
+  });
+});
+

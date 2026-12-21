@@ -12,10 +12,11 @@ interface ShowRow extends Record<string, unknown> {
   readonly repeat: string;
   readonly until_date: string | null;
   readonly skip_dates_json: string;
+  readonly playlist_id: string | null;
   readonly created_at_utc_ms: number;
 }
 
-const COLUMNS = "id, title, description, dj_ids_json, start_date, start_time, duration_minutes, repeat, until_date, skip_dates_json, created_at_utc_ms";
+const COLUMNS = "id, title, description, dj_ids_json, start_date, start_time, duration_minutes, repeat, until_date, skip_dates_json, playlist_id, created_at_utc_ms";
 
 function stringList(json: string): readonly string[] {
   try {
@@ -38,6 +39,7 @@ function toShow(row: ShowRow): StoredShow {
     repeat: row.repeat as ShowRepeat,
     untilDate: row.until_date,
     skipDates: stringList(row.skip_dates_json),
+    playlistId: row.playlist_id,
     createdAtUtcMs: row.created_at_utc_ms,
   };
 }
@@ -62,7 +64,7 @@ export class SqlScheduleStore implements ScheduleStore {
     const [guard] = await this.db.batch([
       { sql: GUARD, params: [token, expectedRevision] },
       {
-        sql: `INSERT OR REPLACE INTO shows (${COLUMNS}) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${STILL_MINE}`,
+        sql: `INSERT OR REPLACE INTO shows (${COLUMNS}) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${STILL_MINE}`,
         params: [
           show.id,
           show.title,
@@ -74,6 +76,7 @@ export class SqlScheduleStore implements ScheduleStore {
           show.repeat,
           show.untilDate,
           JSON.stringify(show.skipDates),
+          show.playlistId,
           Math.trunc(show.createdAtUtcMs),
           token,
         ],
