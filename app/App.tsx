@@ -3,6 +3,8 @@ import { AuditScreen } from "./features/audit/ui/audit-screen";
 import { OverviewScreen } from "./features/setup/ui/overview-screen";
 import { AppearanceScreen } from "./features/look-settings/ui/appearance-screen";
 import { HomepageScreen } from "./features/look-settings/ui/homepage-screen";
+import { UpdateNotice } from "./features/updates/ui/update-notice";
+import { UpdatesScreen } from "./features/updates/ui/updates-screen";
 import { VoiceScreen } from "./features/voice-settings/ui/voice-screen";
 import { PlaylistsScreen } from "./features/playlists/ui/playlists-screen";
 import { ScheduleScreen } from "./features/schedule-admin/ui/schedule-screen";
@@ -46,7 +48,7 @@ function LibraryPage() {
 
 /** The screens built so far, by address. Every other address still shows the empty frame (Phase 4 builds them one step at a time). */
 const SCREENS: Readonly<Record<string, () => ReactNode>> = {
-  "/admin": () => <OverviewScreen onNavigate={navigate} />,
+  "/admin": () => <OverviewScreen onNavigate={navigate} notice={<UpdateNotice onNavigate={navigate} />} />,
   "/admin/playlists": () => <PlaylistsScreen />,
   "/admin/schedule": () => <ScheduleScreen />,
   "/schedule": () => <SchedulePage />,
@@ -56,6 +58,7 @@ const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/admin/settings/appearance": () => <AppearanceScreen />,
   "/admin/settings/homepage": () => <HomepageScreen />,
   "/admin/settings/voice": () => <VoiceScreen />,
+  "/admin/settings/updates": () => <UpdatesScreen />,
   "/admin/settings/rotation": () => <RotationScreen />,
   "/admin/settings/audit-log": () => <AuditScreen />,
 };

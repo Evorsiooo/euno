@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from "react";
+import { useState, type MouseEvent, type ReactNode } from "react";
 import { Button } from "../../../shared/ui/button";
 import { Icon } from "../../../shared/ui/icons";
 import { Skeleton } from "../../../shared/ui/loading";
@@ -69,7 +69,7 @@ function Body({ state, reload, showDone, onNavigate }: { state: SetupState; relo
 }
 
 /** The Admin Overview (ux-spec 5). For now it holds the setup checklist; later steps add the station status blocks above it. */
-export function OverviewScreen({ onNavigate }: { onNavigate: (path: string) => void }) {
+export function OverviewScreen({ onNavigate, notice }: { onNavigate: (path: string) => void; notice?: ReactNode }) {
   const { state, reload } = useSetup();
   const [showDone, setShowDone] = useState(false);
   const finished = state.status === "ready" && state.items.every((item) => item.done);
@@ -87,6 +87,7 @@ export function OverviewScreen({ onNavigate }: { onNavigate: (path: string) => v
       />
       <div className="flex min-w-0 flex-col gap-4 p-4 tablet:p-6">
         <Body state={state} reload={reload} showDone={showDone} onNavigate={onNavigate} />
+        {notice}
       </div>
     </>
   );
