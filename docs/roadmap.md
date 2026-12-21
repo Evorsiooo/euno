@@ -427,6 +427,8 @@ Cloudflare is the main test target for the whole site; other hosts are tested on
 - [ ] A local-disk storage adapter for always-on hosts (ADR3.3, multi-host 3) (no phase named)
 - [ ] Node host keeps a shared answer cache or says it does not (RM P2 step 13)
 - [ ] Non-R2 providers' ranged reads and conditional writes, R2 card and public-access automation, D1 DDL and `RETURNING`, Turso over HTTP, deploy-button migration, a multi-instance race (ADR3, multi-host, R pr-20)
+- [ ] RealtimeKit on a real account: no log request leaves a listener's browser and no mic prompt appears (R pr-85, ADR1.2)
+- [ ] Public player and embed on real phones: volume, autoplay, lock screen, in-app browsers (RM step 3)
 - [ ] Layout and playback checked on Firefox and real Safari (R phase-3-final)
 - [ ] A real station with real tracks and a real R2 or S3 bucket; a Docker build (RM step 3)
 - [ ] "Still here" and dropped-connection handling per voice provider on real accounts (RM step 3)

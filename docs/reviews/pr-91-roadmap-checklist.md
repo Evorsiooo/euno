@@ -9,4 +9,6 @@ Independent read-only review, 2026-12-21, of commit 05a6960, with the lines chan
 
 **Ticked boxes.** The reviewer marked each box VERIFIED, PARTIAL, NOT BUILT or CANNOT VERIFY BY READING. Only VERIFIED boxes are ticked. VERIFIED means built and wired, judged by reading the code. No tests were run by the reviewer, and no real account or phone was used.
 
-**Not built or not wired in finished phases (VERIFIED by reading):** round-trip filtering of the player clock, the browser engine profile, the device tier ladder, tab ownership, the studio audio pieces, shows keyed by channel, storage pooling.
+**Not built or not wired in finished phases (VERIFIED by reading):** round-trip filtering of the player clock, the browser engine profile, the device tier ladder, tab ownership, the studio audio pieces, shows keyed by channel, storage pooling, harmonic and energy flow (inert).
+
+**Recheck of the fixes: BLOCK (small).** Two missing boxes (RealtimeKit privacy run, real phones) and one stale line in `AGENTS.md`; fixed.
