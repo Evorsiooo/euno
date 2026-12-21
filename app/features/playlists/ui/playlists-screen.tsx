@@ -20,7 +20,7 @@ function Rows({ playlists, onOpen }: { playlists: readonly PlaylistRow[]; onOpen
           <TableHeaderCell className={cx("w-1/3", PHONE_HIDDEN)}>How it plays</TableHeaderCell>
           <TableHeaderCell numeric className="w-20">Tracks</TableHeaderCell>
           <TableHeaderCell className={cx("w-20", PHONE_HIDDEN)}>Status</TableHeaderCell>
-          <TableHeaderCell className="w-20">
+          <TableHeaderCell className="w-24">
             <span className="sr-only">Actions</span>
           </TableHeaderCell>
         </TableRow>
