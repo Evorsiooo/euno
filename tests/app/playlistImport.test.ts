@@ -27,7 +27,7 @@ describe("importPlaylist", () => {
       { path: "/api/admin/playlists/tracks/add", body: { id: "pl1", trackIds: ["t-a", "t-b"] } },
       { path: "/api/admin/playlists/tracks/add", body: { id: "pl1", trackIds: ["t-c"] } },
     ]);
-    expect(report).toEqual({ playlistName: "Morning mix", result: "done", added: 3, missing: ["missing.mp3"], repeats: 1, skipped: 1, truncated: false });
+    expect(report).toEqual({ playlistName: "Morning mix", result: "done", added: 3, missing: ["missing.mp3"], unavailable: [], repeats: 1, skipped: 1, truncated: false });
   });
   it("makes no playlist when nothing matches", async () => {
     const { calls, send } = fake();
@@ -75,5 +75,24 @@ describe("reportLines and readPlaylistText", () => {
     expect(read).toBe(false);
     expect(await readPlaylistText({ size: 3, text: async () => "abc" }, 100)).toBe("abc");
     expect(await readPlaylistText({ size: 3, text: async () => { throw new Error("no"); } }, 100)).toBeNull();
+  });
+});
+
+describe("entries whose file is not a new track", () => {
+  it("lists them apart from entries with no matching file", async () => {
+    const sent: unknown[] = [];
+    const report = await importPlaylist({
+      fileName: "mix.m3u",
+      text: "a.mp3\nstored.mp3\nnowhere.mp3\n",
+      added: [{ fileName: "a.mp3", trackId: "t1" }],
+      unavailable: ["Stored.mp3"],
+      limits: { maxFileBytes: 1000, maxEntries: 100, maxTracksPerChange: 50, maxNameLength: 100 },
+      send: async (path, body) => (sent.push({ path, body }), path.endsWith("/save") ? { status: 200, body: { id: "p" } } : { status: 200, body: { added: 1 } }),
+    });
+    expect(report.unavailable).toEqual(["stored.mp3"]);
+    expect(report.missing).toEqual(["nowhere.mp3"]);
+    const lines = reportLines(report).join(" ");
+    expect(lines).toContain("Skipped 1 entry whose file was already in the Library or could not be added: stored.mp3.");
+    expect(lines).toContain("Skipped 1 entry with no matching file: nowhere.mp3.");
   });
 });

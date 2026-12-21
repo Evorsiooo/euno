@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../../shared/ui/button";
 import { TextField } from "../../../shared/ui/field";
 import { Section } from "../../../shared/ui/section";
-import { useGroup } from "../model/useGroup";
-import { ResultNotice } from "./result-notice";
-import { SettingsPage } from "./settings-page";
+import { useGroup } from "../../../entities/settings/useGroup";
+import { ResultNotice } from "../../../shared/ui/result-notice";
+import { SettingsPage } from "../../../shared/ui/settings-page";
 import { badFields, FIELDS, rotationBody, rotationFromSettings, sameRotation, type RotationForm } from "../model/rotation";
 
 function Form({ initial, onSave, onEdit, saving, result }: { initial: RotationForm; onSave: (body: unknown) => void; onEdit: () => void; saving: boolean; result: Parameters<typeof ResultNotice>[0]["result"] }) {
@@ -21,13 +21,18 @@ function Form({ initial, onSave, onEdit, saving, result }: { initial: RotationFo
     if (result === "saved") setBaseline(sent.current);
   }, [result]);
   const bad = tried ? badFields(form) : [];
-  const dirty = !sameRotation(form, baseline);
+  // "Saved" ends "unsaved" in the same render; the baseline catches up in a later effect.
+  const dirty = result !== "saved" && !sameRotation(form, baseline);
+  // Read at the moment the page closes, so the answer never lags a render behind.
+  const dirtyNow = useRef(dirty);
+  dirtyNow.current = dirty;
   useEffect(() => {
-    if (!dirty) return undefined;
-    const guard = (event: BeforeUnloadEvent) => event.preventDefault();
+    const guard = (event: BeforeUnloadEvent) => {
+      if (dirtyNow.current) event.preventDefault();
+    };
     window.addEventListener("beforeunload", guard);
     return () => window.removeEventListener("beforeunload", guard);
-  }, [dirty]);
+  }, []);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setTried(true);

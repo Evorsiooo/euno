@@ -4,9 +4,9 @@ import { SelectField } from "../../../shared/ui/select";
 import { Slider } from "../../../shared/ui/slider";
 import { ACCENT_FILL_LIGHTNESS, ACCENT_LABEL, THEME_CHOICES, type ThemeChoice } from "../../../../core";
 import { MAX_CHROMA, THEME_LABELS, appearanceFromSettings, labelContrast, roundTo, type Appearance } from "../model/appearance";
-import { useGroup, type SaveResult } from "../model/useGroup";
-import { ResultNotice } from "./result-notice";
-import { SettingsPage } from "./settings-page";
+import { useGroup, type SaveResult } from "../../../entities/settings/useGroup";
+import { ResultNotice } from "../../../shared/ui/result-notice";
+import { SettingsPage } from "../../../shared/ui/settings-page";
 
 /**
  * A sample of the accent as the main button will look: fill at 74% lightness, label in a very dark tint of the hue. It is drawn with

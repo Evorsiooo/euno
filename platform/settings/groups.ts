@@ -26,6 +26,8 @@ import {
 import { APPEARANCE_GROUP, HOMEPAGE_GROUP } from "./lookGroups";
 import { ACCOUNTS_GROUP } from "./accountsGroup";
 import { AUDIT_GROUP } from "./auditGroup";
+import { EMBED_GROUP } from "./embedGroup";
+import { STORAGE_GROUP } from "./storageGroup";
 import { LIBRARY_GROUP } from "./libraryGroup";
 import { PLAYLISTS_GROUP, ROTATION_GROUP } from "./playlistsGroup";
 import { PLAYER_GROUP, TAB_OWNERSHIP_GROUP } from "./playerGroup";
@@ -314,19 +316,6 @@ export const HTTP_GROUP = defineGroup("http", "admin", {
   preflightMaxAgeSeconds: int(600, 0, 86_400),
 });
 
-/**
- * The main storage bucket (group 17): whether new uploads may go there, its order among buckets,
- * and the size where uploads move on to the next bucket. The seed cap is the R2 free allowance
- * (10 GB-month a month, VERIFIED in Cloudflare's R2 pricing page on 2026-12-11), counted as
- * 10,000,000,000 bytes to stay on the safe side of either meaning of "GB". Uploads stop there
- * until the admin raises it.
- */
-export const STORAGE_GROUP = defineGroup("storage", "admin", {
-  primaryEnabled: flag(true),
-  primaryPriority: int(0, 0, 1_000),
-  primarySoftCapBytes: int(10_000_000_000, 0, Number.MAX_SAFE_INTEGER),
-});
-
 /** Studio command limits (group 14). */
 export const STUDIO_PROTOCOL_GROUP = defineGroup("studioProtocol", "public", {
   /** Recent commands kept so a late listener can catch up. */
@@ -386,6 +375,7 @@ export const SETTINGS_GROUPS = {
   homepage: HOMEPAGE_GROUP,
   player: PLAYER_GROUP,
   listenerVoice: LISTENER_VOICE_GROUP,
+  embed: EMBED_GROUP,
 } as const;
 
 /** The `server` setting group: timeouts, caches and retry timings. */
