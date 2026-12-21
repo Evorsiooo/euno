@@ -1,4 +1,5 @@
 import { cx } from "../../../shared/ui/cx";
+import { Strip } from "../../../shared/ui/strip";
 import { dayLabel, dayOf, nowAndNext, timeRange } from "../model/calendar";
 import type { Show } from "../model/scheduleApi";
 
@@ -8,7 +9,7 @@ export function NowStrip({ shows, timeZone, nowMs, today }: { shows: readonly Sh
   const startOf = (utcMs: number, end: number) => timeRange(utcMs, end, timeZone).slice(0, 5);
   const nextText = next === null ? "" : `${next.show.title}, ${dayOf(next.date) === today ? "today" : dayLabel(dayOf(next.date))} ${startOf(next.startUtcMs, next.endUtcMs)}`;
   return (
-    <div className="flex min-w-0 items-center gap-2 border-b border-line bg-surface px-4 py-2 text-caption">
+    <Strip className="text-caption">
       <span aria-hidden="true" className={cx("size-2 shrink-0 rounded-pill", current === null ? "bg-line-strong" : "bg-synced")} />
       <p className="min-w-0 break-anywhere">
         {current === null ? (
@@ -20,6 +21,7 @@ export function NowStrip({ shows, timeZone, nowMs, today }: { shows: readonly Sh
           </>
         )}
       </p>
-    </div>
+      <p className="ml-auto min-w-0 break-anywhere text-fg-muted">Times in {timeZone}</p>
+    </Strip>
   );
 }

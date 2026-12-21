@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../../shared/ui/button";
-import { cx } from "../../../shared/ui/cx";
 import { Dialog } from "../../../shared/ui/dialog";
 import { Heading } from "../../../shared/ui/heading";
 import { Skeleton } from "../../../shared/ui/loading";
 import { EmptyState, ErrorState } from "../../../shared/ui/states";
 import { StatusBadge } from "../../../shared/ui/status-badge";
+import { Strip } from "../../../shared/ui/strip";
 import { Timetable, type TimetableColumn } from "../../../shared/ui/timetable";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { blocksOn, minuteOfDay, usePublicSchedule, weekFrom, type Day, type PublicShow } from "../model/publicSchedule";
@@ -24,26 +24,27 @@ function useNow(offsetMs: number): number {
 
 const label = (day: number, weekday: "long" | "short") => new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday, day: "numeric", month: weekday === "long" ? "long" : "short" }).format(day * 86_400_000);
 
-function ShowCard({ show, nowMs, timeZone }: { show: PublicShow; nowMs: number; timeZone: string }) {
+function ShowRow({ show, nowMs, timeZone }: { show: PublicShow; nowMs: number; timeZone: string }) {
   const onNow = show.startUtcMs <= nowMs && nowMs < show.endUtcMs;
-  const time = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit" });
   return (
-    <li className={cx("flex min-w-0 flex-col items-start gap-1 rounded-control border bg-surface p-3", onNow ? "border-synced" : "border-line")}>
-      {onNow ? <StatusBadge signal="synced">On now</StatusBadge> : null}
-      <span className="text-caption break-anywhere text-fg-muted">{`${time.format(show.startUtcMs)} to ${time.format(show.endUtcMs)}`}</span>
-      <span className="min-w-0 font-semibold break-anywhere">{show.title}</span>
-      {show.hosts.length === 0 ? null : <span className="text-caption break-anywhere text-fg-muted">With {show.hosts.join(", ")}</span>}
-      {show.description === "" ? null : <span className="text-caption break-anywhere">{show.description}</span>}
+    <li className="flex min-w-0 gap-3 border-b border-line bg-surface px-3 py-2">
+      <span className="w-18 shrink-0 text-caption font-semibold tabular-nums">{timeText(show, timeZone)}</span>
+      <span className="flex min-w-0 flex-1 flex-col items-start">
+        <span className="font-semibold break-anywhere">{show.title}</span>
+        {onNow ? <StatusBadge signal="synced">On now</StatusBadge> : null}
+        {show.hosts.length === 0 ? null : <span className="text-caption break-anywhere text-fg-muted">With {show.hosts.join(", ")}</span>}
+        {show.description === "" ? null : <span className="text-caption break-anywhere">{show.description}</span>}
+      </span>
     </li>
   );
 }
 
 function DayShows({ day, nowMs, timeZone }: { day: Day; nowMs: number; timeZone: string }) {
-  if (day.shows.length === 0) return <p className="text-caption break-anywhere text-fg-muted">No shows. Auto-DJ music plays.</p>;
+  if (day.shows.length === 0) return <p className="border-b border-line bg-surface px-3 py-3 text-caption break-anywhere text-fg-muted">No shows. Auto-DJ music plays.</p>;
   return (
-    <ul className="flex min-w-0 flex-col gap-2">
+    <ul className="flex min-w-0 flex-col">
       {day.shows.map((show) => (
-        <ShowCard key={`${show.showId}-${show.startUtcMs}`} show={show} nowMs={nowMs} timeZone={timeZone} />
+        <ShowRow key={`${show.showId}-${show.startUtcMs}`} show={show} nowMs={nowMs} timeZone={timeZone} />
       ))}
     </ul>
   );
@@ -96,17 +97,17 @@ function NarrowWeek({ days, nowMs, timeZone }: { days: readonly Day[]; nowMs: nu
   const [picked, setPicked] = useState<number | null>(null);
   const shown = days.find((d) => d.day === picked) ?? days[0];
   return (
-    <div className="flex min-w-0 flex-col gap-3 p-4 tablet:hidden">
-      <div role="group" aria-label="Day" className="flex min-w-0 flex-wrap gap-2">
+    <div className="flex min-w-0 flex-col tablet:hidden">
+      <Strip role="group" aria-label="Day">
         {days.map((d) => (
           <Button key={d.day} aria-pressed={d === shown} variant={d === shown ? "strong" : "secondary"} onClick={() => setPicked(d.day)}>
             {label(d.day, "short")}
           </Button>
         ))}
-      </div>
+      </Strip>
       {shown === undefined ? null : (
-        <section aria-label={label(shown.day, "long")} className="flex min-w-0 flex-col gap-2">
-          <Heading level={2} size="title">
+        <section aria-label={label(shown.day, "long")} className="flex min-w-0 flex-col">
+          <Heading level={2} size="title" className="border-b border-line bg-surface-muted px-3 py-2 text-caption">
             {label(shown.day, "long")}
           </Heading>
           <DayShows day={shown} nowMs={nowMs} timeZone={timeZone} />
@@ -140,7 +141,9 @@ export function SchedulePage() {
         </EmptyState>
       ) : (
         <div className="flex min-w-0 flex-1 flex-col">
-          <p className="border-b border-line bg-surface px-4 py-2 text-caption break-anywhere text-fg-muted">Times in your time zone: {timeZone}</p>
+          <Strip className="text-caption">
+            <p className="min-w-0 break-anywhere text-fg-muted">Times in your time zone: {timeZone}</p>
+          </Strip>
           <NarrowWeek days={weekFrom(state.shows, nowMs, timeZone, state.toUtcMs)} nowMs={nowMs} timeZone={timeZone} />
           <div className="hidden min-w-0 flex-1 flex-col tablet:flex">
             <WideWeek days={weekFrom(state.shows, nowMs, timeZone, state.toUtcMs)} shows={state.shows} nowMs={nowMs} timeZone={timeZone} />
