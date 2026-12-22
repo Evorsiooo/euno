@@ -12,6 +12,7 @@ import { createUploadRuntime } from "./libraryUpload";
 import { createScheduleRuntime } from "./schedule";
 import { createImageRuntime } from "./images";
 import { pictureOwnerExists } from "./pictureOwners";
+import { makeUpdatesRuntime } from "./updates";
 import { SETTINGS_GROUPS } from "../platform/settings";
 import type { VoiceRouter } from "../platform/adapters/voice";
 import {
@@ -232,6 +233,7 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
   const upload = createUploadRuntime(services);
   const images = createImageRuntime(services, pictureOwnerExists(services));
   const schedule = createScheduleRuntime(services, (id) => accounts?.service.describeAccount(id) ?? Promise.resolve(null), images);
+  const updates = makeUpdatesRuntime({ settings: services.settings === undefined ? null : () => services.settings!.get("updates") });
   const routes = createApiRoutes<AppBindings>({
     resolveAccounts: () => accounts,
     resolveAudit: () => audit,
@@ -242,6 +244,7 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
     resolveSchedule: () => schedule,
     resolveImages: () => images,
     resolveAutoDj: () => autoDj,
+    resolveUpdates: () => updates,
     resolveCoordinator: () => services.coordinator,
     resolveSettings: () => services.settings ?? null,
     resolveVoice: () => services.voiceShows ?? null,

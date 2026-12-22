@@ -82,7 +82,7 @@ for (const theme of THEMES) {
       await expect(page.getByRole("region", { name: "Radio player" })).toContainText("Averyvery");
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
       const link = await page.getByRole("link", { name: "Open station" }).boundingBox();
-      expect(link?.height ?? 0).toBeGreaterThanOrEqual(32);
+      expect(link?.height ?? 0).toBeGreaterThanOrEqual(44);
     });
   }
 }

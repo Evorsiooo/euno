@@ -35,7 +35,9 @@ function parseState(json: string): VoiceSessionState | null {
   for (const [provider, room] of Object.entries(value.rooms)) {
     if (typeof room === "string") rooms[provider] = room;
   }
-  return { channelId, sessionId, activeProviderId, usedProviderIds: used, rooms };
+  const { leaseEpoch } = value;
+  const state = { channelId, sessionId, activeProviderId, usedProviderIds: used, rooms };
+  return typeof leaseEpoch === "number" ? { ...state, leaseEpoch } : state;
 }
 
 /**

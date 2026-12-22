@@ -29,8 +29,7 @@ export function TextField({ label, hideLabel = false, hint, error, className, ..
         {search ? <Icon name="search" className="pointer-events-none absolute left-2.5 size-4 text-fg-muted" /> : null}
         <Field.Control
           className={cx(
-            // 16 px text on a phone, so that iOS does not zoom into a focused field.
-            "min-h-touch w-full min-w-0 rounded-control border border-line-strong bg-surface text-title text-fg tablet:text-body data-invalid:border-error data-disabled:opacity-50",
+            "min-h-touch w-full min-w-0 rounded-control border border-line-strong bg-surface text-body text-fg data-invalid:border-error data-disabled:opacity-50",
             search ? "pr-2.5 pl-8" : "px-2.5",
           )}
           {...control}

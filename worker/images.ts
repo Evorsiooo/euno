@@ -59,9 +59,11 @@ export function makeImageRuntime(deps: ImageDeps): PictureService {
 
   async function find(userId: string, input: PictureAttach): Promise<Found> {
     const known = await deps.store.findByHash(input.hash);
-    if (known !== null) return { storedObjectId: known.storedObjectId, object: null, pendingId: input.uploadId ?? null };
-    const pending = input.uploadId === undefined ? null : await deps.uploads.getPending(input.uploadId);
-    if (pending === null || pending.createdByUserId !== userId || hashOfImageKey(pending.objectKey) !== input.hash) return { reason: "not_found" };
+    const reserved = input.uploadId === undefined ? null : await deps.uploads.getPending(input.uploadId);
+    // Only the person who made a reservation may use or drop it.
+    const pending = reserved !== null && reserved.createdByUserId === userId && hashOfImageKey(reserved.objectKey) === input.hash ? reserved : null;
+    if (known !== null) return { storedObjectId: known.storedObjectId, object: null, pendingId: pending?.id ?? null };
+    if (pending === null) return { reason: "not_found" };
     return checkPending(pending, input.hash, (await deps.settings()).maxUploadBytes);
   }
 

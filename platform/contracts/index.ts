@@ -117,3 +117,4 @@ export type {
 export type { ScheduleSnapshot, ScheduleStore, StoredShow } from "./schedule";
 export type { AutoDjCursor, AutoDjPlaylist, AutoDjStore, AutoDjTrackRow } from "./autoDj";
 export type { ImageStore, PictureObject, PictureOwnerKind } from "./images";
+export type { ReleaseFeed, ReleaseInfo } from "./releaseFeed";

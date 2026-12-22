@@ -14,7 +14,7 @@ export function Table({ className, label, columns, ...rest }: ComponentProps<"ta
     // Columns are set by the header and nothing scrolls sideways, so the header row can stay under the page bar.
     return (
       <div role="region" aria-label={label} className="min-w-0">
-        <table className={cx("w-full table-fixed border-collapse text-left text-body tablet:*:first:sticky tablet:*:first:top-bar tablet:*:first:z-1", className)} {...rest} />
+        <table className={cx("w-full table-fixed border-collapse text-left text-body desktop:*:first:sticky desktop:*:first:top-bar desktop:*:first:z-1", className)} {...rest} />
       </div>
     );
   }

@@ -100,11 +100,8 @@ function createAcquireLeaseRoute<TBindings>(
       if (!lease.acquired) {
         return leaseConflictResponse("Channel lease held by another host", lease, principal, input.channelId);
       }
-      return Response.json({
-        ok: true,
-        channelId: input.channelId,
-        lease,
-      });
+      // The lifetime, so the browser can time renewals without comparing its clock with the server's.
+      return Response.json({ ok: true, channelId: input.channelId, lease, ttlSeconds });
     },
   });
 }
@@ -143,11 +140,8 @@ function createRenewLeaseRoute<TBindings>(
             : "Channel lease held by another host";
         return leaseConflictResponse(message, lease, principal, input.channelId);
       }
-      return Response.json({
-        ok: true,
-        channelId: input.channelId,
-        lease,
-      });
+      // The lifetime, so the browser can time renewals without comparing its clock with the server's.
+      return Response.json({ ok: true, channelId: input.channelId, lease, ttlSeconds });
     },
   });
 }

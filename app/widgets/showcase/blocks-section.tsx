@@ -42,7 +42,7 @@ function Buttons() {
           </Case>
         ))}
       </Pair>
-      <Case label="Main action size (40 px), disabled, and icon buttons">
+      <Case label="Main action size (48 px), disabled, and icon buttons">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Button variant="primary" size="primary">
             {SHORT}

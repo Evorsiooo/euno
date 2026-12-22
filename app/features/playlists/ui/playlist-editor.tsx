@@ -98,7 +98,7 @@ export function PlaylistEditor({ playlist, limits, atLimit, onChanged, onOpen, o
       <TopBar
         title={playlist === null ? "New playlist" : playlist.name}
         end={
-          <Button variant="secondary" onClick={back}>
+          <Button variant="secondary" onClick={back} className="whitespace-nowrap">
             Back to playlists
           </Button>
         }

@@ -26,7 +26,7 @@ const SIZE: Record<ButtonSize, string> = {
 
 export type ButtonProps = Omit<ComponentProps<typeof BaseButton>, "className"> & {
   variant?: ButtonVariant;
-  /** "primary" is the 40 px size for the one main action of a region (play, go live, end broadcast). */
+  /** "primary" is the 48 px size for the one main action of a region (play, go live, end broadcast). */
   size?: ButtonSize;
   className?: string;
 };
