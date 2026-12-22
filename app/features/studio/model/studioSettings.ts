@@ -33,19 +33,20 @@ export const STUDIO_FALLBACK: StudioSettings = {
   padCount: 8,
 };
 
-function levellerFrom(group: unknown): Leveller | null {
+function levellerFrom(body: unknown): Leveller | null {
+  const group = field(body, "settings", "voiceBed");
   if (field(group, "levellerEnabled") === false) return null;
-  const seed = LEVELLER_SEED;
   const at = (name: string, fallback: number) => {
     const value = field(group, name);
     return typeof value === "number" && Number.isFinite(value) ? value : fallback;
   };
+  const seed = LEVELLER_SEED;
   return {
-    thresholdDb: at("levellerThresholdDb", seed.thresholdDb),
-    kneeDb: at("levellerKneeDb", seed.kneeDb),
-    ratio: at("levellerRatio", seed.ratio),
-    attackMs: at("levellerAttackMs", seed.attackMs),
-    releaseMs: at("levellerReleaseMs", seed.releaseMs),
+    thresholdDb: at("thresholdDb", seed.thresholdDb),
+    kneeDb: at("kneeDb", seed.kneeDb),
+    ratio: at("ratio", seed.ratio),
+    attackMs: at("attackSec", seed.attackMs / 1_000) * 1_000,
+    releaseMs: at("releaseSec", seed.releaseMs / 1_000) * 1_000,
   };
 }
 
@@ -66,33 +67,33 @@ export function studioSettingsFromAnswer(body: unknown): StudioSettings {
     deadAirLevelDb: numberAt("deadAirLevelDb"),
     micLowDb: numberAt("micLowDb"),
     micHighDb: numberAt("micHighDb"),
-    leveller: levellerFrom(group),
+    leveller: levellerFrom(body),
   };
 }
 
 let current = STUDIO_FALLBACK;
-let asked = false;
+let reading: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 
 export const studioSettings = () => current;
 
-/** Reads the settings once, the first time the Studio needs them. A failed read is tried again the next time. */
-export function readStudioSettings(): void {
-  if (asked) return;
-  asked = true;
-  void fetch("/api/station-settings", { credentials: "same-origin" })
+/** Reads the settings once, the first time the Studio needs them. A failed read is tried again the next time. Never rejects. */
+export function readStudioSettings(): Promise<void> {
+  // The time limit keeps a slow answer from holding up going on air.
+  reading ??= fetch("/api/station-settings", { credentials: "same-origin", signal: AbortSignal.timeout(5_000) })
     .then(async (response) => {
       if (response.status !== 200) throw new Error("unavailable");
       current = studioSettingsFromAnswer(await response.json());
       listeners.forEach((listener) => listener());
     })
     .catch(() => {
-      asked = false;
+      reading = null;
     });
+  return reading;
 }
 
 export function useStudioSettings(): StudioSettings {
-  useEffect(readStudioSettings, []);
+  useEffect(() => void readStudioSettings(), []);
   return useSyncExternalStore(
     (listener) => {
       listeners.add(listener);

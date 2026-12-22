@@ -60,7 +60,7 @@ describe("dead air", () => {
   });
 
   it("starts from the same values as the server", () => {
-    expect(studioSettingsFromAnswer({ settings: { studioDefaults: SETTINGS_GROUPS.studioDefaults.defaults } })).toEqual(STUDIO_FALLBACK);
+    expect(studioSettingsFromAnswer({ settings: { studioDefaults: SETTINGS_GROUPS.studioDefaults.defaults, voiceBed: SETTINGS_GROUPS.voiceBed.defaults } })).toEqual(STUDIO_FALLBACK);
   });
 });
 

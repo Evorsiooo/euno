@@ -48,7 +48,7 @@ Short summary; each decision's full text is in one ADR:
      5. CORS and body cap: the `http` group (admin only): `allowedOrigins` (exact origins, seed none), `maxBodyBytes` (seed 65,536, UNVALIDATED; cannot be saved below 4,096 so settings stay savable) and `preflightMaxAgeSeconds` (seed 600). Read by the route layer on every request (step 5).
      6. Studio lease: the `studioLease` group (minimum, maximum and default lifetime). The default of 30 s is a starting value chosen for the new stored default (UNVALIDATED; the old code had no default).
      7 to 9. Playback machine, drift servo, device tier ladder: the `playback`, `driftServo` and `deviceTiers` groups, delivered to the browser by `GET /api/station-settings`.
-     10. Mix and sound: the `transitions` (crossfade, minimal-tier cap, tempo range, tempo return time), `loudness` and `voiceBed` (talk detector, leveller shape) groups. The planner, loudness and leveller functions gained the missing overrides.
+     10. Mix and sound: the `transitions` (crossfade, minimal-tier cap, tempo range, tempo return time), `loudness` and `voiceBed` (the compressor on the DJ's speech; lowering music under a voice has its own settings in `studioDefaults`) groups. The planner, loudness and leveller functions gained the missing overrides.
      11. Track selection weights: the `trackSelection` group; `BaseTrackSelector` takes a tuning.
      12. Clocks: the `clocks` group (output clock, server clock, `@euno/client` timeout floor, default pings and slowest accepted ping).
      13. Other timeouts and caches: the `server` group (settings cache time, Turnstile and storage timeouts, cleanup re-read, usage retry bounds and first flush, public cache time for health and station settings, token clock skew).

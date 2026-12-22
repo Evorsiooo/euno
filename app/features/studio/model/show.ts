@@ -57,13 +57,16 @@ const onAirVoice = {
 // Asked again once the microphone is open: after a reload there was no press, and capturing lets the browser start it.
 const openOnPress: typeof openMic = async () => {
   void airMix.prime();
+  // The admin's values are needed before the voice starts: the first show may be the first thing this tab does.
+  const settings = readStudioSettings();
   const track = await openMic();
+  await settings;
   await airMix.prime();
   return track;
 };
 export const studioMic = createMicControl(studioShow, onAirVoice, openOnPress, createDeadAirWatch({ rules: studioSettings, read: readLevel }));
 studioShow.subscribe(() => {
-  if (studioShow.state().phase === "live") readStudioSettings();
+  if (studioShow.state().phase === "live") void readStudioSettings();
 });
 
 export function useStudioMic(): MicState {

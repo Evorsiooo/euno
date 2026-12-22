@@ -11,7 +11,6 @@ import {
   DEFAULT_STALE_AFTER_MS,
   DEFAULT_STUDIO_LOG_MAX_ENTRIES,
   DEFAULT_STUDIO_MAX_APPLY_AHEAD_MS,
-  DEFAULT_TALK_DETECTOR_CONFIG,
   DEFAULT_TARGET_LUFS,
   DEFAULT_TIER_LADDER_CONFIG,
   DEFAULT_TRACK_SELECTION_TUNING,
@@ -66,7 +65,6 @@ const P = DEFAULT_PLAYBACK_CONFIG;
 const S = DEFAULT_DRIFT_SERVO_CONFIG;
 const T = DEFAULT_TIER_LADDER_CONFIG;
 const K = DEFAULT_TRACK_SELECTION_TUNING;
-const D = DEFAULT_TALK_DETECTOR_CONFIG;
 
 /** Voice: provider order, switching, pausing, and how the provider calls are tuned (groups 1, 2, 3). */
 export const VOICE_GROUP = defineGroup("voice", "admin", {
@@ -194,26 +192,16 @@ export const LOUDNESS_GROUP = defineGroup("loudness", "public", {
   maxTruePeakDb: num(DEFAULT_MAX_TRUE_PEAK_DB, -30, 0),
 });
 
-/** Talk detector and voice leveller for the studio mic (group 10, part 3). UNVALIDATED starting values. */
-export const VOICE_BED_GROUP = defineGroup(
-  "voiceBed",
-  "public",
-  {
-    openThresholdDb: num(D.openThresholdDb, -120, 0),
-    closeThresholdDb: num(D.closeThresholdDb, -120, 0),
-    attackMs: int(D.attackMs, 0, 60_000),
-    holdMs: int(D.holdMs, 0, 60_000),
-    releaseMs: int(D.releaseMs, 0, 60_000),
-    duckGainLinear: num(D.duckGainLinear, 0, 1),
-    maxMakeupGainDb: num(12, 0, 60),
-    ceilingDb: num(-1, -30, 0),
-    kneeDb: num(DEFAULT_VOICE_LEVELLER_SHAPE.kneeDb, 0, 40),
-    ratio: num(DEFAULT_VOICE_LEVELLER_SHAPE.ratio, 1, 20),
-    attackSec: num(DEFAULT_VOICE_LEVELLER_SHAPE.attackSec, 0, 1),
-    releaseSec: num(DEFAULT_VOICE_LEVELLER_SHAPE.releaseSec, 0, 1),
-  },
-  (v) => v.closeThresholdDb <= v.openThresholdDb,
-);
+/** How the DJ's speech is evened out before it goes on air (group 10, part 3). UNVALIDATED starting values. */
+export const VOICE_BED_GROUP = defineGroup("voiceBed", "public", {
+  /** A compressor on the DJ's microphone; the browser adds the gain back itself. Music and line-in are left alone. */
+  levellerEnabled: flag(true),
+  thresholdDb: num(-24, -60, 0),
+  kneeDb: num(DEFAULT_VOICE_LEVELLER_SHAPE.kneeDb, 0, 40),
+  ratio: num(DEFAULT_VOICE_LEVELLER_SHAPE.ratio, 1, 20),
+  attackSec: num(DEFAULT_VOICE_LEVELLER_SHAPE.attackSec, 0, 1),
+  releaseSec: num(DEFAULT_VOICE_LEVELLER_SHAPE.releaseSec, 0, 1),
+});
 
 /** How the Auto-DJ weighs candidate tracks (group 11). UNVALIDATED guesses. */
 export const TRACK_SELECTION_GROUP = defineGroup("trackSelection", "admin", {
