@@ -1,3 +1,4 @@
+import { logError } from "./http/log";
 import { SqlLibraryStore } from "../platform/adapters/library";
 import { SqlPlaylistStore } from "../platform/adapters/playlists";
 import { type LibraryStore, type ObjectStorage, type PlaylistStore, type Track, type TrackCues, type TrackEdit } from "../platform/contracts";
@@ -107,7 +108,7 @@ export function makeLibraryRuntime(deps: LibraryDeps): LibraryRuntime {
 }
 
 /** Wires the Library to the app's own database, settings and object storage. */
-export function createLibraryRuntime(services: AppServices, pictures: LibraryDeps["pictures"], log: (detail: string) => void = (detail) => console.error(`euno: ${detail}`)): LibraryRuntime {
+export function createLibraryRuntime(services: AppServices, pictures: LibraryDeps["pictures"], log: (detail: string) => void = (detail) => logError("library_error", detail)): LibraryRuntime {
   return makeLibraryRuntime({
     store: new SqlLibraryStore(services.usage.database),
     playlists: new SqlPlaylistStore(services.usage.database),

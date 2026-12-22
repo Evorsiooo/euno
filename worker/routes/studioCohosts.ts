@@ -1,3 +1,4 @@
+import { logError } from "../http/log";
 import { z } from "zod";
 import { hasPermission, type JoinDescriptor } from "../../platform/contracts";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
@@ -54,7 +55,7 @@ export function createStudioCohostRoutes<TBindings>(services?: StudioCohostRoute
         try {
           return await work(cohosts, principal.userId, input);
         } catch (error) {
-          console.error("studio co-hosts failed", error);
+          logError("studio_cohosts_error", error);
           return unavailable();
         }
       },

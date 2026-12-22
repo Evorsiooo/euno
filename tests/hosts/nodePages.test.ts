@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { gunzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withPages } from "../../hosts/node/pages";
 
@@ -32,6 +33,15 @@ describe("Node host pages", () => {
     expect(response.headers.get("content-type")).toContain("javascript");
     expect(response.headers.get("cache-control")).toContain("immutable");
     expect(await response.text()).toBe("export {};");
+  });
+
+  it("compresses text for a browser that takes it, and says the answer depends on that", async () => {
+    const ask = (accept: string) => withPages(root, api)(new Request("https://euno.test/assets/index-abc.js", { headers: { "accept-encoding": accept } }));
+    const packed = await ask("br, gzip;q=0.8");
+    expect(packed.headers.get("content-encoding")).toBe("gzip");
+    expect(packed.headers.get("vary")).toBe("Accept-Encoding");
+    expect(gunzipSync(Buffer.from(await packed.arrayBuffer())).toString()).toBe("export {};");
+    for (const accept of ["br", "gzip;q=0", ""]) expect((await ask(accept)).headers.get("content-encoding")).toBeNull();
   });
 
   it("keeps the API, missing built files and hidden files apart from the page", async () => {

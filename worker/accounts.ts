@@ -1,3 +1,4 @@
+import { logError } from "./http/log";
 import {
   AccountService,
   SqlResetCodeStore,
@@ -41,7 +42,7 @@ export function createAccountRuntime(
       hasher: auth,
       policy,
       setupCode: config.setupCode,
-      log: (detail) => console.error(JSON.stringify({ event: "account_event", detail })),
+      log: (detail) => logError("account_event", detail),
     }),
     issueSessionCookie: (input) => auth.issueSessionCookie(input),
     clearSessionCookie: () => auth.clearSessionCookie(),

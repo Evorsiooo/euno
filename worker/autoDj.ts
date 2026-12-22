@@ -1,3 +1,4 @@
+import { logError } from "./http/log";
 import {
   advanceTimeline,
   BaseTrackSelector,
@@ -250,7 +251,7 @@ export function makeAutoDjRuntime(deps: AutoDjDeps): AutoDjRuntime {
       await publish(deps, channelId, state, now);
     } catch (error) {
       // What is already stored is still good to play; the next request tries again.
-      console.error("auto-dj refill failed", error);
+      logError("auto_dj_refill_error", error);
     }
     return { state, now };
   };
@@ -285,7 +286,7 @@ export function createAutoDjRuntime(services: AppServices, pictures: PictureServ
       try {
         if (services.settings) return await services.settings.get(key);
       } catch (error) {
-        console.error("auto-dj settings read failed", error);
+        logError("auto_dj_settings_error", error);
       }
       return defaultsSnapshot()[key];
     },

@@ -1,3 +1,4 @@
+import { lengthText } from "../../../shared/ui/time";
 import type { PlayHours } from "../../../../core";
 import { field } from "../../../entities/session/json";
 import { hoursFormOf, hoursFromAnswer, hoursOfForm, hoursProblem, type HoursForm } from "./hours";
@@ -120,11 +121,7 @@ export function modeText(playlist: Pick<PlaylistRow, "mode" | "interval">): stri
   return MODES.find((m) => m.value === playlist.mode)?.label ?? "General rotation";
 }
 
-/** "3:45" for a length in milliseconds. */
-export function clock(durationMs: number): string {
-  const seconds = Math.max(0, Math.round(durationMs / 1000));
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
+export { lengthText as clock };
 
 function isMode(value: unknown): value is PlaylistMode {
   return MODES.some((m) => m.value === value);

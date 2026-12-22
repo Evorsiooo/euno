@@ -8,6 +8,8 @@ import { Icon, type IconName } from "../../shared/ui/icons";
 import { Skeleton, Spinner } from "../../shared/ui/loading";
 import { NavGroup, NavItem } from "../../shared/ui/nav-item";
 import { Notice } from "../../shared/ui/notice";
+import { Pad } from "../../shared/ui/pad";
+import { clockText } from "../../shared/ui/time";
 import { ProgressBar } from "../../shared/ui/progress";
 import { Section } from "../../shared/ui/section";
 import { Slider } from "../../shared/ui/slider";
@@ -25,6 +27,28 @@ import { LONG, LONG_UNBROKEN, SHORT } from "./sample-text";
 
 const VARIANTS: readonly ButtonVariant[] = ["primary", "strong", "secondary", "quiet", "danger"];
 const ICONS: readonly IconName[] = ["on-air", "synced", "warn", "error", "info", "close", "check", "menu", "play", "pause"];
+
+function Pads() {
+  return (
+    <Group title="Pad and time display">
+      <Case label="Pads: named, long name, playing, empty">
+        <ul aria-label="Example pads" className="grid min-w-0 grid-cols-2 gap-2">
+          <Pad label={SHORT} progress={null} onPress={() => undefined} />
+          <Pad label={LONG} progress={null} onPress={() => undefined} />
+          <Pad label={SHORT} progress={40} onPress={() => undefined} />
+          <Pad label="Empty" empty progress={null} onPress={() => undefined} />
+        </ul>
+      </Case>
+      <Case label="Times">
+        <p className="flex gap-3 tabular-nums">
+          {[0, 25_000, 724_000, 3_723_000].map((ms) => (
+            <span key={ms}>{clockText(ms)}</span>
+          ))}
+        </p>
+      </Case>
+    </Group>
+  );
+}
 
 function Buttons() {
   return (
@@ -270,6 +294,7 @@ export function BlocksSection() {
   return (
     <Section title="Shared blocks" description="Each block with a 3-character and a 60-character text.">
       <Buttons />
+      <Pads />
       <Forms />
       <Signals />
       <EmptyAndError />

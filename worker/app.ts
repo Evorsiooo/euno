@@ -1,3 +1,4 @@
+import { logError } from "./http/log";
 import { createBotGuard } from "./services";
 import type { BotCheck } from "./http/botCheck";
 import { Hono } from "hono";
@@ -17,6 +18,7 @@ import { createPublicReplays } from "./replaysPublic";
 import { createStudioCohosts } from "./studioCohosts";
 import { createStorageAdmin } from "./storageAdmin";
 import { createNowPlayingRuntime } from "./nowPlaying";
+import { createDeskAir, settledHistory } from "./deskAir";
 import { createUploadRuntime } from "./libraryUpload";
 import { createScheduleRuntime } from "./schedule";
 import { createImageRuntime } from "./images";
@@ -110,7 +112,7 @@ async function sha256Hex(value: string): Promise<string> {
  */
 function createAuth(config: AppConfig, settings: SettingsRuntime | null): WebCryptoAuthProvider | null {
   if (config.session.secret === null) {
-    console.error("euno: SESSION_SECRET is not set; authenticated routes will return 401 until it is configured.");
+    logError("session_secret_missing", "authenticated routes return 401 until SESSION_SECRET is set");
     return null;
   }
   return new WebCryptoAuthProvider({
@@ -264,7 +266,8 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
   const publicReplays = createPublicReplays(services);
   const studioCohosts = createStudioCohosts(services);
   const autoDj = createAutoDjRuntime(services, images, history);
-  const nowPlaying = createNowPlayingRuntime(services, autoDj);
+  const desk = createDeskAir(services, library, history, async (id) => (await accounts?.service.describeAccount(id))?.username ?? "");
+  const nowPlaying = createNowPlayingRuntime(services, autoDj, desk);
   // A deleted track also leaves what is about to play.
   const libraryAndTimeline = {
     ...library,
@@ -280,7 +283,7 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
     resolveAccounts: () => accounts,
     resolveExternalAuth: () => externalAuth,
     resolveAudit: () => audit,
-    resolveHistory: () => history,
+    resolveHistory: () => settledHistory(history, desk),
     resolveReplays: () => replays,
     resolveReplayVoice: () => replayVoice,
     resolvePublicReplays: () => publicReplays,
@@ -289,6 +292,7 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
     resolveLibrary: () => libraryAndTimeline,
     resolvePlaylists: () => playlists,
     resolveNowPlaying: () => nowPlaying,
+    resolveDeskAir: () => desk,
     resolveUpload: () => upload,
     resolveSchedule: () => schedule,
     resolveImages: () => images,

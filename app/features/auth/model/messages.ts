@@ -36,5 +36,6 @@ const MESSAGES: Record<AuthScreen, Record<Failure["kind"], string>> = {
 };
 
 export function failureMessage(screen: AuthScreen, failure: Failure): string {
-  return MESSAGES[screen][failure.kind];
+  const message = MESSAGES[screen][failure.kind];
+  return failure.kind === "unavailable" && failure.ref !== undefined ? `${message} Reference: ${failure.ref}.` : message;
 }
