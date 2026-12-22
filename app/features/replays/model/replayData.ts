@@ -1,12 +1,13 @@
 /** The public reads behind the Replays pages. Plain requests: no sign-in goes with them. */
 import { currentStation } from "../../../entities/station/station";
+import type { ReplayDesk } from "./deskReplay";
 import { field } from "../../../entities/session/json";
 import { requestLimit } from "../../../entities/session/requestLimit";
 
 export type ReplaySummary = { readonly id: string; readonly title: string; readonly hostName: string; readonly startedAtUtcMs: number; readonly durationMs: number };
 export type ReplayTrack = { readonly atMs: number; readonly durationMs: number; readonly title: string; readonly artist: string; readonly isJingle: boolean; readonly url: string | null };
 export type ReplayVoiceFile = { readonly atMs: number; readonly durationMs: number; readonly url: string };
-export type ReplayShow = ReplaySummary & { readonly description: string; readonly allowJumping: boolean; readonly tracks: readonly ReplayTrack[]; readonly voice: readonly ReplayVoiceFile[] };
+export type ReplayShow = ReplaySummary & { readonly description: string; readonly allowJumping: boolean; readonly tracks: readonly ReplayTrack[]; readonly voice: readonly ReplayVoiceFile[]; readonly desk?: ReplayDesk };
 export type ReplayPage = { readonly replays: readonly ReplaySummary[]; readonly next: number | null };
 
 const text = (value: unknown, key: string): string => {
@@ -34,6 +35,15 @@ const listOf = (value: unknown, key: string): readonly unknown[] => {
   return Array.isArray(held) ? held : [];
 };
 
+function deskFrom(value: unknown): { readonly desk?: ReplayDesk } {
+  const desk = field(value, "desk");
+  const events = listOf(desk, "events");
+  const tracks = field(desk, "tracks");
+  if (events.length === 0 || typeof tracks !== "object" || tracks === null) return {};
+  const holdMs = field(desk, "holdMs");
+  return { desk: { events: events as ReplayDesk["events"], tracks: tracks as ReplayDesk["tracks"], holdMs: typeof holdMs === "number" ? holdMs : null } };
+}
+
 export function showFrom(body: unknown): ReplayShow | null {
   const value = field(body, "replay");
   const [summary] = summaryFrom(value);
@@ -43,6 +53,7 @@ export function showFrom(body: unknown): ReplayShow | null {
     description: text(value, "description"),
     allowJumping: field(value, "allowJumping") === true,
     tracks: listOf(value, "tracks").map(trackFrom),
+    ...deskFrom(value),
     voice: listOf(value, "voice").flatMap((file) => (text(file, "url") === "" ? [] : [{ atMs: count(file, "atMs"), durationMs: count(file, "durationMs"), url: text(file, "url") }])),
   };
 }

@@ -62,6 +62,21 @@ describe("public replays", () => {
     expect((await t.get("/api/replays/show?id=open&channelId=other")).status).toBe(404);
   });
 
+  it("gives what was done at the desk, and drops it with the show", async () => {
+    const t = build();
+    const store = new SqlReplayStore(t.services.usage.database);
+    await t.show("desk", 0, true);
+    const load = { atMs: 1_000, type: "deck.load", payload: { deckId: "A", trackId: "gone" }, track: { title: "Deck song", artist: "Band", durationMs: 30_000, integratedLufs: null } };
+    await store.addDesk("desk", 3, load, 2);
+    await store.addDesk("desk", 4, { atMs: 2_000, type: "deck.play", payload: { deckId: "A" } }, 2);
+    // Past the admin's number of moves nothing more is kept.
+    await store.addDesk("desk", 5, { atMs: 3_000, type: "deck.pause", payload: { deckId: "A" } }, 2);
+    // The track is not in the Library, so it has no address and no entry; the moves stay.
+    expect((await t.get("/api/replays/show?id=desk")).body).toMatchObject({ replay: { desk: { events: [{ atMs: 1_000, type: "deck.load" }, { atMs: 2_000, type: "deck.play" }], tracks: {}, holdMs: 8_000 } } });
+    await store.remove("desk");
+    expect(await store.desk("desk")).toEqual([]);
+  });
+
   it("does not name jingles", async () => {
     const t = build();
     const store = new SqlReplayStore(t.services.usage.database);

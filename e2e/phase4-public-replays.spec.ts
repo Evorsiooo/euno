@@ -42,6 +42,31 @@ test("opens a show from the list, plays it in the Player bar, keeps it across pa
   await expect(bar).not.toContainText("Replay");
 });
 
+test("a desk show plays and names what the DJ put on the decks", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await mock(page);
+  const desk = {
+    events: [
+      { atMs: 0, type: "deck.load", payload: { deckId: "A", trackId: "d" } },
+      { atMs: 0, type: "crossfader.set", payload: { position: -1, curve: "equal_power" } },
+      { atMs: 0, type: "deck.play", payload: { deckId: "A", positionMs: 0 } },
+    ],
+    tracks: { d: { url: "/audio.wav", title: "Deck song", artist: "The DJ", durationMs: 40_000, gainDb: 0 } },
+    holdMs: 8_000,
+  };
+  await page.route("**/api/replays/show?**", (route) => json(route, 200, { ok: true, replay: { ...detail(true), desk } }));
+  await openPage(page, "/replays?show=r1", { width: 1280, height: 800 }, "light");
+  await expect(page.getByRole("main")).toContainText("Deck song");
+  await expect(page.getByRole("main")).not.toContainText("Opening song");
+  await page.getByRole("main").getByRole("button", { name: "Play", exact: true }).click();
+  const bar = page.getByRole("region", { name: "Player" });
+  await expect(bar).toContainText("Deck song · Replay");
+  await bar.getByRole("button", { name: "Pause" }).click();
+  await expect(bar.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("says when jumping is off, and offers no jump", async ({ page }) => {
   await mock(page, false);
   await openPage(page, "/replays?show=r1", { width: 375, height: 700 }, "light");

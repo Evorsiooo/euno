@@ -16,6 +16,13 @@ export interface PublicReplayShow extends PublicReplay {
   /** `url` is null when the track is no longer in the library. */
   readonly tracks: readonly { readonly atMs: number; readonly title: string; readonly artist: string; readonly durationMs: number; readonly isJingle: boolean; readonly url: string | null }[];
   readonly voice: readonly { readonly atMs: number; readonly durationMs: number; readonly url: string }[];
+  /** Present for a show with a DJ desk: what was done at it, and the tracks that were on it. */
+  readonly desk?: {
+    readonly events: readonly { readonly atMs: number; readonly type: string; readonly payload: Readonly<Record<string, unknown>> }[];
+    readonly tracks: Readonly<Record<string, { readonly url: string; readonly title: string; readonly artist: string; readonly durationMs: number; readonly gainDb: number }>>;
+    /** How long a silent desk stays what is heard; null: until the show ends. */
+    readonly holdMs: number | null;
+  };
 }
 
 export interface PublicReplayRuntime {

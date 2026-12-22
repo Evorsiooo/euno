@@ -60,6 +60,14 @@ describe("replays of live shows", () => {
     expect((JSON.parse(rows.rows[0]!.tracks_json) as { trackId: string; atMs: number }[]).map((x) => [x.trackId, x.atMs])).toEqual([["playing", -50_000], ["during", 50_000]]);
   });
 
+  it("places each desk move on the running show's clock", async () => {
+    const t = build();
+    await t.replays.started({ channelId: "main", userId: "dj-a", title: "Night" });
+    await t.replays.desk("main", 2, T0 + 9_000, { type: "deck.play", payload: { deckId: "A" } });
+    const rows = await t.services.usage.database.query<{ at_ms: number } & Record<string, unknown>>("SELECT at_ms FROM replay_desk", []);
+    expect(rows.rows).toEqual([{ at_ms: 9_000 }]);
+  });
+
   it("ends a show whose DJ went away when they were last there", async () => {
     const t = build();
     await t.replays.started({ channelId: "main", userId: "dj-a", title: "Night" });

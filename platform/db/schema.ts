@@ -394,6 +394,6 @@ export const replays = sqliteTable(
   (table) => [index("replays_started_idx").on(table.startedAtUtcMs), index("replays_open_idx").on(table.channelId, table.endedAtUtcMs)],
 );
 
-export { replayVoice } from "./replaySchema";
+export { replayDesk, replayVoice } from "./replaySchema";
 export { storageTargets } from "./storageSchema";
 export { studioCohosts } from "./studioCohostSchema";

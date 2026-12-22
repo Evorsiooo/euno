@@ -65,6 +65,12 @@ export function makeReplays(deps: ReplayDeps): ReplayRuntime {
       });
     },
     ended,
+    async desk(channelId, seq, atUtcMs, event) {
+      await quietly(async () => {
+        const { maxDeskEvents } = await deps.settings();
+        for (const replay of await deps.store.open(channelId)) await deps.store.addDesk(replay.id, seq, { ...event, atMs: Math.max(0, atUtcMs - replay.startedAtUtcMs) }, maxDeskEvents);
+      });
+    },
     seen: (channelId, userId) => quietly(() => deps.store.seen(channelId, userId, deps.now())),
     async closeLapsed(channelId) {
       const [now, lapse] = [deps.now(), await lapseMs()];

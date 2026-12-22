@@ -43,7 +43,8 @@ function build() {
   const calls: string[] = [];
   const player = createReplayPlayer({
     makeContext: () => ({ resume: () => Promise.resolve() }) as AudioContext,
-    makeMixer: () => ({ keep: (sounds) => void kept.push(sounds), listen: () => undefined, setVolume: () => undefined, pause: () => void calls.push("pause"), close: () => void calls.push("close") }),
+    makeMixer: () => ({ keep: (sounds) => void kept.push(sounds), keepDesk: () => undefined, listen: () => undefined,
+    setVolume: () => undefined, pause: () => void calls.push("pause"), close: () => void calls.push("close") }),
     readDuck: () => new Promise(() => undefined),
     now: () => Date.now(),
   });
