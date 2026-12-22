@@ -91,6 +91,8 @@ export function createMicControl(
       return () => void listeners.delete(listener);
     },
     turnOn,
+    /** The open microphone, for the level bars; null when there is none. */
+    track: () => track,
     /** Runs `start` (going live or taking over) only with a microphone in hand. */
     async goLive(start: () => Promise<void>): Promise<void> {
       if (busy) return;

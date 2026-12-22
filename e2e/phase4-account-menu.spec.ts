@@ -183,7 +183,7 @@ test.describe("layout and keyboard with the account menu", () => {
           if (width < 768 && path !== "/") await page.getByRole("button", { name: "Open menu" }).click();
           const metrics = await page.evaluate(() => ({
             over: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-            small: [...document.querySelectorAll<HTMLElement>("nav[aria-label=Account] button, nav[aria-label=Account] a")].filter((el) => el.getBoundingClientRect().height > 0 && el.getBoundingClientRect().height < (document.querySelector("[data-shell=admin]") ? 32 : 44)).map((el) => el.textContent),
+            small: [...document.querySelectorAll<HTMLElement>("nav[aria-label=Account] button, nav[aria-label=Account] a")].filter((el) => el.getBoundingClientRect().height > 0 && el.getBoundingClientRect().height < (document.querySelector("[data-shell=admin], [data-shell=studio]") ? 32 : 44)).map((el) => el.textContent),
           }));
           expect(metrics.over).toBe(false);
           expect(metrics.small).toEqual([]);

@@ -59,7 +59,8 @@ function LibraryPage() {
 /** The Live page. Only an admin is offered "Take over"; the server checks it again. */
 function LivePage() {
   const session = useSession();
-  return <LiveScreen isAdmin={session.status === "signed-in" && session.role === "admin"} />;
+  const signedIn = session.status === "signed-in" ? session : null;
+  return <LiveScreen isAdmin={signedIn?.role === "admin"} name={signedIn?.username ?? "You"} />;
 }
 
 /** The screens built so far, by address. Every other address still shows the empty frame (Phase 4 builds them one step at a time). */

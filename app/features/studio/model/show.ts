@@ -93,6 +93,27 @@ export function useNow(running: boolean): number {
   return now;
 }
 
+/** The microphone's loudness from 0 to 100 while it is open and `running`. */
+export function useMicLevel(running: boolean): number {
+  const [level, setLevel] = useState(0);
+  const track = running ? studioMic.track() : null;
+  useEffect(() => {
+    if (track === null) return;
+    const reader = readLevel(track);
+    const timer = setInterval(() => {
+      // The top 60 dB under full scale, as on Audio check.
+      const db = reader.read()?.rmsDb ?? -60;
+      setLevel(Math.min(100, Math.max(0, Math.round(((db + 60) / 60) * 100))));
+    }, 150);
+    return () => {
+      clearInterval(timer);
+      reader.close();
+      setLevel(0);
+    };
+  }, [track]);
+  return level;
+}
+
 /** 0:25, 12:04, 1:02:03. */
 export function clockText(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));

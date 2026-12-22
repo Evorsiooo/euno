@@ -225,12 +225,12 @@ export async function measureBoxes(page: Page): Promise<Finding[]> {
 }
 
 /**
- * Touch sizes (guide section 6): every visible control is at least 44 px high (32 in Admin with a mouse) and wide, measured on the control or,
+ * Touch sizes (guide section 6): every visible control is at least 44 px high (32 in Admin and Studio with a mouse) and wide, measured on the control or,
  * for a box that is only a small mark inside a bigger row, on that row. Returns the controls that are smaller.
  */
 export async function measureTargets(page: Page): Promise<Finding[]> {
   await installProbe(page);
-  const min = await page.evaluate(() => (document.querySelector('[data-shell="admin"]') !== null && window.matchMedia("(pointer: fine)").matches ? 32 : 44));
+  const min = await page.evaluate(() => (document.querySelector('[data-shell="admin"], [data-shell="studio"]') !== null && window.matchMedia("(pointer: fine)").matches ? 32 : 44));
   return page.evaluate((MIN) => {
     const probe = window.__probe;
     const selector = "a[href], button, input:not([type=hidden]), select, textarea, [role=slider], [role=tab], [role=switch], [role=checkbox], [role=radio], [role=button]";

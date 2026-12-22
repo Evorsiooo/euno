@@ -54,12 +54,13 @@ export async function endStalePause(
 const sinceStart = (entry: AutoDjItem, positionMs: number | null): number | null =>
   positionMs === null || positionMs <= entry.item.cueInMs ? null : positionMs - entry.item.cueInMs;
 
-function queueEntry(entry: AutoDjItem, changeable: boolean): QueueEntry {
+function queueEntry(entry: AutoDjItem, changeable: boolean, coverUrl: string | null): QueueEntry {
   const { itemId, startUtcMs, durationMs } = entry.item;
   return {
     itemId,
     title: entry.title,
     artist: entry.artist,
+    coverUrl,
     startUtcMs,
     durationMs,
     introEndsInMs: sinceStart(entry, entry.cue.introEndMs),
@@ -122,9 +123,10 @@ export function djQueue(deps: AutoDjDeps, tick: Tick, tools: QueueTools): Pick<A
       const changeable = new Set(changeableItems(state, now, paused && now < clock ? 0 : delayMs));
       // During a fade the outgoing track is still on the timeline; the DJ's list starts at the one that took over.
       const from = onAirItem(state, now)?.item.startUtcMs ?? now;
-      const items = upcomingItems(state, now)
-        .filter((entry) => entry.item.startUtcMs >= from)
-        .map((entry) => queueEntry(entry, changeable.has(entry)));
+      const shown = upcomingItems(state, now).filter((entry) => entry.item.startUtcMs >= from);
+      // A missing picture never holds up the queue.
+      const covers = await deps.covers?.(shown.map((entry) => entry.item.trackId)).catch(() => undefined);
+      const items = shown.map((entry) => queueEntry(entry, changeable.has(entry), covers?.get(entry.item.trackId) ?? null));
       // Asked for, but listeners still hear the music until then.
       const pausing = (state.pausedAtUtcMs ?? 0) > clock;
       return { serverTimeUtcMs: now, paused, ...(pausing ? { pausing } : {}), items };

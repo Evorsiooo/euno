@@ -212,7 +212,7 @@ export interface AccountOperations {
 }
 
 export interface UserListPage {
-  readonly users: readonly { readonly username: string; readonly role: UserRole; readonly createdAtUtcMs: number; readonly you: boolean }[];
+  readonly users: readonly { readonly id: string; readonly username: string; readonly role: UserRole; readonly createdAtUtcMs: number; readonly you: boolean }[];
   readonly next: string | null;
 }
 

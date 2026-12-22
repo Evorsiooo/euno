@@ -396,6 +396,25 @@ Open review findings for step 3:
 - [ ] Removing every optional module still builds (ADR5.5)
 - [ ] Independent review that verified each box above in code
 
+### Screens still to match the reference panel
+
+Checked screen by screen on 2026-12-22 against the [layout rules](design-guide.md#layout-and-interaction-rules-read-first). Each box is its own change.
+
+- [x] **Studio, Live** (counterpart: the live studio): desk of three columns, state and actions in the page bar, library beside the queue, cover art, DJ card with level bars.
+- [ ] **Studio, Live, off air** (the live studio before going on air): does not show which scheduled show is starting, or past shows.
+- [ ] **Studio, Audio check** (no counterpart; settings shape): plain form, no live level bars like the desk's.
+- [ ] **Studio, Replays** (the replay list in the live studio): not built.
+- [ ] **Overview** (the "today" page): only the setup list. Missing the short titled lists of what is on air, what is next and what needs attention, with pictures.
+- [ ] **Library** (the song library): table and edit column match; no cover art in the rows or the edit column.
+- [ ] **Playlists** (list with detail): built as a table with an Edit button and a separate page. Should be the list beside the open playlist, with cover art.
+- [ ] **Schedule** (the schedule calendar): the grid matches; shows carry no picture or DJ, and a show has no way into the Studio.
+- [ ] **DJs and users** (the people table): no initials in rows; a Manage button where the reference opens the row.
+- [ ] **History** (a table page): filters sit in their own block instead of the page bar; no cover art.
+- [ ] **Settings pages** (settings with a save bar): each form has its own Save button in place; the floating save bar is missing.
+- [ ] **Audit log** (a table page): filters in their own block instead of the page bar.
+
+The reference's song ratings and reports pages have no Euno screen: they belong to later modules.
+
 ## Phase 5 — Built-in Optional Modules
 - Chat uses polling ([ADR 0001](decisions/0001-core-broadcast-architecture.md)).
 - Implement, in this order where one needs another: `modules/lyrics`, `modules/reactions`, `modules/requests` (per-playlist toggles & cooldowns), `modules/reports`, `modules/analytics` (privacy-safe listener/timezone/ATH aggregates), `modules/adaptive-autodj` (needs reactions and analytics), `modules/call-ins`, `modules/chat`, `modules/webhooks` (Discord, etc.), `modules/mcp` (needs the audit log from Phase 4 step 1; stateless Streamable HTTP + OAuth 2.1, partitioned scopes, Zod validation, `Coordinator` rate limits, `via: "ai"` audit log, `check_radio` diagnostics, `ask_for_image` handoff), `modules/compliance` (legal minimum artist/album separation caps on top of the base rule of Phase 4 step 2; needs analytics for ATH; SoundExchange/PRO/PPL/SACEM play-log + ATH CSV exports, optional geo-blocking, cookie-consent hook, DMCA agent/takedown workflow), and `modules/importers` (the Bulk Ingest API contract and the AzuraCast migration adapter; the Phase 6 Companion calls this API) via versioned `ModuleManifest` contracts.

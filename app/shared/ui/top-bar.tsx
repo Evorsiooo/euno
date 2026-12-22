@@ -7,11 +7,13 @@ import { Heading } from "./heading";
  * Below desktop width the title and the actions share the first row and the tools take their own row under it.
  * From tablet width it stays at the top while the page scrolls.
  */
-export function TopBar({ title, level = 1, tools, end, className }: { title: string; level?: 1 | 2; tools?: ReactNode; end?: ReactNode; className?: string }) {
+export function TopBar({ title, level = 1, tools, end, pinned = false, className }: { title: string; level?: 1 | 2; tools?: ReactNode; end?: ReactNode; pinned?: boolean; className?: string }) {
   return (
     <header
       className={cx(
         "z-2 flex min-w-0 flex-wrap items-center gap-x-3 border-b border-line bg-canvas tablet:sticky tablet:top-under-onair",
+        // On a phone too, where the bar says something that must not scroll away (on air).
+        pinned && "sticky top-under-onair",
         tools === undefined ? "tablet:h-bar tablet:flex-nowrap" : "desktop:h-bar desktop:flex-nowrap",
         className,
       )}
