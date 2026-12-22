@@ -103,7 +103,7 @@ export class VoiceShowService {
     return lease !== null && lease.epoch === leaseEpoch;
   }
 
-  /** The epoch of the DJ's own lease. Co-hosts join once invitations exist (roadmap step 4). */
+  /** The epoch of the DJ's own lease. A second DJ joining as co-host is not built yet (roadmap step 4). */
   private async djLease(channelId: string, participantId: string): Promise<{ readonly leaseEpoch?: number }> {
     if (this.options.coordinator === undefined) return {};
     const lease = await this.options.coordinator.getLease(channelId);
