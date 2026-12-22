@@ -1,8 +1,27 @@
 # PR 159 review: desk tracks in now-playing and History
 
-Head `82a3571`. Verdict: **BLOCK**. Warnings 1 to 7 are fixed, but the fix deletes songs that listeners did hear from History.
+Head `d82b496`. Verdict: **PASS with warnings**. The block is fixed. Merge once browser CI is green.
 
-## BLOCK
+## Block re-check
+
+VERIFIED (probes on the real routes and history store). A desk track that runs out now counts as silent from its end. Songs heard afterwards stayed in History after each of: reading History, loading and playing the next track, headphone button, crossfader, replaying or pausing the finished deck, reloading the same deck. The song the desk really covered was still removed.
+
+Warnings 1 to 3 from the first review were probed again and are still fixed. A move still waiting to take effect removes nothing early.
+
+## Warning left
+
+- INFERRED. If the DJ's tab closes mid-show and nobody opens History or Home before the lease lapses, the covered Auto-DJ songs stay listed. Small; not worth holding the PR.
+
+## Checks
+
+- VERIFIED: typecheck, lint, database bundle clean; 1430 tests pass (1 skipped); 99 local Chromium browser tests pass (desk, live, public replays, history, home); merges cleanly with main; no banned names or links.
+- CI at time of writing: unit, typecheck/lint and build passed; browser tests (Chromium and WebKit) still running.
+
+---
+
+## Second review (head `82a3571`, BLOCK, now fixed)
+
+### BLOCK
 
 VERIFIED. **Songs heard after a desk track runs out are deleted.** A deck that reaches the end of its track still counts as playing, so the server thinks the desk never stopped.
 
@@ -11,7 +30,7 @@ VERIFIED. **Songs heard after a desk track runs out are deleted.** A deck that r
 
 This is ordinary use (play one track from the desk, let Auto-DJ carry on), the rows cannot be brought back, and opening Home or History is enough to trigger it. A run-out deck needs to count as silent from the moment its track ends: the "desk since" time must restart after it, and the end time must come from the track's length, never from the time of the last command.
 
-## Re-check of warnings 1 to 7
+### Re-check of warnings 1 to 7
 
 1. Headphones or pad between desk moves: fixed (probe).
 2. Song that runs on after the desk was deleted: fixed (probe), except for the run-out case above.
@@ -23,7 +42,7 @@ This is ordinary use (play one track from the desk, let Auto-DJ carry on), the r
 
 The "DJ Desk Mode" box is ticked with "Not tried on real devices": agreed.
 
-## Other checks
+### Other checks
 
 - VERIFIED: typecheck, lint, styles, database bundle clean; 1427 tests pass (1 skipped); 113 local Chromium browser tests pass (desk, live, public replays, history, home, embed); merges cleanly with main; no banned names or links; author Evorsiooo.
 - CI at time of writing: unit, typecheck/lint and build passed; browser tests (Chromium and WebKit) still running.
