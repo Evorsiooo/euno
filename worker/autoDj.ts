@@ -6,6 +6,7 @@ import {
   onAirAt,
   onAirItem,
   playsAt,
+  playableItems,
   upcomingItems,
   type AutoDjItem,
   type AutoDjMix,
@@ -23,7 +24,7 @@ import type { AppServices } from "./app";
 import type { PlayHistory } from "./history";
 import type { PictureService } from "./images";
 import type { SettingsRuntime } from "./routes/settings";
-import { djQueue } from "./autoDjQueue";
+import { djQueue, endStalePause } from "./autoDjQueue";
 import type { AutoDjRuntime, PublicTimeline } from "./routes/timeline";
 
 export interface AutoDjDeps {
@@ -37,6 +38,8 @@ export interface AutoDjDeps {
   /** Notes the tracks just put on the timeline. */
   /** What now comes after a DJ's change, replacing what was noted for that time. */
   readonly requeued?: (channelId: string, afterUtcMs: number, tracks: readonly PlayedTrack[]) => Promise<void>;
+  /** Whether a live show is on. Without it, a pause stays until a DJ ends it. */
+  readonly live?: (channelId: string) => Promise<boolean>;
   readonly played?: (channelId: string, tracks: readonly PlayedTrack[]) => Promise<void>;
   /** Cover pictures by track id; a track without one is absent. */
   readonly covers?: (trackIds: readonly string[]) => Promise<ReadonlyMap<string, string>>;
@@ -47,7 +50,13 @@ function parseState(json: string | null): AutoDjState {
   try {
     const value = JSON.parse(json) as Partial<AutoDjState> | null;
     return value !== null && Array.isArray(value.items) && Array.isArray(value.history)
-      ? { items: value.items, history: value.history, nonJinglePlayCount: value.nonJinglePlayCount ?? 0, playlists: value.playlists ?? {} }
+      ? {
+          items: value.items,
+          history: value.history,
+          nonJinglePlayCount: value.nonJinglePlayCount ?? 0,
+          playlists: value.playlists ?? {},
+          ...(typeof value.pausedAtUtcMs === "number" ? { pausedAtUtcMs: value.pausedAtUtcMs } : {}),
+        }
       : EMPTY_AUTO_DJ_STATE;
   } catch {
     return EMPTY_AUTO_DJ_STATE;
@@ -194,8 +203,9 @@ async function extend(deps: AutoDjDeps, channelId: string, state: AutoDjState, n
 }
 
 function snapshotOf(state: AutoDjState, now: number): NowPlayingSnapshot {
-  const current = onAirItem(state, now);
-  if (current === null) return { mode: "offline", track: null, voiceLive: false };
+  const current = onAirItem({ ...state, items: playableItems(state) }, now);
+  // Paused by a live DJ: no track, but the station has not gone off air.
+  if (current === null) return { mode: state.pausedAtUtcMs === undefined ? "offline" : "auto_dj", track: null, voiceLive: false };
   const track = current.hidden
     ? null
     : { title: current.title, artist: current.artist, album: current.album, durationMs: current.item.durationMs, startedAtUtcMs: current.item.startUtcMs };
@@ -234,15 +244,21 @@ export function makeAutoDjRuntime(deps: AutoDjDeps): AutoDjRuntime {
     const now = deps.now();
     const stored = await deps.store.read(channelId);
     let state = parseState(stored.stateJson);
+    let revision = stored.revision;
+    if (await endStalePause(deps, { mixOf, parseState }, channelId, state)) {
+      const resumed = await deps.store.read(channelId);
+      state = parseState(resumed.stateJson);
+      revision = resumed.revision;
+    }
     const { refillSeconds } = await deps.settings("autoDj");
     const last = state.items.at(-1);
     const low = last === undefined || last.item.startUtcMs < now + refillSeconds * 1_000;
     // An unknown channel name from a visitor must never create a row.
     try {
-      if (low && (channelId === "default" || (await deps.store.channelExists(channelId)))) {
+      if (low && state.pausedAtUtcMs === undefined && (channelId === "default" || (await deps.store.channelExists(channelId)))) {
         const next = await extend(deps, channelId, state, now);
         if (next.added > 0) {
-          const saved = await deps.store.save(channelId, JSON.stringify(next.state), stored.revision, now);
+          const saved = await deps.store.save(channelId, JSON.stringify(next.state), revision, now);
           // Another request got there first: its timeline is the one every listener must get.
           if (saved) await deps.played?.(channelId, addedSince(state, next.state));
           state = saved ? next.state : parseState((await deps.store.read(channelId)).stateJson);
@@ -260,14 +276,14 @@ export function makeAutoDjRuntime(deps: AutoDjDeps): AutoDjRuntime {
     ...djQueue(deps, tick, { toTrack, mixOf, parseState, playedOf }),
     async timeline(channelId): Promise<PublicTimeline> {
       const { state, now } = await tick(channelId);
-      const upcoming = upcomingItems(state, now);
+      const upcoming = upcomingItems({ ...state, items: playableItems(state) }, now);
       const shown = upcoming.filter((entry) => !entry.hidden);
       // A missing picture never stops the music: listeners get the text without it.
       const covers = await deps.covers?.(shown.map((entry) => entry.item.trackId)).catch(() => undefined);
       const tracks = Object.fromEntries(
         shown.map((entry) => [entry.item.trackId, { title: entry.title, artist: entry.artist, album: entry.album, coverUrl: covers?.get(entry.item.trackId) ?? null }]),
       );
-      return { serverTimeUtcMs: now, items: upcoming.map((entry) => entry.item), tracks };
+      return { serverTimeUtcMs: now, ...(state.pausedAtUtcMs === undefined ? {} : { paused: true }), items: upcoming.map((entry) => entry.item), tracks };
     },
     async refresh(channelId) {
       await tick(channelId);
@@ -299,6 +315,15 @@ export function createAutoDjRuntime(services: AppServices, pictures: PictureServ
     },
     played: (channelId, tracks) => history.record(channelId, tracks),
     requeued: (channelId, afterUtcMs, tracks) => history.replaceAfter(channelId, afterUtcMs, tracks),
+    live: async (channelId) => {
+      try {
+        const show = await services.studioSessions?.sync(channelId);
+        return show?.status === "ok" && show.live;
+      } catch {
+        // Not knowing is no reason to end a DJ's pause.
+        return true;
+      }
+    },
     covers: async (trackIds) => (await pictures?.urls("track_cover", trackIds)) ?? new Map(),
     now: () => Date.now(),
   });

@@ -140,6 +140,17 @@ export interface AutodjRemoveCommand extends StudioCommandEnvelope {
   readonly payload: { readonly itemId: string };
 }
 
+/** Stops the Auto-DJ music for listeners; the live voice goes on. */
+export interface AutodjPauseCommand extends StudioCommandEnvelope {
+  readonly type: "autodj.pause";
+  readonly payload: Record<string, never>;
+}
+
+export interface AutodjResumeCommand extends StudioCommandEnvelope {
+  readonly type: "autodj.resume";
+  readonly payload: Record<string, never>;
+}
+
 export interface ReplayMarkerCommand extends StudioCommandEnvelope {
   readonly type: "replay.marker";
   readonly payload: { readonly label: string; readonly offsetMs: number; readonly kind: "chapter" | "highlight" | "track_change" };
@@ -165,6 +176,8 @@ export type StudioCommand =
   | AutodjSkipCommand
   | AutodjMoveCommand
   | AutodjRemoveCommand
+  | AutodjPauseCommand
+  | AutodjResumeCommand
   | ReplayMarkerCommand;
 
 export type StudioCommandType = StudioCommand["type"];

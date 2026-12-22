@@ -198,6 +198,59 @@ describe("a DJ changing the queue", () => {
     expect(await new SqlAutoDjStore(t.db).track(id)).toMatchObject({ isJingle: true });
   });
 
+  it("pauses the music while the show is live, resumes it, and ends a pause the show left behind", async () => {
+    const t = build();
+    await t.addTrack(1);
+    await t.addTrack(2);
+    let live = true;
+    const studioSessions = { sync: () => Promise.resolve({ status: "ok", live }) } as unknown as NonNullable<typeof t.services.studioSessions>;
+    const runtime = createAutoDjRuntime({ ...t.services, studioSessions }, null, createPlayHistory(t.services));
+    const before = await runtime.timeline("default");
+    vi.setSystemTime(NOW + 30_000);
+    await runtime.change("default", command("autodj.pause", {}), 6_000);
+    expect(await runtime.queue("default", 6_000)).toMatchObject({ paused: true, pausing: true });
+    vi.setSystemTime(NOW + 600_000);
+    const paused = await runtime.timeline("default");
+    expect(paused).toMatchObject({ paused: true, items: [] });
+    expect(await runtime.queue("default", 6_000)).toMatchObject({ paused: true, serverTimeUtcMs: NOW + 36_000 });
+
+    await runtime.change("default", command("autodj.resume", {}), 6_000);
+    const resumed = await runtime.timeline("default");
+    expect(resumed.paused).toBeUndefined();
+    expect(resumed.items[0]).toMatchObject({ trackId: before.items[0]!.trackId, startUtcMs: NOW + 606_000, cueInMs: 36_000 });
+    // The paused track stays in the history once, where it first played.
+    const noted = (await t.db.query<{ started_at_utc_ms: number }>("SELECT started_at_utc_ms FROM play_history WHERE track_id = ?", [before.items[0]!.trackId])).rows;
+    const startedAt = noted.map((row) => row.started_at_utc_ms);
+    expect(startedAt).toContain(NOW);
+    expect(startedAt).not.toContain(NOW + 606_000);
+
+    vi.setSystemTime(NOW + 610_000);
+    await runtime.change("default", command("autodj.pause", {}), 0);
+    live = false;
+    vi.setSystemTime(NOW + 900_000);
+    // Two listeners ask at once and the second is slower to learn the show is over: it must not restart the track.
+    let release = (): void => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let asked = 0;
+    const slowSessions = {
+      sync: async () => {
+        if ((asked += 1) > 1) {
+          await gate;
+          vi.setSystemTime(NOW + 960_000);
+        }
+        return { status: "ok", live };
+      },
+    } as unknown as typeof studioSessions;
+    const racing = createAutoDjRuntime({ ...t.services, studioSessions: slowSessions }, null, createPlayHistory(t.services));
+    const first = racing.timeline("default");
+    const second = racing.timeline("default");
+    const after = await first;
+    release();
+    expect(after.paused).toBeUndefined();
+    expect(after.items[0]?.startUtcMs).toBe(NOW + 900_000);
+    expect((await second).items[0]?.itemId).toBe(after.items[0]?.itemId);
+  });
+
   it("changes nothing for a track that has gone", async () => {
     const t = build();
     await t.addTrack(1);

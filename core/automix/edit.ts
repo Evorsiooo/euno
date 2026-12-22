@@ -5,10 +5,13 @@
  * starts before then stays as it is, and everything after it is timed again.
  */
 import { onAirItem, place, toItem, upcomingItems, type AutoDjItem, type AutoDjMix, type AutoDjState, type AutoDjTrack, type ItemSource, type Placement } from "./advance";
+import { mediaAdvanceMs } from "../playback/tempo";
 import type { PlayHistoryEntry } from "./trackSelector";
 
 export type QueueEdit =
   | { readonly type: "skip" }
+  | { readonly type: "pause" }
+  | { readonly type: "resume" }
   | { readonly type: "add"; readonly track: AutoDjTrack; readonly position: "next" | "end" }
   | ({ readonly type: "move"; readonly itemId: string } & ({ readonly direction: "up" | "down" | "top" } | { readonly ontoItemId: string }))
   | { readonly type: "remove"; readonly itemId: string };
@@ -109,9 +112,56 @@ function reorder(tail: readonly AutoDjItem[], edit: Extract<QueueEdit, { type: "
   return [...rest.slice(0, target), moved, ...rest.slice(target)];
 }
 
+/** What listeners may play: while the music is paused, only up to the pause. */
+export function playableItems(state: AutoDjState): readonly AutoDjItem[] {
+  const at = state.pausedAtUtcMs;
+  if (at === undefined) return state.items;
+  return state.items
+    .filter(({ item }) => item.startUtcMs < at)
+    .map((entry) => ({ ...entry, item: { ...entry.item, durationMs: Math.min(entry.item.durationMs, at - entry.item.startUtcMs) } }));
+}
+
+function pause(state: AutoDjState, input: EditInput): AutoDjState | null {
+  if (state.pausedAtUtcMs !== undefined || onAirItem(state, input.nowUtcMs) === null) return null;
+  return { ...state, pausedAtUtcMs: input.nowUtcMs + input.delayMs };
+}
+
+/** Carries on where the music stopped: the paused track from its position, the rest moved back by the same time. */
+function resume(state: AutoDjState, input: EditInput): AutoDjState | null {
+  const { pausedAtUtcMs: at, ...running } = state;
+  if (at === undefined) return null;
+  // Resumed before the pause was heard: nothing has moved.
+  if (input.nowUtcMs <= at) return running;
+  const shift = input.nowUtcMs + input.delayMs - at;
+  const current = onAirItem({ ...state, items: state.items.filter(({ item }) => item.startUtcMs < at) }, at);
+  const later = state.items.filter(({ item }) => item.startUtcMs >= at);
+  const moved = later.map((entry) => ({ ...entry, item: { ...entry.item, startUtcMs: entry.item.startUtcMs + shift, itemId: `${input.channelId}:${entry.item.startUtcMs + shift}:${entry.item.trackId}` } }));
+  const rest = current === null ? [] : [continued(current, at, shift, input.channelId)];
+  // The history keeps the paused track where it first played.
+  const items = [...rest, ...moved];
+  const next = withItems({ ...running, items: later }, moved, null);
+  return { ...next, items };
+}
+
+function continued(entry: AutoDjItem, pausedAtUtcMs: number, shift: number, channelId: string): AutoDjItem {
+  const { item } = entry;
+  const shape = { ratio: item.tempoRatio ?? 1, holdMs: item.tempoHoldMs ?? 0, returnMs: item.tempoReturnMs ?? 0 };
+  const cueInMs = item.cueInMs + Math.round(mediaAdvanceMs(shape, pausedAtUtcMs - item.startUtcMs));
+  return retime({ kind: "kept", item: entry }, { startUtcMs: pausedAtUtcMs + shift, cueInMs, tempoRatio: 1, tempoHoldMs: 0, tempoReturnMs: 0 }, channelId);
+}
+
 /** The state after the change, or `null` when there is nothing to change (the track is already playing or gone). */
 export function editTimeline(state: AutoDjState, edit: QueueEdit, input: EditInput): AutoDjState | null {
-  if (edit.type === "skip") return skip(state, input);
+  if (edit.type === "pause") return pause(state, input);
+  if (edit.type === "resume") return resume(state, input);
+  const at = state.pausedAtUtcMs;
+  // While paused, the queue stands still at the pause: changes are made as of that moment.
+  const when = at === undefined || at > input.nowUtcMs ? input : { ...input, nowUtcMs: at, delayMs: 0 };
+  return change(state, edit, when);
+}
+
+function change(state: AutoDjState, edit: Exclude<QueueEdit, { type: "pause" | "resume" }>, input: EditInput): AutoDjState | null {
+  if (edit.type === "skip") return state.pausedAtUtcMs === undefined ? skip(state, input) : null;
   const tail = changeableItems(state, input.nowUtcMs, input.delayMs);
   const locked = state.items.filter((entry) => !tail.includes(entry));
   if (edit.type === "add") {
