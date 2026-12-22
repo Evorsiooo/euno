@@ -6,6 +6,7 @@ import { Strip } from "../../../shared/ui/strip";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { studioMic, studioShow, useDjVoice, useStudioMic, useStudioShow } from "../model/show";
 import type { StudioState } from "../model/session";
+import { QueueSection } from "./queue-section";
 
 const MODE = "voice_over_autodj";
 
@@ -115,6 +116,7 @@ export function LiveScreen({ isAdmin }: { isAdmin: boolean }) {
         {show.phase === "live" ? (
           <>
             <Mic />
+            <QueueSection />
             <OnAir show={show} />
           </>
         ) : show.phase === "off" ? <OffAir show={show} isAdmin={isAdmin} /> : null}

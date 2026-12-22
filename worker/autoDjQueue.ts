@@ -1,0 +1,99 @@
+/** The live DJ's side of the Auto-DJ: what plays next, and their changes to it. */
+import {
+  changeableItems,
+  editTimeline,
+  onAirItem,
+  upcomingItems,
+  type AutoDjItem,
+  type AutoDjMix,
+  type AutoDjState,
+  type AutoDjTrack,
+  type QueueEdit,
+} from "../core";
+import type { QueueCommand } from "../core/studio/snapshot";
+import type { AutoDjPlaylist, AutoDjTrackRow, PlayedTrack } from "../platform/contracts";
+import type { SettingsOf } from "../platform/settings";
+import type { AutoDjDeps } from "./autoDj";
+import type { AutoDjRuntime, DjQueue, QueueEntry } from "./routes/timeline";
+
+/** What the timeline builder lends: how rows become tracks, how state is read and how history entries are made. */
+export interface QueueTools {
+  readonly toTrack: (row: AutoDjTrackRow, playlist: AutoDjPlaylist | undefined, mediaUrl: string) => AutoDjTrack;
+  readonly mixOf: (transitions: SettingsOf<"transitions">, loudness: SettingsOf<"loudness">) => AutoDjMix;
+  readonly parseState: (json: string | null) => AutoDjState;
+  readonly playedOf: (entry: AutoDjItem) => PlayedTrack;
+}
+
+type Tick = (channelId: string) => Promise<{ state: AutoDjState; now: number }>;
+
+/** A track position as time after the item starts, at normal speed. */
+const sinceStart = (entry: AutoDjItem, positionMs: number | null): number | null =>
+  positionMs === null || positionMs <= entry.item.cueInMs ? null : positionMs - entry.item.cueInMs;
+
+function queueEntry(entry: AutoDjItem, changeable: boolean): QueueEntry {
+  const { itemId, startUtcMs, durationMs } = entry.item;
+  return {
+    itemId,
+    title: entry.title,
+    artist: entry.artist,
+    startUtcMs,
+    durationMs,
+    introEndsInMs: sinceStart(entry, entry.cue.introEndMs),
+    outroStartsInMs: sinceStart(entry, entry.cue.outroStartMs),
+    changeable,
+  };
+}
+
+export function djQueue(deps: AutoDjDeps, tick: Tick, tools: QueueTools): Pick<AutoDjRuntime, "change" | "queue"> {
+  const { toTrack, mixOf, parseState, playedOf } = tools;
+  /** The change a command asks for, with the added track looked up. `null`: the track has gone. */
+  const editOf = async (command: QueueCommand): Promise<QueueEdit | null> => {
+    if (command.type === "autodj.skip") return { type: "skip" };
+    if (command.type === "autodj.move") return { type: "move", ...command.payload };
+    if (command.type === "autodj.remove") return { type: "remove", ...command.payload };
+    const row = await deps.store.track(command.payload.trackId);
+    const url = row === null ? null : deps.mediaUrl(row.targetId, row.objectKey);
+    return row === null || url === null ? null : { type: "add", track: toTrack(row, undefined, url), position: command.payload.position };
+  };
+
+  /** Changes the timeline as a DJ asked. Another writer getting there first means reading again, a few times. */
+  const change = async (channelId: string, command: QueueCommand, delayMs: number): Promise<void> => {
+    const edit = await editOf(command);
+    if (edit === null) return;
+    const [{ commandSaveAttempts }, transitions, loudness] = await Promise.all([
+      deps.settings("studioProtocol"),
+      deps.settings("transitions"),
+      deps.settings("loudness"),
+    ]);
+    const mix = mixOf(transitions, loudness);
+    for (let attempt = 0; attempt < commandSaveAttempts; attempt += 1) {
+      // Fills the timeline first, so a skip always has something to go to.
+      await tick(channelId);
+      const now = deps.now();
+      const stored = await deps.store.read(channelId);
+      const next = editTimeline(parseState(stored.stateJson), edit, { channelId, nowUtcMs: now, delayMs, mix });
+      if (next === null) return;
+      if (await deps.store.save(channelId, JSON.stringify(next), stored.revision, now)) {
+        // The history noted the old plan for what had not started yet.
+        await deps.requeued?.(channelId, now, next.items.filter((entry) => entry.item.startUtcMs > now).map(playedOf));
+        await tick(channelId);
+        return;
+      }
+    }
+    throw new Error("the queue kept changing");
+  };
+
+  return {
+    change,
+    async queue(channelId, delayMs): Promise<DjQueue> {
+      const { state, now } = await tick(channelId);
+      const changeable = new Set(changeableItems(state, now, delayMs));
+      // During a fade the outgoing track is still on the timeline; the DJ's list starts at the one that took over.
+      const from = onAirItem(state, now)?.item.startUtcMs ?? now;
+      const items = upcomingItems(state, now)
+        .filter((entry) => entry.item.startUtcMs >= from)
+        .map((entry) => queueEntry(entry, changeable.has(entry)));
+      return { serverTimeUtcMs: now, items };
+    },
+  };
+}
