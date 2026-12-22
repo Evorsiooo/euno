@@ -33,8 +33,16 @@ export class SqlPlayHistoryStore implements PlayHistoryStore {
     ]);
   }
 
+  async recordHeard(channelId: string, track: PlayedTrack): Promise<void> {
+    const { sql, params } = insert(channelId, track);
+    await this.db.execute(
+      sql.replace("VALUES (?, ?, ?, ?, ?, ?, ?, ?)", "SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM play_history WHERE channel_id = ? AND started_at_utc_ms > ? AND track_id = ? AND dj_name IS NOT NULL)"),
+      [...(params ?? []), channelId, Math.trunc(track.startedAtUtcMs - track.durationMs), track.trackId],
+    );
+  }
+
   async dropUnheard(channelId: string, fromUtcMs: number, toUtcMs: number): Promise<void> {
-    await this.db.execute("DELETE FROM play_history WHERE channel_id = ? AND started_at_utc_ms >= ? AND started_at_utc_ms < ? AND dj_name IS NULL", [channelId, Math.trunc(fromUtcMs), Math.trunc(toUtcMs)]);
+    await this.db.execute("DELETE FROM play_history WHERE channel_id = ? AND started_at_utc_ms >= ? AND started_at_utc_ms + duration_ms <= ? AND dj_name IS NULL", [channelId, Math.trunc(fromUtcMs), Math.trunc(toUtcMs)]);
   }
 
   async list(query: PlayHistoryQuery): Promise<readonly PlayedTrack[]> {

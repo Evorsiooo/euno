@@ -217,8 +217,8 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [ ] Added storage: looking up a file address does not read the database and open every key each time (10 ms free-plan limit); redirects and private network addresses are not followed or accepted; the number allowed can be changed with no main storage (from the PR 125 review)
 - [x] Studio defaults page: disconnect grace time, dead-air (on, time, level), pad count (UX6.6) (no phase named) The studio uses the reconnect time (studio lease lifetime) and dead air; the pad count is used by the pads.
 - [x] Advanced page: every remaining settings group, including idle prompt, give-up time, embed theme, replay jumping (UX6.9) (no phase named) Built: every group without its own page. Replay jumping is in the Replays group.
-- [x] History screen: time, title, artist, source; "Show jingles"; date range; "Show more" (UX5.6) (no phase named) The source is Auto-DJ until the studio records live plays.
-- [x] Play history is recorded, jingles left out, no listener addresses (UX5.6, F2, F6) (no phase named) Auto-DJ plays only; live DJ plays are not recorded yet.
+- [x] History screen: time, title, artist, source; "Show jingles"; date range; "Show more" (UX5.6) (no phase named) Desk tracks of a live show are listed under the DJ's name.
+- [x] Play history is recorded, jingles left out, no listener addresses (UX5.6, F2, F6) (no phase named) Auto-DJ and desk plays; Auto-DJ songs covered by the desk are left out.
 - [x] Settings "Modules" page (UX7) (says there are none until a module ships)
 
 #### Step 2: library, prepare, playlists
@@ -335,7 +335,7 @@ Open review findings for step 3:
 - [x] Voice ends when the studio lease ends (R pr-studio-server)
 - [x] Shortcuts off by default, listed, remappable (UX4.3, DG5)
 - [x] Audio check: permission, input choice, level meter with number and words, Speech or Music toggle, leveller and compressor (UX4.2, F4) Built; the starting values of the compressor are not tuned on a real voice.
-- [ ] DJ Desk Mode: two decks, crossfader with button alternative, three-band EQ, headphone cue, pads; phone note (UX4.4, F4); first to cut
+- [x] DJ Desk Mode: two decks, crossfader with button alternative, three-band EQ, headphone cue, pads; phone note (UX4.4, F4); first to cut. Not tried on real devices (R pr-159).
 - [x] Dead-air protection with admin time, level and switch (F4, UX4.3)
 - [x] Studio commands sent and applied by browsers; listeners mix locally; listeners who are playing ask at the server's pace, often while a show is live and rarely otherwise (ADR1.8, R pr-153)
 - [x] A loaded track is checked to exist (RM step 4)

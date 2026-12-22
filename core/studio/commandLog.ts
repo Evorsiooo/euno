@@ -44,7 +44,7 @@ export function createStudioCommandLog(
 export function appendStudioCommand(
   state: StudioCommandLogState,
   command: StudioCommand,
-  options: { readonly requireContiguous?: boolean } = {},
+  options: { readonly requireContiguous?: boolean; /** The dead-air time, after which a silent desk hands back to Auto-DJ. */ readonly deskHoldMs?: number } = {},
 ): AppendStudioCommandResult {
   if (command.channelId !== state.channelId) {
     return { ok: false, reason: "channel_mismatch" };
@@ -69,7 +69,7 @@ export function appendStudioCommand(
     ok: true,
     state: {
       ...state,
-      snapshot: applyStudioCommand(state.snapshot, command),
+      snapshot: applyStudioCommand(state.snapshot, command, options.deskHoldMs),
       lastSeq: command.seq,
       entries: bounded,
     },

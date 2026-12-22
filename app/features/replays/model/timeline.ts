@@ -22,7 +22,7 @@ function firstHeard(show: ReplayShow, track: ReplayTrack): number | null {
   if (show.desk === undefined) return track.atMs;
   let from = Math.max(0, track.atMs);
   for (const span of spans(show)) if (span.fromMs <= from && from < span.toMs) from = span.toMs;
-  return from < track.atMs + track.durationMs ? Math.max(from, track.atMs) : null;
+  return from < Math.min(track.atMs + track.durationMs, show.durationMs) ? Math.max(from, track.atMs) : null;
 }
 
 /** The songs of a show as they were heard, with where each started: the schedule's and the desk's. */

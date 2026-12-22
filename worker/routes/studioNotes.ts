@@ -18,6 +18,8 @@ export interface DeskChange {
 export interface DeskAir {
   /** Keeps the play history true to what was heard. Never throws. */
   readonly changed: (change: DeskChange) => Promise<void>;
+  /** Takes what the desk has covered out of the history, before it is read. Never throws. */
+  readonly settle: (channelId: string) => Promise<void>;
   /** The track the desk plays now, or `null` when the desk is not what listeners hear. Never throws. */
   readonly nowPlaying: (channelId: string) => Promise<{ readonly snapshot: NowPlayingSnapshot; readonly updatedAtUtcMs: number } | null>;
 }

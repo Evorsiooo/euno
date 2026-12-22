@@ -18,13 +18,14 @@ const fader = [3_000, { type: "crossfader.set", payload: { position: -0.5, curve
 const pause = [50_000, { type: "deck.pause", payload: { deckId: "A", positionMs: 48_000 } }] as const;
 
 function setup(now = 10_000, snapshot = desk(load, play)) {
-  const history = { record: vi.fn(async () => undefined), dropUnheard: vi.fn(async () => undefined) };
+  const history = { heard: vi.fn(async () => undefined), dropUnheard: vi.fn(async () => undefined) };
   const track = async (id: string) => (id === "a" ? { id, title: "Desk song", artist: "Someone", durationMs: 60_000 } : null);
   const deps = {
     library: { track, coverUrls: async () => new Map([["a", "/cover.png"]]) },
     history,
     sync: async () => ({ status: "ok", live: true, snapshot }),
     name: async () => "Sam",
+    holdMs: async () => 8_000,
     now: () => now,
   } as unknown as DeskAirDeps;
   return { history, air: makeDeskAir(deps) };
@@ -36,9 +37,9 @@ describe("what the desk puts on air", () => {
   it("lists a track once, when it starts being heard", async () => {
     const t = setup();
     await t.air.changed(change(desk(load), desk(load, play)));
-    expect(t.history.record).toHaveBeenCalledWith("default", [{ startedAtUtcMs: 2_000, trackId: "a", title: "Desk song", artist: "Someone", durationMs: 60_000, isJingle: false, djName: "Sam" }]);
+    expect(t.history.heard).toHaveBeenCalledWith("default", { startedAtUtcMs: 2_000, trackId: "a", title: "Desk song", artist: "Someone", durationMs: 60_000, isJingle: false, djName: "Sam" });
     await t.air.changed(change(desk(load, play), desk(load, play, fader)));
-    expect(t.history.record).toHaveBeenCalledTimes(1);
+    expect(t.history.heard).toHaveBeenCalledTimes(1);
   });
 
   it("forgets the Auto-DJ songs of the time the desk was heard", async () => {
@@ -54,8 +55,18 @@ describe("what the desk puts on air", () => {
     });
   });
 
-  it("leaves the row alone once the deck has stopped or run out", async () => {
+  it("leaves the row alone once Auto-DJ is back: the deck stopped or ran out", async () => {
     expect(await setup(60_000, desk(load, play, pause)).air.nowPlaying("default")).toBeNull();
-    expect(await setup(70_000).air.nowPlaying("default")).toBeNull();
+    expect(await setup(80_000).air.nowPlaying("default")).toBeNull();
+  });
+
+  it("settles the history while a long track plays, with no command to do it", async () => {
+    const t = setup(40_000);
+    await t.air.settle("default");
+    expect(t.history.dropUnheard).toHaveBeenCalledWith("default", 2_000, 40_000);
+  });
+
+  it("names nothing in the dead-air time after the desk falls silent", async () => {
+    expect((await setup(55_000, desk(load, play, pause)).air.nowPlaying("default"))?.snapshot.track).toBeNull();
   });
 });

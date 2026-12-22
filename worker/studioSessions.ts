@@ -2,6 +2,7 @@ import { deskDelaySeconds, isDeskChange } from "../core/studio/deskDelay";
 import type { Coordinator } from "../platform/contracts";
 import type { SqlStudioSessionStore, StoredStudioSession } from "../platform/adapters/studio";
 import { STUDIO_PROTOCOL_GROUP, type SettingsOf } from "../platform/settings";
+import { STUDIO_DEFAULTS_GROUP } from "../platform/settings/studioDefaultsGroup";
 import { appendStudioCommand, createStudioCommandLog } from "../core/studio/commandLog";
 import { parseStudioCommand } from "../core/studio/protocol";
 import { STUDIO_PROTOCOL_VERSION, type ParseStudioCommandResult, type StudioCommand, type StudioCommandLogState } from "../core/studio/protocolTypes";
@@ -10,7 +11,7 @@ import { applyStudioCommand, studioCommandEffectiveAtUtcMs, type StudioSnapshot 
 
 /** The part of the admin settings the studio sessions read. */
 export interface StudioSessionSettings {
-  get(key: "studioProtocol"): Promise<SettingsOf<"studioProtocol">>;
+  get<K extends "studioProtocol" | "studioDefaults">(key: K): Promise<SettingsOf<K>>;
 }
 
 export interface StudioSessionServiceOptions {
@@ -160,6 +161,12 @@ export class StudioSessionService {
     return this.options.settings?.get("studioProtocol") ?? Promise.resolve(STUDIO_PROTOCOL_GROUP.defaults);
   }
 
+  /** How long a silent desk keeps listeners; without dead-air protection, for good. */
+  private async deskHoldMs(): Promise<number> {
+    const air = (await this.options.settings?.get("studioDefaults")) ?? STUDIO_DEFAULTS_GROUP.defaults;
+    return air.deadAirEnabled ? air.deadAirSeconds * 1_000 : Number.MAX_SAFE_INTEGER;
+  }
+
   /**
    * Applies one command from `holderId`, who says it holds lease `epoch` of `channelId`. `rawCommand` is what the
    * browser sent: the server replaces its channel, sender, sequence number and time. A `broadcast.start` begins a
@@ -208,7 +215,7 @@ export class StudioSessionService {
     if (command === null) {
       return { status: "invalid" };
     }
-    const appended = appendStudioCommand(base, inOrder(deskDelayed(command, deskDelaySeconds(settings) * 1_000), base.snapshot.asOfUtcMs), { requireContiguous: true });
+    const appended = appendStudioCommand(base, inOrder(deskDelayed(command, deskDelaySeconds(settings) * 1_000), base.snapshot.asOfUtcMs), { requireContiguous: true, deskHoldMs: await this.deskHoldMs() });
     if (!appended.ok) {
       // Cannot happen: the sequence number was just made from the log. Treated as a lost race.
       return null;

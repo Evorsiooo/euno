@@ -17,7 +17,7 @@ import { createPublicReplays } from "./replaysPublic";
 import { createStudioCohosts } from "./studioCohosts";
 import { createStorageAdmin } from "./storageAdmin";
 import { createNowPlayingRuntime } from "./nowPlaying";
-import { createDeskAir } from "./deskAir";
+import { createDeskAir, settledHistory } from "./deskAir";
 import { createUploadRuntime } from "./libraryUpload";
 import { createScheduleRuntime } from "./schedule";
 import { createImageRuntime } from "./images";
@@ -274,7 +274,7 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
     resolveAccounts: () => accounts,
     resolveExternalAuth: () => externalAuth,
     resolveAudit: () => audit,
-    resolveHistory: () => history,
+    resolveHistory: () => settledHistory(history, desk),
     resolveReplays: () => replays,
     resolveReplayVoice: () => replayVoice,
     resolvePublicReplays: () => publicReplays,
