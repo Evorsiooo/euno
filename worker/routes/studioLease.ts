@@ -3,10 +3,11 @@ import { hasPermission, type Coordinator, type LeaseAcquireResult, type SessionP
 import { STUDIO_LEASE_GROUP } from "../../platform/settings";
 import { routeRateLimit } from "./rateLimitSeed";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
+import type { AccountRouteServices } from "./accounts";
 import type { SettingsRouteServices } from "./settings";
 
 /** Service resolver injecting strongly consistent lease coordination into studio routes. */
-export interface StudioLeaseRouteServices<TBindings> extends SettingsRouteServices<TBindings> {
+export interface StudioLeaseRouteServices<TBindings> extends SettingsRouteServices<TBindings>, AccountRouteServices<TBindings> {
   readonly resolveCoordinator?: (bindings: TBindings) => Coordinator | null;
 }
 
@@ -61,13 +62,30 @@ function leaseConflictResponse(
   lease: LeaseAcquireResult,
   principal: SessionPrincipal,
   channelId: string,
+  holderName?: string,
 ): Response {
   // Only admins may inspect which DJ currently holds a conflicting channel lease.
   const sanitizedLease =
     hasPermission(principal, "admin:danger", channelId)
       ? lease
       : { acquired: lease.acquired, expiresAtUtcMs: lease.expiresAtUtcMs };
-  return jsonError(409, "LEASE_CONFLICT", message, undefined, { lease: sanitizedLease });
+  return jsonError(409, "LEASE_CONFLICT", message, undefined, { lease: sanitizedLease, ...(holderName === undefined ? {} : { holderName }) });
+}
+
+/** The live DJ's username, for the admin's "Take over" question. Never sent to anyone else; a failed read leaves it out. */
+async function holderNameFor<TBindings>(
+  bindings: TBindings,
+  holderId: string | null,
+  principal: SessionPrincipal,
+  channelId: string,
+  services?: StudioLeaseRouteServices<TBindings>,
+): Promise<string | undefined> {
+  if (holderId === null || !hasPermission(principal, "admin:danger", channelId)) return undefined;
+  try {
+    return (await services?.resolveAccounts?.(bindings)?.service.describeAccount(holderId))?.username;
+  } catch {
+    return undefined;
+  }
 }
 
 function createAcquireLeaseRoute<TBindings>(
@@ -98,7 +116,8 @@ function createAcquireLeaseRoute<TBindings>(
         ttlSeconds,
       });
       if (!lease.acquired) {
-        return leaseConflictResponse("Channel lease held by another host", lease, principal, input.channelId);
+        const holderName = await holderNameFor(bindings, lease.currentHolderId, principal, input.channelId, services);
+        return leaseConflictResponse("Channel lease held by another host", lease, principal, input.channelId, holderName);
       }
       // The lifetime, so the browser can time renewals without comparing its clock with the server's.
       return Response.json({ ok: true, channelId: input.channelId, lease, ttlSeconds });

@@ -1,0 +1,59 @@
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { studioApi } from "./api";
+import { createStudioSession, type Remembered, type StudioState } from "./session";
+
+/** One station, one channel: the same id the public player listens on. */
+const CHANNEL_ID = "default";
+const KEY = "euno:live-since";
+
+/** Per tab, so a reload carries on the show. Storage can be blocked; then a reload simply does not. */
+const remembered: Remembered = {
+  read() {
+    try {
+      const [sinceMs, leaseMs] = (window.sessionStorage.getItem(KEY) ?? "").split(":").map(Number);
+      return sinceMs !== undefined && leaseMs !== undefined && sinceMs > 0 && leaseMs > 0 ? { sinceMs, leaseMs } : null;
+    } catch {
+      return null;
+    }
+  },
+  write(memory) {
+    try {
+      if (memory === null) window.sessionStorage.removeItem(KEY);
+      else window.sessionStorage.setItem(KEY, `${memory.sinceMs}:${memory.leaseMs}`);
+    } catch {
+      // Storage blocked: nothing to remember.
+    }
+  },
+};
+
+/** The tab's one live show. It lives here, outside every screen, so moving between pages does not end it. */
+export const studioShow = createStudioSession({ api: studioApi(CHANNEL_ID), remembered });
+
+/** The show's state. Mounting it picks up a show this tab had before a reload; a tab that was not live asks nothing. */
+export function useStudioShow(): StudioState {
+  useEffect(() => {
+    void studioShow.resume().catch(() => undefined);
+  }, []);
+  return useSyncExternalStore(studioShow.subscribe, studioShow.state, studioShow.state);
+}
+
+/** The clock, read once a second while `running`. */
+export function useNow(running: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!running) return;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 1_000);
+    return () => clearInterval(id);
+  }, [running]);
+  return now;
+}
+
+/** 0:25, 12:04, 1:02:03. */
+export function clockText(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const two = (value: number) => String(value).padStart(2, "0");
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor(total / 60) % 60;
+  return hours === 0 ? `${minutes}:${two(total % 60)}` : `${hours}:${two(minutes)}:${two(total % 60)}`;
+}

@@ -1,0 +1,151 @@
+import { expect, test, type Page, type Route } from "@playwright/test";
+import { openPage, THEMES, WIDTHS } from "./uiHelpers";
+
+/** Phase 4 step 4: the Studio's Live page and the On air bar. The server is answered by the test. */
+
+const json = (route: Route, status: number, body: unknown) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+
+type Mock = { role: "admin" | "dj"; heldBy: string | null; live: boolean; renewStatus: number; commands: string[]; releases: unknown[] };
+const fresh = (over: Partial<Mock> = {}): Mock => ({ role: "dj", heldBy: null, live: false, renewStatus: 200, commands: [], releases: [], ...over });
+const HELD = { ok: true, lease: { epoch: 1 }, ttlSeconds: 4 };
+
+async function mockStudio(page: Page, mock: Mock): Promise<void> {
+  await page.route("**/api/station-settings", (route) => json(route, 200, { ok: true, settings: {} }));
+  await page.route("**/api/auth/session", (route) => json(route, 200, { ok: true, user: { username: "sam", role: mock.role } }));
+  await page.route("**/api/studio/sync?**", (route) => json(route, 200, mock.live ? { ok: true, live: true, sessionId: "show-1" } : { ok: true, live: false }));
+  await page.route("**/api/studio/lease/acquire", (route) =>
+    mock.heldBy === null ? json(route, 200, HELD) : json(route, 409, { ok: false, ...(mock.role === "admin" ? { holderName: mock.heldBy } : {}) }),
+  );
+  await page.route("**/api/studio/lease/renew", (route) => json(route, mock.renewStatus, mock.renewStatus === 200 ? HELD : { ok: false }));
+  await page.route("**/api/studio/lease/release", (route) => {
+    const body = JSON.parse(route.request().postData() ?? "{}") as { force?: boolean };
+    mock.releases.push(body);
+    if (body.force === true) mock.heldBy = null;
+    return json(route, 200, { ok: true });
+  });
+  await page.route("**/api/studio/command", (route) => {
+    const type = (JSON.parse(route.request().postData() ?? "{}") as { command: { type: string } }).command.type;
+    mock.commands.push(type);
+    mock.live = type !== "broadcast.end";
+    return json(route, 200, { ok: true, seq: mock.commands.length, sessionId: "show-1" });
+  });
+}
+
+async function open(page: Page, mock: Mock, width = 1280, theme: "light" | "dark" = "light") {
+  await mockStudio(page, mock);
+  await openPage(page, "/studio", { width, height: 800 }, theme);
+}
+
+async function goLive(page: Page) {
+  await page.getByRole("button", { name: "Go live" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Go live" }).click();
+  await expect(page.locator("[data-onair]")).toBeVisible();
+}
+
+test.describe("Live page", () => {
+  test("goes live after the question, keeps the show across pages, and ends it after asking", async ({ page }) => {
+    const mock = fresh({ role: "admin" });
+    await open(page, mock);
+    await page.getByRole("button", { name: "Go live" }).click();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    expect(mock.commands).toEqual([]);
+    await goLive(page);
+    await expect(page.getByText("OFF AIR")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Return to Studio" })).toHaveCount(0);
+
+    await page.getByRole("link", { name: "Audio check" }).first().click();
+    await page.getByRole("link", { name: "Return to Studio" }).click();
+    await expect(page).toHaveURL(/\/studio$/);
+
+    await page.getByRole("button", { name: "End broadcast" }).click();
+    await page.getByRole("button", { name: "Keep broadcasting" }).click();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    expect(mock.commands).toEqual(["broadcast.start"]);
+    await page.getByRole("button", { name: "End broadcast" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "End broadcast" }).click();
+    await expect(page.getByText("OFF AIR")).toBeVisible();
+    await expect(page.locator("[data-onair]")).toHaveCount(0);
+    expect(mock.commands).toEqual(["broadcast.start", "broadcast.end"]);
+  });
+
+  test("carries on after a reload", async ({ page }) => {
+    const mock = fresh();
+    await open(page, mock);
+    await goLive(page);
+    await page.reload();
+    await expect(page.locator("[data-onair]")).toBeVisible();
+    expect(mock.commands).toEqual(["broadcast.start"]);
+  });
+
+  test("says the connection is lost, then that the show ended", async ({ page }) => {
+    const mock = fresh();
+    await open(page, mock);
+    await goLive(page);
+    mock.renewStatus = 503;
+    await expect(page.getByText(/Connection lost\. Returning in 0:0\d/)).toBeVisible();
+    await expect(page.getByText("Your broadcast ended. Back on Auto-DJ.")).toBeVisible({ timeout: 10_000 });
+  });
+
+  test("says on other pages that the show ended", async ({ page }) => {
+    const mock = fresh();
+    await open(page, mock);
+    await goLive(page);
+    await page.getByRole("link", { name: "Audio check" }).first().click();
+    mock.renewStatus = 409;
+    await expect(page.getByText("Your broadcast ended. Back on Auto-DJ.")).toBeVisible({ timeout: 10_000 });
+    await page.getByRole("button", { name: "Dismiss" }).click();
+    await expect(page.locator("[data-onair]")).toHaveCount(0);
+  });
+
+  test("keeps the column headings below both bars when a list is scrolled on air", async ({ page }) => {
+    const cues = { startMs: 0, introMs: null, outroMs: null, endMs: null };
+    const tracks = Array.from({ length: 60 }, (_, i) => ({ id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`, title: `Track ${i}`, artist: "A", album: "B", durationMs: 1000, cues, isJingle: false, allowLoopMix: false }));
+    await page.route("**/api/admin/library**", (route) => json(route, 200, { ok: true, tracks, next: null }));
+    const mock = fresh({ role: "admin" });
+    await open(page, mock);
+    await goLive(page);
+    await page.getByRole("link", { name: "Admin" }).click();
+    await page.getByRole("link", { name: "Library" }).click();
+    await expect(page.getByText("Track 59")).toBeAttached();
+    await page.mouse.wheel(0, 1500);
+    const top = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+    const bar = await top("main header");
+    expect((await top("main thead")).y).toBeGreaterThanOrEqual(bar.y + bar.height - 1);
+  });
+
+  test("a DJ is told another DJ is live", async ({ page }) => {
+    await open(page, fresh({ heldBy: "alex" }));
+    await page.getByRole("button", { name: "Go live" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Go live" }).click();
+    await expect(page.getByText("Another DJ is live. Ask them to finish, or ask an admin.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Take over" })).toHaveCount(0);
+  });
+
+  test("an admin can take over, after being asked with the DJ's name", async ({ page }) => {
+    const mock = fresh({ role: "admin", heldBy: "alex" });
+    await open(page, mock);
+    await page.getByRole("button", { name: "Go live" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Go live" }).click();
+    await page.getByRole("button", { name: "Take over" }).click();
+    await expect(page.getByText("Take over from alex?")).toBeVisible();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Take over" }).click();
+    await expect(page.locator("[data-onair]")).toBeVisible();
+    expect(mock.releases).toEqual([{ channelId: "default", force: true }]);
+  });
+});
+
+test.describe("Live layout", () => {
+  for (const width of WIDTHS) {
+    for (const theme of THEMES) {
+      test(`no sideways scroll, off and on air, at ${width}px, ${theme}`, async ({ page }) => {
+        const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        await open(page, fresh(), width, theme);
+        expect(await overflow()).toBeLessThanOrEqual(0);
+        await goLive(page);
+        expect(await overflow()).toBeLessThanOrEqual(0);
+      });
+    }
+  }
+});
