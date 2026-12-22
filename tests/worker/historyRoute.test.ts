@@ -29,6 +29,18 @@ describe("play history", () => {
     expect(pageFromAnswer(await read("/api/admin/history"))?.rows).toHaveLength(2);
   });
 
+  it("shows anyone the latest tracks, without jingles, the future or anything but title, artist and time", async () => {
+    const t = build();
+    const now = Date.now();
+    await new SqlPlayHistoryStore(t.db).record("default", [play(now - 3_000, "first"), play(now - 2_000, "sting", true), play(now - 1_000, "second"), play(now + 600_000, "later")], 0);
+    const reply = await t.call("GET", "/api/history/recent", undefined);
+    expect(reply.status).toBe(200);
+    expect((await reply.json<{ entries: unknown[] }>()).entries).toEqual([
+      { startedAtUtcMs: now - 1_000, title: "second", artist: "A" },
+      { startedAtUtcMs: now - 3_000, title: "first", artist: "A" },
+    ]);
+  });
+
   it("drops entries past retention when new ones are written", async () => {
     const t = build();
     const store = new SqlPlayHistoryStore(t.db);

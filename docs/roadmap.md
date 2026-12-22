@@ -288,7 +288,7 @@ Open review findings for step 2:
 - [ ] Tab ownership wired in the player, with `fade_done` (ADR1.7)
 - [ ] Media Session metadata, artwork and controls; `audioSession` where present (F1, DG7)
 - [ ] Headphone unplug and interruptions handled (DG7, AGENTS)
-- [ ] Home blocks: Live show banner, Now playing hero, Up next, Recent plays, custom links shown as plain text with checked addresses; each block fails alone; branding in the top bar (UX3.2, UX6.3, F2) (no step named)
+- [x] Home blocks: Live show banner, Now playing hero, Up next, Recent plays, custom links shown as plain text with checked addresses; each block fails alone; branding in the top bar (UX3.2, UX6.3, F2) (no step named)
 - [x] Embed: one row with cover, title, artist, mode, Play, "Open station", station accent, theme setting, four states (UX3.5, F2)
 - [x] `INTEGRATING.md` has the snippet, the now-playing data and the schedule and up-next data (F2)
 - [ ] Listener voice: join, renew, switch with crossfade, heartbeat about once a minute, only while playing and while the station is live (ADR3.7, RM P2 step 13)
@@ -310,7 +310,7 @@ Open review findings for step 3:
 - [ ] Off-air re-checks keep open pages inside the free plan: about 35 idle tabs at 30 s would use 100,000 requests a day (RM step 3, R pr-89) Built: a page that never pressed Play, and the embed, look less and less often. Open: a page that pressed Play still asks about every 10 seconds after the station goes off air.
 - [ ] Public Schedule shows each show's title, hosts and description (F2, UX3.3)
 - [ ] Admin schedule form says times are in the station time zone (UX5.4)
-- [ ] Home says "Nothing has played yet." on a first run; the Live show banner shows only while a DJ is live (UX3.2)
+- [x] Home says "Nothing has played yet." on a first run; the Live show banner shows only while a DJ is live (UX3.2)
 - [x] Player mute as well as volume (F2)
 - [ ] Seeking in Replays from the player (RM step 3)
 - [x] The timeline read sends cover pictures (RM step 3)
