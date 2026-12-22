@@ -54,4 +54,25 @@ describe("studio co-hosts", () => {
     clock.now += (VOICE_GROUP.defaults.cohostGoneSeconds + 1) * 1_000;
     expect(await cohosts.list("main", "host")).toEqual([]);
   });
+
+  it("does not let a co-host who went quiet come back past the number without joining again", async () => {
+    const { cohosts, voiceShows, clock } = show();
+    await voiceShows.joinAsDj("main", "host", "host");
+    await cohosts.join("main", "quiet");
+    clock.now += (VOICE_GROUP.defaults.cohostGoneSeconds + 1) * 1_000;
+    for (let i = 0; i < VOICE_GROUP.defaults.maxCohosts; i += 1) await cohosts.join("main", `dj${i}`);
+    expect(await cohosts.stillIn("main", "quiet")).toBe(false);
+    expect(await cohosts.join("main", "quiet")).toEqual({ status: "refused" });
+    expect(await cohosts.list("main", "host")).toHaveLength(VOICE_GROUP.defaults.maxCohosts);
+  });
+
+  it("gives the place back when no join comes of it, and leaves ending the voice to the show's DJ", async () => {
+    const { cohosts, voiceShows } = show();
+    expect(await cohosts.join("main", "bo")).toEqual({ status: "off" });
+    expect(await cohosts.list("main", "host")).toEqual([]);
+    await voiceShows.joinAsDj("main", "host", "host");
+    expect(await voiceShows.endBy("main", "bo")).toBe(false);
+    expect((await cohosts.join("main", "bo")).status).toBe("joined");
+    expect(await voiceShows.endBy("main", "host")).toBe(true);
+  });
 });

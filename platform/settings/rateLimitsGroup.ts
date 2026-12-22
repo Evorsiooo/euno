@@ -50,6 +50,7 @@ export const RATE_LIMITS_GROUP = defineGroup("rateLimits", "admin", {
   "studio.voice.end": rate(30, 60),
   "studio.voice.state": rate(120, 60),
   "studio.cohosts": rate(120, 60),
+  "studio.cohosts.join": rate(30, 60),
   "voice.listen": rate(5, 120),
   /** A listener sends one "still here" signal about every minute. Five per five minutes keeps counted time at or under real time. */
   "voice.heartbeat": rate(5, 300),

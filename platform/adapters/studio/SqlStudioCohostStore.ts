@@ -28,11 +28,14 @@ export class SqlStudioCohostStore {
     return result.rowsWritten > 0;
   }
 
-  /** A sign of life from a co-host. False when they are not (or no longer) in this show. */
-  async seen(channelId: string, userId: string, leaseEpoch: number, nowUtcMs: number): Promise<boolean> {
+  /**
+   * A sign of life from a co-host. False when they are not (or no longer) in this show. One who was quiet since before
+   * `goneBeforeUtcMs` has given up their place and has to join again, which checks the cap.
+   */
+  async seen(channelId: string, userId: string, leaseEpoch: number, nowUtcMs: number, goneBeforeUtcMs: number): Promise<boolean> {
     const result = await this.db.execute(
-      "UPDATE studio_cohosts SET seen_at_utc_ms = ? WHERE channel_id = ? AND user_id = ? AND lease_epoch = ? AND removed = 0",
-      [nowUtcMs, channelId, userId, leaseEpoch],
+      "UPDATE studio_cohosts SET seen_at_utc_ms = ? WHERE channel_id = ? AND user_id = ? AND lease_epoch = ? AND removed = 0 AND seen_at_utc_ms >= ?",
+      [nowUtcMs, channelId, userId, leaseEpoch, goneBeforeUtcMs],
     );
     return result.rowsWritten > 0;
   }

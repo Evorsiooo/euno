@@ -276,6 +276,14 @@ export class VoiceShowService {
     });
   }
 
+  /** `end`, asked by a person: refused (false) while someone else holds the studio, so only the DJ running the show ends its voice. */
+  async endBy(channelId: string, participantId: string): Promise<boolean> {
+    const lease = (await this.options.coordinator?.getLease(channelId)) ?? null;
+    if (lease !== null && lease.holderId !== participantId) return false;
+    await this.end(channelId);
+    return true;
+  }
+
   /** Ends the channel's show: closes its rooms and forgets it. Safe to call when there is none. */
   end(channelId: string): Promise<void> {
     return this.logged("end", () => this.runEnd(channelId));

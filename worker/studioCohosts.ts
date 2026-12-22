@@ -18,11 +18,19 @@ export function createStudioCohosts(services: AppServices, now: () => number = D
       if (show === null || show.holderId === userId || voice === null) return { status: "off" };
       const at = { channelId, userId, leaseEpoch: show.epoch, nowUtcMs: now(), goneBeforeUtcMs: await goneBefore() };
       if (!(await store.enter(at, (await settings()).maxCohosts))) return { status: "refused" };
-      return voice.joinAsCohost(channelId, userId);
+      // The place is taken first, so the cap holds, and given back when no join comes of it.
+      let joined = false;
+      try {
+        const outcome = await voice.joinAsCohost(channelId, userId);
+        joined = outcome.status === "joined";
+        return outcome;
+      } finally {
+        if (!joined) await store.leave(channelId, userId);
+      }
     },
     async stillIn(channelId, userId) {
       const show = await lease(channelId);
-      return show !== null && store.seen(channelId, userId, show.epoch, now());
+      return show !== null && store.seen(channelId, userId, show.epoch, now(), await goneBefore());
     },
     leave: (channelId, userId) => store.leave(channelId, userId),
     async list(channelId, holderId) {

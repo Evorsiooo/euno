@@ -36,13 +36,14 @@ export function createStudioCohostRoutes<TBindings>(services?: StudioCohostRoute
     action: string,
     inputSchema: z.ZodType<T>,
     work: (cohosts: StudioCohostRuntime, userId: string, input: T) => Promise<Response>,
+    limit: "studio.cohosts" | "studio.cohosts.join" = "studio.cohosts",
   ): RegisteredRoute<TBindings> =>
     defineRoute({
       method: "POST",
       path: `/api/studio/cohosts/${action}`,
       auth: { mode: "required" },
       authorize: ({ principal, input }) => hasPermission(principal, "studio:control", input.channelId),
-      rateLimit: routeRateLimit("studio.cohosts"),
+      rateLimit: routeRateLimit(limit),
       inputSchema,
       handler: async ({ principal, input }) => {
         const cohosts = services?.resolveStudioCohosts?.();
@@ -57,7 +58,7 @@ export function createStudioCohostRoutes<TBindings>(services?: StudioCohostRoute
     });
 
   return [
-    route("join", channelSchema, async (cohosts, userId, input) => Response.json({ ok: true, ...(await cohosts.join(input.channelId, userId)) })),
+    route("join", channelSchema, async (cohosts, userId, input) => Response.json({ ok: true, ...(await cohosts.join(input.channelId, userId)) }), "studio.cohosts.join"),
     route("state", channelSchema, async (cohosts, userId, input) => Response.json({ ok: true, in: await cohosts.stillIn(input.channelId, userId) })),
     route("leave", channelSchema, async (cohosts, userId, input) => {
       await cohosts.leave(input.channelId, userId);
