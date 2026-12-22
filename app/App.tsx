@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
 import { AdvancedScreen } from "./features/advanced-settings/ui/advanced-screen";
 import { StudioDefaultsScreen } from "./features/advanced-settings/ui/studio-defaults-screen";
 import { ModulesScreen } from "./features/modules-page/ui/modules-screen";
+import { useSession } from "./features/account/model/sessionStore";
+import { LiveScreen } from "./features/studio/ui/live-screen";
 import { AuditScreen } from "./features/audit/ui/audit-screen";
 import { OverviewScreen } from "./features/setup/ui/overview-screen";
 import { AppearanceScreen } from "./features/look-settings/ui/appearance-screen";
@@ -49,10 +51,17 @@ function LibraryPage() {
   );
 }
 
+/** The Live page. Only an admin is offered "Take over"; the server checks it again. */
+function LivePage() {
+  const session = useSession();
+  return <LiveScreen isAdmin={session.status === "signed-in" && session.role === "admin"} />;
+}
+
 /** The screens built so far, by address. Every other address still shows the empty frame (Phase 4 builds them one step at a time). */
 const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/admin": () => <OverviewScreen onNavigate={navigate} notice={<UpdateNotice onNavigate={navigate} />} />,
   "/admin/playlists": () => <PlaylistsScreen />,
+  "/studio": () => <LivePage />,
   "/admin/schedule": () => <ScheduleScreen />,
   "/schedule": () => <SchedulePage />,
   "/admin/users": () => <UsersScreen />,

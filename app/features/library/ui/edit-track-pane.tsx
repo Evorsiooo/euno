@@ -86,9 +86,9 @@ export function EditTrackPane({ track, onClose, onSaved, onDirty }: { track: Tra
       className={cx("min-w-0 flex-col border-l border-line bg-canvas desktop:flex desktop:w-pane desktop:shrink-0", track === null ? "hidden" : "flex flex-1 desktop:flex-none")}
     >
       {track === null ? (
-        <p className="sticky top-bar p-6 text-center text-fg-muted">Choose a track to see and edit it.</p>
+        <p className="sticky top-below-bar p-6 text-center text-fg-muted">Choose a track to see and edit it.</p>
       ) : (
-        <div className="min-w-0 desktop:sticky desktop:top-bar desktop:max-h-dvh desktop:overflow-y-auto desktop:pb-14">
+        <div className="min-w-0 desktop:sticky desktop:top-below-bar desktop:max-h-dvh desktop:overflow-y-auto desktop:pb-14">
           <div ref={head} tabIndex={-1} className="flex min-h-bar items-center gap-2 border-b border-line pr-3 pl-5 outline-none">
             <h2 className="min-w-0 flex-1 text-title font-semibold">Edit track</h2>
             <IconButton label="Close" icon="close" onClick={onClose} />

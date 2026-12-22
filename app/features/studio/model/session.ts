@@ -1,10 +1,10 @@
 import type { CommandBody, Lease, StudioApi } from "./api";
 
 /** Why the last action did not work, or why the show ended. The screen chooses the words. */
-export type StudioProblem = "other_dj" | "live_elsewhere" | "failed" | "lost" | null;
+export type StudioProblem = "other_dj" | "live_elsewhere" | "failed" | "lost" | "rejoining" | null;
 
 export type StudioState =
-  | { readonly phase: "off"; readonly problem: StudioProblem }
+  | { readonly phase: "off"; readonly problem: StudioProblem; readonly otherDj?: string }
   | { readonly phase: "starting" }
   | {
       readonly phase: "live";
@@ -16,10 +16,12 @@ export type StudioState =
       readonly commandFailed: boolean;
     };
 
-/** What survives a reload of the tab: only that this tab was live, and since when. */
+/** What survives a reload of the tab: only that this tab was live, since when, and how long its lease lasts. */
+export type LiveMemory = { readonly sinceMs: number; readonly leaseMs: number };
+
 export interface Remembered {
-  read(): number | null;
-  write(sinceMs: number | null): void;
+  read(): LiveMemory | null;
+  write(memory: LiveMemory | null): void;
 }
 
 export interface StudioSessionOptions {
@@ -88,7 +90,7 @@ export function createStudioSession(options: StudioSessionOptions) {
   };
   const begin = (lease: Lease, sessionId: string, askedAt: number, sinceMs: number) => {
     running = { epoch: lease.epoch, sessionId, expiresAtMs: askedAt + lease.ttlSeconds * 1000 };
-    remembered.write(sinceMs);
+    remembered.write({ sinceMs, leaseMs: lease.ttlSeconds * 1000 });
     set({ phase: "live", sinceMs, reconnectUntilMs: null, ending: false, commandFailed: false });
     schedule(running);
   };
@@ -104,7 +106,8 @@ export function createStudioSession(options: StudioSessionOptions) {
     const askedAt = now();
     const answer = await api.acquire();
     if (answer.status !== "held") {
-      set({ phase: "off", problem: answer.status === "taken" ? "other_dj" : "failed" });
+      const other = answer.status === "taken" && answer.holderName !== null ? { otherDj: answer.holderName } : {};
+      set({ phase: "off", problem: answer.status === "taken" ? "other_dj" : "failed", ...other });
       return;
     }
     const command = { type: "broadcast.start", payload: { mode } };
@@ -113,8 +116,30 @@ export function createStudioSession(options: StudioSessionOptions) {
     begin(answer.lease, started.sessionId, askedAt, now());
   };
 
+  /** Carries on a show this tab had. With no answer the memory of it stays and it is asked again shortly. */
+  const resume = async (): Promise<void> => {
+    const memory = remembered.read();
+    if (memory === null || state.phase !== "off") return;
+    stopTimer?.();
+    set({ phase: "starting" });
+    const sessionId = await api.liveSessionId();
+    const askedAt = now();
+    const answer = typeof sessionId === "string" ? await api.acquire() : null;
+    if (typeof sessionId === "string" && answer?.status === "held") begin(answer.lease, sessionId, askedAt, memory.sinceMs);
+    else if (sessionId === undefined || answer?.status === "offline") {
+      set({ phase: "off", problem: "rejoining" });
+      // A quarter of the lease (the admin's setting), as a renewal waits, so it asks several times before the lease ends.
+      stopTimer = setTimer(() => void resume().catch(() => undefined), Math.max(1_000, memory.leaseMs / 4));
+    } else finish("lost");
+  };
+
   const goLive = async (mode: "voice_over_autodj" | "dj_desk"): Promise<void> => {
     if (state.phase !== "off") return;
+    // A show this tab may still have comes first: starting over it would only extend its lease.
+    if (remembered.read() !== null) {
+      await resume();
+      if (remembered.read() !== null) return;
+    }
     set({ phase: "starting" });
     await start(mode);
   };
@@ -136,7 +161,7 @@ export function createStudioSession(options: StudioSessionOptions) {
 
   return {
     state: () => state,
-    subscribe(listener: () => void) {
+    subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
@@ -161,18 +186,10 @@ export function createStudioSession(options: StudioSessionOptions) {
       if (await api.release(true)) await start(mode);
       else set({ phase: "off", problem: "failed" });
     },
-    /** After a reload: carries on if this tab was live and the show is still ours. */
-    async resume(): Promise<void> {
-      const sinceMs = remembered.read();
-      if (sinceMs === null || state.phase !== "off") return;
-      set({ phase: "starting" });
-      const sessionId = await api.liveSessionId();
-      const askedAt = now();
-      const answer = typeof sessionId === "string" ? await api.acquire() : null;
-      if (typeof sessionId === "string" && answer?.status === "held") begin(answer.lease, sessionId, askedAt, sinceMs);
-      // No answer: keep the memory of the show, so the next try can still pick it up.
-      else if (sessionId === undefined || answer?.status === "offline") set({ phase: "off", problem: "failed" });
-      else finish("lost");
+    resume,
+    /** Puts away the message about a show that ended. */
+    dismiss() {
+      if (state.phase === "off") set({ phase: "off", problem: null });
     },
   };
 }

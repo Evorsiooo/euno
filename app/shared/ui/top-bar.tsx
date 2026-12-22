@@ -11,7 +11,7 @@ export function TopBar({ title, level = 1, tools, end, className }: { title: str
   return (
     <header
       className={cx(
-        "z-2 flex min-w-0 flex-wrap items-center gap-x-3 border-b border-line bg-canvas tablet:sticky tablet:top-0",
+        "z-2 flex min-w-0 flex-wrap items-center gap-x-3 border-b border-line bg-canvas tablet:sticky tablet:top-under-onair",
         tools === undefined ? "tablet:h-bar tablet:flex-nowrap" : "desktop:h-bar desktop:flex-nowrap",
         className,
       )}

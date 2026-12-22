@@ -10,6 +10,7 @@ import { createRuntimeDeps } from "../../worker/app";
 import { parseAppConfig } from "../../worker/config";
 import { defineRoute, registerRoutes, type RegisteredRoute, type RouteRuntimeDeps } from "../../worker/http/defineRoute";
 import { createApiRoutes } from "../../worker/routes";
+import type { AccountRuntime } from "../../worker/routes/accounts";
 import { makeServices } from "./support/services";
 
 type TestBindings = Record<string, never>;
@@ -22,9 +23,15 @@ function principalFor(role: SessionPrincipal["role"], channelIds: readonly strin
   return makePrincipal({ userId, role, channels, issuedAtUtcMs: 1_700_000_000_000, expiresAtUtcMs: 1_700_003_600_000 });
 }
 
+/** Only what the lease routes read: the username behind an id. */
+function accountsNamed(names: Readonly<Record<string, string>>): AccountRuntime {
+  const describeAccount = async (id: string) => (names[id] === undefined ? null : { username: names[id], role: "dj" as const });
+  return { service: { describeAccount } } as unknown as AccountRuntime;
+}
+
 function buildTestApp(options: {
   principal?: SessionPrincipal | null; allowRateLimit?: boolean; rateLimitResetMs?: number;
-  seenRateLimits?: RateLimitRequest[]; coordinator?: LocalCoordinator; omitServices?: boolean;
+  seenRateLimits?: RateLimitRequest[]; coordinator?: LocalCoordinator; omitServices?: boolean; usernames?: Readonly<Record<string, string>>;
 } = {}) {
   const coordinator = options.coordinator ?? new LocalCoordinator();
   const deps: RouteRuntimeDeps<TestBindings> = {
@@ -42,6 +49,7 @@ function buildTestApp(options: {
     ? createApiRoutes<TestBindings>()
     : createApiRoutes<TestBindings>({
         resolveCoordinator: () => coordinator,
+        ...(options.usernames === undefined ? {} : { resolveAccounts: () => accountsNamed(options.usernames ?? {}) }),
       });
   registerRoutes(app, routes, deps);
   return { app, routes, coordinator };
@@ -149,7 +157,7 @@ describe("worker/http/defineRoute AuthZ matrix & security guards", () => {
   it("enforces server-derived holderId, cross-DJ isolation, admin force release, and ttlSeconds bounds", async () => {
     const coordinator = new LocalCoordinator();
     const postAs = (principal: SessionPrincipal, path: string, body: unknown) =>
-      buildTestApp({ principal, coordinator }).app.request(`http://localhost${path}`, {
+      buildTestApp({ principal, coordinator, usernames: { "dj-a": "alex" } }).app.request(`http://localhost${path}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
@@ -167,10 +175,11 @@ describe("worker/http/defineRoute AuthZ matrix & security guards", () => {
     const acqBBody = await acqB.json<{ ok: boolean; error: { code: string }; lease: Record<string, unknown> }>();
     expect(acqBBody).toMatchObject({ ok: false, error: { code: "LEASE_CONFLICT" }, lease: { acquired: false } });
     expect("currentHolderId" in acqBBody.lease).toBe(false);
+    expect("holderName" in acqBBody).toBe(false);
 
     const acqAdminConflict = await postAs(admin, "/api/studio/lease/acquire", { channelId: "studio-1", ttlSeconds: 30 });
     expect(acqAdminConflict.status).toBe(409);
-    await expect(acqAdminConflict.json()).resolves.toMatchObject({ lease: { acquired: false, currentHolderId: "dj-a" } });
+    await expect(acqAdminConflict.json()).resolves.toMatchObject({ holderName: "alex", lease: { acquired: false, currentHolderId: "dj-a" } });
 
     await expectError(await postAs(djB, "/api/studio/lease/renew", { channelId: "studio-1", ttlSeconds: 60 }), 409, "LEASE_CONFLICT");
     await expectError(await postAs(djB, "/api/studio/lease/release", { channelId: "studio-1" }), 409, "LEASE_CONFLICT");
