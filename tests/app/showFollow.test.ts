@@ -88,4 +88,24 @@ describe("followShow", () => {
     expect(asked).toBeGreaterThan(3);
     stop();
   });
+
+  it("asks less and less often off air, and at the server's pace again once on air", async () => {
+    let asked = 0;
+    let offAir = true;
+    const stop = followShow({
+      channelId: "default",
+      refresh: () => undefined,
+      offAirLongestMs: () => (offAir ? 600_000 : null),
+      fetch: () => ((asked += 1), Promise.resolve(new Response(JSON.stringify({ status: "none", nextPollSeconds: 60 })))),
+    });
+    // Looks at 0, 1, 3, 7 and 15 minutes, then every 10 minutes.
+    await vi.advanceTimersByTimeAsync(15 * 60_000);
+    expect(asked).toBe(5);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(asked).toBe(6);
+    offAir = false;
+    await vi.advanceTimersByTimeAsync(3 * 60_000);
+    expect(asked).toBe(9);
+    stop();
+  });
 });

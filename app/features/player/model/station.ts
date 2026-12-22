@@ -10,6 +10,10 @@ export const OFF_AIR_RECHECK_MS = 30_000;
 /** The same starting value as the server's `player.offAirRecheckMaxMs`: the longest wait between looks while off air. */
 export const OFF_AIR_RECHECK_MAX_MS = 600_000;
 
+// The station's own longest wait, once its settings were read; the show check off air waits by it too.
+let stationLongestMs = OFF_AIR_RECHECK_MAX_MS;
+export const longestOffAirWaitMs = (): number => stationLongestMs;
+
 export type StationReads = {
   readonly fetch?: typeof fetch;
   /** The station's request time limit, in seconds. */
@@ -141,7 +145,7 @@ export function connectStationPlayer(reads: StationReads): () => void {
       const seconds = field(body, "settings", "player", "offAirRecheckMs");
       if (typeof seconds === "number" && seconds >= 5_000 && seconds <= 600_000) recheckMs = seconds;
       const longest = field(body, "settings", "player", "offAirRecheckMaxMs");
-      if (typeof longest === "number" && longest >= 5_000 && longest <= 3_600_000) longestMs = longest;
+      if (typeof longest === "number" && longest >= 5_000 && longest <= 3_600_000) stationLongestMs = longestMs = longest;
       if (!stopped.signal.aborted) configurePlayer({ settings: playerSettingsFromAnswer(body) });
     } catch {
       // The player keeps its starting values.
