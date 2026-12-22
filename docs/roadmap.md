@@ -161,8 +161,6 @@ These phases are complete (their exit gates passed). The boxes are every promise
 
 ### Phase 4 checklist
 
-The "H library-rest" boxes for preview, "When it plays", format conversion and the two setup checklist items are built (2026-12-22). They stay unticked until an independent review checks each one.
-
 Every promise for this phase. A box marked **(no phase named)** had no phase in the documents, or was promised for a finished phase and not built; it is placed here until the owner says otherwise.
 
 #### Step 1: accounts, settings, setup, audit
@@ -199,8 +197,8 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [ ] Checklist item: choose limits, "free plan, paid plan or custom", completable on screen (UX5.1, ADR3.5)
 - [ ] Checklist item: set up storage (UX5.1, F5)
 - [x] Checklist item: name your station (UX5.1)
-- [ ] Checklist item: upload and prepare tracks (UX5.1, H library-rest)
-- [ ] Checklist item: set a fallback playlist (UX5.1, H library-rest)
+- [x] Checklist item: upload and prepare tracks (UX5.1, H library-rest)
+- [x] Checklist item: set a fallback playlist (UX5.1, H library-rest)
 - [ ] Checklist item: test broadcast, a real short public broadcast (UX5.1, UX4.3)
 - [ ] One next step highlighted; a failed check shows on its own line; "Setup is complete." announced; "Show setup checklist" in the page menu (UX5.1, R pr-59)
 - [ ] Overview: on air now (mode, DJ, track) (UX5.1) (no phase named)
@@ -224,7 +222,7 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [ ] Add tracks by button, file drop and folder drop (UX5.2, F5)
 - [ ] Progress panel: per-file state, Retry, plain reasons, time estimate, Cancel, "Leave anyway?" also for moves inside the app (UX5.2, R pr-78)
 - [x] Skip files already stored, by content hash, so a re-dropped folder resumes (ADR2.3)
-- [ ] Convert wav, flac, ogg, opus, webm to m4a in the browser; mp3 passes through; bitrate is a setting (ADR2.1, F5, H library-rest) (no phase named)
+- [x] Convert wav, flac, ogg, opus, webm to m4a in the browser; mp3 passes through; bitrate is a setting (ADR2.1, F5, H library-rest) (no phase named)
 - [ ] Container and codec probing before upload (ADR2.2)
 - [x] Prepare in a worker pool: duration, loudness, BPM, cue points (ADR2.2)
 - [ ] Prepare measures the beatgrid (F5, ADR1.3) (no phase named)
@@ -234,13 +232,13 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [ ] Write-once upload links; `finalize` checks size, first bytes and bounds; batched commit; expired uploads swept (ADR2.3)
 - [x] Upload asks the usage limits first; "Storage is full" text (UX5.2)
 - [x] Edit a track: tags, four cue points, jingle, loop mix (UX5.2)
-- [ ] "Preview" plays a track in the Library (UX5.2, H library-rest)
+- [x] "Preview" plays a track in the Library (UX5.2, H library-rest)
 - [ ] Bulk "Add to playlist" and "Delete" with count; "in use by a scheduled show" note (UX5.2, F5)
 - [ ] Deleting removes stored audio and artwork only when nothing else uses it; stored objects with no track are swept; delete cannot race a same-hash add (ADR2.3, R pr-63)
 - [x] `.m3u`, `.m3u8`, `.pls` import with a report; web addresses never fetched (UX5.2, F5, ADR2.4)
 - [x] Playlists: table, editor, general (weighted), once per X songs, once per X minutes, sequential, one fallback that cannot be off (UX5.3, F3)
 - [ ] Jingle Mode per track or playlist: hidden from Now playing, history, webhooks, play logs (F3)
-- [ ] "When it plays": hour windows, days, date range (UX5.3, F3, H library-rest)
+- [x] "When it plays": hour windows, days, date range (UX5.3, F3, H library-rest)
 - [ ] Unsaved playlist details protected on every way out (UX5.3, R pr-66)
 - [x] Rotation page: repeat windows for track, artist, album (UX6.8)
 - [x] Voice page: providers, usage, allowance, switch point, prepare point, auto switch, pause behaviour, reorder (UX6.5)
