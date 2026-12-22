@@ -25,3 +25,10 @@ export interface Replay {
 
 export type NewReplay = Pick<Replay, "id" | "channelId" | "hostUserId" | "hostName" | "title" | "startedAtUtcMs">;
 export type ReplayEdit = Partial<Pick<Replay, "title" | "description" | "published" | "allowJumping">>;
+
+/** One file of the DJ's voice, and where it sits on the show's clock. */
+export interface ReplayVoiceFile {
+  readonly storedObjectId: string;
+  readonly targetId: string;
+  readonly objectKey: string;
+}

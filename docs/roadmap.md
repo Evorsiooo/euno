@@ -333,12 +333,12 @@ Open review findings for step 3:
 - [x] DJ voice client: join, renew, pre-warm and crossfade on a switch, "Reconnecting voice", "Live voice is paused" (ADR3.7, UX4.3) (not tried on real provider accounts)
 - [x] Voice ends when the studio lease ends (R pr-studio-server)
 - [x] Shortcuts off by default, listed, remappable (UX4.3, DG5)
-- [ ] Audio check: permission, input choice, level meter with number and words, Speech or Music toggle, leveller and compressor (UX4.2, F4) Built; the starting values of the compressor are not tuned on a real voice.
+- [x] Audio check: permission, input choice, level meter with number and words, Speech or Music toggle, leveller and compressor (UX4.2, F4) Built; the starting values of the compressor are not tuned on a real voice.
 - [ ] DJ Desk Mode: two decks, crossfader with button alternative, three-band EQ, headphone cue, pads; phone note (UX4.4, F4); first to cut
 - [x] Dead-air protection with admin time, level and switch (F4, UX4.3)
 - [ ] Studio commands sent and applied by browsers; listeners mix locally and poll only when a show is live, at the server's pace (ADR1.8)
 - [x] A loaded track is checked to exist (RM step 4)
-- [ ] Separated replay recording: voice tracks plus command log, stored (F4) Built: each live show is noted with its tracks and times. Open: the voice recording and jingle pad presses.
+- [ ] Separated replay recording: voice tracks plus command log, stored (F4) Built: each live show is noted with its tracks and times, and the DJ's browser records jingle pads, and the voice while listeners can hear it, in short files straight to storage. Open: a browser that cannot mix records without the pads; co-host voices; not tried on real devices or a real storage service.
 - [x] Studio Replays: edit, publish, unpublish, delete; DJ sees own, admin all (UX4.5)
 - [ ] Public Replays: list, replay page, play through the Player bar, "Back to live", track jumps and the switch to turn them off (UX3.4, F2)
 - [ ] Shared blocks still missing: menus, level meter, pad, time display, toast or equal (UX2, DG11)

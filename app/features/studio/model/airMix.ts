@@ -1,6 +1,7 @@
 /**
  * What the DJ's voice sends: the microphone and the jingle pads mixed in the browser, so a pad is heard in time with
- * the talking. Muting the microphone leaves the pads audible. Where the browser will not run the mix, the microphone
+ * the talking. Muting the microphone leaves the pads audible. A second copy of the mix is kept for the replay, where the
+ * microphone is let through only while listeners can hear it. Where the browser will not run the mix, the microphone
  * is sent as it is and pads are heard by the DJ only.
  */
 export type PadSound = { readonly durationMs: number; readonly ended: Promise<void>; stop(): void };
@@ -30,7 +31,8 @@ const RESUME_WAIT_MS = 500;
 
 export function createAirMix(makeContext: () => AudioContext = () => new AudioContext()) {
   let context: AudioContext | null = null;
-  let air: { mic: GainNode; source: AudioNode; out: MediaStreamAudioDestinationNode } | null = null;
+  let air: { mic: GainNode; source: AudioNode; out: MediaStreamAudioDestinationNode; heard: GainNode; record: MediaStreamAudioDestinationNode } | null = null;
+  let heard = false;
   const playing = new Set<AudioBufferSourceNode>();
 
   /** Call from a press, before anything is awaited: browsers start audio only then. Settles once audio runs, or soon after. */
@@ -58,6 +60,7 @@ export function createAirMix(makeContext: () => AudioContext = () => new AudioCo
     if (air === null) return;
     air.source.disconnect();
     air.out.stream.getTracks().forEach((track) => track.stop());
+    air.record.stream.getTracks().forEach((track) => track.stop());
     air = null;
   };
 
@@ -75,11 +78,21 @@ export function createAirMix(makeContext: () => AudioContext = () => new AudioCo
         const mic = context.createGain();
         const out = context.createMediaStreamDestination();
         levelled(context, source, leveller).connect(mic).connect(out);
-        air = { mic, source, out };
+        const gate = context.createGain();
+        gate.gain.value = heard ? 1 : 0;
+        const record = context.createMediaStreamDestination();
+        mic.connect(gate).connect(record);
+        air = { mic, source, out, heard: gate, record };
         return out.stream.getAudioTracks()[0] ?? track;
       } catch {
         return track;
       }
+    },
+    recordTrack: (): MediaStreamTrack | null => air?.record.stream.getAudioTracks()[0] ?? null,
+    /** Whether listeners can hear the microphone now; only then is it kept for the replay. */
+    setHeard(next: boolean): void {
+      heard = next;
+      if (air !== null) air.heard.gain.value = next ? 1 : 0;
     },
     /** False when there is no mix, so the caller mutes the track itself. */
     setMuted(muted: boolean): boolean {
@@ -96,7 +109,10 @@ export function createAirMix(makeContext: () => AudioContext = () => new AudioCo
         const source = context.createBufferSource();
         source.buffer = buffer;
         source.connect(context.destination);
-        if (air !== null) source.connect(air.out);
+        if (air !== null) {
+          source.connect(air.out);
+          source.connect(air.record);
+        }
         const ended = new Promise<void>((resolve) => {
           source.onended = () => {
             playing.delete(source);

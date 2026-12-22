@@ -42,10 +42,22 @@ function rowFrom(value: unknown): ReplayRow[] {
   ];
 }
 
+/** Far more requests than the longest show needs. */
+const MOST_ASKS = 500;
+
 export function replaysApi(channelId: string, send: typeof sendRequest = sendRequest) {
   const limit = () => AbortSignal.timeout(10_000);
-  const change = async (path: "update" | "delete", body: Record<string, unknown>): Promise<boolean> =>
-    (await send("POST", `/api/studio/replays/${path}`, { channelId, ...body }, limit()).catch(() => null))?.status === 200;
+  const post = (path: "update" | "delete", body: Record<string, unknown>) => send("POST", `/api/studio/replays/${path}`, { channelId, ...body }, limit()).catch(() => null);
+  const change = async (path: "update" | "delete", body: Record<string, unknown>): Promise<boolean> => (await post(path, body))?.status === 200;
+  /** A long show's voice files are removed a few per request: ask again while the station says there are more. */
+  const removeAll = async (id: string): Promise<boolean> => {
+    for (let asked = 0; asked < MOST_ASKS; asked += 1) {
+      const reply = await post("delete", { id });
+      if (reply?.status !== 200) return false;
+      if (field(reply.body, "more") !== true) return true;
+    }
+    return false;
+  };
   return {
     /** One page, newest first, or null when it could not be read. */
     async list(before: number | null): Promise<ReplayPage | null> {
@@ -61,7 +73,7 @@ export function replaysApi(channelId: string, send: typeof sendRequest = sendReq
       return { replays: rows.flatMap(rowFrom), next: typeof next === "number" ? next : null, limits: { ...bound("title"), ...bound("description") } };
     },
     edit: (id: string, edit: ReplayEdit) => change("update", { id, ...edit }),
-    remove: (id: string) => change("delete", { id }),
+    remove: (id: string) => removeAll(id),
   };
 }
 

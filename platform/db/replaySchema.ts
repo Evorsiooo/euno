@@ -1,0 +1,14 @@
+import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+
+/** The DJ's voice for a replay, in short files in object storage (`stored_objects`), placed on the show's clock. */
+export const replayVoice = sqliteTable(
+  "replay_voice",
+  {
+    id: text("id").primaryKey(),
+    replayId: text("replay_id").notNull(),
+    atMs: integer("at_ms").notNull(),
+    durationMs: integer("duration_ms").notNull(),
+    storedObjectId: text("stored_object_id").notNull(),
+  },
+  (table) => [index("replay_voice_replay_idx").on(table.replayId, table.atMs)],
+);

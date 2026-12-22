@@ -61,7 +61,7 @@ function Fields({ group, title, initial, saver, onDirty }: FieldsProps) {
           }}
         >
           {/* "Reset studio defaults to defaults" would read twice. */}
-          {title.endsWith("defaults") ? "Reset to defaults" : `Reset ${title.toLowerCase()} to defaults`}
+          {title.endsWith("defaults") ? "Reset to defaults" : `Reset ${title.replace(/^[A-Z](?=[a-z ])/, (first) => first.toLowerCase())} to defaults`}
         </Button>
       </div>
     </form>
