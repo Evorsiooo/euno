@@ -23,7 +23,11 @@ async function fakeMicrophone(page: Page): Promise<void> {
           ]),
         getUserMedia: (constraints: unknown) => {
           window.localStorage.setItem("asked-mic", JSON.stringify(constraints));
-          return window.localStorage.getItem("no-mic") === null ? Promise.resolve({ getAudioTracks: () => [track()] }) : Promise.reject(new Error("NotAllowedError"));
+          if (window.localStorage.getItem("no-mic") !== null) return Promise.reject(new DOMException("", "NotAllowedError"));
+          // As Chromium does: only an `exact` input is honoured, anything softer opens the default one.
+          const wanted = (constraints as { audio: { deviceId?: { exact?: string } } }).audio.deviceId?.exact ?? "desk";
+          const opened = { ...track(), getSettings: () => ({ deviceId: wanted }) };
+          return Promise.resolve({ getAudioTracks: () => [opened] });
         },
       },
     });
@@ -189,11 +193,21 @@ test.describe("Audio check", () => {
     await page.getByRole("link", { name: "Audio check" }).first().click();
     await expect(page.getByText("Say something to check the level.")).toBeVisible();
     await page.getByLabel("Input").selectOption("line");
+    await expect(page.getByRole("button", { name: "Looks good, continue" })).toBeEnabled();
+    await expect(page.getByLabel("Input")).toHaveValue("line");
     await page.getByLabel("What it carries").selectOption("music");
     await page.getByRole("button", { name: "Looks good, continue" }).click();
     await expect(page).toHaveURL(/\/studio$/);
     await goLive(page);
-    expect(await asked(page)).toEqual({ deviceId: { ideal: "line" }, echoCancellation: false, noiseSuppression: false, autoGainControl: false });
+    expect(await asked(page)).toEqual({ deviceId: { exact: "line" }, echoCancellation: false, noiseSuppression: false, autoGainControl: false });
+  });
+
+  test("does not open the microphone a second time during a show", async ({ page }) => {
+    await open(page, fresh());
+    await goLive(page);
+    await page.getByRole("link", { name: "Audio check" }).first().click();
+    await expect(page.getByText("Check your microphone before a show, not during one.")).toBeVisible();
+    await expect(page.getByLabel("Input")).toHaveCount(0);
   });
 
   test("says when the microphone is refused, and tries again", async ({ page }) => {

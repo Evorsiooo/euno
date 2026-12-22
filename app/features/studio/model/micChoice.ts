@@ -24,10 +24,22 @@ export function saveMicChoice(choice: MicChoice): void {
 export function micConstraints({ deviceId, music }: MicChoice): MediaStreamConstraints {
   return {
     audio: {
-      ...(deviceId === null ? {} : { deviceId: { ideal: deviceId } }),
+      // `exact`: Chromium ignores a merely preferred input and opens the default one.
+      ...(deviceId === null ? {} : { deviceId: { exact: deviceId } }),
       echoCancellation: !music,
       noiseSuppression: !music,
       autoGainControl: !music,
     },
   };
+}
+
+/** Opens the chosen input, or the default one when the chosen one is no longer there. */
+export async function openInput(choice: MicChoice, media: Pick<MediaDevices, "getUserMedia"> = navigator.mediaDevices): Promise<MediaStream> {
+  try {
+    return await media.getUserMedia(micConstraints(choice));
+  } catch (error) {
+    const gone = error instanceof Error && (error.name === "OverconstrainedError" || error.name === "NotFoundError");
+    if (choice.deviceId === null || !gone) throw error;
+    return media.getUserMedia(micConstraints({ ...choice, deviceId: null }));
+  }
 }

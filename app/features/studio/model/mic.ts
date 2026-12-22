@@ -1,5 +1,5 @@
 import type { DeadAirWatch } from "./deadAir";
-import { micConstraints, readMicChoice } from "./micChoice";
+import { openInput, readMicChoice } from "./micChoice";
 import type { createDjVoice } from "./voice";
 import type { StudioSession } from "./session";
 
@@ -11,7 +11,7 @@ export type OpenMic = () => Promise<MediaStreamTrack | null>;
 /** The input and processing chosen in Audio check. */
 export const openMic: OpenMic = async () => {
   try {
-    const stream = await navigator.mediaDevices.getUserMedia(micConstraints(readMicChoice()));
+    const stream = await openInput(readMicChoice());
     return stream.getAudioTracks()[0] ?? null;
   } catch {
     return null;

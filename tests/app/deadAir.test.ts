@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createDeadAirWatch, type DeadAirRules } from "../../app/features/studio/model/deadAir";
 import { levelOf, type Level } from "../../app/features/studio/model/level";
+import { openInput } from "../../app/features/studio/model/micChoice";
 import { studioSettingsFromAnswer, STUDIO_FALLBACK } from "../../app/features/studio/model/studioSettings";
 import { SETTINGS_GROUPS } from "../../platform/settings";
 
@@ -60,5 +61,29 @@ describe("dead air", () => {
 
   it("starts from the same values as the server", () => {
     expect(studioSettingsFromAnswer({ settings: { studioDefaults: SETTINGS_GROUPS.studioDefaults.defaults } })).toEqual(STUDIO_FALLBACK);
+  });
+});
+
+describe("the chosen input", () => {
+  const failing = (name: string) => {
+    const asked: MediaStreamConstraints[] = [];
+    const getUserMedia = async (constraints?: MediaStreamConstraints) => {
+      asked.push(constraints ?? {});
+      if (asked.length === 1) throw Object.assign(new Error("x"), { name });
+      return {} as MediaStream;
+    };
+    return { asked, getUserMedia };
+  };
+
+  it("falls back to the default input when the chosen one is gone", async () => {
+    const media = failing("OverconstrainedError");
+    await openInput({ deviceId: "line", music: false }, media);
+    expect(media.asked.map((c) => (c.audio as MediaTrackConstraints).deviceId)).toEqual([{ exact: "line" }, undefined]);
+  });
+
+  it("does not ask again after a refusal", async () => {
+    const media = failing("NotAllowedError");
+    await expect(openInput({ deviceId: "line", music: false }, media)).rejects.toThrow();
+    expect(media.asked).toHaveLength(1);
   });
 });

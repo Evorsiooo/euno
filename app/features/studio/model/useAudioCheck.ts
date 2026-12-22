@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { readLevel } from "./level";
-import { micConstraints, readMicChoice, saveMicChoice, type MicChoice } from "./micChoice";
+import { openInput, readMicChoice, saveMicChoice, type MicChoice } from "./micChoice";
 
 export type Input = { readonly id: string; readonly name: string };
 
 export type Check =
-  | { readonly status: "looking" | "none" | "refused" }
+  /** `busy`: there is a microphone and permission, but it would not open (another program may hold it). */
+  | { readonly status: "looking" | "none" | "refused" | "busy" }
   | { readonly status: "ready"; readonly inputs: readonly Input[]; readonly inputId: string; readonly rmsDb: number | null; readonly peakDb: number | null };
 
 /** How often the meter is redrawn, and how many redraws the loudest moment is remembered for (about two seconds). */
@@ -15,6 +16,12 @@ const HELD = 20;
 async function inputsOf(): Promise<Input[]> {
   const found = await navigator.mediaDevices.enumerateDevices();
   return found.filter((d) => d.kind === "audioinput").map((d, i) => ({ id: d.deviceId, name: d.label || `Microphone ${i + 1}` }));
+}
+
+function statusOf(error: unknown): "none" | "busy" | "refused" {
+  const name = error instanceof Error ? error.name : "";
+  if (name === "NotFoundError") return "none";
+  return name === "NotReadableError" ? "busy" : "refused";
 }
 
 /** Opens the chosen microphone on this page only and measures it. Nothing is sent anywhere. */
@@ -27,7 +34,7 @@ export function useAudioCheck() {
     let over = false;
     let stop = () => {};
     const open = async () => {
-      const stream = await navigator.mediaDevices.getUserMedia(micConstraints(choice));
+      const stream = await openInput(choice);
       const track = stream.getAudioTracks()[0];
       if (track === undefined) return setCheck({ status: "none" });
       if (over) return track.stop();
@@ -51,7 +58,7 @@ export function useAudioCheck() {
       if (over) stop();
     };
     open().catch((error: unknown) => {
-      if (!over) setCheck({ status: error instanceof Error && error.name === "NotFoundError" ? "none" : "refused" });
+      if (!over) setCheck({ status: statusOf(error) });
     });
     return () => {
       over = true;

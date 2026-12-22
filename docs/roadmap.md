@@ -209,7 +209,7 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [ ] Counters written at real call sites for storage, Durable Object, Turso and others; features are actually shed or refused at limits, never playback, login or health (ADR3.5, multi-host 5, R pr-16)
 - [ ] Storage page: targets, used, soft cap, "Test connection", empty state (UX6.4) (no phase named)
 - [ ] Several storage targets can be configured and pooled from settings (F5, ADR3.3) (no phase named)
-- [x] Studio defaults page: disconnect grace time, dead-air (on, time, level), pad count (UX6.6) (no phase named) The reconnect time works today (studio lease lifetime); dead air and pad count are saved and the studio does not read them yet.
+- [x] Studio defaults page: disconnect grace time, dead-air (on, time, level), pad count (UX6.6) (no phase named) The studio uses the reconnect time (studio lease lifetime) and dead air; the pad count waits for the pads.
 - [ ] Advanced page: every remaining settings group, including idle prompt, give-up time, embed theme, replay jumping (UX6.9) (no phase named) Built: every group without its own page. Open: there is no replay-jumping setting until replays exist.
 - [ ] History screen: time, title, artist, source; "Show jingles"; date range; "Show more" (UX5.6) (no phase named)
 - [ ] Play history is recorded, jingles left out, no listener addresses (UX5.6, F2, F6) (no phase named)
@@ -328,7 +328,7 @@ Open review findings for step 3:
 - [ ] Shortcuts off by default, listed, remappable (UX4.3, DG5)
 - [ ] Audio check: permission, input choice, level meter with number and words, Speech or Music toggle, leveller and compressor (UX4.2, F4)
 - [ ] DJ Desk Mode: two decks, crossfader with button alternative, three-band EQ, headphone cue, pads; phone note (UX4.4, F4); first to cut
-- [ ] Dead-air protection with admin time, level and switch (F4, UX4.3)
+- [x] Dead-air protection with admin time, level and switch (F4, UX4.3)
 - [ ] Studio commands sent and applied by browsers; listeners mix locally and poll only when a show is live, at the server's pace (ADR1.8)
 - [x] A loaded track is checked to exist (RM step 4)
 - [ ] Separated replay recording: voice tracks plus command log, stored (F4)
