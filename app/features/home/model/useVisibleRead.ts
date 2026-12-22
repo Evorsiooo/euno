@@ -30,6 +30,7 @@ export function useVisibleRead<T>(options: Options<T>): { readonly read: Read<T>
     let timer: ReturnType<typeof setTimeout> | undefined;
     let busy = false;
     let quiet = 0;
+    let last: T | null = null;
     const ask = async (): Promise<void> => {
       if (busy || stopped.signal.aborted) return;
       clearTimeout(timer);
@@ -46,14 +47,18 @@ export function useVisibleRead<T>(options: Options<T>): { readonly read: Read<T>
       busy = false;
       if (stopped.signal.aborted) return;
       if (value === null) setRead((old) => (old.status === "ready" ? old : { status: "error" }));
-      else setRead({ status: "ready", value });
+      else {
+        last = value;
+        setRead({ status: "ready", value });
+      }
       quiet = value === null || latest.current.isQuiet?.(value) === true ? Math.min(quiet + 1, 20) : 0;
       const wait = latest.current.waitMs(value, quiet);
       if (wait !== null && document.visibilityState !== "hidden") timer = setTimeout(() => void ask(), wait);
     };
     const onVisibility = (): void => {
       if (document.visibilityState === "hidden") return clearTimeout(timer);
-      if (latest.current.waitMs(null, 0) !== null) {
+      // Judged by the last good answer: a read that repeats only once it has something must repeat again after a return.
+      if (latest.current.waitMs(last, 0) !== null) {
         quiet = 0;
         void ask();
       }

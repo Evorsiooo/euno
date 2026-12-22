@@ -67,3 +67,22 @@ for (const theme of THEMES) {
     });
   }
 }
+
+test("Up next is read again when the listener comes back to the page", async ({ page }) => {
+  await stub(page);
+  let asked = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/schedule")) asked += 1;
+  });
+  await openPage(page, "/", { width: 375 }, "light");
+  await expect(main(page)).toContainText("Night Drive");
+  const before = asked;
+  const show = (state: string): Promise<void> =>
+    page.evaluate((next) => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => next });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, state);
+  await show("hidden");
+  await show("visible");
+  await expect.poll(() => asked).toBeGreaterThan(before);
+});
