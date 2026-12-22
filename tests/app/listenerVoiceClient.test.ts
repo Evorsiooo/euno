@@ -49,6 +49,16 @@ describe("listener voice client", () => {
     expect(s.log.at(-1)).toBe("disconnect b");
   });
 
+  it("fades the old room out and the new one in on a switch", async () => {
+    const s = setup([joined(join("a", "r1", 100_000)), joined(join("b", "r2", 900_000))], { fadeMs: 100 });
+    s.client.start();
+    await flush();
+    await s.advance(40_000);
+    await s.advance(100);
+    expect(s.log.filter((l) => /^(volume|disconnect)/.test(l))).toEqual(["volume a 1", "volume b 0", "volume b 0.5", "volume a 0.5", "volume b 1", "volume a 0", "volume b 1", "disconnect a"]);
+    await s.client.stop();
+  });
+
   it("keeps the old room when the new provider cannot connect, and retries", async () => {
     const s = setup([joined(join("a", "r1", 100_000)), joined(join("b", "r2", 900_000)), joined(join("a", "r1", 900_000))]);
     s.client.start();

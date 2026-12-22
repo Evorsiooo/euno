@@ -40,6 +40,9 @@ export function listenAnswer(status: number, body: unknown): Answer {
   return join === null ? { kind: "failed" } : { kind: "joined", join };
 }
 
+/** How often the volumes move during a switch fade. */
+const FADE_STEP_MS = 50;
+
 /** The longest wait a browser timer holds. */
 const MAX_TIMER_MS = 2_147_483_647;
 
@@ -259,11 +262,11 @@ export class ListenerVoiceClient {
       this.failed(generation);
       return false;
     }
-    // RealtimeKit does not properly hold two rooms on one page, so there the old one is left first.
-    if (this.current?.join.clientKind === "cloudflare-realtimekit" && join.clientKind === "cloudflare-realtimekit") await this.leave();
+    await this.leaveIfOneRoomOnly(join);
     if (generation !== this.generation) return false;
     const previous = this.current;
-    driver.setVolume?.(this.volume);
+    // Coming in under an old room, the new one starts silent and is faded up.
+    driver.setVolume?.(previous !== null && this.deps.settings().switchFadeMs > 0 ? 0 : this.volume);
     try {
       await driver.connect(join, () => this.closedByItself(driver, generation));
     } catch {
@@ -277,8 +280,29 @@ export class ListenerVoiceClient {
     }
     this.current = { join, driver };
     // The new room is up before the old one is left, so a switch has no silent gap on the listener's side.
-    if (previous !== null) await previous.driver.disconnect().catch(() => undefined);
+    if (previous !== null) {
+      await this.crossfade(previous.driver, driver, generation);
+      await previous.driver.disconnect().catch(() => undefined);
+    }
     return generation === this.generation;
+  }
+
+  /** RealtimeKit does not properly hold two rooms on one page, so there the old one is left before the new one is joined. */
+  private async leaveIfOneRoomOnly(next: ListenerJoin): Promise<void> {
+    const kit = "cloudflare-realtimekit";
+    if (this.current?.join.clientKind === kit && next.clientKind === kit) await this.leave();
+  }
+
+  /** Fades the old room out and the new one in, following the listener's volume. A stop ends it at once. */
+  private async crossfade(from: ListenerVoiceDriver, to: ListenerVoiceDriver, generation: number): Promise<void> {
+    const total = this.deps.settings().switchFadeMs;
+    const steps = Math.ceil(total / FADE_STEP_MS);
+    for (let step = 1; step <= steps && generation === this.generation; step += 1) {
+      await new Promise<void>((done) => this.timeout(done, total / steps));
+      to.setVolume?.((this.volume * step) / steps);
+      from.setVolume?.((this.volume * (steps - step)) / steps);
+    }
+    to.setVolume?.(this.volume);
   }
 
   private async useJoin(join: ListenerJoin, generation: number): Promise<void> {
