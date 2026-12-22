@@ -66,7 +66,7 @@ function LivePage() {
 
 /** The screens built so far, by address. Every other address still shows the empty frame (Phase 4 builds them one step at a time). */
 const SCREENS: Readonly<Record<string, () => ReactNode>> = {
-  "/": () => <Home />,
+  "/": () => <Home onNavigate={navigate} />,
   "/admin": () => <OverviewScreen onNavigate={navigate} notice={<UpdateNotice onNavigate={navigate} />} />,
   "/admin/playlists": () => <PlaylistsScreen />,
   "/studio": () => <LivePage />,

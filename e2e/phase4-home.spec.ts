@@ -88,16 +88,26 @@ test("Up next is read again when the listener comes back to the page", async ({ 
 });
 
 for (const width of [375, 1280]) {
-  test(`dividers run the full width of the page and the player stays on screen, at ${width}px`, async ({ page }) => {
+  test(`the blocks share one centred column and the player stays on screen, at ${width}px`, async ({ page }) => {
     await stub(page);
     await openPage(page, "/", { width }, "light");
     await page.setViewportSize({ width, height: 700 });
     await expect(main(page)).toContainText("Early Light");
-    const short = await main(page).evaluate((node) => {
-      const room = node.getBoundingClientRect().width;
-      return [...node.querySelectorAll("section")].filter((block) => block.getBoundingClientRect().width < room - 64).length;
+    const uneven = await main(page).evaluate((node) => {
+      const room = node.getBoundingClientRect();
+      const blocks = [...node.querySelectorAll("section")].map((block) => block.getBoundingClientRect());
+      return blocks.filter((block) => Math.abs(block.left - room.left - (room.right - block.right)) > 2 || block.width !== blocks[0]!.width).length;
     });
-    expect(short).toBe(0);
+    expect(uneven).toBe(0);
     await expect(page.getByRole("region", { name: "Player" })).toBeInViewport({ ratio: 1 });
   });
 }
+
+test("Full schedule opens the schedule without reloading the page", async ({ page }) => {
+  await stub(page);
+  await openPage(page, "/", { width: 375 }, "light");
+  await page.evaluate(() => document.body.setAttribute("data-kept", "yes"));
+  await page.getByRole("link", { name: "Full schedule" }).click();
+  await expect(page).toHaveURL(/\/schedule$/);
+  await expect(page.locator("body")).toHaveAttribute("data-kept", "yes");
+});

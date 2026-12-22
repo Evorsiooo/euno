@@ -34,6 +34,8 @@ These come before everything below. Euno's Studio and Admin follow a station adm
 - **Rows act in place:** picture, text, a line under it, icon buttons at the end, each with a name that says what it acts on.
 - **A change shows at once.** A confirmation only for what cannot be taken back.
 
+**Public pages** follow the same rules, with these shapes: Home is an overview (tagline, then titled boxes in one centred column, `Group`, `Rows`, `Row`), Schedule is a calendar, a list of past shows is a table or an overview list. A line either runs the whole width of its area or is the edge of a box; it never stops part way. Public controls keep the 44 px size.
+
 **Character.** A screen with only words and hairlines is unfinished. Use what the reference uses:
 - cover art wherever a song or show appears, with a note tile when there is none;
 - a round picture or initial for people, ringed while they talk;

@@ -18,6 +18,23 @@ function HeroPlay() {
   );
 }
 
-export function Home() {
-  return <HomeScreen play={<HeroPlay />} />;
+/** Changes page without reloading it, so what is playing carries on. */
+function ScheduleLink({ onNavigate }: { onNavigate: (path: string) => void }) {
+  return (
+    <a
+      href="/schedule"
+      className="inline-flex min-h-touch items-center text-caption font-semibold break-anywhere text-fg-muted hover:text-fg"
+      onClick={(event) => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        onNavigate("/schedule");
+      }}
+    >
+      Full schedule
+    </a>
+  );
+}
+
+export function Home({ onNavigate }: { onNavigate: (path: string) => void }) {
+  return <HomeScreen play={<HeroPlay />} scheduleLink={<ScheduleLink onNavigate={onNavigate} />} />;
 }
