@@ -226,7 +226,7 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [x] Prepare in a worker pool: duration, loudness, BPM, cue points (ADR2.2)
 - [ ] Prepare measures the beatgrid (F5, ADR1.3) (no phase named)
 - [ ] Prepare measures energy and Camelot key, so harmonic and energy flow work (ADR1.2, ADR2) (no phase named)
-- [ ] Cover art is extracted, resized and compressed (size is a setting), stripped from the audio, stored and shown with a fallback (ADR2.1, F5, UX3.1, DG7) (no phase named)
+- [ ] Cover art is extracted, resized and compressed (size is a setting), stripped from the audio, stored and shown with a fallback (ADR2.1, F5, UX3.1, DG7) (no phase named) Built: read from mp3 and m4a tags on upload, shrunk, stored, shown in the player with a fallback. Open: the picture is not stripped from the audio file.
 - [ ] Tag cleanup and public catalog metadata lookup (ADR2.2, F5) (no phase named)
 - [ ] Write-once upload links; `finalize` checks size, first bytes and bounds; batched commit; expired uploads swept (ADR2.3)
 - [x] Upload asks the usage limits first; "Storage is full" text (UX5.2)
@@ -310,7 +310,7 @@ Open review findings for step 3:
 - [ ] Home says "Nothing has played yet." on a first run; the Live show banner shows only while a DJ is live (UX3.2)
 - [ ] Player mute as well as volume (F2)
 - [ ] Seeking in Replays from the player (RM step 3)
-- [ ] The timeline read sends cover pictures (RM step 3)
+- [x] The timeline read sends cover pictures (RM step 3)
 - [ ] Up next in the embed, from the schedule route (H embed-now-playing, RM step 3)
 - [ ] Node host pages: security headers decided (`/embed` stays frameable) and an ETag or equal outside `assets/` (RM step 3, R pr-90)
 

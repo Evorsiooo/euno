@@ -31,7 +31,8 @@ export function tracksFromAnswer(body: unknown): ReadonlyMap<string, TrackInfo> 
     if (typeof title !== "string" || title.trim() === "") continue;
     const artist = field(value, "artist");
     const album = field(value, "album");
-    out.set(id, { title, artist: typeof artist === "string" ? artist : "", album: typeof album === "string" ? album : "", coverUrl: null });
+    const coverUrl = field(value, "coverUrl");
+    out.set(id, { title, artist: typeof artist === "string" ? artist : "", album: typeof album === "string" ? album : "", coverUrl: typeof coverUrl === "string" ? coverUrl : null });
   }
   return out;
 }

@@ -10,6 +10,8 @@ export interface QueueDeps {
   readonly newId: () => string;
   /** Called after any track was added, so a list can refresh. */
   readonly onAdded?: () => void;
+  /** Sends a new track's cover picture. A cover that does not go through leaves the track with the fallback. */
+  readonly setCover?: (trackId: string, cover: Blob, signal: AbortSignal) => Promise<unknown>;
 }
 
 interface Entry {
@@ -20,6 +22,28 @@ interface Entry {
 }
 
 const isEnded = (entry: Entry): boolean => entry.row.status === "done" || entry.row.status === "failed";
+
+/** What the server is told about each uploaded file. */
+function finishBodies(sent: readonly Entry[]): FinishBody[] {
+  const items: FinishBody[] = [];
+  for (const entry of sent) {
+    const { prepared, upload } = entry;
+    if (prepared === null || upload === null) continue;
+    const details = {
+      durationMs: prepared.durationMs,
+      title: prepared.title,
+      artist: prepared.artist,
+      album: prepared.album,
+      bpm: prepared.bpm,
+      energy: prepared.energy,
+      camelotKey: prepared.camelotKey,
+      integratedLufs: prepared.integratedLufs,
+      cues: prepared.cues,
+    };
+    items.push({ ...details, uploadId: upload.id, isJingle: false, allowLoopMix: false });
+  }
+  return items;
+}
 
 /** Runs `work` on every item, at most `limit` at a time. Never rejects on its own: `work` handles its own failures. */
 async function eachLimited<T>(items: readonly T[], limit: number, work: (item: T) => Promise<void>): Promise<void> {
@@ -222,35 +246,40 @@ export class UploadQueue {
   }
 
   private async finishAll(sent: readonly Entry[], signal: AbortSignal, timeoutSeconds: number): Promise<void> {
-    const items: FinishBody[] = [];
-    for (const entry of sent) {
-      const { prepared, upload } = entry;
-      if (prepared === null || upload === null) continue;
-      const details = {
-        durationMs: prepared.durationMs,
-        title: prepared.title,
-        artist: prepared.artist,
-        album: prepared.album,
-        bpm: prepared.bpm,
-        energy: prepared.energy,
-        camelotKey: prepared.camelotKey,
-        integratedLufs: prepared.integratedLufs,
-        cues: prepared.cues,
-      };
-      items.push({ ...details, uploadId: upload.id, isJingle: false, allowLoopMix: false });
-    }
+    const items = finishBodies(sent);
     const answers = await this.deps.api.finish(items, signal, timeoutSeconds);
     if (signal.aborted) return;
-    let added = false;
-    for (const entry of sent) {
-      const answer: FinishAnswer | undefined = answers?.find((candidate) => candidate.uploadId === entry.upload?.id);
-      if (answers === null || answer === undefined) this.fail(entry, MESSAGES.requestFailed);
-      else if (answer.status === "added") {
-        added = true;
-        this.tracks.set(entry.row.id, answer.trackId);
-        this.set(entry, { status: "done", message: null, percent: null });
-      } else this.fail(entry, finishReason(answer.reason));
+    const added = sent.map((entry) => this.settle(entry, answers));
+    if (added.some((track) => track !== null)) this.deps.onAdded?.();
+    // One at a time: the tracks are already in, and pictures can wait.
+    for (const track of added) if (track?.cover && !signal.aborted) await this.sendCover(track.id, track.cover, signal, timeoutSeconds);
+  }
+
+  /** A cover never fails its track, and a stuck one gives up so the files behind it still go. */
+  private async sendCover(trackId: string, cover: Blob, signal: AbortSignal, timeoutSeconds: number): Promise<void> {
+    const limit = new AbortController();
+    const stop = () => limit.abort();
+    const timer = setTimeout(stop, timeoutSeconds * 1000);
+    signal.addEventListener("abort", stop);
+    try {
+      await this.deps.setCover?.(trackId, cover, limit.signal);
+    } catch {
+      // The track is in; it just has no picture.
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", stop);
     }
-    if (added) this.deps.onAdded?.();
+  }
+
+  /** Marks one finished file from the server's answers. Gives the new track when it was added. */
+  private settle(entry: Entry, answers: readonly FinishAnswer[] | null): { readonly id: string; readonly cover: Blob | null } | null {
+    const answer = answers?.find((candidate) => candidate.uploadId === entry.upload?.id);
+    if (answer?.status !== "added") {
+      this.fail(entry, answer === undefined ? MESSAGES.requestFailed : finishReason(answer.reason));
+      return null;
+    }
+    this.tracks.set(entry.row.id, answer.trackId);
+    this.set(entry, { status: "done", message: null, percent: null });
+    return { id: answer.trackId, cover: entry.prepared?.cover ?? null };
   }
 }

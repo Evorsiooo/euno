@@ -25,8 +25,8 @@ export interface ImageStore {
     readonly pendingId: string | null;
     readonly atUtcMs: number;
   }): Promise<boolean>;
-  /** Takes the owner's picture away. */
-  detach(ownerKind: PictureOwnerKind, ownerId: string): Promise<void>;
+  /** Takes these owners' pictures away, in one round trip to the database however many there are. */
+  detach(ownerKind: PictureOwnerKind, ownerIds: readonly string[]): Promise<void>;
   /** The pictures of these owners; an owner without one is absent. */
   forOwners(ownerKind: PictureOwnerKind, ownerIds: readonly string[]): Promise<ReadonlyMap<string, PictureObject>>;
   /** Removes the rows of pictures nothing shows any more and returns them, so their files can be deleted. */

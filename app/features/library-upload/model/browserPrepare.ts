@@ -1,5 +1,6 @@
 import { audioKindOf, AUDIO_HEAD_BYTES } from "../../../../core";
 import { readId3, readMp4, titleFromName } from "./tags";
+import { coverFromId3, coverFromMp4 } from "./cover";
 import { PrepareError, type PreparePool } from "./prepare";
 import type { PrepareFile } from "./types";
 
@@ -28,6 +29,7 @@ export function makePrepare(pool: PreparePool, maxTagLength: () => number): Prep
       title: fit(tags.title !== "" ? tags.title : titleFromName(file.name) || "Untitled"),
       artist: fit(tags.artist),
       album: fit(tags.album),
+      cover: kind === "mp3" ? coverFromId3(new Uint8Array(bytes)) : coverFromMp4(new Uint8Array(bytes)),
       bpm: analysis.bpm,
       energy: null,
       camelotKey: null,

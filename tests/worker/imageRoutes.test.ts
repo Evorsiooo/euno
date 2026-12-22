@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { imageKindOf, imageObjectKey } from "../../core";
-import { adminCookie, build, cookieOf, hashOf, NOT_AUDIO, PASSWORD, type Built } from "./support/uploadRig";
+import { adminCookie, build, cookieOf, hashOf, NOT_AUDIO, PASSWORD, type Built, finish, MP3, meta, send, start } from "./support/uploadRig";
 
 const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 1, 2]);
 const show = { title: "Morning Show", description: "", djIds: [], startDate: "2026-03-02", startTime: "08:00", durationMinutes: 60, repeat: "weekly", untilDate: null, skipDates: [] };
@@ -98,6 +98,20 @@ describe("Picture routes", () => {
     await put(t, file, PNG);
     expect((await t.call("POST", "/api/admin/images/attach", admin, { ownerKind: "station_logo", ownerId: "station", hash: hashOf(9), uploadId: file.uploadId })).status).toBe(200);
     expect(await read()).toContain(imageObjectKey(hashOf(9), "png"));
+  });
+
+  it("removes a track's cover with the track", async () => {
+    const t = build();
+    const admin = await adminCookie(t);
+    const [audio] = await start(t, admin, [{ hash: hashOf(20), bytes: MP3.length, kind: "mp3" }]);
+    await send(t, audio!, MP3);
+    const trackId = (await finish(t, admin, [meta(audio!.uploadId!)]))[0]!.trackId!;
+    const file = await (await t.call("POST", "/api/admin/images/start", admin, { ownerKind: "track_cover", hash: hashOf(21), bytes: PNG.length, contentType: "image/png" })).json<Start>();
+    await put(t, file, PNG);
+    expect((await t.call("POST", "/api/admin/images/attach", admin, { ownerKind: "track_cover", ownerId: trackId, hash: hashOf(21), uploadId: file.uploadId })).status).toBe(200);
+    expect((await t.call("POST", "/api/admin/library/delete", admin, { ids: [trackId] })).status).toBe(200);
+    expect(await count(t, "image_refs")).toBe(0);
+    expect(await count(t, "stored_objects")).toBe(0);
   });
 
   it("is closed to anyone who may not change the schedule", async () => {

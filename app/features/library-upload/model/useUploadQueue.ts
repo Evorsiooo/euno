@@ -1,3 +1,4 @@
+import { setPicture } from "../../../entities/picture/picture";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { field } from "../../../entities/session/json";
 import { makePrepare } from "./browserPrepare";
@@ -88,6 +89,7 @@ export function useUploadQueue(onAdded: () => void): {
       limits: (): UploadLimits => ({ batch: settings.current.batch, parallel: settings.current.prepare.parallelJobs, requestSeconds: settings.current.requestSeconds, stallSeconds: settings.current.stallSeconds }),
       newId: () => crypto.randomUUID(),
       onAdded: () => onAddedRef.current(),
+      setCover: (trackId, cover, signal) => setPicture("track_cover", trackId, cover, signal),
     });
     return { queue: created };
   }, []);

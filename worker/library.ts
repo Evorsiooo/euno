@@ -2,6 +2,7 @@ import { SqlLibraryStore } from "../platform/adapters/library";
 import { type LibraryStore, type ObjectStorage, type Track, type TrackCues, type TrackEdit } from "../platform/contracts";
 import { SETTINGS_GROUPS } from "../platform/settings";
 import type { AppServices } from "./app";
+import type { PictureService } from "./images";
 import type { LibraryRuntime } from "./routes/library";
 
 interface LibraryDeps {
@@ -10,6 +11,8 @@ interface LibraryDeps {
   readonly storage: ObjectStorage | null;
   readonly settings: () => Promise<{ readonly listPageSize: number; readonly maxTagLength: number; readonly maxBulkTracks: number; readonly searchMaxLength: number }>;
   readonly log: (detail: string) => void;
+  /** Takes away the cover pictures of removed tracks. Null when no storage is set up. */
+  readonly pictures: Pick<PictureService, "removeMany"> | null;
 }
 
 /** The set cue points, in order, must not go backwards and must fit inside the track. */
@@ -57,15 +60,17 @@ export function makeLibraryRuntime(deps: LibraryDeps): LibraryRuntime {
         }
       }
       await deps.store.forgetObjects(gone);
+      await deps.pictures?.removeMany("track_cover", ids);
     },
   };
 }
 
 /** Wires the Library to the app's own database, settings and object storage. */
-export function createLibraryRuntime(services: AppServices, log: (detail: string) => void = (detail) => console.error(`euno: ${detail}`)): LibraryRuntime {
+export function createLibraryRuntime(services: AppServices, pictures: LibraryDeps["pictures"], log: (detail: string) => void = (detail) => console.error(`euno: ${detail}`)): LibraryRuntime {
   return makeLibraryRuntime({
     store: new SqlLibraryStore(services.usage.database),
     storage: services.storage ?? null,
+    pictures,
     settings: async () => {
       try {
         return (await services.settings?.get("library")) ?? SETTINGS_GROUPS.library.defaults;

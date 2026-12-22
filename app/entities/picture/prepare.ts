@@ -17,7 +17,7 @@ const hex = (bytes: ArrayBuffer): string => [...new Uint8Array(bytes)].map((byte
  * Shrinks and compresses a chosen file in the browser (ADR 0002). Redrawing also leaves out whatever else the file
  * carried, such as where a photo was taken. Null when the file cannot be read as a picture or stays too big.
  */
-export async function preparePicture(file: File, limits: PictureLimits): Promise<Prepared | null> {
+export async function preparePicture(file: Blob, limits: PictureLimits): Promise<Prepared | null> {
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(file);

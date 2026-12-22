@@ -226,12 +226,12 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
   const auth = createAuth(config, services.settings ?? null);
   const accounts = createAccountRuntime(services, config, auth);
   const audit = createAuditRuntime(services, (id) => accounts?.service.describeAccount(id) ?? Promise.resolve(null));
-  const library = createLibraryRuntime(services);
+  const images = createImageRuntime(services, pictureOwnerExists(services));
+  const library = createLibraryRuntime(services, images);
   const playlists = createPlaylistRuntime(services);
-  const autoDj = createAutoDjRuntime(services);
+  const autoDj = createAutoDjRuntime(services, images);
   const nowPlaying = createNowPlayingRuntime(services, autoDj);
   const upload = createUploadRuntime(services);
-  const images = createImageRuntime(services, pictureOwnerExists(services));
   const schedule = createScheduleRuntime(services, (id) => accounts?.service.describeAccount(id) ?? Promise.resolve(null), images);
   const updates = makeUpdatesRuntime({ settings: services.settings === undefined ? null : () => services.settings!.get("updates") });
   const routes = createApiRoutes<AppBindings>({

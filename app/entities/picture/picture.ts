@@ -36,7 +36,7 @@ async function store(ownerKind: PictureOwnerKind, { hash, blob, contentType }: P
 }
 
 /** Prepares the file, uploads it unless it is stored already, and shows it for the owner. */
-export async function setPicture(ownerKind: PictureOwnerKind, ownerId: string, file: File, signal: AbortSignal): Promise<PictureOutcome> {
+export async function setPicture(ownerKind: PictureOwnerKind, ownerId: string, file: Blob, signal: AbortSignal): Promise<PictureOutcome> {
   const allowed = await limits(signal);
   if (allowed === null) return "failed";
   const picture = await preparePicture(file, allowed);
