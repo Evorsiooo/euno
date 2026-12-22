@@ -131,7 +131,7 @@ test.describe("preview", () => {
     await page.route("**/preview-test.wav", (route) => route.fulfill({ status: 200, contentType: "audio/wav", body: silence() }));
     await open(page, fresh());
     await row(page, "Morning").getByRole("button", { name: /^Edit / }).click();
-    const dialog = page.getByRole("dialog", { name: "Edit track" });
+    const dialog = page.getByRole("region", { name: "Edit track" });
     await dialog.getByRole("button", { name: "Preview" }).click();
     await expect(dialog.locator("audio")).toHaveAttribute("src", "/preview-test.wav");
   });
@@ -140,7 +140,7 @@ test.describe("preview", () => {
     const mock = fresh();
     await open(page, mock);
     await row(page, "Morning").getByRole("button", { name: /^Edit / }).click();
-    const dialog = page.getByRole("dialog", { name: "Edit track" });
+    const dialog = page.getByRole("region", { name: "Edit track" });
     mock.fail = { status: 503, code: "SERVICE_UNAVAILABLE" };
     await dialog.getByRole("button", { name: "Preview" }).click();
     await expect(dialog.getByRole("alert")).toContainText("Could not play this track");
