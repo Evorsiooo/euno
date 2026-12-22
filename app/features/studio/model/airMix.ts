@@ -1,0 +1,95 @@
+/**
+ * What the DJ's voice sends: the microphone and the jingle pads mixed in the browser, so a pad is heard in time with
+ * the talking. Muting the microphone leaves the pads audible. Where the browser will not run the mix, the microphone
+ * is sent as it is and pads are heard by the DJ only.
+ */
+export type PadSound = { readonly durationMs: number; readonly ended: Promise<void>; stop(): void };
+
+/** The longest the microphone waits for the browser to start audio. */
+const RESUME_WAIT_MS = 500;
+
+export function createAirMix(makeContext: () => AudioContext = () => new AudioContext()) {
+  let context: AudioContext | null = null;
+  let air: { mic: GainNode; source: AudioNode; out: MediaStreamAudioDestinationNode } | null = null;
+  const playing = new Set<AudioBufferSourceNode>();
+
+  /** Call from a press, before anything is awaited: browsers start audio only then. Settles once audio runs, or soon after. */
+  const prime = (): Promise<void> => {
+    try {
+      if (context === null) {
+        context = makeContext();
+        const made = context;
+        // A phone call or a locked screen can stop audio mid-show; the voice runs through it, so start it again.
+        made.addEventListener?.("statechange", () => {
+          if (air !== null && made.state !== "running") void made.resume().catch(() => undefined);
+        });
+      }
+      // A browser that wants a press may leave the answer pending for good.
+      return Promise.race([context.resume().catch(() => undefined), new Promise<void>((resolve) => setTimeout(resolve, RESUME_WAIT_MS))]);
+    } catch {
+      context = null;
+      return Promise.resolve();
+    }
+  };
+
+  const close = (): void => {
+    for (const source of playing) source.stop();
+    playing.clear();
+    if (air === null) return;
+    air.source.disconnect();
+    air.out.stream.getTracks().forEach((track) => track.stop());
+    air = null;
+  };
+
+  return {
+    prime,
+    close,
+    /** Whether pads go out with the voice. */
+    mixed: (): boolean => air !== null,
+    /** The track to send for this microphone. */
+    open(track: MediaStreamTrack): MediaStreamTrack {
+      close();
+      if (context?.state !== "running") return track;
+      try {
+        const source = context.createMediaStreamSource(new MediaStream([track]));
+        const mic = context.createGain();
+        const out = context.createMediaStreamDestination();
+        source.connect(mic).connect(out);
+        air = { mic, source, out };
+        return out.stream.getAudioTracks()[0] ?? track;
+      } catch {
+        return track;
+      }
+    },
+    /** False when there is no mix, so the caller mutes the track itself. */
+    setMuted(muted: boolean): boolean {
+      if (air === null) return false;
+      air.mic.gain.value = muted ? 0 : 1;
+      return true;
+    },
+    /** Plays one sound to the DJ and, while there is a mix, to listeners. Null when the file cannot be played. */
+    async play(data: ArrayBuffer): Promise<PadSound | null> {
+      await prime();
+      if (context === null) return null;
+      try {
+        const buffer = await context.decodeAudioData(data.slice(0));
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        source.connect(context.destination);
+        if (air !== null) source.connect(air.out);
+        const ended = new Promise<void>((resolve) => {
+          source.onended = () => {
+            playing.delete(source);
+            source.disconnect();
+            resolve();
+          };
+        });
+        playing.add(source);
+        source.start();
+        return { durationMs: buffer.duration * 1_000, ended, stop: () => source.stop() };
+      } catch {
+        return null;
+      }
+    },
+  };
+}

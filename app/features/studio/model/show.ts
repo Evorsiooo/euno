@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { createAirMix } from "./airMix";
 import { studioApi } from "./api";
 import { createDeadAirWatch } from "./deadAir";
 import { readLevel } from "./level";
@@ -39,7 +40,27 @@ export const studioShow = createStudioSession({ api: studioApi(CHANNEL_ID), reme
 
 export const studioQueue = queueApi(CHANNEL_ID);
 export const studioVoice = createDjVoice({ api: voiceApi(CHANNEL_ID), loadPublisher, settings: () => studioSettings().voice });
-export const studioMic = createMicControl(studioShow, studioVoice, openMic, createDeadAirWatch({ rules: studioSettings, read: readLevel }));
+/** The microphone and the jingle pads, mixed into what the voice sends. */
+export const airMix = createAirMix();
+const onAirVoice = {
+  start: (mic: MediaStreamTrack) => studioVoice.start(airMix.open(mic)),
+  stop: () => {
+    studioVoice.stop();
+    airMix.close();
+  },
+  setMuted: (muted: boolean) => {
+    if (!airMix.setMuted(muted)) studioVoice.setMuted(muted);
+  },
+};
+// Audio starts only from a press, and going live is one.
+// Asked again once the microphone is open: after a reload there was no press, and capturing lets the browser start it.
+const openOnPress: typeof openMic = async () => {
+  void airMix.prime();
+  const track = await openMic();
+  await airMix.prime();
+  return track;
+};
+export const studioMic = createMicControl(studioShow, onAirVoice, openOnPress, createDeadAirWatch({ rules: studioSettings, read: readLevel }));
 studioShow.subscribe(() => {
   if (studioShow.state().phase === "live") readStudioSettings();
 });

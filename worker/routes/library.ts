@@ -11,6 +11,8 @@ export interface LibraryRuntime {
   edit(id: string, edit: TrackEdit): Promise<"done" | "not_found" | "invalid">;
   /** The address a browser can play the track from. */
   audioUrl(id: string): Promise<{ readonly url: string } | "not_found" | "unavailable">;
+  /** The same for many tracks at once; one without an address is left out. */
+  audioUrls(ids: readonly string[]): Promise<ReadonlyMap<string, string>>;
   /** Removes the tracks and, once nothing refers to them, their audio. */
   remove(ids: readonly string[]): Promise<void>;
 }

@@ -6,6 +6,7 @@ import { Strip } from "../../../shared/ui/strip";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { studioMic, studioShow, useDjVoice, useStudioMic, useStudioShow } from "../model/show";
 import type { StudioState } from "../model/session";
+import { PadsSection } from "./pads-section";
 import { QueueSection } from "./queue-section";
 
 const MODE = "voice_over_autodj";
@@ -112,11 +113,19 @@ export function LiveScreen({ isAdmin }: { isAdmin: boolean }) {
           <span className="rounded-pill border border-line-strong px-3 py-1 text-caption font-semibold">{show.phase === "starting" ? "Getting ready" : "OFF AIR"}</span>
         </Strip>
       )}
-      <div className="min-w-0 max-w-180 px-3 tablet:px-6">
+      <div className={show.phase === "live" ? "min-w-0 px-3 tablet:px-6 desktop:max-w-300" : "min-w-0 max-w-180 px-3 tablet:px-6"}>
         {show.phase === "live" ? (
           <>
             <Mic />
-            <QueueSection />
+            {/* Queue left and pads right on a wide screen; one column in that order on a phone. */}
+            <div className="grid min-w-0 items-start border-b border-line desktop:grid-cols-5 desktop:gap-6">
+              <div className="min-w-0 border-b border-line desktop:col-span-3 desktop:border-b-0">
+                <QueueSection />
+              </div>
+              <div className="min-w-0 desktop:col-span-2">
+                <PadsSection />
+              </div>
+            </div>
             <OnAir show={show} />
           </>
         ) : show.phase === "off" ? <OffAir show={show} isAdmin={isAdmin} /> : null}
