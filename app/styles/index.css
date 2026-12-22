@@ -182,3 +182,14 @@
     font-family: var(--font-display);
   }
 }
+
+/* Loading blocks stay unseen for the first second: a quicker load shows nothing (ux-spec, section 1). */
+@utility show-late {
+  animation: show-late 0s linear 1s both;
+}
+
+@keyframes show-late {
+  from {
+    visibility: hidden;
+  }
+}
