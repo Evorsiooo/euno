@@ -43,8 +43,8 @@ export class SqlReplayStore {
   }
 
   /** The DJ of the channel's running show is still there. */
-  async seen(channelId: string, nowUtcMs: number): Promise<void> {
-    await this.db.execute("UPDATE replays SET seen_at_utc_ms = ? WHERE channel_id = ? AND ended_at_utc_ms IS NULL", [nowUtcMs, channelId]);
+  async seen(channelId: string, hostUserId: string, nowUtcMs: number): Promise<void> {
+    await this.db.execute("UPDATE replays SET seen_at_utc_ms = ? WHERE channel_id = ? AND host_user_id = ? AND ended_at_utc_ms IS NULL", [nowUtcMs, channelId, hostUserId]);
   }
 
   /** Shows not yet closed: of one channel, or of all. */

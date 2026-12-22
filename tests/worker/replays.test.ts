@@ -54,7 +54,7 @@ describe("replays of live shows", () => {
     await history.record("main", [track(T0 - 500_000, "long-over"), track(T0 - 50_000, "playing"), track(T0 + 50_000, "during"), track(T0 + 900_000, "after")], 0);
     await t.replays.started({ channelId: "main", userId: "dj-a", title: "Night" });
     vi.setSystemTime(T0 + 200_000);
-    await t.replays.seen("main");
+    await t.replays.seen("main", "dj-a");
     await t.replays.ended("main");
     const rows = await t.services.usage.database.query<{ tracks_json: string } & Record<string, unknown>>("SELECT tracks_json FROM replays", []);
     expect((JSON.parse(rows.rows[0]!.tracks_json) as { trackId: string; atMs: number }[]).map((x) => [x.trackId, x.atMs])).toEqual([["playing", -50_000], ["during", 50_000]]);
@@ -64,7 +64,7 @@ describe("replays of live shows", () => {
     const t = build();
     await t.replays.started({ channelId: "main", userId: "dj-a", title: "Night" });
     vi.setSystemTime(T0 + 20_000);
-    await t.replays.seen("main");
+    await t.replays.seen("main", "dj-a");
     vi.setSystemTime(T0 + 3_000_000);
     expect(await t.list(dj)).toMatchObject([{ title: "Night", hostName: "name of dj-a", endedAtUtcMs: T0 + 20_000, published: false }]);
   });
@@ -74,6 +74,7 @@ describe("replays of live shows", () => {
     await t.replays.started({ channelId: "main", userId: "dj-a", title: "Night" });
     const id = (await t.list(dj))[0]!.id;
     expect(await t.post(dj, "update", { id, published: true })).toBe(409);
+    expect(await t.post(dj, "delete", { id })).toBe(409);
     await t.replays.ended("main");
     expect(await t.list(otherDj)).toEqual([]);
     expect(await t.post(otherDj, "update", { id, published: true })).toBe(404);

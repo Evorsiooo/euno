@@ -65,7 +65,7 @@ export function makeReplays(deps: ReplayDeps): ReplayRuntime {
       });
     },
     ended,
-    seen: (channelId) => quietly(() => deps.store.seen(channelId, deps.now())),
+    seen: (channelId, userId) => quietly(() => deps.store.seen(channelId, userId, deps.now())),
     async closeLapsed(channelId) {
       const [now, lapse] = [deps.now(), await lapseMs()];
       for (const replay of await deps.store.open(channelId)) if (now - replay.seenAtUtcMs > lapse) await finish(replay, replay.seenAtUtcMs);

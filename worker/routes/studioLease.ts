@@ -160,7 +160,7 @@ function createRenewLeaseRoute<TBindings>(
             : "Channel lease held by another host";
         return leaseConflictResponse(message, lease, principal, input.channelId);
       }
-      await services?.resolveReplays?.(bindings)?.seen(input.channelId);
+      await services?.resolveReplays?.(bindings)?.seen(input.channelId, principal.userId);
       // The lifetime, so the browser can time renewals without comparing its clock with the server's.
       return Response.json({ ok: true, channelId: input.channelId, lease, ttlSeconds });
     },

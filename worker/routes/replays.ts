@@ -14,7 +14,7 @@ export interface ReplayRuntime {
   /** The first three keep the record of live shows. They never throw: the show matters more. */
   started(show: ShowStart): Promise<void>;
   ended(channelId: string): Promise<void>;
-  seen(channelId: string): Promise<void>;
+  seen(channelId: string, userId: string): Promise<void>;
   /** Closes shows whose DJ went away without ending them. */
   closeLapsed(channelId: string): Promise<void>;
   settings(): Promise<SettingsOf<"replays">>;
@@ -111,6 +111,7 @@ export function createReplayRoutes<TBindings>(services?: ReplayRouteServices<TBi
       authorize: ({ principal, input }) => hasPermission(principal, "studio:control", input.channelId),
       rateLimit: routeRateLimit("studio.replays.write"),
       inputSchema: editSchema,
+      audit: () => ({ action: "replay.edit", target: null }),
       handler: async ({ bindings, principal, input }) => {
         const replays = services?.resolveReplays?.(bindings) ?? null;
         if (replays === null) return unavailable();
@@ -125,11 +126,14 @@ export function createReplayRoutes<TBindings>(services?: ReplayRouteServices<TBi
       authorize: ({ principal, input }) => hasPermission(principal, "studio:control", input.channelId),
       rateLimit: routeRateLimit("studio.replays.write"),
       inputSchema: target,
+      audit: () => ({ action: "replay.delete", target: null }),
       handler: async ({ bindings, principal, input }) => {
         const replays = services?.resolveReplays?.(bindings) ?? null;
         if (replays === null) return unavailable();
         const replay = await ownReplay(replays, principal, input);
         if (replay === null) return notFound();
+        // A show that is still on keeps its record.
+        if (replay.endedAtUtcMs === null) return jsonError(409, "STUDIO_STATE", "Studio state changed");
         await replays.remove(replay.id);
         return Response.json({ ok: true }, { headers });
       },

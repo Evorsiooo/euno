@@ -18,6 +18,8 @@ export type AuditAction =
   | "library.track_delete"
   | "playlist.save"
   | "playlist.delete"
+  | "replay.edit"
+  | "replay.delete"
   | "playlist.tracks_change"
   | "library.upload_finish"
   | "schedule.show_save"
