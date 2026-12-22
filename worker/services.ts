@@ -27,6 +27,7 @@ import type { VoiceConfig } from "./config";
 import type { UsageAdminServices } from "./routes";
 import type { S3TargetSettings } from "./storageConfig";
 import { SqlStudioSessionStore } from "../platform/adapters/studio";
+import { SqlLibraryStore } from "../platform/adapters/library";
 import { StudioSessionService } from "./studioSessions";
 import { VoiceShowService } from "./voiceShows";
 
@@ -171,7 +172,8 @@ export function createVoiceRouter(options: VoiceRuntimeOptions): VoiceRouter | n
 /** The live-show service for the voice routes, or `null` when there is no router. Shows are kept in the app database. */
 /** The studio command log and sync. The lease is read back from `coordinator`; the log is kept in the app database. */
 export function createStudioSessionService(coordinator: Coordinator, usage: UsageRuntime, log: (detail: string) => void): StudioSessionService {
-  return new StudioSessionService({ store: new SqlStudioSessionStore(usage.database), coordinator, settings: usage.settings, log });
+  const tracks = new SqlLibraryStore(usage.database);
+  return new StudioSessionService({ store: new SqlStudioSessionStore(usage.database), coordinator, tracks, settings: usage.settings, log });
 }
 
 export function createVoiceShowService(
