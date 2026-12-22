@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, resolve, sep } from "node:path";
 
@@ -40,15 +41,26 @@ async function fileFor(root: string, pathname: string): Promise<string | null> {
   return found?.isFile() === true ? path : null;
 }
 
-async function send(path: string, cache: string, method: string): Promise<Response> {
+/** The same headers as `public/_headers` sets on the Cloudflare host. Only `/embed` may be framed by other sites. */
+function securityHeaders(pathname: string): Record<string, string> {
+  return {
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    ...(pathname === "/embed" ? {} : { "content-security-policy": "frame-ancestors 'self'" }),
+  };
+}
+
+async function send(path: string, cache: string, request: Request): Promise<Response> {
   const body = await readFile(path);
-  return new Response(method === "HEAD" ? null : new Uint8Array(body), {
-    headers: {
-      "content-type": TYPES[extname(path).toLowerCase()] ?? "application/octet-stream",
-      "content-length": String(body.byteLength),
-      "cache-control": cache,
-    },
-  });
+  const headers: Record<string, string> = { ...securityHeaders(new URL(request.url).pathname), "cache-control": cache };
+  // Files whose address does not change with their content are checked again by the browser, and not sent twice.
+  if (cache === "no-cache") {
+    headers.etag = `"${createHash("sha256").update(body).digest("base64url")}"`;
+    if (request.headers.get("if-none-match") === headers.etag) return new Response(null, { status: 304, headers });
+  }
+  headers["content-type"] = TYPES[extname(path).toLowerCase()] ?? "application/octet-stream";
+  headers["content-length"] = String(body.byteLength);
+  return new Response(request.method === "HEAD" ? null : new Uint8Array(body), { headers });
 }
 
 export function withPages(webRoot: string, api: Api): Api {
@@ -61,8 +73,8 @@ export function withPages(webRoot: string, api: Api): Api {
     if ((await stat(index).catch(() => null)) === null) return api(request);
     const file = await fileFor(root, pathname);
     // Built files carry a hash of their content in the name, so they never change; the page itself may.
-    if (file !== null) return send(file, file.startsWith(join(root, "assets") + sep) ? "public, max-age=31536000, immutable" : "no-cache", request.method);
+    if (file !== null) return send(file, file.startsWith(join(root, "assets") + sep) ? "public, max-age=31536000, immutable" : "no-cache", request);
     if (pathname.startsWith("/assets/") || pathname.includes("/.")) return new Response("Not found", { status: 404 });
-    return send(index, "no-cache", request.method);
+    return send(index, "no-cache", request);
   };
 }

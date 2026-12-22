@@ -1,0 +1,9 @@
+# Security headers for the built pages (the Node host sets the same ones in hosts/node/pages.ts).
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: frame-ancestors 'self'
+
+# The embedded player may be framed by any site.
+/embed
+  ! Content-Security-Policy
