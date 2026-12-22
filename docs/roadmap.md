@@ -384,7 +384,7 @@ Open review findings for step 3:
 - [ ] A workerd test project; chaos spec without self-sent wake events; a diagnostics event and a last slow retry after the fifth failure (RM P2 step 12)
 - [ ] Webhook retry, geo-blocking header and transcoding choices recorded when their work starts (RM P2 step 12)
 - [ ] `@euno/client` full headless toolkit (F2, ADR3.1) (no phase named)
-- [ ] `INTEGRATING.md` guide for building a custom player over the API (F2) (no phase named)
+- [x] `INTEGRATING.md` guide for building a custom player over the API (F2) (no phase named) The voice needs the provider's library and is left to the iframe player until the toolkit above exists.
 - [ ] A setup script or page per host that prints the manual steps left: Cloudflare part (ADR3.4) (other hosts are under Host Tests)
 - [ ] CLA text and bot before the first outside pull request (ADR1.1) (no phase named)
 - [ ] README, AGENTS.md and CONTRIBUTING.md status matches the code (AGENTS)
