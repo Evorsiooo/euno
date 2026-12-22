@@ -12,12 +12,23 @@ const HELD = { ok: true, lease: { epoch: 1 }, ttlSeconds: 4 };
 /** A stand-in microphone: the browsers under test have none. `mic=no` in the address refuses it. */
 async function fakeMicrophone(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const track = () => ({ enabled: true, kind: "audio", stop: () => {}, clone: track, addEventListener: () => {} });
+    const track = () => ({ enabled: true, kind: "audio", stop: () => {}, clone: track, addEventListener: () => {}, getSettings: () => ({ deviceId: "desk" }) });
     Object.defineProperty(navigator, "mediaDevices", {
       configurable: true,
       value: {
-        getUserMedia: () =>
-          window.localStorage.getItem("no-mic") === null ? Promise.resolve({ getAudioTracks: () => [track()] }) : Promise.reject(new Error("NotAllowedError")),
+        enumerateDevices: () =>
+          Promise.resolve([
+            { kind: "audioinput", deviceId: "desk", label: "Desk microphone" },
+            { kind: "audioinput", deviceId: "line", label: "Line in" },
+          ]),
+        getUserMedia: (constraints: unknown) => {
+          window.localStorage.setItem("asked-mic", JSON.stringify(constraints));
+          if (window.localStorage.getItem("no-mic") !== null) return Promise.reject(new DOMException("", "NotAllowedError"));
+          // As Chromium does: only an `exact` input is honoured, anything softer opens the default one.
+          const wanted = (constraints as { audio: { deviceId?: { exact?: string } } }).audio.deviceId?.exact ?? "desk";
+          const opened = { ...track(), getSettings: () => ({ deviceId: wanted }) };
+          return Promise.resolve({ getAudioTracks: () => [opened] });
+        },
       },
     });
   });
@@ -172,6 +183,54 @@ test.describe("Live page", () => {
     await expect(page.locator("[data-onair]")).toBeVisible();
     expect(mock.releases).toEqual([{ channelId: "default", force: true }]);
   });
+});
+
+test.describe("Audio check", () => {
+  const asked = (page: Page) => page.evaluate(() => (JSON.parse(window.localStorage.getItem("asked-mic") ?? "{}") as { audio: Record<string, unknown> }).audio);
+
+  test("remembers the input and what it carries, and going live uses them", async ({ page }) => {
+    await open(page, fresh());
+    await page.getByRole("link", { name: "Audio check" }).first().click();
+    await expect(page.getByText("Say something to check the level.")).toBeVisible();
+    await page.getByLabel("Input").selectOption("line");
+    await expect(page.getByRole("button", { name: "Looks good, continue" })).toBeEnabled();
+    await expect(page.getByLabel("Input")).toHaveValue("line");
+    await page.getByLabel("What it carries").selectOption("music");
+    await page.getByRole("button", { name: "Looks good, continue" }).click();
+    await expect(page).toHaveURL(/\/studio$/);
+    await goLive(page);
+    expect(await asked(page)).toEqual({ deviceId: { exact: "line" }, echoCancellation: false, noiseSuppression: false, autoGainControl: false });
+  });
+
+  test("does not open the microphone a second time during a show", async ({ page }) => {
+    await open(page, fresh());
+    await goLive(page);
+    await page.getByRole("link", { name: "Audio check" }).first().click();
+    await expect(page.getByText("Check your microphone before a show, not during one.")).toBeVisible();
+    await expect(page.getByLabel("Input")).toHaveCount(0);
+  });
+
+  test("says when the microphone is refused, and tries again", async ({ page }) => {
+    await open(page, fresh());
+    await page.evaluate(() => window.localStorage.setItem("no-mic", "1"));
+    await page.getByRole("link", { name: "Audio check" }).first().click();
+    await expect(page.getByText("Allow it in your browser, then try again.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Looks good, continue" })).toBeDisabled();
+    await page.evaluate(() => window.localStorage.removeItem("no-mic"));
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByRole("button", { name: "Looks good, continue" })).toBeEnabled();
+  });
+
+  for (const width of WIDTHS) {
+    for (const theme of THEMES) {
+      test(`no sideways scroll at ${width}px, ${theme}`, async ({ page }) => {
+        await open(page, fresh(), width, theme);
+        await page.goto("/studio/audio-check");
+        await expect(page.getByRole("button", { name: "Looks good, continue" })).toBeEnabled();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      });
+    }
+  }
 });
 
 test.describe("Live layout", () => {

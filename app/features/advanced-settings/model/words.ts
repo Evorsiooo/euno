@@ -40,6 +40,8 @@ const LABELS: Readonly<Record<string, string>> = {
   deadAirSeconds: "Silence that counts as dead air (seconds)",
   deadAirLevelDb: "Level that counts as silence (dB)",
   padCount: "Number of jingle pads",
+  micLowDb: "Audio check: too low under (dB)",
+  micHighDb: "Audio check: too high over (dB)",
 };
 
 const UNITS: Readonly<Record<string, string>> = { ms: "ms", seconds: "seconds", minutes: "minutes", days: "days", bytes: "bytes", percent: "percent", db: "dB", lufs: "LUFS", px: "pixels" };

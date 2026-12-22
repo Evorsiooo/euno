@@ -1,15 +1,17 @@
+import type { DeadAirWatch } from "./deadAir";
+import { openInput, readMicChoice } from "./micChoice";
 import type { createDjVoice } from "./voice";
 import type { StudioSession } from "./session";
 
-/** `refused`: the browser would not give the microphone (permission, or none plugged in). */
-export type MicState = "none" | "asking" | "live" | "muted" | "refused";
+/** `refused`: the browser would not give the microphone (permission, or none plugged in). `silenced`: muted as dead air. */
+export type MicState = "none" | "asking" | "live" | "muted" | "silenced" | "refused";
 
 export type OpenMic = () => Promise<MediaStreamTrack | null>;
 
-/** Speech processing on. The "Music or line-in" choice arrives with Audio check. */
+/** The input and processing chosen in Audio check. */
 export const openMic: OpenMic = async () => {
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    const stream = await openInput(readMicChoice());
     return stream.getAudioTracks()[0] ?? null;
   } catch {
     return null;
@@ -22,9 +24,15 @@ export const openMic: OpenMic = async () => {
  */
 export type ShowWatch = Pick<StudioSession, "state"> & { subscribe(listener: () => void): () => void };
 
-export function createMicControl(show: ShowWatch, voice: Pick<ReturnType<typeof createDjVoice>, "start" | "stop" | "setMuted">, open: OpenMic) {
+export function createMicControl(
+  show: ShowWatch,
+  voice: Pick<ReturnType<typeof createDjVoice>, "start" | "stop" | "setMuted">,
+  open: OpenMic,
+  watch: DeadAirWatch,
+) {
   let state: MicState = "none";
   let track: MediaStreamTrack | null = null;
+  let unwatch: (() => void) | null = null;
   /** While the microphone is being asked for, or a show is starting with it. */
   let busy = false;
   const listeners = new Set<() => void>();
@@ -33,6 +41,8 @@ export function createMicControl(show: ShowWatch, voice: Pick<ReturnType<typeof 
     listeners.forEach((listener) => listener());
   };
   const release = () => {
+    unwatch?.();
+    unwatch = null;
     voice.stop();
     track?.stop();
     track = null;
@@ -47,6 +57,11 @@ export function createMicControl(show: ShowWatch, voice: Pick<ReturnType<typeof 
     });
     voice.start(next);
     set("live");
+    unwatch = watch(next, () => {
+      if (state !== "live") return;
+      voice.setMuted(true);
+      set("silenced");
+    });
   };
   /** Gets the microphone for a show that is already live. */
   const turnOn = async (): Promise<void> => {
@@ -96,7 +111,7 @@ export function createMicControl(show: ShowWatch, voice: Pick<ReturnType<typeof 
       }
     },
     toggleMute(): void {
-      if (state !== "live" && state !== "muted") return;
+      if (state !== "live" && state !== "muted" && state !== "silenced") return;
       const muted = state === "live";
       voice.setMuted(muted);
       set(muted ? "muted" : "live");

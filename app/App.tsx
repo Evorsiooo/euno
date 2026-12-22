@@ -6,6 +6,7 @@ import { LimitsScreen } from "./features/limits/ui/limits-screen";
 import { StorageScreen } from "./features/storage/ui/storage-screen";
 import { ModulesScreen } from "./features/modules-page/ui/modules-screen";
 import { useSession } from "./features/account/model/sessionStore";
+import { AudioCheckScreen } from "./features/studio/ui/audio-check-screen";
 import { LiveScreen } from "./features/studio/ui/live-screen";
 import { AuditScreen } from "./features/audit/ui/audit-screen";
 import { OverviewScreen } from "./features/setup/ui/overview-screen";
@@ -65,6 +66,7 @@ const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/admin": () => <OverviewScreen onNavigate={navigate} notice={<UpdateNotice onNavigate={navigate} />} />,
   "/admin/playlists": () => <PlaylistsScreen />,
   "/studio": () => <LivePage />,
+  "/studio/audio-check": () => <AudioCheckScreen onContinue={() => navigate("/studio")} />,
   "/admin/schedule": () => <ScheduleScreen />,
   "/schedule": () => <SchedulePage />,
   "/admin/users": () => <UsersScreen />,

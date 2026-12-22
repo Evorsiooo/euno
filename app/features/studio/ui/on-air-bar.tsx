@@ -6,7 +6,7 @@ import type { DjVoiceStatus } from "../model/voice";
 
 /** Says "Mic live" only when the voice is really going out. */
 function micText(mic: MicState, voice: DjVoiceStatus): string {
-  if (mic === "muted") return "Muted";
+  if (mic === "muted" || mic === "silenced") return "Muted";
   if (mic !== "live") return "Mic off";
   if (voice === "live") return "Mic live";
   if (voice === "reconnecting") return "Reconnecting voice";
