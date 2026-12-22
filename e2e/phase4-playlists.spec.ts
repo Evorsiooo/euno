@@ -1,89 +1,8 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
-import { measureWidth, openPage, THEMES, WIDTHS } from "./uiHelpers";
+import { expect, test, type Page } from "@playwright/test";
+import { measureWidth, THEMES, WIDTHS } from "./uiHelpers";
+import { json, uuid, SONGS, fresh, item, open, row } from "./playlistMocks";
 
 /** Phase 4 step 2 part E2: the Playlists screen. The playlist routes are answered by a small in-test store. */
-
-type Mode = "general" | "once_per_x_songs" | "once_per_x_minutes" | "sequential" | "fallback";
-type Item = { id: string; name: string; mode: Mode; interval: number | null; weight: number; jingleMode: boolean; enabled: boolean; tracks: string[]; hours?: unknown };
-type Song = { id: string; title: string; artist: string; durationMs: number; isJingle: boolean };
-
-const json = (route: Route, status: number, body: unknown) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
-const error = (route: Route, status: number, code: string) => json(route, status, { ok: false, error: { code, message: "x" } });
-const uuid = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
-const SONGS: Song[] = [1, 2, 3].map((n) => ({ id: uuid(n), title: `Song ${n}`, artist: `Artist ${n}`, durationMs: 180_000 + n * 1000, isJingle: false }));
-const LIMITS = { maxPlaylists: 200, maxNameLength: 100, maxOncePerSongs: 100, maxOncePerMinutes: 1440, maxWeight: 100, maxTracksPerChange: 50, maxTracksPerPlaylist: 5000, trackPageSize: 50, maxPlayWindows: 10 };
-
-type Mock = { items: Item[]; posts: { path: string; body: Record<string, unknown> }[]; fail?: { status: number; code: string }; failList?: boolean; next: number };
-
-const fresh = (items: Item[] = []): Mock => ({ items, posts: [], next: 100 });
-const item = (over: Partial<Item> = {}): Item => ({ id: uuid(50), name: "Morning mix", mode: "general", interval: null, weight: 1, jingleMode: false, enabled: true, tracks: [], ...over });
-
-function rowOf(p: Item) {
-  const { tracks, ...rest } = p;
-  return { ...rest, trackCount: tracks.length, createdAtUtcMs: 1 };
-}
-
-function change(mock: Mock, path: string, body: Record<string, unknown>): Record<string, unknown> {
-  const id = String(body.id);
-  const target = mock.items.find((p) => p.id === id);
-  if (path.endsWith("/save")) {
-    const draft: Record<string, unknown> = { ...body };
-    delete draft.id;
-    if (target === undefined) {
-      const made = { ...item(), ...draft, id: uuid(mock.next++), tracks: [] };
-      mock.items.push(made);
-      return { ok: true, id: made.id };
-    }
-    Object.assign(target, draft);
-    return { ok: true, id };
-  }
-  if (path.endsWith("/delete")) mock.items = mock.items.filter((p) => p.id !== id);
-  if (target === undefined) return { ok: true };
-  const ids = (body.trackIds as string[] | undefined) ?? [];
-  if (path.endsWith("/tracks/add")) {
-    const fresher = ids.filter((t) => !target.tracks.includes(t));
-    target.tracks.push(...fresher);
-    return { ok: true, added: fresher.length };
-  }
-  if (path.endsWith("/tracks/remove")) target.tracks = target.tracks.filter((t) => !ids.includes(t));
-  if (path.endsWith("/tracks/move")) {
-    const at = target.tracks.indexOf(String(body.trackId));
-    const to = body.direction === "up" ? at - 1 : at + 1;
-    const other = target.tracks[to];
-    if (other !== undefined) [target.tracks[at], target.tracks[to]] = [other, String(body.trackId)];
-  }
-  return { ok: true };
-}
-
-async function mockRoutes(page: Page, mock: Mock): Promise<void> {
-  await page.route("**/api/admin/library**", (route) => {
-    const term = new URL(route.request().url()).searchParams.get("search")?.toLowerCase() ?? "";
-    return json(route, 200, { ok: true, tracks: SONGS.filter((s) => s.title.toLowerCase().includes(term)), next: null });
-  });
-  await page.route("**/api/admin/playlists**", async (route) => {
-    const req = route.request();
-    const url = new URL(req.url());
-    if (req.method() === "GET") {
-      if (mock.failList === true) return error(route, 503, "SERVICE_UNAVAILABLE");
-      if (url.pathname.endsWith("/tracks")) {
-        const target = mock.items.find((p) => p.id === url.searchParams.get("id"));
-        const tracks = (target?.tracks ?? []).map((t, position) => ({ ...(SONGS.find((s) => s.id === t) as Song), album: "", position }));
-        return json(route, 200, { ok: true, tracks, next: null });
-      }
-      return json(route, 200, { ok: true, playlists: [...mock.items].sort((a, b) => a.name.localeCompare(b.name)).map(rowOf), limits: LIMITS });
-    }
-    const body = JSON.parse(req.postData() ?? "{}") as Record<string, unknown>;
-    mock.posts.push({ path: url.pathname.replace("/api/admin/playlists", ""), body });
-    if (mock.fail !== undefined) return error(route, mock.fail.status, mock.fail.code);
-    return json(route, 200, change(mock, url.pathname, body));
-  });
-}
-
-async function open(page: Page, mock: Mock, width = 1280, theme: "light" | "dark" = "light") {
-  await mockRoutes(page, mock);
-  await openPage(page, "/admin/playlists", { width, height: 800 }, theme);
-}
-const row = (page: Page, name: string) => page.getByRole("region", { name: "All playlists" }).getByRole("button", { name: new RegExp(`^${name}\\b`) });
 
 test.describe("list", () => {
   test("first run says so and offers New playlist", async ({ page }) => {
@@ -319,4 +238,45 @@ test.describe("layout", () => {
       });
     }
   }
+});
+
+test.describe("slow, repeated and refused requests", () => {
+  const newPlaylist = async (page: Page) => {
+    await page.getByRole("button", { name: "New playlist" }).first().click();
+    await page.getByLabel("Name").fill("Mix");
+  };
+
+  test("pressing Save twice sends one request, and too many tries gets its own sentence", async ({ page }) => {
+    const mock = fresh();
+    await open(page, mock);
+    await newPlaylist(page);
+    mock.fail = { status: 429, code: "RATE_LIMITED" };
+    await page.getByRole("button", { name: "Save changes" }).evaluate((button: HTMLElement) => {
+      button.click();
+      button.click();
+    });
+    await expect(page.getByRole("alert")).toHaveText("Too many tries. Wait a moment and try again.");
+    expect(mock.posts).toHaveLength(1);
+    await expect(page.getByLabel("Name")).toHaveValue("Mix");
+  });
+
+  test("a slow answer for an old Library search never replaces the newer one", async ({ page }) => {
+    await open(page, fresh([item()]));
+    let release = (): void => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/library\?search=song%201/, async (route) => {
+      await held;
+      await json(route, 200, { ok: true, tracks: [SONGS[0]], next: null }).catch(() => undefined);
+    });
+    const search = page.getByLabel("Search the Library");
+    const asked = page.waitForRequest((request) => request.url().includes("search=song%201"));
+    await search.fill("song 1");
+    await asked;
+    await search.fill("song 2");
+    const found = page.getByRole("list", { name: "Found tracks" }).getByRole("listitem");
+    await expect(found).toContainText(["Song 2"]);
+    release();
+    await expect(found).toHaveCount(1);
+    await expect(found).toContainText(["Song 2"]);
+  });
 });
