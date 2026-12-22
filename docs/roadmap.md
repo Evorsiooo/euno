@@ -366,9 +366,9 @@ Open review findings for step 3:
 - [ ] A test scans UI strings for forbidden words, not only server messages (ADR4.6)
 - [ ] A request id in server logs that a signed-out person can quote; one logger (ADR4.6, DG4, RM P2 step 12) (no phase named)
 - [ ] Digits of equal width for timers, BPM and meters (UX2, DG6)
-- [ ] `light-dark()` works or has a fallback on the oldest supported browsers (DG11)
+- [ ] `light-dark()` works or has a fallback on the oldest supported browsers (DG11) Checked 2026-12-23: the built CSS still uses `light-dark()` as written, with no fallback.
 - [ ] Font licence text ships with the build (DG11) (no phase named)
-- [ ] Focus ring contrast, 8 px spacing and dark overlays covered by tests; lint catches raw values in inline `style` (R phase-3-final)
+- [ ] Focus ring contrast, 8 px spacing and dark overlays covered by tests; lint catches raw values in inline `style` (R phase-3-final) Built: focus-ring contrast on every fill around a control, the dialog backdrop in both themes, and lint for hand-written colours and sizes in `style`. Open: the 8 px spacing check.
 - [ ] A screen-reader pass on new screens (DG1, DG8)
 - [ ] Every new screen has screenshots at 320, 375, 768 and 1280 px and a keyboard-only run (DG8)
 - [x] Player clock uses several round-trip-filtered samples and a monotonic offset, not one reading (F1, RM P2) (no phase named)
@@ -378,7 +378,7 @@ Open review findings for step 3:
 - [ ] `/api/clock` does no database work, including the cross-site policy read (ADR4 notes) (no phase named)
 - [ ] Long text and reduced motion on new blocks: added to the showcase (DG11)
 - [ ] Node host: serves the built pages, compresses text or says the proxy must, Dockerfile mentions `CLIENT_ADDRESS_HEADER` (RM P2 step 8, R pr-90, R phase-2-final)
-- [ ] `/api/clock` request volume limited or reduced (RM P2 step 12)
+- [ ] `/api/clock` request volume limited or reduced (RM P2 step 12) Reduced by two admin settings already: how many readings one sync takes (seed 3) and how old a reading may get (seed 5 minutes), so a playing listener asks about 3 times in 5 minutes, plus after a wake. No per-visitor limit: counting it would be a database write per call.
 - [ ] Coordinator contract separates leases and rate limits; cacheable routes and key derivation failures handled; duplicate helpers removed; adapter batch cap below 100 works (RM P2 step 12)
 - [ ] Unverified limits settled or labelled: presigned `maxBytes`, Durable Object rows written, D1 batch size (RM P2 step 12)
 - [ ] A workerd test project; chaos spec without self-sent wake events; a diagnostics event and a last slow retry after the fifth failure (RM P2 step 12)
