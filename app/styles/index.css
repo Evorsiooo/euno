@@ -8,7 +8,7 @@
 @layer base {
   /* The player is pinned to the bottom of public pages: a focused control scrolled into view must not hide under it. */
   html:has([data-shell="public"]) {
-    scroll-padding-bottom: 6rem;
+    scroll-padding-bottom: 9rem;
   }
 
   :root {
