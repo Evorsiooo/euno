@@ -103,7 +103,7 @@ export class VoiceShowService {
     return lease !== null && lease.epoch === leaseEpoch;
   }
 
-  /** The epoch of the DJ's own lease. A second DJ joining as co-host is not built yet (roadmap step 4). */
+  /** The epoch of the DJ's own lease. A second DJ joins through `joinAsCohost`. */
   private async djLease(channelId: string, participantId: string): Promise<{ readonly leaseEpoch?: number }> {
     if (this.options.coordinator === undefined) return {};
     const lease = await this.options.coordinator.getLease(channelId);
@@ -224,14 +224,23 @@ export class VoiceShowService {
     });
   }
 
-  /** Gives a listener a join if a show is live and its provider has room; otherwise says why not. */
-  joinAsListener(channelId: string, participantId: string): Promise<ListenerOutcome> {
-    return this.logged("listener join", () => this.runListenerJoin(channelId, participantId));
+  /**
+   * Gives a second DJ a join in the running show. A co-host never starts or keeps a show: without one there is nothing
+   * to join. Like the DJ they are not paused for budget, and their whole join is counted.
+   */
+  joinAsCohost(channelId: string, participantId: string): Promise<ListenerOutcome> {
+    return this.logged("co-host join", () => this.runGuestJoin(channelId, participantId, "cohost"));
   }
 
-  private async runListenerJoin(channelId: string, participantId: string): Promise<ListenerOutcome> {
+  /** Gives a listener a join if a show is live and its provider has room; otherwise says why not. */
+  joinAsListener(channelId: string, participantId: string): Promise<ListenerOutcome> {
+    return this.logged("listener join", () => this.runGuestJoin(channelId, participantId, "listener"));
+  }
+
+  /** A join into a show someone else runs. */
+  private async runGuestJoin(channelId: string, participantId: string, role: "listener" | "cohost"): Promise<ListenerOutcome> {
     const settings = await this.voiceSettings();
-    const request = { participantId, role: "listener" as const, ttlSeconds: settings.joinTtlSeconds };
+    const request = { participantId, role, ttlSeconds: settings.joinTtlSeconds };
     for (let attempt = 0; attempt < settings.saveAttempts; attempt += 1) {
       const stored = await this.liveShow(channelId, settings.sessionIdleSeconds);
       if (stored === null || stored.state.activeProviderId === null) return { status: "off" };
@@ -244,8 +253,8 @@ export class VoiceShowService {
         await this.closeUnsaved(result.state, stored.state);
         continue;
       }
-      // Only a short start is counted here; connected time is counted by `listenerHeartbeat`.
-      await this.options.router.recordJoinUsage(result.descriptor, settings.listenerJoinMinutes * 60);
+      // A listener counts only a short start here; connected time is counted by `listenerHeartbeat`.
+      await this.options.router.recordJoinUsage(result.descriptor, role === "cohost" ? request.ttlSeconds : settings.listenerJoinMinutes * 60);
       return { status: "joined", join: result.descriptor };
     }
     throw new VoiceBusyError();

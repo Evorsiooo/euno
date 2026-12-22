@@ -24,6 +24,7 @@ import { createStudioSessionRoutes, type StudioSessionRouteServices } from "./st
 import { createStudioTrackRoutes } from "./studioTracks";
 import { createStudioLeaseRoutes, type StudioLeaseRouteServices } from "./studioLease";
 import { createVoiceRoutes, type VoiceRouteServices } from "./voice";
+import { createStudioCohostRoutes, type StudioCohostRouteServices } from "./studioCohosts";
 import { createUpdatesRoutes, type UpdatesRouteServices } from "./updates";
 import { createAdminUsageRoutes, type UsageRouteServices } from "./usage";
 
@@ -58,6 +59,7 @@ export interface WorkerRouteServices<TBindings>
     SettingsRouteServices<TBindings>,
     AccountRouteServices<TBindings>,
     ExternalAuthRouteServices<TBindings>,
+    StudioCohostRouteServices,
     AuditRouteServices<TBindings>,
     HistoryRouteServices<TBindings>,
     ReplayRouteServices<TBindings>,
@@ -103,6 +105,7 @@ export function createApiRoutes<TBindings>(
     ...createScheduleRoutes<TBindings>(services),
     ...createImageRoutes<TBindings>(services),
     ...createVoiceRoutes<TBindings>(services),
+    ...createStudioCohostRoutes<TBindings>(services),
     createNowPlayingRoute<TBindings>(services),
     ...createStudioSessionRoutes<TBindings>(services),
     ...createStudioTrackRoutes<TBindings>(services),

@@ -396,3 +396,4 @@ export const replays = sqliteTable(
 
 export { replayVoice } from "./replaySchema";
 export { storageTargets } from "./storageSchema";
+export { studioCohosts } from "./studioCohostSchema";
