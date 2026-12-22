@@ -80,7 +80,7 @@ const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/studio": () => <LivePage />,
   "/studio/replays": () => <ReplaysScreen />,
   "/studio/audio-check": () => <AudioCheckScreen onContinue={() => navigate("/studio")} />,
-  "/admin/schedule": () => <ScheduleScreen />,
+  "/admin/schedule": () => <ScheduleScreen onOpenStudio={() => navigate("/studio")} />,
   "/schedule": () => <SchedulePage />,
   "/replays": () => <ReplaysPage />,
   "/admin/users": () => <UsersScreen />,

@@ -55,14 +55,14 @@ function Tools({ week, today, onChange }: { week: Week; today: number; onChange:
   );
 }
 
-type CalendarBodyProps = { readonly state: Ready; readonly week: Week; readonly now: number; readonly onOpen: (target: Target) => void };
+type CalendarBodyProps = { readonly state: Ready; readonly week: Week; readonly now: number; readonly onOpen: (target: Target) => void; readonly onOpenStudio: () => void };
 
-function Calendar({ state, week, now, onOpen }: CalendarBodyProps) {
+function Calendar({ state, week, now, onOpen, onOpenStudio }: CalendarBodyProps) {
   const today = dayNumberAt(now, state.timeZone);
   const days = calendar(state.shows, state.timeZone, daysOf(week.view, week.picked ?? today));
   return (
     <>
-      <NowStrip shows={state.shows} timeZone={state.timeZone} nowMs={now} today={today} />
+      <NowStrip shows={state.shows} timeZone={state.timeZone} nowMs={now} today={today} onOpenStudio={onOpenStudio} />
       {state.shows.length === 0 ? <p className="border-b border-line px-3 py-2 break-anywhere tablet:px-5">No shows yet. Auto-DJ plays on its own until you add one.</p> : null}
       <CalendarView
         view={week.view}
@@ -79,7 +79,7 @@ function Calendar({ state, week, now, onOpen }: CalendarBodyProps) {
 }
 
 /** The Admin "Schedule" screen (ux-spec 5.4): place shows in time. */
-export function ScheduleScreen() {
+export function ScheduleScreen({ onOpenStudio }: { onOpenStudio: () => void }) {
   const { state, reload } = useSchedule();
   const [target, setTarget] = useState<Target | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -122,7 +122,7 @@ export function ScheduleScreen() {
           Try again.
         </ErrorState>
       ) : (
-        <Calendar state={state} week={week} now={now} onOpen={open} />
+        <Calendar state={state} week={week} now={now} onOpen={open} onOpenStudio={onOpenStudio} />
       )}
       {target !== null && ready !== null ? <ShowEditor target={target} timeZone={ready.timeZone} people={ready.people} playlists={ready.playlists} onDone={done} /> : null}
     </div>
