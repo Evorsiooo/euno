@@ -98,10 +98,10 @@ export function createReplayRoutes<TBindings>(services?: ReplayRouteServices<TBi
         const replays = services?.resolveReplays?.(bindings) ?? null;
         if (replays === null || principal === null) return unavailable();
         await replays.closeLapsed(input.channelId);
-        const { listPageSize } = await replays.settings();
+        const { listPageSize, maxTitleLength, maxDescriptionLength } = await replays.settings();
         const rows = await replays.list(input.channelId, seesAll(principal) ? null : principal.userId, listPageSize + 1, input.before ?? Number.MAX_SAFE_INTEGER);
         const page = rows.slice(0, listPageSize);
-        return Response.json({ ok: true, replays: page.map(view), next: rows.length > listPageSize ? (page.at(-1)?.startedAtUtcMs ?? null) : null }, { headers });
+        return Response.json({ ok: true, replays: page.map(view), next: rows.length > listPageSize ? (page.at(-1)?.startedAtUtcMs ?? null) : null, limits: { title: maxTitleLength, description: maxDescriptionLength } }, { headers });
       },
     }),
     defineRoute({

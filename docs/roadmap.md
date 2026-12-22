@@ -338,7 +338,7 @@ Open review findings for step 3:
 - [ ] Studio commands sent and applied by browsers; listeners mix locally and poll only when a show is live, at the server's pace (ADR1.8)
 - [x] A loaded track is checked to exist (RM step 4)
 - [ ] Separated replay recording: voice tracks plus command log, stored (F4) Built: each live show is noted with its tracks and times. Open: the voice recording and jingle pad presses.
-- [ ] Studio Replays: edit, publish, unpublish, delete; DJ sees own, admin all (UX4.5) Built: the server side. Open: the screen.
+- [x] Studio Replays: edit, publish, unpublish, delete; DJ sees own, admin all (UX4.5)
 - [ ] Public Replays: list, replay page, play through the Player bar, "Back to live", track jumps and the switch to turn them off (UX3.4, F2)
 - [ ] Shared blocks still missing: menus, level meter, pad, time display, toast or equal (UX2, DG11)
 - [ ] Studio patterns checked with a real DJ before building (UX8, DG9)
@@ -405,7 +405,7 @@ Checked screen by screen on 2026-12-22 against the [layout rules](design-guide.m
 - [x] **Studio, Live** (counterpart: the live studio): desk of three columns, state and actions in the page bar, library beside the queue, cover art, DJ card with level bars.
 - [ ] **Studio, Live, off air** (the live studio before going on air): does not show which scheduled show is starting, or past shows.
 - [ ] **Studio, Audio check** (no counterpart; settings shape): plain form, no live level bars like the desk's.
-- [ ] **Studio, Replays** (the replay list in the live studio): not built.
+- [x] **Studio, Replays** (the replay list in the live studio): one titled list of rows with a count; editing in the side panel.
 - [ ] **Overview** (the "today" page): only the setup list. Missing the short titled lists of what is on air, what is next and what needs attention, with pictures.
 - [ ] **Library** (the song library): table and edit column match; no cover art in the rows or the edit column.
 - [ ] **Playlists** (list with detail): built as a table with an Edit button and a separate page. Should be the list beside the open playlist, with cover art.

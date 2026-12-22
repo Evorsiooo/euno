@@ -13,13 +13,15 @@ export type TextFieldProps = Omit<ComponentProps<typeof Field.Control>, "classNa
   /** Error text, shown under the field. Specific about what was typed, generic about accounts and servers. */
   error?: string;
   className?: string;
+  /** Lines shown, for text longer than one line. */
+  lines?: number;
 };
 
 /**
  * Labelled text input. The label, hint and error are linked to the input for screen readers
  * by the headless Field. The error replaces nothing the person typed.
  */
-export function TextField({ label, hideLabel = false, hint, error, className, ...control }: TextFieldProps) {
+export function TextField({ label, hideLabel = false, hint, error, className, lines, ...control }: TextFieldProps) {
   const invalid = error !== undefined && error !== "";
   const search = control.type === "search";
   return (
@@ -31,7 +33,9 @@ export function TextField({ label, hideLabel = false, hint, error, className, ..
           className={cx(
             "min-h-touch w-full min-w-0 rounded-control border border-line-strong bg-surface text-body text-fg data-invalid:border-error data-disabled:opacity-50",
             search ? "pr-2.5 pl-8" : "px-2.5",
+            lines === undefined ? undefined : "py-2",
           )}
+          {...(lines === undefined ? {} : { render: <textarea rows={lines} /> })}
           {...control}
         />
       </div>
