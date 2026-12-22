@@ -153,13 +153,20 @@ describe("station token file", () => {
 });
 
 describe.each<Theme>(["light", "dark"])("focus ring and dialog backdrop, %s theme", (theme) => {
-  /** Every fill a control can sit on. The ring is drawn outside the control, so it is seen against these. */
+  /** Every light or tinted fill a control can sit on (the ink-filled save bar is checked next). The ring is drawn outside the control, so it is seen against these. */
   const AROUND = ["canvas", "surface", "side", "surface-muted", "control", "control-hover", "accent-soft", "on-air-soft", "synced-soft", "warn-soft", "error-soft"];
 
   it("keeps the focus ring at 3:1 on every fill around a control (WCAG 1.4.11)", () => {
     const colour = palette(theme, HUE, CHROMA);
     const failures = AROUND.filter((bg) => ratio(colour("focus"), colour(bg)) < 3);
     expect(failures).toEqual([]);
+  });
+
+  it("draws the ring in the ink text colour on an ink-filled bar, where the usual ring would not show", () => {
+    const colour = palette(theme, HUE, CHROMA);
+    expect(ratio(colour("ink-fg"), colour("ink"))).toBeGreaterThanOrEqual(3);
+    // The save bar is the one ink-filled container that holds controls.
+    expect(readFileSync("app/shared/ui/save-bar.tsx", "utf8")).toMatch(/\*\*:focus-visible:outline-ink-fg[^"]*\bbg-ink\b/);
   });
 
   it("dims the page behind a dialog, so the dialog stands apart", () => {
