@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "../../../shared/ui/button";
 import { ConfirmDialog } from "../../../shared/ui/dialog";
 import { Icon } from "../../../shared/ui/icons";
@@ -15,6 +15,7 @@ import { AddPanel } from "./add-panel";
 import { LiveStatus } from "./on-air-bar";
 import { PadsSection } from "./pads-section";
 import { QueueSection } from "./queue-section";
+import { PastShows } from "./replays-screen";
 import { ShortcutsSection } from "./shortcuts-section";
 
 const MODE = "voice_over_autodj";
@@ -29,7 +30,7 @@ const PROBLEM = {
   rejoining: "Could not reach your broadcast. Trying again.",
 } as const;
 
-function OffAir({ show, isAdmin }: { show: Extract<StudioState, { phase: "off" }>; isAdmin: boolean }) {
+function OffAir({ show, isAdmin, schedule }: { show: Extract<StudioState, { phase: "off" }>; isAdmin: boolean; schedule: ReactNode }) {
   const mic = useStudioMic();
   return (
     <div className="mx-auto flex w-full max-w-180 min-w-0 flex-col gap-3 px-3 py-6 tablet:px-6">
@@ -65,6 +66,8 @@ function OffAir({ show, isAdmin }: { show: Extract<StudioState, { phase: "off" }
           ) : null}
         </div>
       </div>
+      {schedule}
+      <PastShows />
     </div>
   );
 }
@@ -197,7 +200,7 @@ function Desk({ show, name, control }: { show: Extract<StudioState, { phase: "li
 }
 
 /** The Studio's Live page: going live, running the show and ending it. */
-export function LiveScreen({ isAdmin, name }: { isAdmin: boolean; name: string }) {
+export function LiveScreen({ isAdmin, name, schedule }: { isAdmin: boolean; name: string; schedule?: ReactNode }) {
   const show = useStudioShow();
   const [micControl, setMicControl] = useState<HTMLElement | null>(null);
   const micInSight = useInSight(micControl);
@@ -215,7 +218,7 @@ export function LiveScreen({ isAdmin, name }: { isAdmin: boolean; name: string }
         }
         {...(show.phase === "live" ? { end: <LiveActions show={show} micInSight={micInSight} /> } : {})}
       />
-      {show.phase === "live" ? <Desk show={show} name={name} control={setMicControl} /> : show.phase === "off" ? <OffAir show={show} isAdmin={isAdmin} /> : null}
+      {show.phase === "live" ? <Desk show={show} name={name} control={setMicControl} /> : show.phase === "off" ? <OffAir show={show} isAdmin={isAdmin} schedule={schedule} /> : null}
     </div>
   );
 }

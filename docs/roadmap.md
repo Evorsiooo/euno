@@ -404,7 +404,7 @@ Open review findings for step 3:
 Checked screen by screen on 2026-12-22 against the [layout rules](design-guide.md#layout-and-interaction-rules-read-first). Each box is its own change.
 
 - [x] **Studio, Live** (counterpart: the live studio): desk of three columns, state and actions in the page bar, library beside the queue, cover art, DJ card with level bars.
-- [ ] **Studio, Live, off air** (the live studio before going on air): does not show which scheduled show is starting, or past shows.
+- [x] **Studio, Live, off air** (the live studio before going on air): names the scheduled shows and lists past shows.
 - [ ] **Studio, Audio check** (no counterpart; settings shape): plain form, no live level bars like the desk's.
 - [x] **Studio, Replays** (the replay list in the live studio): one titled list of rows with a count; editing in the side panel.
 - [ ] **Overview** (the "today" page): has the short titled lists of what is on air, what is next and what played. Still missing: the list of what needs attention.

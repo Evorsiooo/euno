@@ -84,46 +84,55 @@ function Row({ replay, limits, edit, remove }: { replay: ReplayRow; limits: Repl
   );
 }
 
-/** The Studio's Replays page: publish, edit or remove the recordings of live shows. */
-export function ReplaysScreen() {
+/** The recordings of live shows, newest first, each with its own actions. */
+export function PastShows() {
   const list = useReplayList();
   const { page } = list;
+  return (
+    <>
+      {list.refused ? <Notice tone="error">That did not work. Try again.</Notice> : null}
+      {list.failed ? (
+        <ErrorState title="Could not load replays" action={<Button onClick={list.retry}>Try again</Button>}>
+          Check your connection and try again.
+        </ErrorState>
+      ) : page === null ? (
+        <div role="status" aria-label="Loading replays">
+          <Skeleton className="h-16" />
+        </div>
+      ) : page.replays.length === 0 ? (
+        <EmptyState title="No replays yet.">Live broadcasts are recorded here.</EmptyState>
+      ) : (
+        <section aria-label="Past shows" className="flex min-w-0 flex-col gap-2">
+          <h2 className="flex items-baseline gap-2 text-body font-semibold">
+            Past shows
+            <span className="text-caption font-normal text-fg-muted tabular-nums">{page.next === null ? page.replays.length : `${page.replays.length}+`}</span>
+          </h2>
+          <ul aria-label="Replays" className="flex min-w-0 flex-col divide-y divide-line rounded-surface border border-line bg-surface">
+            {page.replays.map((replay) => (
+              <Row key={replay.id} replay={replay} limits={page.limits} edit={(change) => list.edit(replay.id, change)} remove={() => void list.remove(replay.id)} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {page === null || page.next === null ? null : (
+        <div className="flex flex-col items-start gap-2">
+          {list.olderFailed ? <Notice tone="error">Could not load older replays. Try again.</Notice> : null}
+          <Button disabled={list.loadingOlder} focusableWhenDisabled onClick={list.older}>
+            Older replays
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** The Studio's Replays page: publish, edit or remove the recordings of live shows. */
+export function ReplaysScreen() {
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <TopBar title="Replays" />
       <div className="mx-auto flex w-full max-w-180 min-w-0 flex-col gap-3 px-3 py-6 tablet:px-6">
-        {list.refused ? <Notice tone="error">That did not work. Try again.</Notice> : null}
-        {list.failed ? (
-          <ErrorState title="Could not load replays" action={<Button onClick={list.retry}>Try again</Button>}>
-            Check your connection and try again.
-          </ErrorState>
-        ) : page === null ? (
-          <div role="status" aria-label="Loading replays">
-            <Skeleton className="h-16" />
-          </div>
-        ) : page.replays.length === 0 ? (
-          <EmptyState title="No replays yet.">Live broadcasts are recorded here.</EmptyState>
-        ) : (
-          <section aria-label="Past shows" className="flex min-w-0 flex-col gap-2">
-            <h2 className="flex items-baseline gap-2 text-body font-semibold">
-              Past shows
-              <span className="text-caption font-normal text-fg-muted tabular-nums">{page.next === null ? page.replays.length : `${page.replays.length}+`}</span>
-            </h2>
-            <ul aria-label="Replays" className="flex min-w-0 flex-col divide-y divide-line rounded-surface border border-line bg-surface">
-              {page.replays.map((replay) => (
-                <Row key={replay.id} replay={replay} limits={page.limits} edit={(change) => list.edit(replay.id, change)} remove={() => void list.remove(replay.id)} />
-              ))}
-            </ul>
-          </section>
-        )}
-        {page === null || page.next === null ? null : (
-          <div className="flex flex-col items-start gap-2">
-            {list.olderFailed ? <Notice tone="error">Could not load older replays. Try again.</Notice> : null}
-            <Button disabled={list.loadingOlder} focusableWhenDisabled onClick={list.older}>
-              Older replays
-            </Button>
-          </div>
-        )}
+        <PastShows />
       </div>
     </div>
   );

@@ -9,6 +9,7 @@ import { useSession } from "./features/account/model/sessionStore";
 import { AudioCheckScreen } from "./features/studio/ui/audio-check-screen";
 import { LiveScreen } from "./features/studio/ui/live-screen";
 import { ReplaysScreen } from "./features/studio/ui/replays-screen";
+import { StudioSchedule } from "./widgets/studio-schedule";
 import { AuditScreen } from "./features/audit/ui/audit-screen";
 import { OverviewScreen } from "./features/setup/ui/overview-screen";
 import { StationNow } from "./widgets/overview";
@@ -68,7 +69,7 @@ function ReplaysPage() {
 function LivePage() {
   const session = useSession();
   const signedIn = session.status === "signed-in" ? session : null;
-  return <LiveScreen isAdmin={signedIn?.role === "admin"} name={signedIn?.username ?? "You"} />;
+  return <LiveScreen isAdmin={signedIn?.role === "admin"} name={signedIn?.username ?? "You"} schedule={<StudioSchedule onNavigate={navigate} />} />;
 }
 
 /** The screens built so far, by address. Every other address still shows the empty frame (Phase 4 builds them one step at a time). */
