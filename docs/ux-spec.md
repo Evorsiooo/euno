@@ -75,6 +75,7 @@ Navigation: **Home, Schedule, Replays**. A quiet "Sign in" link sits in the foot
 - **Path:** open Replays (list, newest first); open one; press Play; jump to a track in the track list.
 - **Replay page:** title, DJ, date, length, description, player controls (the replay plays through the same Player bar; the live stream stops (Decided), and a "Back to live" button returns), track list with jump buttons. A jump the station has switched off is disabled with the text "Jumping is off for this replay."
 - **Loading:** skeleton list. **Empty:** "No replays yet." **Filled:** title, DJ, date, length per row. **Error:** "Could not load replays. Try again." If a replay's audio fails, "This replay could not be played. Try again later."
+- **Built (Phase 4):** `/replays` lists published shows with "Show older"; `/replays?show=…` is one show. The browser rebuilds the sound from the track files and the DJ's recorded voice on the show's clock, lowering the music while the voice talks. While a replay is in the player the bar shows its name, the song, "Back to live" and Play / Pause, on every Public screen. Jingles play but are not named. With jumping off there is no position slider and the track buttons are disabled. Not tried on a real phone or in Safari.
 
 ### 3.5 Embedded player (iframe, filled in Phase 4 step 3)
 - **Purpose:** a station's player on another website.

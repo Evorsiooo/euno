@@ -19,6 +19,8 @@ const WITHOUT_SIGN_IN = [
   "app/features/studio/model/studioSettings.ts",
   // Jingle files come from storage, which takes no sign-in.
   "app/features/studio/model/usePads.ts",
+  "app/features/replays/model/replayData.ts",
+  "app/features/replays/model/replayPlayer.ts",
   "app/features/studio/model/voiceRecording.ts",
   "app/features/voice-listener/model/useListenerVoice.ts",
 ];

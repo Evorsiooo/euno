@@ -62,6 +62,15 @@ describe("public replays", () => {
     expect((await t.get("/api/replays/show?id=open&channelId=other")).status).toBe(404);
   });
 
+  it("does not name jingles", async () => {
+    const t = build();
+    const store = new SqlReplayStore(t.services.usage.database);
+    await store.add({ id: "j", channelId: "default", hostUserId: "u", hostName: "Sam", title: "j", startedAtUtcMs: T0 });
+    await store.close("j", T0 + 60_000, [{ atMs: 0, trackId: "x", title: "Secret ident", artist: "Station", durationMs: 5_000, isJingle: true }]);
+    await store.edit("j", { published: true });
+    expect((await t.get("/api/replays/show?id=j")).body).toMatchObject({ replay: { tracks: [{ title: "", artist: "", isJingle: true }] } });
+  });
+
   it("switches jumping off for every show when the station does", async () => {
     const t = build();
     await t.services.settings.save("replays", { ...SETTINGS_GROUPS.replays.defaults, allowJumping: false });

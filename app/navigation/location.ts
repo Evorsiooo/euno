@@ -19,6 +19,11 @@ export function usePathname(): string {
   return useSyncExternalStore(subscribe, () => window.location.pathname, () => "/");
 }
 
+/** The query part of the address ("?show=…"), for a screen that shows one record. */
+export function useSearch(): string {
+  return useSyncExternalStore(subscribe, () => window.location.search, () => "");
+}
+
 /**
  * Sent before leaving a screen, with the way to carry on. A screen with unsaved typing cancels it and asks the person
  * (`shared/ui/use-leave-guard.ts`, which also handles Back).
@@ -27,7 +32,7 @@ const LEAVE = "euno:leave";
 
 /** Moves to another screen without reloading the page, and adds one history entry. */
 export function navigate(path: string): void {
-  if (window.location.pathname === path) return;
+  if (window.location.pathname + window.location.search === path) return;
   if (window.dispatchEvent(new CustomEvent(LEAVE, { cancelable: true, detail: () => move(path) }))) move(path);
 }
 

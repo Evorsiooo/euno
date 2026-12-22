@@ -3,14 +3,22 @@
  * `player.bar` slot. It sits outside the part of the page that changes, so it keeps playing between screens.
  * It is also where the player meets the live voice: the two features do not know each other.
  */
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useSession } from "../../features/account/model/sessionStore";
 import { useStationPlayer } from "../../features/player/model/controls";
-import { playerDuck, playerChannelId, usePlayerSnapshot, usePlayerVolume } from "../../features/player/model/runtime";
+import { currentSession, ensureSession, playerDuck, playerChannelId, usePlayerSnapshot, usePlayerVolume } from "../../features/player/model/runtime";
 import { useShowFollow, type HeardVoice } from "../../features/player/model/showFollow";
 import { PlayerBar as Bar } from "../../features/player/ui/player-bar";
+import { replayPlayer, useReplayPlayer } from "../../features/replays/model/replayPlayer";
+import { ReplayBar } from "../../features/replays/ui/replay-bar";
 import { loadListenerDriver } from "../../features/voice-listener/model/drivers";
 import { useListenerVoice } from "../../features/voice-listener/model/useListenerVoice";
+
+/** Closes the replay and plays the station. Call from a press. */
+export function backToLive(): void {
+  replayPlayer.close();
+  ensureSession()?.play();
+}
 
 export function PlayerBar() {
   useStationPlayer();
@@ -22,7 +30,14 @@ export function PlayerBar() {
   const live = useShowFollow(wantsPlay, playerChannelId(), heard);
   const voice = useListenerVoice(playerChannelId(), live, loadListenerDriver, volume / 100, playerDuck);
   heard.current = voice;
+  // A replay and the live station are never heard together: starting a replay stops the station.
+  const replay = useReplayPlayer();
+  useEffect(() => {
+    if (replay.playing) currentSession()?.pause();
+  }, [replay.playing]);
+  useEffect(() => replayPlayer.setVolume(volume / 100), [volume]);
   // Asked only of a browser that signed in before, so a visitor's page makes no extra request.
   const session = useSession({ onlyIfHinted: true });
+  if (replay.show !== null) return <ReplayBar onBackToLive={backToLive} />;
   return <Bar voice={voice} isAdmin={session.status === "signed-in" && session.role === "admin"} />;
 }

@@ -50,7 +50,9 @@ export function createPublicReplays(services: AppServices): PublicReplayRuntime 
         allowJumping: allowJumping && replay.allowJumping,
         tracks: tracks.map(({ atMs, trackId, title, artist, durationMs, isJingle }) => {
           const file = audio.get(trackId);
-          return { atMs, title, artist, durationMs, isJingle, url: file === undefined ? null : addressOf(file.targetId, file.objectKey) };
+          // A jingle plays but is not named: the station leaves jingles out of what listeners read.
+          const named = isJingle ? { title: "", artist: "" } : { title, artist };
+          return { atMs, ...named, durationMs, isJingle, url: file === undefined ? null : addressOf(file.targetId, file.objectKey) };
         }),
         voice: files.flatMap((file) => {
           const url = addressOf(file.targetId, file.objectKey);
