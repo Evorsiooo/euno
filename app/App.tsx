@@ -1,33 +1,8 @@
-import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
-import { AdvancedScreen } from "./features/advanced-settings/ui/advanced-screen";
-import { StudioDefaultsScreen } from "./features/advanced-settings/ui/studio-defaults-screen";
-import { HistoryScreen } from "./features/history/ui/history-screen";
-import { LimitsScreen } from "./features/limits/ui/limits-screen";
-import { StorageScreen } from "./features/storage/ui/storage-screen";
-import { ModulesScreen } from "./features/modules-page/ui/modules-screen";
-import { useSession } from "./features/account/model/sessionStore";
-import { AudioCheckScreen } from "./features/studio/ui/audio-check-screen";
-import { LiveScreen } from "./features/studio/ui/live-screen";
-import { ReplaysScreen } from "./features/studio/ui/replays-screen";
-import { StudioSchedule } from "./widgets/studio-schedule";
-import { AuditScreen } from "./features/audit/ui/audit-screen";
-import { OverviewScreen } from "./features/setup/ui/overview-screen";
-import { StationNow } from "./widgets/overview";
-import { AppearanceScreen } from "./features/look-settings/ui/appearance-screen";
-import { HomepageScreen } from "./features/look-settings/ui/homepage-screen";
-import { UpdateNotice } from "./features/updates/ui/update-notice";
-import { UpdatesScreen } from "./features/updates/ui/updates-screen";
-import { VoiceScreen } from "./features/voice-settings/ui/voice-screen";
-import { PlaylistsScreen } from "./features/playlists/ui/playlists-screen";
-import { ScheduleScreen } from "./features/schedule-admin/ui/schedule-screen";
+// First: its Back listener must be added before anything that listens for Back, and screens now load later.
+import "./shared/ui/use-leave-guard";
+import { lazy, Suspense, useEffect, type ComponentType, type ReactNode } from "react";
 import { SchedulePage } from "./features/schedule-public/ui/schedule-page";
 import { Replays } from "./widgets/replays";
-import { RotationScreen } from "./features/look-settings/ui/rotation-screen";
-import { StationScreen } from "./features/station-settings/ui/station-screen";
-import { UsersScreen } from "./features/users/ui/users-screen";
-import { LibraryScreen } from "./features/library/ui/library-screen";
-import { useUploadQueue } from "./features/library-upload/model/useUploadQueue";
-import { AddTracksButton, DropArea, UploadPanel } from "./features/library-upload/ui/upload-panel";
 import { AuthPage } from "./widgets/auth-page";
 import { navigate, usePathname, useSearch } from "./navigation/location";
 import { findRoute } from "./navigation/registry";
@@ -35,6 +10,7 @@ import { EmbedShell } from "./shells/embed-shell";
 import { FramePage, NotFoundPage } from "./shells/frame-page";
 import { applyAppearance, useStation } from "./entities/station/station";
 import { Home } from "./widgets/home";
+import { LaterPage } from "./shells/later-page";
 import { ShellFrame } from "./shells/shell-frame";
 import { TooltipProvider } from "./shared/ui/tooltip";
 
@@ -45,39 +21,46 @@ import { TooltipProvider } from "./shared/ui/tooltip";
 const SHOWCASE_PATH = "/design-showcase";
 const Showcase = import.meta.env.DEV ? lazy(() => import("./widgets/showcase")) : null;
 
-/** The Library with its Add tracks flow: the button, the progress panel and file drops share one upload queue, and added tracks refresh the table. */
-function LibraryPage() {
-  const reload = useRef<(() => void) | null>(null);
-  const queue = useUploadQueue(() => reload.current?.());
-  return (
-    <DropArea onChoose={queue.add}>
-      <LibraryScreen
-        reloadRef={reload}
-        addTracks={<AddTracksButton onChoose={queue.add} />}
-        uploads={<UploadPanel rows={queue.rows} reports={queue.reports} onRetry={queue.retry} onRetryAll={queue.retryAll} onCancel={queue.cancel} onClear={queue.clear} />}
-      />
-    </DropArea>
-  );
+/**
+ * Studio, upload and Admin code is fetched only when one of their pages is opened, so a listener never downloads it
+ * (ADR 0003).
+ */
+function later<P extends object>(load: () => Promise<ComponentType<P>>) {
+  return lazy(async () => ({ default: await load() }));
 }
+const AdvancedScreen = later(() => import("./features/advanced-settings/ui/advanced-screen").then((m) => m.AdvancedScreen));
+const StudioDefaultsScreen = later(() => import("./features/advanced-settings/ui/studio-defaults-screen").then((m) => m.StudioDefaultsScreen));
+const HistoryScreen = later(() => import("./features/history/ui/history-screen").then((m) => m.HistoryScreen));
+const LimitsScreen = later(() => import("./features/limits/ui/limits-screen").then((m) => m.LimitsScreen));
+const StorageScreen = later(() => import("./features/storage/ui/storage-screen").then((m) => m.StorageScreen));
+const ModulesScreen = later(() => import("./features/modules-page/ui/modules-screen").then((m) => m.ModulesScreen));
+const AudioCheckScreen = later(() => import("./features/studio/ui/audio-check-screen").then((m) => m.AudioCheckScreen));
+const ReplaysScreen = later(() => import("./features/studio/ui/replays-screen").then((m) => m.ReplaysScreen));
+const AuditScreen = later(() => import("./features/audit/ui/audit-screen").then((m) => m.AuditScreen));
+const AppearanceScreen = later(() => import("./features/look-settings/ui/appearance-screen").then((m) => m.AppearanceScreen));
+const HomepageScreen = later(() => import("./features/look-settings/ui/homepage-screen").then((m) => m.HomepageScreen));
+const UpdatesScreen = later(() => import("./features/updates/ui/updates-screen").then((m) => m.UpdatesScreen));
+const VoiceScreen = later(() => import("./features/voice-settings/ui/voice-screen").then((m) => m.VoiceScreen));
+const PlaylistsScreen = later(() => import("./features/playlists/ui/playlists-screen").then((m) => m.PlaylistsScreen));
+const ScheduleScreen = later(() => import("./features/schedule-admin/ui/schedule-screen").then((m) => m.ScheduleScreen));
+const RotationScreen = later(() => import("./features/look-settings/ui/rotation-screen").then((m) => m.RotationScreen));
+const StationScreen = later(() => import("./features/station-settings/ui/station-screen").then((m) => m.StationScreen));
+const UsersScreen = later(() => import("./features/users/ui/users-screen").then((m) => m.UsersScreen));
+const AdminOverview = later(() => import("./widgets/admin-overview").then((m) => m.AdminOverview));
+const LibraryPage = later(() => import("./widgets/library-page").then((m) => m.LibraryPage));
+const LivePage = later(() => import("./widgets/live-page").then((m) => m.LivePage));
 
 /** The public Replays; the address says which show is open. */
 function ReplaysPage() {
   return <Replays search={useSearch()} onNavigate={navigate} />;
 }
 
-/** The Live page. Only an admin is offered "Take over"; the server checks it again. */
-function LivePage() {
-  const session = useSession();
-  const signedIn = session.status === "signed-in" ? session : null;
-  return <LiveScreen isAdmin={signedIn?.role === "admin"} name={signedIn?.username ?? "You"} schedule={<StudioSchedule onNavigate={navigate} />} />;
-}
-
 /** The screens built so far, by address. Every other address still shows the empty frame (Phase 4 builds them one step at a time). */
 const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/": () => <Home onNavigate={navigate} />,
-  "/admin": () => <OverviewScreen onNavigate={navigate} notice={<UpdateNotice onNavigate={navigate} />} station={<StationNow onNavigate={navigate} />} />,
+  "/admin": () => <AdminOverview onNavigate={navigate} />,
   "/admin/playlists": () => <PlaylistsScreen />,
-  "/studio": () => <LivePage />,
+  "/studio": () => <LivePage onNavigate={navigate} />,
   "/studio/replays": () => <ReplaysScreen />,
   "/studio/audio-check": () => <AudioCheckScreen onContinue={() => navigate("/studio")} />,
   "/admin/schedule": () => <ScheduleScreen onOpenStudio={() => navigate("/studio")} />,
@@ -102,7 +85,12 @@ const SCREENS: Readonly<Record<string, () => ReactNode>> = {
 
 function Screen({ path, title }: { path: string; title: string }) {
   const build = SCREENS[path];
-  return build === undefined ? <FramePage title={title} /> : build();
+  if (build === undefined) return <FramePage title={title} />;
+  return (
+    <LaterPage key={path} title={title}>
+      {build()}
+    </LaterPage>
+  );
 }
 
 function titleOf(route: ReturnType<typeof findRoute>): string {

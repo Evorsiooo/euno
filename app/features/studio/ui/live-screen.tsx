@@ -142,8 +142,8 @@ function OnAirPanel({ name, control }: { name: string; control: (element: HTMLEl
   );
 }
 
-/** The end of the page bar: End broadcast, and Mute while the one on the DJ's card cannot be pressed. */
-function LiveActions({ show, micInSight }: { show: Extract<StudioState, { phase: "live" }>; micInSight: boolean }) {
+/** The end of the page bar: End broadcast, alone there so it is never pressed in place of Mute. */
+function LiveActions({ show }: { show: Extract<StudioState, { phase: "live" }> }) {
   const mic = useStudioMic();
   // Listened for here, which is on screen for the whole show wherever the button is.
   useShortcut("mute", () => {
@@ -151,7 +151,6 @@ function LiveActions({ show, micInSight }: { show: Extract<StudioState, { phase:
   });
   return (
     <>
-      {micInSight ? null : <MicButton />}
       <ConfirmDialog
         trigger={
           <Button variant="end" className="ml-1" disabled={show.ending}>
@@ -198,6 +197,7 @@ function Desk({ show, name, control }: { show: Extract<StudioState, { phase: "li
 export function LiveScreen({ isAdmin, name, schedule }: { isAdmin: boolean; name: string; schedule?: ReactNode }) {
   const show = useStudioShow();
   const [micControl, setMicControl] = useState<HTMLElement | null>(null);
+  // Mute moves beside the title while the one on the DJ's card cannot be pressed: far from End broadcast.
   const micInSight = useInSight(micControl);
   const cohosting = useCohost().phase === "in" && show.phase === "off";
   return (
@@ -212,7 +212,7 @@ export function LiveScreen({ isAdmin, name, schedule }: { isAdmin: boolean; name
             <span className="max-w-full min-w-0 rounded-pill bg-surface-muted px-3 py-1 text-caption font-semibold break-anywhere text-fg-muted">{show.phase === "starting" ? "Getting ready" : cohosting ? "CO-HOSTING" : "OFF AIR"}</span>
           )
         }
-        {...(show.phase === "live" ? { end: <LiveActions show={show} micInSight={micInSight} /> } : {})}
+        {...(show.phase === "live" ? { beside: micInSight ? null : <MicButton />, end: <LiveActions show={show} /> } : {})}
       />
       {show.phase === "live" ? <Desk show={show} name={name} control={setMicControl} /> : cohosting ? <CohostDesk name={name} /> : show.phase === "off" ? <OffAir show={show} isAdmin={isAdmin} schedule={schedule} /> : null}
     </div>

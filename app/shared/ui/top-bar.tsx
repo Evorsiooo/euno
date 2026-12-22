@@ -7,7 +7,7 @@ import { Heading } from "./heading";
  * Below desktop width the title and the actions share the first row and the tools take their own row under it.
  * From tablet width it stays at the top while the page scrolls.
  */
-export function TopBar({ title, level = 1, tools, end, pinned = false, loose = false, className }: { title: string; level?: 1 | 2; tools?: ReactNode; end?: ReactNode; pinned?: boolean; /** Tall tools (filters) scroll away below desktop width instead of covering the page. */ loose?: boolean; className?: string }) {
+export function TopBar({ title, level = 1, beside, tools, end, pinned = false, loose = false, className }: { title: string; level?: 1 | 2; /** One control right after the title, kept well away from what is at the end. */ beside?: ReactNode; tools?: ReactNode; end?: ReactNode; pinned?: boolean; /** Tall tools (filters) scroll away below desktop width instead of covering the page. */ loose?: boolean; className?: string }) {
   return (
     <header
       className={cx(
@@ -20,10 +20,11 @@ export function TopBar({ title, level = 1, tools, end, pinned = false, loose = f
         className,
       )}
     >
-      <div className="flex min-h-bar min-w-0 items-center pl-3 tablet:pl-5">
+      <div className="flex min-h-bar min-w-0 items-center gap-2 pl-3 tablet:pl-5">
         <Heading level={level} size="heading" className="max-w-full">
           {title}
         </Heading>
+        {beside}
       </div>
       {tools === undefined ? null : (
         <div className="order-3 flex min-w-0 basis-full flex-wrap items-center gap-2 border-t border-line px-3 py-2 tablet:px-5 desktop:order-2 desktop:flex-1 desktop:basis-0 desktop:flex-nowrap desktop:border-t-0 desktop:px-0 desktop:py-1">

@@ -202,7 +202,7 @@ test.describe("Queue", () => {
   });
 
   test("keeps Mute on the DJ's card, and in the page bar once the card is scrolled away", async ({ page }) => {
-    await open(page, fresh(), 375);
+    await open(page, fresh(), 320);
     await goLive(page);
     const mute = page.getByRole("button", { name: "Mute", exact: true });
     await expect(page.getByRole("region", { name: "On air" }).getByRole("button", { name: "Mute" })).toBeVisible();
@@ -216,6 +216,10 @@ test.describe("Queue", () => {
     expect(button.width).toBeLessThanOrEqual(60);
     await page.mouse.wheel(0, 2000);
     await expect(page.locator("main header").getByRole("button", { name: "Mute" })).toBeInViewport();
+    // Far from End broadcast, so one is not pressed for the other.
+    const moved = (await page.locator("main header").getByRole("button", { name: "Mute" }).boundingBox())!;
+    const end = (await page.getByRole("button", { name: "End broadcast" }).boundingBox())!;
+    expect(end.x - (moved.x + moved.width)).toBeGreaterThanOrEqual(48);
     await page.mouse.wheel(0, -4000);
     await expect(page.locator("main header").getByRole("button", { name: "Mute" })).toHaveCount(0);
   });
