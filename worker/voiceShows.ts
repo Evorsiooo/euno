@@ -1,4 +1,4 @@
-import type { JoinDescriptor, ParticipantRole } from "../platform/contracts";
+import type { Coordinator, JoinDescriptor, ParticipantRole } from "../platform/contracts";
 import {
   VoiceTransportError,
   type SqlVoiceSessionStore,
@@ -16,6 +16,8 @@ export interface VoiceShowSettings {
 export interface VoiceShowServiceOptions {
   readonly router: VoiceRouter;
   readonly store: SqlVoiceSessionStore;
+  /** The studio lease. With it, only its holder joins as DJ, and a show's voice ends when that lease ends or is taken over. */
+  readonly coordinator?: Pick<Coordinator, "getLease">;
   /** Admin settings. Without them the seed defaults apply. */
   readonly settings?: VoiceShowSettings;
   /** Receives detail for server logs. Never shown to visitors. */
@@ -56,7 +58,7 @@ export class VoiceUnavailableError extends Error {
  * Runs one live voice show per channel on top of the router: it keeps the show's state in the
  * database, issues joins for DJs and listeners, counts the use each join may cause, and ends a
  * show. State changes are compare-and-set saves, so any number of app instances can serve one
- * show. A show that has seen no DJ join for `voice.sessionIdleSeconds` is over.
+ * show. A show is over when the studio lease it started under ends or is replaced, or after `voice.sessionIdleSeconds` with no DJ join.
  */
 export class VoiceShowService {
   private readonly nowFn: () => number;
@@ -89,10 +91,24 @@ export class VoiceShowService {
   private async liveShow(channelId: string, idleSeconds: number): Promise<StoredVoiceSession | null> {
     const stored = await this.options.store.load(channelId);
     if (stored === null) return null;
-    if (this.nowFn() - stored.updatedAtUtcMs <= idleSeconds * 1_000) return stored;
+    if (this.nowFn() - stored.updatedAtUtcMs <= idleSeconds * 1_000 && (await this.sameLease(stored.state))) return stored;
     // If another request changed the show first, this one answers "no show" once; the next request sees the current show.
     await this.retire(stored);
     return null;
+  }
+
+  private async sameLease({ channelId, leaseEpoch }: VoiceSessionState): Promise<boolean> {
+    if (this.options.coordinator === undefined) return true;
+    const lease = await this.options.coordinator.getLease(channelId);
+    return lease !== null && lease.epoch === leaseEpoch;
+  }
+
+  /** The epoch of the DJ's own lease. Co-hosts join once invitations exist (roadmap step 4). */
+  private async djLease(channelId: string, participantId: string): Promise<{ readonly leaseEpoch?: number }> {
+    if (this.options.coordinator === undefined) return {};
+    const lease = await this.options.coordinator.getLease(channelId);
+    if (lease === null || lease.holderId !== participantId) throw new Error("the DJ does not hold the studio lease");
+    return { leaseEpoch: lease.epoch };
   }
 
   /**
@@ -124,6 +140,7 @@ export class VoiceShowService {
   }
 
   private async runDjJoin(channelId: string, participantId: string, role: Extract<ParticipantRole, "host" | "cohost">): Promise<DjJoinOutcome> {
+    const lease = await this.djLease(channelId, participantId);
     const settings = await this.voiceSettings();
     const request = { participantId, role, ttlSeconds: settings.joinTtlSeconds };
     for (let attempt = 0; attempt < settings.saveAttempts; attempt += 1) {
@@ -134,6 +151,7 @@ export class VoiceShowService {
         activeProviderId: null,
         usedProviderIds: [],
         rooms: {},
+        ...lease,
       };
       // What the show was about to do before this join: start, stay, prepare or switch.
       const planned = (await this.options.router.plan(start)).action;

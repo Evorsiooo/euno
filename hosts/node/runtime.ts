@@ -96,7 +96,7 @@ export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntim
     usage,
     settings: usage.settings,
     voice,
-    voiceShows: createVoiceShowService(voice, usage, voiceLog),
+    voiceShows: createVoiceShowService(voice, usage, coordinator, voiceLog),
     studioSessions: createStudioSessionService(coordinator, usage, voiceLog),
     storage,
     cleanup: storage === null ? null : createCleanupServices({ db: database, storage, settings: usage.settings, log }),

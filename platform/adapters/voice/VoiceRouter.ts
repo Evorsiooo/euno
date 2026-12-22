@@ -19,6 +19,8 @@ export interface VoiceSessionState {
   readonly usedProviderIds: readonly VoiceProviderId[];
   /** Provider id to that provider's room reference. */
   readonly rooms: Readonly<Record<VoiceProviderId, string>>;
+  /** The studio lease epoch the show was started under. Another epoch means another show. */
+  readonly leaseEpoch?: number;
 }
 
 /** The part of the `voice` settings the router uses. Read on every call, so a saved change applies at once. */

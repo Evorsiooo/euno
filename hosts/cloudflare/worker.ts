@@ -127,7 +127,7 @@ async function buildRuntime(env: Env): Promise<HostRuntime> {
     settings: usage.settings,
     voice,
     responseCache: workerResponseCache,
-    voiceShows: createVoiceShowService(voice, usage, voiceLog),
+    voiceShows: createVoiceShowService(voice, usage, coordinator, voiceLog),
     studioSessions: createStudioSessionService(coordinator, usage, voiceLog),
     // Cleanup and the Library delete objects, so they run only when R2 storage is set up (`R2_PUBLIC_URL`).
     storage,

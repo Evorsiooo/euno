@@ -5,7 +5,7 @@ import { appendStudioCommand, createStudioCommandLog } from "../core/studio/comm
 import { parseStudioCommand } from "../core/studio/protocol";
 import { STUDIO_PROTOCOL_VERSION, type StudioCommand, type StudioCommandLogState } from "../core/studio/protocolTypes";
 import type { StudioSubmitInput, StudioSubmitOutcome, StudioSyncOutcome } from "./routes/studio";
-import { applyStudioCommand, type StudioSnapshot } from "../core/studio/snapshot";
+import { applyStudioCommand, studioCommandEffectiveAtUtcMs, type StudioSnapshot } from "../core/studio/snapshot";
 
 /** The part of the admin settings the studio sessions read. */
 export interface StudioSessionSettings {
@@ -59,6 +59,14 @@ function stampAndParse(input: StudioSubmitInput, base: StudioCommandLogState, no
     },
     { maxIdLength: settings.maxIdLength, maxTextLength: settings.maxTextLength, maxApplyAheadMs: settings.maxApplyAheadMs },
   );
+}
+
+/**
+ * Commands take effect in the order they are numbered: one that asks for a time before the command ahead of it
+ * takes effect with that command instead. The time asked for was already limited, so this stays inside the limit.
+ */
+function inOrder(command: StudioCommand, previousAtUtcMs: number): StudioCommand {
+  return studioCommandEffectiveAtUtcMs(command) >= previousAtUtcMs ? command : { ...command, applyAtUtcMs: previousAtUtcMs };
 }
 
 /**
@@ -163,7 +171,7 @@ export class StudioSessionService {
     if (!parsed.ok) {
       return { status: "invalid" };
     }
-    const appended = appendStudioCommand(base, parsed.command, { requireContiguous: true });
+    const appended = appendStudioCommand(base, inOrder(parsed.command, base.snapshot.asOfUtcMs), { requireContiguous: true });
     if (!appended.ok) {
       // Cannot happen: the sequence number was just made from the log. Treated as a lost race.
       return null;
