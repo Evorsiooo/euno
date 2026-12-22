@@ -1,6 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { analyzeTrack, estimateTempo, findCuePoints, measureIntegratedLufs, measureTruePeakDb } from "../../core/prepare";
+
+// These tests push millions of samples through hot loops. Mutation testing counts every step of those loops, which makes each
+// test here 50 to 150 times slower (seconds, not milliseconds), past the 5 s default. Stryker has its own limit per mutant,
+// so a mutant that loops for ever is still caught.
+vi.setConfig({ testTimeout: 60_000 });
 
 const RATE = 44_100;
 const LIMITS = { minBpm: 70, maxBpm: 180, analysisSeconds: 90, minConfidence: 0.15, minContrast: 0.1 };
@@ -172,9 +177,10 @@ describe("cue points", () => {
 
 describe("analyzeTrack", () => {
   it("returns every figure for a beat with a loud body", () => {
-    const b = beats(120, 30);
+    // 10 s (20 beats): every sample goes through every measure, so length is what this test costs, and mutation testing runs it often.
+    const b = beats(120, 10);
     const a = analyzeTrack({ sampleRate: RATE, channels: [b, b] });
-    expect(a.durationMs).toBe(30000);
+    expect(a.durationMs).toBe(10_000);
     expect(Math.abs((a.bpm ?? 0) - 120)).toBeLessThan(1);
     expect(a.integratedLufs).not.toBeNull();
     expect(a.truePeakDb).not.toBeNull();

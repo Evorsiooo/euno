@@ -16,6 +16,10 @@ export interface VoiceShows {
     participantId: string,
   ): Promise<{ readonly status: "off" } | { readonly status: "paused" } | { readonly status: "joined"; readonly join: JoinDescriptor }>;
   listenerHeartbeat(channelId: string): Promise<{ readonly status: "off" | "counted" }>;
+  djState(
+    channelId: string,
+    participantId: string,
+  ): Promise<{ readonly activeProviderId: string | null; readonly plan: string; readonly listenersPaused: boolean }>;
   end(channelId: string): Promise<void>;
 }
 
@@ -70,6 +74,19 @@ export function createVoiceRoutes<TBindings>(
           const outcome = await voice.joinAsDj(input.channelId, principal.userId, input.role ?? "host");
           return Response.json({ ok: true, ...outcome });
         });
+      },
+    }),
+    defineRoute({
+      method: "POST",
+      path: "/api/studio/voice/state",
+      auth: { mode: "required" },
+      authorize: ({ principal, input }) => hasPermission(principal, "studio:control", input.channelId),
+      rateLimit: routeRateLimit("studio.voice.state"),
+      inputSchema: channelSchema,
+      handler: ({ bindings, principal, input }) => {
+        const voice = services?.resolveVoice?.(bindings) ?? null;
+        if (voice === null || principal === null) return Promise.resolve(unavailable());
+        return guarded(async () => Response.json({ ok: true, ...(await voice.djState(input.channelId, principal.userId)) }));
       },
     }),
     defineRoute({

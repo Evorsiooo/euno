@@ -4,10 +4,12 @@ import { Notice } from "../../../shared/ui/notice";
 import { Section } from "../../../shared/ui/section";
 import { Strip } from "../../../shared/ui/strip";
 import { TopBar } from "../../../shared/ui/top-bar";
-import { studioShow, useStudioShow } from "../model/show";
+import { studioMic, studioShow, useDjVoice, useStudioMic, useStudioShow } from "../model/show";
 import type { StudioState } from "../model/session";
 
 const MODE = "voice_over_autodj";
+
+const MIC_REFUSED = "Microphone access is off. Allow it in your browser, then try again.";
 
 const PROBLEM = {
   other_dj: "Another DJ is live. Ask them to finish, or ask an admin.",
@@ -18,8 +20,10 @@ const PROBLEM = {
 } as const;
 
 function OffAir({ show, isAdmin }: { show: Extract<StudioState, { phase: "off" }>; isAdmin: boolean }) {
+  const mic = useStudioMic();
   return (
-    <Section title="Go live" description="Start a live show over the station's music. Your microphone is not connected in this version yet.">
+    <Section title="Go live" description="Talk over the station's music.">
+      {mic === "refused" ? <Notice tone="error">{MIC_REFUSED}</Notice> : null}
       {show.problem === null ? null : <Notice tone={show.problem === "lost" ? "warn" : "error"}>{PROBLEM[show.problem]}</Notice>}
       <div className="flex flex-wrap items-center gap-3">
         <ConfirmDialog
@@ -29,7 +33,7 @@ function OffAir({ show, isAdmin }: { show: Extract<StudioState, { phase: "off" }
           confirmLabel="Go live"
           cancelLabel="Cancel"
           tone="primary"
-          onConfirm={() => void studioShow.goLive(MODE)}
+          onConfirm={() => void studioMic.goLive(() => studioShow.goLive(MODE))}
         />
         {isAdmin && show.problem === "other_dj" ? (
           <ConfirmDialog
@@ -38,9 +42,34 @@ function OffAir({ show, isAdmin }: { show: Extract<StudioState, { phase: "off" }
             description="Their broadcast ends now."
             confirmLabel="Take over"
             cancelLabel="Cancel"
-            onConfirm={() => void studioShow.takeOver(MODE)}
+            onConfirm={() => void studioMic.goLive(() => studioShow.takeOver(MODE))}
           />
         ) : null}
+      </div>
+    </Section>
+  );
+}
+
+/** The one main button while on air, and what the voice is doing. */
+function Mic() {
+  const mic = useStudioMic();
+  const voice = useDjVoice();
+  return (
+    <Section title="Microphone">
+      {mic === "refused" ? <Notice tone="error">{MIC_REFUSED}</Notice> : null}
+      {voice.listenersPaused ? <Notice tone="warn">Live voice is paused. Listeners hear music.</Notice> : null}
+      {voice.status === "reconnecting" ? <Notice tone="warn">Reconnecting voice</Notice> : null}
+      {voice.status === "unavailable" ? <Notice tone="warn">Live voice is not available. Listeners hear music.</Notice> : null}
+      <div>
+        {mic === "live" || mic === "muted" ? (
+          <Button variant="primary" onClick={() => studioMic.toggleMute()}>
+            {mic === "muted" ? "Unmute" : "Mute"}
+          </Button>
+        ) : (
+          <Button variant="primary" disabled={mic === "asking"} onClick={() => void studioMic.turnOn()}>
+            Turn microphone on
+          </Button>
+        )}
       </div>
     </Section>
   );
@@ -82,7 +111,12 @@ export function LiveScreen({ isAdmin }: { isAdmin: boolean }) {
         </Strip>
       )}
       <div className="min-w-0 max-w-180 px-3 tablet:px-6">
-        {show.phase === "live" ? <OnAir show={show} /> : show.phase === "off" ? <OffAir show={show} isAdmin={isAdmin} /> : null}
+        {show.phase === "live" ? (
+          <>
+            <Mic />
+            <OnAir show={show} />
+          </>
+        ) : show.phase === "off" ? <OffAir show={show} isAdmin={isAdmin} /> : null}
       </div>
     </>
   );

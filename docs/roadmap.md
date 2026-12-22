@@ -160,6 +160,8 @@ These phases are complete (their exit gates passed). The boxes are every promise
 
 ### Phase 4 checklist
 
+Unfinished code for some "H library-rest" boxes below (track preview, "When it plays" engine and save route, a start on format conversion), not reviewed, is pushed to branch `claude/project-thread-5n4v2w` once the pull request that added this line has merged.
+
 Every promise for this phase. A box marked **(no phase named)** had no phase in the documents, or was promised for a finished phase and not built; it is placed here until the owner says otherwise.
 
 #### Step 1: accounts, settings, setup, audit
@@ -318,12 +320,12 @@ Open review findings for step 3:
 - [ ] Simple Mode: state strip, mic button, End broadcast far from the mic, phone order (UX4.3, F4)
 - [x] Go live and End broadcast dialogs; one show per channel; admin "Take over" (UX4.3, ADR4.3)
 - [x] Persistent studio controller: navigation, closing a tab or moving to Admin does not end the show; lease ends it after the grace time (F4, ADR4.3)
-- [ ] On air bar on every shell with time, mic state, Return to Studio, connection-lost countdown (UX4.1)
+- [x] On air bar on every shell with time, mic state, Return to Studio, connection-lost countdown (UX4.1)
 - [ ] Queue: now playing with time left and intro or outro marker, skip, pause, resume, add track, play next, up and down as well as drag (UX4.3)
 - [ ] Jingle pads chosen by the DJ, admin pad count, "Playing" with progress; settle whether a pad ducks the music (UX4.3, F4)
 - [ ] Automatic ducking under the voice (F4)
 - [ ] Co-host room management; guest invitations (F4, RM P2 step 3)
-- [ ] DJ voice client: join, renew, pre-warm and crossfade on a switch, "Reconnecting voice", "Live voice is paused" (ADR3.7, UX4.3)
+- [x] DJ voice client: join, renew, pre-warm and crossfade on a switch, "Reconnecting voice", "Live voice is paused" (ADR3.7, UX4.3) (not tried on real provider accounts)
 - [x] Voice ends when the studio lease ends (R pr-studio-server)
 - [ ] Shortcuts off by default, listed, remappable (UX4.3, DG5)
 - [ ] Audio check: permission, input choice, level meter with number and words, Speech or Music toggle, leveller and compressor (UX4.2, F4)
