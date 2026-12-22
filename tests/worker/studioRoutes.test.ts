@@ -147,6 +147,23 @@ describe("studio command and sync routes", () => {
     expect(body.nextPollSeconds).toBe(120);
   });
 
+  it("does not read the database once for each made-up channel id, and finds another server's show within an idle poll", async () => {
+    const t = build();
+    const epoch = await t.lease("dj-a");
+    const load = vi.spyOn(SqlStudioSessionStore.prototype, "load");
+    const list = vi.spyOn(SqlStudioSessionStore.prototype, "channelIds");
+    const other = createStudioSessionService(t.services.coordinator, t.services.usage, () => {});
+    for (const id of ["x1", "x2", "x3"]) expect(await other.sync(id)).toMatchObject({ status: "none" });
+    expect([list.mock.calls.length, load.mock.calls.length]).toEqual([1, 0]);
+    expect((await t.send(dj, { channelId: "main", epoch, command: start })).status).toBe(200);
+    load.mockClear();
+    expect(await other.sync("main")).toMatchObject({ status: "none" });
+    vi.setSystemTime(T0 + 60_000);
+    expect(await other.sync("main")).toMatchObject({ status: "ok" });
+    load.mockRestore();
+    list.mockRestore();
+  });
+
   it("sends only the admin's number of recent commands", async () => {
     const t = await live();
     await t.services.settings.save("studioProtocol", { ...(await t.services.settings.get("studioProtocol")), syncMaxCommands: 1 });
