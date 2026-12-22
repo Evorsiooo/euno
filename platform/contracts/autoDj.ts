@@ -4,6 +4,7 @@
  * moment only one wins.
  */
 
+import type { PlayHours } from "../../core";
 import type { TrackCues } from "./library";
 import type { PlaylistMode } from "./playlists";
 
@@ -14,6 +15,7 @@ export interface AutoDjPlaylist {
   readonly interval: number | null;
   readonly weight: number;
   readonly jingleMode: boolean;
+  readonly hours: PlayHours | null;
 }
 
 /** A track with where its audio is stored. `playlistId` is empty for a track taken straight from the library. */

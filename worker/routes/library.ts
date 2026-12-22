@@ -9,6 +9,8 @@ export interface LibraryRuntime {
   /** One page, newest first. `more` says whether an older page exists. */
   list(query: Omit<TrackQuery, "limit">): Promise<{ readonly tracks: readonly Track[]; readonly more: boolean }>;
   edit(id: string, edit: TrackEdit): Promise<"done" | "not_found" | "invalid">;
+  /** The address a browser can play the track from. */
+  audioUrl(id: string): Promise<{ readonly url: string } | "not_found" | "unavailable">;
   /** Removes the tracks and, once nothing refers to them, their audio. */
   remove(ids: readonly string[]): Promise<void>;
 }
@@ -110,6 +112,22 @@ export function createLibraryRoutes<TBindings>(services?: LibraryRouteServices<T
         return noStore(
           Response.json({ ok: true, tracks: page.tracks.map(toRow), next: page.more && last !== undefined ? `${last.createdAtUtcMs}.${last.id}` : null }),
         );
+      },
+    }),
+    defineRoute({
+      method: "GET",
+      path: "/api/admin/library/preview",
+      auth: { mode: "required" },
+      authorize: allowed,
+      rateLimit: routeRateLimit("admin.library.read"),
+      inputSchema: z.object({ id: idSchema }),
+      handler: async ({ bindings, input }) => {
+        const runtime = library(bindings);
+        if (runtime === null) return unavailable();
+        const audio = await runtime.audioUrl(input.id);
+        if (audio === "unavailable") return unavailable();
+        if (audio === "not_found") return noStore(jsonError(404, "NOT_FOUND", "Not found"));
+        return noStore(Response.json({ ok: true, url: audio.url }));
       },
     }),
     defineRoute({

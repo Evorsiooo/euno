@@ -1,0 +1,1 @@
+ALTER TABLE `playlists` ADD `play_hours_json` text;

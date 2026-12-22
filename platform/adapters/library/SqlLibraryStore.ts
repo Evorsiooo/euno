@@ -112,6 +112,15 @@ export class SqlLibraryStore implements LibraryStore {
     return row === undefined ? null : toTrack(row);
   }
 
+  async audioOf(id: string): Promise<{ readonly targetId: string; readonly objectKey: string } | null> {
+    const result = await this.db.query<{ target_id: string; object_key: string }>(
+      "SELECT o.target_id, o.object_key FROM tracks t JOIN stored_objects o ON o.id = t.stored_object_id WHERE t.id = ?",
+      [id],
+    );
+    const row = result.rows[0];
+    return row === undefined ? null : { targetId: row.target_id, objectKey: row.object_key };
+  }
+
   async list(query: TrackQuery): Promise<readonly Track[]> {
     const where: string[] = [];
     const params: SqlParam[] = [];

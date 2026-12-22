@@ -4,14 +4,14 @@ import { measureWidth, openPage, THEMES, WIDTHS } from "./uiHelpers";
 /** Phase 4 step 2 part E2: the Playlists screen. The playlist routes are answered by a small in-test store. */
 
 type Mode = "general" | "once_per_x_songs" | "once_per_x_minutes" | "sequential" | "fallback";
-type Item = { id: string; name: string; mode: Mode; interval: number | null; weight: number; jingleMode: boolean; enabled: boolean; tracks: string[] };
+type Item = { id: string; name: string; mode: Mode; interval: number | null; weight: number; jingleMode: boolean; enabled: boolean; tracks: string[]; hours?: unknown };
 type Song = { id: string; title: string; artist: string; durationMs: number; isJingle: boolean };
 
 const json = (route: Route, status: number, body: unknown) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 const error = (route: Route, status: number, code: string) => json(route, status, { ok: false, error: { code, message: "x" } });
 const uuid = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
 const SONGS: Song[] = [1, 2, 3].map((n) => ({ id: uuid(n), title: `Song ${n}`, artist: `Artist ${n}`, durationMs: 180_000 + n * 1000, isJingle: false }));
-const LIMITS = { maxPlaylists: 200, maxNameLength: 100, maxOncePerSongs: 100, maxOncePerMinutes: 1440, maxWeight: 100, maxTracksPerChange: 50, maxTracksPerPlaylist: 5000, trackPageSize: 50 };
+const LIMITS = { maxPlaylists: 200, maxNameLength: 100, maxOncePerSongs: 100, maxOncePerMinutes: 1440, maxWeight: 100, maxTracksPerChange: 50, maxTracksPerPlaylist: 5000, trackPageSize: 50, maxPlayWindows: 10 };
 
 type Mock = { items: Item[]; posts: { path: string; body: Record<string, unknown> }[]; fail?: { status: number; code: string }; failList?: boolean; next: number };
 
@@ -158,7 +158,7 @@ test.describe("editor", () => {
     await page.getByRole("switch", { name: "Do not show these tracks in Now playing or History" }).click();
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByRole("heading", { name: "Tracks (0)" })).toBeVisible();
-    expect(mock.posts[0]).toEqual({ path: "/save", body: { name: "Night", mode: "once_per_x_minutes", interval: 30, weight: 1, jingleMode: true, enabled: true } });
+    expect(mock.posts[0]).toEqual({ path: "/save", body: { name: "Night", mode: "once_per_x_minutes", interval: 30, weight: 1, jingleMode: true, enabled: true, hours: null } });
   });
 
   test("a second fallback gets its own plain sentence and keeps what was typed", async ({ page }) => {
@@ -213,6 +213,26 @@ test.describe("editor", () => {
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete playlist" }).click();
     await expect(page.getByText("No playlists yet")).toBeVisible();
     expect(mock.posts).toEqual([{ path: "/delete", body: { id: uuid(50) } }]);
+  });
+});
+
+test.describe("when it plays", () => {
+  test("choosing days, a time range and a date sends them, and a range without an end is refused first", async ({ page }) => {
+    const mock = fresh([item({})]);
+    await open(page, mock);
+    await page.getByRole("button", { name: "Edit Morning mix" }).click();
+    await page.getByRole("switch", { name: "Only at certain times" }).click();
+    for (const day of ["Saturday", "Sunday"]) await page.getByRole("checkbox", { name: day }).click();
+    await page.getByRole("button", { name: "Add time range" }).click();
+    await page.getByLabel("From").fill("08:00");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Give each time range a start and a different end.")).toBeVisible();
+    expect(mock.posts).toEqual([]);
+    await page.getByLabel("Until").fill("10:30");
+    await page.getByLabel("First date (optional)").fill("2027-01-05");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Saved.")).toBeVisible();
+    expect(mock.posts[0]?.body.hours).toEqual({ days: [1, 2, 3, 4, 5], windows: [{ fromMinute: 480, toMinute: 630 }], fromDate: "2027-01-05", toDate: null });
   });
 });
 

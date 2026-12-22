@@ -163,3 +163,31 @@ describe("advanceTimeline", () => {
     expect(items.map((item) => item.trackId)).toEqual(["s1", "s2", "j", "s3", "s4", "j"]);
   });
 });
+
+describe("playlists limited to certain hours", () => {
+  const night = (id: string) => track(id, { playlistId: "night" });
+  const tracks = [...input().tracks, ...["n1", "n2", "n3", "n4", "n5", "n6", "n7", "n8"].map(night)];
+  const playlists: PlaylistRule[] = [GENERAL, { playlistId: "night", mode: "general", priority: 0, weight: 1 }];
+  const listsOf = (over: Partial<AdvanceInput>) =>
+    timelineOf(advanceTimeline(EMPTY_AUTO_DJ_STATE, input({ tracks, playlists, ...over })).state).map((item) => (item.trackId.startsWith("n") ? "night" : "main"));
+
+  it("take over while they are open and stay out while they are closed", () => {
+    expect(new Set(listsOf({ timedPlaylists: new Map([["night", () => true]]) }))).toEqual(new Set(["night"]));
+    expect(new Set(listsOf({ timedPlaylists: new Map([["night", () => false]]) }))).toEqual(new Set(["main"]));
+  });
+
+  it("play nothing while closed, even when no open playlist has a track", () => {
+    const closed = new Map([["night", () => false]]);
+    expect(listsOf({ tracks: tracks.filter((entry) => entry.playlistId === "night"), timedPlaylists: closed })).toEqual([]);
+  });
+
+  it("are judged at the time each track starts", () => {
+    const lists = listsOf({ timedPlaylists: new Map([["night", (utcMs: number) => utcMs >= NOW + 7 * MINUTE]]) });
+    expect(lists.slice(0, 4)).toEqual(["main", "main", "main", "night"]);
+  });
+
+  it("give way to the playlist of a show on air", () => {
+    const lists = listsOf({ timedPlaylists: new Map([["night", () => true]]), showPlaylistAt: () => "main" });
+    expect(new Set(lists)).toEqual(new Set(["main"]));
+  });
+});

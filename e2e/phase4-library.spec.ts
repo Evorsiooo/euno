@@ -21,6 +21,16 @@ function tracks(): Track[] {
 
 type Mock = { list: Track[]; pageSize: number; gets: string[]; posts: { path: string; body: Record<string, unknown> }[]; fail?: { status: number; code: string }; slow?: number };
 
+function listPage(mock: Mock, query: URLSearchParams) {
+  const search = (query.get("search") ?? "").toLowerCase();
+  const jingle = query.get("jingle");
+  const from = Number(query.get("after")?.split(".")[0] ?? "0");
+  const rows = mock.list.filter((t) => (search === "" || `${t.title} ${t.artist} ${t.album}`.toLowerCase().includes(search)) && (jingle === null || t.isJingle === (jingle === "yes")));
+  const shown = rows.slice(from, from + mock.pageSize);
+  const more = rows.length > from + mock.pageSize;
+  return { ok: true, tracks: shown, next: more ? `${from + mock.pageSize}.${id(0)}` : null };
+}
+
 async function mockLibrary(page: Page, mock: Mock): Promise<void> {
   await page.route("**/api/admin/library**", async (route) => {
     const req = route.request();
@@ -28,14 +38,7 @@ async function mockLibrary(page: Page, mock: Mock): Promise<void> {
     if (req.method() === "GET") {
       mock.gets.push(url.search);
       if (mock.fail !== undefined) return error(route, mock.fail.status, mock.fail.code);
-      const search = (url.searchParams.get("search") ?? "").toLowerCase();
-      const jingle = url.searchParams.get("jingle");
-      const after = Number(url.searchParams.get("after")?.split(".")[0] ?? "0");
-      const rows = mock.list.filter((t) => (search === "" || `${t.title} ${t.artist} ${t.album}`.toLowerCase().includes(search)) && (jingle === null || t.isJingle === (jingle === "yes")));
-      const from = after === 0 ? 0 : after;
-      const shown = rows.slice(from, from + mock.pageSize);
-      const more = rows.length > from + mock.pageSize;
-      return json(route, 200, { ok: true, tracks: shown, next: more ? `${from + mock.pageSize}.${id(0)}` : null });
+      return json(route, 200, listPage(mock, url.searchParams));
     }
     const body = JSON.parse(req.postData() ?? "{}") as Record<string, unknown>;
     mock.posts.push({ path: url.pathname, body });

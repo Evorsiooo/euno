@@ -276,3 +276,26 @@ describe("cleanDraft", () => {
     expect(cleanDraft({ ...base, mode: "once_per_x_songs", interval: 2.5 }, LIMITS)).toBeNull();
   });
 });
+
+describe("When it plays", () => {
+  const hours = { days: [1, 2], windows: [{ fromMinute: 1_320, toMinute: 120 }], fromDate: null, toDate: "2027-01-31" };
+
+  it("is saved, kept when a save leaves it out, and cleared with null", async () => {
+    const t = build();
+    const admin = await adminCookie(t);
+    const id = await create(t, admin, { hours });
+    expect((await t.store.get(id))?.hours).toEqual(hours);
+    expect((await save(t, admin, { id, ...draft({ name: "Renamed" }) })).status).toBe(200);
+    expect((await t.store.get(id))?.hours).toEqual(hours);
+    expect((await save(t, admin, { id, ...draft({ hours: null }) })).status).toBe(200);
+    expect((await t.store.get(id))?.hours).toBeNull();
+  });
+
+  it("is refused when it is not valid and dropped for the fallback", async () => {
+    const t = build();
+    const admin = await adminCookie(t);
+    expect((await save(t, admin, draft({ hours: { ...hours, days: [] } }))).status).toBe(400);
+    const id = await create(t, admin, { name: "Fallback", mode: "fallback", hours });
+    expect((await t.store.get(id))?.hours).toBeNull();
+  });
+});

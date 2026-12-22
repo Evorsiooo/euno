@@ -96,7 +96,7 @@ test.describe("add tracks", () => {
     await expect(page.getByRole("row", { name: /Night Drive/ })).toBeVisible();
   });
 
-  test("a file that is not mp3 or m4a fails in plain words and nothing is sent", async ({ page }) => {
+  test("a file that is not audio fails in plain words and nothing is sent", async ({ page }) => {
     const seen = await serve(page);
     await openPage(page, "/admin/library", { width: 1280, height: 800 }, "light");
     await choose(page, "notes.mp3", Buffer.from("this is just text, not audio at all"));
