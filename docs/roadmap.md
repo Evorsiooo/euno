@@ -387,7 +387,7 @@ Open review findings for step 3:
 - [ ] `@euno/client` full headless toolkit (F2, ADR3.1) (no phase named)
 - [ ] `INTEGRATING.md` guide for building a custom player over the API (F2) (no phase named)
 - [ ] A setup script or page per host that prints the manual steps left: Cloudflare part (ADR3.4) (other hosts are under Host Tests) Built: `npm run setup:cloudflare`.
-- [ ] CLA text and bot before the first outside pull request (ADR1.1) (no phase named)
+- [ ] CLA text and bot before the first outside pull request (ADR1.1) (no phase named) Built: the text, [CLA.md](../CLA.md), not reviewed by a lawyer. Open: the bot.
 - [ ] README, AGENTS.md and CONTRIBUTING.md status matches the code (AGENTS)
 
 #### Phase 4 exit gate
