@@ -36,7 +36,7 @@ function Rows({ users, onManage }: { users: readonly UserRow[]; onManage: (user:
       <TableBody>
         {users.map((user) => (
           <TableRow key={user.username} {...(user.you ? {} : { className: "cursor-pointer", onClick: (e) => isRowClick(e.target) && onManage(user) })}>
-            <TableCell truncate className="font-semibold">
+            <TableCell className="font-semibold">
               {user.username}
               {user.you ? <span className="font-normal text-fg-muted"> (you)</span> : null}
             </TableCell>

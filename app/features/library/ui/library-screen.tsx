@@ -37,7 +37,7 @@ function Rows({ tracks, selected, onToggle, onToggleAll, onEdit, openId }: RowsP
           <TableHeaderCell>Title</TableHeaderCell>
           <TableHeaderCell className={cx("w-1/4", PHONE_HIDDEN)}>Artist</TableHeaderCell>
           <TableHeaderCell className="hidden w-1/5 desktop:table-cell">Album</TableHeaderCell>
-          <TableHeaderCell numeric className="w-18">Length</TableHeaderCell>
+          <TableHeaderCell numeric className="w-22">Length</TableHeaderCell>
           <TableHeaderCell className={cx("w-20", PHONE_HIDDEN)}>Jingle</TableHeaderCell>
         </TableRow>
       </TableHead>
@@ -58,7 +58,7 @@ function Rows({ tracks, selected, onToggle, onToggleAll, onEdit, openId }: RowsP
             </TableCell>
             <TableCell truncate className={PHONE_HIDDEN}>{track.artist}</TableCell>
             <TableCell truncate className="hidden text-fg-muted desktop:table-cell">{track.album}</TableCell>
-            <TableCell numeric className="text-fg-muted">{lengthText(track.durationMs)}</TableCell>
+            <TableCell numeric className="whitespace-nowrap text-fg-muted">{lengthText(track.durationMs)}</TableCell>
             <TableCell className={PHONE_HIDDEN}>
               {track.isJingle ? <span className="rounded-pill bg-synced-soft px-2 py-0.5 text-caption font-semibold text-synced">Jingle</span> : null}
             </TableCell>
