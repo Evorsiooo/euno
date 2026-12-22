@@ -36,12 +36,12 @@ function Blocks({ settings, play, scheduleLink }: { settings: HomeSettings; play
 
 /** The public Home (ux-spec 3.2): the blocks the station switched on, in its order. */
 export function HomeScreen({ play, scheduleLink }: { play: ReactNode; scheduleLink: ReactNode }) {
-  const { name, tagline, requestTimeoutSeconds } = useStation();
+  const { tagline, requestTimeoutSeconds } = useStation();
   // If the settings cannot be read, the blocks show in their starting order.
   const { read } = useVisibleRead({ path: "/api/station-settings", parse: homeFromAnswer, waitMs: () => null, timeoutSeconds: requestTimeoutSeconds });
   return (
     <>
-      <TopBar title={name} />
+      <TopBar title="Home" />
       <div className="min-w-0 px-3 py-6 tablet:px-5">
         <div className="mx-auto flex w-full max-w-190 min-w-0 flex-col gap-7">
           {tagline === "" ? null : <p className="font-semibold break-anywhere">{tagline}</p>}

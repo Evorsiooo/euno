@@ -210,20 +210,18 @@ test.describe("public schedule", () => {
     await expect(page.getByRole("button", { name: /^Late Session/ })).toBeVisible();
   });
 
-  test("a phone shows one day at a time", async ({ page }) => {
+  test("a phone lists the whole week grouped by day", async ({ page }) => {
     await openPublic(page, publicShows, 375);
-    await expect(page.getByText("Morning Show").filter({ visible: true })).toBeVisible();
-    await expect(page.getByText("Late Session").filter({ visible: true })).toBeHidden();
-    await page.getByRole("group", { name: "Day" }).getByRole("button", { name: /23/ }).click();
-    await expect(page.getByText("Late Session").filter({ visible: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Monday 21 December" }).getByText("Morning Show")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Wednesday 23 December" }).getByText("Late Session")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Tuesday 22 December" })).toContainText("No shows. Auto-DJ music plays.");
   });
 
   test("a show past midnight is on both days of the phone list", async ({ page }) => {
     const night = { showId: uuid(8), title: "Night Shift", description: "", hosts: [], startUtcMs: Date.parse("2026-12-22T22:00:00Z"), endUtcMs: Date.parse("2026-12-23T00:00:00Z") };
     await openPublic(page, [night], 375);
-    for (const day of [/22/, /23/]) {
-      await page.getByRole("group", { name: "Day" }).getByRole("button", { name: day }).click();
-      await expect(page.getByText("Night Shift").filter({ visible: true })).toBeVisible();
+    for (const day of ["Tuesday 22 December", "Wednesday 23 December"]) {
+      await expect(page.getByRole("region", { name: day }).getByText("Night Shift")).toBeVisible();
     }
   });
 
