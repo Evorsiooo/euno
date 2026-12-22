@@ -141,9 +141,9 @@ These phases are complete (their exit gates passed). The boxes are every promise
    - Step 2, part F built, without its screen (2026-12-17; review: [pr-playlist-import](reviews/pr-playlist-import.md)): reading playlist files is done in the browser, so no server route was added. `core/library/playlistFile.ts` reads `.m3u`, `.m3u8` and `.pls` text (titles and lengths kept, `#` comments and web addresses skipped, never followed, `file://` entries kept with their `%20`-style escapes decoded; extended info lines are read by hand because a pattern version took quadratic time on a very long line; the kind is judged from the text; never throws; an entry limit) and matches entries to files added in the same batch by file name, ignoring case. `app/features/library-upload/model/playlistImport.ts` makes the playlist ("General rotation", on, named after the file) with the existing playlist routes, adds the matched tracks in order a request at a time, and writes the short report ux-spec 5.2 asks for (what was added, what was skipped). New admin settings in group `library`: `maxImportFileBytes` (seed 1,000,000) and `maxImportEntries` (seed 2,000), UNVALIDATED. Tests: `tests/core/playlistFile.test.ts` (includes a random-text test), `tests/app/playlistImport.test.ts`. **Not done: the Add tracks panel does not call `importPlaylist` yet** (that panel is part D, a separate change); until it does, dropping a playlist file does nothing. Chosen: entries match only files added in the same batch, because the Library keeps no original file names, so a playlist that lists tracks added earlier reports them as skipped. UNKNOWN: odd playlist dialects (extended `#EXT` tags, relative paths with `..`, non-UTF-8 text in old `.m3u` files).
 3. (Carried from Phase 2 step 12: the cache seam and the manifest decision for timelines and public reads.) DST-safe Schedule (weekly, biweekly, one-off + exception dates) & conflict engine + time-based playlist overrides + authoritative Auto-DJ `advance` + zero-compute idle mode (`virtualOnAir`) + Public Player/Schedule UI (including the iframe player widget that fills the Phase 3 iframe shell, a public, cheap, cached now-playing and schedule/up-next route that any website can read, and a documented ready-to-paste embed snippet in `INTEGRATING.md`, the persistent Player session controller, Media Session lock-screen controls, `audioSession`, the "Are you still listening?" prompt, the listener voice client, and the voice heartbeat sender: about once a minute while a listener is connected, Phase 2 step 13; the server side exists) + `CUSTOMIZING.md`. **Player connected to the station, and Play in the embed, built (2026-12-21):** the player bar and the embed read `GET /api/timeline`, `GET /api/clock` and the public settings (`app/features/player/model/station.ts`), so Play works. While the timeline is empty, Play is off and the page looks again every `player.offAirRecheckMs` (admin setting, starting value 30 seconds), only while visible; if the timeline cannot be read, Play stays on and the player retries. The embed has Play/Pause, live voice and, for the idle question, a Still listening button. Open: cover pictures are not sent by the timeline read. **Left over from the public player work (2026-12-21), all open:**
 - Voice: run it only while the station is live (today every playing listener asks about once a minute). Check before enabling Daily that its library sends nothing to Sentry. Real-account run for RealtimeKit (room switch, no log upload, no mic prompt, token end). "Still here" and drop handling per provider are untested on real accounts.
-- Player screens: Back closes Now playing; audio quality choice; Try again in the bar; admin "Finish setup" link; seeking in Replays; cover pictures (the timeline read sends none); up-next in the embed; embed theme flash.
+- Player screens: audio quality choice; seeking in Replays; embed theme flash on a first visit.
 - Docs and pages: `CUSTOMIZING.md` is not written; the public Home page still says "Coming soon".
-- Limits: each open page asks `/api/timeline` every 30 s while off air (2,880 a day), so about 35 pages left open would use a 100,000 requests a day free plan (arithmetic); the pace is `player.offAirRecheckMs`. Worker cost of the public reads is not measured (UNKNOWN).
+- Limits: while off air each look that finds nothing doubles the wait, from `player.offAirRecheckMs` (30 s) to `player.offAirRecheckMaxMs` (10 minutes), so a page left open that never pressed Play asks about 150 times a day (arithmetic); a hidden page asks nothing. Worker cost of the public reads is not measured (UNKNOWN).
 - Node host: scripts are sent uncompressed (a proxy can compress), pages have no security headers (same on Cloudflare; `/embed` must stay frameable), no ETag outside `assets/`; a Docker build has never been run (UNKNOWN).
 - Not tried: a real station with real tracks and a real R2 or S3 bucket (which needs the CORS rule), real phones (volume, autoplay, lock screen, in-app browsers).
 
@@ -274,12 +274,12 @@ Open review findings for step 2:
 - [ ] A deleted track leaves the timeline (architecture, Auto-DJ)
 - [ ] Changing the station time zone re-checks saved shows (R pr-schedule-engine)
 - [x] Public now-playing and schedule or up-next route, cached, readable by any site (F2)
-- [ ] Player bar never unmounts across public screens: cover with fallback, title, artist, mode (Live, Auto-DJ, Reconnecting, Offline), 48 px Play or Pause, never autoplays with sound (UX3.1, F2)
-- [ ] Now playing: album, elapsed and remaining, volume, one polite announcement per track change; Back closes it (UX3.1)
+- [x] Player bar never unmounts across public screens: cover with fallback, title, artist, mode (Live, Auto-DJ, Reconnecting, Offline), 48 px Play or Pause, never autoplays with sound (UX3.1, F2)
+- [x] Now playing: album, elapsed and remaining, volume, one polite announcement per track change; Back closes it (UX3.1)
 - [ ] Audio quality choice Auto, Full, Lite, and automatic step-down really applied to playback (F1, F2, ADR1.3)
 - [x] "Are you still listening?" prompt, off by default, admin times (F2, ADR1.2)
-- [ ] States: connecting, "not on air yet", "Press Play to listen", reconnecting with "Try again" after the give-up time, offline; "Finish setup" link for admins (UX3.1)
-- [ ] Listener error states for every player failure, safe area padding, volume slider only in Now playing (UX3.1)
+- [x] States: connecting, "not on air yet", "Press Play to listen", reconnecting with "Try again" after the give-up time, offline; "Finish setup" link for admins (UX3.1)
+- [x] Listener error states for every player failure, safe area padding, volume slider only in Now playing (UX3.1)
 - [x] Player reads server clock and timeline; resyncs on wake and network return; stops requests when paused (ADR1.6)
 - [x] Track audio from another address plays through the audio graph; the bucket CORS rule is in the setup steps (R pr-89)
 - [ ] Browser applies the admin playback, drift, tier, transition, clock and tab settings (RM P2 step 11)
@@ -288,8 +288,8 @@ Open review findings for step 2:
 - [ ] Media Session metadata, artwork and controls; `audioSession` where present (F1, DG7)
 - [ ] Headphone unplug and interruptions handled (DG7, AGENTS)
 - [ ] Home blocks: Live show banner, Now playing hero, Up next, Recent plays, custom links shown as plain text with checked addresses; each block fails alone; branding in the top bar (UX3.2, UX6.3, F2) (no step named)
-- [ ] Embed: one row with cover, title, artist, mode, Play, "Open station", station accent, theme setting, four states (UX3.5, F2)
-- [ ] `INTEGRATING.md` has the snippet, the now-playing data and the schedule and up-next data (F2)
+- [x] Embed: one row with cover, title, artist, mode, Play, "Open station", station accent, theme setting, four states (UX3.5, F2)
+- [x] `INTEGRATING.md` has the snippet, the now-playing data and the schedule and up-next data (F2)
 - [ ] Listener voice: join, renew, switch with crossfade, heartbeat about once a minute, only while playing and while the station is live (ADR3.7, RM P2 step 13)
 - [x] "Live voice paused. Music continues." and "Turn on voice" (UX3.1, ADR3.7)
 - [ ] `CUSTOMIZING.md` and the `app/custom/` zone work without editing `core/` or `platform/` (F5, ADR5.4)
@@ -303,17 +303,17 @@ Open review findings for step 3:
 - [ ] Schedule screens: save and delete time limits, unsaved show protected, failed re-read not shown as saved, "Add date" only for real airing dates, phone month view can add on empty days, "On now" does not wrap, a list cut by the public limit is said (R pr-schedule-screens)
 - [ ] Finished one-off shows do not count toward the show limit, or this is shown; audit entry names a new show (R pr-schedule-engine)
 - [ ] Auto-DJ refill cost: concurrent refills and rows read bounded (R pr-auto-dj-advance)
-- [ ] Embed theme does not flash; embed poll count and framing by other sites checked (R pr-embed-widget)
+- [ ] Embed theme does not flash; embed poll count and framing by other sites checked (R pr-embed-widget) The frame now starts from the theme of the last visit; a first visit can still flash. Framing by other sites is not checked.
 - [ ] The tempo end-to-end test and the tempo property test are not flaky (R pr-embed-widget, R phase-2-final)
 - [ ] Voice runs only while the station is live, so idle listeners make no voice requests (RM step 3, R pr-85)
-- [ ] Off-air re-checks keep open pages inside the free plan: about 35 idle tabs at 30 s would use 100,000 requests a day (RM step 3, R pr-89)
+- [ ] Off-air re-checks keep open pages inside the free plan: about 35 idle tabs at 30 s would use 100,000 requests a day (RM step 3, R pr-89) Built: a page that never pressed Play, and the embed, look less and less often. Open: a page that pressed Play still asks about every 10 seconds after the station goes off air.
 - [ ] Public Schedule shows each show's title, hosts and description (F2, UX3.3)
 - [ ] Admin schedule form says times are in the station time zone (UX5.4)
 - [ ] Home says "Nothing has played yet." on a first run; the Live show banner shows only while a DJ is live (UX3.2)
-- [ ] Player mute as well as volume (F2)
+- [x] Player mute as well as volume (F2)
 - [ ] Seeking in Replays from the player (RM step 3)
 - [x] The timeline read sends cover pictures (RM step 3)
-- [ ] Up next in the embed, from the schedule route (H embed-now-playing, RM step 3)
+- [x] Up next in the embed, from the schedule route (H embed-now-playing, RM step 3)
 - [ ] Node host pages: security headers decided (`/embed` stays frameable) and an ETag or equal outside `assets/` (RM step 3, R pr-90)
 
 #### Step 4: live studio and replays

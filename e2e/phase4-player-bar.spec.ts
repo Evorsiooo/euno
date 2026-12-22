@@ -224,3 +224,35 @@ for (const width of [320, 1280]) {
     await expect(bar(page)).toContainText("Live voice");
   });
 }
+
+test("Back closes Now playing and stays on the screen; Mute silences and gives the volume back", async ({ page }) => {
+  await openPage(page, "/", { width: 375 }, "light");
+  await configure(page, true);
+  await page.getByRole("button", { name: "Open now playing" }).click();
+  const dialog = page.getByRole("dialog", { name: "Now playing" });
+  const mute = dialog.getByRole("button", { name: "Mute" });
+  await mute.click();
+  await expect(mute).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByRole("slider", { name: "Volume" })).toHaveValue("0");
+  await mute.click();
+  await expect(dialog.getByRole("slider", { name: "Volume" })).toHaveValue("100");
+  await page.goBack();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/$/);
+  await page.getByRole("button", { name: "Open now playing" }).click();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("a double click on Close stays on the screen it was opened from", async ({ page }) => {
+  await openPage(page, "/", { width: 1280 }, "light");
+  await page.getByRole("link", { name: "Schedule" }).first().click();
+  await configure(page, true);
+  await page.getByRole("button", { name: "Open now playing" }).click();
+  const dialog = page.getByRole("dialog", { name: "Now playing" });
+  await dialog.getByRole("button", { name: "Close" }).dblclick();
+  await expect(dialog).toBeHidden();
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL(/\/schedule$/);
+});

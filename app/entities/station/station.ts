@@ -129,9 +129,11 @@ export function refreshStation(): void {
  * Puts the station's accent colour and default theme on the page. Lightness stays fixed in the tokens, so any hue keeps
  * readable contrast (the server refuses one that does not). "System" leaves the theme to the person's device.
  */
-export function applyAppearance(settings: StationSettings, root: HTMLElement = document.documentElement): void {
+export function applyAppearance(settings: StationSettings, root: HTMLElement = document.documentElement, ownTheme = false): void {
   root.style.setProperty("--station-accent-hue", String(settings.accentHue));
   root.style.setProperty("--station-accent-chroma", String(settings.accentChroma));
+  // The embedded player has a theme setting of its own.
+  if (ownTheme) return;
   if (settings.themeDefault === "system") delete root.dataset.theme;
   else root.dataset.theme = settings.themeDefault;
 }

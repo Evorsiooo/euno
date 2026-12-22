@@ -12,6 +12,7 @@ const WITHOUT_SIGN_IN = [
   "app/features/auth/model/authRequest.ts",
   "app/features/auth/model/useExternalSignIn.ts",
   "app/features/embed-player/model/useEmbed.ts",
+  "app/features/embed-player/model/useNextShow.ts",
   "app/features/player/model/showFollow.ts",
   "app/features/player/model/station.ts",
   "app/features/studio/model/studioSettings.ts",
