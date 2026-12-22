@@ -8,6 +8,14 @@ export interface ReplayTrack {
   readonly isJingle: boolean;
 }
 
+/** One thing done at the desk, at `atMs` on the show's clock. `track` is set for a load, so the replay can name it. */
+export interface ReplayDeskEvent {
+  readonly atMs: number;
+  readonly type: string;
+  readonly payload: Readonly<Record<string, unknown>>;
+  readonly track?: { readonly title: string; readonly artist: string; readonly durationMs: number; readonly integratedLufs: number | null };
+}
+
 export interface Replay {
   readonly id: string;
   readonly channelId: string;

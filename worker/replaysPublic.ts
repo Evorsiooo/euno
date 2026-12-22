@@ -1,6 +1,7 @@
 import { SqlLibraryStore } from "../platform/adapters/library";
 import { SqlReplayStore, SqlReplayVoiceStore } from "../platform/adapters/replays";
-import type { ObjectStorage, Replay } from "../platform/contracts";
+import { computeLoudnessAdjustment } from "../core/automix/loudness";
+import type { ObjectStorage, Replay, ReplayDeskEvent } from "../platform/contracts";
 import { SETTINGS_GROUPS } from "../platform/settings";
 import type { AppServices } from "./app";
 import type { PublicReplay, PublicReplayRuntime } from "./routes/replaysPublic";
@@ -30,6 +31,25 @@ export function createPublicReplays(services: AppServices): PublicReplayRuntime 
     }
   };
 
+  /** The desk of a show, with an address for each track that is still in the Library. */
+  async function deskOf(events: readonly ReplayDeskEvent[], audio: Awaited<ReturnType<SqlLibraryStore["audioOfMany"]>>) {
+    const loudness = (await services.settings?.get("loudness")) ?? SETTINGS_GROUPS.loudness.defaults;
+    const air = (await services.settings?.get("studioDefaults")) ?? SETTINGS_GROUPS.studioDefaults.defaults;
+    const tracks = events.flatMap((event) => {
+      const id = event.payload["trackId"];
+      const file = typeof id === "string" ? audio.get(id) : undefined;
+      const url = file === undefined ? null : addressOf(file.targetId, file.objectKey);
+      if (event.track === undefined || typeof id !== "string" || url === null) return [];
+      const { title, artist, durationMs, integratedLufs } = event.track;
+      return [[id, { url, title, artist, durationMs, gainDb: computeLoudnessAdjustment({ ...loudness, integratedLufs }).gainDb }] as const];
+    });
+    return {
+      events: events.map(({ atMs, type, payload }) => ({ atMs, type, payload })),
+      tracks: Object.fromEntries(tracks),
+      holdMs: air.deadAirEnabled ? air.deadAirSeconds * 1_000 : null,
+    };
+  }
+
   return {
     server: async () => (await services.settings?.get("server")) ?? SETTINGS_GROUPS.server.defaults,
     async list(channelId, beforeUtcMs) {
@@ -41,8 +61,9 @@ export function createPublicReplays(services: AppServices): PublicReplayRuntime 
     async show(channelId, id) {
       const replay = await replays.get(id);
       if (replay === null || replay.channelId !== channelId || !replay.published || replay.endedAtUtcMs === null) return null;
-      const [tracks, files, { allowJumping }] = await Promise.all([replays.tracks(id), voice.placed(id), settings()]);
-      const audio = await library.audioOfMany([...new Set(tracks.map((track) => track.trackId))]);
+      const [tracks, files, { allowJumping }, events] = await Promise.all([replays.tracks(id), voice.placed(id), settings(), replays.desk(id)]);
+      const onDesk = events.flatMap((event) => (event.type === "deck.load" && typeof event.payload["trackId"] === "string" ? [event.payload["trackId"]] : []));
+      const audio = await library.audioOfMany([...new Set([...tracks.map((track) => track.trackId), ...onDesk])]);
       await storage?.refresh?.();
       return {
         ...summary(replay),
@@ -54,6 +75,7 @@ export function createPublicReplays(services: AppServices): PublicReplayRuntime 
           const named = isJingle ? { title: "", artist: "" } : { title, artist };
           return { atMs, ...named, durationMs, isJingle, url: file === undefined ? null : addressOf(file.targetId, file.objectKey) };
         }),
+        ...(events.length === 0 ? {} : { desk: await deskOf(events, audio) }),
         voice: files.flatMap((file) => {
           const url = addressOf(file.targetId, file.objectKey);
           return url === null ? [] : [{ atMs: file.atMs, durationMs: file.durationMs, url }];

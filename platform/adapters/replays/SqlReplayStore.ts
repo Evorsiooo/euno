@@ -1,4 +1,4 @@
-import type { Database, NewReplay, Replay, ReplayEdit, ReplayTrack } from "../../contracts";
+import type { Database, NewReplay, Replay, ReplayDeskEvent, ReplayEdit, ReplayTrack } from "../../contracts";
 
 interface Row extends Record<string, unknown> {
   readonly id: string;
@@ -100,7 +100,28 @@ export class SqlReplayStore {
     );
   }
 
+  /** Keeps one desk event, while the show has fewer than `max`. A second copy of the same command changes nothing. */
+  async addDesk(id: string, seq: number, event: ReplayDeskEvent, max: number): Promise<void> {
+    await this.db.execute(
+      "INSERT OR IGNORE INTO replay_desk (replay_id, seq, at_ms, event_json) SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM replay_desk WHERE replay_id = ?) < ?",
+      [id, seq, event.atMs, JSON.stringify(event), id, max],
+    );
+  }
+
+  /** The desk events in the order they were made. A damaged one is left out. */
+  async desk(id: string): Promise<readonly ReplayDeskEvent[]> {
+    const result = await this.db.query<{ event_json: string } & Record<string, unknown>>("SELECT event_json FROM replay_desk WHERE replay_id = ? ORDER BY seq", [id]);
+    return result.rows.flatMap((row) => {
+      try {
+        return [JSON.parse(row.event_json) as ReplayDeskEvent];
+      } catch {
+        return [];
+      }
+    });
+  }
+
   async remove(id: string): Promise<void> {
+    await this.db.execute("DELETE FROM replay_desk WHERE replay_id = ?", [id]);
     await this.db.execute("DELETE FROM replays WHERE id = ?", [id]);
   }
 }

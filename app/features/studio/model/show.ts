@@ -144,7 +144,8 @@ async function restoreDesk(): Promise<void> {
   if (desk === null || studioDesk.view().on) return;
   // A DJ who went back to Simple stays there; in a new tab, only a deck still playing brings the desk up.
   const { A, B } = desk.snapshot.decks;
-  if (deskWasOpen() ?? (A.playing || B.playing)) studioDesk.restore(desk.snapshot, desk.tracks);
+  // A deck still playing always brings the desk up: without it the DJ could not stop it.
+  if (A.playing || B.playing || deskWasOpen() === true) studioDesk.restore(desk.snapshot, desk.tracks);
 }
 
 let shownOpen = false;

@@ -5,6 +5,8 @@
 import { createTalkDetectorState, evaluateTalkDetector, type TalkDetectorState } from "../../../../core";
 import type { DuckSettings } from "../../../entities/voice/duck";
 import type { Sound } from "./timeline";
+import { createDeskMix, type DeskMix } from "../../../entities/desk/deskMix";
+import { deskAt, type ReplayDesk } from "./deskReplay";
 
 /** A file that has drifted further than this from where it should be is moved. */
 const DRIFT_MS = 350;
@@ -32,6 +34,7 @@ export function createReplayMixer({ context, duck, makeAudio = () => new Audio()
   master.connect(context.destination);
   const samples = new Float32Array(talk.fftSize);
   const held = new Map<string, Held>();
+  let decks: DeskMix | null = null;
   let detector: TalkDetectorState | null = null;
   let rules: DuckSettings | null = null;
 
@@ -83,6 +86,12 @@ export function createReplayMixer({ context, duck, makeAudio = () => new Audio()
         else if (!element.paused) element.pause();
       }
     },
+    /** Plays the desk's decks as they stood at `positionMs`, under the voice like the rest of the music. `null` stops them. */
+    keepDesk(desk: ReplayDesk | null, positionMs: number): void {
+      if (desk === null) return decks?.stop();
+      decks ??= createDeskMix({ context, output: music, driftMs: () => DRIFT_MS });
+      decks.update(deskAt(desk, positionMs), desk.tracks, positionMs, 1);
+    },
     /** Lowers the music while the voice talks. Call often. */
     listen(monoMs: number): void {
       const next = duck();
@@ -104,9 +113,11 @@ export function createReplayMixer({ context, duck, makeAudio = () => new Audio()
       master.gain.value = level;
     },
     pause(): void {
+      decks?.stop();
       for (const { element } of held.values()) element.pause();
     },
     close(): void {
+      decks?.stop();
       for (const key of [...held.keys()]) drop(key);
       master.disconnect();
     },

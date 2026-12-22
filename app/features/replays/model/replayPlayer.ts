@@ -8,7 +8,7 @@ import { currentStation } from "../../../entities/station/station";
 import { DUCK_FALLBACK, duckSettingsFromAnswer, type DuckSettings } from "../../../entities/voice/duck";
 import { createReplayMixer } from "./mixer";
 import type { ReplayShow } from "./replayData";
-import { soundsAt } from "./timeline";
+import { onDesk, soundsAt } from "./timeline";
 
 /** How often the files are put in step with the show's clock, and the voice's level is looked at. */
 const STEP_MS = 250;
@@ -71,6 +71,7 @@ export function createReplayPlayer({ makeContext, makeMixer = createReplayMixer,
       return;
     }
     mixer.keep(soundsAt(show, positionMs));
+    if (show.desk !== undefined) mixer.keepDesk(onDesk(show, positionMs) ? show.desk : null, positionMs);
     set({ positionMs });
   };
 

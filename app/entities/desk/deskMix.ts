@@ -26,6 +26,8 @@ export type DeskMixOptions = {
   readonly makeElement?: () => HTMLAudioElement;
   /** How far a deck may wander before it is moved, in ms (the admin's setting). */
   readonly driftMs: () => number;
+  /** Where the decks go; the speakers when not given. */
+  readonly output?: AudioNode;
 };
 
 /**
@@ -75,7 +77,7 @@ export function createDeskMix(o: DeskMixOptions) {
     const mid = band("peaking", EQ_HZ.mid);
     const high = band("highshelf", EQ_HZ.high);
     const gain = o.context.createGain();
-    o.context.createMediaElementSource(element).connect(low).connect(mid).connect(high).connect(gain).connect(o.context.destination);
+    o.context.createMediaElementSource(element).connect(low).connect(mid).connect(high).connect(gain).connect(o.output ?? o.context.destination);
     return { element, low, mid, high, gain, trackId: null };
   };
 

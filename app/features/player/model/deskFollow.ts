@@ -3,6 +3,7 @@
  * the moment it takes effect (a little after it was made, so it is heard of in time); each is applied at that moment.
  */
 import { applyStudioCommand, createStudioSnapshot, studioCommandEffectiveAtUtcMs, type StudioSnapshot } from "../../../../core/studio/snapshot";
+import { isDeskChange } from "../../../../core/studio/deskDelay";
 import { computeCrossfaderGains } from "../../../../core/studio/mixerGraph";
 import type { StudioCommand } from "../../../../core/studio/protocolTypes";
 import type { DeskMix, DeskTrack, DeskTracks } from "../../../entities/desk/deskMix";
@@ -22,8 +23,6 @@ export type DeskFollowOptions = {
   /** The track the listener mostly hears from the desk, or `null`. */
   readonly onTrack: (track: DeskTrack | null) => void;
 };
-
-const DESK_TYPES = new Set(["deck.load", "deck.play", "deck.pause", "deck.seek", "deck.gain", "deck.eq", "crossfader.set"]);
 
 export function createDeskFollower(o: DeskFollowOptions) {
   let session: string | null = null;
@@ -90,7 +89,7 @@ export function createDeskFollower(o: DeskFollowOptions) {
       state = snapshot;
       pending = [];
     } else {
-      const added = list.filter((c) => c.seq > lastSeq && DESK_TYPES.has(c.type));
+      const added = list.filter((c) => c.seq > lastSeq && isDeskChange(c.type));
       pending = [...pending, ...added];
     }
     latest = snapshot;

@@ -148,6 +148,13 @@
       "when": 1797958368664,
       "tag": "0020_secret_vapor",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1797973655417,
+      "tag": "0021_elite_gargoyle",
+      "breakpoints": true
     }
   ]
 }

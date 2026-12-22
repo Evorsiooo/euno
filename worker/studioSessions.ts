@@ -1,4 +1,4 @@
-import { deskDelaySeconds } from "../core/studio/deskDelay";
+import { deskDelaySeconds, isDeskChange } from "../core/studio/deskDelay";
 import type { Coordinator } from "../platform/contracts";
 import type { SqlStudioSessionStore, StoredStudioSession } from "../platform/adapters/studio";
 import { STUDIO_PROTOCOL_GROUP, type SettingsOf } from "../platform/settings";
@@ -70,14 +70,12 @@ function trackIdOf(command: StudioCommand): string | null {
   return command.type === "soundboard.trigger" ? command.payload.clipTrackId : null;
 }
 
-const DESK_TYPES: readonly StudioCommand["type"][] = ["deck.load", "deck.play", "deck.pause", "deck.seek", "deck.gain", "deck.eq", "crossfader.set"];
-
 /**
  * What the DJ does at the desk reaches listeners this much later than it was sent, set by the server's clock: by
  * then their players have heard of it, so nothing is cut off the start of a track.
  */
 function deskDelayed(command: StudioCommand, delayMs: number): StudioCommand {
-  return DESK_TYPES.includes(command.type) ? { ...command, applyAtUtcMs: command.sentAtUtcMs + delayMs } : command;
+  return isDeskChange(command.type) ? { ...command, applyAtUtcMs: command.sentAtUtcMs + delayMs } : command;
 }
 
 /**

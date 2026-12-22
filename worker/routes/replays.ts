@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { hasPermission, type Replay, type ReplayEdit, type SessionPrincipal } from "../../platform/contracts";
+import { hasPermission, type Replay, type ReplayDeskEvent, type ReplayEdit, type SessionPrincipal } from "../../platform/contracts";
 import type { SettingsOf } from "../../platform/settings";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
 import { routeRateLimit } from "./rateLimitSeed";
@@ -16,6 +16,8 @@ export interface ReplayRuntime {
   started(show: ShowStart): Promise<void>;
   ended(channelId: string): Promise<void>;
   seen(channelId: string, userId: string): Promise<void>;
+  /** Keeps what was done at the desk, so the replay can do it again. Never throws. */
+  desk(channelId: string, seq: number, atUtcMs: number, event: Omit<ReplayDeskEvent, "atMs">): Promise<void>;
   /** Closes shows whose DJ went away without ending them. */
   closeLapsed(channelId: string): Promise<void>;
   settings(): Promise<SettingsOf<"replays">>;

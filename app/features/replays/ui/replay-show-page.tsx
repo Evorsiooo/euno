@@ -6,6 +6,7 @@ import { Slider } from "../../../shared/ui/slider";
 import { ErrorState } from "../../../shared/ui/states";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { readReplay, type ReplayShow } from "../model/replayData";
+import { listedSongs } from "../model/timeline";
 import { replayPlayer, useReplayPlayer } from "../model/replayPlayer";
 import { byLine, lengthText, titleOf } from "./words";
 
@@ -54,7 +55,7 @@ function Playing({ show, volume, onVolume, onBackToLive }: Controls) {
 }
 
 function Tracks({ show }: { show: ReplayShow }) {
-  const songs = show.tracks.filter((track) => !track.isJingle);
+  const songs = listedSongs(show);
   if (songs.length === 0) return null;
   return (
     <Group title="Tracks">
