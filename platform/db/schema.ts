@@ -312,6 +312,8 @@ export const shows = sqliteTable(
   "shows",
   {
     id: text("id").primaryKey(),
+    /** The channel whose schedule the show is on. */
+    channelId: text("channel_id").notNull().default("default"),
     title: text("title").notNull(),
     description: text("description").notNull(),
     djIdsJson: text("dj_ids_json").notNull(),
