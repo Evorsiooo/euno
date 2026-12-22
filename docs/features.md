@@ -83,7 +83,7 @@ Which studio features comparable radio tools put first, and which Euno skips, is
 - **Pre-Flight Audio Setup:**
   - Input device selector, live input meter, WebAudio `VoiceLeveller` + compressor, speech vs. music/line-in processing toggle (disables echo cancellation/AGC for music feeds), user-gesture `AudioContext` unlock.
 - **Simple Mode (Voice-over-AutoDJ):**
-  - Mic mute/unmute, automatic voice ducking (`TalkDetector`), view/manage Auto-DJ queue (queue library tracks, skip, pause/resume), and co-host speaker voice room management through a voice provider (several supported, see [ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md)) under one atomic `Coordinator` show lease (listener call-ins live in optional `modules/call-ins`).
+  - Mic mute/unmute, automatic voice ducking (`TalkDetector`), view/manage Auto-DJ queue (queue library tracks, skip, pause/resume), and co-host speaker voice room management through a voice provider (several supported, see [ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md)) under one atomic `Coordinator` show lease (co-hosts are DJ accounts; there are no guest invitations, and listener call-ins live in optional `modules/call-ins`).
 - **DJ Desk Mode (Full Browser Mixer):**
   - Dual decks playing uploaded library tracks/clips, crossfader, per-deck gain/EQ, headphone PFL cue bus, and Soundboard/Jingle trigger pads.
   - Studio control commands travel by polling ([ADR 0001](decisions/0001-core-broadcast-architecture.md)); voice goes through the active voice provider. Listeners mix locally from object storage (preserving separated tracks and low SFU bandwidth).
