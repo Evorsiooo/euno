@@ -43,6 +43,8 @@ export function createReplayPlayer({ makeContext, makeMixer = createReplayMixer,
   let duck = DUCK_FALLBACK;
   let asked = false;
   let volume = 1;
+  /** The share of the volume while another tab is taking over, 1 otherwise. */
+  let fade = 1;
   let timers: ReturnType<typeof setInterval>[] = [];
   /** The show position the clock was last set from, and when. */
   let anchor = { positionMs: 0, atMs: 0 };
@@ -89,7 +91,7 @@ export function createReplayPlayer({ makeContext, makeMixer = createReplayMixer,
       void readDuck().then((read) => (duck = read));
     }
     mixer ??= makeMixer({ context, duck: () => duck, onFailed: () => set({ failed: true }), onPlaying: () => set({ failed: false }), onBlocked: pause });
-    mixer.setVolume(volume);
+    mixer.setVolume(volume * fade);
     anchor = { positionMs, atMs: now() };
     set({ playing: true, positionMs });
     timers = [setInterval(step, STEP_MS), setInterval(() => mixer?.listen(now()), LISTEN_MS)];
@@ -128,7 +130,11 @@ export function createReplayPlayer({ makeContext, makeMixer = createReplayMixer,
     },
     setVolume(level: number) {
       volume = level;
-      mixer?.setVolume(level);
+      mixer?.setVolume(level * fade);
+    },
+    setFade(share: number) {
+      fade = share;
+      mixer?.setVolume(volume * share);
     },
     /** Takes the replay out of the player. */
     close() {

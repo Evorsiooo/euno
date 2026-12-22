@@ -99,6 +99,22 @@ test("pauses the replay on leaving the public pages, where nothing could stop it
   await expect(bar.getByRole("button", { name: "Play" })).toBeVisible();
 });
 
+test("a replay started in a second tab pauses the one in the first, and the system controls name the show", async ({ page, context }) => {
+  const second = await context.newPage();
+  for (const tab of [page, second]) {
+    await mock(tab);
+    await openPage(tab, "/replays?show=r1", { width: 1280, height: 800 }, "light");
+  }
+  const bar = (tab: Page) => tab.getByRole("region", { name: "Player" });
+  await page.getByRole("main").getByRole("button", { name: "Play", exact: true }).click();
+  await expect(bar(page).getByRole("button", { name: "Pause" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.mediaSession?.metadata?.title ?? null)).toBe("Friday Night");
+  await second.getByRole("main").getByRole("button", { name: "Play", exact: true }).click();
+  await expect(bar(second).getByRole("button", { name: "Pause" })).toBeVisible();
+  await expect(bar(page).getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  await expect(bar(second).getByRole("button", { name: "Pause" })).toBeVisible();
+});
+
 for (const width of WIDTHS) {
   for (const theme of THEMES) {
     test(`the pages fit at ${width}px in ${theme}`, async ({ page }) => {
