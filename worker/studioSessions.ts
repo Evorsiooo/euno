@@ -1,3 +1,4 @@
+import { deskDelaySeconds } from "../core/studio/deskDelay";
 import type { Coordinator } from "../platform/contracts";
 import type { SqlStudioSessionStore, StoredStudioSession } from "../platform/adapters/studio";
 import { STUDIO_PROTOCOL_GROUP, type SettingsOf } from "../platform/settings";
@@ -67,6 +68,16 @@ function stampAndParse(input: StudioSubmitInput, base: StudioCommandLogState, no
 function trackIdOf(command: StudioCommand): string | null {
   if (command.type === "deck.load" || command.type === "autodj.queue") return command.payload.trackId;
   return command.type === "soundboard.trigger" ? command.payload.clipTrackId : null;
+}
+
+const DESK_TYPES: readonly StudioCommand["type"][] = ["deck.load", "deck.play", "deck.pause", "deck.seek", "deck.gain", "deck.eq", "crossfader.set"];
+
+/**
+ * What the DJ does at the desk reaches listeners this much later than it was sent, set by the server's clock: by
+ * then their players have heard of it, so nothing is cut off the start of a track.
+ */
+function deskDelayed(command: StudioCommand, delayMs: number): StudioCommand {
+  return DESK_TYPES.includes(command.type) ? { ...command, applyAtUtcMs: command.sentAtUtcMs + delayMs } : command;
 }
 
 /**
@@ -199,7 +210,7 @@ export class StudioSessionService {
     if (command === null) {
       return { status: "invalid" };
     }
-    const appended = appendStudioCommand(base, inOrder(command, base.snapshot.asOfUtcMs), { requireContiguous: true });
+    const appended = appendStudioCommand(base, inOrder(deskDelayed(command, deskDelaySeconds(settings) * 1_000), base.snapshot.asOfUtcMs), { requireContiguous: true });
     if (!appended.ok) {
       // Cannot happen: the sequence number was just made from the log. Treated as a lost race.
       return null;

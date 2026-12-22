@@ -63,6 +63,11 @@ export function studioApi(channelId: string, send: Send = sendRequest) {
       const body = { channelId, epoch, ...(sessionId === null ? {} : { sessionId }), command };
       return commandFrom(await within(send, timeoutMs, "/api/studio/command", body));
     },
+    /** The public picture of the show, or null when it cannot be read. */
+    async sync(): Promise<unknown> {
+      const reply = await send("GET", `/api/studio/sync?channelId=${encodeURIComponent(channelId)}`, undefined, AbortSignal.timeout(10_000));
+      return reply?.status === 200 ? reply.body : null;
+    },
     /** The session id of the show that is live now, null when none is, undefined when the server did not answer. */
     async liveSessionId(): Promise<string | null | undefined> {
       const reply = await send("GET", `/api/studio/sync?channelId=${encodeURIComponent(channelId)}`, undefined, never());

@@ -87,6 +87,7 @@ export class PlaybackSession {
   private closed = false;
   private volume = 1;
   private fade = 1;
+  private deskHeld = false;
   private voiceDuck = 1;
   private jingleDuck = 1;
   /** Pads playing now; the music comes back when the last one ends. */
@@ -187,7 +188,22 @@ export class PlaybackSession {
   }
 
   private applyDuck(): void {
-    this.host.setDuck(Math.min(this.voiceDuck, this.jingles > 0 ? this.jingleDuck : 1));
+    this.host.setDuck(this.deskHeld ? 0 : this.underVoice());
+  }
+
+  private underVoice(): number {
+    return Math.min(this.voiceDuck, this.jingles > 0 ? this.jingleDuck : 1);
+  }
+
+  /** While a DJ's decks are what the listener hears, the station's music runs on silently, ready to come back. */
+  setDeskHold(on: boolean): void {
+    this.deskHeld = on;
+    this.applyDuck();
+  }
+
+  /** What the decks should play at: the listener's volume, lowered under a voice or a jingle. Silent once they stop listening. */
+  deskLevel(): number {
+    return this.listening() ? this.volume * this.fade * this.underVoice() : 0;
   }
 
   /** Any sign the listener is there (a press, a key). Cheap; call it as often as you like. */

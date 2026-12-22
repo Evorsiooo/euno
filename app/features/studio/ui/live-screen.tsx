@@ -7,13 +7,14 @@ import { Notice } from "../../../shared/ui/notice";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { Column, ColumnGroup, Panel, Workspace } from "../../../shared/ui/workspace";
 import type { MicState } from "../model/mic";
-import { studioMic, studioShow, useDjVoice, useMicLevel, useStudioMic, useStudioShow } from "../model/show";
+import { endShow, studioDesk, studioMic, studioShow, useDjVoice, useMicLevel, useStudioDesk, useStudioMic, useStudioShow } from "../model/show";
 import type { StudioState } from "../model/session";
 import { keyHint, useShortcut, useShortcuts } from "../model/shortcuts";
 import { useQueue } from "../model/useQueue";
 import { useCohost } from "../model/cohostShow";
 import { AddPanel } from "./add-panel";
 import { CohostDesk, CohostList, CohostOffer } from "./cohost-panel";
+import { Decks, DeskLibrary } from "./desk-decks";
 import { LiveStatus } from "./on-air-bar";
 import { PadsSection } from "./pads-section";
 import { QueueSection } from "./queue-section";
@@ -142,10 +143,40 @@ function OnAirPanel({ name, control }: { name: string; control: (element: HTMLEl
   );
 }
 
+/** "Simple" or "DJ desk": what the middle of the live page is for. */
+function ModeSwitch() {
+  const { on, state } = useStudioDesk();
+  const playing = state.decks.A.playing || state.decks.B.playing;
+  const button = (desk: boolean, onClick?: () => void) => (
+    <Button variant={on === desk ? "strong" : "secondary"} aria-pressed={on === desk} {...(onClick === undefined ? {} : { onClick })}>
+      {desk ? "DJ desk" : "Simple"}
+    </Button>
+  );
+  return (
+    <div role="group" aria-label="Mode" className="flex shrink-0 gap-1">
+      {on && playing ? (
+        <ConfirmDialog
+          trigger={button(false)}
+          title="Back to Simple?"
+          description="The decks stop for listeners, and the last few seconds you said may not be heard."
+          confirmLabel="Stop the decks"
+          cancelLabel="Stay on the desk"
+          tone="primary"
+          onConfirm={() => studioDesk.setOn(false)}
+        />
+      ) : (
+        button(false, () => studioDesk.setOn(false))
+      )}
+      {button(true, () => studioDesk.setOn(true))}
+    </div>
+  );
+}
+
 /** The end of the page bar: End broadcast, alone there so it is never pressed in place of Mute. */
 function LiveActions({ show }: { show: Extract<StudioState, { phase: "live" }> }) {
   const mic = useStudioMic();
   // Listened for here, which is on screen for the whole show wherever the button is.
+  const ending = useStudioDesk().ending || show.ending;
   useShortcut("mute", () => {
     if (isOpen(mic)) studioMic.toggleMute();
   });
@@ -153,8 +184,8 @@ function LiveActions({ show }: { show: Extract<StudioState, { phase: "live" }> }
     <>
       <ConfirmDialog
         trigger={
-          <Button variant="end" className="ml-1" disabled={show.ending}>
-            {show.ending ? "Ending" : "End broadcast"}
+          <Button variant="end" className="ml-1" disabled={ending}>
+            {ending ? "Ending" : "End broadcast"}
           </Button>
         }
         title="End your broadcast?"
@@ -162,7 +193,7 @@ function LiveActions({ show }: { show: Extract<StudioState, { phase: "live" }> }
         confirmLabel="End broadcast"
         cancelLabel="Keep broadcasting"
         tone="primary"
-        onConfirm={() => void studioShow.end()}
+        onConfirm={() => void endShow()}
       />
     </>
   );
@@ -171,6 +202,7 @@ function LiveActions({ show }: { show: Extract<StudioState, { phase: "live" }> }
 /** The live desk: who is on and the pads, beside the music and the Library to add from. */
 function Desk({ show, name, control }: { show: Extract<StudioState, { phase: "live" }>; name: string; control: (element: HTMLElement | null) => void }) {
   const queue = useQueue();
+  const { on } = useStudioDesk();
   return (
     <>
       {show.commandFailed ? <Notice tone="error" className="rounded-none">That did not work. Try again.</Notice> : null}
@@ -181,12 +213,8 @@ function Desk({ show, name, control }: { show: Extract<StudioState, { phase: "li
           <ShortcutsSection />
         </Column>
         <ColumnGroup>
-          <Column className="desktop:basis-0 desktop:grow-3">
-            <QueueSection state={queue} />
-          </Column>
-          <Column className="desktop:basis-0 desktop:grow-2">
-            <AddPanel onAdd={(trackId, position) => queue.change({ type: "autodj.queue", payload: { trackId, position } })} />
-          </Column>
+          <Column className="desktop:basis-0 desktop:grow-3">{on ? <Decks /> : <QueueSection state={queue} />}</Column>
+          <Column className="desktop:basis-0 desktop:grow-2">{on ? <DeskLibrary /> : <AddPanel onAdd={(trackId, position) => queue.change({ type: "autodj.queue", payload: { trackId, position } })} />}</Column>
         </ColumnGroup>
       </Workspace>
     </>
@@ -207,7 +235,10 @@ export function LiveScreen({ isAdmin, name, schedule }: { isAdmin: boolean; name
         pinned={show.phase === "live"}
         tools={
           show.phase === "live" ? (
-            <LiveStatus show={show} />
+            <>
+              <LiveStatus show={show} />
+              <ModeSwitch />
+            </>
           ) : (
             <span className="max-w-full min-w-0 rounded-pill bg-surface-muted px-3 py-1 text-caption font-semibold break-anywhere text-fg-muted">{show.phase === "starting" ? "Getting ready" : cohosting ? "CO-HOSTING" : "OFF AIR"}</span>
           )

@@ -6,7 +6,7 @@ import { Dialog } from "../../../shared/ui/dialog";
 import { VisuallyHidden } from "../../../shared/ui/visually-hidden";
 import { togglePlayback, useListenerActivity } from "../model/controls";
 import { attachMediaSession, type MediaInfo } from "../model/mediaSession";
-import { currentSession, ensureSession, setPlayerVolume, toggleMute, trackInfoFor, usePlayerAvailable, usePlayerChecking, usePlayerSnapshot, usePlayerVolume, setPlayerQuality, usePlayerQuality } from "../model/runtime";
+import { currentSession, ensureSession, setPlayerVolume, toggleMute, trackInfoFor, useDeskTrack, usePlayerAvailable, usePlayerChecking, usePlayerSnapshot, usePlayerVolume, setPlayerQuality, usePlayerQuality } from "../model/runtime";
 import { showsPause, statusWords } from "../model/wording";
 import { useNowPlayingHistory } from "./use-now-playing-history";
 import { NowPlayingView, type PlayerView } from "./now-playing-view";
@@ -98,7 +98,8 @@ function useView(stationName: string): { view: PlayerView; media: MediaInfo | nu
   const checking = usePlayerChecking();
   const still = useStillScreen();
   useSecondTick(snap.current !== null && !still);
-  const { title, artist, album, cover } = textParts(trackInfoFor(snap.current));
+  const desk = useDeskTrack();
+  const { title, artist, album, cover } = textParts(desk ?? trackInfoFor(snap.current));
   const view: PlayerView = {
     status: snap.status,
     wantsPlay: snap.wantsPlay,
@@ -108,7 +109,8 @@ function useView(stationName: string): { view: PlayerView; media: MediaInfo | nu
     artist: artist ?? "",
     album: album ?? "",
     coverUrl: cover,
-    progress: progressOf(snap.current, still),
+    // The schedule's progress is not that of a track on the DJ's decks.
+    progress: desk === null ? progressOf(snap.current, still) : null,
   };
   // Rebuilt only when the text changes, so the system media controls are not redrawn every second.
   const media = useMemo<MediaInfo | null>(

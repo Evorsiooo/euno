@@ -27,13 +27,46 @@ function levelled(context: AudioContext, from: AudioNode, leveller: Leveller | n
   }
 }
 
+/** The longest hold the admin's setting allows. */
+const MAX_HOLD_SECONDS = 60;
+
+/**
+ * The way from `from` to each of `to`, with a hold that can be changed. A change starts an empty delay line, so
+ * nothing already sent, and nothing said while muted, can come out a second time.
+ */
+function holdable(context: AudioContext, from: AudioNode, to: readonly AudioNode[]): (seconds: number) => void {
+  let line: DelayNode | null = null;
+  let held = -1;
+  const hold = (seconds: number): void => {
+    if (seconds === held) return;
+    held = seconds;
+    from.disconnect();
+    line?.disconnect();
+    line = null;
+    if (seconds > 0) {
+      try {
+        line = context.createDelay(MAX_HOLD_SECONDS);
+        line.delayTime.value = seconds;
+        from.connect(line);
+      } catch {
+        // A browser that will not make one sends the voice on time.
+        line = null;
+      }
+    }
+    for (const node of to) (line ?? from).connect(node);
+  };
+  return hold;
+}
+
 /** The longest the microphone waits for the browser to start audio. */
 const RESUME_WAIT_MS = 500;
 
 export function createAirMix(makeContext: () => AudioContext = () => new AudioContext()) {
   let context: AudioContext | null = null;
-  let air: { mic: GainNode; source: AudioNode; out: MediaStreamAudioDestinationNode; heard: GainNode; record: MediaStreamAudioDestinationNode } | null = null;
+  let air: { hold: (seconds: number) => void; pads: AudioNode; mic: GainNode; source: AudioNode; out: MediaStreamAudioDestinationNode; heard: GainNode; record: MediaStreamAudioDestinationNode } | null = null;
   let heard = false;
+  /** How long the microphone is held back, in seconds: listeners run that far behind the DJ's desk. */
+  let holdSeconds = 0;
   const playing = new Set<AudioBufferSourceNode>();
   /** Each other voice and, while there is a mix, its way into the replay copy. */
   const others = new Map<MediaStreamTrack, AudioNode | null>();
@@ -92,19 +125,35 @@ export function createAirMix(makeContext: () => AudioContext = () => new AudioCo
       if (context?.state !== "running") return track;
       try {
         const source = context.createMediaStreamSource(new MediaStream([track]));
+        // Muting comes before the hold: what is said while muted never enters it.
         const mic = context.createGain();
         const out = context.createMediaStreamDestination();
-        levelled(context, source, leveller).connect(mic).connect(out);
         const gate = context.createGain();
         gate.gain.value = heard ? 1 : 0;
         const record = context.createMediaStreamDestination();
-        mic.connect(gate).connect(record);
-        air = { mic, source, out, heard: gate, record };
+        levelled(context, source, leveller).connect(mic);
+        const holdVoice = holdable(context, mic, [out, gate]);
+        holdVoice(holdSeconds);
+        gate.connect(record);
+        // Pads are held back as the voice is, so they land where the DJ put them for listeners too.
+        const pads = context.createGain();
+        const holdPads = holdable(context, pads, [out, record]);
+        holdPads(holdSeconds);
+        const hold = (seconds: number): void => {
+          holdVoice(seconds);
+          holdPads(seconds);
+        };
+        air = { hold, pads, mic, source, out, heard: gate, record };
         for (const track of others.keys()) others.set(track, keep(track));
         return out.stream.getAudioTracks()[0] ?? track;
       } catch {
         return track;
       }
+    },
+    /** Holds the microphone back by this long, so talk reaches listeners in step with the desk. */
+    delay(seconds: number): void {
+      holdSeconds = Math.min(MAX_HOLD_SECONDS, Math.max(0, seconds));
+      air?.hold(holdSeconds);
     },
     /** Somebody else in the room, for the replay. Call the answer when they are gone. */
     hear(track: MediaStreamTrack): () => void {
@@ -135,10 +184,7 @@ export function createAirMix(makeContext: () => AudioContext = () => new AudioCo
         const source = context.createBufferSource();
         source.buffer = buffer;
         source.connect(context.destination);
-        if (air !== null) {
-          source.connect(air.out);
-          source.connect(air.record);
-        }
+        if (air !== null) source.connect(air.pads);
         const ended = new Promise<void>((resolve) => {
           source.onended = () => {
             playing.delete(source);

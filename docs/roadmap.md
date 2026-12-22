@@ -362,7 +362,7 @@ Open review findings for step 3:
 
 #### Whole phase and carried items
 - [ ] Every data screen has loading, empty (first run and no match), filled and error states with the listed timings (UX1, DG3)
-- [ ] Studio, upload, Admin code is loaded only when needed, so listeners never download it (ADR3.1) (no phase named) Built: those screens are fetched when opened. An account known to be a listener's does not fetch the Studio's On air bar either (it may once, right after signing in). To be checked by review.
+- [x] Studio, upload, Admin code is loaded only when needed, so listeners never download it (ADR3.1) (no phase named) Built: those screens are fetched when opened. An account known to be a listener's does not fetch the Studio's On air bar either (it may once, right after signing in) (R pr-155).
 - [ ] A test scans UI strings for forbidden words, not only server messages (ADR4.6)
 - [ ] A request id in server logs that a signed-out person can quote; one logger (ADR4.6, DG4, RM P2 step 12) (no phase named)
 - [ ] Digits of equal width for timers, BPM and meters (UX2, DG6)

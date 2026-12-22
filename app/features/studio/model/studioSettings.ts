@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
+import { deskDelaySeconds } from "../../../../core/studio/deskDelay";
 import type { Leveller } from "./airMix";
 import { field } from "../../../entities/session/json";
 import { LISTENER_VOICE_FALLBACK, listenerVoiceFromAnswer, type ListenerVoiceSettings } from "../../../entities/voice/settings";
@@ -15,6 +16,11 @@ export type StudioSettings = {
   readonly leveller: Leveller | null;
   /** How often the queue is read while live, in seconds. */
   readonly livePollSeconds: number;
+  /** How far behind the DJ desk listeners run, in seconds. */
+  readonly deskDelaySeconds: number;
+  readonly deskDriftMs: number;
+  /** How tracks are evened out, so the DJ hears the desk as listeners do. */
+  readonly loudness: { readonly targetLufs?: number; readonly maxBoostDb?: number; readonly maxCutDb?: number };
   /** How many jingle pads the Live page shows. */
   readonly padCount: number;
 };
@@ -30,6 +36,9 @@ export const STUDIO_FALLBACK: StudioSettings = {
   micHighDb: -6,
   leveller: LEVELLER_SEED,
   livePollSeconds: 5,
+  deskDelaySeconds: 8,
+  deskDriftMs: 400,
+  loudness: {},
   padCount: 8,
 };
 
@@ -50,6 +59,15 @@ function levellerFrom(body: unknown): Leveller | null {
   };
 }
 
+function loudnessFrom(body: unknown): StudioSettings["loudness"] {
+  const group = field(body, "settings", "loudness");
+  const found = (["targetLufs", "maxBoostDb", "maxCutDb"] as const).flatMap((name) => {
+    const value = field(group, name);
+    return typeof value === "number" && Number.isFinite(value) ? [[name, value] as const] : [];
+  });
+  return Object.fromEntries(found);
+}
+
 export function studioSettingsFromAnswer(body: unknown): StudioSettings {
   const group = field(body, "settings", "studioDefaults");
   const numberAt = (name: "deadAirSeconds" | "deadAirLevelDb" | "micLowDb" | "micHighDb") => {
@@ -58,10 +76,17 @@ export function studioSettingsFromAnswer(body: unknown): StudioSettings {
   };
   const poll = field(body, "settings", "studioProtocol", "livePollSeconds");
   const pads = field(group, "padCount");
+  const protocol = (name: string, fallback: number) => {
+    const value = field(body, "settings", "studioProtocol", name);
+    return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : fallback;
+  };
   return {
     padCount: typeof pads === "number" && Number.isInteger(pads) && pads >= 0 && pads <= 32 ? pads : STUDIO_FALLBACK.padCount,
     livePollSeconds: typeof poll === "number" && poll >= 1 && poll <= 60 ? poll : STUDIO_FALLBACK.livePollSeconds,
     voice: listenerVoiceFromAnswer(body),
+    deskDelaySeconds: deskDelaySeconds({ deskDelaySeconds: protocol("deskDelaySeconds", 8), livePollSeconds: protocol("livePollSeconds", 5), syncCacheSeconds: protocol("syncCacheSeconds", 2) }),
+    deskDriftMs: protocol("deskDriftMs", STUDIO_FALLBACK.deskDriftMs),
+    loudness: loudnessFrom(body),
     deadAirEnabled: field(group, "deadAirEnabled") !== false,
     deadAirSeconds: numberAt("deadAirSeconds"),
     deadAirLevelDb: numberAt("deadAirLevelDb"),

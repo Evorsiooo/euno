@@ -61,6 +61,7 @@ function build() {
       edit: () => Promise.resolve("done" as const),
       remove: () => Promise.resolve(),
       audioUrl: () => Promise.resolve("not_found" as const),
+      track: (id: string) => library.get(id),
       audioUrls: (ids: readonly string[]) => Promise.resolve(new Map(ids.map((id) => [id, `https://cdn.test/${id}`]))),
     });
     const routes = createApiRoutes<Record<string, never>>({ resolveStudioSessions: () => studioSessions, resolveSettings: () => services.settings, resolveLibrary });
@@ -136,6 +137,18 @@ describe("studio command and sync routes", () => {
     const last = body.commands?.at(-1) as { applyAtUtcMs?: number } | undefined;
     expect(last?.applyAtUtcMs).toBeGreaterThanOrEqual(later - 100);
     expect(body.snapshot).toMatchObject({ autodj: { ducked: false } });
+  });
+
+  it("holds desk changes back by the admin's delay, and says where the tracks on the decks are", async () => {
+    const t = await live();
+    await t.services.settings.save("studioProtocol", { ...(await t.services.settings.get("studioProtocol")), deskDelaySeconds: 1 });
+    await t.command({ type: "deck.load", payload: { deckId: "A", trackId: "track-1" } });
+    await t.command({ type: "deck.play", payload: { deckId: "A", positionMs: 0 } });
+    const { body } = await t.sync();
+    const play = body.commands?.at(-1) as unknown as { sentAtUtcMs: number; applyAtUtcMs?: number };
+    expect(play.applyAtUtcMs).toBe(play.sentAtUtcMs + 8_000);
+    expect(body).toMatchObject({ deskTracks: { "track-1": { url: "https://cdn.test/track-1", title: "track-1", artist: "A", durationMs: 1000 } } });
+    expect(body.snapshot).toMatchObject({ decks: { A: { trackId: "track-1", playing: true, positionAtUtcMs: play.sentAtUtcMs + 8_000 } } });
   });
 
   it("answers none before any show, and takes the cache and poll times from the admin settings", async () => {
@@ -229,14 +242,15 @@ describe("studio command and sync routes", () => {
     expect((await t.tracks(who("dj-c", "dj", ["other"]), "channelId=main")).status).toBe(403);
     const res = await t.tracks(dj, "channelId=main&jingle=yes");
     expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(await res.json()).toEqual({ ok: true, next: null, tracks: [{ id: "sting", title: "sting", artist: "A", durationMs: 1000, cues: { startMs: null, introMs: null, outroMs: null, endMs: null }, isJingle: true, coverUrl: null, url: "https://cdn.test/sting" }] });
+    expect(await res.json()).toEqual({ ok: true, next: null, tracks: [{ id: "sting", title: "sting", artist: "A", durationMs: 1000, cues: { startMs: null, introMs: null, outroMs: null, endMs: null }, isJingle: true, integratedLufs: null, coverUrl: null, url: "https://cdn.test/sting" }] });
   });
 
   it("ends the show when its lease ends: released, expired or taken over", async () => {
     for (const end of ["release", "expire", "takeover"] as const) {
       vi.setSystemTime(T0);
       const t = await live();
-      await t.command({ type: "deck.load", payload: { deckId: "A", trackId: "track-1" } });
+      await t.services.settings.save("studioProtocol", { ...(await t.services.settings.get("studioProtocol")), deskDelaySeconds: 1 });
+    await t.command({ type: "deck.load", payload: { deckId: "A", trackId: "track-1" } });
       await t.command({ type: "deck.play", payload: { deckId: "A" } });
       expect((await t.sync()).body.snapshot?.decks.A.playing).toBe(true);
       if (end === "release") await t.services.coordinator.releaseLease("main", "dj-a");

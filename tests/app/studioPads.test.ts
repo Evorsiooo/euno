@@ -63,11 +63,11 @@ describe("createAirMix", () => {
     const mix = createAirMix(() => context as unknown as AudioContext);
     void mix.prime();
     mix.open({} as MediaStreamTrack, { thresholdDb: -20, kneeDb: 6, ratio: 3, attackMs: 10, releaseMs: 250 });
-    expect(path).toEqual(["mic>compressor", "compressor>gain", "gain>out", "gain>gain", "gain>out"]);
+    expect(path).toEqual(["mic>compressor", "compressor>gain", "gain>out", "gain>gain", "gain>out", "gain>out", "gain>out"]);
     expect([settings.threshold.value, settings.ratio.value, settings.attack.value, settings.release.value]).toEqual([-20, 3, 0.01, 0.25]);
     path.length = 0;
     mix.open({} as MediaStreamTrack, null);
-    expect(path).toEqual(["mic>gain", "gain>out", "gain>gain", "gain>out"]);
+    expect(path).toEqual(["mic>gain", "gain>out", "gain>gain", "gain>out", "gain>out", "gain>out"]);
     vi.unstubAllGlobals();
   });
 
@@ -90,10 +90,39 @@ describe("createAirMix", () => {
     // Heard before the mix is open: joined to it once it is, and into the gate the replay copy is taken from.
     const gone = mix.hear({} as MediaStreamTrack);
     mix.open({} as MediaStreamTrack);
-    expect(path).toEqual(["mic>gain", "gain>out", "gain>gain", "gain>record", "other>gain"]);
+    expect(path).toEqual(["mic>gain", "gain off", "gain>out", "gain>gain", "gain>record", "gain off", "gain>out", "gain>record", "other>gain"]);
     path.length = 0;
     gone();
     expect(path).toEqual(["other off"]);
+    vi.unstubAllGlobals();
+  });
+
+  it("mutes before the hold, and each change of hold starts an empty line", () => {
+    const path: string[] = [];
+    let delays = 0;
+    const node = (name: string, extra: object = {}) => ({ ...extra, name, connect: (next: { name: string }) => (path.push(`${name}>${next.name}`), next), disconnect: () => void path.push(`${name} off`) });
+    let gains = 0;
+    const out = { name: "out", stream: { getAudioTracks: () => [{} as MediaStreamTrack], getTracks: () => [] } };
+    const context = {
+      state: "running",
+      resume: () => Promise.resolve(),
+      createMediaStreamSource: () => node("mic"),
+      createGain: () => node(["mute", "gate", "pads"][gains++] ?? "gain", { gain: { value: 0 } }),
+      createMediaStreamDestination: () => out,
+      createDelay: () => node(`delay${(delays += 1)}`, { delayTime: { value: 0 } }),
+    };
+    vi.stubGlobal("MediaStream", class {});
+    const mix = createAirMix(() => context as unknown as AudioContext);
+    void mix.prime();
+    mix.open({} as MediaStreamTrack);
+    path.length = 0;
+    mix.delay(8);
+    expect(path).toEqual(["mute off", "mute>delay1", "delay1>out", "delay1>gate", "pads off", "pads>delay2", "delay2>out", "delay2>out"]);
+    path.length = 0;
+    mix.delay(8);
+    expect(path).toEqual([]);
+    mix.delay(0);
+    expect(path).toEqual(["mute off", "delay1 off", "mute>out", "mute>gate", "pads off", "delay2 off", "pads>out", "pads>out"]);
     vi.unstubAllGlobals();
   });
 });

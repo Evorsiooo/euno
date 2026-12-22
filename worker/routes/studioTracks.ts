@@ -26,15 +26,15 @@ function noStore(response: Response): Response {
   return response;
 }
 
-/** What the studio shows of each track. Pads play the file itself, so with `withAddress` a jingle carries it; one without cannot sit on a pad. */
-async function studioTracks(library: LibraryRuntime, tracks: readonly Track[], withAddress: boolean) {
+/** What the studio shows of each track. The pads and the desk play the file itself; a jingle without an address cannot sit on a pad. */
+async function studioTracks(library: LibraryRuntime, tracks: readonly Track[]) {
   // One look-up for the page: a query per jingle would pass the database's limit per request.
-  const urls = withAddress ? await library.audioUrls(tracks.map((t) => t.id)) : new Map<string, string>();
+  const urls = await library.audioUrls(tracks.map((t) => t.id));
   // A missing picture never holds up the list.
   const covers = await library.coverUrls?.(tracks.map((t) => t.id)).catch(() => undefined);
   return tracks.map((t) => {
     const url = urls.get(t.id);
-    const shown = { id: t.id, title: t.title, artist: t.artist, durationMs: t.durationMs, cues: t.cues, isJingle: t.isJingle, coverUrl: covers?.get(t.id) ?? null };
+    const shown = { id: t.id, title: t.title, artist: t.artist, durationMs: t.durationMs, cues: t.cues, isJingle: t.isJingle, integratedLufs: t.integratedLufs, coverUrl: covers?.get(t.id) ?? null };
     return url === undefined ? shown : { ...shown, url };
   });
 }
@@ -60,7 +60,7 @@ export function createStudioTrackRoutes<TBindings>(services?: LibraryRouteServic
         if ((search?.length ?? 0) > searchMaxLength) return noStore(jsonError(400, "INVALID_INPUT", "Invalid request parameters"));
         const page = await library.list(queryOf(input, search));
         const last = page.tracks.at(-1);
-        const tracks = await studioTracks(library, page.tracks, input.jingle === "yes");
+        const tracks = await studioTracks(library, page.tracks);
         return noStore(Response.json({ ok: true, tracks, next: page.more && last !== undefined ? `${last.createdAtUtcMs}.${last.id}` : null }));
       },
     }),

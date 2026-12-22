@@ -292,10 +292,17 @@ export const STUDIO_PROTOCOL_GROUP = defineGroup("studioProtocol", "public", {
    * UNVALIDATED.
    */
   queueDelaySeconds: int(12, 1, 60),
+  /**
+   * Seconds listeners run behind the DJ desk, so their players have heard of a deck or crossfader change before it
+   * takes effect. Longer than one poll plus the stored answer. UNVALIDATED.
+   */
+  deskDelaySeconds: int(8, 1, 60),
+  /** How far a listener's or the DJ's deck may wander before it is moved. A move is heard. UNVALIDATED. */
+  deskDriftMs: int(400, 50, 5_000),
   /** The same while no show is live. UNVALIDATED. */
   idlePollSeconds: int(60, 5, 3_600),
   /** Most recent commands sent with each sync answer; the snapshot already holds the state they led to. */
-  syncMaxCommands: int(20, 0, 200),
+  syncMaxCommands: int(60, 0, 200),
 });
 
 export const SETTINGS_GROUPS = {

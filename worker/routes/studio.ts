@@ -1,11 +1,14 @@
 import { z } from "zod";
 import { hasPermission } from "../../platform/contracts";
-import { STUDIO_PROTOCOL_GROUP } from "../../platform/settings";
+import { LOUDNESS_GROUP, STUDIO_PROTOCOL_GROUP, type SettingsOf } from "../../platform/settings";
+import { STUDIO_DEFAULTS_GROUP } from "../../platform/settings/studioDefaultsGroup";
+import { computeLoudnessAdjustment } from "../../core/automix/loudness";
+import { deskDelaySeconds } from "../../core/studio/deskDelay";
 import { routeRateLimit } from "./rateLimitSeed";
 import type { TimelineRouteServices } from "./timeline";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
 import type { SettingsRouteServices } from "./settings";
-import type { LibraryRouteServices } from "./library";
+import type { LibraryRouteServices, LibraryRuntime } from "./library";
 import type { ReplayRouteServices } from "./replays";
 import type { StudioCommand } from "../../core/studio/protocolTypes";
 import { isQueueCommand, type StudioSnapshot } from "../../core/studio/snapshot";
@@ -103,6 +106,8 @@ async function noteShow<TBindings>(services: StudioSessionRouteServices<TBinding
   else if (command.type === "broadcast.end") await replays.ended(channelId);
 }
 
+type SyncAnswer = Extract<StudioSyncOutcome, { readonly status: "ok" }> & { readonly deskTracks?: Readonly<Record<string, DeskTrack>>; readonly deskHoldMs?: number | null; readonly deskDelayMs?: number; readonly deskDriftMs?: number };
+
 async function accepted<TBindings>(
   services: StudioSessionRouteServices<TBindings> | undefined,
   bindings: TBindings,
@@ -116,15 +121,9 @@ async function accepted<TBindings>(
 }
 
 /** Listeners without the live voice play the jingle themselves, so each pad press handed out says where its file is. */
-async function withJingleAddresses<TBindings>(
-  services: StudioSessionRouteServices<TBindings> | undefined,
-  bindings: TBindings,
-  outcome: StudioSyncOutcome,
-): Promise<StudioSyncOutcome> {
-  if (outcome.status !== "ok") return outcome;
+async function withJingleAddresses(library: LibraryRuntime, outcome: SyncAnswer): Promise<SyncAnswer> {
   const ids = outcome.commands.flatMap((command) => (command.type === "soundboard.trigger" ? [command.payload.clipTrackId] : []));
-  const library = services?.resolveLibrary?.(bindings) ?? null;
-  if (ids.length === 0 || library === null) return outcome;
+  if (ids.length === 0) return outcome;
   // Without the addresses the rest of the answer still matters: queue changes travel with it.
   const urls = await library.audioUrls([...new Set(ids)]).catch(() => null);
   if (urls === null) return outcome;
@@ -133,6 +132,52 @@ async function withJingleAddresses<TBindings>(
     return command.type === "soundboard.trigger" && url !== undefined ? { ...command, payload: { ...command.payload, url } } : command;
   });
   return { ...outcome, commands };
+}
+
+/** What a listener's player needs of a track on a desk deck, by track id. */
+export type DeskTrack = { readonly url: string; readonly title: string; readonly artist: string; readonly durationMs: number; /** Evens this track out with the rest of the station. */ readonly gainDb: number };
+
+type DeskSettings = { readonly loudness: SettingsOf<"loudness">; readonly holdMs: number | null; readonly delayMs: number; readonly driftMs: number };
+
+/** The tracks on the decks, and those about to be put there, so listeners can play them themselves. */
+async function withDeskTracks(library: LibraryRuntime, settings: () => Promise<DeskSettings>, outcome: SyncAnswer): Promise<SyncAnswer> {
+  if (!outcome.live) return outcome;
+  const loaded = outcome.commands.flatMap((command) => (command.type === "deck.load" ? [command.payload.trackId] : []));
+  const { A, B } = outcome.snapshot.decks;
+  // The two decks and the newest loads: a long run of loads never makes this a long run of look-ups.
+  const ids = [...new Set([A.trackId, B.trackId, ...loaded.slice(-2)].filter((id) => id !== null))];
+  if (ids.length === 0 || library.track === undefined) return outcome;
+  const urls = await library.audioUrls(ids).catch(() => null);
+  if (urls === null) return outcome;
+  const lookUp = library.track.bind(library);
+  const found = await Promise.all(ids.map((id) => lookUp(id).catch(() => null)));
+  const { loudness, holdMs, delayMs, driftMs } = await settings();
+  const deskTracks = Object.fromEntries(
+    found.flatMap((track) => {
+      const url = track ? urls.get(track.id) : undefined;
+      return track && url !== undefined ? [[track.id, { url, title: track.title, artist: track.artist, durationMs: track.durationMs, gainDb: computeLoudnessAdjustment({ ...loudness, integratedLufs: track.integratedLufs }).gainDb }]] : [];
+    }),
+  );
+  return { ...outcome, deskTracks, deskHoldMs: holdMs, deskDelayMs: delayMs, deskDriftMs: driftMs };
+}
+
+/** The sync answer with the addresses of the files listeners are asked to play. */
+async function withAddresses<TBindings>(
+  services: StudioSessionRouteServices<TBindings> | undefined,
+  bindings: TBindings,
+  outcome: StudioSyncOutcome,
+): Promise<StudioSyncOutcome> {
+  const library = services?.resolveLibrary?.(bindings) ?? null;
+  if (outcome.status !== "ok" || library === null) return outcome;
+  const settings = async (): Promise<DeskSettings> => {
+    const stored = services?.resolveSettings?.(bindings);
+    const [loudness, studio, protocol] = await Promise.all([stored?.get("loudness"), stored?.get("studioDefaults"), stored?.get("studioProtocol")]);
+    const desk = protocol ?? STUDIO_PROTOCOL_GROUP.defaults;
+    const air = studio ?? STUDIO_DEFAULTS_GROUP.defaults;
+    // Dead-air protection switched off: listeners stay with a silent desk until the DJ does something.
+    return { loudness: loudness ?? LOUDNESS_GROUP.defaults, holdMs: air.deadAirEnabled ? air.deadAirSeconds * 1_000 : null, delayMs: deskDelaySeconds(desk) * 1_000, driftMs: desk.deskDriftMs };
+  };
+  return withDeskTracks(library, settings, await withJingleAddresses(library, outcome));
 }
 
 /** `GET /api/studio/queue`: what plays now and next, for the live DJ. Never cached. */
@@ -231,7 +276,7 @@ export function createStudioSessionRoutes<TBindings>(
         let seconds: number = STUDIO_PROTOCOL_GROUP.defaults.syncCacheSeconds;
         try {
           seconds = (await services?.resolveSettings?.(bindings)?.get("studioProtocol"))?.syncCacheSeconds ?? seconds;
-          outcome = await withJingleAddresses(services, bindings, await studio.sync(input.channelId));
+          outcome = await withAddresses(services, bindings, await studio.sync(input.channelId));
         } catch {
           return unavailable();
         }
