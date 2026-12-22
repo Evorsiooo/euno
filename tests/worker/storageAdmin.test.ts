@@ -58,7 +58,11 @@ describe("storage added from the page", () => {
     expect(await unseal("t".repeat(32), row?.secretSealed ?? "")).toBeNull();
     expect(await unseal(SECRET, "nonsense")).toBeNull();
     expect(await seal(SECRET, "a")).not.toBe(await seal(SECRET, "a"));
-    expect(await pool(t, "t".repeat(32)).listTargets()).toEqual([]);
+    // With another secret its files keep their public addresses, and it takes no new uploads.
+    const changed = pool(t, "t".repeat(32));
+    expect(await changed.listTargets()).toMatchObject([{ enabled: false }]);
+    expect(changed.getPublicUrl(row?.id ?? "", "a.mp3")).toBe("https://files.example.com/a.mp3");
+    await expect(changed.selectWritableTarget(10)).rejects.toThrow(/No enabled writable/);
   });
 
   it("takes uploads, and serves its files at its own address", async () => {

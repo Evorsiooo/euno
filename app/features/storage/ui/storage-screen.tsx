@@ -74,7 +74,7 @@ function CapForm({ initial, saver, onDirty }: { initial: Saved; saver: ReturnTyp
   };
   const edit = () => saver.clearResult();
   return (
-    <form onSubmit={submit} noValidate aria-label="Storage limits" className="flex min-w-0 flex-col gap-3 py-5">
+    <form onSubmit={submit} noValidate aria-label="Storage limits" className="flex min-w-0 flex-col gap-3">
       <Switch label="Take new uploads" checked={on} onCheckedChange={(next) => (edit(), setOn(next))} />
       <TextField
         label="Stop uploading at (GB)"
@@ -85,7 +85,7 @@ function CapForm({ initial, saver, onDirty }: { initial: Saved; saver: ReturnTyp
         onChange={(e) => (edit(), setCap(e.target.value))}
         {...(bad ? { error: "Enter a number from 0." } : {})}
       />
-      <TextField label="How many more storages can be added" name="storage-most" inputMode="numeric" value={most} onChange={(e) => (edit(), setMost(e.target.value))} />
+      <TextField label="Most storages that can be added" name="storage-most" inputMode="numeric" value={most} onChange={(e) => (edit(), setMost(e.target.value))} />
       <ResultNotice result={saver.result} />
       <Button type="submit" variant="primary" disabled={saver.saving || !dirty} focusableWhenDisabled className="self-start">
         {saver.saving ? "Saving" : "Save changes"}
@@ -127,7 +127,7 @@ function Body() {
   }
   if (storage.load.status === "loading" || saver.load.status === "loading") return <Loading />;
   const { targets } = storage.load;
-  const installed = targets.some((target) => target.name === null);
+  const limits = saver.load.value;
   return (
     <div className="flex max-w-180 min-w-0 flex-col">
       {targets.length === 0 ? (
@@ -135,11 +135,10 @@ function Body() {
       ) : (
         targets.map((target) => (
           <TargetBlock key={target.id} target={target} state={storage.tests[target.id]} onTest={() => void storage.test(target.id)}>
-            {target.name === null ? null : <AddedControls target={target} onChanged={reload} onDirty={setDirty} />}
+            {target.name === null ? <CapForm initial={limits} saver={saver} onDirty={report} /> : <AddedControls target={target} onChanged={reload} onDirty={setDirty} />}
           </TargetBlock>
         ))
       )}
-      {installed ? <CapForm initial={saver.load.value} saver={saver} onDirty={report} /> : null}
       <AddStorage onAdded={reload} onDirty={setDirty} />
       {question}
     </div>
