@@ -20,8 +20,15 @@ Needed to upload music (R2 bucket "${bucket}")
        npx wrangler secret put R2_BUCKET_NAME
        npx wrangler secret put R2_ACCESS_KEY_ID
        npx wrangler secret put R2_SECRET_ACCESS_KEY
-  5. Add a CORS rule on the bucket that allows GET and PUT from your site's address,
-     or listeners cannot play files and uploads fail.
+  5. Add this CORS rule on the bucket, with your site's address, or listeners cannot play
+     files and uploads fail:
+       [
+         {
+           "AllowedOrigins": ["https://your-site.example"],
+           "AllowedMethods": ["GET", "PUT"],
+           "AllowedHeaders": ["content-type", "if-none-match"]
+         }
+       ]
 
 Optional (bot check, outside sign-in, live voice and more)
   See README.md and docs/architecture/multi-host.md, "Settings read at start".
