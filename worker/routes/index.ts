@@ -14,6 +14,7 @@ import { createClockRoute } from "./clock";
 import { createAdminPingRoute, createHealthRoute } from "./health";
 import { createSettingsRoutes, type SettingsRouteServices } from "./settings";
 import { createStudioSessionRoutes, type StudioSessionRouteServices } from "./studio";
+import { createStudioTrackRoutes } from "./studioTracks";
 import { createStudioLeaseRoutes, type StudioLeaseRouteServices } from "./studioLease";
 import { createVoiceRoutes, type VoiceRouteServices } from "./voice";
 import { createUpdatesRoutes, type UpdatesRouteServices } from "./updates";
@@ -79,6 +80,7 @@ export function createApiRoutes<TBindings>(
     ...createVoiceRoutes<TBindings>(services),
     createNowPlayingRoute<TBindings>(services),
     ...createStudioSessionRoutes<TBindings>(services),
+    ...createStudioTrackRoutes<TBindings>(services),
     createTimelineRoute<TBindings>(services),
     ...createUpdatesRoutes<TBindings>(services),
   ];

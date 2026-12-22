@@ -3,7 +3,7 @@ import type { SqlStudioSessionStore, StoredStudioSession } from "../platform/ada
 import { STUDIO_PROTOCOL_GROUP, type SettingsOf } from "../platform/settings";
 import { appendStudioCommand, createStudioCommandLog } from "../core/studio/commandLog";
 import { parseStudioCommand } from "../core/studio/protocol";
-import { STUDIO_PROTOCOL_VERSION, type StudioCommand, type StudioCommandLogState } from "../core/studio/protocolTypes";
+import { STUDIO_PROTOCOL_VERSION, type ParseStudioCommandResult, type StudioCommand, type StudioCommandLogState } from "../core/studio/protocolTypes";
 import type { StudioSubmitInput, StudioSubmitOutcome, StudioSyncOutcome } from "./routes/studio";
 import { applyStudioCommand, studioCommandEffectiveAtUtcMs, type StudioSnapshot } from "../core/studio/snapshot";
 
@@ -16,6 +16,8 @@ export interface StudioSessionServiceOptions {
   readonly store: SqlStudioSessionStore;
   /** Where the lease is read back, to check the sender still holds it. */
   readonly coordinator: Coordinator;
+  /** The library, so a command cannot name a track that does not exist. */
+  readonly tracks?: { get(id: string): Promise<unknown> };
   /** Admin settings. Without them the seed defaults apply. */
   readonly settings?: StudioSessionSettings;
   /** Receives detail for server logs. Never shown to visitors. */
@@ -59,6 +61,12 @@ function stampAndParse(input: StudioSubmitInput, base: StudioCommandLogState, no
     },
     { maxIdLength: settings.maxIdLength, maxTextLength: settings.maxTextLength, maxApplyAheadMs: settings.maxApplyAheadMs },
   );
+}
+
+/** The library track a command asks listeners to play, if any. */
+function trackIdOf(command: StudioCommand): string | null {
+  if (command.type === "deck.load" || command.type === "autodj.queue") return command.payload.trackId;
+  return command.type === "soundboard.trigger" ? command.payload.clipTrackId : null;
 }
 
 /**
@@ -167,18 +175,26 @@ export class StudioSessionService {
       isStart || stored === null
         ? createStudioCommandLog(channelId, this.newId(), settings.logMaxEntries)
         : { ...stored.state, maxEntries: settings.logMaxEntries };
-    const parsed = stampAndParse(input, base, now, settings);
-    if (!parsed.ok) {
+    const command = await this.acceptable(stampAndParse(input, base, now, settings));
+    if (command === null) {
       return { status: "invalid" };
     }
-    const appended = appendStudioCommand(base, inOrder(parsed.command, base.snapshot.asOfUtcMs), { requireContiguous: true });
+    const appended = appendStudioCommand(base, inOrder(command, base.snapshot.asOfUtcMs), { requireContiguous: true });
     if (!appended.ok) {
       // Cannot happen: the sequence number was just made from the log. Treated as a lost race.
       return null;
     }
     const saved = await this.options.store.save(appended.state, epoch, stored?.version ?? null, now);
     if (saved === "conflict") return null;
-    return saved === "saved" ? { status: "ok", seq: parsed.command.seq, sessionId: base.sessionId } : { status: "not_holder" };
+    return saved === "saved" ? { status: "ok", seq: command.seq, sessionId: base.sessionId } : { status: "not_holder" };
+  }
+
+  /** The command, if it parsed and any track it names is in the library. */
+  private async acceptable(parsed: ParseStudioCommandResult): Promise<StudioCommand | null> {
+    if (!parsed.ok) return null;
+    const id = trackIdOf(parsed.command);
+    const known = id === null || this.options.tracks === undefined || (await this.options.tracks.get(id)) !== null;
+    return known ? parsed.command : null;
   }
 
   /** The current state of the channel's show, the latest commands, and how long to wait before asking again. */
