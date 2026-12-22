@@ -92,6 +92,21 @@ export const storedObjects = sqliteTable(
   ],
 );
 
+/** Which stored picture each owner shows: a show's artwork, the station logo, a track's cover. */
+export const imageRefs = sqliteTable(
+  "image_refs",
+  {
+    ownerKind: text("owner_kind").notNull(),
+    ownerId: text("owner_id").notNull(),
+    storedObjectId: text("stored_object_id").notNull(),
+    updatedAtUtcMs: integer("updated_at_utc_ms").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.ownerKind, table.ownerId] }),
+    index("image_refs_object_idx").on(table.storedObjectId),
+  ],
+);
+
 /** Short-lived upload reservations swept on expiry to prevent orphan storage leaks. */
 export const pendingUploads = sqliteTable(
   "pending_uploads",

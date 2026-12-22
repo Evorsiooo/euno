@@ -33,6 +33,9 @@ import { PLAYLISTS_GROUP, ROTATION_GROUP } from "./playlistsGroup";
 import { PLAYER_GROUP, TAB_OWNERSHIP_GROUP } from "./playerGroup";
 import { PREPARE_GROUP } from "./prepareGroup";
 import { SCHEDULE_GROUP } from "./scheduleGroup";
+import { IMAGES_GROUP } from "./imagesGroup";
+import { STUDIO_LEASE_GROUP } from "./studioLeaseGroup";
+export { STUDIO_LEASE_GROUP };
 import { AUTO_DJ_GROUP } from "./autoDjGroup";
 import { STATION_GROUP } from "./stationGroup";
 import { LISTENER_VOICE_GROUP } from "./listenerVoiceGroup";
@@ -127,6 +130,7 @@ export const RATE_LIMITS_GROUP = defineGroup("rateLimits", "admin", {
   "admin.library.upload": rate(120, 60),
   "admin.schedule.read": rate(120, 60),
   "admin.schedule.write": rate(60, 60),
+  "admin.images.upload": rate(60, 60),
   "admin.accounts.resetCode": rate(30, 60),
   "studio.voice.join": rate(30, 60),
   "studio.voice.end": rate(30, 60),
@@ -134,19 +138,6 @@ export const RATE_LIMITS_GROUP = defineGroup("rateLimits", "admin", {
   /** A listener sends one "still here" signal about every minute. Five per five minutes keeps counted time at or under real time. */
   "voice.heartbeat": rate(5, 300),
 });
-
-/** Studio lease lifetime (group 6). */
-export const STUDIO_LEASE_GROUP = defineGroup(
-  "studioLease",
-  "admin",
-  {
-    minTtlSeconds: int(5, 1, 3_600),
-    maxTtlSeconds: int(300, 1, 3_600),
-    /** Used when a request names no lifetime. UNVALIDATED starting value. */
-    defaultTtlSeconds: int(30, 1, 3_600),
-  },
-  (v) => v.minTtlSeconds <= v.defaultTtlSeconds && v.defaultTtlSeconds <= v.maxTtlSeconds,
-);
 
 /** Listener playback machine (group 7). Times in ms. */
 export const PLAYBACK_GROUP = defineGroup("playback", "public", {
@@ -391,6 +382,7 @@ export const SETTINGS_GROUPS = {
   player: PLAYER_GROUP,
   listenerVoice: LISTENER_VOICE_GROUP,
   embed: EMBED_GROUP,
+  images: IMAGES_GROUP,
 } as const;
 
 /** The `server` setting group: timeouts, caches and retry timings. */
