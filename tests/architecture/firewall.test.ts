@@ -255,6 +255,18 @@ describe("mechanical dependency & style firewall", () => {
     );
     expect(variantObjectClassMessages.some((m) => m.ruleId === "euno/no-forbidden-classname")).toBe(true);
 
+    const rawStyle = await lintExistingLayerFile(
+      `const w = "37px";\nexport function Bad({ on }: { on: boolean }) { return <><div style={{ color: "#123456" }} /><div style={{ width: on ? w : 37 }} /></>; }\n`,
+      "app/features/station-status/ui/StationStatusCard.tsx",
+    );
+    expect(rawStyle.filter((m) => m.ruleId === "euno/no-raw-style-value")).toHaveLength(2);
+
+    const dataStyle = await lintExistingLayerFile(
+      'export function Good({ at }: { at: number }) { return <div style={{ top: `${at / 2}%`, height: `calc(${at}% - var(--spacing))`, margin: 0 }} />; }\n',
+      "app/features/station-status/ui/StationStatusCard.tsx",
+    );
+    expect(dataStyle.filter((m) => m.ruleId === "euno/no-raw-style-value")).toEqual([]);
+
     const integrityEscapes = await lintExistingLayerFile(
       `// @ts-ignore\nexport const badAny = ({} as any);\nexport function swallow() { try { return 1; } catch {} }\n`,
       "core/clock/serverClock.ts",
