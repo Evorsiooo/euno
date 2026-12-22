@@ -6,6 +6,7 @@ import {
 import { SettingsService } from "../platform/adapters/settings";
 import { RealtimeKitVoiceTransport } from "../platform/adapters/cloudflare/RealtimeKitVoiceTransport";
 import { createTargetUsedBytes } from "../platform/adapters/storage";
+import { addedStorageTargets } from "./addedStorage";
 import { MultiBucketObjectStorage } from "../platform/adapters/cloudflare/MultiBucketObjectStorage";
 import { TurnstileBotGuard } from "../platform/adapters/cloudflare/TurnstileBotGuard";
 import { DailyVoiceTransport } from "../platform/adapters/daily";
@@ -215,7 +216,10 @@ export function createCleanupServices(options: CleanupRuntimeOptions): CleanupSe
 }
 
 export interface ObjectStorageRuntimeOptions {
-  readonly target: S3TargetSettings;
+  /** The storage set at install, or `null` when there is none. */
+  readonly target: S3TargetSettings | null;
+  /** The session secret, which opens the keys of the storages the admin added. */
+  readonly secret: string | null;
   readonly usage: UsageRuntime;
   readonly fetchFn?: typeof fetch;
 }
@@ -228,14 +232,15 @@ export interface ObjectStorageRuntimeOptions {
  */
 export function createObjectStorage(options: ObjectStorageRuntimeOptions): ObjectStorage {
   const { target, usage } = options;
-  const id = target.config.targetId;
   return new MultiBucketObjectStorage({
-    targets: [{ config: target.config, s3: target.s3 }],
+    targets: target === null ? [] : [{ config: target.config, s3: target.s3 }],
+    addedTargets: addedStorageTargets(usage.database, options.secret),
     getTargetUsedBytes: createTargetUsedBytes(usage.database),
     timeoutMsFn: async () => (await usage.settings.get("server")).storageRequestTimeoutMs,
     tuningFn: async () => {
+      if (target === null) return {};
       const storage = await usage.settings.get("storage");
-      return { [id]: { enabled: storage.primaryEnabled, priority: storage.primaryPriority, softCapBytes: storage.primarySoftCapBytes } };
+      return { [target.config.targetId]: { enabled: storage.primaryEnabled, priority: storage.primaryPriority, softCapBytes: storage.primarySoftCapBytes } };
     },
     ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
   });

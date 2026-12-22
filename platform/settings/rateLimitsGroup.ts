@@ -34,6 +34,7 @@ export const RATE_LIMITS_GROUP = defineGroup("rateLimits", "admin", {
   "studio.replays.write": rate(60, 60),
   "admin.storage.read": rate(60, 60),
   "admin.storage.test": rate(10, 60),
+  "admin.storage.write": rate(20, 60),
   "admin.setup.read": rate(60, 60),
   "admin.library.read": rate(120, 60),
   "admin.library.write": rate(60, 60),

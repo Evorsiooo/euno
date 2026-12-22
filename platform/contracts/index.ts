@@ -83,6 +83,7 @@ export type {
   StorageTargetId,
   StoredObjectHead,
 } from "./objectStorage";
+export type { AddedStorageTarget, StorageTargetChange, StorageTargetStore } from "./storageTargets";
 export type {
   UsageCheckRequest,
   UsageDecision,

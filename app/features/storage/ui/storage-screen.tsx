@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useGroup } from "../../../entities/settings/useGroup";
 import { field } from "../../../entities/session/json";
 import { Button } from "../../../shared/ui/button";
@@ -15,19 +15,23 @@ import { useUnsaved } from "../../../shared/ui/use-unsaved";
 import { bytesFromGb, gbText, sizeText } from "../../../entities/storage/size";
 import type { Target } from "../../../entities/storage/targets";
 import { useStorage, type TestState } from "../model/useStorage";
+import { AddStorage, AddedControls } from "./added-storage";
 
-type Saved = { readonly primaryEnabled: boolean; readonly primaryPriority: number; readonly primarySoftCapBytes: number };
+type Saved = { readonly primaryEnabled: boolean; readonly primaryPriority: number; readonly primarySoftCapBytes: number; readonly maxAddedTargets: number };
 
 function parseSettings(settings: unknown): Saved | null {
   const [primaryEnabled, primaryPriority, primarySoftCapBytes] = [field(settings, "primaryEnabled"), field(settings, "primaryPriority"), field(settings, "primarySoftCapBytes")];
-  return typeof primaryEnabled === "boolean" && typeof primaryPriority === "number" && typeof primarySoftCapBytes === "number" ? { primaryEnabled, primaryPriority, primarySoftCapBytes } : null;
+  const maxAddedTargets = field(settings, "maxAddedTargets");
+  return typeof primaryEnabled === "boolean" && typeof primaryPriority === "number" && typeof primarySoftCapBytes === "number" && typeof maxAddedTargets === "number"
+    ? { primaryEnabled, primaryPriority, primarySoftCapBytes, maxAddedTargets }
+    : null;
 }
 
 const percent = (used: number, cap: number): number => (cap > 0 ? Math.min(100, Math.round((used / cap) * 100)) : 100);
 
-function TargetBlock({ target, state, onTest }: { target: Target; state: TestState | undefined; onTest: () => void }) {
+function TargetBlock({ target, state, onTest, children }: { target: Target; state: TestState | undefined; onTest: () => void; children?: ReactNode }) {
   return (
-    <Section title="Main storage" description={`${sizeText(target.usedBytes)} used of ${sizeText(target.softCapBytes)}, estimated by Euno.`}>
+    <Section title={target.name ?? "Main storage"} description={`${sizeText(target.usedBytes)} used of ${sizeText(target.softCapBytes)}, estimated by Euno.`}>
       <ProgressBar label="Space used" value={percent(target.usedBytes, target.softCapBytes)} />
       {target.usedBytes >= target.softCapBytes ? <Notice tone="error">Storage is full. New uploads are refused.</Notice> : null}
       {target.enabled ? (
@@ -41,6 +45,8 @@ function TargetBlock({ target, state, onTest }: { target: Target; state: TestSta
       ) : (
         <p className="text-fg-muted">New uploads are turned off.</p>
       )}
+      {target.usable ? null : <Notice tone="error">The key has to be entered again.</Notice>}
+      {children}
     </Section>
   );
 }
@@ -49,24 +55,26 @@ function CapForm({ initial, saver, onDirty }: { initial: Saved; saver: ReturnTyp
   const [saved, setSaved] = useState(initial);
   const [on, setOn] = useState(initial.primaryEnabled);
   const [cap, setCap] = useState(() => gbText(initial.primarySoftCapBytes));
+  const [most, setMost] = useState(() => String(initial.maxAddedTargets));
   const [bad, setBad] = useState(false);
   const sent = useRef(initial);
   useEffect(() => {
     if (saver.result === "saved") setSaved(sent.current);
   }, [saver.result]);
-  const dirty = on !== saved.primaryEnabled || cap !== gbText(saved.primarySoftCapBytes);
+  const dirty = on !== saved.primaryEnabled || cap !== gbText(saved.primarySoftCapBytes) || most !== String(saved.maxAddedTargets);
   useEffect(() => onDirty(dirty), [dirty, onDirty]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const bytes = bytesFromGb(cap);
     setBad(bytes === null);
     if (bytes === null) return;
-    sent.current = { ...saved, primaryEnabled: on, primarySoftCapBytes: bytes };
+    // The server holds the range; a value outside it comes back as "check the details".
+    sent.current = { ...saved, primaryEnabled: on, primarySoftCapBytes: bytes, maxAddedTargets: Number(most.trim() === "" ? Number.NaN : most) };
     saver.save(sent.current);
   };
   const edit = () => saver.clearResult();
   return (
-    <form onSubmit={submit} noValidate aria-label="Storage limits" className="flex min-w-0 flex-col gap-3 py-5">
+    <form onSubmit={submit} noValidate aria-label="Storage limits" className="flex min-w-0 flex-col gap-3">
       <Switch label="Take new uploads" checked={on} onCheckedChange={(next) => (edit(), setOn(next))} />
       <TextField
         label="Stop uploading at (GB)"
@@ -77,6 +85,7 @@ function CapForm({ initial, saver, onDirty }: { initial: Saved; saver: ReturnTyp
         onChange={(e) => (edit(), setCap(e.target.value))}
         {...(bad ? { error: "Enter a number from 0." } : {})}
       />
+      <TextField label="Most storages that can be added" name="storage-most" inputMode="numeric" value={most} onChange={(e) => (edit(), setMost(e.target.value))} />
       <ResultNotice result={saver.result} />
       <Button type="submit" variant="primary" disabled={saver.saving || !dirty} focusableWhenDisabled className="self-start">
         {saver.saving ? "Saving" : "Save changes"}
@@ -117,19 +126,20 @@ function Body() {
     );
   }
   if (storage.load.status === "loading" || saver.load.status === "loading") return <Loading />;
-  if (storage.load.targets.length === 0) {
-    return (
-      <EmptyState title="No storage yet" className="max-w-180">
-        Add one to upload tracks. Storage is added where the station is installed: see the setup guide.
-      </EmptyState>
-    );
-  }
+  const { targets } = storage.load;
+  const limits = saver.load.value;
   return (
     <div className="flex max-w-180 min-w-0 flex-col">
-      {storage.load.targets.map((target) => (
-        <TargetBlock key={target.id} target={target} state={storage.tests[target.id]} onTest={() => void storage.test(target.id)} />
-      ))}
-      <CapForm initial={saver.load.value} saver={saver} onDirty={report} />
+      {targets.length === 0 ? (
+        <EmptyState title="No storage yet">Add one below to upload tracks.</EmptyState>
+      ) : (
+        targets.map((target) => (
+          <TargetBlock key={target.id} target={target} state={storage.tests[target.id]} onTest={() => void storage.test(target.id)}>
+            {target.name === null ? <CapForm initial={limits} saver={saver} onDirty={report} /> : <AddedControls target={target} onChanged={reload} onDirty={setDirty} />}
+          </TargetBlock>
+        ))
+      )}
+      <AddStorage onAdded={reload} onDirty={setDirty} />
       {question}
     </div>
   );

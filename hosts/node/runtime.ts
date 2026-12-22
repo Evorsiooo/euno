@@ -83,14 +83,13 @@ export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntim
     log: voiceLog,
     ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
   });
-  const storage =
-    storageTarget === null
-      ? null
-      : createObjectStorage({
-          target: storageTarget,
-          usage,
-          ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
-        });
+  // Always there: an admin can add storage from the Storage page even when none was set at install.
+  const storage = createObjectStorage({
+    target: storageTarget,
+    secret: config.session.secret,
+    usage,
+    ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
+  });
   const services: AppServices = {
     coordinator,
     usage,
@@ -99,7 +98,7 @@ export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntim
     voiceShows: createVoiceShowService(voice, usage, coordinator, voiceLog),
     studioSessions: createStudioSessionService(coordinator, usage, voiceLog),
     storage,
-    cleanup: storage === null ? null : createCleanupServices({ db: database, storage, settings: usage.settings, log }),
+    cleanup: createCleanupServices({ db: database, storage, settings: usage.settings, log }),
     // `server.ts` overwrites this header on every request, so a visitor cannot set it.
     clientAddress: (request) => request.headers.get(CLIENT_ADDRESS_HEADER),
   };

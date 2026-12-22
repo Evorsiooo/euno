@@ -38,6 +38,9 @@ const SENTENCES: Readonly<Record<string, (target: string | null) => string>> = {
   "library.upload_finish": (t) => `Finished uploading ${t ?? "some"} ${t === "1" ? "file" : "files"}`,
   "schedule.show_save": () => "Saved a show",
   "schedule.show_delete": () => "Removed a show",
+  "storage.add": (t) => `Added storage ${t ?? ""}`.trim(),
+  "storage.change": () => "Changed a storage",
+  "storage.remove": () => "Removed a storage",
   "library.track_delete": (t) => `Deleted ${t ?? "some"} ${t === "1" ? "track" : "tracks"}`,
 };
 
