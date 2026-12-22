@@ -12,6 +12,8 @@ export type StudioSettings = {
   readonly micHighDb: number;
   /** How often the queue is read while live, in seconds. */
   readonly livePollSeconds: number;
+  /** How many jingle pads the Live page shows. */
+  readonly padCount: number;
 };
 
 export const STUDIO_FALLBACK: StudioSettings = {
@@ -22,6 +24,7 @@ export const STUDIO_FALLBACK: StudioSettings = {
   micLowDb: -35,
   micHighDb: -6,
   livePollSeconds: 5,
+  padCount: 8,
 };
 
 export function studioSettingsFromAnswer(body: unknown): StudioSettings {
@@ -31,7 +34,9 @@ export function studioSettingsFromAnswer(body: unknown): StudioSettings {
     return typeof value === "number" && Number.isFinite(value) ? value : STUDIO_FALLBACK[name];
   };
   const poll = field(body, "settings", "studioProtocol", "livePollSeconds");
+  const pads = field(group, "padCount");
   return {
+    padCount: typeof pads === "number" && Number.isInteger(pads) && pads >= 0 && pads <= 32 ? pads : STUDIO_FALLBACK.padCount,
     livePollSeconds: typeof poll === "number" && poll >= 1 && poll <= 60 ? poll : STUDIO_FALLBACK.livePollSeconds,
     voice: listenerVoiceFromAnswer(body),
     deadAirEnabled: field(group, "deadAirEnabled") !== false,

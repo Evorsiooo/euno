@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { openPage, THEMES, WIDTHS } from "./uiHelpers";
+import { silentWav } from "./silentWav";
 
 /** Phase 4 step 4: the Studio's Live page and the On air bar. The server is answered by the test. */
 
@@ -57,7 +58,11 @@ async function mockStudio(page: Page, mock: Mock): Promise<void> {
     const items = [item("a", "On now", -20_000, false), item("b", "First up", 180_000, true), item("c", "Second up", 380_000, true)];
     return json(route, 200, { ok: true, serverTimeUtcMs: Date.now(), paused: mock.commands.at(-1) === "autodj.pause", items });
   });
-  await page.route("**/api/studio/tracks?**", (route) => json(route, 200, { ok: true, tracks: [{ id: "t9", title: "Found song", artist: "Singer" }], next: null }));
+  await page.route("**/api/studio/tracks?**", (route) => {
+    const jingles = [{ id: "j1", title: "Station ident", artist: "", url: "/jingle.wav" }, { id: "j2", title: "Weather", artist: "", url: "/jingle.wav" }];
+    return json(route, 200, { ok: true, tracks: route.request().url().includes("jingle=yes") ? jingles : [{ id: "t9", title: "Found song", artist: "Singer" }], next: null });
+  });
+  await page.route("**/jingle.wav", (route) => route.fulfill({ status: 200, contentType: "audio/wav", body: silentWav(2) }));
   await page.route("**/api/studio/command", (route) => {
     const type = (JSON.parse(route.request().postData() ?? "{}") as { command: { type: string } }).command.type;
     mock.commands.push(type);
@@ -285,6 +290,23 @@ test.describe("Queue", () => {
     await page.getByRole("button", { name: "Resume music" }).click();
     await expect(page.getByText("Now playing")).toBeVisible();
     expect(mock.commands.slice(1)).toEqual(["autodj.pause", "autodj.resume"]);
+  });
+
+  test("plays a jingle pad and lets the DJ change what is on it", async ({ page }) => {
+    const mock = fresh();
+    await open(page, mock);
+    await goLive(page);
+    const pads = page.getByRole("list", { name: "Jingle pads" });
+    await expect(pads.getByRole("button", { name: "Station ident" })).toBeVisible();
+    await expect(pads.getByRole("button", { name: "Empty" }).first()).toBeDisabled();
+    await pads.getByRole("button", { name: "Weather" }).click();
+    await expect(pads.getByText("Playing")).toBeVisible();
+    await expect.poll(() => mock.commands.slice(1)).toEqual(["soundboard.trigger"]);
+    await expect(pads.getByText("Playing")).toHaveCount(0);
+    await page.getByRole("button", { name: "Change pads" }).click();
+    await page.getByLabel("Pad 1", { exact: true }).selectOption({ label: "Weather" });
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(pads.getByRole("listitem").first()).toHaveText("Weather");
   });
 
   for (const theme of THEMES) {

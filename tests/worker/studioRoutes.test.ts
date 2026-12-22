@@ -60,7 +60,7 @@ function build() {
       list: async (query: Parameters<typeof library.list>[0] extends infer Q ? Omit<Q, "limit"> : never) => ({ tracks: await library.list({ ...query, limit: 10 }), more: false }),
       edit: () => Promise.resolve("done" as const),
       remove: () => Promise.resolve(),
-      audioUrl: () => Promise.resolve("not_found" as const),
+      audioUrl: (id: string) => Promise.resolve({ url: `https://cdn.test/${id}` }),
     });
     const routes = createApiRoutes<Record<string, never>>({ resolveStudioSessions: () => studioSessions, resolveSettings: () => services.settings, resolveLibrary });
     registerRoutes(app, routes, deps);
@@ -204,7 +204,7 @@ describe("studio command and sync routes", () => {
     expect((await t.tracks(who("dj-c", "dj", ["other"]), "channelId=main")).status).toBe(403);
     const res = await t.tracks(dj, "channelId=main&jingle=yes");
     expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(await res.json()).toEqual({ ok: true, next: null, tracks: [{ id: "sting", title: "sting", artist: "A", durationMs: 1000, cues: { startMs: null, introMs: null, outroMs: null, endMs: null }, isJingle: true }] });
+    expect(await res.json()).toEqual({ ok: true, next: null, tracks: [{ id: "sting", title: "sting", artist: "A", durationMs: 1000, cues: { startMs: null, introMs: null, outroMs: null, endMs: null }, isJingle: true, url: "https://cdn.test/sting" }] });
   });
 
   it("ends the show when its lease ends: released, expired or taken over", async () => {

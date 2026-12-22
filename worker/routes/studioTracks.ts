@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { hasPermission } from "../../platform/contracts";
+import { hasPermission, type Track } from "../../platform/contracts";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
-import type { LibraryRouteServices } from "./library";
+import type { LibraryRouteServices, LibraryRuntime } from "./library";
 import { routeRateLimit } from "./rateLimitSeed";
 
 const querySchema = z.object({
@@ -26,6 +26,17 @@ function noStore(response: Response): Response {
   return response;
 }
 
+/** What the studio shows of each track. Pads play the file itself, so with `withAddress` a jingle carries it; one without cannot sit on a pad. */
+function studioTracks(library: LibraryRuntime, tracks: readonly Track[], withAddress: boolean) {
+  return Promise.all(
+    tracks.map(async (t) => {
+      const found = withAddress ? await library.audioUrl(t.id) : "not_found";
+      const shown = { id: t.id, title: t.title, artist: t.artist, durationMs: t.durationMs, cues: t.cues, isJingle: t.isJingle };
+      return typeof found === "string" ? shown : { ...shown, url: found.url };
+    }),
+  );
+}
+
 /**
  * `GET /api/studio/tracks`: the tracks a DJ can add to the queue or put on a pad. A DJ has no Library
  * access, so this answers only what the studio shows. Never cached.
@@ -47,7 +58,7 @@ export function createStudioTrackRoutes<TBindings>(services?: LibraryRouteServic
         if ((search?.length ?? 0) > searchMaxLength) return noStore(jsonError(400, "INVALID_INPUT", "Invalid request parameters"));
         const page = await library.list(queryOf(input, search));
         const last = page.tracks.at(-1);
-        const tracks = page.tracks.map((t) => ({ id: t.id, title: t.title, artist: t.artist, durationMs: t.durationMs, cues: t.cues, isJingle: t.isJingle }));
+        const tracks = await studioTracks(library, page.tracks, input.jingle === "yes");
         return noStore(Response.json({ ok: true, tracks, next: page.more && last !== undefined ? `${last.createdAtUtcMs}.${last.id}` : null }));
       },
     }),
