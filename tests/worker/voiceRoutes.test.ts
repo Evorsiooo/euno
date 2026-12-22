@@ -127,7 +127,7 @@ describe("voice routes", () => {
     expect(anon.seen.map((r) => r.key)).toEqual(["route:voice.heartbeat:actor:actor"]);
     const both = routes(principal("admin"));
     await both.post("/api/studio/voice/join", { channelId: "main" });
-    expect(await (await both.post("/api/voice/heartbeat", { channelId: "main" })).json()).toEqual({ ok: true, status: "counted" });
+    expect(await (await both.post("/api/voice/heartbeat", { channelId: "main" })).json()).toMatchObject({ ok: true, status: "counted" });
     expect((await anon.post("/api/voice/heartbeat", {})).status).toBe(400);
   });
 

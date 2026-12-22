@@ -216,7 +216,7 @@ describe("VoiceShowService: listeners", () => {
     expect(await service.listenerHeartbeat("c")).toEqual({ status: "off" });
     await service.joinAsDj("c", "dj", "host");
     await service.joinAsListener("c", "l1");
-    expect(await service.listenerHeartbeat("c")).toEqual({ status: "counted" });
+    expect(await service.listenerHeartbeat("c")).toEqual({ status: "counted", providerId: "a" });
     expect(events.map((e) => [e.providerId, e.amount])).toEqual([["a", 10], ["a", 2], ["a", 3]]);
   });
 
@@ -225,8 +225,16 @@ describe("VoiceShowService: listeners", () => {
     await service.joinAsDj("c", "dj", "host");
     budget.a = "switch";
     await service.joinAsListener("c", "l1");
-    await service.listenerHeartbeat("c");
+    expect(await service.listenerHeartbeat("c")).toEqual({ status: "counted", providerId: "b" });
     expect(events.map((e) => [e.providerId, e.amount])).toEqual([["a", 10], ["b", 1]]);
+  });
+
+  it("tells a connected listener when no allowance is left", async () => {
+    const { service, budget } = rig();
+    await service.joinAsDj("c", "dj", "host");
+    budget.a = "exhausted";
+    budget.b = "exhausted";
+    expect(await service.listenerHeartbeat("c")).toEqual({ status: "paused" });
   });
 
   it("follows a switch, saving the new provider once", async () => {

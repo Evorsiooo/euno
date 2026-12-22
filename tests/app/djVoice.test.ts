@@ -123,6 +123,19 @@ describe("DJ voice", () => {
     expect([...t.sending.keys()]).toEqual(["b"]);
   });
 
+  it("joins again as soon as the switch point is reached, once, so the DJ moves first", async () => {
+    const t = setup();
+    t.voice.start(track());
+    await t.settle();
+    t.server.plan = "switch";
+    await t.tick();
+    expect(t.server.joins).toBe(2);
+    // The move could not be made: it is not asked for again on every look.
+    await t.tick();
+    await t.tick();
+    expect(t.server.joins).toBe(2);
+  });
+
   it("reconnects with growing waits after a drop, and says voice is paused when the server does", async () => {
     const t = setup();
     t.voice.start(track());

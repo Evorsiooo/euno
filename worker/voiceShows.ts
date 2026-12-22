@@ -274,14 +274,17 @@ export class VoiceShowService {
    * provider. Answers `off` when no show is live. How often a signal is accepted is limited by the
    * `voice.heartbeat` rate limit, so one visitor cannot count more time than has passed.
    */
-  listenerHeartbeat(channelId: string): Promise<{ readonly status: "off" | "counted" }> {
+  listenerHeartbeat(channelId: string): Promise<{ readonly status: "off" | "paused" } | { readonly status: "counted"; readonly providerId: string }> {
+    // `providerId` is where the show is now.
     return this.logged("listener heartbeat", async () => {
       const settings = await this.voiceSettings();
       const stored = await this.liveShow(channelId, settings.sessionIdleSeconds);
       const providerId = stored?.state.activeProviderId ?? null;
-      if (providerId === null) return { status: "off" as const };
+      if (stored === null || providerId === null) return { status: "off" as const };
       await this.options.router.recordConnectedMinutes(providerId, settings.listenerHeartbeatMinutes);
-      return { status: "counted" as const };
+      // Without this a listener learns of a move or a pause only when their join runs out.
+      const { listenersPaused } = await this.options.router.plan(stored.state);
+      return listenersPaused ? { status: "paused" as const } : { status: "counted" as const, providerId };
     });
   }
 
