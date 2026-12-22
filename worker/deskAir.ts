@@ -1,3 +1,4 @@
+import { logError } from "./http/log";
 import { heardOnDesk, type DeskHeard } from "../core/studio/deskHeard";
 import type { StudioSnapshot } from "../core/studio/snapshot";
 import type { NowPlayingSnapshot, Track } from "../platform/contracts";
@@ -87,7 +88,7 @@ async function shown(deps: DeskAirDeps, track: Track, startedAtUtcMs: number) {
 }
 
 const failed = (error: unknown): null => {
-  console.error(JSON.stringify({ event: "desk_air_error", error: error instanceof Error ? error.message : "unknown_error" }));
+  logError("desk_air_error", error);
   return null;
 };
 

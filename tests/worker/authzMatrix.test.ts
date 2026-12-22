@@ -272,8 +272,11 @@ describe("worker/http/defineRoute AuthZ matrix & security guards", () => {
 
       await expectError(await app.request("http://localhost/api/test-boom", { method: "POST", headers: { "content-type": "text/plain" }, body: "count=1" }), 415, "UNSUPPORTED_MEDIA_TYPE", "Content-Type must be application/json");
       await expectError(await app.request("http://localhost/api/test-boom", { method: "POST", headers: { "content-type": "application/json" }, body: "{not-json" }), 400, "INVALID_INPUT", "Malformed JSON request body");
-      await expectError(await app.request("http://localhost/api/test-boom", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ count: 1 }) }), 500, "INTERNAL_ERROR", "An unexpected error occurred");
-      expect(consoleSpy).toHaveBeenCalledWith(JSON.stringify({ event: "route_dispatch_error", method: "POST", path: "/api/test-boom", error: "internal_secret_dsn_leak" }));
+      const failed = await app.request("http://localhost/api/test-boom", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ count: 1 }) });
+      expect(failed.headers.get("x-request-id")).toMatch(/^[0-9a-f]{8}$/);
+      await expectError(failed, 500, "INTERNAL_ERROR", "An unexpected error occurred");
+      // The line carries the reference number the visitor was given.
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringMatching(/^\{"event":"route_dispatch_error","method":"POST","path":"\/api\/test-boom","ref":"[0-9a-f]{8}","error":"internal_secret_dsn_leak"\}$/));
     } finally {
       consoleSpy.mockRestore();
     }

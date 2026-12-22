@@ -1,3 +1,4 @@
+import { logError } from "./http/log";
 import { SqlAuditLog } from "../platform/adapters/audit";
 import type { AuditAction, AuditEntry, AuditLog, AuditQuery, SessionPrincipal } from "../platform/contracts";
 import { SETTINGS_GROUPS } from "../platform/settings";
@@ -36,7 +37,7 @@ export function makeAuditRuntime(deps: AuditDeps): AuditRuntime {
         );
       } catch (error) {
         // The change itself already happened; a failed note must never undo or hide it.
-        console.error(JSON.stringify({ event: "audit_record_error", error: error instanceof Error ? error.message : "unknown_error" }));
+        logError("audit_record_error", error);
       }
     },
     async list(query: Omit<AuditQuery, "limit">): Promise<{ readonly entries: readonly AuditEntry[]; readonly more: boolean }> {

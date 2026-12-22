@@ -1,3 +1,4 @@
+import { logError } from "./http/log";
 import { IMAGE_HEAD_BYTES, hashOfImageKey, imageKindOf, imageKindOfContentType, imageObjectKey } from "../core";
 import { SqlImageStore } from "../platform/adapters/images";
 import { SqlUploadStore } from "../platform/adapters/library";
@@ -145,7 +146,7 @@ export function makeImageRuntime(deps: ImageDeps): PictureService {
 }
 
 /** Wires pictures to the app's own database, settings and object storage. Null when no storage is set up. */
-export function createImageRuntime(services: AppServices, ownerExists: ImageDeps["ownerExists"], log: (detail: string) => void = (message) => console.error(`euno: ${message}`)): PictureService | null {
+export function createImageRuntime(services: AppServices, ownerExists: ImageDeps["ownerExists"], log: (detail: string) => void = (message) => logError("picture_error", message)): PictureService | null {
   const storage = services.storage ?? null;
   if (storage === null) return null;
   return makeImageRuntime({

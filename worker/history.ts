@@ -1,3 +1,4 @@
+import { logError } from "./http/log";
 import { SqlPlayHistoryStore } from "../platform/adapters/history";
 import type { PlayedTrack, PlayHistoryStore } from "../platform/contracts";
 import { SETTINGS_GROUPS } from "../platform/settings";
@@ -30,28 +31,28 @@ export function makePlayHistory(deps: HistoryDeps): PlayHistory {
         const { retentionDays } = await deps.settings();
         await deps.store.record(channelId, tracks, deps.now() - retentionDays * DAY_MS);
       } catch (error) {
-        console.error(JSON.stringify({ event: "history_record_error", error: error instanceof Error ? error.message : "unknown_error" }));
+        logError("history_record_error", error);
       }
     },
     async replaceAfter(channelId, afterUtcMs, tracks) {
       try {
         await deps.store.replaceAfter(channelId, afterUtcMs, tracks);
       } catch (error) {
-        console.error(JSON.stringify({ event: "history_record_error", error: error instanceof Error ? error.message : "unknown_error" }));
+        logError("history_record_error", error);
       }
     },
     async heard(channelId, track) {
       try {
         await deps.store.recordHeard(channelId, track);
       } catch (error) {
-        console.error(JSON.stringify({ event: "history_record_error", error: error instanceof Error ? error.message : "unknown_error" }));
+        logError("history_record_error", error);
       }
     },
     async dropUnheard(channelId, fromUtcMs, toUtcMs) {
       try {
         await deps.store.dropUnheard(channelId, fromUtcMs, toUtcMs);
       } catch (error) {
-        console.error(JSON.stringify({ event: "history_record_error", error: error instanceof Error ? error.message : "unknown_error" }));
+        logError("history_record_error", error);
       }
     },
     async recent(channelId) {

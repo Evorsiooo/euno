@@ -1,3 +1,4 @@
+import { logError } from "./http/log";
 import { SqlUploadStore } from "../platform/adapters/library";
 import { SqlReplayStore, SqlReplayVoiceStore } from "../platform/adapters/replays";
 import type { ObjectStorage, PendingUpload, Replay, UploadStore } from "../platform/contracts";
@@ -112,7 +113,7 @@ export function makeReplayVoice(deps: VoiceDeps): ReplayVoiceRuntime {
 }
 
 /** Wires voice recordings to the app's own database, settings and object storage. Null when no storage is set up. */
-export function createReplayVoice(services: AppServices, log: (detail: string) => void = (message) => console.error(`euno: ${message}`)): ReplayVoiceRuntime | null {
+export function createReplayVoice(services: AppServices, log: (detail: string) => void = (message) => logError("replay_voice_error", message)): ReplayVoiceRuntime | null {
   const storage = services.storage ?? null;
   if (storage === null) return null;
   return makeReplayVoice({

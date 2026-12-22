@@ -1,3 +1,4 @@
+import { logError } from "./http/log";
 import { SqlNowPlayingStore } from "../platform/adapters/nowPlaying";
 import { SERVER_GROUP } from "../platform/settings";
 import type { AppServices } from "./app";
@@ -14,7 +15,7 @@ export function createNowPlayingRuntime(services: AppServices, autoDj?: AutoDjRu
         await autoDj?.refresh(channelId);
       } catch (error) {
         // The last written row is still a fair answer.
-        console.error("auto-dj refresh failed", error);
+        logError("auto_dj_refresh_error", error);
       }
     },
     store: new SqlNowPlayingStore(services.usage.database),
