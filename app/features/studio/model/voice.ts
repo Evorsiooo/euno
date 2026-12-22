@@ -170,10 +170,7 @@ export function createDjVoice(deps: DjVoiceDeps) {
       return true;
     }
     // The switch point is reached: joining again moves the show now, with the DJ there first.
-    if (found.plan === "switch" && movedFrom !== activeId) {
-      movedFrom = activeId;
-      return true;
-    }
+    if (found.plan === "switch" && movedFrom !== activeId) return true;
     if (found.plan !== "prepare" || prepareTried || [...rooms.values()].some((room) => room !== active && room.dropAtMs === null)) return false;
     prepareTried = true;
     return true;
@@ -190,7 +187,13 @@ export function createDjVoice(deps: DjVoiceDeps) {
       if (pending !== null && found.activeProviderId !== pending.join.providerId) pending = null;
     }
     if (active === undefined) return rejoin(mine);
-    if (found !== null && needsJoin(found, active)) return rejoin(mine);
+    if (found !== null && needsJoin(found, active)) {
+      const from = activeId;
+      await rejoin(mine);
+      // Only a join that worked counts as asked: after a failed one the move is asked for again.
+      if (found.plan === "switch" && failures === 0) movedFrom = from;
+      return;
+    }
     if (found !== null) {
       failures = 0;
       set({ status: "live" });

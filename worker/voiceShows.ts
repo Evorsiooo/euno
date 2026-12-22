@@ -253,7 +253,9 @@ export class VoiceShowService {
     for (let attempt = 0; attempt < settings.saveAttempts; attempt += 1) {
       const stored = await this.liveShow(channelId, settings.sessionIdleSeconds);
       if (stored === null || stored.state.activeProviderId === null) return { status: "off" };
-      const result = await this.options.router.join(stored.state, request);
+      // With switching off for this join, the listener goes where the DJ is.
+      const waits = await this.options.router.leavesMoveToDj(stored.state);
+      const result = await this.options.router.join(stored.state, request, waits ? false : undefined);
       if (result.kind === "paused") return { status: "paused" };
       // Only a change of provider or a new room is saved; an ordinary join writes nothing.
       const changed = JSON.stringify(result.state) !== JSON.stringify(stored.state);

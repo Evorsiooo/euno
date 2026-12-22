@@ -136,6 +136,18 @@ describe("DJ voice", () => {
     expect(t.server.joins).toBe(2);
   });
 
+  it("asks for the move again when the first request failed", async () => {
+    const t = setup();
+    t.voice.start(track());
+    await t.settle();
+    Object.assign(t.server, { plan: "switch", down: true });
+    await t.tick();
+    expect(t.server.joins).toBe(1);
+    t.server.down = false;
+    await t.tick();
+    expect(t.server.joins).toBe(2);
+  });
+
   it("reconnects with growing waits after a drop, and says voice is paused when the server does", async () => {
     const t = setup();
     t.voice.start(track());

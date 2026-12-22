@@ -98,6 +98,15 @@ export class VoiceRouter {
     });
   }
 
+  /**
+   * Whether a move that is due should be left to the DJ's join: the provider in use is only at its switch point. A
+   * listener who moved the show first would sit in a room the DJ has not reached yet.
+   */
+  async leavesMoveToDj(state: VoiceSessionState): Promise<boolean> {
+    if (state.activeProviderId === null || (await this.plan(state)).action !== "switch") return false;
+    return (await this.budgetOf(state.activeProviderId)) !== "exhausted";
+  }
+
   private async settings(): Promise<VoiceRouterSettings> {
     const fallback: VoiceRouterSettings = {
       autoSwitch: true,
