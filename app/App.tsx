@@ -1,6 +1,6 @@
 // First: its Back listener must be added before anything that listens for Back, and screens now load later.
 import "./shared/ui/use-leave-guard";
-import { lazy, Suspense, useEffect, type ComponentType, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, type ComponentType, type ReactNode } from "react";
 import { SchedulePage } from "./features/schedule-public/ui/schedule-page";
 import { Replays } from "./widgets/replays";
 import { AuthPage } from "./widgets/auth-page";
@@ -8,7 +8,7 @@ import { navigate, usePathname, useSearch } from "./navigation/location";
 import { findRoute } from "./navigation/registry";
 import { EmbedShell } from "./shells/embed-shell";
 import { FramePage, NotFoundPage } from "./shells/frame-page";
-import { applyAppearance, useStation } from "./entities/station/station";
+import { applyAppearance, useStation, useStationKnown } from "./entities/station/station";
 import { Home } from "./widgets/home";
 import { LaterPage } from "./shells/later-page";
 import { ShellFrame } from "./shells/shell-frame";
@@ -104,15 +104,17 @@ export function App() {
   const pathname = usePathname();
   const station = useStation();
   const stationName = station.name;
+  const known = useStationKnown();
   // The design showcase sets its own theme to show both, so the station's default is left alone there.
-  useEffect(() => {
+  // Before the first paint, so the colours of the last visit never show wrong for a frame.
+  useLayoutEffect(() => {
     if (pathname !== SHOWCASE_PATH) applyAppearance(station, document.documentElement, findRoute(pathname)?.kind === "embed");
   }, [station, pathname]);
   const route = findRoute(pathname);
   const pageTitle = titleOf(route);
   useEffect(() => {
-    document.title = `${pageTitle} - ${stationName}`;
-  }, [pageTitle, stationName]);
+    if (known) document.title = `${pageTitle} - ${stationName}`;
+  }, [pageTitle, stationName, known]);
 
   if (Showcase !== null && pathname === SHOWCASE_PATH) {
     return (
@@ -123,6 +125,9 @@ export function App() {
       </TooltipProvider>
     );
   }
+
+  // A first visit shows nothing for a moment rather than another name and colours.
+  if (!known) return null;
 
   if (route?.kind === "embed") {
     return <EmbedShell />;

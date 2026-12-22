@@ -19,3 +19,12 @@ export function keepTheme(theme: ThemeChoice): void {
     // A frame may be refused storage; the next visit starts from the system theme.
   }
 }
+
+/** Whether an earlier visit left a theme behind. */
+export function hasKeptTheme(): boolean {
+  try {
+    return window.localStorage.getItem(KEY) !== null;
+  } catch {
+    return false;
+  }
+}
