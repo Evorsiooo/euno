@@ -165,8 +165,20 @@ describe("Schedule routes", () => {
     const admin = await adminCookie(t);
     const { id } = await (await save(t, admin, show())).json<{ id: string }>();
     await t.call("POST", "/api/admin/schedule/delete", admin, { id, scope: "all" });
-    const log = await (await t.call("GET", "/api/admin/audit", admin)).json<{ entries: { action: string }[] }>();
+    const log = await (await t.call("GET", "/api/admin/audit", admin)).json<{ entries: { action: string; target: string | null }[] }>();
     expect(log.entries.map((e) => e.action)).toEqual(expect.arrayContaining(["schedule.show_save", "schedule.show_delete"]));
+    expect(log.entries.find((e) => e.action === "schedule.show_save")?.target).toBe("Morning Show");
+  });
+
+  it("does not count finished one-off shows toward the show limit", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse(NOW) });
+    const t = build();
+    const admin = await adminCookie(t);
+    const limits = await (await t.call("GET", "/api/admin/settings/schedule", admin)).json<{ settings: Record<string, unknown> }>();
+    expect((await t.call("PUT", "/api/admin/settings/schedule", admin, { ...limits.settings, maxShows: 1 })).status).toBe(200);
+    expect((await save(t, admin, show({ repeat: "none", startDate: "2026-02-01" }))).status).toBe(200);
+    expect((await save(t, admin, show({ title: "Next", repeat: "none", startDate: "2026-04-01" }))).status).toBe(200);
+    expect((await save(t, admin, show({ title: "Too many", repeat: "none", startDate: "2026-05-01" }))).status).toBe(400);
   });
 
   it("follows the station's time zone setting", async () => {

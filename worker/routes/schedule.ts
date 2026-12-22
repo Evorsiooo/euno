@@ -143,7 +143,8 @@ export function createScheduleRoutes<TBindings>(services?: ScheduleRouteServices
       authorize: allowed,
       rateLimit: routeRateLimit("admin.schedule.write"),
       inputSchema: saveSchema,
-      audit: ({ input }) => ({ action: "schedule.show_save", target: input.id ?? null }),
+      // A new show has no id yet, so it is named by its title.
+      audit: ({ input }) => ({ action: "schedule.show_save", target: input.id ?? input.title.trim() }),
       handler: async ({ bindings, input }) => {
         const runtime = schedule(bindings);
         if (runtime === null) return unavailable();

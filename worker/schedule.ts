@@ -76,6 +76,12 @@ function afterRemoval(show: StoredShow, scope: "one" | "later", date: string | u
   return last >= (dayNumber(show.startDate) ?? day) ? { ...show, untilDate: dateOfDayNumber(last) } : null;
 }
 
+/** Whether a show can still air, from yesterday on (a late one may run past midnight). Finished ones do not count toward the limit. */
+function stillAirs(show: StoredShow, today: number): boolean {
+  const last = show.repeat === "none" ? dayNumber(show.startDate) : show.untilDate === null ? null : dayNumber(show.untilDate);
+  return last === null || last >= today - 1;
+}
+
 function findShow(shows: readonly StoredShow[], id: string | undefined): StoredShow | null {
   return id === undefined ? null : (shows.find((show) => show.id === id) ?? null);
 }
@@ -149,13 +155,14 @@ export function makeScheduleRuntime(deps: ScheduleDeps): ScheduleRuntime {
         { result: "invalid" };
       const done = await retryWrite(async (revision, shows) => {
         const before = findShow(shows, input.id);
-        if (before === null && (input.id !== undefined || shows.length >= settings.maxShows)) {
+        const today = dayNumberAt(deps.now(), timeZone);
+        if (before === null && (input.id !== undefined || shows.filter((show) => stillAirs(show, today)).length >= settings.maxShows)) {
           outcome = { result: input.id === undefined ? "invalid" : "not_found" };
           return "stop";
         }
         const origin = before === null ? { id: deps.newId(), createdAtUtcMs: deps.now() } : before;
         const rule: ShowRule = { id: origin.id, title, description, djIds, ...shape };
-        const clash = findConflict(rule, shows, timeZone, settings.conflictCheckDays, settings.maxDurationMinutes, dayNumberAt(deps.now(), timeZone));
+        const clash = findConflict(rule, shows, timeZone, settings.conflictCheckDays, settings.maxDurationMinutes, today);
         if (clash !== null) {
           outcome = { result: "conflict", conflict: { showId: clash.showId, title: findShow(shows, clash.showId)?.title ?? "", startUtcMs: clash.startUtcMs } };
           return "stop";

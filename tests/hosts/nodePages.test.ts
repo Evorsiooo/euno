@@ -45,4 +45,18 @@ describe("Node host pages", () => {
     expect(await (await get("/sign-in", path.join(root, "none"))).text()).toBe("api /sign-in");
     expect((await get("/api/health", path.join(root, "none"))).status).toBe(200);
   });
+
+  it("lets only the embed page be framed by other sites", async () => {
+    expect((await get("/")).headers.get("content-security-policy")).toBe("frame-ancestors 'self'");
+    expect((await get("/admin")).headers.get("x-content-type-options")).toBe("nosniff");
+    expect((await get("/embed?x=1")).headers.get("content-security-policy")).toBeNull();
+  });
+
+  it("does not send an unchanged page twice", async () => {
+    const etag = (await get("/")).headers.get("etag") ?? "";
+    expect(etag).not.toBe("");
+    const again = await withPages(root, api)(new Request("https://euno.test/", { headers: { "if-none-match": etag } }));
+    expect(again.status).toBe(304);
+    expect(await again.text()).toBe("");
+  });
 });
