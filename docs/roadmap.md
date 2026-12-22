@@ -102,7 +102,7 @@ These phases are complete (their exit gates passed). The boxes are every promise
 - [x] One playing tab through Web Locks with a handoff crossfade; plays on its own without it (ADR1.7) Built: the old tab fades out while the new one fades in.
 - [x] Studio command log with snapshots, target apply time and limits; talk detector, voice leveller, EQ, crossfader, headphone cue routing (ADR1.8, architecture)
 - [x] Track selector with repeat windows and harmonic, BPM and energy flow; pluggable strategy (F3, ADR1.2)
-- [ ] All timelines, schedules and leases keyed by channel (F1, ADR4.1)
+- [x] All timelines, schedules and leases keyed by channel (F1, ADR4.1)
 
 **Platform, server and security**
 - [x] `Database` contract with one atomic batch and a configured cap; D1, local file and libSQL adapters (ADR3.3)
@@ -374,7 +374,7 @@ Open review findings for step 3:
 - [ ] Every new screen has screenshots at 320, 375, 768 and 1280 px and a keyboard-only run (DG8)
 - [x] Player clock uses several round-trip-filtered samples and a monotonic offset, not one reading (F1, RM P2) (no phase named)
 - [x] The player passes the browser engine profile, so the WebKit seek guard and Firefox coarse nudging run (F1) (no phase named)
-- [ ] Shows and the schedule are keyed by channel (F1, ADR4.1) (no phase named)
+- [x] Shows and the schedule are keyed by channel (F1, ADR4.1) (no phase named)
 - [ ] Remaining hardcoded tuning numbers become admin settings, such as the reseek threshold and calendar tick (ADR3.5) (no phase named)
 - [x] `/api/clock` does no database work, including the cross-site policy read (ADR4 notes) (no phase named)
 - [ ] Long text and reduced motion on new blocks: added to the showcase (DG11)
