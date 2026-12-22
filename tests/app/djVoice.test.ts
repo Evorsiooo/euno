@@ -32,7 +32,7 @@ const join = (providerId: string, expiresAtUtcMs: number): VoiceJoin => ({ provi
 function setup() {
   const clock = { now: 0 };
   const timers: { work: () => void; ms: number; off: boolean }[] = [];
-  const server = { active: "a", backup: null as string | null, plan: "stay", paused: false, down: false, joins: 0 };
+  const server = { active: "a", backup: null as string | null, plan: "stay", paused: false, down: false, joins: 0, unreachable: "" };
   const api: VoiceApi = {
     join: async () => {
       if (server.down) return null;
@@ -42,8 +42,17 @@ function setup() {
     state: async (): Promise<VoiceState | null> => ({ activeProviderId: server.active, plan: server.plan, listenersPaused: server.paused }),
   };
   const sending = new Map<string, { track: MediaStreamTrack; drop: () => void }>();
+  /** Holds connections open mid-way when a test sets it. */
+  const gate = { wait: Promise.resolve() };
+  /** Every track a room was ever sent. */
+  const open = new Set<MediaStreamTrack>();
   const loadPublisher = async (kind: string): Promise<Publisher> => ({
-    connect: async (_join, mic, onClosed) => void sending.set(kind, { track: mic, drop: onClosed }),
+    connect: async (_join, mic, onClosed) => {
+      if (server.unreachable === kind) throw new Error("unreachable");
+      await gate.wait;
+      open.add(mic);
+      sending.set(kind, { track: mic, drop: onClosed });
+    },
     disconnect: async () => void sending.delete(kind),
   });
   const voice = createDjVoice({
@@ -67,7 +76,7 @@ function setup() {
     timer.work();
     await settle();
   };
-  return { voice, server, sending, clock, timers, tick, settle };
+  return { voice, server, sending, clock, timers, tick, settle, gate, open };
 }
 
 describe("DJ voice", () => {
@@ -121,15 +130,57 @@ describe("DJ voice", () => {
     t.server.paused = true;
     await t.tick();
     expect(t.voice.state().listenersPaused).toBe(true);
-    t.server.down = true;
+    t.server.unreachable = "a";
     t.sending.get("a")!.drop();
     expect(t.voice.state().status).toBe("reconnecting");
     expect(t.timers.at(-1)!.ms).toBe(1_000);
     await t.tick();
     expect(t.timers.at(-1)!.ms).toBe(2_000);
-    t.server.down = false;
+    t.server.unreachable = "";
     await t.tick();
     expect(t.voice.state().status).toBe("live");
+    // Every try used the join already held.
+    expect(t.server.joins).toBe(1);
+  });
+
+  it("never runs two connections at once, so ending the show closes every one", async () => {
+    const t = setup();
+    t.voice.start(track());
+    await t.settle();
+    let release = () => {};
+    t.gate.wait = new Promise<void>((resolve) => (release = resolve));
+    Object.assign(t.server, { plan: "prepare", backup: "b" });
+    await t.tick();
+    // The room in use drops while the next one is still connecting.
+    t.sending.get("a")!.drop();
+    await t.tick();
+    release();
+    await t.settle();
+    await t.tick();
+    t.voice.stop();
+    expect([...t.open].every((sent) => (sent as FakeTrack).stopped)).toBe(true);
+    expect(t.sending.size).toBe(0);
+  });
+
+  it("asks for one join only when the next provider cannot be had or reached", async () => {
+    for (const unreachable of ["", "b"]) {
+      const t = setup();
+      t.voice.start(track());
+      await t.settle();
+      Object.assign(t.server, { plan: "prepare", backup: unreachable === "" ? null : "b", unreachable });
+      for (let i = 0; i < 8; i += 1) await t.tick();
+      expect(t.server.joins).toBe(2);
+      // The show then moves there: one more join, however many tries it takes to get in.
+      if (unreachable === "") continue;
+      Object.assign(t.server, { active: "b", backup: null, plan: "stay" });
+      for (let i = 0; i < 8; i += 1) await t.tick();
+      expect(t.server.joins).toBe(3);
+      expect(t.voice.state().status).toBe("reconnecting");
+      t.server.unreachable = "";
+      await t.tick();
+      expect(t.voice.state().status).toBe("live");
+      expect(t.server.joins).toBe(3);
+    }
   });
 
   it("says voice is not available when no join was ever had", async () => {

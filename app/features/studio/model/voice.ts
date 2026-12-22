@@ -22,6 +22,7 @@ export type DjVoiceDeps = {
   readonly setTimer?: (work: () => void, ms: number) => () => void;
 };
 
+type Answer = NonNullable<Awaited<ReturnType<VoiceApi["join"]>>>;
 type Room = { join: VoiceJoin; publisher: Publisher; track: MediaStreamTrack; dropAtMs: number | null };
 
 const defaultTimer = (work: () => void, ms: number) => {
@@ -34,6 +35,9 @@ const defaultTimer = (work: () => void, ms: number) => {
  * and between those asks which provider the show is on. When a switch is planned it also sends to the next provider, and
  * after a switch it keeps sending to the old one for as long as a listener's join there can still be running, so no
  * listener hears a gap. Each room gets its own copy of the microphone track, so leaving one does not silence another.
+ *
+ * One step runs at a time. Every join counts minutes on the provider, so a room that could not be reached, or that
+ * dropped, is tried again with the join already held until that join is about to run out.
  */
 export function createDjVoice(deps: DjVoiceDeps) {
   const { api, loadPublisher, settings, now = Date.now, setTimer = defaultTimer } = deps;
@@ -45,6 +49,14 @@ export function createDjVoice(deps: DjVoiceDeps) {
   let stopTimer: (() => void) | null = null;
   /** Grows on every start and stop, so a late answer from an earlier run is dropped. */
   let run = 0;
+  /** The run whose step is running now, so two never overlap. */
+  let busyRun: number | null = null;
+  /** The room in use dropped while a step was running. */
+  let dropped = false;
+  /** A join whose room is still to be reached. */
+  let pending: Answer | null = null;
+  /** The next provider has been asked for once since the last renewal or switch. */
+  let prepareTried = false;
   const listeners = new Set<() => void>();
 
   const set = (change: Partial<DjVoice>) => {
@@ -64,11 +76,22 @@ export function createDjVoice(deps: DjVoiceDeps) {
     stopTimer?.();
     stopTimer = setTimer(() => void step(mine), ms);
   };
-  const failed = (mine: number) => {
+  /** `behind`: listeners may be where the DJ is not, even though the old room still works. */
+  const failed = (mine: number, behind = false) => {
     failures += 1;
-    if (!rooms.has(activeId ?? "")) set({ status: activeId === null ? "unavailable" : "reconnecting" });
+    if (behind || !rooms.has(activeId ?? "")) set({ status: activeId === null ? "unavailable" : "reconnecting" });
     const { retryBaseMs, retryMaxMs } = settings();
     schedule(mine, Math.min(retryMaxMs, retryBaseMs * 2 ** Math.min(failures - 1, 20)));
+  };
+  /** The provider ended a connection. */
+  const lost = (mine: number, key: string, room: Room) => {
+    if (run !== mine || rooms.get(key) !== room) return;
+    close(key);
+    if (key !== activeId) return;
+    pending = { join: room.join, backup: null };
+    if (busyRun !== mine) return failed(mine);
+    dropped = true;
+    set({ status: "reconnecting" });
   };
 
   /** Makes sure the microphone is going to this join's room. False when it could not. */
@@ -85,11 +108,7 @@ export function createDjVoice(deps: DjVoiceDeps) {
     const track = mic.clone();
     const room: Room = { join, publisher, track, dropAtMs: null };
     try {
-      await publisher.connect(join, track, () => {
-        if (run !== mine || rooms.get(key) !== room) return;
-        close(key);
-        if (key === activeId) failed(mine);
-      });
+      await publisher.connect(join, track, () => lost(mine, key, room));
     } catch {
       track.stop();
       await publisher.disconnect().catch(() => undefined);
@@ -101,20 +120,36 @@ export function createDjVoice(deps: DjVoiceDeps) {
       return false;
     }
     track.enabled = mic.enabled;
+    close(key);
     rooms.set(key, room);
     return true;
   };
 
+  const stale = (join: VoiceJoin) => now() >= join.expiresAtUtcMs - settings().renewBeforeExpiryMs;
+
+  /** A failed pre-connection is not tried again until the next renewal; it never costs the DJ the room they are on. */
+  const standBy = async (mine: number, backup: VoiceJoin | null): Promise<void> => {
+    if (backup === null) return;
+    prepareTried = true;
+    await enter(mine, backup);
+  };
+
+  /** The join already held for a room still to be reached, or a new one. */
+  const nextJoin = async (): Promise<Answer | null> => (pending !== null && !stale(pending.join) ? pending : api.join(settings().retryMaxMs));
+
   const rejoin = async (mine: number): Promise<void> => {
-    const answer = await api.join(settings().retryMaxMs);
+    const answer = await nextJoin();
     if (run !== mine) return;
-    if (answer === null || !(await enter(mine, answer.join))) {
-      if (run === mine) failed(mine);
+    pending = answer;
+    if (answer === null) return failed(mine);
+    if (!(await enter(mine, answer.join))) {
+      if (run === mine) failed(mine, true);
       return;
     }
+    if (run !== mine) return;
+    pending = null;
     activeId = keyOf(answer.join);
-    // A failed pre-connection is tried again at the next join; it never costs the DJ the room they are on.
-    if (answer.backup !== null) await enter(mine, answer.backup);
+    await standBy(mine, answer.backup);
     if (run !== mine) return;
     const keep = new Set([activeId, ...(answer.backup === null ? [] : [keyOf(answer.backup)])]);
     for (const [key, room] of rooms) {
@@ -126,20 +161,58 @@ export function createDjVoice(deps: DjVoiceDeps) {
     schedule(mine, settings().recheckMs);
   };
 
-  const moved = (found: VoiceState, room: Room): boolean =>
-    found.activeProviderId !== room.join.providerId || (found.plan === "prepare" && ![...rooms.values()].some((r) => r !== room && r.dropAtMs === null));
+  const needsStandby = (found: VoiceState, active: Room): boolean =>
+    found.plan === "prepare" && !prepareTried && ![...rooms.values()].some((room) => room !== active && room.dropAtMs === null);
 
-  const step = async (mine: number): Promise<void> => {
-    if (run !== mine) return;
-    for (const [key, room] of rooms) if (room.dropAtMs !== null && now() >= room.dropAtMs) close(key);
-    const active = rooms.get(activeId ?? "");
-    const { renewBeforeExpiryMs, recheckMs } = settings();
-    if (active === undefined || now() >= active.join.expiresAtUtcMs - renewBeforeExpiryMs) return rejoin(mine);
+  /** Between renewals: what the server says about the show, and whether that calls for another room. */
+  const check = async (mine: number, active: Room | undefined): Promise<void> => {
+    const { recheckMs } = settings();
     const found = await api.state(recheckMs);
     if (run !== mine) return;
-    if (found !== null) set({ listenersPaused: found.listenersPaused });
-    if (found !== null && moved(found, active)) return rejoin(mine);
+    if (found !== null) {
+      set({ listenersPaused: found.listenersPaused });
+      // The show has moved on from the room still to be reached.
+      if (pending !== null && found.activeProviderId !== pending.join.providerId) pending = null;
+    }
+    if (active === undefined) return rejoin(mine);
+    if (found !== null && found.activeProviderId !== active.join.providerId) {
+      prepareTried = false;
+      return rejoin(mine);
+    }
+    if (found !== null && needsStandby(found, active)) {
+      prepareTried = true;
+      return rejoin(mine);
+    }
+    if (found !== null) {
+      failures = 0;
+      set({ status: "live" });
+    }
     schedule(mine, recheckMs);
+  };
+
+  const advance = async (mine: number): Promise<void> => {
+    for (const [key, room] of rooms) if (room.dropAtMs !== null && now() >= room.dropAtMs) close(key);
+    const active = rooms.get(activeId ?? "");
+    if (active !== undefined && stale(active.join)) {
+      prepareTried = false;
+      return rejoin(mine);
+    }
+    if (active === undefined && pending === null) return rejoin(mine);
+    return check(mine, active);
+  };
+
+  const step = async (mine: number): Promise<void> => {
+    if (run !== mine || busyRun === mine) return;
+    busyRun = mine;
+    try {
+      await advance(mine);
+    } finally {
+      if (busyRun === mine) busyRun = null;
+    }
+    if (run === mine && dropped) {
+      dropped = false;
+      failed(mine);
+    }
   };
 
   const stop = () => {
@@ -150,6 +223,9 @@ export function createDjVoice(deps: DjVoiceDeps) {
     mic = null;
     activeId = null;
     failures = 0;
+    pending = null;
+    prepareTried = false;
+    dropped = false;
     set({ status: "off", listenersPaused: false });
   };
 

@@ -93,7 +93,7 @@ test.describe("Live page", () => {
     await page.getByRole("button", { name: "Mute", exact: true }).click();
     await expect(page.locator("[data-onair]")).toContainText("Muted");
     await page.getByRole("button", { name: "Unmute" }).click();
-    await expect(page.locator("[data-onair]")).toContainText("Mic live");
+    await expect(page.locator("[data-onair]")).toContainText("Voice off");
   });
 
   test("does not go live when the microphone is refused", async ({ page }) => {
