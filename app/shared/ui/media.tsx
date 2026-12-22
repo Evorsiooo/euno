@@ -47,11 +47,11 @@ export function Box({ className, children }: { className?: string; children: Rea
   return <div className={cx("flex min-w-0 items-center gap-3 rounded-surface border border-line bg-surface p-3", className)}>{children}</div>;
 }
 
-/** A person as a round initial, ringed while they talk. */
-export function Avatar({ name, talking = false }: { name: string; talking?: boolean }) {
+/** A person as a round initial, ringed while they talk. In a table row it is small, outlined and two letters. */
+export function Avatar({ name, talking = false, small = false }: { name: string; talking?: boolean; small?: boolean }) {
   return (
-    <span aria-hidden="true" className={cx("flex size-10 shrink-0 items-center justify-center rounded-pill bg-surface-muted font-semibold uppercase", talking && "ring-2 ring-synced ring-offset-2 ring-offset-surface")}>
-      {name.slice(0, 1)}
+    <span aria-hidden="true" className={cx("flex shrink-0 items-center justify-center rounded-pill bg-surface-muted font-semibold uppercase", small ? "size-8 border border-line text-caption text-fg-muted" : "size-10", talking && "ring-2 ring-synced ring-offset-2 ring-offset-surface")}>
+      {name.slice(0, small ? 2 : 1)}
     </span>
   );
 }
