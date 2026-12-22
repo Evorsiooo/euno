@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Button } from "../../../shared/ui/button";
 import { ConfirmDialog } from "../../../shared/ui/dialog";
 import { Icon } from "../../../shared/ui/icons";
@@ -68,8 +69,39 @@ function OffAir({ show, isAdmin }: { show: Extract<StudioState, { phase: "off" }
 
 const isOpen = (mic: MicState) => mic === "live" || mic === "muted" || mic === "silenced";
 
+/** Mute, Unmute or opening the microphone again: on the DJ's own card, and in the page bar once that is out of sight. */
+function MicButton({ className }: { className?: string }) {
+  const mic = useStudioMic();
+  if (!isOpen(mic)) {
+    return (
+      <Button variant="strong" className={className} disabled={mic === "asking"} onClick={() => void studioMic.turnOn()}>
+        Turn microphone on
+      </Button>
+    );
+  }
+  return (
+    <Button variant={mic === "live" ? "secondary" : "strong"} className={className} onClick={() => studioMic.toggleMute()}>
+      <Icon name={mic === "live" ? "mic" : "mic-off"} />
+      {mic === "live" ? "Mute" : "Unmute"}
+    </Button>
+  );
+}
+
+/** Whether any of an element shows below the page bar. True until the browser has said otherwise. */
+function useInSight(element: HTMLElement | null): boolean {
+  const [inSight, setInSight] = useState(true);
+  useEffect(() => {
+    if (element === null) return undefined;
+    const covered = document.querySelector("main header")?.getBoundingClientRect().bottom ?? 0;
+    const observer = new IntersectionObserver(([entry]) => setInSight(entry?.isIntersecting ?? true), { rootMargin: `-${Math.max(0, Math.round(covered))}px 0px 0px 0px` });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [element]);
+  return inSight;
+}
+
 /** The DJ, as listeners have them: who, what the microphone is doing, and its level. */
-function OnAirPanel({ name }: { name: string }) {
+function OnAirPanel({ name, control }: { name: string; control: (element: HTMLElement | null) => void }) {
   const mic = useStudioMic();
   const voice = useDjVoice();
   const level = useMicLevel(mic === "live");
@@ -81,33 +113,26 @@ function OnAirPanel({ name }: { name: string }) {
       {voice.listenersPaused ? <Notice tone="warn">Live voice is paused. Listeners hear music.</Notice> : null}
       {voice.status === "reconnecting" ? <Notice tone="warn">Reconnecting voice</Notice> : null}
       {voice.status === "unavailable" ? <Notice tone="warn">Live voice is not available. Listeners hear music.</Notice> : null}
-      <Box>
+      <Box className="flex-wrap">
         <Avatar name={name} talking={mic === "live" && level > 40} />
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-w-0 flex-1 basis-20 flex-col">
           <span className="font-semibold break-anywhere">{name}</span>
           <span className="text-caption text-fg-muted">You · {state}</span>
         </div>
         <LevelBars level={level} />
+        <span ref={control} className="flex min-w-0 justify-end">
+          <MicButton />
+        </span>
       </Box>
     </Panel>
   );
 }
 
-/** Mute and End broadcast, at the end of the page bar. */
-function LiveActions({ show }: { show: Extract<StudioState, { phase: "live" }> }) {
-  const mic = useStudioMic();
+/** The end of the page bar: End broadcast, and Mute while the DJ's card is scrolled away. */
+function LiveActions({ show, micInSight }: { show: Extract<StudioState, { phase: "live" }>; micInSight: boolean }) {
   return (
     <>
-      {isOpen(mic) ? (
-        <Button variant={mic === "live" ? "secondary" : "strong"} onClick={() => studioMic.toggleMute()}>
-          <Icon name={mic === "live" ? "mic" : "mic-off"} />
-          {mic === "live" ? "Mute" : "Unmute"}
-        </Button>
-      ) : (
-        <Button variant="strong" disabled={mic === "asking"} onClick={() => void studioMic.turnOn()}>
-          Turn microphone on
-        </Button>
-      )}
+      {micInSight ? null : <MicButton />}
       <ConfirmDialog
         trigger={
           <Button variant="end" className="ml-1" disabled={show.ending}>
@@ -126,21 +151,21 @@ function LiveActions({ show }: { show: Extract<StudioState, { phase: "live" }> }
 }
 
 /** The live desk: who is on and the pads, beside the music and the Library to add from. */
-function Desk({ show, name }: { show: Extract<StudioState, { phase: "live" }>; name: string }) {
+function Desk({ show, name, control }: { show: Extract<StudioState, { phase: "live" }>; name: string; control: (element: HTMLElement | null) => void }) {
   const queue = useQueue();
   return (
     <>
       {show.commandFailed ? <Notice tone="error" className="rounded-none">That did not work. Try again.</Notice> : null}
       <Workspace>
         <Column className="tablet:w-70 tablet:shrink-0 tablet:overflow-y-auto tablet:border-r tablet:border-b-0 desktop:w-pane">
-          <OnAirPanel name={name} />
+          <OnAirPanel name={name} control={control} />
           <PadsSection />
         </Column>
         <ColumnGroup>
-          <Column className="desktop:flex-1 desktop:basis-0">
+          <Column className="desktop:basis-0 desktop:grow-3">
             <QueueSection state={queue} />
           </Column>
-          <Column className="desktop:flex-1 desktop:basis-0">
+          <Column className="desktop:basis-0 desktop:grow-2">
             <AddPanel onAdd={(trackId, position) => queue.change({ type: "autodj.queue", payload: { trackId, position } })} />
           </Column>
         </ColumnGroup>
@@ -152,6 +177,8 @@ function Desk({ show, name }: { show: Extract<StudioState, { phase: "live" }>; n
 /** The Studio's Live page: going live, running the show and ending it. */
 export function LiveScreen({ isAdmin, name }: { isAdmin: boolean; name: string }) {
   const show = useStudioShow();
+  const [micControl, setMicControl] = useState<HTMLElement | null>(null);
+  const micInSight = useInSight(micControl);
   return (
     <div className={show.phase === "live" ? "flex min-w-0 flex-1 flex-col tablet:h-under-onair tablet:flex-none" : "flex min-w-0 flex-1 flex-col"}>
       <TopBar
@@ -164,9 +191,9 @@ export function LiveScreen({ isAdmin, name }: { isAdmin: boolean; name: string }
             <span className="max-w-full min-w-0 rounded-pill bg-surface-muted px-3 py-1 text-caption font-semibold break-anywhere text-fg-muted">{show.phase === "starting" ? "Getting ready" : "OFF AIR"}</span>
           )
         }
-        {...(show.phase === "live" ? { end: <LiveActions show={show} /> } : {})}
+        {...(show.phase === "live" ? { end: <LiveActions show={show} micInSight={micInSight} /> } : {})}
       />
-      {show.phase === "live" ? <Desk show={show} name={name} /> : show.phase === "off" ? <OffAir show={show} isAdmin={isAdmin} /> : null}
+      {show.phase === "live" ? <Desk show={show} name={name} control={setMicControl} /> : show.phase === "off" ? <OffAir show={show} isAdmin={isAdmin} /> : null}
     </div>
   );
 }

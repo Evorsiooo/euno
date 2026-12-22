@@ -80,7 +80,7 @@ function Upcoming({ tracks, offsetMs, paused, busy, change }: UpcomingProps) {
             className="flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 rounded-control py-1.5 hover:bg-control-hover"
           >
             <Cover url={track.coverUrl} />
-            <SongText wide title={track.title} artist={track.artist} {...(track.changeable ? (paused ? {} : { meta: starts }) : { meta: "Starting now" })} />
+            <SongText row title={track.title} artist={track.artist} {...(track.changeable ? (paused ? {} : { meta: starts }) : { meta: "Starting now" })} />
             {track.changeable ? (
               <span className="flex gap-0.5">
                 <IconButton icon="top" focusableWhenDisabled label={`Play next: ${name}`} title="Play next" disabled={busy || first} onClick={act("autodj.move", { itemId: track.itemId, direction: "top" })} />

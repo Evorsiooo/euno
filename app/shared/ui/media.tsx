@@ -14,11 +14,26 @@ export function Cover({ url, size = "row", paused = false }: { url: string | nul
   );
 }
 
-/** One song in a list: picture, title and artist, a line under them, and its buttons. */
-export function SongText({ title, artist, meta, wide = false }: { title: string; artist: string; meta?: string; wide?: boolean }) {
+type SongTextProps = { title: string; artist: string; meta?: string; row?: boolean };
+
+/**
+ * One song in a list: picture, title and artist, a line under them, and its buttons. In a `row` (a list the DJ reorders)
+ * the title is one line and the artist sits with what is under it, so each song stays two lines high.
+ */
+export function SongText({ title, artist, meta, row = false }: SongTextProps) {
+  const full = artist === "" ? title : `${title} · ${artist}`;
+  if (row) {
+    const under = [artist, meta].filter(Boolean).join(" · ");
+    return (
+      <span className="flex min-w-0 flex-1 basis-28 flex-col" title={full}>
+        <span className="line-clamp-1 min-w-0 font-medium break-anywhere">{title}</span>
+        {under === "" ? null : <span className="line-clamp-1 min-w-0 text-caption break-anywhere text-fg-muted tabular-nums">{under}</span>}
+      </span>
+    );
+  }
   return (
-    <span className={cx("flex min-w-0 flex-1 flex-col", wide ? "basis-40" : "basis-24")}>
-      <span className="line-clamp-2 min-w-0 break-anywhere" title={artist === "" ? title : `${title} · ${artist}`}>
+    <span className="flex min-w-0 flex-1 basis-24 flex-col">
+      <span className="line-clamp-2 min-w-0 break-anywhere" title={full}>
         <span className="font-medium">{title}</span>
         {artist === "" ? null : <span className="text-fg-muted"> · {artist}</span>}
       </span>
