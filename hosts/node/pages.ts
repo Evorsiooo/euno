@@ -46,7 +46,7 @@ function securityHeaders(pathname: string): Record<string, string> {
   return {
     "x-content-type-options": "nosniff",
     "referrer-policy": "strict-origin-when-cross-origin",
-    ...(pathname === "/embed" || pathname === "/embed/" ? {} : { "content-security-policy": "frame-ancestors 'self'" }),
+    ...(pathname === "/embed" ? {} : { "content-security-policy": "frame-ancestors 'self'" }),
   };
 }
 

@@ -82,6 +82,12 @@ function stillAirs(show: StoredShow, today: number): boolean {
   return last === null || last >= today - 1;
 }
 
+/** Whether this save would add a show that can still air when the limit is reached. Bringing a finished one back counts. */
+function overLimit(shows: readonly StoredShow[], before: StoredShow | null, after: Pick<StoredShow, "repeat" | "startDate" | "untilDate">, today: number, most: number): boolean {
+  const adds = before === null || (!stillAirs(before, today) && stillAirs({ ...before, ...after }, today));
+  return adds && shows.filter((show) => stillAirs(show, today)).length >= most;
+}
+
 function findShow(shows: readonly StoredShow[], id: string | undefined): StoredShow | null {
   return id === undefined ? null : (shows.find((show) => show.id === id) ?? null);
 }
@@ -156,10 +162,12 @@ export function makeScheduleRuntime(deps: ScheduleDeps): ScheduleRuntime {
       const done = await retryWrite(async (revision, shows) => {
         const before = findShow(shows, input.id);
         const today = dayNumberAt(deps.now(), timeZone);
-        if (before === null && (input.id !== undefined || shows.filter((show) => stillAirs(show, today)).length >= settings.maxShows)) {
+        const full = overLimit(shows, before, shape, today, settings.maxShows);
+        if (before === null && (input.id !== undefined || full)) {
           outcome = { result: input.id === undefined ? "invalid" : "not_found" };
           return "stop";
         }
+        if (full) return "stop";
         const origin = before === null ? { id: deps.newId(), createdAtUtcMs: deps.now() } : before;
         const rule: ShowRule = { id: origin.id, title, description, djIds, ...shape };
         const clash = findConflict(rule, shows, timeZone, settings.conflictCheckDays, settings.maxDurationMinutes, today);

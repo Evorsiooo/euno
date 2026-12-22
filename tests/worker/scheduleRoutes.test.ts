@@ -179,6 +179,9 @@ describe("Schedule routes", () => {
     expect((await save(t, admin, show({ repeat: "none", startDate: "2026-02-01" }))).status).toBe(200);
     expect((await save(t, admin, show({ title: "Next", repeat: "none", startDate: "2026-04-01" }))).status).toBe(200);
     expect((await save(t, admin, show({ title: "Too many", repeat: "none", startDate: "2026-05-01" }))).status).toBe(400);
+    const old = (await adminList(t, admin)).shows.find((entry) => entry.title === "Morning Show")!.id;
+    expect((await save(t, admin, show({ id: old, repeat: "none", startDate: "2026-06-01" }))).status).toBe(400);
+    expect((await save(t, admin, show({ id: old, repeat: "none", startDate: "2026-02-02" }))).status).toBe(200);
   });
 
   it("follows the station's time zone setting", async () => {
