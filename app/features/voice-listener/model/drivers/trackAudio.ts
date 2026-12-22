@@ -7,6 +7,7 @@ export interface TrackAudio {
   add(track: MediaStreamTrack): void;
   remove(trackId: string): void;
   ids(): readonly string[];
+  tracks(): readonly MediaStreamTrack[];
   clear(): void;
   isBlocked(): boolean;
   resume(): Promise<void>;
@@ -18,6 +19,7 @@ export function createTrackAudio(
   makeElement: () => HTMLMediaElement = () => document.createElement("audio"),
 ): TrackAudio {
   const elements = new Map<string, HTMLMediaElement>();
+  const held = new Map<string, MediaStreamTrack>();
   let volume = 1;
   /** Tracks the browser refused to start. A track that leaves takes its entry with it. */
   const blocked = new Set<string>();
@@ -33,6 +35,7 @@ export function createTrackAudio(
       element.volume = volume;
       element.srcObject = new MediaStream([track]);
       elements.set(track.id, element);
+      held.set(track.id, track);
       host.append(element);
       // A browser may refuse to start audio before a tap.
       void Promise.resolve(element.play?.()).catch(() => {
@@ -44,12 +47,15 @@ export function createTrackAudio(
       if (element === undefined) return;
       drop(element);
       elements.delete(trackId);
+      held.delete(trackId);
       blocked.delete(trackId);
     },
     ids: () => [...elements.keys()],
+    tracks: () => [...held.values()],
     clear(): void {
       for (const element of elements.values()) drop(element);
       elements.clear();
+      held.clear();
       blocked.clear();
     },
     isBlocked: () => blocked.size > 0,

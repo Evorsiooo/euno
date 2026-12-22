@@ -24,6 +24,9 @@ export interface GainLike {
   value: number;
 }
 
+/** A one-off sound source, as far as a jingle needs it. */
+type SoundSource = { buffer: unknown; onended: unknown; connect(next: unknown): unknown; start(): void; stop(): void };
+
 /** The part of the Web Audio context the player uses. */
 export interface AudioContextLike {
   readonly currentTime: number;
@@ -33,6 +36,9 @@ export interface AudioContextLike {
   createMediaElementSource(element: DeckElement): { connect(next: unknown): { connect(next: unknown): unknown } };
   readonly destination: unknown;
   addEventListener(type: "statechange", listener: () => void): void;
+  /** For jingle pads; a context without them plays none. */
+  decodeAudioData?(data: ArrayBuffer): Promise<unknown>;
+  createBufferSource?(): unknown;
 }
 
 /** Timers the host uses. Tests replace them. */
@@ -74,6 +80,12 @@ export class DeckHost {
   private readonly o: DeckHostOptions;
   private readonly gains: Record<DeckId, { readonly gain: GainLike }>;
   private readonly master: { readonly gain: GainLike; connect(next: unknown): unknown };
+  /** After the volume: lowers the music under a live voice. */
+  private readonly duck: { readonly gain: GainLike; connect(next: unknown): unknown };
+  private readonly pads: { readonly gain: GainLike; connect(next: unknown): unknown };
+  private readonly jingles = new Set<SoundSource>();
+  /** Grows when jingles are stopped, so one still being decoded does not start afterwards. */
+  private jingleRun = 0;
   private readonly generation: Record<DeckId, number> = { A: 0, B: 0 };
   private readonly expectedPause: Record<DeckId, boolean> = { A: false, B: false };
   private readonly rampTimer: Partial<Record<DeckId, number>> = {};
@@ -86,13 +98,18 @@ export class DeckHost {
     const { context, elements } = options;
     // Each deck has its own gain (fades run on the audio clock); both go through one master gain (the volume).
     this.master = context.createGain();
-    this.master.connect(context.destination);
     const makeGain = (deck: DeckId): { readonly gain: GainLike } => {
       const node = context.createGain();
       context.createMediaElementSource(elements[deck]).connect(node).connect(this.master);
       return node;
     };
     this.gains = { A: makeGain("A"), B: makeGain("B") };
+    this.duck = context.createGain();
+    this.duck.connect(context.destination);
+    this.master.connect(this.duck);
+    // Jingles go past the gain that lowers the music, and follow the volume.
+    this.pads = context.createGain();
+    this.pads.connect(context.destination);
     for (const deck of ["A", "B"] as const) this.listen(deck);
     context.addEventListener("statechange", () => {
       if (context.state !== "running") this.o.send((now) => ({ type: "audio_interrupted", now }));
@@ -102,6 +119,44 @@ export class DeckHost {
   /** The listener's volume, `0` to `1`. It applies to both decks. */
   setVolume(volume: number): void {
     this.master.gain.value = Math.min(1, Math.max(0, volume));
+    this.pads.gain.value = this.master.gain.value;
+  }
+
+  setDuck(gain: number): void {
+    const target = Math.min(1, Math.max(0, gain));
+    // Eased where the browser can, so the step down is not a click.
+    const param = this.duck.gain as GainLike & { setTargetAtTime?: (value: number, at: number, constant: number) => unknown };
+    if (param.setTargetAtTime === undefined) param.value = target;
+    else param.setTargetAtTime(target, this.o.context.currentTime, 0.05);
+  }
+
+  /** Plays a jingle over the music at the listener's volume. Resolves when it has finished or been stopped, or at once when it cannot be played. */
+  async playJingle(data: ArrayBuffer): Promise<void> {
+    const { context } = this.o;
+    if (context.state !== "running" || context.decodeAudioData === undefined || context.createBufferSource === undefined) return;
+    const run = this.jingleRun;
+    try {
+      const source = context.createBufferSource() as SoundSource;
+      source.buffer = await context.decodeAudioData(data);
+      if (run !== this.jingleRun) return;
+      source.connect(this.pads);
+      this.jingles.add(source);
+      await new Promise<void>((resolve) => {
+        source.onended = () => {
+          this.jingles.delete(source);
+          resolve();
+        };
+        source.start();
+      });
+    } catch {
+      // Not a sound this browser can read: the music goes on.
+    }
+  }
+
+  /** The listener stopped listening: nothing of a jingle goes on. */
+  stopJingles(): void {
+    this.jingleRun += 1;
+    for (const source of this.jingles) source.stop();
   }
 
   /** Whether this device can change speed without changing pitch (tempo matching needs it). */

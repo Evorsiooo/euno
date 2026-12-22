@@ -97,16 +97,11 @@
   height: calc(100dvh - var(--onair-height, 0px));
 }
 
-/* A workspace screen does not scroll as a page, so it keeps no room for the page's scrollbar. */
-@media (width >= 80rem) {
+/* A workspace screen does not scroll as a page from tablet width, so it keeps no room for the page's scrollbar. */
+@media (width >= 48rem) {
   html:has([data-workspace]) {
     scrollbar-gutter: auto;
   }
-}
-
-/* A workspace screen: everything under the page bar, so each of its columns scrolls on its own. */
-@utility h-below-bar {
-  height: calc(100dvh - var(--spacing-bar) - var(--onair-height, 0px));
 }
 
 /* Bottom padding that keeps a bar clear of a phone's home indicator, never less than the normal 8 px. */

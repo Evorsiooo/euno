@@ -51,7 +51,7 @@ export function PadsSection() {
   const unheard = !airMix.mixed() || voice.status !== "live" || voice.listenersPaused;
   return (
     <Panel title="Jingle pads">
-      {unheard ? <Notice tone="warn">Listeners cannot hear the pads right now.</Notice> : null}
+      {unheard ? <Notice tone="warn">Without live voice, listeners hear the pads a few seconds late.</Notice> : null}
       {failed ? (
         <ErrorState title="Could not load the jingles" action={<Button onClick={retry}>Try again</Button>}>
           Your microphone still works.
@@ -79,7 +79,7 @@ export function PadsSection() {
           </div>
         </>
       )}
-      <p className="text-caption text-fg-muted">Listeners hear a jingle through your live voice.</p>
+      <p className="text-caption text-fg-muted">Listeners hear a jingle as you press it.</p>
     </Panel>
   );
 }

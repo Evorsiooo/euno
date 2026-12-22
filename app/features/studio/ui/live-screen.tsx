@@ -4,7 +4,7 @@ import { Icon } from "../../../shared/ui/icons";
 import { Avatar, Box, LevelBars } from "../../../shared/ui/media";
 import { Notice } from "../../../shared/ui/notice";
 import { TopBar } from "../../../shared/ui/top-bar";
-import { Column, Panel, Workspace } from "../../../shared/ui/workspace";
+import { Column, ColumnGroup, Panel, Workspace } from "../../../shared/ui/workspace";
 import type { MicState } from "../model/mic";
 import { studioMic, studioShow, useDjVoice, useMicLevel, useStudioMic, useStudioShow } from "../model/show";
 import type { StudioState } from "../model/session";
@@ -132,14 +132,16 @@ function Desk({ show, name }: { show: Extract<StudioState, { phase: "live" }>; n
     <>
       {show.commandFailed ? <Notice tone="error" className="rounded-none">That did not work. Try again.</Notice> : null}
       <Workspace>
-        <Column className="desktop:w-pane desktop:shrink-0">
-          <OnAirPanel name={name} />
-          <PadsSection />
-        </Column>
-        <Column className="desktop:flex-1 desktop:basis-0">
-          <QueueSection state={queue} />
-        </Column>
-        <Column className="desktop:flex-1 desktop:basis-0">
+        <ColumnGroup>
+          <Column className="desktop:w-pane desktop:shrink-0">
+            <OnAirPanel name={name} />
+            <PadsSection />
+          </Column>
+          <Column className="desktop:flex-1 desktop:basis-0">
+            <QueueSection state={queue} />
+          </Column>
+        </ColumnGroup>
+        <Column className="tablet:flex-1 tablet:basis-0 tablet:overflow-y-auto">
           <AddPanel onAdd={(trackId, position) => queue.change({ type: "autodj.queue", payload: { trackId, position } })} />
         </Column>
       </Workspace>
@@ -151,9 +153,10 @@ function Desk({ show, name }: { show: Extract<StudioState, { phase: "live" }>; n
 export function LiveScreen({ isAdmin, name }: { isAdmin: boolean; name: string }) {
   const show = useStudioShow();
   return (
-    <div className="flex min-w-0 flex-1 flex-col">
+    <div className={show.phase === "live" ? "flex min-w-0 flex-1 flex-col tablet:h-under-onair tablet:flex-none" : "flex min-w-0 flex-1 flex-col"}>
       <TopBar
         title="Live"
+        pinned={show.phase === "live"}
         tools={
           show.phase === "live" ? (
             <LiveStatus show={show} />

@@ -2,11 +2,20 @@ import type { ReactNode } from "react";
 import { cx } from "./cx";
 
 /*
- * The layout of a live or editing screen: columns side by side under the page bar, each with its own head and its own
- * scroll (desktop). Below desktop width the columns stack and the page scrolls.
+ * The layout of a live or editing screen: columns under the page bar, each with its own head and its own scroll. The
+ * screen around it is one window high from tablet width; on a phone the columns stack and the page scrolls.
  */
 export function Workspace({ children }: { children: ReactNode }) {
-  return <div data-workspace className="flex min-w-0 flex-col desktop:h-below-bar desktop:flex-row">{children}</div>;
+  return (
+    <div data-workspace className="flex min-w-0 flex-col tablet:min-h-0 tablet:flex-1 tablet:flex-row">
+      {children}
+    </div>
+  );
+}
+
+/** Columns that share one scrolling column between tablet and desktop width, and stand side by side from desktop. */
+export function ColumnGroup({ children }: { children: ReactNode }) {
+  return <div className="flex min-w-0 flex-col tablet:flex-1 tablet:basis-0 tablet:overflow-y-auto tablet:border-r tablet:border-line desktop:contents">{children}</div>;
 }
 
 export function Column({ className, children }: { className?: string; children: ReactNode }) {
@@ -17,7 +26,7 @@ export function Column({ className, children }: { className?: string; children: 
 export function Panel({ title, count, actions, className, children }: { title: string; count?: string; actions?: ReactNode; className?: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="flex min-w-0 flex-col">
-      <div className="z-1 flex min-h-bar min-w-0 flex-wrap items-center gap-2 border-b border-line bg-canvas px-3 desktop:sticky desktop:top-0 desktop:px-4">
+      <div className="z-1 flex min-h-bar min-w-0 flex-wrap items-center gap-2 border-b border-line bg-canvas px-3 tablet:sticky tablet:top-0 desktop:px-4">
         <h2 className="min-w-0 text-body font-semibold break-anywhere">{title}</h2>
         {count === undefined ? null : <span className="text-caption text-fg-muted tabular-nums">{count}</span>}
         {actions === undefined ? null : <div className="ml-auto flex min-w-0 items-center gap-2 py-1">{actions}</div>}

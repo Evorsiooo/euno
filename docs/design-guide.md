@@ -30,7 +30,7 @@ These come before everything below. Euno's Studio and Admin follow a station adm
 **What every screen does**
 - **Work stays on one screen.** What a person uses again and again is visible, not behind a button. Adding songs during a show is a column, not a dialog. Dialogs ask yes or no; the side panel creates.
 - **The page bar holds the state and the screen's actions.** No second bar saying the same thing.
-- **Columns scroll, the page does not,** on a desktop live or editing screen. Below desktop width they stack and the page scrolls.
+- **Columns scroll, the page does not,** on a live or editing screen from tablet width. On a phone they stack, the page scrolls, and a bar that says something is live stays at the top.
 - **Rows act in place:** picture, text, a line under it, icon buttons at the end, each with a name that says what it acts on.
 - **A change shows at once.** A confirmation only for what cannot be taken back.
 

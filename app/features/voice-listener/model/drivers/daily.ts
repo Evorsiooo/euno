@@ -58,6 +58,7 @@ export function createDailyDriver(
       call = next;
     },
     isAudioBlocked: () => audio.isBlocked(),
+    voiceTracks: () => audio.tracks(),
     resumeAudio: () => audio.resume(),
     setVolume: (next: number) => audio.setVolume(next),
     async disconnect(): Promise<void> {
