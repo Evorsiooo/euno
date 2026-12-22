@@ -322,7 +322,7 @@ Open review findings for step 3:
 - [x] Node host pages: security headers decided (`/embed` stays frameable) and an ETag or equal outside `assets/` (RM step 3, R pr-90) Built on both hosts: only `/embed` may be framed by other sites, and pages carry an ETag.
 
 #### Step 4: live studio and replays
-- [ ] Simple Mode: state strip, mic button, End broadcast far from the mic, phone order (UX4.3, F4)
+- [x] Simple Mode: state strip, mic button, End broadcast far from the mic, phone order (UX4.3, F4) (R pr-155)
 - [x] Go live and End broadcast dialogs; one show per channel; admin "Take over" (UX4.3, ADR4.3)
 - [x] Persistent studio controller: navigation, closing a tab or moving to Admin does not end the show; lease ends it after the grace time (F4, ADR4.3)
 - [x] On air bar on every shell with time, mic state, Return to Studio, connection-lost countdown (UX4.1)
@@ -336,7 +336,7 @@ Open review findings for step 3:
 - [x] Audio check: permission, input choice, level meter with number and words, Speech or Music toggle, leveller and compressor (UX4.2, F4) Built; the starting values of the compressor are not tuned on a real voice.
 - [ ] DJ Desk Mode: two decks, crossfader with button alternative, three-band EQ, headphone cue, pads; phone note (UX4.4, F4); first to cut
 - [x] Dead-air protection with admin time, level and switch (F4, UX4.3)
-- [ ] Studio commands sent and applied by browsers; listeners mix locally and poll only when a show is live, at the server's pace (ADR1.8)
+- [x] Studio commands sent and applied by browsers; listeners mix locally; listeners who are playing ask at the server's pace, often while a show is live and rarely otherwise (ADR1.8, R pr-153)
 - [x] A loaded track is checked to exist (RM step 4)
 - [ ] Separated replay recording: voice tracks plus command log, stored (F4) Built: each live show is noted with its tracks and times, and the DJ's browser records jingle pads, and the voice while listeners can hear it, in short files straight to storage. Co-host voices are recorded by the host's browser with the rest. Open: a browser that cannot mix records without the pads and co-hosts; not tried on real devices or a real storage service.
 - [x] Studio Replays: edit, publish, unpublish, delete; DJ sees own, admin all (UX4.5)
@@ -361,7 +361,7 @@ Open review findings for step 3:
 
 #### Whole phase and carried items
 - [ ] Every data screen has loading, empty (first run and no match), filled and error states with the listed timings (UX1, DG3)
-- [ ] Studio, upload, Admin code is loaded only when needed, so listeners never download it (ADR3.1) (no phase named)
+- [ ] Studio, upload, Admin code is loaded only when needed, so listeners never download it (ADR3.1) (no phase named) Built: those screens are fetched when opened. An account known to be a listener's does not fetch the Studio's On air bar either (it may once, right after signing in). To be checked by review.
 - [ ] A test scans UI strings for forbidden words, not only server messages (ADR4.6)
 - [ ] A request id in server logs that a signed-out person can quote; one logger (ADR4.6, DG4, RM P2 step 12) (no phase named)
 - [ ] Digits of equal width for timers, BPM and meters (UX2, DG6)

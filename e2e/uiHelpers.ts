@@ -37,15 +37,16 @@ export async function openPage(page: Page, path: string, size: { width: number; 
   await page.waitForFunction(() => (document.querySelector("#root")?.childElementCount ?? 0) > 0);
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await expect(page.locator("#root")).toBeVisible();
+  // A screen that reads its data on load (the setup checklist on /admin) swaps a skeleton for content, and the focusable
+  // controls change with it. Wait until no skeleton is left, so a spec that tags or counts controls sees the settled page.
+  await page.waitForFunction(() => document.querySelector('[role="status"][aria-label^="Loading"]') === null);
   // The account menu fills in when the session read answers. Wait for that, so a spec that counts controls right after
   // loading does not see the menu appear half way (a Sign in link or the signed-in list replaces the placeholder).
+  // Asked after the skeletons, because a screen that has just been fetched may read the session again.
   await page.waitForFunction(() => {
     const slot = document.querySelector('[data-slot="shell.account"]');
     return slot === null || slot.querySelector('nav[aria-label="Account"]') !== null;
   });
-  // A screen that reads its data on load (the setup checklist on /admin) swaps a skeleton for content, and the focusable
-  // controls change with it. Wait until no skeleton is left, so a spec that tags or counts controls sees the settled page.
-  await page.waitForFunction(() => document.querySelector('[role="status"][aria-label^="Loading"]') === null);
 }
 
 /**

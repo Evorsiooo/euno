@@ -109,6 +109,9 @@ test("a replay started in a second tab pauses the one in the first, and the syst
   await page.getByRole("main").getByRole("button", { name: "Play", exact: true }).click();
   await expect(bar(page).getByRole("button", { name: "Pause" })).toBeVisible();
   expect(await page.evaluate(() => navigator.mediaSession?.metadata?.title ?? null)).toBe("Friday Night");
+  // The bar says Pause before the browser has given the first tab the station; pressing in the second any sooner
+  // could let the first one ask last.
+  await expect.poll(() => page.evaluate(async () => (await navigator.locks.query()).held?.length ?? 0)).toBeGreaterThan(0);
   await second.getByRole("main").getByRole("button", { name: "Play", exact: true }).click();
   await expect(bar(second).getByRole("button", { name: "Pause" })).toBeVisible();
   await expect(bar(page).getByRole("button", { name: "Play", exact: true })).toBeVisible();
