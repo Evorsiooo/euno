@@ -315,8 +315,8 @@ Open review findings for step 3:
 
 #### Step 4: live studio and replays
 - [ ] Simple Mode: state strip, mic button, End broadcast far from the mic, phone order (UX4.3, F4)
-- [ ] Go live and End broadcast dialogs; one show per channel; admin "Take over" (UX4.3, ADR4.3)
-- [ ] Persistent studio controller: navigation, closing a tab or moving to Admin does not end the show; lease ends it after the grace time (F4, ADR4.3)
+- [x] Go live and End broadcast dialogs; one show per channel; admin "Take over" (UX4.3, ADR4.3)
+- [x] Persistent studio controller: navigation, closing a tab or moving to Admin does not end the show; lease ends it after the grace time (F4, ADR4.3)
 - [ ] On air bar on every shell with time, mic state, Return to Studio, connection-lost countdown (UX4.1)
 - [ ] Queue: now playing with time left and intro or outro marker, skip, pause, resume, add track, play next, up and down as well as drag (UX4.3)
 - [ ] Jingle pads chosen by the DJ, admin pad count, "Playing" with progress; settle whether a pad ducks the music (UX4.3, F4)

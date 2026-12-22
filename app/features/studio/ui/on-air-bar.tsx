@@ -1,5 +1,6 @@
+import { Button } from "../../../shared/ui/button";
 import { StatusBadge } from "../../../shared/ui/status-badge";
-import { clockText, useNow, useStudioShow } from "../model/show";
+import { clockText, studioShow, useNow, useStudioShow } from "../model/show";
 
 /**
  * The bar on every page while this person is live: ON AIR, the time, and the way back to the Studio.
@@ -8,6 +9,15 @@ import { clockText, useNow, useStudioShow } from "../model/show";
 export function OnAirBar({ showReturn, onReturn }: { showReturn: boolean; onReturn: () => void }) {
   const show = useStudioShow();
   const now = useNow(show.phase === "live");
+  // The Live page says this itself; every other page needs telling that the show is over.
+  if (show.phase === "off" && show.problem === "lost" && showReturn) {
+    return (
+      <div data-onair className="sticky top-0 z-3 flex h-bar min-w-0 items-center gap-3 border-b border-line bg-warn-soft px-3 tablet:px-5">
+        <p role="status" className="min-w-0 text-caption font-semibold">Your broadcast ended. Back on Auto-DJ.</p>
+        <Button variant="secondary" className="ml-auto shrink-0" onClick={() => studioShow.dismiss()}>Dismiss</Button>
+      </div>
+    );
+  }
   if (show.phase !== "live") return null;
   const lost = show.reconnectUntilMs !== null;
   return (

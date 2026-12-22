@@ -87,6 +87,34 @@ test.describe("Live page", () => {
     await expect(page.getByText("Your broadcast ended. Back on Auto-DJ.")).toBeVisible({ timeout: 10_000 });
   });
 
+  test("says on other pages that the show ended", async ({ page }) => {
+    const mock = fresh();
+    await open(page, mock);
+    await goLive(page);
+    await page.getByRole("link", { name: "Audio check" }).first().click();
+    mock.renewStatus = 409;
+    await expect(page.getByText("Your broadcast ended. Back on Auto-DJ.")).toBeVisible({ timeout: 10_000 });
+    await page.getByRole("button", { name: "Dismiss" }).click();
+    await expect(page.locator("[data-onair]")).toHaveCount(0);
+  });
+
+  test("keeps the column headings below both bars when a list is scrolled on air", async ({ page }) => {
+    const cues = { startMs: 0, introMs: null, outroMs: null, endMs: null };
+    const tracks = Array.from({ length: 60 }, (_, i) => ({ id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`, title: `Track ${i}`, artist: "A", album: "B", durationMs: 1000, cues, isJingle: false, allowLoopMix: false }));
+    await page.route("**/api/admin/library**", (route) => json(route, 200, { ok: true, tracks, next: null }));
+    const mock = fresh({ role: "admin" });
+    await open(page, mock);
+    await goLive(page);
+    await page.getByRole("link", { name: "Admin" }).click();
+    await page.getByRole("link", { name: "Library" }).click();
+    await expect(page.getByText("Track 59")).toBeAttached();
+    await page.mouse.wheel(0, 1500);
+    const top = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+    const bar = await top("main header");
+    expect((await top("main thead")).y).toBeGreaterThanOrEqual(bar.y + bar.height - 1);
+  });
+
   test("a DJ is told another DJ is live", async ({ page }) => {
     await open(page, fresh({ heldBy: "alex" }));
     await page.getByRole("button", { name: "Go live" }).click();

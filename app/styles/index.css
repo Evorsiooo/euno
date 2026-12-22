@@ -88,6 +88,11 @@
   top: var(--onair-height, 0);
 }
 
+/* What sticks under the page bar (table headers, side panes). */
+@utility top-below-bar {
+  top: calc(var(--spacing-bar) + var(--onair-height, 0px));
+}
+
 @utility h-under-onair {
   height: calc(100dvh - var(--onair-height, 0px));
 }

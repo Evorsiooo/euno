@@ -170,6 +170,17 @@ describe("what must not drop a running show", () => {
     expect(t.session.state()).toMatchObject({ phase: "live" });
   });
 
+  it("goes back to the show rather than starting over it, when Go live is pressed after that", async () => {
+    const t = setup();
+    t.remembered.write(5);
+    t.override("/api/studio/sync", null);
+    await t.session.resume();
+    expect(t.session.state()).toEqual({ phase: "off", problem: "rejoining" });
+    await t.session.goLive("voice_over_autodj");
+    expect(t.session.state()).toMatchObject({ phase: "live", sinceMs: 5 });
+    expect(paths(t.calls)).not.toContain("command");
+  });
+
   it("sends one forced release when take over is pressed twice", async () => {
     const t = setup();
     await Promise.all([t.session.takeOver("voice_over_autodj"), t.session.takeOver("voice_over_autodj")]);

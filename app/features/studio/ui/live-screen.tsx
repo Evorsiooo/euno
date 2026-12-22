@@ -14,6 +14,7 @@ const PROBLEM = {
   live_elsewhere: "You are already live in another tab or on another device.",
   failed: "Could not go live. Try again.",
   lost: "Your broadcast ended. Back on Auto-DJ.",
+  rejoining: "Could not reach your broadcast. Trying again.",
 } as const;
 
 function OffAir({ show, isAdmin }: { show: Extract<StudioState, { phase: "off" }>; isAdmin: boolean }) {
