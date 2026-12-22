@@ -51,6 +51,13 @@ async function mockStudio(page: Page, mock: Mock): Promise<void> {
     if (body.force === true) mock.heldBy = null;
     return json(route, 200, { ok: true });
   });
+  await page.route("**/api/studio/queue?**", (route) => {
+    const item = (itemId: string, title: string, startsIn: number, changeable: boolean) =>
+      ({ itemId, title, artist: "Band", startUtcMs: Date.now() + startsIn, durationMs: 200_000, introEndsInMs: null, outroStartsInMs: null, changeable });
+    const items = [item("a", "On now", -20_000, false), item("b", "First up", 180_000, true), item("c", "Second up", 380_000, true)];
+    return json(route, 200, { ok: true, serverTimeUtcMs: Date.now(), items });
+  });
+  await page.route("**/api/studio/tracks?**", (route) => json(route, 200, { ok: true, tracks: [{ id: "t9", title: "Found song", artist: "Singer" }], next: null }));
   await page.route("**/api/studio/command", (route) => {
     const type = (JSON.parse(route.request().postData() ?? "{}") as { command: { type: string } }).command.type;
     mock.commands.push(type);
@@ -242,6 +249,39 @@ test.describe("Live layout", () => {
         expect(await overflow()).toBeLessThanOrEqual(0);
         await goLive(page);
         expect(await overflow()).toBeLessThanOrEqual(0);
+      });
+    }
+  }
+});
+
+test.describe("Queue", () => {
+  test("shows what is on and next, and sends skip, move, remove and add", async ({ page }) => {
+    const mock = fresh();
+    await open(page, mock);
+    await goLive(page);
+    await expect(page.getByText("Band, On now")).toBeVisible();
+    await expect(page.getByText(/^\d:\d\d left$/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Move up: Band, First up" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Move down: Band, Second up" })).toBeDisabled();
+    await page.getByRole("button", { name: "Skip" }).click();
+    await page.getByRole("button", { name: "Move down: Band, First up" }).click();
+    await page.getByRole("button", { name: "Remove: Band, Second up" }).click();
+    await page.getByRole("button", { name: "Play next: Band, Second up" }).click();
+    await page.getByText("Band, Second up", { exact: true }).dragTo(page.getByText("Band, First up", { exact: true }));
+    await page.getByRole("button", { name: "Add track" }).click();
+    await page.getByRole("button", { name: "Play next: Singer, Found song" }).click();
+    await expect(page.getByText('Added "Found song".')).toBeVisible();
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect.poll(() => mock.commands.slice(1)).toEqual(["autodj.skip", "autodj.move", "autodj.remove", "autodj.move", "autodj.move", "autodj.queue"]);
+  });
+
+  for (const theme of THEMES) {
+    for (const width of WIDTHS) {
+      test(`fits at ${width}px in ${theme}`, async ({ page }) => {
+        await open(page, fresh(), width, theme);
+        await goLive(page);
+        await expect(page.getByText("Band, First up")).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
       });
     }
   }

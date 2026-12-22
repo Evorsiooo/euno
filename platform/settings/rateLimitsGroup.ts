@@ -16,6 +16,8 @@ export const RATE_LIMITS_GROUP = defineGroup("rateLimits", "admin", {
   /** A DJ moving faders sends many commands; the browser batches slider moves, so this is a ceiling, not a target. */
   "studio.command": rate(600, 60),
   "studio.tracks": rate(120, 60),
+  /** The DJ's queue, read every few seconds while live. */
+  "studio.queue": rate(120, 60),
   "auth.signIn": rate(10, 60),
   "auth.signOut": rate(30, 60),
   "auth.setup": rate(5, 300),

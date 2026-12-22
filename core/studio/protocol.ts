@@ -217,7 +217,11 @@ const PAYLOAD_VALIDATORS: Record<StudioCommandType, PayloadValidator> = {
   },
   "autodj.move": (p, limits) => {
     const itemId = asNonEmptyStr(p["itemId"], limits.id);
-    const direction = asEnum(p["direction"], ["up", "down"]);
+    if (p["ontoItemId"] !== undefined) {
+      const ontoItemId = asNonEmptyStr(p["ontoItemId"], limits.id);
+      return itemId && ontoItemId ? { itemId, ontoItemId } : null;
+    }
+    const direction = asEnum(p["direction"], ["up", "down", "top"]);
     return itemId && direction ? { itemId, direction } : null;
   },
   "autodj.remove": (p, limits) => {

@@ -5,6 +5,7 @@ import { readLevel } from "./level";
 import { readStudioSettings, studioSettings } from "./studioSettings";
 import { createMicControl, openMic, type MicState } from "./mic";
 import { loadPublisher } from "./publish";
+import { queueApi } from "./queueApi";
 import { createDjVoice, type DjVoice } from "./voice";
 import { voiceApi } from "./voiceApi";
 import { createStudioSession, type Remembered, type StudioState } from "./session";
@@ -36,6 +37,7 @@ const remembered: Remembered = {
 /** The tab's one live show. It lives here, outside every screen, so moving between pages does not end it. */
 export const studioShow = createStudioSession({ api: studioApi(CHANNEL_ID), remembered });
 
+export const studioQueue = queueApi(CHANNEL_ID);
 export const studioVoice = createDjVoice({ api: voiceApi(CHANNEL_ID), loadPublisher, settings: () => studioSettings().voice });
 export const studioMic = createMicControl(studioShow, studioVoice, openMic, createDeadAirWatch({ rules: studioSettings, read: readLevel }));
 studioShow.subscribe(() => {

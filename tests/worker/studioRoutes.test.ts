@@ -75,7 +75,8 @@ function build() {
     return { res, body: await res.json<Sync>() };
   };
   const tracks = (principal: SessionPrincipal | null, query: string) => appFor(principal).request(`/api/studio/tracks?${query}`);
-  return { services, studioSessions, lease, send, sync, addTrack, tracks };
+  const queue = (principal: SessionPrincipal | null) => appFor(principal).request("/api/studio/queue?channelId=main");
+  return { services, studioSessions, lease, send, sync, addTrack, tracks, queue };
 }
 
 const dj = who("dj-a", "dj");
@@ -96,6 +97,13 @@ async function live() {
 }
 
 describe("studio command and sync routes", () => {
+  it("gives the queue only to someone who may run the studio on that channel", async () => {
+    const t = build();
+    expect((await t.queue(null)).status).toBe(401);
+    expect((await t.queue(who("l", "listener"))).status).toBe(403);
+    expect((await t.queue(who("dj-x", "dj", ["other"]))).status).toBe(403);
+  });
+
   it("numbers commands on the server and lets anyone read them back without account ids or mic state", async () => {
     const t = await live();
     // What the browser claims about itself is replaced.
