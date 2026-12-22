@@ -31,13 +31,21 @@ export function useSearch(): string {
 const LEAVE = "euno:leave";
 
 /** Moves to another screen without reloading the page, and adds one history entry. */
-export function navigate(path: string): void {
+export function navigate(path: string, options: NavigateOptions = {}): void {
   if (window.location.pathname + window.location.search === path) return;
-  if (window.dispatchEvent(new CustomEvent(LEAVE, { cancelable: true, detail: () => move(path) }))) move(path);
+  const go = () => move(path, options);
+  if (options.force === true || window.dispatchEvent(new CustomEvent(LEAVE, { cancelable: true, detail: go }))) go();
 }
 
-function move(path: string): void {
+export type NavigateOptions = {
+  /** Stay where the page is scrolled: for opening a record or a filter on the same screen. */
+  readonly keepScroll?: boolean;
+  /** Do not ask the screen first: for a move that follows a save. */
+  readonly force?: boolean;
+};
+
+function move(path: string, options: NavigateOptions): void {
   window.history.pushState(null, "", path);
   window.dispatchEvent(new Event(CHANGE));
-  window.scrollTo(0, 0);
+  if (options.keepScroll !== true) window.scrollTo(0, 0);
 }

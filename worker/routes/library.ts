@@ -97,6 +97,25 @@ function queryOf(input: z.infer<typeof listSchema>): Omit<TrackQuery, "limit"> {
   };
 }
 
+async function pageOf(runtime: LibraryRuntime, input: z.infer<typeof listSchema>) {
+  if (input.id === undefined) return runtime.list(queryOf(input));
+  const one = await runtime.track?.(input.id);
+  return { tracks: one ? [one] : [], more: false };
+}
+
+/** One page of the table with what each row shows, and the limits the screen checks against. */
+async function listAnswer(runtime: LibraryRuntime, input: z.infer<typeof listSchema>) {
+  const page = await pageOf(runtime, input);
+  const last = page.tracks.at(-1);
+  const ids = page.tracks.map((t) => t.id);
+  // A missing picture never stops the list.
+  const covers = await runtime.coverUrls?.(ids).catch(() => undefined);
+  const used = await runtime.usedBy?.(ids);
+  const tracks = page.tracks.map((t) => toRow(t, covers?.get(t.id) ?? null, used?.playlists.get(t.id) ?? [], used?.scheduled.has(t.id) ?? false));
+  const { maxTagLength, maxBulkTracks } = await runtime.settings();
+  return { ok: true, tracks, limits: { maxTagLength, maxBulkTracks }, next: page.more && last !== undefined ? `${last.createdAtUtcMs}.${last.id}` : null };
+}
+
 function noStore(response: Response): Response {
   response.headers.set("cache-control", "no-store");
   return response;
@@ -124,15 +143,7 @@ export function createLibraryRoutes<TBindings>(services?: LibraryRouteServices<T
         if (runtime === null) return unavailable();
         const { searchMaxLength } = await runtime.settings();
         if ((input.search?.length ?? 0) > searchMaxLength) return invalid();
-        const one = input.id === undefined ? undefined : await runtime.track?.(input.id);
-        const page = input.id === undefined ? await runtime.list(queryOf(input)) : { tracks: one ? [one] : [], more: false };
-        const last = page.tracks.at(-1);
-        // A missing picture never stops the list.
-        const ids = page.tracks.map((t) => t.id);
-        const covers = await runtime.coverUrls?.(ids).catch(() => undefined);
-        const used = await runtime.usedBy?.(ids);
-        const tracks = page.tracks.map((t) => toRow(t, covers?.get(t.id) ?? null, used?.playlists.get(t.id) ?? [], used?.scheduled.has(t.id) ?? false));
-        return noStore(Response.json({ ok: true, tracks, next: page.more && last !== undefined ? `${last.createdAtUtcMs}.${last.id}` : null }));
+        return noStore(Response.json(await listAnswer(runtime, input)));
       },
     }),
     defineRoute({
