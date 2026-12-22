@@ -141,7 +141,12 @@ export function PlaylistEditor({ playlist, justCreated, limits, atLimit, onChang
         )}
       </PaneHead>
       <div className="flex w-full max-w-190 min-w-0 shrink-0 flex-col gap-6 p-3 tablet:p-5">
-        <LeaveDialog open={leaving !== null} onStay={() => setLeaving(null)} onLeave={() => leaving?.()} />
+        <LeaveDialog open={leaving !== null} onStay={() => setLeaving(null)} onLeave={() => {
+          // The editor may stay (a phone goes back to the list beside it), so the typing is dropped here.
+          setForm(saved);
+          setLeaving(null);
+          leaving?.();
+        }} />
         <form id="playlist-details" onSubmit={submit} noValidate className="flex min-w-0 flex-col gap-4" aria-label="Playlist details">
           <DetailFields form={form} limits={limits} problem={problem} onChange={set} />
         </form>

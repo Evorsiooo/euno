@@ -27,9 +27,9 @@ function Rows({ tracks, selected, onToggle, onToggleAll, onEdit, openId }: RowsP
             <Checkbox label="" aria-label="Select all shown tracks" checked={all} indeterminate={some} onCheckedChange={onToggleAll} />
           </TableHeaderCell>
           <TableHeaderCell>Title</TableHeaderCell>
-          <TableHeaderCell className="hidden w-1/5 wide:table-cell">Artist</TableHeaderCell>
-          <TableHeaderCell className={cx("hidden w-1/6", wideOnly)}>Album</TableHeaderCell>
-          <TableHeaderCell className={cx("hidden w-1/6", wideOnly)}>Playlists</TableHeaderCell>
+          <TableHeaderCell className="hidden w-1/6 wide:table-cell">Artist</TableHeaderCell>
+          <TableHeaderCell className={cx("hidden w-1/8", wideOnly)}>Album</TableHeaderCell>
+          <TableHeaderCell className={cx("hidden w-1/8", wideOnly)}>Playlists</TableHeaderCell>
           <TableHeaderCell numeric className="w-16 tablet:w-22">Length</TableHeaderCell>
           <TableHeaderCell className="hidden w-20 wide:table-cell">Jingle</TableHeaderCell>
           <TableHeaderCell className={cx("hidden w-30", wideOnly)}>Added</TableHeaderCell>

@@ -272,7 +272,7 @@ test.describe("layout and keyboard", () => {
     for (const leave of [() => menu.getByRole("link", { name: "Playlists" }).click(), () => page.goBack(), () => panel.getByRole("button", { name: "Close" }).click()]) {
       await leave();
       await page.getByRole("button", { name: "Keep editing" }).click();
-      await expect(page).toHaveURL(/\/admin\/library$/);
+      await expect(page).toHaveURL(/\/admin\/library\?track=/);
       await expect(panel.getByLabel("Title")).toHaveValue("Morning, typed");
     }
     await menu.getByRole("link", { name: "Playlists" }).click();
@@ -308,4 +308,40 @@ test.describe("touch screen at tablet width", () => {
       expect(await page.getByRole("tablist", { name: "Filter by jingle" }).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
     });
   }
+});
+
+const playlistLimits = { maxPlaylists: 50, maxNameLength: 100, maxOncePerSongs: 100, maxOncePerMinutes: 1440, maxWeight: 100, maxTracksPerChange: 1, maxPlayWindows: 10 };
+
+test.describe("playlists and the address", () => {
+  test("adds the selected tracks to a playlist, a request's worth at a time", async ({ page }) => {
+    const adds: unknown[] = [];
+    await page.route("**/api/admin/playlists**", async (route) => {
+      if (route.request().method() === "GET") return json(route, 200, { ok: true, playlists: [{ id: "p1", name: "Morning mix" }], limits: playlistLimits });
+      adds.push(JSON.parse(route.request().postData() ?? "{}"));
+      return json(route, 200, { ok: true, added: 1 });
+    });
+    await open(page, fresh());
+    await page.getByRole("checkbox", { name: "Select Morning" }).click();
+    await page.getByRole("checkbox", { name: "Select Night" }).click();
+    await page.getByRole("button", { name: "Add to playlist" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Morning mix" }).click();
+    await expect(page.getByText('Added 2 tracks to "Morning mix".')).toBeVisible();
+    expect(adds).toEqual([
+      { id: "p1", trackIds: [id(1)] },
+      { id: "p1", trackIds: [id(3)] },
+    ]);
+  });
+
+  test("an address with a search, a filter and a track opens that view, and Back returns to the one before", async ({ page }) => {
+    const mock = fresh();
+    await mockLibrary(page, mock);
+    await openPage(page, `/admin/library?q=morn&jingle=no&track=${id(1)}`, { width: 1280, height: 800 }, "light");
+    await expect(page.getByRole("searchbox", { name: "Search tracks" })).toHaveValue("morn");
+    await expect(page.getByRole("tab", { name: "Not jingles" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("region", { name: "Edit track" }).getByLabel("Title")).toHaveValue("Morning");
+    await page.getByRole("region", { name: "Edit track" }).getByRole("button", { name: "Close" }).click();
+    await expect(page).toHaveURL(/\?q=morn&jingle=no$/);
+    await page.goBack();
+    await expect(page.getByRole("region", { name: "Edit track" })).toBeVisible();
+  });
 });

@@ -140,9 +140,9 @@ export function LibraryScreen({ addTracks, uploads, reloadRef, search, onNavigat
   const searchRef = useRef<HTMLFormElement>(null);
 
   const shown = state.status === "ready" ? state.tracks : [];
+  const { selected, setSelected, toggle, toggleAll } = useSelection(state);
   const picked = shown.filter((t) => selected.has(t.id));
   const editing = useOpenTrack(view.track, shown);
-  const { selected, setSelected, toggle, toggleAll } = useSelection(state);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     go({ q: typed.trim() });
