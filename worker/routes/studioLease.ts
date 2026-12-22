@@ -1,3 +1,4 @@
+import type { ReplayRouteServices } from "./replays";
 import { z } from "zod";
 import { hasPermission, type Coordinator, type LeaseAcquireResult, type SessionPrincipal } from "../../platform/contracts";
 import { STUDIO_LEASE_GROUP } from "../../platform/settings";
@@ -7,7 +8,7 @@ import type { AccountRouteServices } from "./accounts";
 import type { SettingsRouteServices } from "./settings";
 
 /** Service resolver injecting strongly consistent lease coordination into studio routes. */
-export interface StudioLeaseRouteServices<TBindings> extends SettingsRouteServices<TBindings>, AccountRouteServices<TBindings> {
+export interface StudioLeaseRouteServices<TBindings> extends SettingsRouteServices<TBindings>, AccountRouteServices<TBindings>, ReplayRouteServices<TBindings> {
   readonly resolveCoordinator?: (bindings: TBindings) => Coordinator | null;
 }
 
@@ -159,10 +160,16 @@ function createRenewLeaseRoute<TBindings>(
             : "Channel lease held by another host";
         return leaseConflictResponse(message, lease, principal, input.channelId);
       }
+      await services?.resolveReplays?.(bindings)?.seen(input.channelId);
       // The lifetime, so the browser can time renewals without comparing its clock with the server's.
       return Response.json({ ok: true, channelId: input.channelId, lease, ttlSeconds });
     },
   });
+}
+
+/** A released lease ends the show, and with it the record kept for its replay. */
+async function showEnded<TBindings>(services: StudioLeaseRouteServices<TBindings> | undefined, bindings: TBindings, channelId: string): Promise<void> {
+  await services?.resolveReplays?.(bindings)?.ended(channelId);
 }
 
 function createReleaseLeaseRoute<TBindings>(
@@ -187,6 +194,7 @@ function createReleaseLeaseRoute<TBindings>(
       }
       if (hasPermission(principal, "admin:danger", input.channelId) && input.force === true) {
         const released = await coordinator.forceReleaseLease(input.channelId);
+        if (released) await showEnded(services, bindings, input.channelId);
         return Response.json({
           ok: true,
           channelId: input.channelId,
@@ -197,6 +205,7 @@ function createReleaseLeaseRoute<TBindings>(
       if (!released) {
         return jsonError(409, "LEASE_CONFLICT", "Channel lease is not held by caller");
       }
+      await showEnded(services, bindings, input.channelId);
       return Response.json({
         ok: true,
         channelId: input.channelId,

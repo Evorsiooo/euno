@@ -43,6 +43,7 @@ import { UPDATES_GROUP } from "./updatesGroup";
 import { RATE_LIMITS_GROUP } from "./rateLimitsGroup";
 export { RATE_LIMITS_GROUP };
 import { HISTORY_GROUP } from "./historyGroup";
+import { REPLAYS_GROUP } from "./replaysGroup";
 import { STUDIO_DEFAULTS_GROUP } from "./studioDefaultsGroup";
 import { defineGroup, flag, idList, int, intList, num, originList, type GroupValues, type SettingsGroup } from "./fields";
 import { SECURITY_GROUP } from "./securityGroup";
@@ -338,6 +339,7 @@ export const SETTINGS_GROUPS = {
   updates: UPDATES_GROUP,
   studioDefaults: STUDIO_DEFAULTS_GROUP,
   history: HISTORY_GROUP,
+  replays: REPLAYS_GROUP,
 } as const;
 
 export { publicCacheControl, type ServerSettings } from "./cacheControl";

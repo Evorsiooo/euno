@@ -2,6 +2,7 @@ import type { RegisteredRoute } from "../http/defineRoute";
 import { createExternalAuthRoutes, type ExternalAuthRouteServices } from "./externalAuth";
 import { createAuditRoutes, type AuditRouteServices } from "./audit";
 import { createHistoryRoutes, type HistoryRouteServices } from "./history";
+import { createReplayRoutes, type ReplayRouteServices } from "./replays";
 import { createStorageRoutes, type StorageRouteServices } from "./storage";
 import { createAccountRoutes, type AccountRouteServices } from "./accounts";
 import { createAdminCleanupRoutes, type CleanupRouteServices } from "./cleanup";
@@ -57,6 +58,7 @@ export interface WorkerRouteServices<TBindings>
     ExternalAuthRouteServices<TBindings>,
     AuditRouteServices<TBindings>,
     HistoryRouteServices<TBindings>,
+    ReplayRouteServices<TBindings>,
     StorageRouteServices<TBindings>,
     LibraryRouteServices<TBindings>,
     PlaylistRouteServices<TBindings>,
@@ -86,6 +88,7 @@ export function createApiRoutes<TBindings>(
     ...createUserAdminRoutes<TBindings>(services),
     ...createAuditRoutes<TBindings>(services),
     ...createHistoryRoutes<TBindings>(services),
+    ...createReplayRoutes<TBindings>(services),
     ...createStorageRoutes<TBindings>(services),
     ...createSetupRoutes<TBindings>(services),
     ...createLibraryRoutes<TBindings>(services),

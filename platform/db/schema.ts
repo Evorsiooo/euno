@@ -370,3 +370,26 @@ export const playHistory = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.channelId, table.startedAtUtcMs] })],
 );
+
+/**
+ * One live show, kept so it can be published as a replay (F4). `tracks_json` is copied from the play history when the
+ * show ends, so it outlives the history. `seen_at` is the last sign of the DJ: a show whose lease lapsed ended then.
+ */
+export const replays = sqliteTable(
+  "replays",
+  {
+    id: text("id").primaryKey(),
+    channelId: text("channel_id").notNull(),
+    hostUserId: text("host_user_id").notNull(),
+    hostName: text("host_name").notNull(),
+    title: text("title").notNull(),
+    description: text("description").notNull(),
+    startedAtUtcMs: integer("started_at_utc_ms").notNull(),
+    seenAtUtcMs: integer("seen_at_utc_ms").notNull(),
+    endedAtUtcMs: integer("ended_at_utc_ms"),
+    tracksJson: text("tracks_json").notNull(),
+    published: integer("published").notNull(),
+    allowJumping: integer("allow_jumping").notNull(),
+  },
+  (table) => [index("replays_started_idx").on(table.startedAtUtcMs), index("replays_open_idx").on(table.channelId, table.endedAtUtcMs)],
+);

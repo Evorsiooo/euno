@@ -6,6 +6,7 @@ import type { TimelineRouteServices } from "./timeline";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
 import type { SettingsRouteServices } from "./settings";
 import type { LibraryRouteServices } from "./library";
+import type { ReplayRouteServices } from "./replays";
 import type { StudioCommand } from "../../core/studio/protocolTypes";
 import { isQueueCommand, type StudioSnapshot } from "../../core/studio/snapshot";
 
@@ -52,7 +53,7 @@ export interface StudioSessions {
 }
 
 /** What the studio command and sync routes need, supplied by the host entry. */
-export interface StudioSessionRouteServices<TBindings> extends TimelineRouteServices<TBindings>, SettingsRouteServices<TBindings>, LibraryRouteServices<TBindings> {
+export interface StudioSessionRouteServices<TBindings> extends TimelineRouteServices<TBindings>, SettingsRouteServices<TBindings>, LibraryRouteServices<TBindings>, ReplayRouteServices<TBindings> {
   /** The studio session service, or null when none is set up. */
   readonly resolveStudioSessions?: (bindings: TBindings) => StudioSessions | null;
 }
@@ -94,12 +95,22 @@ async function changeQueue<TBindings>(services: StudioSessionRouteServices<TBind
   }
 }
 
+/** A show that starts or ends is noted, for its replay. */
+async function noteShow<TBindings>(services: StudioSessionRouteServices<TBindings> | undefined, bindings: TBindings, channelId: string, userId: string, command: StudioCommand): Promise<void> {
+  const replays = services?.resolveReplays?.(bindings) ?? null;
+  if (replays === null) return;
+  if (command.type === "broadcast.start") await replays.started({ channelId, userId, title: command.payload.title ?? "" });
+  else if (command.type === "broadcast.end") await replays.ended(channelId);
+}
+
 async function accepted<TBindings>(
   services: StudioSessionRouteServices<TBindings> | undefined,
   bindings: TBindings,
   channelId: string,
+  userId: string,
   outcome: Extract<StudioSubmitOutcome, { readonly status: "ok" }>,
 ): Promise<Response> {
+  await noteShow(services, bindings, channelId, userId, outcome.command);
   if (!(await changeQueue(services, bindings, channelId, outcome.command))) return unavailable();
   return Response.json({ ok: true, seq: outcome.seq, sessionId: outcome.sessionId });
 }
@@ -187,7 +198,7 @@ export function createStudioSessionRoutes<TBindings>(
         }
         switch (outcome.status) {
           case "ok":
-            return accepted(services, bindings, input.channelId, outcome);
+            return accepted(services, bindings, input.channelId, principal.userId, outcome);
           case "invalid":
             return jsonError(400, "INVALID_INPUT", "Invalid request parameters");
           case "not_holder":
