@@ -148,6 +148,8 @@ describe("core/studio/protocol — envelope & payload validation", () => {
       ["crossfader.set", { position: -1, curve: "cut" }, { position: -1, curve: "cut" }],
       ["soundboard.trigger", { padId: "airhorn", clipTrackId: "sfx-1", gainDb: -6 }, { padId: "airhorn", clipTrackId: "sfx-1", gainDb: -6 }],
       ["soundboard.trigger", { padId: "bell", clipTrackId: "sfx-2" }, { padId: "bell", clipTrackId: "sfx-2" }],
+      // A sender cannot say where listeners should fetch the file.
+      ["soundboard.trigger", { padId: "bell", clipTrackId: "sfx-2", onVoice: true, url: "https://elsewhere.test/x" }, { padId: "bell", clipTrackId: "sfx-2", onVoice: true }],
       ["mic.mute", { hostId: "dj-1", muted: false }, { hostId: "dj-1", muted: false }],
       ["autodj.duck", { ducked: true, targetGainLinear: 0.25 }, { ducked: true, targetGainLinear: 0.25 }],
       ["autodj.queue", { trackId: "tr-9", position: "next" }, { trackId: "tr-9", position: "next" }],

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PadSound } from "./airMix";
 import { padsFor, readJingles, readPadChoice, writePadChoice, type Jingle, type PadChoice } from "./pads";
-import { airMix, studioShow } from "./show";
+import { airMix, studioShow, studioVoice } from "./show";
 import { useStudioSettings } from "./studioSettings";
 
 export type PlayingPad = { readonly pad: number; readonly startedMs: number; readonly durationMs: number };
@@ -59,7 +59,10 @@ export function usePads() {
     sounds.current.set(pad, sound);
     const entry = { pad, startedMs: Date.now(), durationMs: sound.durationMs };
     setPlaying((now) => [...now.filter((other) => other.pad !== pad), entry]);
-    void studioShow.run({ type: "soundboard.trigger", payload: { padId: `pad-${pad + 1}`, clipTrackId: jingle.id } });
+    // Says whether the voice carries it, so listeners connected to the voice do not play it a second time.
+    const voice = studioVoice.state();
+    const onVoice = airMix.mixed() && voice.status === "live" && !voice.listenersPaused;
+    void studioShow.run({ type: "soundboard.trigger", payload: { padId: `pad-${pad + 1}`, clipTrackId: jingle.id, onVoice } });
     await sound.ended;
     setPlaying((now) => now.filter((other) => other !== entry));
   };
