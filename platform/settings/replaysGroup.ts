@@ -6,6 +6,8 @@ import { defineGroup, flag, int } from "./fields";
  */
 export const REPLAYS_GROUP = defineGroup("replays", "admin", {
   recordShows: flag(true),
+  /** Off: no replay can be jumped through, whatever its own switch says. */
+  allowJumping: flag(true),
   maxTracks: int(500, 1, 2_000),
   listPageSize: int(20, 1, 200),
   maxTitleLength: int(120, 1, 500),

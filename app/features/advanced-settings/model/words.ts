@@ -53,6 +53,7 @@ const LABELS: Readonly<Record<string, string>> = {
   duckingEnabled: "Lower the music under the live voice",
   recordShows: "Save live shows for replay",
   maxTracks: "Most tracks kept in one replay",
+  allowJumping: "Listeners may jump inside replays",
   recordVoice: "Record the DJ's voice with a show (needs file storage)",
   voiceSegmentSeconds: "Length of each voice file (seconds)",
   voiceBitsPerSecond: "Recording quality (bits per second)",

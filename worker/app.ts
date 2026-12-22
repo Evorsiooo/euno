@@ -13,6 +13,7 @@ import { createAutoDjRuntime } from "./autoDj";
 import { createPlayHistory } from "./history";
 import { createReplays } from "./replays";
 import { createReplayVoice } from "./replayVoice";
+import { createPublicReplays } from "./replaysPublic";
 import { createStorageAdmin } from "./storageAdmin";
 import { createNowPlayingRuntime } from "./nowPlaying";
 import { createUploadRuntime } from "./libraryUpload";
@@ -258,6 +259,7 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
   const storageAdmin = createStorageAdmin(services, config.session.secret);
   const replays = createReplays(services, async (id) => (await accounts?.service.describeAccount(id))?.username ?? "");
   const replayVoice = createReplayVoice(services);
+  const publicReplays = createPublicReplays(services);
   const autoDj = createAutoDjRuntime(services, images, history);
   const nowPlaying = createNowPlayingRuntime(services, autoDj);
   const upload = createUploadRuntime(services);
@@ -270,6 +272,7 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
     resolveHistory: () => history,
     resolveReplays: () => replays,
     resolveReplayVoice: () => replayVoice,
+    resolvePublicReplays: () => publicReplays,
     resolveStorageAdmin: () => storageAdmin,
     resolveLibrary: () => library,
     resolvePlaylists: () => playlists,

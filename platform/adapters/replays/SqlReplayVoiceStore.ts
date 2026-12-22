@@ -43,6 +43,15 @@ export class SqlReplayVoiceStore {
     return (results[0]?.rowsWritten ?? 0) > 0;
   }
 
+  /** All of a replay's files with their places, in order. */
+  async placed(replayId: string): Promise<readonly (ReplayVoiceFile & { readonly atMs: number; readonly durationMs: number })[]> {
+    const result = await this.db.query<Row & { readonly at_ms: number; readonly duration_ms: number }>(
+      "SELECT v.stored_object_id, v.at_ms, v.duration_ms, o.target_id, o.object_key FROM replay_voice v JOIN stored_objects o ON o.id = v.stored_object_id WHERE v.replay_id = ? ORDER BY v.at_ms",
+      [replayId],
+    );
+    return result.rows.map((row) => ({ storedObjectId: row.stored_object_id, targetId: row.target_id, objectKey: row.object_key, atMs: Number(row.at_ms), durationMs: Number(row.duration_ms) }));
+  }
+
   /** Up to `limit` of a replay's files. */
   async files(replayId: string, limit: number): Promise<readonly ReplayVoiceFile[]> {
     const result = await this.db.query<Row>(

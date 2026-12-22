@@ -4,6 +4,7 @@ import { createAuditRoutes, type AuditRouteServices } from "./audit";
 import { createHistoryRoutes, type HistoryRouteServices } from "./history";
 import { createReplayVoiceRoutes, type ReplayVoiceRouteServices } from "./replayVoice";
 import { createReplayRoutes, type ReplayRouteServices } from "./replays";
+import { createPublicReplayRoutes, type PublicReplayRouteServices } from "./replaysPublic";
 import { createStorageRoutes, type StorageRouteServices } from "./storage";
 import { createAccountRoutes, type AccountRouteServices } from "./accounts";
 import { createAdminCleanupRoutes, type CleanupRouteServices } from "./cleanup";
@@ -60,6 +61,7 @@ export interface WorkerRouteServices<TBindings>
     AuditRouteServices<TBindings>,
     HistoryRouteServices<TBindings>,
     ReplayRouteServices<TBindings>,
+    PublicReplayRouteServices<TBindings>,
     ReplayVoiceRouteServices<TBindings>,
     StorageRouteServices<TBindings>,
     LibraryRouteServices<TBindings>,
@@ -91,6 +93,7 @@ export function createApiRoutes<TBindings>(
     ...createAuditRoutes<TBindings>(services),
     ...createHistoryRoutes<TBindings>(services),
     ...createReplayRoutes<TBindings>(services),
+    ...createPublicReplayRoutes<TBindings>(services),
     ...createReplayVoiceRoutes<TBindings>(services),
     ...createStorageRoutes<TBindings>(services),
     ...createSetupRoutes<TBindings>(services),
