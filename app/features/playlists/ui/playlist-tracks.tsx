@@ -1,8 +1,8 @@
-import { useState } from "react";
-import { Button } from "../../../shared/ui/button";
-import { Dialog } from "../../../shared/ui/dialog";
+import { useEffect, useState } from "react";
+import { Button, IconButton } from "../../../shared/ui/button";
 import { TextField } from "../../../shared/ui/field";
 import { Skeleton } from "../../../shared/ui/loading";
+import { Cover, SongText } from "../../../shared/ui/media";
 import { Notice } from "../../../shared/ui/notice";
 import { EmptyState, ErrorState } from "../../../shared/ui/states";
 import { clock, failureText, type Limits, type PlaylistRow, type TrackRow } from "../model/playlistsApi";
@@ -36,74 +36,52 @@ function trackLine(track: TrackRow): string {
   return track.artist === "" ? track.title : `${track.title} by ${track.artist}`;
 }
 
-/** Search the Library and add tracks to the playlist. Each Add happens at once. */
+/** How long typing rests before the Library is asked. */
+const SEARCH_PAUSE_MS = 250;
+
+/** Search the Library and add tracks to the playlist, in place. Each Add happens at once. */
 function AddTracks({ playlist, say, onAdded }: { playlist: PlaylistRow; say: Say; onAdded: () => void }) {
-  const [open, setOpen] = useState(false);
   const [term, setTerm] = useState("");
   const [shown, setShown] = useState("");
-  const { state, reload, more } = usePagedTracks(open ? `/api/admin/library${shown === "" ? "" : `?search=${encodeURIComponent(shown)}`}` : null);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShown(term.trim()), SEARCH_PAUSE_MS);
+    return () => window.clearTimeout(timer);
+  }, [term]);
+  const { state, reload, more } = usePagedTracks(shown === "" ? null : `/api/admin/library?search=${encodeURIComponent(shown)}`);
   const change = useChange();
-  const [inside, setInside] = useState("");
   const add = (track: TrackRow) =>
     void change.run("/api/admin/playlists/tracks/add", { id: playlist.id, trackIds: [track.id] }).then((result) => {
       if (result === null) return;
-      if (result.outcome !== "ok") {
-        setInside(failureText(result.outcome));
-        return say(failureText(result.outcome), "error");
-      }
+      if (result.outcome !== "ok") return say(failureText(result.outcome), "error");
       const added = (result.body as { added?: unknown } | null)?.added;
-      const text = added === 0 ? `"${track.title}" is already in this playlist.` : `Added "${track.title}".`;
-      setInside(text);
-      say(text);
+      say(added === 0 ? `"${track.title}" is already in this playlist.` : `Added "${track.title}".`);
       onAdded();
     });
   return (
-    <>
-      <Button variant="primary" onClick={() => setOpen(true)}>
-        Add tracks
-      </Button>
-      <Dialog open={open} onOpenChange={setOpen} title="Add tracks" description="Search the Library, then press Add on a track." closeLabel="Done">
-        <form
-          role="search"
-          className="flex min-w-0 items-end gap-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setShown(term.trim());
-          }}
-        >
-          <TextField label="Search the Library" name="playlist-track-search" type="search" value={term} onChange={(e) => setTerm(e.target.value)} className="min-w-0 flex-1" />
-          <Button type="submit" variant="secondary">
-            Search
-          </Button>
-        </form>
-        <p role="status" aria-live="polite" className="min-w-0 text-body text-fg-muted empty:hidden">
-          {inside}
-        </p>
-        {state.status === "loading" ? (
-          <Loading label="Loading tracks" />
-        ) : state.status === "error" ? (
-          <ErrorState title="Could not load tracks" action={<Button onClick={reload}>Try again</Button>}>
-            Check your connection and try again.
-          </ErrorState>
-        ) : state.tracks.length === 0 ? (
-          <EmptyState title="No tracks match.">{shown === "" ? "Add tracks to the Library first." : "Try another search."}</EmptyState>
-        ) : (
-          <div className="flex min-w-0 flex-col gap-2">
-            <ul className="flex max-h-96 min-w-0 flex-col gap-2 overflow-y-auto">
-              {state.tracks.map((track) => (
-                <li key={track.id} className="flex min-w-0 items-center justify-between gap-3">
-                  <span className="min-w-0 break-anywhere">{trackLine(track)}</span>
-                  <Button variant="secondary" aria-label={`Add ${trackLine(track)}`} disabled={change.pending} focusableWhenDisabled onClick={() => add(track)}>
-                    Add
-                  </Button>
-                </li>
-              ))}
-            </ul>
-            <More state={state} more={more} />
-          </div>
-        )}
-      </Dialog>
-    </>
+    <div className="flex min-w-0 flex-col gap-2">
+      <TextField label="Search the Library" name="playlist-track-search" type="search" placeholder="Search by title or artist" value={term} onChange={(e) => setTerm(e.target.value)} />
+      {shown === "" ? null : state.status === "loading" ? (
+        <Loading label="Loading tracks" />
+      ) : state.status === "error" ? (
+        <ErrorState title="Could not load tracks" action={<Button onClick={reload}>Try again</Button>}>
+          Check your connection and try again.
+        </ErrorState>
+      ) : state.tracks.length === 0 ? (
+        <p className="text-fg-muted">No tracks match.</p>
+      ) : (
+        <div className="flex min-w-0 flex-col rounded-surface border border-line bg-surface">
+          <ul aria-label="Found tracks" className="flex max-h-96 min-w-0 flex-col overflow-y-auto">
+            {state.tracks.map((track) => (
+              <li key={track.id} className="flex min-w-0 items-center gap-3 border-b border-line px-3 py-1.5 last:border-b-0">
+                <SongText title={track.title} artist={track.artist} meta={clock(track.durationMs)} />
+                <IconButton icon="plus" label={`Add ${trackLine(track)}`} disabled={change.pending} focusableWhenDisabled onClick={() => add(track)} />
+              </li>
+            ))}
+          </ul>
+          <More state={state} more={more} />
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -126,48 +104,38 @@ export function PlaylistTracks({ playlist, limits, onChanged }: { playlist: Play
       after();
     });
   return (
-    <section aria-labelledby="playlist-tracks-title" className="flex min-w-0 flex-col border-t border-line">
-      <div className="flex min-h-bar flex-wrap items-center justify-between gap-3 border-b border-line px-3 py-2 tablet:px-5">
-        <h2 id="playlist-tracks-title" className="text-title font-semibold">
-          Tracks ({playlist.trackCount})
-        </h2>
-        <AddTracks playlist={playlist} say={say} onAdded={after} />
-      </div>
-      <div role="status" aria-live="polite" className="min-w-0 empty:hidden *:m-3">
+    <section aria-labelledby="playlist-tracks-title" className="flex min-w-0 flex-col gap-3">
+      <h2 id="playlist-tracks-title" className="text-body font-semibold">
+        Tracks ({playlist.trackCount})
+      </h2>
+      <AddTracks playlist={playlist} say={say} onAdded={after} />
+      <div role="status" aria-live="polite" className="min-w-0 empty:hidden">
         {note === null ? null : <Notice tone={note.tone}>{note.text}</Notice>}
       </div>
       {state.status === "loading" ? (
-        <div className="p-3">
-          <Loading label="Loading the tracks of this playlist" />
-        </div>
+        <Loading label="Loading the tracks of this playlist" />
       ) : state.status === "error" ? (
-        <ErrorState className="m-3" title="Could not load tracks" action={<Button onClick={reload}>Try again</Button>}>
+        <ErrorState title="Could not load tracks" action={<Button onClick={reload}>Try again</Button>}>
           Check your connection and try again.
         </ErrorState>
       ) : state.tracks.length === 0 ? (
-        <EmptyState className="m-3" title="No tracks yet">Use Add tracks to choose from the Library. You can add up to {limits.maxTracksPerChange} at a time.</EmptyState>
+        <EmptyState title="No tracks yet">Search the Library above. You can add up to {limits.maxTracksPerChange} at a time.</EmptyState>
       ) : (
-        <div className="flex min-w-0 flex-col">
-          <ol className="flex min-w-0 flex-col">
+        <div className="flex min-w-0 flex-col rounded-surface border border-line bg-surface">
+          <ol aria-label="Tracks in this playlist" className="flex min-w-0 flex-col">
             {state.tracks.map((track, index) => (
-              <li key={track.id} className="flex min-h-11 min-w-0 flex-wrap items-center justify-between gap-3 border-b border-line px-3 py-1 tablet:px-5">
-                <span className="min-w-0 break-anywhere">
-                  {trackLine(track)} <span className="text-fg-muted">({clock(track.durationMs)})</span>
-                </span>
-                <span className="flex flex-wrap gap-2">
+              <li key={track.id} className="flex min-w-0 flex-wrap items-center justify-end gap-x-3 border-b border-line px-3 py-1.5 last:border-b-0">
+                <span className="w-6 shrink-0 text-right text-caption text-fg-muted tabular-nums">{index + 1}</span>
+                <Cover url={null} />
+                <SongText row title={track.title} artist={track.artist} meta={clock(track.durationMs)} />
+                <span className="flex gap-0.5">
                   {sequential ? (
                     <>
-                      <Button variant="secondary" aria-label={`Move ${trackLine(track)} up`} disabled={change.pending || index === 0} focusableWhenDisabled onClick={() => act("/api/admin/playlists/tracks/move", { trackId: track.id, direction: "up" }, `Moved "${track.title}" up.`)}>
-                        Up
-                      </Button>
-                      <Button variant="secondary" aria-label={`Move ${trackLine(track)} down`} disabled={change.pending || (index === state.tracks.length - 1 && state.next === null)} focusableWhenDisabled onClick={() => act("/api/admin/playlists/tracks/move", { trackId: track.id, direction: "down" }, `Moved "${track.title}" down.`)}>
-                        Down
-                      </Button>
+                      <IconButton icon="up" label={`Move ${trackLine(track)} up`} disabled={change.pending || index === 0} focusableWhenDisabled onClick={() => act("/api/admin/playlists/tracks/move", { trackId: track.id, direction: "up" }, `Moved "${track.title}" up.`)} />
+                      <IconButton icon="down" label={`Move ${trackLine(track)} down`} disabled={change.pending || (index === state.tracks.length - 1 && state.next === null)} focusableWhenDisabled onClick={() => act("/api/admin/playlists/tracks/move", { trackId: track.id, direction: "down" }, `Moved "${track.title}" down.`)} />
                     </>
                   ) : null}
-                  <Button variant="secondary" aria-label={`Remove ${trackLine(track)}`} disabled={change.pending} focusableWhenDisabled onClick={() => act("/api/admin/playlists/tracks/remove", { trackIds: [track.id] }, `Removed "${track.title}".`)}>
-                    Remove
-                  </Button>
+                  <IconButton icon="close" label={`Remove ${trackLine(track)}`} disabled={change.pending} focusableWhenDisabled onClick={() => act("/api/admin/playlists/tracks/remove", { trackIds: [track.id] }, `Removed "${track.title}".`)} />
                 </span>
               </li>
             ))}

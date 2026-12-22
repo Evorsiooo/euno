@@ -1,28 +1,19 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Button } from "../../../shared/ui/button";
-import { ConfirmDialog, Dialog } from "../../../shared/ui/dialog";
+import { Button, IconButton } from "../../../shared/ui/button";
+import { ConfirmDialog } from "../../../shared/ui/dialog";
 import { useLeaveGuard } from "../../../shared/ui/use-leave-guard";
 import { TextField } from "../../../shared/ui/field";
 import { Notice } from "../../../shared/ui/notice";
 import { SelectField } from "../../../shared/ui/select";
 import { Switch } from "../../../shared/ui/toggle";
-import { TopBar } from "../../../shared/ui/top-bar";
+import { PaneHead } from "../../../shared/ui/list-detail";
 import { bodyOf, failureText, formOf, formProblem, hasInterval, MODES, NEW_FORM, sameForm, type Limits, type Outcome, type PlaylistForm, type PlaylistMode, type PlaylistRow } from "../model/playlistsApi";
 import { useChange } from "../model/usePlaylists";
 import { HoursFields } from "./hours-fields";
+import { LeaveDialog } from "./leave-dialog";
 import { PlaylistTracks } from "./playlist-tracks";
 
 type Message = { readonly tone: "synced" | "error"; readonly text: string } | null;
-
-function LeaveDialog({ open, onStay, onLeave }: { open: boolean; onStay: () => void; onLeave: () => void }) {
-  return (
-    <Dialog open={open} onOpenChange={(next) => (next ? undefined : onStay())} title="Leave without saving?" description="Your changes to the details are not saved." closeLabel="Keep editing">
-      <Button variant="danger" onClick={onLeave} className="self-start">
-        Leave without saving
-      </Button>
-    </Dialog>
-  );
-}
 
 type SetField = <K extends keyof PlaylistForm>(key: K, value: PlaylistForm[K]) => void;
 
@@ -62,8 +53,21 @@ function DetailFields({ form, limits, problem, onChange: set }: { form: Playlist
   );
 }
 
-/** The playlist page (ux-spec 5.3): its details, then its tracks. A new playlist gets its tracks section once it is saved. */
-export function PlaylistEditor({ playlist, limits, atLimit, onChanged, onOpen, onBack }: { playlist: PlaylistRow | null; limits: Limits; atLimit: boolean; onChanged: () => void; onOpen: (id: string) => void; onBack: () => void }) {
+type EditorProps = {
+  playlist: PlaylistRow | null;
+  limits: Limits;
+  atLimit: boolean;
+  onChanged: () => void;
+  onOpen: (id: string) => void;
+  onDirty: (dirty: boolean) => void;
+  /** Back to the list, which asks first when something is unsaved. */
+  onBack: () => void;
+  /** The playlist no longer exists. */
+  onGone: () => void;
+};
+
+/** The picked playlist (ux-spec 5.3): its details, then its tracks. A new playlist gets its tracks section once it is saved. */
+export function PlaylistEditor({ playlist, limits, atLimit, onChanged, onOpen, onDirty, onBack, onGone }: EditorProps) {
   const saved = playlist === null ? NEW_FORM : formOf(playlist);
   const [form, setForm] = useState<PlaylistForm>(saved);
   const [tried, setTried] = useState(false);
@@ -77,6 +81,7 @@ export function PlaylistEditor({ playlist, limits, atLimit, onChanged, onOpen, o
   const savedKey = JSON.stringify(saved);
   useEffect(() => setForm(JSON.parse(savedKey) as PlaylistForm), [savedKey]);
   useLeaveGuard(dirty, (leave) => setLeaving(() => leave));
+  useEffect(() => onDirty(dirty), [dirty, onDirty]);
 
   const set = <K extends keyof PlaylistForm>(key: K, value: PlaylistForm[K]) => setForm({ ...form, [key]: value });
   const fail = (outcome: Exclude<Outcome, "ok">) => setMessage({ tone: "error", text: failureText(outcome) });
@@ -103,41 +108,37 @@ export function PlaylistEditor({ playlist, limits, atLimit, onChanged, onOpen, o
       if (result === null) return;
       if (result.outcome !== "ok" && result.outcome !== "not_found") return fail(result.outcome);
       onChanged();
-      onBack();
+      onGone();
     });
   };
 
-  const back = () => (dirty ? setLeaving(() => onBack) : onBack());
   return (
     <>
-      <TopBar
-        title={playlist === null ? "New playlist" : playlist.name}
-        end={
-          <Button variant="secondary" onClick={back} className="whitespace-nowrap">
-            Back to playlists
+      <PaneHead>
+        <IconButton icon="back" label="Back to playlists" className="tablet:hidden" onClick={onBack} />
+        <h2 className="min-w-0 text-body font-semibold break-anywhere">{playlist === null ? "New playlist" : playlist.name}</h2>
+        <span className="text-caption text-fg-muted">{dirty ? "Unsaved changes" : ""}</span>
+        <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+          {playlist === null ? null : (
+            <ConfirmDialog
+              trigger={<Button variant="end">Delete playlist</Button>}
+              title={`Delete "${playlist.name}"?`}
+              description="Tracks stay in the Library."
+              confirmLabel="Delete playlist"
+              cancelLabel="Keep playlist"
+              onConfirm={remove}
+            />
+          )}
+          <Button type="submit" form="playlist-details" variant="primary" disabled={pending} focusableWhenDisabled>
+            {pending ? "Saving" : "Save changes"}
           </Button>
-        }
-      />
-      <div className="flex min-w-0 flex-col">
+        </span>
+      </PaneHead>
+      <div className="flex w-full max-w-190 min-w-0 shrink-0 flex-col gap-6 p-3 tablet:p-5">
         <LeaveDialog open={leaving !== null} onStay={() => setLeaving(null)} onLeave={() => leaving?.()} />
-        <form onSubmit={submit} noValidate className="flex w-full max-w-180 min-w-0 flex-col gap-4 p-3 tablet:p-5" aria-label="Playlist details">
-          <DetailFields form={form} limits={limits} problem={problem} onChange={set} />
+        <form id="playlist-details" onSubmit={submit} noValidate className="flex min-w-0 flex-col gap-4" aria-label="Playlist details">
           {message === null ? null : <Notice tone={message.tone}>{message.text}</Notice>}
-          <div className="flex flex-wrap gap-3">
-            <Button type="submit" variant="primary" disabled={pending} focusableWhenDisabled>
-              {pending ? "Saving" : "Save changes"}
-            </Button>
-            {playlist === null ? null : (
-              <ConfirmDialog
-                trigger={<Button variant="danger">Delete playlist</Button>}
-                title={`Delete "${playlist.name}"?`}
-                description="Tracks stay in the Library."
-                confirmLabel="Delete playlist"
-                cancelLabel="Keep playlist"
-                onConfirm={remove}
-              />
-            )}
-          </div>
+          <DetailFields form={form} limits={limits} problem={problem} onChange={set} />
         </form>
         {playlist === null ? null : <PlaylistTracks playlist={playlist} limits={limits} onChanged={onChanged} />}
       </div>
