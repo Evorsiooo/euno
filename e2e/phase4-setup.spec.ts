@@ -9,6 +9,9 @@ const fresh = (over: Partial<Mock> = {}): Mock => ({ items: [{ id: "admin", done
 
 async function open(page: Page, mock: Mock, width = 1280, theme: "light" | "dark" = "light") {
   await page.route("**/api/admin/setup", (route) => (mock.fail ? json(route, 503, { ok: false }) : json(route, 200, { ok: true, items: mock.items })));
+  await page.route("**/api/now-playing", (route) => json(route, 200, { ok: true, nowPlaying: { mode: "auto_dj", track: { title: "Night Drive", artist: "The Lanterns" }, voiceLive: false } }));
+  await page.route("**/api/schedule", (route) => json(route, 200, { ok: true, shows: [] }));
+  await page.route("**/api/history/recent", (route) => json(route, 200, { ok: true, entries: [] }));
   await openPage(page, "/admin", { width, height: 800 }, theme);
 }
 
@@ -51,6 +54,15 @@ test.describe("setup checklist", () => {
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByRole("list", { name: "Setup steps" })).toBeVisible();
   });
+});
+
+test("the station's state sits under the setup steps, each list with a way to act", async ({ page }) => {
+  await open(page, fresh());
+  await expect(page.getByRole("region", { name: "On air" })).toContainText("Night Drive");
+  await expect(page.getByRole("region", { name: "Coming up" })).toContainText("No shows scheduled.");
+  await expect(page.getByRole("region", { name: "Recently played" })).toContainText("Nothing has played yet.");
+  await page.getByRole("button", { name: "History" }).click();
+  await expect(page).toHaveURL(/\/admin\/history$/);
 });
 
 test.describe("setup checklist layout", () => {

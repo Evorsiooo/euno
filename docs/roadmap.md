@@ -407,7 +407,7 @@ Checked screen by screen on 2026-12-22 against the [layout rules](design-guide.m
 - [ ] **Studio, Live, off air** (the live studio before going on air): does not show which scheduled show is starting, or past shows.
 - [ ] **Studio, Audio check** (no counterpart; settings shape): plain form, no live level bars like the desk's.
 - [x] **Studio, Replays** (the replay list in the live studio): one titled list of rows with a count; editing in the side panel.
-- [ ] **Overview** (the "today" page): only the setup list. Missing the short titled lists of what is on air, what is next and what needs attention, with pictures.
+- [ ] **Overview** (the "today" page): has the short titled lists of what is on air, what is next and what played. Still missing: the list of what needs attention.
 - [x] **Library** (the song library): table and edit column match, with cover art in the rows and the edit column.
 - [x] **Playlists** (list with detail): the list beside the open playlist, tracks searched in place, with cover art.
 - [ ] **Schedule** (the schedule calendar): the grid matches; shows carry no picture or DJ, and a show has no way into the Studio.

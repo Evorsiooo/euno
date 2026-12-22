@@ -11,6 +11,7 @@ import { LiveScreen } from "./features/studio/ui/live-screen";
 import { ReplaysScreen } from "./features/studio/ui/replays-screen";
 import { AuditScreen } from "./features/audit/ui/audit-screen";
 import { OverviewScreen } from "./features/setup/ui/overview-screen";
+import { StationNow } from "./widgets/overview";
 import { AppearanceScreen } from "./features/look-settings/ui/appearance-screen";
 import { HomepageScreen } from "./features/look-settings/ui/homepage-screen";
 import { UpdateNotice } from "./features/updates/ui/update-notice";
@@ -73,7 +74,7 @@ function LivePage() {
 /** The screens built so far, by address. Every other address still shows the empty frame (Phase 4 builds them one step at a time). */
 const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/": () => <Home onNavigate={navigate} />,
-  "/admin": () => <OverviewScreen onNavigate={navigate} notice={<UpdateNotice onNavigate={navigate} />} />,
+  "/admin": () => <OverviewScreen onNavigate={navigate} notice={<UpdateNotice onNavigate={navigate} />} station={<StationNow onNavigate={navigate} />} />,
   "/admin/playlists": () => <PlaylistsScreen />,
   "/studio": () => <LivePage />,
   "/studio/replays": () => <ReplaysScreen />,
