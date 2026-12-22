@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../../shared/ui/button";
+import { SaveBar } from "../../../shared/ui/save-bar";
 import { TextField } from "../../../shared/ui/field";
 import { Section } from "../../../shared/ui/section";
 import { Switch } from "../../../shared/ui/toggle";
 import { EmptyState } from "../../../shared/ui/states";
 import {
-  ResultNotice,
   type SaveResult,
 } from "../../../shared/ui/result-notice";
 import { SettingsPage } from "../../../shared/ui/settings-page";
@@ -225,16 +225,18 @@ function Form({
           cut off.
         </p>
       </Section>
-      <ResultNotice result={result} />
-      <Button
-        type="submit"
-        variant="primary"
-        disabled={saving || !valid}
-        focusableWhenDisabled
-        className="mt-4 self-start"
-      >
-        {saving ? "Saving" : "Save changes"}
-      </Button>
+      <SaveBar result={result}
+        dirty={dirty}
+        saving={saving}
+        blocked={!valid}
+        onDiscard={() => {
+          onEdit();
+          setOrder(orderProviders(group.priority, draftsFrom(providers)));
+          setAutoSwitch(group.autoSwitch);
+          setPause(group.pauseListenersWhenExhausted);
+          setPercent(String(group.prepareAtPercent));
+        }}
+      />
     </form>
   );
 }

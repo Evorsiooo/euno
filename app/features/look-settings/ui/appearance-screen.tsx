@@ -1,11 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Button } from "../../../shared/ui/button";
 import { SelectField } from "../../../shared/ui/select";
 import { Slider } from "../../../shared/ui/slider";
 import { ACCENT_FILL_LIGHTNESS, ACCENT_LABEL, THEME_CHOICES, type ThemeChoice } from "../../../../core";
 import { MAX_CHROMA, THEME_LABELS, appearanceFromSettings, labelContrast, roundTo, type Appearance } from "../model/appearance";
 import { useGroup, type SaveResult } from "../../../entities/settings/useGroup";
-import { ResultNotice } from "../../../shared/ui/result-notice";
+import { SaveBar, useBaseline } from "../../../shared/ui/save-bar";
 import { SettingsPage } from "../../../shared/ui/settings-page";
 
 /**
@@ -26,13 +25,16 @@ function Form({ initial, saving, result, onSave, onEdit }: { initial: Appearance
   const [draft, setDraft] = useState(initial);
   useEffect(() => setDraft(initial), [initial]);
   const { ratio, readable } = labelContrast(draft);
+  const saved = useBaseline(initial, result);
   const change = (next: Partial<Appearance>) => {
     onEdit();
     setDraft({ ...draft, ...next });
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (readable) onSave(draft);
+    if (!readable) return;
+    saved.sending(draft);
+    onSave(draft);
   };
   return (
     <form onSubmit={submit} className="flex max-w-180 min-w-0 flex-col gap-4" aria-label="Appearance">
@@ -53,10 +55,7 @@ function Form({ initial, saving, result, onSave, onEdit }: { initial: Appearance
         options={THEME_CHOICES.map((value) => ({ value, label: THEME_LABELS[value] }))}
         hint="What visitors see until they choose for themselves."
       />
-      <ResultNotice result={result} />
-      <Button type="submit" variant="primary" disabled={saving || !readable} focusableWhenDisabled aria-describedby={readable ? undefined : "accent-verdict"} className="self-start">
-        {saving ? "Saving" : "Save changes"}
-      </Button>
+      <SaveBar result={result} dirty={saved.dirty(draft)} saving={saving} blocked={!readable} {...(readable ? {} : { describedBy: "accent-verdict" })} onDiscard={() => change(saved.baseline)} />
     </form>
   );
 }

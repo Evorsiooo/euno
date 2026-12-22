@@ -61,6 +61,8 @@ test.describe("Station settings page", () => {
   test("a failed save and a time limit that is not a number each say so, and Save can be pressed again", async ({ page }) => {
     const mock = fresh({ putStatus: 503 });
     await open(page, mock);
+    await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(0);
+    await page.getByLabel("Station name").fill("Radio Two");
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByRole("alert")).toContainText("Could not save. Try again.");
     await page.getByLabel("Request time limit (seconds)").fill("abc");
@@ -81,7 +83,7 @@ test.describe("Station settings page", () => {
   test("the form is reachable by keyboard in reading order and Enter saves", async ({ page }) => {
     const mock = fresh();
     await open(page, mock);
-    await page.getByLabel("Station name").focus();
+    await page.getByLabel("Station name").fill("Radio Two");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
     await page.getByLabel("Station name").focus();
@@ -90,6 +92,22 @@ test.describe("Station settings page", () => {
     await page.keyboard.press("Tab");
     await expect(page.getByLabel("Time zone")).toBeFocused();
   });
+});
+
+test("Discard puts the saved values back and takes the bar away", async ({ page }) => {
+  await open(page, fresh());
+  await page.getByLabel("Station name").fill("Typed and dropped");
+  await page.getByRole("button", { name: "Discard" }).click();
+  await expect(page.getByLabel("Station name")).toHaveValue("Radio Test");
+  await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(0);
+});
+
+test("at 320px the bar keeps each button on one line, and a failed save is said in view", async ({ page }) => {
+  await open(page, fresh({ putStatus: 503 }), "/admin/settings/station", 320);
+  await page.getByLabel("Station name").fill("Radio Two");
+  for (const name of ["Discard", "Save changes"]) expect((await page.getByRole("button", { name }).boundingBox())?.height).toBeLessThan(50);
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("alert")).toBeInViewport({ ratio: 1 });
 });
 
 test.describe("Station settings layout", () => {

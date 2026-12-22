@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Button } from "../../../shared/ui/button";
 import { Skeleton } from "../../../shared/ui/loading";
 import { Notice } from "../../../shared/ui/notice";
-import { ResultNotice, type SaveResult } from "../../../shared/ui/result-notice";
+import { type SaveResult } from "../../../shared/ui/result-notice";
+import { SaveBar } from "../../../shared/ui/save-bar";
 import { Section } from "../../../shared/ui/section";
 import { SettingsPage } from "../../../shared/ui/settings-page";
 import { Switch } from "../../../shared/ui/toggle";
@@ -92,10 +92,7 @@ function Form({ initial, saving, result, onSave, onEdit }: { initial: UpdatesGro
           }}
         />
       </Section>
-      <ResultNotice result={result} />
-      <Button type="submit" variant="primary" disabled={saving} focusableWhenDisabled className="mt-4 self-start">
-        {saving ? "Saving" : "Save changes"}
-      </Button>
+      <SaveBar result={result} dirty={result !== "saved" && enabled !== baseline} saving={saving} onDiscard={() => { onEdit(); setEnabled(baseline); }} />
     </form>
   );
 }

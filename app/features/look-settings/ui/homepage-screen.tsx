@@ -6,7 +6,7 @@ import { Section } from "../../../shared/ui/section";
 import { Switch } from "../../../shared/ui/toggle";
 import { BLOCK_LABELS, MAX_HOME_LINKS, MAX_LINK_LABEL, MAX_LINK_URL, homepageFromSettings, linksForSave, linksLookValid, moveBlock, type Homepage } from "../model/homepage";
 import { useGroup, type SaveResult } from "../../../entities/settings/useGroup";
-import { ResultNotice } from "../../../shared/ui/result-notice";
+import { SaveBar, useBaseline } from "../../../shared/ui/save-bar";
 import { SettingsPage } from "../../../shared/ui/settings-page";
 
 function BlockRow({ block, index, last, onChange, onMove }: { block: HomeBlockSetting; index: number; last: boolean; onChange: (enabled: boolean) => void; onMove: (direction: -1 | 1) => void }) {
@@ -52,9 +52,12 @@ function Form({ initial, saving, result, onSave, onEdit }: { initial: Homepage; 
     if (removed > 0) addRef.current?.focus();
   }, [removed]);
   const valid = linksLookValid(draft.links);
+  const saved = useBaseline(initial, result);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (valid) onSave({ blocks: draft.blocks, links: linksForSave(draft.links) });
+    if (!valid) return;
+    saved.sending(draft);
+    onSave({ blocks: draft.blocks, links: linksForSave(draft.links) });
   };
   return (
     <form onSubmit={submit} className="flex max-w-180 min-w-0 flex-col" aria-label="Homepage">
@@ -93,10 +96,7 @@ function Form({ initial, saving, result, onSave, onEdit }: { initial: Homepage; 
         </Button>
         {valid ? null : <p role="status" className="text-caption break-anywhere text-error">Each link needs a label and a web address that starts with https:// or http://.</p>}
       </Section>
-      <ResultNotice result={result} />
-      <Button type="submit" variant="primary" disabled={saving || !valid} focusableWhenDisabled className="mt-4 self-start">
-        {saving ? "Saving" : "Save changes"}
-      </Button>
+      <SaveBar result={result} dirty={saved.dirty(draft)} saving={saving} blocked={!valid} onDiscard={() => edit(saved.baseline)} />
     </form>
   );
 }

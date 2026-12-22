@@ -65,6 +65,7 @@ test.describe("Appearance page", () => {
   test("a refused save says what to check, and editing again clears the message", async ({ page }) => {
     const mock = fresh({ putStatus: 400 });
     await open(page, mock, "/admin/settings/appearance");
+    await page.getByLabel("Default theme").selectOption("dark");
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByRole("alert")).toContainText("Check the details and try again.");
     await page.getByLabel("Default theme").selectOption("light");
