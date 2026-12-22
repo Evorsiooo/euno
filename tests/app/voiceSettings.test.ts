@@ -36,8 +36,8 @@ describe("usage answer", () => {
   it("lists only the voice minutes of each provider with its limit", () => {
     const answer = { overview: { rows: [row("daily", 120), row("cloudflare", 0), row("r2", 5, "storage.bytes")] }, limits: [limit("daily", 8000, 10000), limit("daily", 1, 2, true)] };
     expect(providersFromUsage(answer)).toEqual([
-      { id: "daily", used: 120, allowance: 10000, switchAt: 8000, enabled: true },
-      { id: "cloudflare", used: 0, allowance: null, switchAt: null, enabled: true },
+      { id: "daily", used: 120, allowance: 10000, switchAt: 8000, enabled: true, window: "month" as const },
+      { id: "cloudflare", used: 0, allowance: null, switchAt: null, enabled: true, window: "month" as const },
     ]);
   });
 
@@ -80,8 +80,8 @@ describe("typed minutes", () => {
 
 describe("limits body", () => {
   const providers = [
-    { id: "daily", used: 0, allowance: 10000, switchAt: 8000, enabled: true },
-    { id: "livekit", used: 0, allowance: null, switchAt: null, enabled: false },
+    { id: "daily", used: 0, allowance: 10000, switchAt: 8000, enabled: true, window: "month" as const },
+    { id: "livekit", used: 0, allowance: null, switchAt: null, enabled: false, window: "month" as const },
   ];
 
   it("sends nothing when no number changed", () => {

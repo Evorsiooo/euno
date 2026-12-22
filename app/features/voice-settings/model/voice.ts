@@ -70,6 +70,8 @@ export type ProviderUsage = {
   readonly used: number;
   readonly allowance: number | null;
   readonly switchAt: number | null;
+  /** How often the provider's allowance starts again. */
+  readonly window: "day" | "month";
   /** Kept from the stored limit, so saving here does not switch a limit on or off. */
   readonly enabled: boolean;
 };
@@ -104,6 +106,7 @@ export function providersFromUsage(
     out.push({
       id,
       used,
+      window: field(source, "window") === "day" ? "day" : "month",
       allowance: isCount(allowance) ? allowance : null,
       switchAt: isCount(switchAt) ? switchAt : null,
       enabled: typeof enabled === "boolean" ? enabled : true,
