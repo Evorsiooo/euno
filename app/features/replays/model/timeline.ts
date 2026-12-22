@@ -1,5 +1,5 @@
 /** What a replay sounds like at one moment: which files play, and how far into each. */
-import { deskAt, deskSpans, deskTrackAt } from "./deskReplay";
+import { deskHeard, deskSpans, deskTrackAt } from "./deskReplay";
 import type { ReplayShow, ReplayTrack } from "./replayData";
 
 export type Sound = { readonly key: string; readonly url: string; readonly kind: "music" | "voice"; readonly offsetMs: number };
@@ -17,21 +17,22 @@ function near(list: readonly Placed[], kind: Sound["kind"], positionMs: number):
   });
 }
 
-/** The songs of a show as they were heard, with where each started: the schedule's outside the desk, and each desk load that was played. */
+/** Where a scheduled song was first heard: not at all (`null`) when the desk covered all of it. */
+function firstHeard(show: ReplayShow, track: ReplayTrack): number | null {
+  if (show.desk === undefined) return track.atMs;
+  let from = Math.max(0, track.atMs);
+  for (const span of spans(show)) if (span.fromMs <= from && from < span.toMs) from = span.toMs;
+  return from < track.atMs + track.durationMs ? Math.max(from, track.atMs) : null;
+}
+
+/** The songs of a show as they were heard, with where each started: the schedule's and the desk's. */
 export function listedSongs(show: ReplayShow): readonly ReplayTrack[] {
-  const scheduled = show.tracks.filter((track) => !track.isJingle && !onDesk(show, Math.max(0, track.atMs)));
-  const { desk } = show;
-  if (desk === undefined) return scheduled;
-  const played = new Set<string>();
-  const fromDesk = desk.events.flatMap((event) => {
-    if (event.type !== "deck.play") return [];
-    const state = deskAt(desk, event.atMs);
-    const id = state.decks[event.payload["deckId"] === "B" ? "B" : "A"].trackId;
-    const track = id === null ? undefined : desk.tracks[id];
-    if (id === null || track === undefined || played.has(id)) return [];
-    played.add(id);
-    return [{ atMs: event.atMs, durationMs: track.durationMs, title: track.title, artist: track.artist, isJingle: false, url: track.url }];
+  const scheduled = show.tracks.flatMap((track) => {
+    const atMs = track.isJingle ? null : firstHeard(show, track);
+    return atMs === null ? [] : [{ ...track, atMs }];
   });
+  if (show.desk === undefined) return scheduled;
+  const fromDesk = deskHeard(show.desk).map(({ atMs, track }) => ({ atMs, durationMs: track.durationMs, title: track.title, artist: track.artist, isJingle: false, url: track.url }));
   return [...scheduled, ...fromDesk].sort((a, b) => a.atMs - b.atMs);
 }
 
@@ -44,12 +45,16 @@ export function soundsAt(show: ReplayShow, positionMs: number): readonly Sound[]
 
 const spansOf = new WeakMap<ReplayShow, ReturnType<typeof deskSpans>>();
 
+function spans(show: ReplayShow): ReturnType<typeof deskSpans> {
+  if (show.desk === undefined) return [];
+  let found = spansOf.get(show);
+  if (found === undefined) spansOf.set(show, (found = deskSpans(show.desk, show.durationMs)));
+  return found;
+}
+
 /** Whether the DJ desk is what was heard at `positionMs`. */
 export function onDesk(show: ReplayShow, positionMs: number): boolean {
-  if (show.desk === undefined) return false;
-  let spans = spansOf.get(show);
-  if (spans === undefined) spansOf.set(show, (spans = deskSpans(show.desk, show.durationMs)));
-  return spans.some((span) => span.fromMs <= positionMs && positionMs < span.toMs);
+  return spans(show).some((span) => span.fromMs <= positionMs && positionMs < span.toMs);
 }
 
 /** The song heard at `positionMs` (the newest one when two overlap), jingles aside. */

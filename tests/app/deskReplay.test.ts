@@ -34,6 +34,11 @@ describe("the desk of a replay", () => {
     expect(deskTrackAt(desk, 55_000)?.title).toBe("Desk B");
   });
 
+  it("lists a scheduled song that played on after the desk, from where it was heard", () => {
+    const long = { ...show, tracks: [{ atMs: 20_000, durationMs: 30_000, title: "Ran on", artist: "", isJingle: false, url: "x" }] };
+    expect(listedSongs(long).map((t) => [t.title, t.atMs])).toEqual([["Desk A", 10_000], ["Ran on", 35_000], ["Desk B", 50_000]]);
+  });
+
   it("takes the place of the schedule's music and its names while it is heard", () => {
     expect(soundsAt(show, 5_000).map((s) => s.url)).toEqual(["https://cdn.test/s"]);
     expect(soundsAt(show, 15_000)).toEqual([]);
