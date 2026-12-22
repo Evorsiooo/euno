@@ -1,4 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
+import { AdvancedScreen } from "./features/advanced-settings/ui/advanced-screen";
+import { StudioDefaultsScreen } from "./features/advanced-settings/ui/studio-defaults-screen";
+import { ModulesScreen } from "./features/modules-page/ui/modules-screen";
 import { AuditScreen } from "./features/audit/ui/audit-screen";
 import { OverviewScreen } from "./features/setup/ui/overview-screen";
 import { AppearanceScreen } from "./features/look-settings/ui/appearance-screen";
@@ -61,6 +64,9 @@ const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/admin/settings/updates": () => <UpdatesScreen />,
   "/admin/settings/rotation": () => <RotationScreen />,
   "/admin/settings/audit-log": () => <AuditScreen />,
+  "/admin/settings/advanced": () => <AdvancedScreen />,
+  "/admin/settings/studio-defaults": () => <StudioDefaultsScreen />,
+  "/admin/settings/modules": () => <ModulesScreen />,
 };
 
 function Screen({ path, title }: { path: string; title: string }) {

@@ -61,6 +61,28 @@ function createGroupRoutes<TBindings>(
   ];
 }
 
+/**
+ * `GET /api/admin/settings-form`: what each group holds (field kinds, ranges and seed defaults), so the Advanced and
+ * Studio defaults pages can draw their forms without knowing any number themselves. It carries no saved values.
+ */
+function createFormRoute<TBindings>(): RegisteredRoute<TBindings> {
+  return defineRoute({
+    method: "GET",
+    path: "/api/admin/settings-form",
+    auth: { mode: "required" },
+    authorize: ({ principal }) => hasPermission(principal, "admin:danger"),
+    rateLimit: routeRateLimit("admin.settings.read"),
+    inputSchema: z.object({}),
+    handler: () => {
+      const groups = SETTINGS_GROUP_KEYS.map((key) => {
+        const described = z.toJSONSchema(SETTINGS_GROUPS[key].schema as z.ZodType<unknown>, { unrepresentable: "any" });
+        return { key, fields: described.properties ?? {}, defaults: SETTINGS_GROUPS[key].defaults };
+      });
+      return Promise.resolve(Response.json({ ok: true, groups }));
+    },
+  });
+}
+
 /** The station logo's address. A failure to read it only leaves the logo out. */
 async function logoOf(images: ImageRuntime | null): Promise<string | null> {
   try {
@@ -103,5 +125,5 @@ function createPublicRoute<TBindings>(services?: SettingsRouteServices<TBindings
 }
 
 export function createSettingsRoutes<TBindings>(services?: SettingsRouteServices<TBindings> & ImageRouteServices<TBindings>): readonly RegisteredRoute<TBindings>[] {
-  return [...SETTINGS_GROUP_KEYS.flatMap((key) => createGroupRoutes(key, services)), createPublicRoute(services)];
+  return [...SETTINGS_GROUP_KEYS.flatMap((key) => createGroupRoutes(key, services)), createFormRoute<TBindings>(), createPublicRoute(services)];
 }

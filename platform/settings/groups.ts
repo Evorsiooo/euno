@@ -40,6 +40,7 @@ import { AUTO_DJ_GROUP } from "./autoDjGroup";
 import { STATION_GROUP } from "./stationGroup";
 import { LISTENER_VOICE_GROUP } from "./listenerVoiceGroup";
 import { UPDATES_GROUP } from "./updatesGroup";
+import { STUDIO_DEFAULTS_GROUP } from "./studioDefaultsGroup";
 import { defineGroup, flag, idList, int, intList, num, originList, rate, type GroupValues, type SettingsGroup } from "./fields";
 
 /**
@@ -386,6 +387,7 @@ export const SETTINGS_GROUPS = {
   embed: EMBED_GROUP,
   images: IMAGES_GROUP,
   updates: UPDATES_GROUP,
+  studioDefaults: STUDIO_DEFAULTS_GROUP,
 } as const;
 
 export { publicCacheControl, type ServerSettings } from "./cacheControl";

@@ -1,0 +1,48 @@
+import { TextField } from "../../../shared/ui/field";
+import { SelectField } from "../../../shared/ui/select";
+import { Switch } from "../../../shared/ui/toggle";
+import type { Field, Form } from "../model/fields";
+import { labelOf } from "../model/words";
+
+interface Props {
+  readonly group: string;
+  readonly field: Field;
+  readonly form: Form;
+  readonly bad: boolean;
+  readonly onChange: (name: string, value: string | boolean) => void;
+}
+
+const rangeOf = (f: Field): string => (f.min !== undefined && f.max !== undefined ? `From ${f.min} to ${f.max}.` : f.min !== undefined ? `At least ${f.min}.` : "");
+const BAD = "Enter a number.";
+
+/** One setting: a switch, a choice, or one or two text boxes. */
+export function FieldBox({ group, field, form, bad, onChange }: Props) {
+  const label = labelOf(field.name);
+  const box = (name: string, text: string, hint: string, numeric: boolean) => (
+    <TextField
+      key={name}
+      label={text}
+      name={`${group}-${name}`}
+      {...(numeric ? { inputMode: "decimal" as const } : { autoCapitalize: "none", spellCheck: false })}
+      value={String(form[name] ?? "")}
+      onChange={(event) => onChange(name, event.target.value)}
+      {...(hint === "" ? {} : { hint })}
+      {...(bad ? { error: BAD } : {})}
+    />
+  );
+  if (field.kind === "flag") return <Switch label={label} checked={form[field.name] === true} onCheckedChange={(on) => onChange(field.name, on)} />;
+  if (field.kind === "choice") {
+    const options = (field.options ?? []).map((value) => ({ value, label: labelOf(value) }));
+    return <SelectField label={label} options={options} value={String(form[field.name] ?? "")} onChange={(event) => onChange(field.name, event.target.value)} />;
+  }
+  if (field.kind === "rate") {
+    return (
+      <div className="grid min-w-0 grid-cols-1 gap-3 tablet:grid-cols-2">
+        {box(`${field.name}:maxRequests`, `${label}: most times`, "", true)}
+        {box(`${field.name}:windowSeconds`, `${label}: every (seconds)`, "", true)}
+      </div>
+    );
+  }
+  if (field.kind === "words" || field.kind === "numbers") return box(field.name, label, "Separate several with commas.", false);
+  return box(field.name, label, field.kind === "number" ? rangeOf(field) : "", field.kind === "number");
+}
