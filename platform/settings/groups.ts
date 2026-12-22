@@ -102,6 +102,10 @@ export const VOICE_GROUP = defineGroup("voice", "admin", {
   sessionIdleSeconds: int(6 * 60 * 60, 60, 7 * 86_400),
   /** How many times a join retries when another request changed the same show at the same moment. UNVALIDATED. */
   saveAttempts: int(3, 1, 10),
+  /** How many co-hosts may be in one show besides its DJ. 0 turns co-hosting off. */
+  maxCohosts: int(4, 0, 20),
+  /** A co-host whose browser has not asked for this long is no longer listed as in the show. UNVALIDATED. */
+  cohostGoneSeconds: int(60, 10, 3_600),
 });
 
 /** Listener playback machine (group 7). Times in ms. */

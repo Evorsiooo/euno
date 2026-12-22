@@ -23,7 +23,8 @@ export interface VoiceShows {
     channelId: string,
     participantId: string,
   ): Promise<{ readonly activeProviderId: string | null; readonly plan: string; readonly listenersPaused: boolean }>;
-  end(channelId: string): Promise<void>;
+  /** False when someone else is running the show. */
+  endBy(channelId: string, participantId: string): Promise<boolean>;
 }
 
 /** What the voice routes need, supplied by the host entry. */
@@ -125,13 +126,12 @@ export function createVoiceRoutes<TBindings>(
       authorize: ({ principal, input }) => hasPermission(principal, "studio:control", input.channelId),
       rateLimit: routeRateLimit("studio.voice.end"),
       inputSchema: channelSchema,
-      handler: ({ bindings, input }) => {
+      handler: ({ bindings, principal, input }) => {
         const voice = services?.resolveVoice?.(bindings) ?? null;
-        if (voice === null) return Promise.resolve(unavailable());
-        return guarded(async () => {
-          await voice.end(input.channelId);
-          return Response.json({ ok: true });
-        });
+        if (voice === null || principal === null) return Promise.resolve(unavailable());
+        return guarded(async () =>
+          (await voice.endBy(input.channelId, principal.userId)) ? Response.json({ ok: true }) : jsonError(409, "CONFLICT", "You are not live"),
+        );
       },
     }),
     defineRoute({

@@ -23,7 +23,7 @@ Auditing an earlier prototype surfaced major control-plane and security gaps:
    - Clock-sync endpoints remain **100% stateless (`0` DB writes)**. Optional listener/SFU metrics must aggregate in `Coordinator` or optional modules, never via hot-path per-listener D1 writes.
 
 3. **Live Broadcast Leases, Co-Hosting & Navigation Continuity:**
-   - Enforce at most one active live broadcast lease per `channelId` atomically via `Coordinator` (backed by DB constraints), supporting multiple co-hosts/speakers under that single show lease. Co-hosts are DJ accounts. There are no guest invitation links (decided 2026-12-22): a guest gets an account, or calls in through the optional `call-ins` module.
+   - Enforce at most one active live broadcast lease per `channelId` atomically via `Coordinator` (backed by DB constraints), supporting multiple co-hosts/speakers under that single show lease. Co-hosts are DJ accounts (server built: a DJ joins the running show, its DJ lists and removes them, the number is an admin setting; a removed co-host's browser leaves at its next check, and their current join is not cut before it runs out). There are no guest invitation links (decided 2026-12-22): a guest gets an account, or calls in through the optional `call-ins` module.
    - Keep active Studio broadcast state above route-level UI views so navigating inside the app never ends a live show. Broadcasts end only via explicit **End Broadcast** (with confirmation), Admin force-takeover, or lease TTL expiry after a configurable disconnect grace window (handing cleanly back to Auto-DJ).
 
 4. **Authentication, Cross-Origin Role Sync, Per-Resource Authorization & Secrets Hygiene:**
