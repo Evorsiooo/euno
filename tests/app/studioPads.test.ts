@@ -43,4 +43,31 @@ describe("createAirMix", () => {
     expect(mix.setMuted(true)).toBe(false);
     expect(mix.mixed()).toBe(false);
   });
+
+  it("runs speech through the compressor on its way out, and leaves the rest alone", () => {
+    const path: string[] = [];
+    const node = (name: string, extra: object = {}) => ({ ...extra, connect: (next: { name: string }) => (path.push(`${name}>${next.name}`), next), disconnect: () => undefined, name });
+    const param = () => ({ value: 0 });
+    const settings = { threshold: param(), knee: param(), ratio: param(), attack: param(), release: param() };
+    const compressor = node("compressor", settings);
+    const out = { name: "out", stream: { getAudioTracks: () => [{} as MediaStreamTrack], getTracks: () => [] } };
+    const context = {
+      state: "running",
+      resume: () => Promise.resolve(),
+      createMediaStreamSource: () => node("mic"),
+      createGain: () => node("gain", { gain: param() }),
+      createMediaStreamDestination: () => out,
+      createDynamicsCompressor: () => compressor,
+    };
+    vi.stubGlobal("MediaStream", class {});
+    const mix = createAirMix(() => context as unknown as AudioContext);
+    void mix.prime();
+    mix.open({} as MediaStreamTrack, { thresholdDb: -20, kneeDb: 6, ratio: 3, attackMs: 10, releaseMs: 250 });
+    expect(path).toEqual(["mic>compressor", "compressor>gain", "gain>out"]);
+    expect([settings.threshold.value, settings.ratio.value, settings.attack.value, settings.release.value]).toEqual([-20, 3, 0.01, 0.25]);
+    path.length = 0;
+    mix.open({} as MediaStreamTrack, null);
+    expect(path).toEqual(["mic>gain", "gain>out"]);
+    vi.unstubAllGlobals();
+  });
 });

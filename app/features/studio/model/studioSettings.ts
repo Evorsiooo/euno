@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
+import type { Leveller } from "./airMix";
 import { field } from "../../../entities/session/json";
 import { LISTENER_VOICE_FALLBACK, listenerVoiceFromAnswer, type ListenerVoiceSettings } from "../../../entities/voice/settings";
 
@@ -10,11 +11,15 @@ export type StudioSettings = {
   readonly deadAirLevelDb: number;
   readonly micLowDb: number;
   readonly micHighDb: number;
+  /** null when the admin switched it off. */
+  readonly leveller: Leveller | null;
   /** How often the queue is read while live, in seconds. */
   readonly livePollSeconds: number;
   /** How many jingle pads the Live page shows. */
   readonly padCount: number;
 };
+
+const LEVELLER_SEED: Leveller = { thresholdDb: -24, kneeDb: 12, ratio: 4, attackMs: 5, releaseMs: 180 };
 
 export const STUDIO_FALLBACK: StudioSettings = {
   voice: LISTENER_VOICE_FALLBACK,
@@ -23,9 +28,26 @@ export const STUDIO_FALLBACK: StudioSettings = {
   deadAirLevelDb: -50,
   micLowDb: -35,
   micHighDb: -6,
+  leveller: LEVELLER_SEED,
   livePollSeconds: 5,
   padCount: 8,
 };
+
+function levellerFrom(group: unknown): Leveller | null {
+  if (field(group, "levellerEnabled") === false) return null;
+  const seed = LEVELLER_SEED;
+  const at = (name: string, fallback: number) => {
+    const value = field(group, name);
+    return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+  };
+  return {
+    thresholdDb: at("levellerThresholdDb", seed.thresholdDb),
+    kneeDb: at("levellerKneeDb", seed.kneeDb),
+    ratio: at("levellerRatio", seed.ratio),
+    attackMs: at("levellerAttackMs", seed.attackMs),
+    releaseMs: at("levellerReleaseMs", seed.releaseMs),
+  };
+}
 
 export function studioSettingsFromAnswer(body: unknown): StudioSettings {
   const group = field(body, "settings", "studioDefaults");
@@ -44,6 +66,7 @@ export function studioSettingsFromAnswer(body: unknown): StudioSettings {
     deadAirLevelDb: numberAt("deadAirLevelDb"),
     micLowDb: numberAt("micLowDb"),
     micHighDb: numberAt("micHighDb"),
+    leveller: levellerFrom(group),
   };
 }
 

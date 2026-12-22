@@ -332,7 +332,7 @@ Open review findings for step 3:
 - [x] DJ voice client: join, renew, pre-warm and crossfade on a switch, "Reconnecting voice", "Live voice is paused" (ADR3.7, UX4.3) (not tried on real provider accounts)
 - [x] Voice ends when the studio lease ends (R pr-studio-server)
 - [x] Shortcuts off by default, listed, remappable (UX4.3, DG5)
-- [ ] Audio check: permission, input choice, level meter with number and words, Speech or Music toggle, leveller and compressor (UX4.2, F4)
+- [ ] Audio check: permission, input choice, level meter with number and words, Speech or Music toggle, leveller and compressor (UX4.2, F4) Built; the starting values of the compressor are not tuned on a real voice.
 - [ ] DJ Desk Mode: two decks, crossfader with button alternative, three-band EQ, headphone cue, pads; phone note (UX4.4, F4); first to cut
 - [x] Dead-air protection with admin time, level and switch (F4, UX4.3)
 - [ ] Studio commands sent and applied by browsers; listeners mix locally and poll only when a show is live, at the server's pace (ADR1.8)

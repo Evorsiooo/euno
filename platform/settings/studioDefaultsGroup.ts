@@ -13,6 +13,13 @@ export const STUDIO_DEFAULTS_GROUP = defineGroup("studioDefaults", "public", {
   /** Audio check calls the input too low when its loudest moments stay under this, and too high when they pass the next. */
   micLowDb: int(-35, -90, -10),
   micHighDb: int(-6, -30, 0),
+  /** Speech is evened out before it goes on air: a compressor, whose gain back up the browser adds itself. Music and line-in are left alone. */
+  levellerEnabled: flag(true),
+  levellerThresholdDb: int(-24, -60, 0),
+  levellerKneeDb: int(12, 0, 40),
+  levellerRatio: int(4, 1, 20),
+  levellerAttackMs: int(5, 0, 1_000),
+  levellerReleaseMs: int(180, 0, 1_000),
   /** Listeners' music gives way to the live voice and jingle pads: how far, at what levels and how fast. */
   duckingEnabled: flag(true),
   duckMusicPercent: int(25, 0, 100),

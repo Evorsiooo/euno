@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createAirMix } from "./airMix";
+import { readMicChoice } from "./micChoice";
 import { studioApi } from "./api";
 import { createDeadAirWatch } from "./deadAir";
 import { readLevel } from "./level";
@@ -43,7 +44,7 @@ export const studioVoice = createDjVoice({ api: voiceApi(CHANNEL_ID), loadPublis
 /** The microphone and the jingle pads, mixed into what the voice sends. */
 export const airMix = createAirMix();
 const onAirVoice = {
-  start: (mic: MediaStreamTrack) => studioVoice.start(airMix.open(mic)),
+  start: (mic: MediaStreamTrack) => studioVoice.start(airMix.open(mic, readMicChoice().music ? null : studioSettings().leveller)),
   stop: () => {
     studioVoice.stop();
     airMix.close();
