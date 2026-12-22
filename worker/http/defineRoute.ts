@@ -8,7 +8,7 @@ import type {
   RateLimitResult,
   SessionPrincipal,
 } from "../../platform/contracts";
-import { declaredBodyTooLarge, preflightResponse, withCors, type HttpPolicy } from "./httpPolicy";
+import { answersEverySite, declaredBodyTooLarge, NO_STORED_POLICY, preflightResponse, withCors, type HttpPolicy } from "./httpPolicy";
 import {
   currentHttpPolicy,
   enforceRateLimit,
@@ -196,7 +196,7 @@ export function defineRoute<
     dispatch: async (bindings, request, deps) => {
       try {
         // The body cap is checked first: an oversized request costs nothing else.
-        const policy = await currentHttpPolicy(deps);
+        const policy = answersEverySite(definition) ? NO_STORED_POLICY : await currentHttpPolicy(deps);
         if (declaredBodyTooLarge(definition.method, request, policy.maxBodyBytes)) {
           return jsonError(413, "PAYLOAD_TOO_LARGE", "Request too large");
         }
@@ -350,7 +350,8 @@ export function registerRoutes<TBindings extends object>(
 
     app.on(route.method, route.path, async (c) => {
       const response = await route.dispatch(c.env, c.req.raw, deps);
-      const withHeaders = withCors(response, route, c.req.header("origin") ?? null, await safeHttpPolicy(deps));
+      const policy = answersEverySite(route) ? NO_STORED_POLICY : await safeHttpPolicy(deps);
+      const withHeaders = withCors(response, route, c.req.header("origin") ?? null, policy);
       if (deps.afterRoute !== undefined) {
         startAfterRoute(c, deps.afterRoute, { path: route.path, status: withHeaders.status });
       }

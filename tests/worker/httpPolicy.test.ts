@@ -46,6 +46,19 @@ function build(policy: () => Promise<HttpPolicy> = async () => POLICY, signedIn 
 }
 const req = (app: Hono<{ Bindings: B }>, path: string, init: RequestInit = {}) => app.request(`http://localhost${path}`, init);
 
+describe("public reads", () => {
+  it("read no admin setting, so /api/clock does no database work", async () => {
+    let reads = 0;
+    const app = build(async () => {
+      reads += 1;
+      return POLICY;
+    });
+    const res = await req(app, publicGet.path, { headers: { origin: "https://anywhere.example" } });
+    expect(res.headers.get("access-control-allow-origin")).toBe("*");
+    expect(reads).toBe(0);
+  });
+});
+
 describe("http settings group", () => {
   it("starts closed to other sites, with a size floor that keeps settings savable", () => {
     expect(HTTP_GROUP.defaults.allowedOrigins).toEqual([]);
