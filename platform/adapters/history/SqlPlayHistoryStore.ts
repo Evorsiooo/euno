@@ -1,4 +1,4 @@
-import type { Database, PlayedTrack, PlayHistoryQuery, PlayHistoryStore } from "../../contracts";
+import type { Database, SqlStatement, PlayedTrack, PlayHistoryQuery, PlayHistoryStore } from "../../contracts";
 
 interface Row extends Record<string, unknown> {
   readonly started_at_utc_ms: number;
@@ -10,17 +10,26 @@ interface Row extends Record<string, unknown> {
   readonly dj_name: string | null;
 }
 
+const insert = (channelId: string, track: PlayedTrack): SqlStatement => ({
+  sql: "INSERT INTO play_history (channel_id, started_at_utc_ms, track_id, title, artist, duration_ms, is_jingle, dj_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (channel_id, started_at_utc_ms) DO NOTHING",
+  params: [channelId, Math.trunc(track.startedAtUtcMs), track.trackId, track.title, track.artist, Math.trunc(track.durationMs), track.isJingle ? 1 : 0, track.djName],
+});
+
 export class SqlPlayHistoryStore implements PlayHistoryStore {
   constructor(private readonly db: Database) {}
 
   async record(channelId: string, tracks: readonly PlayedTrack[], keepFromUtcMs: number): Promise<void> {
     if (tracks.length === 0) return;
     await this.db.batch([
-      ...tracks.map((track) => ({
-        sql: "INSERT INTO play_history (channel_id, started_at_utc_ms, track_id, title, artist, duration_ms, is_jingle, dj_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (channel_id, started_at_utc_ms) DO NOTHING",
-        params: [channelId, Math.trunc(track.startedAtUtcMs), track.trackId, track.title, track.artist, Math.trunc(track.durationMs), track.isJingle ? 1 : 0, track.djName],
-      })),
+      ...tracks.map((track) => insert(channelId, track)),
       { sql: "DELETE FROM play_history WHERE channel_id = ? AND started_at_utc_ms < ?", params: [channelId, Math.trunc(keepFromUtcMs)] },
+    ]);
+  }
+
+  async replaceAfter(channelId: string, afterUtcMs: number, tracks: readonly PlayedTrack[]): Promise<void> {
+    await this.db.batch([
+      { sql: "DELETE FROM play_history WHERE channel_id = ? AND started_at_utc_ms > ?", params: [channelId, Math.trunc(afterUtcMs)] },
+      ...tracks.map((track) => insert(channelId, track)),
     ]);
   }
 

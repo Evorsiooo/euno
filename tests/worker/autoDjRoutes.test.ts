@@ -6,6 +6,7 @@ import { SqlPlaylistStore } from "../../platform/adapters/playlists";
 import type { ObjectStorage } from "../../platform/contracts";
 import { createApp } from "../../worker/app";
 import { createAutoDjRuntime } from "../../worker/autoDj";
+import { createPlayHistory } from "../../worker/history";
 import type { AutoDjRuntime } from "../../worker/routes/timeline";
 import { parseAppConfig } from "../../worker/config";
 import { makeServices } from "./support/services";
@@ -170,7 +171,7 @@ describe("a DJ changing the queue", () => {
     await t.addTrack(1);
     await t.addTrack(2);
     const jingle = await t.addTrack(3, true);
-    const runtime = createAutoDjRuntime(t.services, null);
+    const runtime = createAutoDjRuntime(t.services, null, createPlayHistory(t.services));
     const before = await (await t.get("/api/timeline")).json<Timeline>();
     vi.setSystemTime(NOW + 30_000);
     await runtime.change("default", command("autodj.skip", {}), 6_000);
@@ -182,6 +183,9 @@ describe("a DJ changing the queue", () => {
     await runtime.change("default", command("autodj.queue", { trackId: jingle, position: "next" }), 6_000);
     const queued = await (await t.get("/api/timeline")).json<Timeline>();
     expect(queued.items[1]?.trackId).toBe(jingle);
+    // The history follows: what was moved off or retimed is not listed when its old time comes.
+    const noted = async () => (await t.db.query<{ started_at_utc_ms: number; track_id: string }>("SELECT started_at_utc_ms, track_id FROM play_history ORDER BY started_at_utc_ms")).rows;
+    expect((await noted()).map((row) => [row.started_at_utc_ms, row.track_id])).toEqual(queued.items.map((item) => [item.startUtcMs, item.trackId]));
     await runtime.change("default", command("autodj.remove", { itemId: queued.items[1]!.itemId }), 6_000);
     expect((await (await t.get("/api/timeline")).json<Timeline>()).items[1]?.trackId).not.toBe(jingle);
   });
@@ -197,7 +201,7 @@ describe("a DJ changing the queue", () => {
   it("changes nothing for a track that has gone", async () => {
     const t = build();
     await t.addTrack(1);
-    const runtime = createAutoDjRuntime(t.services, null);
+    const runtime = createAutoDjRuntime(t.services, null, createPlayHistory(t.services));
     await t.get("/api/timeline");
     const stored = await rows(t);
     await runtime.change("default", command("autodj.queue", { trackId: "missing", position: "next" }), 6_000);

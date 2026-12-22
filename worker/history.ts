@@ -9,6 +9,8 @@ const DAY_MS = 86_400_000;
 export interface PlayHistory extends HistoryRuntime {
   /** Notes tracks that were put on the timeline. Never throws: the music matters more than the list. */
   record(channelId: string, tracks: readonly PlayedTrack[]): Promise<void>;
+  /** Notes what now comes after `afterUtcMs`, in place of what was noted before. Never throws. */
+  replaceAfter(channelId: string, afterUtcMs: number, tracks: readonly PlayedTrack[]): Promise<void>;
 }
 
 interface HistoryDeps {
@@ -23,6 +25,13 @@ export function makePlayHistory(deps: HistoryDeps): PlayHistory {
       try {
         const { retentionDays } = await deps.settings();
         await deps.store.record(channelId, tracks, deps.now() - retentionDays * DAY_MS);
+      } catch (error) {
+        console.error(JSON.stringify({ event: "history_record_error", error: error instanceof Error ? error.message : "unknown_error" }));
+      }
+    },
+    async replaceAfter(channelId, afterUtcMs, tracks) {
+      try {
+        await deps.store.replaceAfter(channelId, afterUtcMs, tracks);
       } catch (error) {
         console.error(JSON.stringify({ event: "history_record_error", error: error instanceof Error ? error.message : "unknown_error" }));
       }
