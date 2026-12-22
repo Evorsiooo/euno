@@ -161,7 +161,7 @@ These phases are complete (their exit gates passed). The boxes are every promise
 
 ### Phase 4 checklist
 
-Unfinished code for some "H library-rest" boxes below (track preview, "When it plays" engine and save route, a start on format conversion), not reviewed, is pushed to branch `claude/project-thread-5n4v2w` once the pull request that added this line has merged.
+The "H library-rest" boxes for preview, "When it plays", format conversion and the two setup checklist items are built (2026-12-22). They stay unticked until an independent review checks each one.
 
 Every promise for this phase. A box marked **(no phase named)** had no phase in the documents, or was promised for a finished phase and not built; it is placed here until the owner says otherwise.
 
