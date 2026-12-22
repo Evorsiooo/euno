@@ -17,3 +17,26 @@ export function useExternalSignIn(): string | null {
   }, []);
   return label;
 }
+
+/** Kept in this tab while the person is at the provider, which only ever sends them back to the sign-in screen. */
+const RETURN_KEY = "euno:return-to";
+
+export function rememberReturn(path: string | null): void {
+  try {
+    if (path === null) window.sessionStorage.removeItem(RETURN_KEY);
+    else window.sessionStorage.setItem(RETURN_KEY, path);
+  } catch {
+    // Storage blocked: they land on their role's home.
+  }
+}
+
+/** The remembered screen, once. The caller checks that it is a screen of this app. */
+export function takeReturn(): string | null {
+  try {
+    const path = window.sessionStorage.getItem(RETURN_KEY);
+    window.sessionStorage.removeItem(RETURN_KEY);
+    return path;
+  } catch {
+    return null;
+  }
+}

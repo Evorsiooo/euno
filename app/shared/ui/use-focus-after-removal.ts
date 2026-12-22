@@ -2,8 +2,12 @@ import { useEffect } from "react";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/** How many earlier focused controls are remembered: enough to get from inside a dialog back to the row that opened it. */
+const REMEMBERED = 8;
+
 /** Where an element sits: each parent up to the page, with the child's place in it. */
 type Place = readonly { readonly parent: Element; readonly index: number }[];
+type Held = { readonly element: HTMLElement; readonly place: Place };
 
 function placeOf(element: Element): Place {
   const place: { parent: Element; index: number }[] = [];
@@ -15,7 +19,7 @@ function placeOf(element: Element): Place {
 
 /**
  * The first control at or after where the removed one was, in the closest part of the screen that is still there, else the
- * one before it. Null once that would mean the whole page area: then the page area itself takes focus.
+ * one before it. Null once that would mean the whole page area.
  */
 function neighbour(place: Place): HTMLElement | null {
   for (const { parent, index } of place) {
@@ -30,25 +34,46 @@ function neighbour(place: Place): HTMLElement | null {
 }
 
 /**
+ * Newest first: the control itself if it is still there (the one that opened a dialog), else its neighbour. A control
+ * inside a closed dialog has neither, so the one before it answers. The page area is the last resort.
+ */
+function handOn(history: readonly Held[]): void {
+  for (const { element, place } of [...history].reverse()) {
+    const target = element.isConnected ? element : neighbour(place);
+    target?.focus({ preventScroll: true });
+    if (target !== null && document.activeElement === target) return;
+  }
+  document.getElementById("main")?.focus({ preventScroll: true });
+}
+
+/**
  * When the control holding focus is removed (a deleted row or account, a removed line), focus would fall back to the top
  * of the page. It moves to the next control instead. Screens that place focus themselves still win.
  */
 export function useFocusAfterRemoval(): void {
   useEffect(() => {
-    let held: { readonly element: Element; readonly place: Place } | null = null;
+    let history: Held[] = [];
     const onFocus = (event: FocusEvent) => {
-      if (event.target instanceof Element) held = { element: event.target, place: placeOf(event.target) };
+      if (event.target instanceof HTMLElement) history = [...history.slice(1 - REMEMBERED), { element: event.target, place: placeOf(event.target) }];
     };
-    // A click elsewhere is the person leaving the control: nothing to hand on.
-    const onPointer = () => {
-      held = null;
+    // A click on something that takes no focus is the person leaving: nothing to hand on.
+    const onPointer = (event: PointerEvent) => {
+      if (event.target instanceof Element && event.target.closest(FOCUSABLE) === null) history = [];
     };
+    const lost = () => {
+      const last = history.at(-1);
+      return last !== undefined && !last.element.isConnected && (document.activeElement === null || document.activeElement === document.body);
+    };
+    let waiting = 0;
+    // Two frames first: a closing dialog gives focus back to its button itself, a moment after it is gone.
     const observer = new MutationObserver(() => {
-      if (held === null || held.element.isConnected) return;
-      const { place } = held;
-      held = null;
-      if (document.activeElement !== null && document.activeElement !== document.body) return;
-      (neighbour(place) ?? document.getElementById("main"))?.focus({ preventScroll: true });
+      if (waiting !== 0 || !lost()) return;
+      waiting = requestAnimationFrame(() => {
+        waiting = requestAnimationFrame(() => {
+          waiting = 0;
+          if (lost()) handOn(history);
+        });
+      });
     });
     document.addEventListener("focusin", onFocus);
     document.addEventListener("pointerdown", onPointer, true);
@@ -57,6 +82,7 @@ export function useFocusAfterRemoval(): void {
       document.removeEventListener("focusin", onFocus);
       document.removeEventListener("pointerdown", onPointer, true);
       observer.disconnect();
+      cancelAnimationFrame(waiting);
     };
   }, []);
 }

@@ -29,7 +29,8 @@ beforeAll(async () => {
     if (req.url === "/.well-known/openid-configuration") {
       return void send(200, { authorization_endpoint: `${issuer}/authorize`, token_endpoint: `${issuer}/token`, userinfo_endpoint: `${issuer}/userinfo` });
     }
-    if (req.url === "/userinfo") return void send(req.headers.authorization === "Bearer access-1" ? 200 : 401, person);
+    // Like providers that refuse a request with no User-Agent.
+    if (req.url === "/userinfo") return void send(req.headers.authorization === "Bearer access-1" && req.headers["user-agent"] === "euno-sign-in" ? 200 : 401, person);
     let body = "";
     req.on("data", (chunk: Buffer) => (body += chunk.toString()));
     req.on("end", () => {

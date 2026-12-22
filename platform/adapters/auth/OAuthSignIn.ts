@@ -143,7 +143,9 @@ export class OAuthSignIn implements ExternalSignInProvider {
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), (await this.options.timeoutSeconds()) * 1_000);
     try {
-      const response = await this.options.fetch(url, { ...init, redirect: "manual", signal: abort.signal });
+      // Some providers refuse a request without a User-Agent. A generic one: it names no station (ADR 0004, decision 7).
+      const headers = { ...(init.headers as Record<string, string>), "user-agent": "euno-sign-in" };
+      const response = await this.options.fetch(url, { ...init, headers, redirect: "manual", signal: abort.signal });
       const body: unknown = response.ok ? await response.json() : null;
       if (typeof body === "object" && body !== null && !Array.isArray(body)) return body as Record<string, unknown>;
       this.options.log(`external sign-in: ${step} answered ${response.status}`);

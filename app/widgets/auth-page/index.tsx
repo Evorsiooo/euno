@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { homeFor } from "../../entities/session/roles";
 import { useSession } from "../../features/account/model/sessionStore";
+import { takeReturn } from "../../features/auth/model/useExternalSignIn";
 import { AuthScreens, type AuthScreensProps } from "../../features/auth/ui/auth-screens";
 
 /** What the address said when the screen opened. */
@@ -17,13 +18,14 @@ function arrival(isScreen: (path: string) => boolean) {
   };
 }
 
-/** Back from an outside provider: ask who is signed in and go to their screen. */
-function Arrived({ onNavigate }: { onNavigate: (path: string) => void }) {
+/** Back from an outside provider: ask who is signed in and go to the screen they came from, or their role's home. */
+function Arrived({ onNavigate, isScreen }: Pick<AuthPageProps, "onNavigate" | "isScreen">) {
   const session = useSession();
+  const [returnTo] = useState(takeReturn);
   useEffect(() => {
-    if (session.status === "signed-in") onNavigate(homeFor(session.role));
+    if (session.status === "signed-in") onNavigate(returnTo !== null && isScreen(returnTo) ? returnTo : homeFor(session.role));
     else if (session.status !== "unknown") onNavigate("/sign-in");
-  }, [session, onNavigate]);
+  }, [session, onNavigate, returnTo, isScreen]);
   return null;
 }
 
@@ -35,6 +37,6 @@ export function AuthPage({ screen, stationName, onNavigate, isScreen }: AuthPage
   useEffect(() => {
     if (token !== null) window.history.replaceState(null, "", window.location.pathname + window.location.search);
   }, [token]);
-  if (done && screen === "sign-in") return <Arrived onNavigate={onNavigate} />;
+  if (done && screen === "sign-in") return <Arrived onNavigate={onNavigate} isScreen={isScreen} />;
   return <AuthScreens screen={screen} stationName={stationName} onNavigate={onNavigate} returnTo={returnTo} externalFailed={failed} handoffToken={token} />;
 }

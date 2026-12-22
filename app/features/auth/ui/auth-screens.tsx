@@ -8,7 +8,7 @@ import { rememberSignedIn } from "../../../entities/session/hint";
 import { homeFor } from "../../../entities/session/roles";
 import { failureMessage, type AuthScreen } from "../model/messages";
 import { useAuthForm } from "../model/useAuthForm";
-import { useExternalSignIn } from "../model/useExternalSignIn";
+import { rememberReturn, useExternalSignIn } from "../model/useExternalSignIn";
 
 export type AuthScreensProps = {
   readonly screen: AuthScreen;
@@ -132,7 +132,7 @@ function SignIn({ onNavigate, returnTo, externalFailed = false }: SignInProps) {
       </Form>
       {external === null ? null : (
         // A full page load on purpose: the provider is another site.
-        <a href="/api/auth/external/start" className="inline-flex min-h-touch items-center justify-center rounded-control border border-line-strong px-4 text-center font-semibold break-anywhere text-fg hover:bg-control-hover motion-press">
+        <a href="/api/auth/external/start" onClick={() => rememberReturn(returnTo ?? null)} className="inline-flex min-h-touch items-center justify-center rounded-control border border-line-strong px-4 text-center font-semibold break-anywhere text-fg hover:bg-control-hover motion-press">
           Sign in with {external}
         </a>
       )}

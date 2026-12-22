@@ -24,6 +24,15 @@ test("offers the outside provider only when one is set up, and says when it fail
   await expect(page.getByRole("link", { name: /Sign in with/ })).toHaveCount(0);
 });
 
+test("comes back from the outside provider to the screen the person was on", async ({ page }) => {
+  await rules(page, "Station account");
+  await page.route("**/api/auth/session", (route) => json(route, signedInAs("admin", null)));
+  await page.route("**/api/auth/external/start", (route) => route.fulfill({ status: 302, headers: { location: "/sign-in?done=1" } }));
+  await openPage(page, "/sign-in?next=%2Fadmin%2Fusers", DESKTOP, "light");
+  await page.getByRole("link", { name: "Sign in with Station account" }).click();
+  await expect(page).toHaveURL(/\/admin\/users$/);
+});
+
 test("an empty form sends nothing, names the field and focuses it; a refusal marks the fields", async ({ page }) => {
   let sent = 0;
   await page.route("**/api/auth/sign-in", (route) => {
@@ -94,7 +103,8 @@ test("a screen says when the session has ended and brings the person back after 
   await expect(page).toHaveURL(/\/admin\/users$/);
 });
 
-test("after deleting an account, focus goes to the next person", async ({ page }) => {
+// The list can answer before the dialog has finished closing, or well after it.
+for (const delay of [0, 100, 600]) test(`after deleting an account, focus goes to the next person (list answers in ${delay} ms)`, async ({ page }) => {
   const user = (username: string) => ({ username, role: "dj", createdAtUtcMs: 0, you: false });
   let users = [user("ann"), user("ben"), user("cat")];
   await page.route("**/api/auth/session", (route) => json(route, signedInAs("admin")));
@@ -103,8 +113,7 @@ test("after deleting an account, focus goes to the next person", async ({ page }
       users = users.filter((u) => u.username !== "ben");
       return json(route, { ok: true });
     }
-    // Slow enough that the dialog has closed and handed focus back before the row goes.
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    await new Promise((resolve) => setTimeout(resolve, delay));
     return json(route, { ok: true, users, next: null });
   });
   await openPage(page, "/admin/users", DESKTOP, "light");
