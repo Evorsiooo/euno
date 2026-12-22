@@ -16,6 +16,7 @@ import { SqlScheduleStore } from "../platform/adapters/schedule";
 import type { AutoDjPlaylist, AutoDjStore, AutoDjTrackRow, NowPlayingSnapshot, NowPlayingStore, ScheduleStore, StorageTargetId } from "../platform/contracts";
 import { defaultsSnapshot } from "../platform/adapters/settings";
 import type { AppServices } from "./app";
+import type { PictureService } from "./images";
 import type { SettingsRuntime } from "./routes/settings";
 import type { AutoDjRuntime, PublicTimeline } from "./routes/timeline";
 
@@ -27,6 +28,8 @@ export interface AutoDjDeps {
   /** The address listeners fetch the audio from, or null when the storage target is gone. */
   readonly mediaUrl: (targetId: StorageTargetId, objectKey: string) => string | null;
   readonly now: () => number;
+  /** Cover pictures by track id; a track without one is absent. */
+  readonly covers?: (trackIds: readonly string[]) => Promise<ReadonlyMap<string, string>>;
 }
 
 function parseState(json: string | null): AutoDjState {
@@ -219,8 +222,11 @@ export function makeAutoDjRuntime(deps: AutoDjDeps): AutoDjRuntime {
     async timeline(channelId): Promise<PublicTimeline> {
       const { state, now } = await tick(channelId);
       const upcoming = upcomingItems(state, now);
+      const shown = upcoming.filter((entry) => !entry.hidden);
+      // A missing picture never stops the music: listeners get the text without it.
+      const covers = await deps.covers?.(shown.map((entry) => entry.item.trackId)).catch(() => undefined);
       const tracks = Object.fromEntries(
-        upcoming.filter((entry) => !entry.hidden).map((entry) => [entry.item.trackId, { title: entry.title, artist: entry.artist, album: entry.album }]),
+        shown.map((entry) => [entry.item.trackId, { title: entry.title, artist: entry.artist, album: entry.album, coverUrl: covers?.get(entry.item.trackId) ?? null }]),
       );
       return { serverTimeUtcMs: now, items: upcoming.map((entry) => entry.item), tracks };
     },
@@ -231,7 +237,7 @@ export function makeAutoDjRuntime(deps: AutoDjDeps): AutoDjRuntime {
 }
 
 /** Wires the Auto-DJ to the app's own database, settings and storage. */
-export function createAutoDjRuntime(services: AppServices): AutoDjRuntime {
+export function createAutoDjRuntime(services: AppServices, pictures: PictureService | null): AutoDjRuntime {
   const db = services.usage.database;
   return makeAutoDjRuntime({
     store: new SqlAutoDjStore(db),
@@ -252,6 +258,7 @@ export function createAutoDjRuntime(services: AppServices): AutoDjRuntime {
         return null;
       }
     },
+    covers: async (trackIds) => (await pictures?.urls("track_cover", trackIds)) ?? new Map(),
     now: () => Date.now(),
   });
 }

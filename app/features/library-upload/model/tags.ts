@@ -7,7 +7,7 @@ export interface Tags {
 
 const NONE: Tags = { title: "", artist: "", album: "" };
 
-function latin1(bytes: Uint8Array): string {
+export function latin1(bytes: Uint8Array): string {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);
   return text;
@@ -35,13 +35,13 @@ function id3Text(body: Uint8Array): string {
   return (text.split("\0")[0] ?? "").trim();
 }
 
-const syncsafe = (b: Uint8Array, at: number): number => ((b[at] ?? 0) << 21) | ((b[at + 1] ?? 0) << 14) | ((b[at + 2] ?? 0) << 7) | (b[at + 3] ?? 0);
-const be32 = (b: Uint8Array, at: number): number => (((b[at] ?? 0) << 24) | ((b[at + 1] ?? 0) << 16) | ((b[at + 2] ?? 0) << 8) | (b[at + 3] ?? 0)) >>> 0;
+export const syncsafe = (b: Uint8Array, at: number): number => ((b[at] ?? 0) << 21) | ((b[at + 1] ?? 0) << 14) | ((b[at + 2] ?? 0) << 7) | (b[at + 3] ?? 0);
+export const be32 = (b: Uint8Array, at: number): number => (((b[at] ?? 0) << 24) | ((b[at + 1] ?? 0) << 16) | ((b[at + 2] ?? 0) << 8) | (b[at + 3] ?? 0)) >>> 0;
 
 const ID3_FIELDS: Readonly<Record<string, keyof Tags>> = { TIT2: "title", TPE1: "artist", TALB: "album", TT2: "title", TP1: "artist", TAL: "album" };
 
 /** Size of the frame whose header starts at `at`, for the tag version. */
-function frameSize(bytes: Uint8Array, at: number, version: number): number {
+export function frameSize(bytes: Uint8Array, at: number, version: number): number {
   if (version === 2) return ((bytes[at + 3] ?? 0) << 16) | ((bytes[at + 4] ?? 0) << 8) | (bytes[at + 5] ?? 0);
   return version === 4 ? syncsafe(bytes, at + 4) : be32(bytes, at + 4);
 }
@@ -67,7 +67,7 @@ export function readId3(bytes: Uint8Array): Tags {
 }
 
 /** The boxes inside `bytes[from, to)`: name and the range of what is inside. */
-function* boxes(bytes: Uint8Array, from: number, to: number): Generator<{ name: string; start: number; end: number }> {
+export function* boxes(bytes: Uint8Array, from: number, to: number): Generator<{ name: string; start: number; end: number }> {
   let at = from;
   while (at + 8 <= to) {
     const size = be32(bytes, at);
@@ -77,7 +77,7 @@ function* boxes(bytes: Uint8Array, from: number, to: number): Generator<{ name: 
   }
 }
 
-function child(bytes: Uint8Array, from: number, to: number, name: string, skip = 0): { start: number; end: number } | null {
+export function child(bytes: Uint8Array, from: number, to: number, name: string, skip = 0): { start: number; end: number } | null {
   for (const box of boxes(bytes, from, to)) if (box.name === name) return { start: box.start + skip, end: box.end };
   return null;
 }

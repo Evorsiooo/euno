@@ -9,7 +9,7 @@ export interface PublicTimeline {
   readonly serverTimeUtcMs: number;
   readonly items: readonly ScheduledTimelineItem[];
   /** By track id. Jingles hidden by Jingle Mode are left out. */
-  readonly tracks: Readonly<Record<string, { readonly title: string; readonly artist: string; readonly album: string }>>;
+  readonly tracks: Readonly<Record<string, { readonly title: string; readonly artist: string; readonly album: string; readonly coverUrl: string | null }>>;
 }
 
 /** What the timeline route needs from the host (built in `worker/autoDj.ts`). */

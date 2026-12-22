@@ -14,6 +14,8 @@ export interface PrepareResult {
   readonly title: string;
   readonly artist: string;
   readonly album: string;
+  /** The cover picture the file carried, sent after the track is added. */
+  readonly cover?: Blob | null;
   readonly bpm: number | null;
   readonly energy: number | null;
   readonly camelotKey: string | null;
@@ -48,7 +50,7 @@ export type StartAnswer =
   | { readonly hash: string; readonly status: "upload"; readonly uploadId: string; readonly uploadUrl: string; readonly contentType: string }
   | { readonly hash: string; readonly status: "refused"; readonly reason: string };
 
-export interface FinishBody extends Omit<PrepareResult, "kind" | "body" | "hash"> {
+export interface FinishBody extends Omit<PrepareResult, "kind" | "body" | "hash" | "cover"> {
   readonly uploadId: string;
   readonly isJingle: boolean;
   readonly allowLoopMix: boolean;

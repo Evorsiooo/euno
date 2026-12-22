@@ -72,7 +72,8 @@ A serverless webradio only stays within free-tier compute, database, and egress 
 ## Pictures (show artwork, station logo)
 - One upload for every picture: the browser shrinks and recompresses it (public settings group `images`: size limit, longest side, quality, link time), asks `POST /api/admin/images/start`, sends the bytes straight to storage, then `attach` checks the size and first bytes (png, jpeg, webp; no SVG) and points the owner at it. `remove` takes it away. Who may do it follows the owner: a show needs `schedule:write`, the logo a site admin.
 - `image_refs` (migration 0014) says which stored file each owner shows. Files are stored once per content hash under `images/`; a file nothing points at is deleted after a replace, a removal or a show's deletion.
-- Read back as `artworkUrl` (both schedule reads) and `logoUrl` (`GET /api/station-settings`).
+- Read back as `artworkUrl` (both schedule reads), `logoUrl` (`GET /api/station-settings`) and each track's `coverUrl` (`GET /api/timeline`).
+- A track's cover is read from its mp3 or m4a tags on upload and sent after the track is added; deleting the track removes it. It also stays inside the audio file (stripping it is not built).
 - As with audio, the content hash is what the admin's browser says it is. Not checked: a same-picture upload landing at the very moment the last use of it is removed.
 
 ## Cross-Cutting System Invariants
