@@ -23,7 +23,7 @@ function ScheduleLink({ onNavigate }: { onNavigate: (path: string) => void }) {
   return (
     <a
       href="/schedule"
-      className="inline-flex min-h-touch items-center text-caption font-semibold break-anywhere text-fg-muted hover:text-fg"
+      className="-my-2.5 inline-flex min-h-touch items-center text-caption font-semibold break-anywhere text-fg-muted hover:text-fg"
       onClick={(event) => {
         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
