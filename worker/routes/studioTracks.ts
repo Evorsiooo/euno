@@ -1,0 +1,55 @@
+import { z } from "zod";
+import { hasPermission } from "../../platform/contracts";
+import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
+import type { LibraryRouteServices } from "./library";
+import { routeRateLimit } from "./rateLimitSeed";
+
+const querySchema = z.object({
+  channelId: z.string().trim().min(1).max(64).regex(/^[a-zA-Z0-9_-]+$/),
+  search: z.string().max(500).optional(),
+  /** "yes" for the jingle pads, "no" for the queue's "Add track". */
+  jingle: z.enum(["yes", "no"]).optional(),
+  after: z.string().regex(/^\d{1,16}\.[0-9a-f-]{36}$/).optional(),
+});
+
+function queryOf(input: z.infer<typeof querySchema>, search: string | undefined) {
+  const [at = "0", id = ""] = input.after?.split(".") ?? [];
+  return {
+    ...(search === undefined ? {} : { search }),
+    ...(input.jingle === undefined ? {} : { jingle: input.jingle === "yes" }),
+    ...(input.after === undefined ? {} : { after: { createdAtUtcMs: Number(at), id } }),
+  };
+}
+
+function noStore(response: Response): Response {
+  response.headers.set("cache-control", "no-store");
+  return response;
+}
+
+/**
+ * `GET /api/studio/tracks`: the tracks a DJ can add to the queue or put on a pad. A DJ has no Library
+ * access, so this answers only what the studio shows. Never cached.
+ */
+export function createStudioTrackRoutes<TBindings>(services?: LibraryRouteServices<TBindings>): readonly RegisteredRoute<TBindings>[] {
+  return [
+    defineRoute({
+      method: "GET",
+      path: "/api/studio/tracks",
+      auth: { mode: "required" },
+      authorize: ({ principal, input }) => hasPermission(principal, "studio:control", input.channelId),
+      rateLimit: routeRateLimit("studio.tracks"),
+      inputSchema: querySchema,
+      handler: async ({ bindings, input }) => {
+        const library = services?.resolveLibrary?.(bindings) ?? null;
+        if (library === null) return noStore(jsonError(503, "SERVICE_UNAVAILABLE", "Service unavailable"));
+        const { searchMaxLength } = await library.settings();
+        const search = input.search?.trim();
+        if ((search?.length ?? 0) > searchMaxLength) return noStore(jsonError(400, "INVALID_INPUT", "Invalid request parameters"));
+        const page = await library.list(queryOf(input, search));
+        const last = page.tracks.at(-1);
+        const tracks = page.tracks.map((t) => ({ id: t.id, title: t.title, artist: t.artist, durationMs: t.durationMs, cues: t.cues, isJingle: t.isJingle }));
+        return noStore(Response.json({ ok: true, tracks, next: page.more && last !== undefined ? `${last.createdAtUtcMs}.${last.id}` : null }));
+      },
+    }),
+  ];
+}

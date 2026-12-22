@@ -111,6 +111,7 @@ export const RATE_LIMITS_GROUP = defineGroup("rateLimits", "admin", {
   "studio.lease.release": rate(30, 60),
   /** A DJ moving faders sends many commands; the browser batches slider moves, so this is a ceiling, not a target. */
   "studio.command": rate(600, 60),
+  "studio.tracks": rate(120, 60),
   "auth.signIn": rate(10, 60),
   "auth.signOut": rate(30, 60),
   "auth.setup": rate(5, 300),
@@ -395,10 +396,7 @@ export const SETTINGS_GROUPS = {
   updates: UPDATES_GROUP,
 } as const;
 
-/** The `server` setting group: timeouts, caches and retry timings. */
-export type ServerSettings = SettingsOf<"server">;
-
-export { publicCacheControl } from "./cacheControl";
+export { publicCacheControl, type ServerSettings } from "./cacheControl";
 
 export type SettingsGroupKey = keyof typeof SETTINGS_GROUPS;
 
