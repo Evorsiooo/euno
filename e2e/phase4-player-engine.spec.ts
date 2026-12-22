@@ -60,15 +60,16 @@ async function startPlayer(page: Page, scenario: "two-tracks" | "broken-file"): 
       },
     });
     window.__player = session;
-    session.play();
+    // Play is pressed like a listener presses it: WebKit may never let the audio context start outside a click.
+    window.addEventListener("click", () => session.play(), { capture: true, once: true });
   }, { kind: scenario, url: SESSION_URL });
+  await page.mouse.click(10, 10);
 }
 
 test("the player session plays a real file and hands over to the next track", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
-  await page.mouse.click(10, 10);
   await startPlayer(page, "two-tracks");
   await expect.poll(() => page.evaluate(() => window.__player?.getSnapshot().status), { timeout: 10_000 }).toBe("playing");
   await expect.poll(() => page.evaluate(() => window.__player?.getSnapshot().current?.itemId)).toBe("a");
@@ -82,7 +83,6 @@ test("a missing file gives a generic recovering status, never an error on the pa
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
-  await page.mouse.click(10, 10);
   await startPlayer(page, "broken-file");
   await expect.poll(() => page.evaluate(() => window.__player?.getSnapshot().status), { timeout: 10_000 }).toBe("recovering");
   await page.evaluate(() => window.__player?.close());

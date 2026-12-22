@@ -49,6 +49,7 @@ describe("core/playback/tempo: planned rate and media position", () => {
 
   it("works with no ramp (the rate steps straight back to 1)", () => {
     const s = shape(0.95, 3_000, 0);
+    expect(rateAt(s, 3_000)).toBe(0.95);
     expect(rateAt(s, 3_001)).toBe(1);
     expect(mediaAdvanceMs(s, 3_000)).toBeCloseTo(2_850, 9);
     expect(mediaAdvanceMs(s, 5_000)).toBeCloseTo(4_850, 9);
@@ -104,7 +105,8 @@ describe("core/playback/tempo: planned rate and media position", () => {
         const rate = rateAt(s, elapsed);
         expect(rate).toBeGreaterThanOrEqual(Math.min(1, s.ratio) - 1e-12);
         expect(rate).toBeLessThanOrEqual(Math.max(1, s.ratio) + 1e-12);
-        if (elapsed >= s.holdMs + s.returnMs) {
+        // The ratio is still in force at the last instant of the hold, which only matters with no return time.
+        if (elapsed > s.holdMs && elapsed >= s.holdMs + s.returnMs) {
           expect(rate).toBe(1);
         }
       }),
