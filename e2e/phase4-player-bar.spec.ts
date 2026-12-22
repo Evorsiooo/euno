@@ -244,3 +244,15 @@ test("Back closes Now playing and stays on the screen; Mute silences and gives t
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/$/);
 });
+
+test("a double click on Close stays on the screen it was opened from", async ({ page }) => {
+  await openPage(page, "/", { width: 1280 }, "light");
+  await page.getByRole("link", { name: "Schedule" }).first().click();
+  await configure(page, true);
+  await page.getByRole("button", { name: "Open now playing" }).click();
+  const dialog = page.getByRole("dialog", { name: "Now playing" });
+  await dialog.getByRole("button", { name: "Close" }).dblclick();
+  await expect(dialog).toBeHidden();
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL(/\/schedule$/);
+});

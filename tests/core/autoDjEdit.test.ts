@@ -5,6 +5,7 @@ import {
   EMPTY_AUTO_DJ_STATE,
   editTimeline,
   onAirItem,
+  playableItems,
   upcomingItems,
   type AdvanceInput,
   type AutoDjState,
@@ -128,5 +129,47 @@ describe("editTimeline", () => {
     expect(edit(before, { type: "remove", itemId: first!.itemId })).toBeNull();
     expect(edit(before, { type: "remove", itemId: second!.itemId }, second!.startUtcMs - DELAY + 1)).toBeNull();
     expect(edit(before, { type: "remove", itemId: "unknown" })).toBeNull();
+  });
+});
+
+describe("pause and resume", () => {
+  it("nothing plays past the pause, and resuming carries on from the same place", () => {
+    const before = filled();
+    const paused = edit(before, { type: "pause" })!;
+    const at = AT + DELAY;
+    expect(paused.pausedAtUtcMs).toBe(at);
+    const heard = playableItems(paused);
+    expect(heard).toHaveLength(1);
+    expect(heard[0]!.item.startUtcMs + heard[0]!.item.durationMs).toBe(at);
+
+    const resumed = edit(paused, { type: "resume" }, AT + 5 * MINUTE)!;
+    const back = AT + 5 * MINUTE + DELAY;
+    expect(resumed.pausedAtUtcMs).toBeUndefined();
+    expect(ids(resumed)).toEqual(ids(before));
+    const [current, next] = resumed.items;
+    expect(current!.item).toMatchObject({ startUtcMs: back, cueInMs: at - NOW, durationMs: before.items[0]!.item.durationMs - (at - NOW) });
+    expect(next!.item.startUtcMs).toBe(before.items[1]!.item.startUtcMs + (back - at));
+    expect(current!.item.itemId).not.toBe(before.items[0]!.item.itemId);
+    expect(resumed.nonJinglePlayCount).toBe(before.nonJinglePlayCount);
+  });
+
+  it("resuming before listeners heard the pause changes nothing", () => {
+    const before = filled();
+    expect(edit(edit(before, { type: "pause" })!, { type: "resume" }, AT + 1_000)).toEqual(before);
+  });
+
+  it("refuses a second pause, a resume that was never paused and a skip while paused", () => {
+    const paused = edit(filled(), { type: "pause" })!;
+    expect(edit(paused, { type: "pause" })).toBeNull();
+    expect(edit(filled(), { type: "resume" })).toBeNull();
+    expect(edit(paused, { type: "skip" }, AT + MINUTE)).toBeNull();
+  });
+
+  it("still lets the DJ arrange the queue while paused, as of the pause", () => {
+    const paused = edit(filled(), { type: "pause" })!;
+    const target = paused.items[2]!.item;
+    const after = edit(paused, { type: "move", itemId: target.itemId, direction: "up" }, AT + 30 * MINUTE)!;
+    expect(ids(after)[1]).toBe(target.trackId);
+    expect(after.pausedAtUtcMs).toBe(paused.pausedAtUtcMs);
   });
 });

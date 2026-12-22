@@ -1,12 +1,13 @@
-import { onAirItem, type AutoDjState } from "../core";
+import { onAirItem, playableItems, type AutoDjState } from "../core";
 import type { NowPlayingSnapshot } from "../platform/contracts";
 import type { AutoDjDeps } from "./autoDj";
 
 type Deps = Pick<AutoDjDeps, "nowPlaying" | "covers">;
 
 function snapshotOf(state: AutoDjState, now: number): NowPlayingSnapshot {
-  const current = onAirItem(state, now);
-  if (current === null) return { mode: "offline", track: null, voiceLive: false };
+  const current = onAirItem({ ...state, items: playableItems(state) }, now);
+  // Paused by a live DJ: no track, but the station has not gone off air.
+  if (current === null) return { mode: state.pausedAtUtcMs === undefined ? "offline" : "auto_dj", track: null, voiceLive: false };
   const track = current.hidden
     ? null
     : { title: current.title, artist: current.artist, album: current.album, durationMs: current.item.durationMs, startedAtUtcMs: current.item.startUtcMs };
@@ -32,7 +33,7 @@ function withoutCover(snapshot: NowPlayingSnapshot): NowPlayingSnapshot {
 }
 
 async function withCover(deps: Deps, state: AutoDjState, snapshot: NowPlayingSnapshot, now: number): Promise<NowPlayingSnapshot> {
-  const trackId = onAirItem(state, now)?.item.trackId;
+  const trackId = onAirItem({ ...state, items: playableItems(state) }, now)?.item.trackId;
   if (snapshot.track === null || trackId === undefined) return snapshot;
   // A missing picture never stops the music.
   const coverUrl = (await deps.covers?.([trackId]).catch(() => undefined))?.get(trackId);

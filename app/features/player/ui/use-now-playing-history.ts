@@ -13,9 +13,12 @@ export function useNowPlayingHistory(): readonly [boolean, (open: boolean) => vo
   }, []);
   const change = useCallback((next: boolean) => {
     if (next && !onTop()) window.history.pushState({ [MARK]: true }, "");
-    // Closing by the button takes the entry out again; the popstate then closes the panel.
-    if (!next && onTop()) return window.history.back();
     setOpen(next);
+    // Closing by the button takes the entry out again. The mark goes first, so a second click cannot step back twice.
+    if (!next && onTop()) {
+      window.history.replaceState(null, "");
+      window.history.back();
+    }
   }, []);
   return [open, change];
 }
