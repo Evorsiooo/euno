@@ -189,6 +189,7 @@ describe("audio quality", () => {
   it("counts missed frames and late timers, and leaves a hidden page alone", () => {
     expect(droppedShare([0, 16, 32, 48])).toBe(0);
     expect(droppedShare([0, 16, 64])).toBeCloseTo(0.5);
+    expect(droppedShare([0, 16, 32, 36, 52, 68, 84])).toBe(0);
     const seen: DeviceHealthSample[] = [];
     let run: () => void = () => undefined;
     let now = 0;

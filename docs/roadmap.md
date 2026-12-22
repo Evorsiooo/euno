@@ -279,6 +279,7 @@ Open review findings for step 2:
 - [x] Player bar never unmounts across public screens: cover with fallback, title, artist, mode (Live, Auto-DJ, Reconnecting, Offline), 48 px Play or Pause, never autoplays with sound (UX3.1, F2)
 - [x] Now playing: album, elapsed and remaining, volume, one polite announcement per track change; Back closes it (UX3.1)
 - [x] Audio quality choice Auto, Full, Lite, and automatic step-down really applied to playback (F1, F2, ADR1.3) Built: the choice is in Now playing and kept on the device; Auto lightens the mix when the device struggles.
+- [ ] Lighter levels really look lighter: the lighter screen of "visual trim", the still progress bar of "minimal" (ADR 0001 decision 3), and telling a bad network apart from a weak device, which today both step Auto down (from the PR 123 review)
 - [x] "Are you still listening?" prompt, off by default, admin times (F2, ADR1.2)
 - [x] States: connecting, "not on air yet", "Press Play to listen", reconnecting with "Try again" after the give-up time, offline; "Finish setup" link for admins (UX3.1)
 - [x] Listener error states for every player failure, safe area padding, volume slider only in Now playing (UX3.1)

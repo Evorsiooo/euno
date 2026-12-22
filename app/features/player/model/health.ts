@@ -14,8 +14,10 @@ export type HealthPage = {
 /** The share of frames a run of frame times shows as missed, `0` to `1`. */
 export function droppedShare(frameTimes: readonly number[]): number {
   const gaps = frameTimes.slice(1).map((at, i) => at - (frameTimes[i] ?? at));
-  const usual = Math.min(...gaps.filter((gap) => gap > 0));
-  if (!Number.isFinite(usual)) return 0;
+  // The middle gap is the usual one, so a single short gap cannot make every other frame look late.
+  const real = gaps.filter((gap) => gap > 0).sort((a, b) => a - b);
+  const usual = real[Math.floor((real.length - 1) / 2)];
+  if (usual === undefined) return 0;
   const expected = gaps.reduce((sum, gap) => sum + Math.max(1, Math.round(gap / usual)), 0);
   return (expected - gaps.length) / expected;
 }
