@@ -1,4 +1,6 @@
 import {
+  foldText,
+  searchText,
   tagKey,
   type Database,
   type LibraryStore,
@@ -64,15 +66,18 @@ function toTrack(row: TrackRow): Track {
 
 /** Makes a search term safe inside LIKE: the characters LIKE treats as patterns match themselves. */
 function likePattern(term: string): string {
-  return `%${term.toLowerCase().replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_")}%`;
+  return `%${foldText(term).replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_")}%`;
 }
 
 const placeholders = (count: number): string => Array.from({ length: count }, () => "?").join(", ");
 
-/** The statement that adds one track. Shared with `finalize`, which adds it in the same step as the stored object. */
+/**
+ * The statement that adds one track, only while its audio is still in the inventory. Shared with `finalize`, which adds
+ * it in the same step as the stored object.
+ */
 export function trackInsert(track: NewTrack): SqlStatement {
   return {
-    sql: `INSERT INTO tracks (${COLUMNS}) VALUES (${placeholders(19)})`,
+    sql: `INSERT INTO tracks (${COLUMNS}, search_text) SELECT ${placeholders(20)} WHERE EXISTS (SELECT 1 FROM stored_objects WHERE id = ?)`,
     params: [
       track.id,
       track.storedObjectId,
@@ -93,11 +98,16 @@ export function trackInsert(track: NewTrack): SqlStatement {
       track.isJingle ? 1 : 0,
       track.allowLoopMix ? 1 : 0,
       Math.trunc(track.createdAtUtcMs),
+      searchText(track.title, track.artist, track.album),
+      track.storedObjectId,
     ],
   };
 }
 
 /** The track library in the app's own database (`tracks` table). */
+/** How long the clean-up sweep leaves a removed object to the request that removed it, before it retries. */
+const REMOVE_RETRY_MS = 5 * 60_000;
+
 /** D1 takes at most 100 bound values in one query. */
 const MAX_VALUES = 90;
 
@@ -143,8 +153,8 @@ export class SqlLibraryStore implements LibraryStore {
     const params: SqlParam[] = [];
     if (query.search !== undefined && query.search.length > 0) {
       const pattern = likePattern(query.search);
-      where.push("(LOWER(title) LIKE ? ESCAPE '\\' OR LOWER(artist) LIKE ? ESCAPE '\\' OR LOWER(album) LIKE ? ESCAPE '\\')");
-      params.push(pattern, pattern, pattern);
+      where.push("search_text LIKE ? ESCAPE '\\'");
+      params.push(pattern);
     }
     if (query.jingle !== undefined) {
       where.push("is_jingle = ?");
@@ -164,7 +174,7 @@ export class SqlLibraryStore implements LibraryStore {
 
   async edit(id: string, edit: TrackEdit): Promise<boolean> {
     const result = await this.db.execute(
-      "UPDATE tracks SET title = ?, artist = ?, album = ?, artist_key = ?, album_key = ?, cue_start_ms = ?, cue_intro_ms = ?, cue_outro_ms = ?, cue_end_ms = ?, is_jingle = ?, allow_loop_mix = ? WHERE id = ?",
+      "UPDATE tracks SET title = ?, artist = ?, album = ?, artist_key = ?, album_key = ?, cue_start_ms = ?, cue_intro_ms = ?, cue_outro_ms = ?, cue_end_ms = ?, is_jingle = ?, allow_loop_mix = ?, search_text = ? WHERE id = ?",
       [
         edit.title,
         edit.artist,
@@ -177,44 +187,67 @@ export class SqlLibraryStore implements LibraryStore {
         edit.cues.endMs,
         edit.isJingle ? 1 : 0,
         edit.allowLoopMix ? 1 : 0,
+        searchText(edit.title, edit.artist, edit.album),
         id,
       ],
     );
     return result.rowsWritten > 0;
   }
 
-  async remove(ids: readonly string[]): Promise<readonly UnusedObject[]> {
-    if (ids.length === 0) return [];
+  async remove(ids: readonly string[], nowUtcMs: number): Promise<readonly UnusedObject[]> {
+    const found: UnusedObject[] = [];
+    for (let from = 0; from < ids.length; from += MAX_VALUES) found.push(...(await this.removePart(ids.slice(from, from + MAX_VALUES), nowUtcMs)));
+    return found;
+  }
+
+  private async removePart(ids: readonly string[], nowUtcMs: number): Promise<readonly UnusedObject[]> {
     const marks = placeholders(ids.length);
     const used = await this.db.query<{ stored_object_id: string }>(`SELECT DISTINCT stored_object_id FROM tracks WHERE id IN (${marks})`, ids);
+    const objectIds = used.rows.map((row) => row.stored_object_id);
+    const objects = placeholders(objectIds.length);
+    const unused = `id IN (${objects}) AND NOT EXISTS (SELECT 1 FROM tracks WHERE tracks.stored_object_id = stored_objects.id)`;
     // A deleted track leaves every playlist; the rows go in the same unit, so this does not depend on foreign keys being enforced.
     await this.db.batch([
       { sql: `DELETE FROM playlist_tracks WHERE track_id IN (${marks})`, params: ids },
       { sql: `DELETE FROM tracks WHERE id IN (${marks})`, params: ids },
+      ...(objectIds.length === 0
+        ? []
+        : [
+            {
+              sql: `INSERT OR REPLACE INTO pending_uploads (id, target_id, object_key, expected_bytes, content_type, created_by_user_id, expires_at_utc_ms, created_at_utc_ms)
+                SELECT id, target_id, object_key, bytes, content_type, '', ?, ? FROM stored_objects WHERE ${unused}`,
+              params: [Math.trunc(nowUtcMs) + REMOVE_RETRY_MS, Math.trunc(nowUtcMs), ...objectIds],
+            },
+            { sql: `DELETE FROM stored_objects WHERE ${unused}`, params: objectIds },
+          ]),
     ]);
-    const objectIds = used.rows.map((row) => row.stored_object_id);
     if (objectIds.length === 0) return [];
-    const unused = await this.db.query<{
-      id: string;
-      target_id: string;
-      object_key: string;
-    }>(
-      `SELECT id, target_id, object_key FROM stored_objects WHERE id IN (${placeholders(objectIds.length)}) AND NOT EXISTS (SELECT 1 FROM tracks WHERE tracks.stored_object_id = stored_objects.id)`,
+    const gone = await this.db.query<{ id: string; target_id: string; object_key: string }>(
+      `SELECT id, target_id, object_key FROM pending_uploads WHERE id IN (${objects})`,
       objectIds,
     );
-    return unused.rows.map((row) => ({
-      storedObjectId: row.id,
-      targetId: row.target_id,
-      objectKey: row.object_key,
-    }));
+    return gone.rows.map((row) => ({ storedObjectId: row.id, targetId: row.target_id, objectKey: row.object_key }));
   }
 
   async forgetObjects(storedObjectIds: readonly string[]): Promise<void> {
-    if (storedObjectIds.length === 0) return;
-    // A track added in the meantime keeps its object: the row goes only while nothing refers to it.
-    await this.db.execute(
-      `DELETE FROM stored_objects WHERE id IN (${placeholders(storedObjectIds.length)}) AND NOT EXISTS (SELECT 1 FROM tracks WHERE tracks.stored_object_id = stored_objects.id)`,
-      storedObjectIds,
-    );
+    for (let from = 0; from < storedObjectIds.length; from += MAX_VALUES) {
+      const part = storedObjectIds.slice(from, from + MAX_VALUES);
+      await this.db.execute(`DELETE FROM pending_uploads WHERE id IN (${placeholders(part.length)})`, part);
+    }
+  }
+
+  async scheduled(ids: readonly string[], fromDate: string): Promise<ReadonlySet<string>> {
+    const found = new Set<string>();
+    for (let from = 0; from < ids.length; from += MAX_VALUES - 2) {
+      const part = ids.slice(from, from + MAX_VALUES - 2);
+      const result = await this.db.query<{ track_id: string }>(
+        `SELECT DISTINCT pt.track_id FROM playlist_tracks pt JOIN shows s ON s.playlist_id = pt.playlist_id
+          WHERE pt.track_id IN (${placeholders(part.length)})
+          AND CASE WHEN s.repeat = 'none' THEN s.start_date >= ? ELSE s.until_date IS NULL OR s.until_date >= ? END`,
+        [...part, fromDate, fromDate],
+      );
+      for (const row of result.rows) found.add(row.track_id);
+    }
+    return found;
   }
 }

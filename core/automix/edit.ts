@@ -14,7 +14,9 @@ export type QueueEdit =
   | { readonly type: "resume" }
   | { readonly type: "add"; readonly track: AutoDjTrack; readonly position: "next" | "end" }
   | ({ readonly type: "move"; readonly itemId: string } & ({ readonly direction: "up" | "down" | "top" } | { readonly ontoItemId: string }))
-  | { readonly type: "remove"; readonly itemId: string };
+  | { readonly type: "remove"; readonly itemId: string }
+  /** Tracks that no longer exist: they leave the queue, and the one on air is cut. */
+  | { readonly type: "drop"; readonly trackIds: readonly string[] };
 
 export interface EditInput {
   readonly channelId: string;
@@ -160,8 +162,22 @@ export function editTimeline(state: AutoDjState, edit: QueueEdit, input: EditInp
   return change(state, edit, when);
 }
 
+function drop(state: AutoDjState, gone: ReadonlySet<string>, input: EditInput): AutoDjState | null {
+  const tail = changeableItems(state, input.nowUtcMs, input.delayMs);
+  const locked = state.items.filter((entry) => !tail.includes(entry));
+  const kept = tail.filter(({ item }) => !gone.has(item.trackId));
+  const trimmed = kept.length === tail.length ? null : withItems(state, rebuild(locked, kept.map((item): Entry => ({ kind: "kept", item })), input, null), null);
+  const next = trimmed ?? state;
+  const current = onAirItem(next, input.nowUtcMs);
+  if (current === null || !gone.has(current.item.trackId)) return trimmed;
+  // Paused: the track is simply not there to carry on with. Playing: it is cut like a skip.
+  if (next.pausedAtUtcMs !== undefined) return { ...next, items: next.items.filter((entry) => entry !== current) };
+  return skip(next, input) ?? trimmed;
+}
+
 function change(state: AutoDjState, edit: Exclude<QueueEdit, { type: "pause" | "resume" }>, input: EditInput): AutoDjState | null {
   if (edit.type === "skip") return state.pausedAtUtcMs === undefined ? skip(state, input) : null;
+  if (edit.type === "drop") return drop(state, new Set(edit.trackIds), input);
   const tail = changeableItems(state, input.nowUtcMs, input.delayMs);
   const locked = state.items.filter((entry) => !tail.includes(entry));
   if (edit.type === "add") {

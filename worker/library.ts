@@ -1,5 +1,6 @@
 import { SqlLibraryStore } from "../platform/adapters/library";
-import { type LibraryStore, type ObjectStorage, type Track, type TrackCues, type TrackEdit } from "../platform/contracts";
+import { SqlPlaylistStore } from "../platform/adapters/playlists";
+import { type LibraryStore, type ObjectStorage, type PlaylistStore, type Track, type TrackCues, type TrackEdit } from "../platform/contracts";
 import { SETTINGS_GROUPS } from "../platform/settings";
 import type { AppServices } from "./app";
 import type { PictureService } from "./images";
@@ -13,6 +14,9 @@ interface LibraryDeps {
   readonly log: (detail: string) => void;
   /** Takes away the cover pictures of removed tracks. Null when no storage is set up. */
   readonly pictures: Pick<PictureService, "removeMany" | "urls"> | null;
+  /** For the Playlists column. */
+  readonly playlists: Pick<PlaylistStore, "namesForTracks">;
+  readonly now: () => number;
 }
 
 /** The set cue points, in order, must not go backwards and must fit inside the track. */
@@ -72,11 +76,17 @@ export function makeLibraryRuntime(deps: LibraryDeps): LibraryRuntime {
       }
       return urls;
     },
+    async usedBy(ids: readonly string[]) {
+      // Yesterday's date: the station's own date is never further behind than that.
+      const from = new Date(deps.now() - 86_400_000).toISOString().slice(0, 10);
+      const [playlists, scheduled] = await Promise.all([deps.playlists.namesForTracks(ids), deps.store.scheduled(ids, from)]);
+      return { playlists, scheduled };
+    },
     async coverUrls(ids: readonly string[]) {
       return (await deps.pictures?.urls("track_cover", ids)) ?? new Map();
     },
     async remove(ids: readonly string[]) {
-      const unused = await deps.store.remove(ids);
+      const unused = await deps.store.remove(ids, deps.now());
       const gone: string[] = [];
       for (const object of unused) {
         if (deps.storage === null) continue;
@@ -84,7 +94,7 @@ export function makeLibraryRuntime(deps: LibraryDeps): LibraryRuntime {
           await deps.storage.delete(object.targetId, object.objectKey);
           gone.push(object.storedObjectId);
         } catch (error) {
-          // The track is already gone; the audio stays in the bucket until a later removal or sweep finds it.
+          // The track is already gone; the clean-up sweep tries the audio again.
           deps.log(`library: could not remove stored audio: ${error instanceof Error ? error.message : "unknown_error"}`);
         }
       }
@@ -98,6 +108,8 @@ export function makeLibraryRuntime(deps: LibraryDeps): LibraryRuntime {
 export function createLibraryRuntime(services: AppServices, pictures: LibraryDeps["pictures"], log: (detail: string) => void = (detail) => console.error(`euno: ${detail}`)): LibraryRuntime {
   return makeLibraryRuntime({
     store: new SqlLibraryStore(services.usage.database),
+    playlists: new SqlPlaylistStore(services.usage.database),
+    now: () => Date.now(),
     storage: services.storage ?? null,
     pictures,
     settings: async () => {

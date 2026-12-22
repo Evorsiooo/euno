@@ -173,3 +173,29 @@ describe("pause and resume", () => {
     expect(after.pausedAtUtcMs).toBe(paused.pausedAtUtcMs);
   });
 });
+
+describe("dropping deleted tracks", () => {
+  it("takes them out of what is to come", () => {
+    const before = filled();
+    const gone = before.items[2]!.item.trackId;
+    const after = edit(before, { type: "drop", trackIds: [gone] })!;
+    expect(ids(after)).not.toContain(gone);
+    expect(ids(after)).toHaveLength(before.items.length - 1);
+    expect(starts(after)).toEqual([...starts(after)].sort((a, b) => a - b));
+  });
+
+  it("cuts the one on air, and does nothing for a track that is not queued", () => {
+    const before = filled();
+    const onAir = before.items[0]!.item.trackId;
+    const after = edit(before, { type: "drop", trackIds: [onAir] })!;
+    expect(after.items[0]!.item.durationMs).toBeLessThan(before.items[0]!.item.durationMs);
+    expect(after.items[1]!.item.startUtcMs).toBeLessThan(before.items[1]!.item.startUtcMs);
+    expect(edit(before, { type: "drop", trackIds: ["nothing"] })).toBeNull();
+  });
+
+  it("does not carry a deleted paused track on", () => {
+    const paused = edit(filled(), { type: "pause" })!;
+    const onAir = paused.items[0]!.item.trackId;
+    expect(ids(edit(paused, { type: "drop", trackIds: [onAir] })!)).not.toContain(onAir);
+  });
+});

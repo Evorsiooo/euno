@@ -69,12 +69,9 @@ export class SqlUploadStore implements UploadStore {
   }
 
   async commit(input: { readonly pendingId: string; readonly object: NewStoredObject | null; readonly track: NewTrack }): Promise<boolean> {
-    if (input.object === null) {
-      const found = await this.db.query("SELECT 1 AS present FROM stored_objects WHERE id = ?", [input.track.storedObjectId]);
-      if (found.rows.length === 0) return false;
-    }
-    const { object } = input;
-    await this.db.batch([
+    const { object, track } = input;
+    const insert = trackInsert(track);
+    const results = await this.db.batch([
       ...(object === null
         ? []
         : [
@@ -83,13 +80,11 @@ export class SqlUploadStore implements UploadStore {
               params: [object.id, object.targetId, object.objectKey, object.hash, object.bytes, object.contentType, Math.trunc(object.createdAtUtcMs)],
             },
           ]),
-      trackInsert(input.track),
-      {
-        sql: "DELETE FROM pending_uploads WHERE id = ?",
-        params: [input.pendingId],
-      },
+      insert,
+      // The reservation stays when no track was added, so the file can be tried again.
+      { sql: "DELETE FROM pending_uploads WHERE id = ? AND EXISTS (SELECT 1 FROM tracks WHERE id = ?)", params: [input.pendingId, track.id] },
     ]);
-    return true;
+    return (results[object === null ? 0 : 1]?.rowsWritten ?? 0) > 0;
   }
 
   async dropPending(id: string): Promise<void> {

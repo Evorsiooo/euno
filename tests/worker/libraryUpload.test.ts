@@ -4,7 +4,8 @@ import { createApp } from "../../worker/app";
 import { parseAppConfig } from "../../worker/config";
 import { SETTINGS_GROUPS } from "../../platform/settings";
 import { makeServices } from "./support/services";
-import { MP3, M4A, PASSWORD, SESSION, SETUP, adminCookie, build, cookieOf, count, finish, hashOf, meta, send, start } from "./support/uploadRig";
+import { MP3, M4A, NO_CUES, PASSWORD, SESSION, SETUP, adminCookie, build, cookieOf, count, finish, hashOf, meta, send, start } from "./support/uploadRig";
+import { SqlLibraryStore, SqlUploadStore } from "../../platform/adapters/library";
 
 describe("Library upload", () => {
   it("takes a file from start to a track: link, bytes, check, track", async () => {
@@ -208,5 +209,30 @@ describe("Library upload", () => {
     });
     expect(res.status).toBe(503);
     expect(await res.text()).not.toMatch(/storage/i);
+  });
+});
+
+describe("delete and finish", () => {
+  it("does not add a track to audio that was deleted in between, and keeps the file retryable", async () => {
+    const t = build();
+    const admin = await adminCookie(t);
+    const bytes = MP3.length;
+    const [first] = await start(t, admin, [{ hash: hashOf(1), bytes, kind: "mp3" }]);
+    const [second] = await start(t, admin, [{ hash: hashOf(1), bytes, kind: "mp3" }]);
+    await send(t, first!, MP3);
+    const [done] = await finish(t, admin, [meta(first!.uploadId!)]);
+    expect(done?.status).toBe("added");
+    const library = new SqlLibraryStore(t.db);
+    const known = (await t.db.query<{ id: string }>("SELECT id FROM stored_objects")).rows[0]!.id;
+    await library.remove([done!.trackId!], Date.now());
+    const uploads = new SqlUploadStore(t.db);
+    const added = await uploads.commit({
+      pendingId: second!.uploadId!,
+      object: null,
+      track: { id: "t", storedObjectId: known, title: "x", artist: "", album: "", durationMs: 1, bpm: null, energy: null, camelotKey: null, integratedLufs: null, cues: NO_CUES, isJingle: false, allowLoopMix: false, createdAtUtcMs: 1 },
+    });
+    expect(added).toBe(false);
+    expect((await t.db.query("SELECT id FROM tracks")).rows).toEqual([]);
+    expect(await uploads.getPending(second!.uploadId!)).not.toBeNull();
   });
 });

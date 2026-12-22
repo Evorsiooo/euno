@@ -24,4 +24,5 @@ export const BUNDLED_MIGRATIONS: readonly Migration[] = [
   { tag: "0019_colossal_archangel", sql: "CREATE TABLE `replay_voice` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`replay_id` text NOT NULL,\n\t`at_ms` integer NOT NULL,\n\t`duration_ms` integer NOT NULL,\n\t`stored_object_id` text NOT NULL\n);\n--> statement-breakpoint\nCREATE INDEX `replay_voice_replay_idx` ON `replay_voice` (`replay_id`,`at_ms`);" },
   { tag: "0020_secret_vapor", sql: "CREATE TABLE `studio_cohosts` (\n\t`channel_id` text NOT NULL,\n\t`user_id` text NOT NULL,\n\t`lease_epoch` integer NOT NULL,\n\t`seen_at_utc_ms` integer NOT NULL,\n\t`removed` integer DEFAULT false NOT NULL,\n\tPRIMARY KEY(`channel_id`, `user_id`)\n);\n" },
   { tag: "0021_elite_gargoyle", sql: "CREATE TABLE `replay_desk` (\n\t`replay_id` text NOT NULL,\n\t`seq` integer NOT NULL,\n\t`at_ms` integer NOT NULL,\n\t`event_json` text NOT NULL,\n\tPRIMARY KEY(`replay_id`, `seq`)\n);\n" },
+  { tag: "0022_magenta_paper_doll", sql: "ALTER TABLE `tracks` ADD `search_text` text DEFAULT '' NOT NULL;--> statement-breakpoint\nUPDATE `tracks` SET `search_text` = lower(`title` || char(10) || `artist` || char(10) || `album`);\n" },
 ];

@@ -72,10 +72,26 @@ export interface LibraryStore {
   list(query: TrackQuery): Promise<readonly Track[]>;
   /** False when the track does not exist. */
   edit(id: string, edit: TrackEdit): Promise<boolean>;
-  /** Removes the tracks and returns the stored objects that nothing refers to afterwards. Unknown ids are ignored. */
-  remove(ids: readonly string[]): Promise<readonly UnusedObject[]>;
-  /** Forgets the stored-object rows after their bytes are gone from the bucket. */
+  /**
+   * Removes the tracks. Stored audio nothing refers to afterwards leaves the inventory in the same step and is noted for
+   * removal, so no new track can point at it and the clean-up sweep retries if its bytes cannot be removed now. Returns
+   * that audio. Unknown ids are ignored.
+   */
+  remove(ids: readonly string[], nowUtcMs: number): Promise<readonly UnusedObject[]>;
+  /** Drops the notes once the bytes are gone from the bucket. */
   forgetObjects(storedObjectIds: readonly string[]): Promise<void>;
+  /** Which of these tracks are in a playlist that a show from `fromDate` (`YYYY-MM-DD`) on plays. */
+  scheduled(ids: readonly string[], fromDate: string): Promise<ReadonlySet<string>>;
+}
+
+/** How text is folded for searching: one Unicode form, lower case. The database cannot lower-case anything but plain letters. */
+export function foldText(text: string): string {
+  return text.normalize("NFC").toLowerCase();
+}
+
+/** What a search looks through. */
+export function searchText(title: string, artist: string, album: string): string {
+  return foldText(`${title}\n${artist}\n${album}`);
 }
 
 /** The lower-case, trimmed key repeat avoidance compares. */
