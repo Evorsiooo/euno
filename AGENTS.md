@@ -59,7 +59,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
 - **`core/`** — Audio engine, sync/timing math, playback state machine, studio mixer primitives. Zero UI framework coupling, zero vendor SDK imports, zero optional-module imports.
 - **`platform/`** — Thin interfaces and vendor adapters for database, multi-bucket object storage (overflow routing), coordinator (leases, rate limits, usage counters), usage limits, live voice, and auth (the contracts are `Database`, `ObjectStorage`, `Coordinator`, `VoiceTransport`, `Auth`). Application code talks to interfaces, never raw provider SDKs directly.
 - **`modules/`** — Self-contained optional product features registered via explicit contracts (schemas, routes, UI slots). Core playback, scheduling, upload/`Prepare`, Live Studio, auth, quota safety, and infra-provider swapping/pooling belong in `core/`, `platform/`, or base `app/` — never `modules/`. Removing any module must leave `core/` and the base app working.
-- **`app/`** — *(Phase 3 built the empty frames; Phase 4 fills them.)* Public player/schedule, live studio, and admin console consuming `core/`, `platform/`, and registered `modules/`.
+- **`app/`** — Public player/schedule, live studio, and admin console consuming `core/`, `platform/`, and registered `modules/`.
 - **Control vs. Data Plane** — Keep infrequent control writes (now playing, schedule, live DJ leases) separated from high-volume cacheable media bytes.
 - *(Once `core/`, `platform/`, `modules/`, and `app/` directories exist, layer-specific rules below may move verbatim into directory-scoped `AGENTS.md` files — never into passive `docs/` files.)*
 
@@ -104,8 +104,8 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
   - `packages/client/` — `@euno/client` headless external-site SDK.
   - `worker/` — shared app: `config.ts` (checked settings), `app.ts` (`createApp(services, config)`), `services.ts` (usage and voice builders), secure-by-default `http/defineRoute.ts`, and `routes/`.
   - `hosts/` — one thin entry per host (`cloudflare/worker.ts`, `node/server.ts`): reads that host's bindings and settings, builds the services, calls `createApp`. No routes or rules.
-  - `app/` — the UI (Phase 3 built the empty frames). FSD layout: `styles/` (`tokens.css`, `station.tokens.css`, `index.css`), `shared/ui/` (the shared blocks on Base UI), `navigation/` (the closed menu and slot registry, `registry.ts`, and the address store), `shells/` (the three empty page frames, the embed frame and the empty slots), `widgets/showcase/` (the test-only design showcase, dev server only, at `/design-showcase`), shared `entities/`, the Phase 4 screens in `features/`, the other `widgets/`, and an empty `custom/`; entry `main.tsx` and `App.tsx`. React 19, Tailwind v4. The lint rules are active.
-  - `index.html` — the app entry (`app/main.tsx`). `/` shows the empty Public frame (the browser tests load it and do not depend on its content).
+  - `app/` — the UI. FSD layout: `styles/` (`tokens.css`, `station.tokens.css`, `index.css`), `shared/ui/` (the shared blocks on Base UI), `navigation/` (the closed menu and slot registry, `registry.ts`, and the address store), `shells/` (the three empty page frames, the embed frame and the empty slots), `widgets/showcase/` (the test-only design showcase, dev server only, at `/design-showcase`), shared `entities/`, the Phase 4 screens in `features/`, the other `widgets/`, and an empty `custom/`; entry `main.tsx` and `App.tsx`. React 19, Tailwind v4. The lint rules are active.
+  - `index.html` — the app entry (`app/main.tsx`). `/` shows the public Home.
   - `tests/` & `e2e/` — Vitest unit/property/matrix/firewall suites and Playwright Chromium + WebKit suites.
 
 ---

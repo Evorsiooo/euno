@@ -387,7 +387,7 @@ Open review findings for step 3:
 - [x] `INTEGRATING.md` guide for building a custom player over the API (F2) (no phase named) The voice needs the provider's library and is left to the iframe player until the toolkit above exists.
 - [ ] A setup script or page per host that prints the manual steps left: Cloudflare part (ADR3.4) (other hosts are under Host Tests)
 - [ ] CLA text and bot before the first outside pull request (ADR1.1) (no phase named)
-- [ ] README, AGENTS.md and CONTRIBUTING.md status matches the code (AGENTS)
+- [x] README, AGENTS.md and CONTRIBUTING.md status matches the code (AGENTS)
 
 #### Phase 4 exit gate
 - [ ] 401 and 403 matrix over every non-public route (ADR5.5)
