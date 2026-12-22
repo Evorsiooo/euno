@@ -153,6 +153,7 @@ These phases are complete (their exit gates passed). The boxes are every promise
    - **Step 3, time-based playlist overrides, engine and save route (2026-12-21):** "When it plays" (days, hour windows, date range; migration 0015) is checked by the Auto-DJ at each track's start time, as [ux-spec 5.3](ux-spec.md) says. The fields are in the playlist editor (2026-12-22).
 4. (Carried from Phase 2 step 12: a lease epoch, a counter that grows on every takeover and is checked by the studio command route, so a stale holder's late command is refused.) Live Studio, built in this order: Simple Mode and the jingle pads first, DJ Desk Mode after them, and DJ Desk Mode is the first part to cut if the phase runs long (decided 2026-12-12). It includes the persistent Studio session controller with the "ON-AIR, return to Studio" bar, Voice-over-AutoDJ + DJ Desk + separated multi-track Replays and the public Show Replays view, and the checklist item: test broadcast. Dead-air protection (return to music after an admin-set silence) is built in the same step.
    - Step 4, server part built (review: [pr-studio-server](reviews/pr-studio-server.md)): the studio command and sync routes and the lease epoch ([ADR 0001](decisions/0001-core-broadcast-architecture.md), decision 8), table `studio_sessions` (migration 0013). Not built: the Studio screens and the listeners that apply commands. The listener side polls at the pace the server gives (decision 8: 5 seconds while live, 60 otherwise, admin settings), and should not poll while nothing says a show is live. Live listeners still cost one request every 5 seconds each, about 138 listener-hours a day on Workers Free. **Open:** the public sync has no rate limit, so made-up channel ids cost one database read each (as on the other public reads); co-hosts cannot join voice until invitations are built. UNKNOWN until a real deploy: real request counts, and the command rate limit (600 a minute) under fast fader moves.
+   - Step 4, queue changes built (server and listeners; no queue on the Live screen yet): skip, play next, add, move and remove change the Auto-DJ timeline and listeners follow while a show is live. Pause and resume of the music are not built. UNKNOWN until tried on real devices: how the delayed skip sounds.
    - Step 4, studio controller built (no screens yet): `app/features/studio/model/` takes and renews the lease, sends commands in order, counts down while the server is out of reach and carries on after a reload; the lease routes answer `ttlSeconds`. Only the lease holder can join voice as DJ, and voice ends when that lease ends or is taken over (noticed at the next join or heartbeat), and a command never takes effect before the one numbered ahead of it (decides the `applyAtUtcMs` question).
    - Step 4, studio track list built: `GET /api/studio/tracks` gives a DJ the tracks for the queue and the pads (title, artist, length, cue points, jingle), and the command route refuses a `deck.load`, `autodj.queue` or pad command naming a track that is not in the library.
 5. Admin "update available" notice (per [ADR 0004](decisions/0004-control-plane-concurrency-and-auth.md)): cached, unauthenticated public GitHub Releases check against the built-in deployed version, shown only in Admin with sanitized release notes, graceful failure, opt-out, and a link to a documented **"sync your repo"** guide (sync with upstream, re-check `app/custom/`, apply migrations if the host needs it, redeploy). It never updates the site itself.
@@ -196,7 +197,7 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 
 #### Admin Overview and setup checklist
 - [x] Checklist item: create admin (UX5.1)
-- [ ] Checklist item: choose limits, "free plan, paid plan or custom", completable on screen (UX5.1, ADR3.5)
+- [x] Checklist item: choose limits, "free plan, paid plan or custom", completable on screen (UX5.1, ADR3.5)
 - [ ] Checklist item: set up storage (UX5.1, F5)
 - [x] Checklist item: name your station (UX5.1)
 - [x] Checklist item: upload and prepare tracks (UX5.1, H library-rest)
@@ -208,14 +209,14 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [ ] Overview: quick links (Upload tracks, Go to Studio) (UX5.1) (no phase named)
 
 #### Admin pages with no step until now
-- [ ] Limits and usage page: storage, database, requests, voice against limits, "estimated by Euno", edit and switch off, plan presets with source and date (UX6.7, ADR3.5)
+- [x] Limits and usage page: storage, database, requests, voice against limits, "estimated by Euno", edit and switch off, plan presets with source and date (UX6.7, ADR3.5)
 - [ ] Counters written at real call sites for storage, Durable Object, Turso and others; features are actually shed or refused at limits, never playback, login or health (ADR3.5, multi-host 5, R pr-16)
-- [ ] Storage page: targets, used, soft cap, "Test connection", empty state (UX6.4) (no phase named)
+- [x] Storage page: targets, used, soft cap, "Test connection", empty state (UX6.4) (no phase named)
 - [ ] Several storage targets can be configured and pooled from settings (F5, ADR3.3) (no phase named)
 - [x] Studio defaults page: disconnect grace time, dead-air (on, time, level), pad count (UX6.6) (no phase named) The studio uses the reconnect time (studio lease lifetime) and dead air; the pad count waits for the pads.
 - [ ] Advanced page: every remaining settings group, including idle prompt, give-up time, embed theme, replay jumping (UX6.9) (no phase named) Built: every group without its own page. Open: there is no replay-jumping setting until replays exist.
-- [ ] History screen: time, title, artist, source; "Show jingles"; date range; "Show more" (UX5.6) (no phase named)
-- [ ] Play history is recorded, jingles left out, no listener addresses (UX5.6, F2, F6) (no phase named)
+- [x] History screen: time, title, artist, source; "Show jingles"; date range; "Show more" (UX5.6) (no phase named) The source is Auto-DJ until the studio records live plays.
+- [x] Play history is recorded, jingles left out, no listener addresses (UX5.6, F2, F6) (no phase named) Auto-DJ plays only; live DJ plays are not recorded yet.
 - [x] Settings "Modules" page (UX7) (says there are none until a module ships)
 
 #### Step 2: library, prepare, playlists

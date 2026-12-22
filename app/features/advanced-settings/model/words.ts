@@ -25,6 +25,7 @@ export const GROUPS: Readonly<Record<string, readonly [title: string, about: str
   security: ["Security", "Sign-in sessions and other protections."],
   storage: ["File storage", "Upload and clean-up limits."],
   audit: ["Audit log", "How long entries are kept."],
+  history: ["Play history", "How long the list of played tracks is kept."],
   server: ["Server", "Caching and time limits."],
   http: ["Requests", "Which websites may call the station and how big a request may be."],
   rateLimits: ["Request limits", "How many times one visitor may do something in a set time."],

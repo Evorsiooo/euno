@@ -1,3 +1,4 @@
+import type { StudioSessionRouteServices } from "./studio";
 import { z } from "zod";
 import { hasPermission } from "../../platform/contracts";
 import type { JoinDescriptor } from "../../platform/contracts";
@@ -24,9 +25,24 @@ export interface VoiceShows {
 }
 
 /** What the voice routes need, supplied by the host entry. */
-export interface VoiceRouteServices<TBindings> {
+export interface VoiceRouteServices<TBindings> extends Partial<Pick<StudioSessionRouteServices<TBindings>, "resolveStudioSessions">> {
   /** The live-show service, or null when no voice provider is set up. */
   readonly resolveVoice?: (bindings: TBindings) => VoiceShows | null;
+}
+
+/**
+ * A listener told "no voice" still needs to know whether a show is on: a DJ without voice can change the queue, and the
+ * player then watches for it. A failed look counts as no show.
+ */
+async function noVoice<TBindings>(services: VoiceRouteServices<TBindings> | undefined, bindings: TBindings, channelId: string): Promise<Response> {
+  let show = false;
+  try {
+    const outcome = await services?.resolveStudioSessions?.(bindings)?.sync(channelId);
+    show = outcome?.status === "ok" && outcome.live;
+  } catch {
+    show = false;
+  }
+  return Response.json({ ok: true, status: "off", ...(show ? { show } : {}) });
 }
 
 const channelIdSchema = z
@@ -114,10 +130,11 @@ export function createVoiceRoutes<TBindings>(
       inputSchema: channelSchema,
       handler: ({ bindings, input }) => {
         const voice = services?.resolveVoice?.(bindings) ?? null;
-        if (voice === null) return Promise.resolve(Response.json({ ok: true, status: "off" }));
+        if (voice === null) return noVoice(services, bindings, input.channelId);
         return guarded(async () => {
           // A random id per join: a listener has no account, and nothing here ties a join to a visitor.
           const outcome = await voice.joinAsListener(input.channelId, `l-${crypto.randomUUID()}`);
+          if (outcome.status === "off") return noVoice(services, bindings, input.channelId);
           return Response.json({ ok: true, ...outcome });
         });
       },

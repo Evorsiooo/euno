@@ -102,7 +102,7 @@ async function verifyProtectedRoute(
 describe("worker/http/defineRoute AuthZ matrix & security guards", () => {
   it("enforces 401, 403, and 200 across every non-public route with real contracts", async () => {
     // The site-wide usage, cleanup and settings routes need an admin with access to every channel; tests/worker/usageRoutes.test.ts, cleanupRoutes.test.ts, settingsRoutes.test.ts and accountRoutes.test.ts cover them. The studio command route needs a lease and a live session; tests/worker/studioRoutes.test.ts covers its 401 and 403.
-    const covered = ["/api/admin/usage", "/api/admin/cleanup", "/api/admin/settings", "/api/admin/settings-form", "/api/admin/accounts", "/api/admin/users", "/api/admin/audit", "/api/admin/setup", "/api/admin/library", "/api/admin/playlists", "/api/admin/schedule", "/api/admin/images", "/api/auth", "/api/studio/voice", "/api/studio/command", "/api/studio/tracks", "/api/admin/updates"];
+    const covered = ["/api/admin/usage", "/api/admin/cleanup", "/api/admin/settings", "/api/admin/settings-form", "/api/admin/accounts", "/api/admin/users", "/api/admin/audit", "/api/admin/history", "/api/admin/storage", "/api/admin/setup", "/api/admin/library", "/api/admin/playlists", "/api/admin/schedule", "/api/admin/images", "/api/auth", "/api/studio/voice", "/api/studio/command", "/api/studio/tracks", "/api/admin/updates"];
     const protectedRoutes = createApiRoutes<TestBindings>().filter((route) => route.auth.mode === "required" && !covered.some((prefix) => route.path.startsWith(prefix)));
     expect(protectedRoutes.map((route) => `${route.method} ${route.path}`)).toEqual([
       "GET /api/admin/ping",

@@ -40,8 +40,11 @@ import { AUTO_DJ_GROUP } from "./autoDjGroup";
 import { STATION_GROUP } from "./stationGroup";
 import { LISTENER_VOICE_GROUP } from "./listenerVoiceGroup";
 import { UPDATES_GROUP } from "./updatesGroup";
+import { RATE_LIMITS_GROUP } from "./rateLimitsGroup";
+export { RATE_LIMITS_GROUP };
+import { HISTORY_GROUP } from "./historyGroup";
 import { STUDIO_DEFAULTS_GROUP } from "./studioDefaultsGroup";
-import { defineGroup, flag, idList, int, intList, num, originList, rate, type GroupValues, type SettingsGroup } from "./fields";
+import { defineGroup, flag, idList, int, intList, num, originList, type GroupValues, type SettingsGroup } from "./fields";
 import { SECURITY_GROUP } from "./securityGroup";
 export { SECURITY_GROUP };
 
@@ -100,51 +103,6 @@ export const VOICE_GROUP = defineGroup("voice", "admin", {
   sessionIdleSeconds: int(6 * 60 * 60, 60, 7 * 86_400),
   /** How many times a join retries when another request changed the same show at the same moment. UNVALIDATED. */
   saveAttempts: int(3, 1, 10),
-});
-
-/** Request limits per route scope (group 4). The scope names are in the route files. */
-export const RATE_LIMITS_GROUP = defineGroup("rateLimits", "admin", {
-  "admin.ping": rate(60, 60),
-  "admin.cleanup.read": rate(60, 60),
-  "admin.cleanup.write": rate(60, 60),
-  "admin.usage.read": rate(60, 60),
-  "admin.usage.write": rate(60, 60),
-  "admin.usage.preset": rate(60, 60),
-  "admin.settings.read": rate(60, 60),
-  "admin.settings.write": rate(60, 60),
-  "studio.lease.acquire": rate(30, 60),
-  "studio.lease.renew": rate(60, 60),
-  "studio.lease.release": rate(30, 60),
-  /** A DJ moving faders sends many commands; the browser batches slider moves, so this is a ceiling, not a target. */
-  "studio.command": rate(600, 60),
-  "studio.tracks": rate(120, 60),
-  "auth.signIn": rate(10, 60),
-  "auth.signOut": rate(30, 60),
-  "auth.setup": rate(5, 300),
-  "auth.resetRedeem": rate(10, 300),
-  "auth.session": rate(60, 60),
-  "auth.changePassword": rate(10, 300),
-  "auth.sso": rate(10, 60),
-  "auth.external": rate(20, 300),
-  "admin.users.read": rate(60, 60),
-  "admin.users.write": rate(30, 60),
-  "admin.audit.read": rate(60, 60),
-  "admin.setup.read": rate(60, 60),
-  "admin.library.read": rate(120, 60),
-  "admin.library.write": rate(60, 60),
-  "admin.playlists.read": rate(120, 60),
-  "admin.playlists.write": rate(60, 60),
-  "admin.library.upload": rate(120, 60),
-  "admin.schedule.read": rate(120, 60),
-  "admin.schedule.write": rate(60, 60),
-  "admin.images.upload": rate(240, 60),
-  "admin.accounts.resetCode": rate(30, 60),
-  "studio.voice.join": rate(30, 60),
-  "studio.voice.end": rate(30, 60),
-  "studio.voice.state": rate(120, 60),
-  "voice.listen": rate(5, 120),
-  /** A listener sends one "still here" signal about every minute. Five per five minutes keeps counted time at or under real time. */
-  "voice.heartbeat": rate(5, 300),
 });
 
 /** Listener playback machine (group 7). Times in ms. */
@@ -333,6 +291,11 @@ export const STUDIO_PROTOCOL_GROUP = defineGroup("studioProtocol", "public", {
   syncCacheSeconds: int(2, 0, 60),
   /** Seconds a listener waits between two sync reads while a show is live. Every read counts as a request. UNVALIDATED. */
   livePollSeconds: int(5, 1, 60),
+  /**
+   * Seconds between a DJ's skip or queue change and the moment listeners hear it, so their players learn of it first.
+   * UNVALIDATED.
+   */
+  queueDelaySeconds: int(12, 1, 60),
   /** The same while no show is live. UNVALIDATED. */
   idlePollSeconds: int(60, 5, 3_600),
   /** Most recent commands sent with each sync answer; the snapshot already holds the state they led to. */
@@ -374,6 +337,7 @@ export const SETTINGS_GROUPS = {
   images: IMAGES_GROUP,
   updates: UPDATES_GROUP,
   studioDefaults: STUDIO_DEFAULTS_GROUP,
+  history: HISTORY_GROUP,
 } as const;
 
 export { publicCacheControl, type ServerSettings } from "./cacheControl";

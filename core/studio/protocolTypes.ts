@@ -129,6 +129,16 @@ export interface AutodjSkipCommand extends StudioCommandEnvelope {
   readonly payload: { readonly reason?: string };
 }
 
+export interface AutodjMoveCommand extends StudioCommandEnvelope {
+  readonly type: "autodj.move";
+  readonly payload: { readonly itemId: string; readonly direction: "up" | "down" };
+}
+
+export interface AutodjRemoveCommand extends StudioCommandEnvelope {
+  readonly type: "autodj.remove";
+  readonly payload: { readonly itemId: string };
+}
+
 export interface ReplayMarkerCommand extends StudioCommandEnvelope {
   readonly type: "replay.marker";
   readonly payload: { readonly label: string; readonly offsetMs: number; readonly kind: "chapter" | "highlight" | "track_change" };
@@ -152,6 +162,8 @@ export type StudioCommand =
   | AutodjDuckCommand
   | AutodjQueueCommand
   | AutodjSkipCommand
+  | AutodjMoveCommand
+  | AutodjRemoveCommand
   | ReplayMarkerCommand;
 
 export type StudioCommandType = StudioCommand["type"];

@@ -78,6 +78,8 @@ export class DeckHost {
   private readonly expectedPause: Record<DeckId, boolean> = { A: false, B: false };
   private readonly rampTimer: Partial<Record<DeckId, number>> = {};
   private readonly startTimer: Partial<Record<DeckId, number>> = {};
+  /** By incoming deck: what the planned fade takes away from, so it can be given back. */
+  private readonly outgoing: Partial<Record<DeckId, { readonly deck: DeckId; readonly gain: number }>> = {};
 
   constructor(options: DeckHostOptions) {
     this.o = options;
@@ -175,7 +177,7 @@ export class DeckHost {
         this.transition(command);
         return;
       case "cancel_transition":
-        this.o.timers.clearTimeout(this.startTimer[command.toDeck] ?? 0);
+        this.cancelTransition(command.toDeck);
         return;
       default:
         return;
@@ -249,6 +251,17 @@ export class DeckHost {
     this.rampTimer[cmd.deck] = timers.setInterval(step, this.o.rampStepMs);
   }
 
+  /** Undoes a fade that was only planned: the start is dropped and the outgoing deck keeps its level. */
+  private cancelTransition(toDeck: DeckId): void {
+    this.o.timers.clearTimeout(this.startTimer[toDeck] ?? 0);
+    const planned = this.outgoing[toDeck];
+    if (planned === undefined) return;
+    const gain = this.gains[planned.deck].gain;
+    gain.cancelScheduledValues(0);
+    gain.value = planned.gain;
+    gain.setValueAtTime(planned.gain, this.o.context.currentTime);
+  }
+
   private transition(cmd: Extract<PlaybackCommand, { type: "schedule_transition" }>): void {
     const { context, timers } = this.o;
     const delayMs = Math.max(0, cmd.startsAtUtcMs - this.o.serverNowUtcMs());
@@ -263,6 +276,7 @@ export class DeckHost {
       if (fadeS > 0) g.linearRampToValueAtTime(to, when + fadeS);
       else g.setValueAtTime(to, when);
     };
+    this.outgoing[cmd.toDeck] = { deck: cmd.fromDeck, gain: cmd.fromGain };
     ramp(cmd.toDeck, 0, cmd.toGain);
     ramp(cmd.fromDeck, cmd.fromGain, 0);
     const begin = (positionMs: number): void => {

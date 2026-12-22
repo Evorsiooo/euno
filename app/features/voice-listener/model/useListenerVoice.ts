@@ -6,6 +6,8 @@ import { LISTENER_VOICE_FALLBACK, listenerVoiceFromAnswer, type ListenerVoiceSet
 
 export type ListenerVoice = {
   readonly status: ListenerVoiceStatus;
+  /** Whether a live show is running as far as the last answer said. */
+  readonly showLive: boolean;
   /** Whether the browser is blocking the voice until a tap. Read at render time. */
   readonly isBlocked: () => boolean;
   /** Call from a tap. */
@@ -20,6 +22,7 @@ export type ListenerVoice = {
  */
 export function useListenerVoice(channelId: string, enabled: boolean, loadDriver: DriverLoader, volume: number): ListenerVoice {
   const [status, setStatus] = useState<ListenerVoiceStatus>("off");
+  const [showLive, setShowLive] = useState(false);
   const station = useStation();
   const timeoutRef = useRef(station.requestTimeoutSeconds);
   timeoutRef.current = station.requestTimeoutSeconds;
@@ -59,6 +62,9 @@ export function useListenerVoice(channelId: string, enabled: boolean, loadDriver
       onStatus: (next) => {
         if (!stale) setStatus(next);
       },
+      onShow: (live) => {
+        if (!stale) setShowLive(live);
+      },
     });
     client.setVolume(volumeRef.current);
     clientRef.current = client;
@@ -80,10 +86,11 @@ export function useListenerVoice(channelId: string, enabled: boolean, loadDriver
       window.removeEventListener("pagehide", onLeave);
       void client.stop();
       setStatus("off");
+      setShowLive(false);
     };
   }, [channelId, enabled, loadDriver]);
 
   const isBlocked = useCallback(() => clientRef.current?.isAudioBlocked() ?? false, []);
   const resume = useCallback(() => void clientRef.current?.resumeAudio().catch(() => undefined), []);
-  return { status: enabled ? status : "off", isBlocked, resume };
+  return { status: enabled ? status : "off", showLive: enabled && showLive, isBlocked, resume };
 }

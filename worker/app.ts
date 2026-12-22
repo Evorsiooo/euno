@@ -8,6 +8,8 @@ import { createAuditRuntime } from "./audit";
 import { createLibraryRuntime } from "./library";
 import { createPlaylistRuntime } from "./playlists";
 import { createAutoDjRuntime } from "./autoDj";
+import { createPlayHistory } from "./history";
+import { createStorageAdmin } from "./storageAdmin";
 import { createNowPlayingRuntime } from "./nowPlaying";
 import { createUploadRuntime } from "./libraryUpload";
 import { createScheduleRuntime } from "./schedule";
@@ -231,7 +233,9 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
   const images = createImageRuntime(services, pictureOwnerExists(services));
   const library = createLibraryRuntime(services, images);
   const playlists = createPlaylistRuntime(services);
-  const autoDj = createAutoDjRuntime(services, images);
+  const history = createPlayHistory(services);
+  const storageAdmin = createStorageAdmin(services);
+  const autoDj = createAutoDjRuntime(services, images, history);
   const nowPlaying = createNowPlayingRuntime(services, autoDj);
   const upload = createUploadRuntime(services);
   const schedule = createScheduleRuntime(services, (id) => accounts?.service.describeAccount(id) ?? Promise.resolve(null), images);
@@ -240,6 +244,8 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
     resolveAccounts: () => accounts,
     resolveExternalAuth: () => externalAuth,
     resolveAudit: () => audit,
+    resolveHistory: () => history,
+    resolveStorageAdmin: () => storageAdmin,
     resolveLibrary: () => library,
     resolvePlaylists: () => playlists,
     resolveNowPlaying: () => nowPlaying,

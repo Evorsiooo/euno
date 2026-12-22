@@ -141,6 +141,7 @@ export {
   type AutoDjTrack,
   type PlaylistMemory,
 } from "./automix/advance";
+export { changeableItems, editTimeline, type EditInput, type QueueEdit } from "./automix/edit";
 export { arePlayHoursValid, playsAt, type PlayHours, type PlayWindow } from "./automix/playHours";
 export {
   computeVirtualOnAirCursor,
@@ -183,6 +184,8 @@ export {
   type AutodjDuckCommand,
   type AutodjQueueCommand,
   type AutodjSkipCommand,
+  type AutodjMoveCommand,
+  type AutodjRemoveCommand,
   type BroadcastEndCommand,
   type BroadcastStartCommand,
   type CrossfaderSetCommand,
