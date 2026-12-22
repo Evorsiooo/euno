@@ -19,6 +19,7 @@ export interface AdminShow {
   readonly untilDate: string | null;
   readonly skipDates: readonly string[];
   readonly playlistId: string | null;
+  readonly artworkUrl: string | null;
 }
 
 export interface SaveShowInput {
@@ -46,6 +47,7 @@ export interface PublicSchedule {
     readonly title: string;
     readonly description: string;
     readonly hosts: readonly string[];
+    readonly artworkUrl: string | null;
     readonly startUtcMs: number;
     readonly endUtcMs: number;
   }[];

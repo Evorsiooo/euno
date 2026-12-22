@@ -10,10 +10,13 @@ interface PlaylistRow extends Record<string, unknown> {
   readonly enabled: number;
   readonly created_at_utc_ms: number;
   readonly track_count: number;
+  readonly total_ms: number;
 }
 
-const COUNT = "(SELECT COUNT(*) FROM playlist_tracks pt JOIN tracks t ON t.id = pt.track_id WHERE pt.playlist_id = playlists.id)";
-const COLUMNS = `id, name, mode, interval_value, weight, jingle_mode, enabled, created_at_utc_ms, ${COUNT} AS track_count`;
+const OF_PLAYLIST = "FROM playlist_tracks pt JOIN tracks t ON t.id = pt.track_id WHERE pt.playlist_id = playlists.id";
+const COUNT = `(SELECT COUNT(*) ${OF_PLAYLIST})`;
+const TOTAL = `(SELECT COALESCE(SUM(t.duration_ms), 0) ${OF_PLAYLIST})`;
+const COLUMNS = `id, name, mode, interval_value, weight, jingle_mode, enabled, created_at_utc_ms, ${COUNT} AS track_count, ${TOTAL} AS total_ms`;
 
 function toPlaylist(row: PlaylistRow): Playlist {
   return {
@@ -26,6 +29,7 @@ function toPlaylist(row: PlaylistRow): Playlist {
     jingleMode: row.jingle_mode === 1,
     enabled: row.enabled === 1,
     trackCount: row.track_count,
+    totalDurationMs: row.total_ms,
     createdAtUtcMs: row.created_at_utc_ms,
   };
 }

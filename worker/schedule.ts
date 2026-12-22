@@ -16,6 +16,7 @@ import { SqlScheduleStore } from "../platform/adapters/schedule";
 import type { ScheduleStore, StoredShow, UserRole } from "../platform/contracts";
 import { SETTINGS_GROUPS } from "../platform/settings";
 import type { AppServices } from "./app";
+import type { PictureService } from "./images";
 import type { AdminShow, PublicSchedule, SaveShowInput, ScheduleRuntime } from "./routes/schedule";
 
 interface ScheduleSettings {
@@ -39,6 +40,8 @@ interface ScheduleDeps {
   /** The account behind an id, or null when it is gone. */
   readonly describe: (userId: string) => Promise<{ readonly username: string; readonly role: UserRole } | null>;
   readonly playlistExists: (playlistId: string) => Promise<boolean>;
+  /** Show artwork. Null when no storage is set up. */
+  readonly pictures: Pick<PictureService, "urls" | "remove"> | null;
   readonly now: () => number;
   readonly newId: () => string;
 }
@@ -77,6 +80,15 @@ function findShow(shows: readonly StoredShow[], id: string | undefined): StoredS
   return id === undefined ? null : (shows.find((show) => show.id === id) ?? null);
 }
 
+/** The artwork address of each show that has one. A failure to read them only leaves the pictures out. */
+async function artworkOf(pictures: ScheduleDeps["pictures"], ids: readonly string[]): Promise<ReadonlyMap<string, string>> {
+  try {
+    return (await pictures?.urls("show", ids)) ?? new Map();
+  } catch {
+    return new Map();
+  }
+}
+
 /** Builds the schedule runtime from its parts. Kept apart from the host wiring so tests can use fakes. */
 export function makeScheduleRuntime(deps: ScheduleDeps): ScheduleRuntime {
   const names = async (ids: readonly string[]): Promise<Map<string, { username: string; role: UserRole } | null>> => {
@@ -99,6 +111,7 @@ export function makeScheduleRuntime(deps: ScheduleDeps): ScheduleRuntime {
     async admin() {
       const [timeZone, snapshot] = await Promise.all([deps.timeZone(), deps.store.read()]);
       const people = await names(snapshot.shows.flatMap((show) => show.djIds));
+      const artwork = await artworkOf(deps.pictures, snapshot.shows.map((show) => show.id));
       const shows: AdminShow[] = snapshot.shows.map((show) => ({
         id: show.id,
         title: show.title,
@@ -114,6 +127,7 @@ export function makeScheduleRuntime(deps: ScheduleDeps): ScheduleRuntime {
         untilDate: show.untilDate,
         skipDates: show.skipDates,
         playlistId: show.playlistId,
+        artworkUrl: artwork.get(show.id) ?? null,
       }));
       return { timeZone, shows };
     },
@@ -157,6 +171,7 @@ export function makeScheduleRuntime(deps: ScheduleDeps): ScheduleRuntime {
     async remove(input) {
       const { maxSkipDates } = await deps.settings();
       let result: "done" | "not_found" | "invalid" = "not_found";
+      let gone = false;
       const done = await retryWrite(async (revision, shows) => {
         const show = shows.find((candidate) => candidate.id === input.id);
         if (show === undefined) return "stop";
@@ -169,8 +184,10 @@ export function makeScheduleRuntime(deps: ScheduleDeps): ScheduleRuntime {
         const written = kept === null ? await deps.store.remove(show.id, revision) : await deps.store.save(kept, revision);
         if (!written) return "changed";
         result = "done";
+        gone = kept === null;
         return "done";
       });
+      if (done === "done" && gone) await deps.pictures?.remove("show", input.id);
       return done === "busy" ? "busy" : result;
     },
 
@@ -182,6 +199,7 @@ export function makeScheduleRuntime(deps: ScheduleDeps): ScheduleRuntime {
       const list = occurrencesBetween(snapshot.shows, timeZone, fromUtcMs, toUtcMs, settings.maxDurationMinutes).slice(0, settings.publicMaxShows);
       const byId = new Map(snapshot.shows.map((show) => [show.id, show]));
       const people = await names(list.flatMap((o) => byId.get(o.showId)?.djIds ?? []));
+      const artwork = await artworkOf(deps.pictures, list.map((o) => o.showId));
       const shows = list.flatMap((o) => {
         const show = byId.get(o.showId);
         if (show === undefined) return [];
@@ -189,7 +207,7 @@ export function makeScheduleRuntime(deps: ScheduleDeps): ScheduleRuntime {
           const person = people.get(id);
           return person === null || person === undefined ? [] : [person.username];
         });
-        return [{ showId: show.id, title: show.title, description: show.description, hosts, startUtcMs: o.startUtcMs, endUtcMs: o.endUtcMs }];
+        return [{ showId: show.id, title: show.title, description: show.description, hosts, artworkUrl: artwork.get(show.id) ?? null, startUtcMs: o.startUtcMs, endUtcMs: o.endUtcMs }];
       });
       return { serverTimeUtcMs: now, timeZone, fromUtcMs, toUtcMs, shows };
     },
@@ -197,7 +215,7 @@ export function makeScheduleRuntime(deps: ScheduleDeps): ScheduleRuntime {
 }
 
 /** Wires the schedule to the app's own database and settings. */
-export function createScheduleRuntime(services: AppServices, describe: ScheduleDeps["describe"]): ScheduleRuntime {
+export function createScheduleRuntime(services: AppServices, describe: ScheduleDeps["describe"], pictures: ScheduleDeps["pictures"]): ScheduleRuntime {
   return makeScheduleRuntime({
     store: new SqlScheduleStore(services.usage.database),
     settings: async () => {
@@ -210,6 +228,7 @@ export function createScheduleRuntime(services: AppServices, describe: ScheduleD
     // No fallback: checking or showing times in the wrong zone would be worse than failing the request.
     timeZone: async () => (await services.settings?.get("station"))?.timeZone ?? SETTINGS_GROUPS.station.defaults.timeZone,
     describe,
+    pictures,
     playlistExists: async (id) => (await new SqlPlaylistStore(services.usage.database).get(id)) !== null,
     now: () => Date.now(),
     newId: () => crypto.randomUUID(),

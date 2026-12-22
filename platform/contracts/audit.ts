@@ -21,7 +21,9 @@ export type AuditAction =
   | "playlist.tracks_change"
   | "library.upload_finish"
   | "schedule.show_save"
-  | "schedule.show_delete";
+  | "schedule.show_delete"
+  | "picture.set"
+  | "picture.remove";
 
 /** `ai` is for entries made through an AI tool (the Phase 5 MCP module); nothing writes it before that. */
 export type AuditActorKind = "user" | "ai";

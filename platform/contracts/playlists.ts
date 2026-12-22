@@ -27,6 +27,8 @@ export interface Playlist {
   readonly enabled: boolean;
   /** Tracks that exist in the Library and are in this playlist. */
   readonly trackCount: number;
+  /** How long those tracks play, added up. */
+  readonly totalDurationMs: number;
   readonly createdAtUtcMs: number;
 }
 

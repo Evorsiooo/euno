@@ -5,6 +5,7 @@ import { Skeleton } from "../../../shared/ui/loading";
 import { Notice } from "../../../shared/ui/notice";
 import { ErrorState } from "../../../shared/ui/states";
 import { TopBar } from "../../../shared/ui/top-bar";
+import { LogoForm } from "./logo-form";
 import type { StationForm } from "../model/stationForm";
 import { useStationSettings, type SaveResult } from "../model/useStationSettings";
 
@@ -58,7 +59,7 @@ function Form({ initial, saving, result, onSave }: { initial: StationForm; savin
   );
 }
 
-/** The Admin "Station" settings page (ux-spec 6.1): name, tagline, time zone. The logo comes with the Library step (it needs uploads). */
+/** The Admin "Station" settings page (ux-spec 6.1): name, tagline, time zone. The logo has its own save. */
 export function StationScreen() {
   const { load, reload, saving, result, save } = useStationSettings();
   return (
@@ -76,7 +77,10 @@ export function StationScreen() {
             Check your connection and try again.
           </ErrorState>
         ) : (
-          <Form initial={load.form} saving={saving} result={result} onSave={save} />
+          <div className="flex min-w-0 flex-col gap-8">
+            <Form initial={load.form} saving={saving} result={result} onSave={save} />
+            <LogoForm />
+          </div>
         )}
       </div>
     </>

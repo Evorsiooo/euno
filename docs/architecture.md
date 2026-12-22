@@ -69,6 +69,12 @@ A serverless webradio only stays within free-tier compute, database, and egress 
 
 **Public answer:** `GET /api/timeline?channelId=` (cached): `{ ok, serverTimeUtcMs, items: ScheduledTimelineItem[], tracks: { [trackId]: { title, artist, album } } }`. Tracks hidden by Jingle Mode are not named. The advance also writes the `now_playing` row (never over a live show's). Channels other than `default` advance only if they exist in the database. Not built: the live studio taking over, and removing a deleted track from a timeline that already lists it (the player skips what it cannot load).
 
+## Pictures (show artwork, station logo)
+- One upload for every picture: the browser shrinks and recompresses it (public settings group `images`: size limit, longest side, quality, link time), asks `POST /api/admin/images/start`, sends the bytes straight to storage, then `attach` checks the size and first bytes (png, jpeg, webp; no SVG) and points the owner at it. `remove` takes it away. Who may do it follows the owner: a show needs `schedule:write`, the logo a site admin.
+- `image_refs` (migration 0014) says which stored file each owner shows. Files are stored once per content hash under `images/`; a file nothing points at is deleted after a replace, a removal or a show's deletion.
+- Read back as `artworkUrl` (both schedule reads) and `logoUrl` (`GET /api/station-settings`).
+- As with audio, the content hash is what the admin's browser says it is. Not checked: a same-picture upload landing at the very moment the last use of it is removed.
+
 ## Cross-Cutting System Invariants
 
 - **Three Clock Roles:** Client and sync code must never mix wall-clock time (`Date.now()`-style local clocks) with elapsed timers or shared schedule math. Keep *server-offset time* (sync/schedule), *monotonic elapsed timers* (watchdogs/timeouts/drift), and *local display time* strictly separate.
