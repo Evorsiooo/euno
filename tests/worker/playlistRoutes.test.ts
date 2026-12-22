@@ -221,6 +221,17 @@ describe("Playlist routes", () => {
     expect((await t.store.namesForTracks([])).size).toBe(0);
   });
 
+  it("knows whether a track is in a playlist with Jingle Mode on", async () => {
+    const t = build();
+    const admin = await adminCookie(t);
+    const quiet = await create(t, admin, { name: "Idents", jingleMode: true });
+    const plain = await create(t, admin, { name: "Songs" });
+    const [one, two] = [await t.track(1), await t.track(2)] as [string, string];
+    await t.call("POST", "/api/admin/playlists/tracks/add", admin, { id: quiet, trackIds: [one] });
+    await t.call("POST", "/api/admin/playlists/tracks/add", admin, { id: plain, trackIds: [one, two] });
+    expect([await t.store.inJingleMode(one), await t.store.inJingleMode(two)]).toEqual([true, false]);
+  });
+
   it("looks up names for more tracks than one query may carry", async () => {
     const t = build();
     const id = "00000000-0000-0000-0000-0000000000f2";

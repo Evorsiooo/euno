@@ -161,6 +161,11 @@ export class SqlPlaylistStore implements PlaylistStore {
     return true;
   }
 
+  async inJingleMode(trackId: string): Promise<boolean> {
+    const result = await this.db.query<{ found: number }>("SELECT 1 AS found FROM playlist_tracks pt JOIN playlists p ON p.id = pt.playlist_id WHERE pt.track_id = ? AND p.jingle_mode = 1 LIMIT 1", [trackId]);
+    return result.rows.length > 0;
+  }
+
   async namesForTracks(trackIds: readonly string[]): Promise<ReadonlyMap<string, readonly string[]>> {
     const names = new Map<string, string[]>();
     // One query carries at most 90 values: the smallest supported database allows 100.

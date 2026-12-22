@@ -11,6 +11,8 @@ export interface LibraryRuntime {
   edit(id: string, edit: TrackEdit): Promise<"done" | "not_found" | "invalid">;
   /** One track's tags, or `null` when it is gone. */
   track?(id: string): Promise<Track | null>;
+  /** A jingle, or in a playlist with Jingle Mode on: played, but not named to listeners. */
+  hidden?(track: Track): Promise<boolean>;
   /** The address a browser can play the track from. */
   audioUrl(id: string): Promise<{ readonly url: string } | "not_found" | "unavailable">;
   /** The same for many tracks at once; one without an address is left out. */

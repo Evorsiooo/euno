@@ -17,7 +17,7 @@ interface LibraryDeps {
   /** Takes away the cover pictures of removed tracks. Null when no storage is set up. */
   readonly pictures: Pick<PictureService, "removeMany" | "urls"> | null;
   /** For the Playlists column. */
-  readonly playlists: Pick<PlaylistStore, "namesForTracks">;
+  readonly playlists: Pick<PlaylistStore, "namesForTracks" | "inJingleMode">;
   readonly now: () => number;
 }
 
@@ -65,6 +65,7 @@ export function makeLibraryRuntime(deps: LibraryDeps): LibraryRuntime {
       }
     },
     track: (id: string) => deps.store.get(id),
+    hidden: async (track: Track) => track.isJingle || (await deps.playlists.inJingleMode(track.id)),
     async audioUrls(ids: readonly string[]) {
       const urls = new Map<string, string>();
       if (deps.storage === null) return urls;
