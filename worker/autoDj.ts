@@ -5,7 +5,6 @@ import {
   EMPTY_AUTO_DJ_STATE,
   occurrencesBetween,
   onAirAt,
-  onAirItem,
   playsAt,
   upcomingItems,
   type AutoDjItem,
@@ -19,10 +18,11 @@ import type { QueueCommand } from "../core/studio/snapshot";
 import { SqlAutoDjStore } from "../platform/adapters/autoDj";
 import { SqlNowPlayingStore } from "../platform/adapters/nowPlaying";
 import { SqlScheduleStore } from "../platform/adapters/schedule";
-import type { AutoDjPlaylist, AutoDjStore, AutoDjTrackRow, NowPlayingSnapshot, NowPlayingStore, PlayedTrack, ScheduleStore, StorageTargetId } from "../platform/contracts";
+import type { AutoDjPlaylist, AutoDjStore, AutoDjTrackRow, NowPlayingStore, PlayedTrack, ScheduleStore, StorageTargetId } from "../platform/contracts";
 import { defaultsSnapshot } from "../platform/adapters/settings";
 import type { SettingsOf } from "../platform/settings";
 import type { AppServices } from "./app";
+import { publish } from "./autoDjNowPlaying";
 import type { PlayHistory } from "./history";
 import type { PictureService } from "./images";
 import type { SettingsRuntime } from "./routes/settings";
@@ -195,15 +195,6 @@ async function extend(deps: AutoDjDeps, channelId: string, state: AutoDjState, n
   });
 }
 
-function snapshotOf(state: AutoDjState, now: number): NowPlayingSnapshot {
-  const current = onAirItem(state, now);
-  if (current === null) return { mode: "offline", track: null, voiceLive: false };
-  const track = current.hidden
-    ? null
-    : { title: current.title, artist: current.artist, album: current.album, durationMs: current.item.durationMs, startedAtUtcMs: current.item.startUtcMs };
-  return { mode: "auto_dj", track, voiceLive: false };
-}
-
 const playedOf = (entry: AutoDjItem): PlayedTrack => ({
   startedAtUtcMs: entry.item.startUtcMs,
   trackId: entry.item.trackId,
@@ -218,32 +209,6 @@ const playedOf = (entry: AutoDjItem): PlayedTrack => ({
 function addedSince(before: AutoDjState, after: AutoDjState): readonly PlayedTrack[] {
   const lastStart = before.items.at(-1)?.item.startUtcMs ?? -1;
   return after.items.filter((entry) => entry.item.startUtcMs > lastStart).map(playedOf);
-}
-
-/** Writes the now-playing row when what is on air changed. A live show's row belongs to the studio and is left alone. */
-async function publish(deps: AutoDjDeps, channelId: string, state: AutoDjState, now: number): Promise<void> {
-  // The Auto-DJ never ran on this channel, so it has nothing to say about it.
-  if (state.items.length === 0) return;
-  const stored = await deps.nowPlaying.read(channelId);
-  if (stored?.snapshot.mode === "live") return;
-  const next = snapshotOf(state, now);
-  if (stored !== null && JSON.stringify(withoutCover(stored.snapshot)) === JSON.stringify(next)) return;
-  await deps.nowPlaying.write(channelId, await withCover(deps, state, next, now), now);
-}
-
-/** The cover is looked up only when the track changes, so it is left out of the "did it change" question. */
-function withoutCover(snapshot: NowPlayingSnapshot): NowPlayingSnapshot {
-  if (snapshot.track === null) return snapshot;
-  const { title, artist, album, durationMs, startedAtUtcMs } = snapshot.track;
-  return { mode: snapshot.mode, track: { title, artist, album, durationMs, startedAtUtcMs }, voiceLive: snapshot.voiceLive };
-}
-
-async function withCover(deps: AutoDjDeps, state: AutoDjState, snapshot: NowPlayingSnapshot, now: number): Promise<NowPlayingSnapshot> {
-  const trackId = onAirItem(state, now)?.item.trackId;
-  if (snapshot.track === null || trackId === undefined) return snapshot;
-  // A missing picture never stops the music.
-  const coverUrl = (await deps.covers?.([trackId]).catch(() => undefined))?.get(trackId);
-  return coverUrl === undefined ? snapshot : { ...snapshot, track: { ...snapshot.track, coverUrl } };
 }
 
 export function makeAutoDjRuntime(deps: AutoDjDeps): AutoDjRuntime {

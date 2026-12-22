@@ -97,6 +97,9 @@ for (const theme of THEMES) {
           // Also answers the timeline, so Play does not turn off while the controls are being counted.
           await stubNowPlaying(page);
           await openPage(page, target.path, { width, height: 900 }, theme);
+          // Play waits for the first look for music; count the controls after it.
+          const player = page.getByRole("region", { name: "Player", exact: true });
+          if ((await player.count()) > 0) await expect(player.getByRole("button", { name: "Play", exact: true })).toBeEnabled();
           if (target.path === "/embed") await expect(page.getByRole("region", { name: "Radio player" })).toContainText("Slow Morning");
           await expectTabOrder(page, `${target.path} ${width}px`);
         });
