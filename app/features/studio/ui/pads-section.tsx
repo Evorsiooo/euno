@@ -43,8 +43,22 @@ function ChangePads({ pads, jingles, assign }: ChangeProps) {
   );
 }
 
+function NoJingles({ isAdmin }: { isAdmin: boolean }) {
+  // A new tab, so the show and the microphone stay as they are.
+  const action = (
+    <a href="/admin/library" target="_blank" rel="noopener" className="font-semibold underline">
+      Open the Library
+    </a>
+  );
+  return (
+    <EmptyState title="No jingles yet." {...(isAdmin ? { action } : {})}>
+      {isAdmin ? "Mark tracks as jingles in the Library." : "Mark tracks as jingles in the Library. Ask an admin."}
+    </EmptyState>
+  );
+}
+
 /** The jingle pads of a live show. */
-export function PadsSection() {
+export function PadsSection({ isAdmin }: { isAdmin: boolean }) {
   const { pads, jingles, failed, refused, playing, retry, press, assign } = usePads();
   const voice = useDjVoice();
   // Read so the notice follows the microphone: there is no mix without one.
@@ -68,7 +82,7 @@ export function PadsSection() {
           </div>
         )
       ) : jingles.length === 0 ? (
-        <EmptyState title="No jingles yet.">Mark tracks as jingles in the Library, or ask an admin.</EmptyState>
+        <NoJingles isAdmin={isAdmin} />
       ) : (
         <>
           <ul aria-label="Jingle pads" className="grid min-w-0 grid-cols-2 gap-2">
