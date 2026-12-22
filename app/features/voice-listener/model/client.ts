@@ -2,7 +2,7 @@ import { withBotCheck, type BotCheckHeaders } from "../../../entities/bot-check/
 import { field } from "../../../entities/session/json";
 import { readJoin } from "../../../entities/voice/join";
 import { requestLimit } from "../../../entities/session/requestLimit";
-import { startCrossfade } from "./crossfade";
+import { canFade, startCrossfade } from "./crossfade";
 import type { DriverLoader, ListenerJoin, ListenerVoiceDriver } from "./driver";
 import type { ListenerVoiceSettings } from "../../../entities/voice/settings";
 
@@ -300,7 +300,7 @@ export class ListenerVoiceClient {
   /** Ends an earlier fade and starts the new room silent when it will fade in. Returns how long the fade is; 0 for none. */
   private async prepareFade(next: ListenerVoiceDriver): Promise<number> {
     await this.endFade?.();
-    const fadeMs = this.current === null ? 0 : this.deps.settings().switchFadeMs;
+    const fadeMs = this.current === null || !canFade() ? 0 : this.deps.settings().switchFadeMs;
     next.setVolume?.(fadeMs > 0 ? 0 : this.volume);
     return fadeMs;
   }

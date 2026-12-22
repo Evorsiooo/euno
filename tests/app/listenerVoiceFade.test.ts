@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { flush, join, joined, setup } from "./listenerVoiceHarness";
 
 describe("listener voice switch fade", () => {
@@ -29,5 +29,21 @@ describe("listener voice switch fade", () => {
     await flush();
     await s.client.stop();
     expect(s.log.filter((l) => l.startsWith("disconnect")).sort()).toEqual(["disconnect a", "disconnect b"]);
+  });
+
+  it("switches at once where a page cannot set the volume", async () => {
+    vi.stubGlobal("document", { createElement: () => Object.defineProperty({}, "volume", { get: () => 1, set: () => undefined }) });
+    try {
+      const s = setup([joined(join("a", "r1", 100_000)), joined(join("b", "r2", 900_000))]);
+      s.client.start();
+      await flush();
+      await s.advance(30_400);
+      s.client.refresh();
+      await flush();
+      expect(s.log).toContain("disconnect a");
+      await s.client.stop();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

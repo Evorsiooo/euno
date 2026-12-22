@@ -20,3 +20,6 @@ reports/
 .DS_Store
 Thumbs.db
 *.log
+
+# A local Playwright override, never committed.
+pw.local.config.ts

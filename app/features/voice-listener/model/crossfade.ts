@@ -41,3 +41,11 @@ export function startCrossfade({ from, to, fadeMs, volume, ...timers }: Crossfad
   next();
   return end;
 }
+
+/** iPhones and iPads keep a page from setting how loud its audio is, so there both rooms would play at full. */
+export function canFade(): boolean {
+  if (typeof document === "undefined") return true;
+  const probe = document.createElement("audio");
+  probe.volume = 0.5;
+  return probe.volume === 0.5;
+}
