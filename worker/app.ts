@@ -254,7 +254,7 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
   const library = createLibraryRuntime(services, images);
   const playlists = createPlaylistRuntime(services);
   const history = createPlayHistory(services);
-  const storageAdmin = createStorageAdmin(services);
+  const storageAdmin = createStorageAdmin(services, config.session.secret);
   const replays = createReplays(services, async (id) => (await accounts?.service.describeAccount(id))?.username ?? "");
   const autoDj = createAutoDjRuntime(services, images, history);
   const nowPlaying = createNowPlayingRuntime(services, autoDj);

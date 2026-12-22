@@ -127,6 +127,13 @@
       "when": 1797934035979,
       "tag": "0017_closed_riptide",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1797938035258,
+      "tag": "0018_steep_king_cobra",
+      "breakpoints": true
     }
   ]
 }

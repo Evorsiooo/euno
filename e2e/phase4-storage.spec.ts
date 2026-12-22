@@ -4,8 +4,8 @@ import { openPage, THEMES, WIDTHS } from "./uiHelpers";
 /** Phase 4: the Storage settings page. */
 
 const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
-const main = { id: "primary", provider: "s3", enabled: true, usedBytes: 2_340_000_000, softCapBytes: 10_000_000_000 };
-const settings = { primaryEnabled: true, primaryPriority: 0, primarySoftCapBytes: 10_000_000_000 };
+const main = { id: "primary", name: null as string | null, usable: true, provider: "s3", enabled: true, usedBytes: 2_340_000_000, softCapBytes: 10_000_000_000 };
+const settings = { primaryEnabled: true, primaryPriority: 0, primarySoftCapBytes: 10_000_000_000, maxAddedTargets: 5 };
 
 async function mock(page: Page, targets = [main]): Promise<unknown[]> {
   const sent: unknown[] = [];
@@ -28,8 +28,9 @@ test("shows what is used, tests the connection and saves a new cap", async ({ pa
   await expect(page.getByText("2.3 GB used of 10 GB, estimated by Euno.")).toBeVisible();
   await page.getByRole("button", { name: "Test connection" }).click();
   await expect(page.getByText("Could not connect. Check the details and try again.")).toBeVisible();
-  await page.getByLabel("Stop uploading at (GB)").fill("8.5");
-  await page.getByRole("button", { name: "Save changes" }).click();
+  const limits = page.getByRole("form", { name: "Storage limits" });
+  await limits.getByLabel("Stop uploading at (GB)").fill("8.5");
+  await limits.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   expect(sent).toEqual([{ targetId: "primary" }, { ...settings, primarySoftCapBytes: 8_500_000_000 }]);
 });
@@ -40,12 +41,47 @@ test("says when there is no storage", async ({ page }) => {
   await expect(page.getByText("No storage yet")).toBeVisible();
 });
 
+const second = { id: "added-1", name: "Second", usable: true, provider: "s3", enabled: true, usedBytes: 0, softCapBytes: 5_000_000_000 };
+
+test("adds a storage, keeps what was typed when refused, and clears it once saved", async ({ page }) => {
+  await mock(page, []);
+  const sent: unknown[] = [];
+  let status = 400;
+  await page.route("**/api/admin/storage/add", (route) => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ status, contentType: "application/json", body: JSON.stringify({ ok: status === 200 }) });
+  });
+  await openPage(page, "/admin/settings/storage", { width: 375 }, "light");
+  const form = page.getByRole("form", { name: "Add storage" });
+  await form.getByRole("button", { name: "Add storage" }).click();
+  await expect(form.getByText("Fill in every field.")).toBeVisible();
+  const typed = { Name: "Second", "Service address": "https://s3.example.com", Region: "auto", Bucket: "media", "Public address": "https://files.example.com", "Access key ID": "id", "Secret access key": "private" };
+  for (const [label, value] of Object.entries(typed)) await form.getByLabel(label, { exact: true }).fill(value);
+  await form.getByRole("button", { name: "Add storage" }).click();
+  await expect(form.getByText("Check the details and try again.")).toBeVisible();
+  await expect(form.getByLabel("Bucket", { exact: true })).toHaveValue("media");
+  status = 200;
+  await form.getByRole("button", { name: "Add storage" }).click();
+  await expect(form.getByText("Saved.", { exact: true })).toBeVisible();
+  await expect(form.getByLabel("Bucket", { exact: true })).toHaveValue("");
+  expect(sent[1]).toMatchObject({ name: "Second", softCapBytes: 10_000_000_000, secretAccessKey: "private" });
+});
+
+test("asks before removing an added storage and says why it cannot", async ({ page }) => {
+  await mock(page, [main, second]);
+  await page.route("**/api/admin/storage/remove", (route) => route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ ok: false, error: { code: "IN_USE" } }) }));
+  await openPage(page, "/admin/settings/storage", { width: 1280 }, "dark");
+  await page.getByRole("button", { name: "Remove" }).click();
+  await page.getByRole("button", { name: "Remove storage" }).click();
+  await expect(page.getByText("Files are still stored there")).toBeVisible();
+});
+
 for (const theme of THEMES) {
   for (const width of WIDTHS) {
     test(`fits without sideways scrolling at ${width}px, ${theme}`, async ({ page }) => {
-      await mock(page);
+      await mock(page, [main, { ...second, name: "A very long storage name that goes on and on without stopping", usable: false }]);
       await openPage(page, "/admin/settings/storage", { width }, theme);
-      await expect(page.getByRole("button", { name: "Test connection" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Test connection" }).first()).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     });
   }

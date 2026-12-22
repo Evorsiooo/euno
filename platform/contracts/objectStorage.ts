@@ -63,4 +63,6 @@ export interface ObjectStorage {
   readRange(targetId: StorageTargetId, key: string, range: ByteRange): Promise<Uint8Array>;
   delete(targetId: StorageTargetId, key: string): Promise<void>;
   getPublicUrl(targetId: StorageTargetId, key: string): string;
+  /** Reads the list of storages again. Call it before `getPublicUrl`, which cannot wait for anything. */
+  refresh?(): Promise<void>;
 }

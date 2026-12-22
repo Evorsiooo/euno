@@ -37,6 +37,11 @@ export interface MultiBucketObjectStorageOptions {
    * the value the target was built with; a target it does not mention is unchanged.
    */
   readonly tuningFn?: () => Promise<Readonly<Record<StorageTargetId, StorageTargetTuning>>>;
+  /**
+   * Targets an admin added while the app runs, read again before each operation. With this, `targets` may be
+   * empty. A target that cannot work is left out; one with an id already taken is ignored.
+   */
+  readonly addedTargets?: () => Promise<readonly StorageTargetBinding[]>;
 }
 
 /** The parts of a target the admin may change after start. */
@@ -115,8 +120,11 @@ export class MultiBucketObjectStorage implements ObjectStorage {
   private readonly nowFn: () => number;
   private readonly tuningFn: (() => Promise<Readonly<Record<StorageTargetId, StorageTargetTuning>>>) | undefined;
 
+  private readonly addedFn: (() => Promise<readonly StorageTargetBinding[]>) | undefined;
+  private added: ReadonlyMap<StorageTargetId, StorageTargetBinding> = new Map();
+
   constructor(options: MultiBucketObjectStorageOptions) {
-    if (options.targets.length === 0) {
+    if (options.targets.length === 0 && options.addedTargets === undefined) {
       throw new Error("MultiBucketObjectStorage requires at least one configured storage target");
     }
     const timeoutMs = options.timeoutMs ?? SERVER_GROUP.defaults.storageRequestTimeoutMs;
@@ -135,6 +143,21 @@ export class MultiBucketObjectStorage implements ObjectStorage {
     this.timeoutMsFn = options.timeoutMsFn ?? (() => Promise.resolve(timeoutMs));
     this.nowFn = options.nowFn ?? (() => Date.now());
     this.tuningFn = options.tuningFn;
+    this.addedFn = options.addedTargets;
+  }
+
+  async refresh(): Promise<void> {
+    if (this.addedFn === undefined) return;
+    const next = new Map<StorageTargetId, StorageTargetBinding>();
+    for (const binding of await this.addedFn()) {
+      try {
+        validateTargetBinding(binding);
+      } catch {
+        continue;
+      }
+      if (!this.targets.has(binding.config.targetId)) next.set(binding.config.targetId, binding);
+    }
+    this.added = next;
   }
 
   async listTargets(): Promise<readonly StorageTargetConfig[]> {
@@ -143,8 +166,9 @@ export class MultiBucketObjectStorage implements ObjectStorage {
 
   /** Every target's config with the admin's current tuning applied. */
   private async effectiveConfigs(): Promise<StorageTargetConfig[]> {
+    await this.refresh();
     const tuning = (await this.tuningFn?.()) ?? {};
-    return [...this.targets.values()].map(({ config }) => ({ ...config, ...definedOnly(tuning[config.targetId]) }));
+    return [...this.targets.values(), ...this.added.values()].map(({ config }) => ({ ...config, ...definedOnly(tuning[config.targetId]) }));
   }
 
   /**
@@ -174,8 +198,8 @@ export class MultiBucketObjectStorage implements ObjectStorage {
    */
   async createPresignedPut(request: PresignedPutRequest): Promise<PresignedPutResult> {
     validatePresignRequest(request);
-    const binding = this.requireTarget(request.targetId);
     const effective = (await this.effectiveConfigs()).find((config) => config.targetId === request.targetId);
+    const binding = this.requireTarget(request.targetId);
     if (effective?.enabled !== true) {
       throw new Error(`Storage target "${request.targetId}" is disabled`);
     }
@@ -206,6 +230,7 @@ export class MultiBucketObjectStorage implements ObjectStorage {
   /** Reads object metadata (`size`, `etag`, `contentType`) or `null` if absent. */
   async head(targetId: StorageTargetId, key: string): Promise<StoredObjectHead | null> {
     const safeKey = sanitizeObjectKey(key);
+    await this.refresh();
     const binding = this.requireTarget(targetId);
     if (binding.bucket) {
       const obj = await binding.bucket.head(safeKey);
@@ -227,6 +252,7 @@ export class MultiBucketObjectStorage implements ObjectStorage {
   async readRange(targetId: StorageTargetId, key: string, range: ByteRange): Promise<Uint8Array> {
     const safeKey = sanitizeObjectKey(key);
     const { startByte, endByte, length } = validateByteRange(range);
+    await this.refresh();
     const binding = this.requireTarget(targetId);
     if (binding.bucket) {
       const obj = await binding.bucket.get(safeKey, {
@@ -243,6 +269,7 @@ export class MultiBucketObjectStorage implements ObjectStorage {
   /** Deletes `key` from `targetId` idempotently. */
   async delete(targetId: StorageTargetId, key: string): Promise<void> {
     const safeKey = sanitizeObjectKey(key);
+    await this.refresh();
     const binding = this.requireTarget(targetId);
     if (binding.bucket) {
       await binding.bucket.delete(safeKey);
@@ -260,7 +287,7 @@ export class MultiBucketObjectStorage implements ObjectStorage {
   }
 
   private requireTarget(targetId: StorageTargetId): StorageTargetBinding {
-    const binding = this.targets.get(targetId);
+    const binding = this.targets.get(targetId) ?? this.added.get(targetId);
     if (!binding) {
       throw new Error(`Unknown storage targetId: ${targetId}`);
     }

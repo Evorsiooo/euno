@@ -53,9 +53,11 @@ describe("Node host runtime", () => {
     expect(lease.acquired).toBe(true);
   });
 
-  it("starts without storage: no cleanup, because a sweep deletes objects", async () => {
-    expect((await start()).services.cleanup).toBeNull();
-    expect((await start(S3_SETTINGS)).services.cleanup).not.toBeNull();
+  it("starts without storage set at install: there is none to write to until an admin adds one", async () => {
+    const runtime = await start();
+    expect(await runtime.services.storage?.listTargets()).toEqual([]);
+    // Cleanup runs all the same: storage added from the page needs it, and with none there is nothing it can delete.
+    expect(runtime.services.cleanup).not.toBeNull();
   });
 
   it("fails at start with a plain message on a bad database address or half-set storage", async () => {
@@ -72,7 +74,7 @@ describe("Node host runtime", () => {
     const { parseS3Target } = await import("../../worker/storageConfig");
     const target = parseS3Target(S3_SETTINGS);
     if (target === null) throw new Error("target expected");
-    const storage = createObjectStorage({ target, usage, fetchFn: hang });
+    const storage = createObjectStorage({ secret: null, target, usage, fetchFn: hang });
     const guard = createBotGuard({ secretKey: "s", usage, fetchFn: hang });
     const server = await usage.settings.get("server");
     await usage.settings.save("server", { ...server, storageRequestTimeoutMs: 100, turnstileTimeoutMs: 100 });
@@ -89,7 +91,7 @@ describe("Node host runtime", () => {
     if (target === null) throw new Error("target expected");
     const settings = runtime.services.usage.settings;
     await settings.save("storage", { ...(await settings.get("storage")), primarySoftCapBytes: 1_000 });
-    const storage = createObjectStorage({ target, usage: runtime.services.usage });
+    const storage = createObjectStorage({ secret: null, target, usage: runtime.services.usage });
     expect((await storage.selectWritableTarget(1_000)).targetId).toBe("primary");
     await runtime.services.usage.database.execute(
       "INSERT INTO pending_uploads (id, target_id, object_key, expected_bytes, content_type, created_by_user_id, expires_at_utc_ms, created_at_utc_ms) VALUES ('p','primary','k',600,'audio/ogg','u',9999999999999,0)",

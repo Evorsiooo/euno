@@ -2,6 +2,7 @@ import type { Database } from "../../platform/contracts";
 import type { SettingsService } from "../../platform/adapters/settings";
 import { MultiBucketObjectStorage, type S3SigV4Config } from "../../platform/adapters/cloudflare";
 import { createTargetUsedBytes } from "../../platform/adapters/storage";
+import { addedStorageTargets } from "../../worker/addedStorage";
 import { SETTINGS_GROUPS } from "../../platform/settings";
 import { ConfigError, type ConfigSource } from "../../worker/config";
 
@@ -68,7 +69,10 @@ export function parseR2Config(source: ConfigSource): R2Config | null {
 
 export interface R2StorageOptions {
   readonly bucket: R2Bucket;
-  readonly config: R2Config;
+  /** `null` when the main bucket is not set up. */
+  readonly config: R2Config | null;
+  /** The session secret, which opens the keys of the storages the admin added. */
+  readonly secret: string | null;
   readonly database: Database;
   readonly settings: SettingsService;
 }
@@ -80,21 +84,26 @@ export interface R2StorageOptions {
  */
 export function createR2Storage(options: R2StorageOptions): MultiBucketObjectStorage {
   const seed = SETTINGS_GROUPS.storage.defaults;
+  const { config } = options;
   return new MultiBucketObjectStorage({
-    targets: [
-      {
-        config: {
-          targetId: R2_PRIMARY_TARGET_ID,
-          provider: "r2",
-          publicBaseUrl: options.config.publicUrl,
-          softCapBytes: seed.primarySoftCapBytes,
-          priority: seed.primaryPriority,
-          enabled: seed.primaryEnabled,
-        },
-        bucket: options.bucket,
-        ...(options.config.s3 === null ? {} : { s3: options.config.s3 }),
-      },
-    ],
+    targets:
+      config === null
+        ? []
+        : [
+            {
+              config: {
+                targetId: R2_PRIMARY_TARGET_ID,
+                provider: "r2",
+                publicBaseUrl: config.publicUrl,
+                softCapBytes: seed.primarySoftCapBytes,
+                priority: seed.primaryPriority,
+                enabled: seed.primaryEnabled,
+              },
+              bucket: options.bucket,
+              ...(config.s3 === null ? {} : { s3: config.s3 }),
+            },
+          ],
+    addedTargets: addedStorageTargets(options.database, options.secret),
     getTargetUsedBytes: createTargetUsedBytes(options.database),
     timeoutMsFn: async () => (await options.settings.get("server")).storageRequestTimeoutMs,
     tuningFn: async () => {

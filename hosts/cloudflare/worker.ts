@@ -119,8 +119,8 @@ async function buildRuntime(env: Env): Promise<HostRuntime> {
   });
   const voiceLog = (detail: string): void => console.error(`euno: voice: ${detail}`);
   const voice = createVoiceRouter({ config: config.voice, usage, log: voiceLog });
-  const storage =
-    r2 === null ? null : createR2Storage({ bucket: env.MEDIA_PRIMARY, config: r2, database: usage.database, settings: usage.settings });
+  // Always there: an admin can add storage from the Storage page even when the main bucket is not set up.
+  const storage = createR2Storage({ bucket: env.MEDIA_PRIMARY, config: r2, secret: config.session.secret, database: usage.database, settings: usage.settings });
   const services: AppServices = {
     coordinator,
     usage,
@@ -129,17 +129,13 @@ async function buildRuntime(env: Env): Promise<HostRuntime> {
     responseCache: workerResponseCache,
     voiceShows: createVoiceShowService(voice, usage, coordinator, voiceLog),
     studioSessions: createStudioSessionService(coordinator, usage, voiceLog),
-    // Cleanup and the Library delete objects, so they run only when R2 storage is set up (`R2_PUBLIC_URL`).
     storage,
-    cleanup:
-      storage === null
-        ? null
-        : createCleanupServices({
-            db: usage.database,
-            storage,
-            settings: usage.settings,
-            log: (detail) => console.error(`euno: cleanup: ${detail}`),
-          }),
+    cleanup: createCleanupServices({
+      db: usage.database,
+      storage,
+      settings: usage.settings,
+      log: (detail) => console.error(`euno: cleanup: ${detail}`),
+    }),
     clientAddress: (request) => request.headers.get("cf-connecting-ip"),
   };
   return { app: createApp(services, config), services };

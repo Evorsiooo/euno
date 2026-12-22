@@ -393,3 +393,5 @@ export const replays = sqliteTable(
   },
   (table) => [index("replays_started_idx").on(table.startedAtUtcMs), index("replays_open_idx").on(table.channelId, table.endedAtUtcMs)],
 );
+
+export { storageTargets } from "./storageSchema";

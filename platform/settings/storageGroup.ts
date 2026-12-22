@@ -11,4 +11,6 @@ export const STORAGE_GROUP = defineGroup("storage", "admin", {
   primaryEnabled: flag(true),
   primaryPriority: int(0, 0, 1_000),
   primarySoftCapBytes: int(10_000_000_000, 0, Number.MAX_SAFE_INTEGER),
+  /** How many storages can be added from the Storage page. */
+  maxAddedTargets: int(5, 0, 50),
 });

@@ -13,7 +13,7 @@ import { BUNDLED_MIGRATIONS } from "../../platform/db/bundledMigrations";
 import { applyMigrations } from "../../platform/db/migrator";
 import { SETTINGS_GROUPS } from "../../platform/settings";
 import { ConfigError } from "../../worker/config";
-import { R2_PRIMARY_TARGET_ID, createR2Storage, parseR2Config, type R2Config } from "../../hosts/cloudflare/r2Storage";
+import { R2_PRIMARY_TARGET_ID, createR2Storage, parseR2Config } from "../../hosts/cloudflare/r2Storage";
 
 const S3 = {
   R2_ACCOUNT_ID: "acct",
@@ -60,7 +60,7 @@ async function setup() {
 describe("createR2Storage", () => {
   it("reads and deletes through the R2 binding and builds public links from the public address", async () => {
     const { db, settings, bucket, head, del } = await setup();
-    const storage = createR2Storage({ bucket, config: { publicUrl: "https://m.example.com/", s3: null }, database: db, settings });
+    const storage = createR2Storage({ secret: null, bucket, config: { publicUrl: "https://m.example.com/", s3: null }, database: db, settings });
     expect((await storage.head(R2_PRIMARY_TARGET_ID, "a/b.ogg"))?.bytes).toBe(5);
     await storage.delete(R2_PRIMARY_TARGET_ID, "a/b.ogg");
     expect(head).toHaveBeenCalledWith("a/b.ogg");
@@ -71,24 +71,24 @@ describe("createR2Storage", () => {
   it("cannot mint upload links without the S3 values, and can with them", async () => {
     const { db, settings, bucket } = await setup();
     const req = { targetId: R2_PRIMARY_TARGET_ID, key: "k.ogg", contentType: "audio/ogg", maxBytes: 10, expiresInSeconds: 60, ifNoneMatchStar: true };
-    const without = createR2Storage({ bucket, config: { publicUrl: "https://m.example.com", s3: null }, database: db, settings });
+    const without = createR2Storage({ secret: null, bucket, config: { publicUrl: "https://m.example.com", s3: null }, database: db, settings });
     await expect(without.createPresignedPut(req)).rejects.toThrow(/SigV4/);
-    const withS3 = createR2Storage({ bucket, config: parseR2Config({ R2_PUBLIC_URL: "https://m.example.com", ...S3 }) as R2Config, database: db, settings });
+    const withS3 = createR2Storage({ secret: null, bucket, config: parseR2Config({ R2_PUBLIC_URL: "https://m.example.com", ...S3 }), database: db, settings });
     const link = await withS3.createPresignedPut(req);
     expect(link.uploadUrl.startsWith("https://acct.r2.cloudflarestorage.com/media/k.ogg?")).toBe(true);
   });
 
   it("follows the admin's storage settings: size cap counts stored and reserved bytes; off stops uploads", async () => {
     const { db, settings, bucket } = await setup();
-    const storage = createR2Storage({ bucket, config: { publicUrl: "https://m.example.com", s3: null }, database: db, settings });
+    const storage = createR2Storage({ secret: null, bucket, config: { publicUrl: "https://m.example.com", s3: null }, database: db, settings });
     expect((await storage.selectWritableTarget(1)).softCapBytes).toBe(SETTINGS_GROUPS.storage.defaults.primarySoftCapBytes);
-    await settings.save("storage", { primaryEnabled: true, primaryPriority: 0, primarySoftCapBytes: 100 });
+    await settings.save("storage", { primaryEnabled: true, primaryPriority: 0, primarySoftCapBytes: 100, maxAddedTargets: 5 });
     await db.execute("INSERT INTO stored_objects (id, target_id, object_key, content_hash_sha256, bytes, content_type, ref_count, created_at_utc_ms) VALUES ('1', ?, 'a', 'h', 60, 'audio/ogg', 1, 0)", [R2_PRIMARY_TARGET_ID]);
     await db.execute("INSERT INTO pending_uploads (id, target_id, object_key, expected_bytes, content_type, created_by_user_id, expires_at_utc_ms, created_at_utc_ms) VALUES ('2', ?, 'b', 30, 'audio/ogg', 'u', 9, 0)", [R2_PRIMARY_TARGET_ID]);
     expect(await createTargetUsedBytes(db)(R2_PRIMARY_TARGET_ID)).toBe(90);
     expect((await storage.selectWritableTarget(10)).targetId).toBe(R2_PRIMARY_TARGET_ID);
     await expect(storage.selectWritableTarget(11)).rejects.toThrow(/No enabled writable/);
-    await settings.save("storage", { primaryEnabled: false, primaryPriority: 0, primarySoftCapBytes: 100 });
+    await settings.save("storage", { primaryEnabled: false, primaryPriority: 0, primarySoftCapBytes: 100, maxAddedTargets: 5 });
     await expect(storage.selectWritableTarget(1)).rejects.toThrow(/No enabled writable/);
     await expect(storage.createPresignedPut({ targetId: R2_PRIMARY_TARGET_ID, key: "k", contentType: "a/b", maxBytes: 1, expiresInSeconds: 1, ifNoneMatchStar: false })).rejects.toThrow(/disabled/);
   });

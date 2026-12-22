@@ -142,7 +142,7 @@ describe("Cloudflare host entry", () => {
     expect(withEnv.db.sqlite.prepare("SELECT key FROM app_settings WHERE key = 'secret.session'").all()).toEqual([]);
   });
 
-  it("wires cleanup to the R2 bucket only when R2 storage is set up", async () => {
+  it("wires cleanup with and without the R2 bucket, for storage added from the page", async () => {
     async function cleanupStatus(vars: Record<string, string>): Promise<number> {
       const { env, db } = makeEnv({ SESSION_SECRET: STRONG_SESSION_SECRET, ...vars });
       await host.fetch(new Request("https://euno.test/api/health"), env, makeCtx().ctx);
@@ -151,7 +151,7 @@ describe("Cloudflare host entry", () => {
       const cookie = (await provider.issueSessionCookie({ userId: "a", role: "admin", channels: { kind: "all" } })).split(";")[0] ?? "";
       return (await host.fetch(new Request("https://euno.test/api/admin/cleanup", { headers: { cookie } }), env, makeCtx().ctx)).status;
     }
-    expect(await cleanupStatus({})).toBe(503);
+    expect(await cleanupStatus({})).toBe(200);
     expect(await cleanupStatus({ R2_PUBLIC_URL: "https://media.example.com" })).toBe(200);
   });
 

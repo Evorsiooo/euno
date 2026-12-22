@@ -1,18 +1,65 @@
-import { createTargetUsedBytes } from "../platform/adapters/storage";
-import type { ObjectStorage, StorageTargetId } from "../platform/contracts";
+import { createTargetUsedBytes, seal, SqlStorageTargetStore, unseal } from "../platform/adapters/storage";
+import type { ObjectStorage, StorageTargetId, StorageTargetStore } from "../platform/contracts";
+import { SETTINGS_GROUPS } from "../platform/settings";
 import type { AppServices } from "./app";
-import type { StorageAdminRuntime } from "./routes/storage";
+import type { NewStorage, StorageAdminRuntime, StorageChange } from "./routes/storage";
 
 const BODY = "ok";
 const TYPE = "text/plain";
 
 interface StorageAdminDeps {
-  /** Null when no storage is set up. */
+  /** Null when the host has no storage at all. */
   readonly storage: ObjectStorage | null;
+  /** The storages added from the page. */
+  readonly added: StorageTargetStore;
+  /** The session secret, which seals the keys. `null` when the host has none: nothing can be added then. */
+  readonly secret: string | null;
+  readonly maxAdded: () => Promise<number>;
+  readonly now: () => number;
   readonly usedBytes: (targetId: StorageTargetId) => Promise<number>;
   readonly fetchFn: (url: string, init: RequestInit) => Promise<Response>;
   readonly newId: () => string;
   readonly log: (detail: string) => void;
+}
+
+/** A web address the server may be told to call: `https` only, with nothing secret or odd in it. */
+function secureAddress(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.username === "" && url.password === "" && url.search === "" && url.hash === "";
+  } catch {
+    return false;
+  }
+}
+
+async function addStorage(deps: StorageAdminDeps, input: NewStorage): Promise<"added" | "invalid" | "limit"> {
+  const sealer = deps.secret;
+  if (sealer === null) return "invalid";
+  if (!secureAddress(input.endpointUrl) || !secureAddress(input.publicUrl) || /[/\\?#]/.test(input.bucket)) return "invalid";
+  const rows = await deps.added.list();
+  if (rows.length >= (await deps.maxAdded())) return "limit";
+  const { publicUrl, secretAccessKey, ...rest } = input;
+  await deps.added.add(
+    // A later one fills up after the earlier ones.
+    { ...rest, id: `added-${deps.newId()}`, publicBaseUrl: publicUrl, secretSealed: await seal(sealer, secretAccessKey), priority: rows.reduce((top, row) => Math.max(top, row.priority), 0) + 1, enabled: true },
+    deps.now(),
+  );
+  return "added";
+}
+
+async function changeStorage(deps: StorageAdminDeps, targetId: string, change: StorageChange): Promise<"changed" | "invalid" | "not_found"> {
+  const { secretAccessKey, accessKeyId, name, enabled, softCapBytes } = change;
+  // Both halves of a key, or neither.
+  if ((secretAccessKey === undefined) !== (accessKeyId === undefined)) return "invalid";
+  const sealer = deps.secret;
+  if (secretAccessKey !== undefined && sealer === null) return "invalid";
+  const found = await deps.added.change(targetId, {
+    ...(name === undefined ? {} : { name }),
+    ...(enabled === undefined ? {} : { enabled }),
+    ...(softCapBytes === undefined ? {} : { softCapBytes }),
+    ...(secretAccessKey === undefined || accessKeyId === undefined || sealer === null ? {} : { accessKeyId, secretSealed: await seal(sealer, secretAccessKey) }),
+  });
+  return found ? "changed" : "not_found";
 }
 
 export function makeStorageAdmin(deps: StorageAdminDeps): StorageAdminRuntime {
@@ -29,10 +76,22 @@ export function makeStorageAdmin(deps: StorageAdminDeps): StorageAdminRuntime {
   return {
     async list() {
       const targets = (await deps.storage?.listTargets()) ?? [];
-      return Promise.all(
-        targets.map(async (target) => ({ id: target.targetId, provider: target.provider, enabled: target.enabled, softCapBytes: target.softCapBytes, usedBytes: await deps.usedBytes(target.targetId) })),
+      const rows = await deps.added.list();
+      const added = new Set(rows.map((row) => row.id));
+      const installed = await Promise.all(
+        targets
+          .filter((target) => !added.has(target.targetId))
+          .map(async (target) => ({ id: target.targetId, name: null, usable: true, provider: target.provider, enabled: target.enabled, softCapBytes: target.softCapBytes, usedBytes: await deps.usedBytes(target.targetId) })),
       );
+      // Added ones come from their own rows, so one whose key cannot be opened is still shown.
+      const others = await Promise.all(
+        rows.map(async (row) => ({ id: row.id, name: row.name, usable: deps.secret !== null && (await unseal(deps.secret, row.secretSealed)) !== null, provider: "s3", enabled: row.enabled, softCapBytes: row.softCapBytes, usedBytes: await deps.usedBytes(row.id) })),
+      );
+      return [...installed, ...others];
     },
+    add: (input) => addStorage(deps, input),
+    change: (targetId, change) => changeStorage(deps, targetId, change),
+    remove: (targetId) => deps.added.remove(targetId),
     async test(targetId) {
       const storage = deps.storage;
       if (storage === null || !(await storage.listTargets()).some((target) => target.targetId === targetId)) return "not_found";
@@ -46,9 +105,13 @@ export function makeStorageAdmin(deps: StorageAdminDeps): StorageAdminRuntime {
   };
 }
 
-export function createStorageAdmin(services: AppServices): StorageAdminRuntime {
+export function createStorageAdmin(services: AppServices, secret: string | null): StorageAdminRuntime {
   return makeStorageAdmin({
     storage: services.storage ?? null,
+    added: new SqlStorageTargetStore(services.usage.database),
+    secret,
+    maxAdded: async () => (await services.settings?.get("storage"))?.maxAddedTargets ?? SETTINGS_GROUPS.storage.defaults.maxAddedTargets,
+    now: () => Date.now(),
     usedBytes: createTargetUsedBytes(services.usage.database),
     fetchFn: (url, init) => fetch(url, init),
     newId: () => crypto.randomUUID(),
