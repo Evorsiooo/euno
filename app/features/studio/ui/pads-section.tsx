@@ -69,7 +69,7 @@ export function PadsSection() {
         <EmptyState title="No jingles yet.">Mark tracks as jingles in the Library, or ask an admin.</EmptyState>
       ) : (
         <>
-          <ul aria-label="Jingle pads" className="grid min-w-0 grid-cols-2 gap-2 tablet:grid-cols-4 desktop:grid-cols-2">
+          <ul aria-label="Jingle pads" className="grid min-w-0 grid-cols-2 gap-2">
             {pads.map((jingle, pad) => (
               <Pad key={pad} jingle={jingle} playing={playing.find((entry) => entry.pad === pad)} press={() => jingle !== null && void press(pad, jingle)} />
             ))}

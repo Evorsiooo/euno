@@ -3,7 +3,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { cx } from "./cx";
 import { Icon, type IconName } from "./icons";
 
-export type ButtonVariant = "primary" | "strong" | "secondary" | "quiet" | "danger";
+export type ButtonVariant = "primary" | "strong" | "secondary" | "quiet" | "danger" | "end";
 export type ButtonSize = "regular" | "primary";
 
 const BASE =
@@ -17,6 +17,8 @@ const VARIANT: Record<ButtonVariant, string> = {
   secondary: "border border-edge bg-control text-fg hover:bg-control-hover",
   quiet: "bg-transparent text-fg-muted hover:bg-control-hover hover:text-fg",
   danger: "bg-error text-error-fg hover:opacity-90",
+  // Stops something that is running, such as a broadcast: red words, without the weight of a red fill.
+  end: "border border-edge bg-control text-error hover:bg-control-hover",
 };
 
 const SIZE: Record<ButtonSize, string> = {

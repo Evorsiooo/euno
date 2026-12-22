@@ -43,6 +43,35 @@ Every earlier Live action is still there: go live, take over, mute, turn microph
 
 Level bars with a real microphone, real devices, Safari, WebKit locally.
 
-## Fixed after the review
+## Re-check at `b81646f79fa381db3277ef0c90279ddda95ac95a`
 
-The Live page bar now stays at the top on a phone while live. From tablet width the desk fills the window, with Add music beside the other columns, so the notice above it no longer makes the page scroll. Queue buttons drop under a long title on a phone. PR 115's pad wording is kept.
+## Verdict: BLOCK
+
+### What I looked at
+The live desk on air at 375, 768, 1024 (touch) and 1280 (mouse) in Chromium, with long titles, and at 375 scrolled down. Next to it, the matching admin live desk, rendered at the same four sizes from its own code and styles with made-up data.
+
+### Fixed
+- **VERIFIED.** On a phone, ON AIR, time, Mute and End broadcast stay at the top when scrolled.
+- **VERIFIED.** Queue buttons drop under long titles on a phone.
+- **VERIFIED.** PR 115 is merged in, with its pad wording kept.
+
+### Must fix
+1. **VERIFIED. Jingle pad labels break into pieces at tablet width.** At 768 the four pads in a row are about 55 px wide: "Station ident" reads "Sta / tio / n / ide / nt", "Weather" reads "We / ath / er", "Empty" reads "Em / pty". At 1024 "Weather" still splits. Cause: `tablet:grid-cols-4` in `pads-section.tsx`, now inside a narrow column. Two across fits.
+2. **VERIFIED. Between 768 and 1279 px, what is playing is off screen.** Music sits under On air and the pads: it starts at y=763 on a 1024x700 screen and y=897 on 768x1024, so Now playing, Skip and Up next need scrolling. The admin desk shows Music beside On air at these widths. Keep Music on screen (its own column, or above the pads). Do not copy the admin desk's squeezing at 768, where its titles vanish. My first review asked for "two columns", which was not precise enough on this.
+3. **VERIFIED. Long titles make very tall rows on desktop.** At 1280 one "Up next" row is 168 px, seven lines of text beside four buttons. The admin desk keeps each row compact. Let the buttons drop under the text, or cut the text to one or two lines.
+4. **VERIFIED. "End broadcast" is not red.** It renders in the normal dark text colour (`text-error` loses to the secondary button's text colour). The spec in this PR says red, and the admin desk's End button is red. I missed this in the first review.
+
+### Small points
+- Below 1280 the ON AIR line takes a second bar row; the admin desk keeps one row from 768.
+- No line above the "Jingle pads" head, unlike the admin desk's second head in a column.
+
+### Checked (VERIFIED)
+- `tsc`, `eslint`, `stylelint`, `db:bundle:check` clean. Unit tests 1310 passed, 1 skipped. Live, schedule, users and account-menu browser tests in Chromium: 128 passed.
+- Merges cleanly with `main`. Changed files do not name the reference.
+- CI: typecheck, unit tests and build pass; E2E Chromium and WebKit still running.
+
+Not checked: real devices, Safari, WebKit locally, dark theme this round.
+
+## Fixed after the re-check
+
+Pads are two across at every width. From tablet to desktop width, pads stay on the left and Music is on the right with Add music under it, so what is playing is on screen (browser test added). Long titles stop at two lines. End broadcast has red words. The ON AIR line still takes a second bar row below desktop width.

@@ -110,7 +110,7 @@ function LiveActions({ show }: { show: Extract<StudioState, { phase: "live" }> }
       )}
       <ConfirmDialog
         trigger={
-          <Button variant="secondary" className="ml-1 text-error" disabled={show.ending}>
+          <Button variant="end" className="ml-1" disabled={show.ending}>
             {show.ending ? "Ending" : "End broadcast"}
           </Button>
         }
@@ -125,25 +125,25 @@ function LiveActions({ show }: { show: Extract<StudioState, { phase: "live" }> }
   );
 }
 
-/** The live desk: who is on and the pads, then the music, then the Library to add from. */
+/** The live desk: who is on and the pads, beside the music and the Library to add from. */
 function Desk({ show, name }: { show: Extract<StudioState, { phase: "live" }>; name: string }) {
   const queue = useQueue();
   return (
     <>
       {show.commandFailed ? <Notice tone="error" className="rounded-none">That did not work. Try again.</Notice> : null}
       <Workspace>
+        <Column className="tablet:w-70 tablet:shrink-0 tablet:overflow-y-auto tablet:border-r tablet:border-b-0 desktop:w-pane">
+          <OnAirPanel name={name} />
+          <PadsSection />
+        </Column>
         <ColumnGroup>
-          <Column className="desktop:w-pane desktop:shrink-0">
-            <OnAirPanel name={name} />
-            <PadsSection />
-          </Column>
           <Column className="desktop:flex-1 desktop:basis-0">
             <QueueSection state={queue} />
           </Column>
+          <Column className="desktop:flex-1 desktop:basis-0">
+            <AddPanel onAdd={(trackId, position) => queue.change({ type: "autodj.queue", payload: { trackId, position } })} />
+          </Column>
         </ColumnGroup>
-        <Column className="tablet:flex-1 tablet:basis-0 tablet:overflow-y-auto">
-          <AddPanel onAdd={(trackId, position) => queue.change({ type: "autodj.queue", payload: { trackId, position } })} />
-        </Column>
       </Workspace>
     </>
   );

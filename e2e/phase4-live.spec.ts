@@ -263,6 +263,16 @@ test.describe("Live layout", () => {
 });
 
 test.describe("Queue", () => {
+  for (const [width, height] of [[768, 1024], [1024, 700], [1280, 800]] as const) {
+    test(`keeps what is playing on screen at ${width} by ${height}`, async ({ page }) => {
+      await open(page, fresh(), width);
+      await page.setViewportSize({ width, height });
+      await goLive(page);
+      await expect(page.getByRole("button", { name: "Skip" })).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole("list", { name: "Up next" }).getByRole("listitem").first()).toBeInViewport();
+    });
+  }
+
   test("shows what is on and next, and sends skip, move, remove and add", async ({ page }) => {
     const mock = fresh();
     await open(page, mock);

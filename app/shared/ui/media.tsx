@@ -17,8 +17,8 @@ export function Cover({ url, size = "row", paused = false }: { url: string | nul
 /** One song in a list: picture, title and artist, a line under them, and its buttons. */
 export function SongText({ title, artist, meta, wide = false }: { title: string; artist: string; meta?: string; wide?: boolean }) {
   return (
-    <span className={cx("flex min-w-0 flex-1 flex-col", wide ? "basis-40 tablet:basis-24" : "basis-24")}>
-      <span className="min-w-0 break-anywhere">
+    <span className={cx("flex min-w-0 flex-1 flex-col", wide ? "basis-40" : "basis-24")}>
+      <span className="line-clamp-2 min-w-0 break-anywhere" title={artist === "" ? title : `${title} · ${artist}`}>
         <span className="font-medium">{title}</span>
         {artist === "" ? null : <span className="text-fg-muted"> · {artist}</span>}
       </span>
