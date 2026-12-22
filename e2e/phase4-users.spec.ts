@@ -308,3 +308,15 @@ test.describe("layout and keyboard", () => {
     await expect(trigger).toBeFocused();
   });
 });
+
+test.describe("touch screen at tablet width", () => {
+  test.use({ hasTouch: true });
+  for (const width of [768, 820]) {
+    test(`every role filter shows in full at ${width}px`, async ({ page }) => {
+      await open(page, fresh(), width, "light");
+      expect(await page.getByRole("tablist", { name: "Filter by role" }).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      const tab = await page.getByRole("tab", { name: "Everyone" }).boundingBox();
+      expect(tab?.height ?? 0).toBeGreaterThanOrEqual(44);
+    });
+  }
+});

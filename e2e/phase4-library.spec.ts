@@ -244,6 +244,19 @@ test.describe("layout and keyboard", () => {
     }
   }
 
+  test("another row asks before dropping typed changes", async ({ page }) => {
+    await open(page, fresh(), 1280, "light");
+    await page.getByRole("button", { name: "Edit Morning" }).click();
+    const panel = page.getByRole("region", { name: "Edit track" });
+    await panel.getByLabel("Title").fill("Morning, typed");
+    await page.getByRole("button", { name: "Edit Night" }).click();
+    await page.getByRole("button", { name: "Keep editing" }).click();
+    await expect(panel.getByLabel("Title")).toHaveValue("Morning, typed");
+    await page.getByRole("button", { name: "Edit Night" }).click();
+    await page.getByRole("button", { name: "Leave without saving" }).click();
+    await expect(panel.getByLabel("Title")).toHaveValue("Night");
+  });
+
   test("the delete confirmation keeps Tab inside, Escape closes it and focus returns to Delete", async ({ page }) => {
     await open(page, fresh(), 375, "dark");
     await page.getByRole("checkbox", { name: "Select Morning" }).click();
@@ -259,4 +272,17 @@ test.describe("layout and keyboard", () => {
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
     await expect(trigger).toBeFocused();
   });
+});
+
+test.describe("touch screen at tablet width", () => {
+  test.use({ hasTouch: true });
+  for (const width of [768, 820]) {
+    test(`the filters and search are whole and controls keep touch sizes at ${width}px`, async ({ page }) => {
+      await open(page, fresh(), width, "light");
+      const search = await page.getByRole("searchbox", { name: "Search tracks" }).boundingBox();
+      expect(search?.width ?? 0).toBeGreaterThanOrEqual(200);
+      expect(search?.height ?? 0).toBeGreaterThanOrEqual(44);
+      expect(await page.getByRole("tablist", { name: "Filter by jingle" }).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    });
+  }
 });

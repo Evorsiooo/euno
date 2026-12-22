@@ -225,14 +225,14 @@ export async function measureBoxes(page: Page): Promise<Finding[]> {
 }
 
 /**
- * Touch sizes (guide section 6): every visible control is at least 32 px high and wide, measured on the control or,
+ * Touch sizes (guide section 6): every visible control is at least 44 px high (32 in Admin with a mouse) and wide, measured on the control or,
  * for a box that is only a small mark inside a bigger row, on that row. Returns the controls that are smaller.
  */
 export async function measureTargets(page: Page): Promise<Finding[]> {
   await installProbe(page);
-  return page.evaluate(() => {
+  const min = await page.evaluate(() => (document.querySelector('[data-shell="admin"]') !== null && window.matchMedia("(pointer: fine)").matches ? 32 : 44));
+  return page.evaluate((MIN) => {
     const probe = window.__probe;
-    const MIN = 32;
     const selector = "a[href], button, input:not([type=hidden]), select, textarea, [role=slider], [role=tab], [role=switch], [role=checkbox], [role=radio], [role=button]";
     // A control inside a bigger row is measured with the row: a label row for a checkbox, the whole control row for a slider.
     const ownerOf = (el: Element): Element => {
@@ -258,7 +258,7 @@ export async function measureTargets(page: Page): Promise<Finding[]> {
       }
     }
     return findings;
-  });
+  }, min);
 }
 
 /** The embed frame reads the station's now-playing answer; tests answer it so the frame is filled. */

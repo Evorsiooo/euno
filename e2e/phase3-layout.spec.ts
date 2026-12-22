@@ -18,7 +18,7 @@ import {
  * Phase 3 geometry checks (roadmap, Phase 3 exit gate), in Chromium and WebKit:
  * (a) no sideways overflow and the page is as wide as the window,
  * (b) no overlapping boxes, no cut-off text, columns aligned,
- * (c) control sizes of at least 32 px (design guide section 6), and still pages under reduced motion.
+ * (c) control sizes (design guide section 6), and still pages under reduced motion.
  * Each page is checked at 320, 375, 768 and 1280 px, light and dark. The empty frames are checked again with
  * every label replaced by a 3-character and by a 60-character unbroken text; the showcase already carries both.
  */
@@ -79,7 +79,8 @@ test.describe("shell geometry", () => {
         test(`station name row and page header line up at ${width}px, ${theme}, ${path}`, async ({ page }) => {
           await openPage(page, path, { width }, theme);
           const brand = await page.getByTestId("brand-row").boundingBox();
-          const bar = await page.locator("main#main header").first().boundingBox();
+          // The title row: below desktop width a bar with filters has a second row under it.
+          const bar = await page.locator("main#main header > div").first().boundingBox();
           expect(brand).not.toBeNull();
           expect(bar).not.toBeNull();
           // Same top, same height: the two thin lines meet and the two texts share one vertical centre.
@@ -140,26 +141,26 @@ test.describe("shell geometry", () => {
 test.describe("touch targets", () => {
   for (const theme of THEMES) {
     for (const width of [320, 768]) {
-      test(`every control is at least 32 px, ${theme} ${width}px`, async ({ page }) => {
+      test(`every control is big enough, ${theme} ${width}px`, async ({ page }) => {
         for (const path of [SHOWCASE_PATH, "/", "/admin/settings/limits"]) {
           await openPage(page, path, { width }, theme);
-          expect(await measureTargets(page), `${path} controls under 32 px`).toEqual([]);
+          expect(await measureTargets(page), `${path} controls too small`).toEqual([]);
           if (path !== SHOWCASE_PATH) {
             await stressFrameText(page, LONG_UNBROKEN);
-            expect(await measureTargets(page), `${path} controls under 32 px with 60-character labels`).toEqual([]);
+            expect(await measureTargets(page), `${path} controls too small with 60-character labels`).toEqual([]);
           }
         }
       });
     }
   }
 
-  test("the main-action button is 40 px high and the others 36", async ({ page }) => {
+  test("the main-action button is 48 px high and the others 44", async ({ page }) => {
     await openPage(page, SHOWCASE_PATH, { width: 1280 }, "light");
-    const group = page.getByText("Main action size (40 px), disabled, and icon buttons").locator("xpath=following-sibling::div[1]");
+    const group = page.getByText("Main action size (48 px), disabled, and icon buttons").locator("xpath=following-sibling::div[1]");
     const main = group.getByRole("button", { name: SHORT, exact: true }).first();
-    expect(Math.round((await main.boundingBox())?.height ?? 0)).toBe(40);
+    expect(Math.round((await main.boundingBox())?.height ?? 0)).toBe(48);
     const regular = page.getByRole("button", { name: "Dialog 3", exact: true });
-    expect(Math.round((await regular.boundingBox())?.height ?? 0)).toBe(36);
+    expect(Math.round((await regular.boundingBox())?.height ?? 0)).toBe(44);
   });
 
   test("a table that scrolls sideways is a named stop of the Tab order in every browser", async ({ page }) => {
