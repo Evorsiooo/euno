@@ -7,7 +7,6 @@ import { ErrorState } from "../../../shared/ui/states";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { modeText, type PlaylistRow } from "../model/playlistsApi";
 import { usePlaylistList } from "../model/usePlaylists";
-import { LeaveDialog } from "./leave-dialog";
 import { PlaylistEditor } from "./playlist-editor";
 
 const tracksText = (count: number) => (count === 1 ? "1 track" : `${count} tracks`);
@@ -33,38 +32,42 @@ function List({ playlists, selected, onPick }: ListProps) {
   );
 }
 
+type ScreenProps = {
+  /** The query part of the address: `?playlist=` names the open one, or "new". */
+  search: string;
+  onNavigate: (address: string, options?: { readonly keepScroll?: boolean; readonly force?: boolean }) => void;
+};
+
+const addressOf = (id: string | null) => (id === null ? "/admin/playlists" : `/admin/playlists?playlist=${encodeURIComponent(id)}`);
+
 /** The Admin "Playlists" screen (ux-spec 5.3): the playlists on the left, the one picked beside them. */
-export function PlaylistsScreen() {
+export function PlaylistsScreen({ search, onNavigate }: ScreenProps) {
   const { state, reload } = usePlaylistList();
   // `null` is nothing picked: a narrow window shows the list, a wide one the first playlist. "new" is an empty editor.
-  const [open, setOpen] = useState<string | null>(null);
+  const open = new URLSearchParams(search).get("playlist");
   // A playlist just created opens once the list has read it back, so the editor never flashes another one in between.
   const [created, setCreated] = useState<string | null>(null);
-  const [dirty, setDirty] = useState(false);
-  // Where the admin wanted to go while details were unsaved.
-  const [asked, setAsked] = useState<{ readonly to: string | null } | null>(null);
   // The playlist that opened by itself stays put when a rename moves it down the list.
   const [held, setHeld] = useState<string | null>(null);
   // The one just created, so its "Saved." survives the editor being rebuilt for it.
   const [fresh, setFresh] = useState<string | null>(null);
   useEffect(() => {
     if (created !== null && state.status === "ready" && state.playlists.some((p) => p.id === created)) {
-      setOpen(created);
+      onNavigate(addressOf(created), { keepScroll: true, force: true });
       setFresh(created);
       setCreated(null);
     }
-  }, [created, state]);
+  }, [created, state, onNavigate]);
 
-  const go = (to: string | null) => {
-    setAsked(null);
-    setDirty(false);
+  // Unsaved details are asked about by the editor, which holds every move away until then.
+  const pick = (to: string | null) => {
     setFresh(null);
-    setOpen(to);
+    onNavigate(addressOf(to), { keepScroll: true });
   };
-  const pick = (to: string | null) => (dirty && to !== shown ? setAsked({ to }) : go(to));
 
   const playlists = state.status === "ready" ? state.playlists : [];
-  const shown = open ?? (playlists.some((p) => p.id === held) ? held : (playlists[0]?.id ?? null));
+  const known = (id: string | null) => id === "new" || playlists.some((p) => p.id === id);
+  const shown = known(open) ? open : playlists.some((p) => p.id === held) ? held : (playlists[0]?.id ?? null);
   useEffect(() => {
     if (shown !== null && shown !== "new") setHeld(shown);
   }, [shown]);
@@ -84,7 +87,7 @@ export function PlaylistsScreen() {
           Check your connection and try again.
         </ErrorState>
       ) : (
-        <ListDetail label="All playlists" detailOpen={open !== null} list={<List playlists={state.playlists} selected={shown} onPick={pick} />}>
+        <ListDetail label="All playlists" detailOpen={known(open)} list={<List playlists={state.playlists} selected={shown} onPick={pick} />}>
           {shown === "new" || picked !== null ? (
             <PlaylistEditor
               key={shown}
@@ -94,19 +97,16 @@ export function PlaylistsScreen() {
               atLimit={state.playlists.length >= state.limits.maxPlaylists}
               onChanged={reload}
               onOpen={(id) => {
-                setDirty(false);
                 setCreated(id);
               }}
-              onDirty={setDirty}
               onBack={() => pick(null)}
-              onGone={() => go(null)}
+              onGone={() => onNavigate(addressOf(null), { force: true })}
             />
           ) : (
             <p className="m-auto max-w-full p-6 text-center break-anywhere text-fg-muted">Make a playlist to see it here.</p>
           )}
         </ListDetail>
       )}
-      <LeaveDialog open={asked !== null} onStay={() => setAsked(null)} onLeave={() => go(asked?.to ?? null)} />
     </div>
   );
 }

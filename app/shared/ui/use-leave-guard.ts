@@ -17,7 +17,9 @@ export function useLeaveGuard(dirty: boolean, ask: (leave: () => void) => void):
   latest.current = ask;
   useEffect(() => {
     if (!dirty) return undefined;
-    const shown = window.location.pathname;
+    const address = () => window.location.pathname + window.location.search;
+    // The query too: it names the open record on some screens.
+    const shown = address();
     const stop = () => {
       window.removeEventListener(LEAVE, hold);
       if (onBack === back) onBack = null;
@@ -33,7 +35,7 @@ export function useLeaveGuard(dirty: boolean, ask: (leave: () => void) => void):
     };
     // The browser has already moved: put the address back before the screens read it, then ask.
     const back = (event: PopStateEvent) => {
-      const target = window.location.pathname;
+      const target = address();
       if (target === shown) return;
       event.stopImmediatePropagation();
       window.history.pushState(null, "", shown);

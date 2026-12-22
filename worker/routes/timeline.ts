@@ -42,6 +42,8 @@ export interface DjQueue {
 
 /** What the timeline route needs from the host (built in `worker/autoDj.ts`). */
 export interface AutoDjRuntime {
+  /** Takes deleted tracks off every channel's timeline. */
+  drop?(trackIds: readonly string[]): Promise<void>;
   timeline(channelId: string): Promise<PublicTimeline>;
   /** Brings the timeline and the now-playing row up to date. */
   refresh(channelId: string): Promise<void>;
