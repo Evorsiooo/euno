@@ -1,0 +1,113 @@
+import { field } from "../../../entities/session/json";
+
+export type Row = {
+  readonly scope: string;
+  readonly provider: string;
+  readonly metric: string;
+  readonly label: string;
+  readonly unit: string;
+  readonly window: "day" | "month";
+  readonly used: number;
+  readonly state: "ok" | "soft" | "hard";
+};
+
+/** What is in one row's boxes. */
+export type Boxes = { readonly soft: string; readonly hard: string; readonly on: boolean };
+export type Switches = { readonly limitsEnabled: boolean; readonly protectionEnabled: boolean; readonly cacheSeconds: string; readonly flushIntervalSeconds: string };
+export type Draft = { readonly switches: Switches; readonly rows: Readonly<Record<string, Boxes>> };
+export type Preset = { readonly id: string; readonly name: string; readonly checkedOn: string; readonly sourceUrl: string };
+export type Usage = { readonly rows: readonly Row[]; readonly presets: readonly Preset[]; readonly draft: Draft };
+
+/** The scope limits are saved under when none is stored yet (the one the presets use). */
+const SCOPE = "site";
+
+export const idOf = (row: { readonly provider: string; readonly metric: string }): string => `${row.provider}|${row.metric}`;
+
+const PROVIDERS: Readonly<Record<string, string>> = {
+  "cloudflare-workers": "Cloudflare Workers",
+  "cloudflare-d1": "Cloudflare D1",
+  cloudflare: "Cloudflare",
+  daily: "Daily",
+  livekit: "LiveKit",
+  turso: "Turso",
+};
+export const providerName = (id: string): string => PROVIDERS[id] ?? id;
+
+const text = (value: unknown): string => (typeof value === "string" ? value : "");
+const count = (value: unknown): number => (typeof value === "number" ? value : 0);
+const box = (value: unknown): string => (typeof value === "number" ? String(value) : "");
+const list = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : []);
+
+function rowOf(entry: unknown, stored: ReadonlyMap<string, unknown>): Row {
+  const source = field(entry, "source");
+  const [provider, metric] = [text(field(source, "provider")), text(field(source, "metric"))];
+  const state = field(entry, "decision", "state");
+  return {
+    scope: text(field(stored.get(idOf({ provider, metric })), "scope")) || SCOPE,
+    provider,
+    metric,
+    label: text(field(source, "label")),
+    unit: text(field(source, "unit")),
+    window: field(source, "window") === "month" ? "month" : "day",
+    used: count(field(entry, "decision", "used")),
+    state: state === "soft" || state === "hard" ? state : "ok",
+  };
+}
+
+const boxesOf = (limit: unknown): Boxes => ({ soft: box(field(limit, "softLimit")), hard: box(field(limit, "hardLimit")), on: field(limit, "enabled") !== false });
+
+/** Reads `GET /api/admin/usage`; null when the answer has another shape. */
+export function parseUsage(body: unknown): Usage | null {
+  const rows = field(body, "overview", "rows");
+  const settings = field(body, "overview", "settings");
+  if (!Array.isArray(rows) || settings === undefined) return null;
+  const stored = new Map(list(field(body, "limits")).map((limit) => [idOf({ provider: text(field(limit, "provider")), metric: text(field(limit, "metric")) }), limit]));
+  const parsed = rows.map((entry: unknown) => rowOf(entry, stored));
+  const presets = list(field(body, "presets")).map((p) => ({ id: text(field(p, "id")), name: text(field(p, "name")), checkedOn: text(field(p, "checkedOn")), sourceUrl: text(field(p, "sourceUrl")) }));
+  const switches = {
+    limitsEnabled: field(settings, "limitsEnabled") === true,
+    protectionEnabled: field(settings, "protectionEnabled") === true,
+    cacheSeconds: box(field(settings, "cacheSeconds")),
+    flushIntervalSeconds: box(field(settings, "flushIntervalSeconds")),
+  };
+  return { rows: parsed, presets, draft: { switches, rows: Object.fromEntries(parsed.map((row) => [idOf(row), boxesOf(stored.get(idOf(row)))])) } };
+}
+
+/** A whole number from 0, `null` for an empty box, `undefined` for anything else. */
+function whole(value: string): number | null | undefined {
+  if (value.trim() === "") return null;
+  const number = Number(value);
+  return Number.isSafeInteger(number) && number >= 0 ? number : undefined;
+}
+
+export type Problems = Readonly<Record<string, string>>;
+
+function limitsOf(boxes: Boxes): { readonly softLimit: number | null; readonly hardLimit: number | null } | string {
+  const [softLimit, hardLimit] = [whole(boxes.soft), whole(boxes.hard)];
+  if (softLimit === undefined || hardLimit === undefined) return "Enter whole numbers, or leave a box empty for no limit.";
+  if (softLimit !== null && hardLimit !== null && softLimit > hardLimit) return "The first number must not be higher than the stop number.";
+  return { softLimit, hardLimit };
+}
+
+const sameBoxes = (a: Boxes, b: Boxes | undefined): boolean => b !== undefined && a.soft === b.soft && a.hard === b.hard && a.on === b.on;
+
+export const sameDraft = (a: Draft, b: Draft): boolean =>
+  (Object.keys(a.switches) as (keyof Switches)[]).every((key) => a.switches[key] === b.switches[key]) && Object.entries(a.rows).every(([id, boxes]) => sameBoxes(boxes, b.rows[id]));
+
+/** The save: the switches, and a limit for each row that changed. `problems` is by row id, or "switches". */
+export function bodyOf(rows: readonly Row[], draft: Draft, saved: Draft): { readonly body: unknown; readonly problems: Problems } {
+  const problems: Record<string, string> = {};
+  const [cacheSeconds, flushIntervalSeconds] = [whole(draft.switches.cacheSeconds), whole(draft.switches.flushIntervalSeconds)];
+  if (typeof cacheSeconds !== "number" || typeof flushIntervalSeconds !== "number") problems["switches"] = "Enter a whole number of seconds.";
+  const upsertLimits = rows.flatMap((row) => {
+    const boxes = draft.rows[idOf(row)];
+    if (boxes === undefined || sameBoxes(boxes, saved.rows[idOf(row)])) return [];
+    const limits = limitsOf(boxes);
+    if (typeof limits === "string") {
+      problems[idOf(row)] = limits;
+      return [];
+    }
+    return [{ scope: row.scope, provider: row.provider, metric: row.metric, ...limits, enabled: boxes.on }];
+  });
+  return { body: { settings: { ...draft.switches, cacheSeconds, flushIntervalSeconds }, upsertLimits }, problems };
+}

@@ -53,6 +53,8 @@ export interface StoredObjectHead {
 }
 
 export interface ObjectStorage {
+  /** Every target with the admin's current settings applied. */
+  listTargets(): Promise<readonly StorageTargetConfig[]>;
   /** Selects the highest-priority enabled bucket with capacity for `incomingBytes`. */
   selectWritableTarget(incomingBytes: number): Promise<StorageTargetConfig>;
   createPresignedPut(request: PresignedPutRequest): Promise<PresignedPutResult>;

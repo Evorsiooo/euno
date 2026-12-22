@@ -1,5 +1,7 @@
 import type { RegisteredRoute } from "../http/defineRoute";
 import { createAuditRoutes, type AuditRouteServices } from "./audit";
+import { createHistoryRoutes, type HistoryRouteServices } from "./history";
+import { createStorageRoutes, type StorageRouteServices } from "./storage";
 import { createAccountRoutes, type AccountRouteServices } from "./accounts";
 import { createAdminCleanupRoutes, type CleanupRouteServices } from "./cleanup";
 import { createUserAdminRoutes } from "./userAdmin";
@@ -28,6 +30,8 @@ export type { AutoDjRuntime, TimelineRouteServices } from "./timeline";
 export type { LibraryRouteServices, LibraryRuntime } from "./library";
 export type { PlaylistRouteServices, PlaylistRuntime } from "./playlists";
 export type { AuditRouteServices, AuditRuntime } from "./audit";
+export type { HistoryRouteServices, HistoryRuntime } from "./history";
+export type { StorageRouteServices, StorageAdminRuntime } from "./storage";
 export type { AccountRouteServices, AccountRuntime } from "./accounts";
 export type { CleanupAdminServices, CleanupRouteServices } from "./cleanup";
 export type { SettingsRouteServices, SettingsRuntime } from "./settings";
@@ -49,6 +53,8 @@ export interface WorkerRouteServices<TBindings>
     SettingsRouteServices<TBindings>,
     AccountRouteServices<TBindings>,
     AuditRouteServices<TBindings>,
+    HistoryRouteServices<TBindings>,
+    StorageRouteServices<TBindings>,
     LibraryRouteServices<TBindings>,
     PlaylistRouteServices<TBindings>,
     UploadRouteServices<TBindings>,
@@ -75,6 +81,8 @@ export function createApiRoutes<TBindings>(
     ...createAccountRoutes<TBindings>(services),
     ...createUserAdminRoutes<TBindings>(services),
     ...createAuditRoutes<TBindings>(services),
+    ...createHistoryRoutes<TBindings>(services),
+    ...createStorageRoutes<TBindings>(services),
     ...createSetupRoutes<TBindings>(services),
     ...createLibraryRoutes<TBindings>(services),
     ...createPlaylistRoutes<TBindings>(services),

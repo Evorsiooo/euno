@@ -6,7 +6,7 @@ import { TopBar } from "../../../shared/ui/top-bar";
 import { useDescribed, type Described } from "../model/useDescribed";
 import { GROUPS, OWN_PAGE, labelOf } from "../model/words";
 import { GroupForm } from "./group-form";
-import { useUnsaved } from "./use-unsaved";
+import { useUnsaved } from "../../../shared/ui/use-unsaved";
 
 const ORDER = Object.keys(GROUPS);
 const place = (key: string): number => (ORDER.includes(key) ? ORDER.indexOf(key) : ORDER.length);

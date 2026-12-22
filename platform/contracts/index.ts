@@ -7,6 +7,7 @@
 export { sanitizeObjectKey } from "./objectKey";
 export { normalizeUsername } from "./auth";
 export type { AuditAction, AuditActorKind, AuditEntry, AuditLog, AuditQuery, NewAuditEntry } from "./audit";
+export type { PlayedTrack, PlayHistoryQuery, PlayHistoryStore } from "./history";
 export type { NowPlayingMode, NowPlayingSnapshot, NowPlayingStore, NowPlayingTrack } from "./nowPlaying";
 export { tagKey } from "./library";
 export { PLAYLIST_MODES, isPlaylistMode, modeHasInterval } from "./playlists";

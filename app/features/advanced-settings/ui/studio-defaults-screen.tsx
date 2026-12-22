@@ -6,11 +6,11 @@ import { ErrorState } from "../../../shared/ui/states";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { useDescribed, type Described } from "../model/useDescribed";
 import { GroupForm } from "./group-form";
-import { useUnsaved } from "./use-unsaved";
+import { useUnsaved } from "../../../shared/ui/use-unsaved";
 
 /** The two parts of the page. The reconnect time is the studio's lease lifetime, so it is saved in that group. */
 const PARTS = [
-  { key: "studioLease", title: "Reconnecting", only: ["defaultTtlSeconds"], about: "How long the studio is held for a DJ whose connection drops." },
+  { key: "studioLease", title: "Reconnecting", only: ["defaultTtlSeconds"], about: "How long the studio is held for a DJ whose connection drops. It must lie between the shortest and longest times under Advanced, Studio control (5 to 300 seconds unless changed)." },
   { key: "studioDefaults", title: "Microphone and jingle pads", only: null, about: "The jingle pads are not in the Studio yet, so their number has no effect." },
 ] as const;
 

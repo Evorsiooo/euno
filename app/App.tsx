@@ -1,6 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
 import { AdvancedScreen } from "./features/advanced-settings/ui/advanced-screen";
 import { StudioDefaultsScreen } from "./features/advanced-settings/ui/studio-defaults-screen";
+import { HistoryScreen } from "./features/history/ui/history-screen";
+import { LimitsScreen } from "./features/limits/ui/limits-screen";
+import { StorageScreen } from "./features/storage/ui/storage-screen";
 import { ModulesScreen } from "./features/modules-page/ui/modules-screen";
 import { useSession } from "./features/account/model/sessionStore";
 import { AudioCheckScreen } from "./features/studio/ui/audio-check-screen";
@@ -67,6 +70,7 @@ const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/admin/schedule": () => <ScheduleScreen />,
   "/schedule": () => <SchedulePage />,
   "/admin/users": () => <UsersScreen />,
+  "/admin/history": () => <HistoryScreen />,
   "/admin/library": () => <LibraryPage />,
   "/admin/settings/station": () => <StationScreen />,
   "/admin/settings/appearance": () => <AppearanceScreen />,
@@ -78,6 +82,8 @@ const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/admin/settings/advanced": () => <AdvancedScreen />,
   "/admin/settings/studio-defaults": () => <StudioDefaultsScreen />,
   "/admin/settings/modules": () => <ModulesScreen />,
+  "/admin/settings/storage": () => <StorageScreen />,
+  "/admin/settings/limits": () => <LimitsScreen />,
 };
 
 function Screen({ path, title }: { path: string; title: string }) {

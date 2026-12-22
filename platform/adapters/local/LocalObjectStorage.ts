@@ -75,6 +75,10 @@ export class LocalObjectStorage implements ObjectStorage {
    * Selects the highest-priority enabled target (lowest `priority` number) where
    * `usedBytes + incomingBytes <= softCapBytes`. Throws if no target fits.
    */
+  async listTargets(): Promise<readonly StorageTargetConfig[]> {
+    return [...this.targetConfigs.values()];
+  }
+
   async selectWritableTarget(incomingBytes: number): Promise<StorageTargetConfig> {
     if (!Number.isFinite(incomingBytes) || incomingBytes < 0) {
       throw new RangeError("incomingBytes must be a non-negative finite number");
