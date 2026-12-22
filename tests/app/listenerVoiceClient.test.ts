@@ -65,7 +65,7 @@ describe("listener voice client", () => {
     s.client.start();
     await flush();
     // The tab comes back a while later, not right after the ask.
-    await s.advance(1_000);
+    await s.advance(30_000);
     s.client.refresh();
     await flush();
     expect(s.client.currentStatus).toBe("paused");
@@ -91,10 +91,34 @@ describe("listener voice client", () => {
   });
 
   it("renews a short join before it runs out, and does not loop on a wrong clock", () => {
-    expect(renewalWaitMs(3_600_000, 60_000, 30_000, 1_000)).toBe(3_540_000);
-    expect(renewalWaitMs(40_000, 60_000, 30_000, 1_000)).toBe(20_000);
-    expect(renewalWaitMs(-5_000, 60_000, 30_000, 1_000)).toBe(30_000);
-    expect(renewalWaitMs(1e12, 60_000, 30_000, 1_000)).toBe(2_147_483_647);
+    expect(renewalWaitMs(3_600_000, 60_000, 30_000)).toBe(3_540_000);
+    expect(renewalWaitMs(40_000, 60_000, 30_000)).toBe(20_000);
+    // A device clock nearly a whole join ahead makes it look about to run out.
+    expect(renewalWaitMs(6_000, 60_000, 30_000)).toBe(15_000);
+    expect(renewalWaitMs(-5_000, 60_000, 30_000)).toBe(30_000);
+    expect(renewalWaitMs(1e12, 60_000, 30_000)).toBe(2_147_483_647);
+  });
+
+  it("leaves a RealtimeKit room before joining the next", async () => {
+    const kit = "cloudflare-realtimekit";
+    const s = setup([joined(join(kit, "r1", 100_000)), joined(join(kit, "r2", 900_000))]);
+    s.client.start();
+    await flush();
+    await s.advance(40_000);
+    expect(s.log.filter((line) => line.startsWith("connect") || line.startsWith("disconnect"))).toEqual([`connect ${kit}`, `disconnect ${kit}`, `connect ${kit}`]);
+    await s.client.stop();
+  });
+
+  it("ends up live when stopped and started again before the old room is left", async () => {
+    const s = setup([joined(join("a", "r1", 9_000_000)), joined(join("a", "r1", 9_000_000))]);
+    s.client.start();
+    await flush();
+    const stopped = s.client.stop();
+    s.client.start();
+    await stopped;
+    await flush();
+    expect(s.client.currentStatus).toBe("live");
+    await s.client.stop();
   });
 
   it("asks again when the server does not take the heartbeat", async () => {
@@ -112,9 +136,9 @@ describe("listener voice client", () => {
     await flush();
     s.client.refresh();
     expect(s.fetchMock).toHaveBeenCalledTimes(1);
-    await s.advance(1000);
+    await s.advance(30_000);
     s.client.refresh();
-    expect(s.fetchMock).toHaveBeenCalledTimes(2);
+    expect(s.fetchMock.mock.calls.filter(([p]) => p === "/api/voice/listen")).toHaveLength(2);
     await s.client.stop();
   });
 

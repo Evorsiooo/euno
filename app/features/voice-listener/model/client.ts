@@ -44,11 +44,12 @@ export function listenAnswer(status: number, body: unknown): Answer {
 const MAX_TIMER_MS = 2_147_483_647;
 
 /**
- * When to ask again for a join that runs out in `untilExpiryMs`: `beforeMs` ahead of the end. Never faster than the
- * ask-again wait, so a wrong clock cannot turn renewal into a loop, except for a short join, which is renewed half way.
+ * When to ask again for a join that runs out in `untilExpiryMs`: `beforeMs` ahead of the end, and no sooner than the
+ * ask-again wait. A short join is renewed half way, but never sooner than half that wait: a fast clock on the device
+ * makes every join look short, and must not turn renewal into a loop of asks.
  */
-export function renewalWaitMs(untilExpiryMs: number, beforeMs: number, recheckMs: number, leastMs: number): number {
-  const floor = untilExpiryMs > 0 ? Math.min(recheckMs, Math.max(leastMs, untilExpiryMs / 2)) : recheckMs;
+export function renewalWaitMs(untilExpiryMs: number, beforeMs: number, recheckMs: number): number {
+  const floor = untilExpiryMs > 0 ? Math.min(recheckMs, Math.max(recheckMs / 2, untilExpiryMs / 2)) : recheckMs;
   return Math.min(MAX_TIMER_MS, Math.max(floor, untilExpiryMs - beforeMs));
 }
 
@@ -106,7 +107,7 @@ export class ListenerVoiceClient {
 
   /** Asks again now (the tab came back). Does nothing while stopped, while an ask is running, or just after one. */
   refresh(): void {
-    if (!this.running || this.busy === this.generation || this.clockMs() - this.askedAtMs < this.deps.settings().retryBaseMs) return;
+    if (!this.running || this.busy === this.generation || this.clockMs() - this.askedAtMs < this.deps.settings().recheckMs) return;
     this.cancelAsk();
     void this.ask(this.generation);
   }
@@ -290,7 +291,7 @@ export class ListenerVoiceClient {
     this.setStatus("live");
     this.startBeat(generation);
     const { renewBeforeExpiryMs, recheckMs } = this.deps.settings();
-    this.scheduleAsk(generation, renewalWaitMs(join.expiresAtUtcMs - this.clockMs(), renewBeforeExpiryMs, recheckMs, this.deps.settings().retryBaseMs));
+    this.scheduleAsk(generation, renewalWaitMs(join.expiresAtUtcMs - this.clockMs(), renewBeforeExpiryMs, recheckMs));
   }
 
   private closedByItself(driver: ListenerVoiceDriver, generation: number): void {
