@@ -16,6 +16,8 @@ export interface VoiceShows {
     channelId: string,
     participantId: string,
   ): Promise<{ readonly status: "off" } | { readonly status: "paused" } | { readonly status: "joined"; readonly join: JoinDescriptor }>;
+  /** Whether asking to listen now would hand out a join: a show with voice is live and listeners are not paused. */
+  listenerWouldJoin(channelId: string): Promise<boolean>;
   listenerHeartbeat(channelId: string): Promise<{ readonly status: "off" | "counted" }>;
   djState(
     channelId: string,
@@ -54,6 +56,17 @@ const channelIdSchema = z
 
 const djJoinSchema = z.object({ channelId: channelIdSchema, role: z.enum(["host", "cohost"]).optional() });
 const channelSchema = z.object({ channelId: channelIdSchema });
+
+/** No join, no check. A voice layer that cannot answer keeps the check on. */
+async function joinNeedsCheck(voice: VoiceShows | null, body: unknown): Promise<boolean> {
+  const input = channelSchema.safeParse(body);
+  if (voice === null || !input.success) return false;
+  try {
+    return await voice.listenerWouldJoin(input.data.channelId);
+  } catch {
+    return true;
+  }
+}
 
 const unavailable = (): Response => jsonError(503, "SERVICE_UNAVAILABLE", "Voice unavailable");
 
@@ -124,7 +137,8 @@ export function createVoiceRoutes<TBindings>(
     defineRoute({
       method: "POST",
       path: "/api/voice/listen",
-      botCheck: true,
+      // Only a real join is checked: players ask every minute, mostly to hear that there is no voice.
+      botCheck: ({ bindings, body }) => joinNeedsCheck(services?.resolveVoice?.(bindings) ?? null, body),
       auth: { mode: "public" },
       authorize: () => true,
       rateLimit: routeRateLimit("voice.listen"),

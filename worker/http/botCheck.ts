@@ -25,9 +25,10 @@ export async function throughGates(
   bot: (() => Promise<BotCheck | null>) | undefined,
   rateLimit: () => Promise<Response | null>,
   actorKey: () => Promise<string>,
+  needed: () => Promise<boolean> = () => Promise.resolve(true),
 ): Promise<Response | null> {
   const check = (await bot?.()) ?? null;
-  if (check === null) return rateLimit();
+  if (check === null || !(await needed())) return rateLimit();
   const sent = request.headers.get(BOT_CHECK_HEADER) ?? "";
   if (sent === "") return refusal(check.siteKey);
   const limited = await rateLimit();
