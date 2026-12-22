@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Button } from "../../../shared/ui/button";
+import { Button, IconButton } from "../../../shared/ui/button";
 import { ConfirmDialog } from "../../../shared/ui/dialog";
 import { Icon } from "../../../shared/ui/icons";
 import { Avatar, Box, LevelBars } from "../../../shared/ui/media";
@@ -74,24 +74,15 @@ function OffAir({ show, isAdmin, schedule }: { show: Extract<StudioState, { phas
 
 const isOpen = (mic: MicState) => mic === "live" || mic === "muted" || mic === "silenced";
 
-/** Mute, Unmute or opening the microphone again: on the DJ's own card, and in the page bar once that is out of sight. */
+/** A mic button to mute, unmute or open the microphone again: beside the DJ's name, and in the page bar once that is out of sight. */
 function MicButton() {
   const mic = useStudioMic();
   const { on, keys } = useShortcuts();
   const muteKey = on && keys.mute ? keys.mute.toUpperCase() : null;
   if (!isOpen(mic)) {
-    return (
-      <Button variant="strong" disabled={mic === "asking"} onClick={() => void studioMic.turnOn()}>
-        Turn microphone on
-      </Button>
-    );
+    return <IconButton icon="mic-off" label="Turn microphone on" variant="strong" className="shrink-0" disabled={mic === "asking"} onClick={() => void studioMic.turnOn()} />;
   }
-  return (
-    <Button variant={mic === "live" ? "secondary" : "strong"} {...keyHint(muteKey)} onClick={() => studioMic.toggleMute()}>
-      <Icon name={mic === "live" ? "mic" : "mic-off"} />
-      {mic === "live" ? "Mute" : "Unmute"}
-    </Button>
-  );
+  return <IconButton icon={mic === "live" ? "mic" : "mic-off"} label={mic === "live" ? "Mute" : "Unmute"} variant={mic === "live" ? "secondary" : "strong"} className="shrink-0" {...keyHint(muteKey)} onClick={() => studioMic.toggleMute()} />;
 }
 
 /**
@@ -132,14 +123,14 @@ function OnAirPanel({ name, control }: { name: string; control: (element: HTMLEl
       {voice.listenersPaused ? <Notice tone="warn">Live voice is paused. Listeners hear music.</Notice> : null}
       {voice.status === "reconnecting" ? <Notice tone="warn">Reconnecting voice</Notice> : null}
       {voice.status === "unavailable" ? <Notice tone="warn">Live voice is not available. Listeners hear music.</Notice> : null}
-      <Box className="flex-wrap">
+      <Box>
         <Avatar name={name} talking={mic === "live" && level > 40} />
-        <div className="flex min-w-0 flex-1 basis-20 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col">
           <span className="font-semibold break-anywhere">{name}</span>
           <span className="text-caption text-fg-muted">You · {state}</span>
         </div>
         <LevelBars level={level} />
-        <span ref={control} className="flex min-w-0 justify-end">
+        <span ref={control} className="flex shrink-0">
           <MicButton />
         </span>
       </Box>
