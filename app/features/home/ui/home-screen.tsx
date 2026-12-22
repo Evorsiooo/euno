@@ -43,7 +43,7 @@ export function HomeScreen({ play }: { play: ReactNode }) {
     <>
       <TopBar title={name} />
       <div className="min-w-0 p-3 tablet:p-6">
-        <div className="flex max-w-180 min-w-0 flex-col">
+        <div className="flex min-w-0 flex-col">
           {tagline === "" ? null : <p className="break-anywhere text-fg-muted">{tagline}</p>}
           {read.status === "loading" ? (
             <div role="status" aria-label="Loading home" className="flex flex-col gap-2 py-5">
