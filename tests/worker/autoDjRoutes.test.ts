@@ -208,3 +208,24 @@ describe("a DJ changing the queue", () => {
     expect(await rows(t)).toEqual(stored);
   });
 });
+
+describe("the DJ's queue", () => {
+  it("lists what is on and next with jingles named, and marks what can still change", async () => {
+    const t = build();
+    await t.addTrack(1);
+    await t.addTrack(2);
+    const runtime = createAutoDjRuntime(t.services, null, createPlayHistory(t.services));
+    await t.get("/api/timeline");
+    vi.setSystemTime(NOW + 30_000);
+    const queue = await runtime.queue("default", 12_000);
+    expect(queue.serverTimeUtcMs).toBe(NOW + 30_000);
+    expect(queue.items[0]).toMatchObject({ startUtcMs: NOW, changeable: false });
+    expect(queue.items[0]?.title).toMatch(/^Song \d$/);
+    expect(queue.items.slice(1).every((item) => item.changeable)).toBe(true);
+  });
+
+  it("is for signed-in DJs only", async () => {
+    const t = build();
+    expect((await t.get("/api/studio/queue?channelId=default")).status).toBe(401);
+  });
+});

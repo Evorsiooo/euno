@@ -131,7 +131,8 @@ export interface AutodjSkipCommand extends StudioCommandEnvelope {
 
 export interface AutodjMoveCommand extends StudioCommandEnvelope {
   readonly type: "autodj.move";
-  readonly payload: { readonly itemId: string; readonly direction: "up" | "down" };
+  /** One step up or down, to the top, or (dragged) into the place of another upcoming item. */
+  readonly payload: { readonly itemId: string; readonly direction: "up" | "down" | "top" } | { readonly itemId: string; readonly ontoItemId: string };
 }
 
 export interface AutodjRemoveCommand extends StudioCommandEnvelope {

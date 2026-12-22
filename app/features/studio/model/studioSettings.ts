@@ -10,6 +10,8 @@ export type StudioSettings = {
   readonly deadAirLevelDb: number;
   readonly micLowDb: number;
   readonly micHighDb: number;
+  /** How often the queue is read while live, in seconds. */
+  readonly livePollSeconds: number;
 };
 
 export const STUDIO_FALLBACK: StudioSettings = {
@@ -19,6 +21,7 @@ export const STUDIO_FALLBACK: StudioSettings = {
   deadAirLevelDb: -50,
   micLowDb: -35,
   micHighDb: -6,
+  livePollSeconds: 5,
 };
 
 export function studioSettingsFromAnswer(body: unknown): StudioSettings {
@@ -27,7 +30,9 @@ export function studioSettingsFromAnswer(body: unknown): StudioSettings {
     const value = field(group, name);
     return typeof value === "number" && Number.isFinite(value) ? value : STUDIO_FALLBACK[name];
   };
+  const poll = field(body, "settings", "studioProtocol", "livePollSeconds");
   return {
+    livePollSeconds: typeof poll === "number" && poll >= 1 && poll <= 60 ? poll : STUDIO_FALLBACK.livePollSeconds,
     voice: listenerVoiceFromAnswer(body),
     deadAirEnabled: field(group, "deadAirEnabled") !== false,
     deadAirSeconds: numberAt("deadAirSeconds"),

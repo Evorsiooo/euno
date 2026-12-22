@@ -115,6 +115,12 @@ describe("editTimeline", () => {
     expect(ids(down).slice(0, 3)).toEqual([first!.trackId, third!.trackId, second!.trackId]);
     const up = edit(before, { type: "move", itemId: third!.itemId, direction: "up" })!;
     expect(ids(up)).toEqual(ids(down));
+    const top = edit(before, { type: "move", itemId: third!.itemId, direction: "top" })!;
+    expect(ids(top)).toEqual(ids(down));
+    const fourth = before.items[3]!.item;
+    const dragged = edit(before, { type: "move", itemId: fourth.itemId, ontoItemId: second!.itemId })!;
+    expect(ids(dragged).slice(0, 4)).toEqual([first!.trackId, fourth.trackId, second!.trackId, third!.trackId]);
+    expect(edit(before, { type: "move", itemId: second!.itemId, ontoItemId: first!.itemId })).toBeNull();
     const gone = edit(before, { type: "remove", itemId: second!.itemId })!;
     expect(ids(gone)).toEqual([first!.trackId, ...ids(before).slice(2)]);
     expect(gone.history).toHaveLength(gone.items.length);
