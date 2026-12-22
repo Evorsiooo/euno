@@ -1,0 +1,70 @@
+import { useState } from "react";
+import { Button } from "../../../shared/ui/button";
+import { Skeleton } from "../../../shared/ui/loading";
+import { ErrorState } from "../../../shared/ui/states";
+import { TopBar } from "../../../shared/ui/top-bar";
+import { useDescribed, type Described } from "../model/useDescribed";
+import { GROUPS, OWN_PAGE, labelOf } from "../model/words";
+import { GroupForm } from "./group-form";
+import { useUnsaved } from "./use-unsaved";
+
+const ORDER = Object.keys(GROUPS);
+const place = (key: string): number => (ORDER.includes(key) ? ORDER.indexOf(key) : ORDER.length);
+
+/** One collapsed group. Its values are read when it is first opened and kept after it is closed again. */
+function GroupBlock({ group, onDirty }: { group: Described; onDirty: (key: string, dirty: boolean) => void }) {
+  const [opened, setOpened] = useState(false);
+  const [title, about] = GROUPS[group.key] ?? [labelOf(group.key), ""];
+  const [report] = useState(() => (dirty: boolean) => onDirty(group.key, dirty));
+  return (
+    <details className="min-w-0 border-b border-line" onToggle={(event) => {
+        // Read now: the event is gone by the time the state is worked out.
+        if (event.currentTarget.open) setOpened(true);
+      }}>
+      <summary className="min-h-touch cursor-pointer py-3 break-anywhere">
+        <span className="font-semibold text-fg">{title}</span>
+        {about === "" ? null : <span className="block text-caption text-fg-muted">{about}</span>}
+      </summary>
+      {opened ? (
+        <div className="min-w-0 pb-5">
+          <GroupForm group={group} title={title} onDirty={report} />
+        </div>
+      ) : null}
+    </details>
+  );
+}
+
+/** The Admin "Advanced" settings page (ux-spec 6.9): every setting group that has no page of its own. */
+export function AdvancedScreen() {
+  const { load, reload } = useDescribed();
+  const { setDirty, question } = useUnsaved();
+  return (
+    <>
+      <TopBar title="Advanced" />
+      <div className="min-w-0 p-3 tablet:p-6">
+        {load.status === "loading" ? (
+          <div role="status" aria-label="Loading advanced settings" className="flex max-w-180 flex-col gap-2">
+            <Skeleton className="h-touch" />
+            <Skeleton className="h-touch" />
+            <Skeleton className="h-touch" />
+          </div>
+        ) : load.status === "error" ? (
+          <ErrorState title="Could not load these settings" action={<Button onClick={reload}>Try again</Button>}>
+            Check your connection and try again.
+          </ErrorState>
+        ) : (
+          <div className="flex max-w-180 min-w-0 flex-col">
+            <p className="pb-3 break-anywhere text-fg-muted">For owners who know what they are changing. The usual settings have their own pages.</p>
+            {load.value
+              .filter((group) => !OWN_PAGE.has(group.key) && group.fields.length > 0)
+              .sort((a, b) => place(a.key) - place(b.key))
+              .map((group) => (
+                <GroupBlock key={group.key} group={group} onDirty={setDirty} />
+              ))}
+          </div>
+        )}
+      </div>
+      {question}
+    </>
+  );
+}

@@ -1,0 +1,54 @@
+/** The names people read. A group not listed here shows its own name spelled out. */
+export const GROUPS: Readonly<Record<string, readonly [title: string, about: string]>> = {
+  playback: ["Playback", "How a listener's player loads, recovers and reconnects."],
+  player: ["Player", "The \"Are you still listening?\" question and other player timings."],
+  driftServo: ["Keeping in time", "How a player that drifts from the schedule is corrected."],
+  deviceTiers: ["Slow devices", "When a struggling device switches to a lighter mix."],
+  transitions: ["Crossfades", "Fade length and tempo matching between tracks."],
+  loudness: ["Loudness", "How tracks are brought to the same level."],
+  voiceBed: ["Voice over music", "How the music lowers when the DJ talks."],
+  trackSelection: ["Track choice", "How Auto-DJ weighs one track against another."],
+  autoDj: ["Auto-DJ", "How far ahead the running order is filled."],
+  clocks: ["Clocks", "How players agree on the time."],
+  tabOwnership: ["Several tabs", "What happens when the station is open twice."],
+  listenerVoice: ["Listening to live voice", "How a listener's player keeps the DJ's voice connected."],
+  embed: ["Embedded player", "The player other websites can show."],
+  voice: ["Voice providers", "Timeouts and counting for live voice. The order of providers is on the Voice page."],
+  studioProtocol: ["Studio messages", "Limits on what the studio sends."],
+  studioLease: ["Studio control", "How long a DJ keeps the studio without a sign of life."],
+  library: ["Library", "Page sizes and upload limits."],
+  images: ["Pictures", "Size and quality of uploaded pictures."],
+  prepare: ["Preparing tracks", "How a browser measures a track before upload."],
+  playlists: ["Playlists", "Page sizes and limits."],
+  schedule: ["Schedule", "How many shows there may be and what the public page lists."],
+  accounts: ["Accounts", "Rules for usernames, passwords and reset codes."],
+  security: ["Security", "Sign-in sessions and other protections."],
+  storage: ["File storage", "Upload and clean-up limits."],
+  audit: ["Audit log", "How long entries are kept."],
+  server: ["Server", "Caching and time limits."],
+  http: ["Requests", "Which websites may call the station and how big a request may be."],
+  rateLimits: ["Request limits", "How many times one visitor may do something in a set time."],
+};
+
+/** Groups with a page of their own. */
+export const OWN_PAGE: ReadonlySet<string> = new Set(["station", "appearance", "homepage", "rotation", "updates", "studioDefaults"]);
+
+const LABELS: Readonly<Record<string, string>> = {
+  defaultTtlSeconds: "Time a DJ has to reconnect (seconds)",
+  deadAirEnabled: "Watch for dead air",
+  deadAirSeconds: "Silence that counts as dead air (seconds)",
+  deadAirLevelDb: "Level that counts as silence (dB)",
+  padCount: "Number of jingle pads",
+};
+
+const UNITS: Readonly<Record<string, string>> = { ms: "ms", seconds: "seconds", minutes: "minutes", days: "days", bytes: "bytes", percent: "percent", db: "dB", lufs: "LUFS", px: "pixels" };
+
+/** `preloadLeadMs` reads "Preload lead (ms)"; `admin.users.read` reads "Admin users read". */
+export function labelOf(name: string): string {
+  const fixed = LABELS[name];
+  if (fixed !== undefined) return fixed;
+  const words = name.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/\./g, " ").toLowerCase().split(" ");
+  const unit = words.length > 1 ? UNITS[words[words.length - 1] ?? ""] : undefined;
+  const text = (unit === undefined ? words : words.slice(0, -1)).join(" ");
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}${unit === undefined ? "" : ` (${unit})`}`;
+}
