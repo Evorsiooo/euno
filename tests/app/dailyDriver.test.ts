@@ -80,4 +80,12 @@ describe("Daily listener driver", () => {
     await d2.resumeAudio?.();
     expect(d2.isAudioBlocked?.()).toBe(false);
   });
+
+  it("fails a join whose call ended while joining", async () => {
+    const f = fake();
+    f.call.join.mockImplementation(async () => (f.handlers.get("error") as () => void)());
+    const driver = createDailyDriver(f.lib, { append: () => undefined }, element);
+    await expect(driver.connect(join, () => undefined)).rejects.toThrow("ended");
+    expect(f.call.destroy).toHaveBeenCalled();
+  });
 });

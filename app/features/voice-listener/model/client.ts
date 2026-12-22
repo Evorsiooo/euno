@@ -40,6 +40,18 @@ export function listenAnswer(status: number, body: unknown): Answer {
   return join === null ? { kind: "failed" } : { kind: "joined", join };
 }
 
+/** The longest wait a browser timer holds. */
+const MAX_TIMER_MS = 2_147_483_647;
+
+/**
+ * When to ask again for a join that runs out in `untilExpiryMs`: `beforeMs` ahead of the end. Never faster than the
+ * ask-again wait, so a wrong clock cannot turn renewal into a loop, except for a short join, which is renewed half way.
+ */
+export function renewalWaitMs(untilExpiryMs: number, beforeMs: number, recheckMs: number, leastMs: number): number {
+  const floor = untilExpiryMs > 0 ? Math.min(recheckMs, Math.max(leastMs, untilExpiryMs / 2)) : recheckMs;
+  return Math.min(MAX_TIMER_MS, Math.max(floor, untilExpiryMs - beforeMs));
+}
+
 /**
  * Keeps one listener's live voice going: asks to listen, connects the provider's driver, asks again before the join runs
  * out, follows a provider switch (connects the new room first, then leaves the old one), sends the "still here" signal
@@ -58,6 +70,7 @@ export class ListenerVoiceClient {
   private beatToken = 0;
   /** The generation whose ask is running now. Only one ask runs at a time. */
   private busy: number | null = null;
+  private askedAtMs = -Infinity;
   private abort: AbortController | null = null;
   /** The listener's voice volume, `0` to `1`, given to every driver. */
   private volume = 1;
@@ -85,13 +98,15 @@ export class ListenerVoiceClient {
     this.cancelTimers();
     this.abort?.abort();
     this.abort = null;
+    const mine = this.generation;
     await this.leave();
-    this.setStatus("off");
+    // Started again while leaving: the new run says what the status is.
+    if (mine === this.generation) this.setStatus("off");
   }
 
-  /** Asks again now (the tab came back, or the player says the station went live). Does nothing while stopped or while an ask is already running. */
+  /** Asks again now (the tab came back). Does nothing while stopped, while an ask is running, or just after one. */
   refresh(): void {
-    if (!this.running || this.busy === this.generation) return;
+    if (!this.running || this.busy === this.generation || this.clockMs() - this.askedAtMs < this.deps.settings().retryBaseMs) return;
     this.cancelAsk();
     void this.ask(this.generation);
   }
@@ -115,6 +130,10 @@ export class ListenerVoiceClient {
   /** Call from a tap: starts voice the browser blocked. */
   async resumeAudio(): Promise<void> {
     await this.current?.driver.resumeAudio?.();
+  }
+
+  private clockMs(): number {
+    return (this.deps.now ?? Date.now)();
   }
 
   private setStatus(next: ListenerVoiceStatus): void {
@@ -187,6 +206,7 @@ export class ListenerVoiceClient {
   private async ask(generation: number): Promise<void> {
     if (!this.running || generation !== this.generation || this.busy === generation) return;
     this.busy = generation;
+    this.askedAtMs = this.clockMs();
     try {
       await this.runAsk(generation);
     } finally {
@@ -238,6 +258,9 @@ export class ListenerVoiceClient {
       this.failed(generation);
       return false;
     }
+    // RealtimeKit does not properly hold two rooms on one page, so there the old one is left first.
+    if (this.current?.join.clientKind === "cloudflare-realtimekit" && join.clientKind === "cloudflare-realtimekit") await this.leave();
+    if (generation !== this.generation) return false;
     const previous = this.current;
     driver.setVolume?.(this.volume);
     try {
@@ -267,9 +290,7 @@ export class ListenerVoiceClient {
     this.setStatus("live");
     this.startBeat(generation);
     const { renewBeforeExpiryMs, recheckMs } = this.deps.settings();
-    const untilExpiry = join.expiresAtUtcMs - (this.deps.now ?? Date.now)();
-    // Never faster than the ask-again wait: a wrong clock or a very short join must not turn renewal into a loop of asks.
-    this.scheduleAsk(generation, Math.max(recheckMs, untilExpiry - renewBeforeExpiryMs));
+    this.scheduleAsk(generation, renewalWaitMs(join.expiresAtUtcMs - this.clockMs(), renewBeforeExpiryMs, recheckMs, this.deps.settings().retryBaseMs));
   }
 
   private closedByItself(driver: ListenerVoiceDriver, generation: number): void {
@@ -312,11 +333,13 @@ export class ListenerVoiceClient {
   private async beat(generation: number, alive: () => boolean): Promise<void> {
     const controller = new AbortController();
     const reply = await this.post("/api/voice/heartbeat", controller.signal);
-    if (!alive() || reply === null) return;
+    if (!alive()) return;
+    // A signal the server did not take: ask again, which either renews the join or starts the back-off.
+    if (reply === null || reply.status !== 200) return this.refreshAfterOff(generation);
     // A connection that stayed up long enough to send a signal is a working one: the next drop starts from the short wait.
     this.failures = 0;
     // "off": the show ended. Stop counting and ask again, which will answer off or a new show.
-    if (reply.status === 200 && field(reply.body, "status") === "off") {
+    if (field(reply.body, "status") === "off") {
       this.stopBeat();
       this.refreshAfterOff(generation);
     }
