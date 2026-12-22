@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "./button";
-import { cx } from "./cx";
 import { ResultNotice, type SaveResult } from "./result-notice";
 
 type Props = { dirty: boolean; saving: boolean; result: SaveResult; blocked?: boolean; describedBy?: string; onDiscard: () => void };
@@ -12,10 +11,13 @@ type Props = { dirty: boolean; saving: boolean; result: SaveResult; blocked?: bo
  */
 export function SaveBar({ dirty, saving, result, blocked = false, describedBy, onDiscard }: Props) {
   const open = dirty || saving;
-  if (!open && result === null) return null;
+  // "Saved." is about what was saved: once something is typed again it would contradict the bar.
+  const said = open && result === "saved" ? null : result;
+  if (!open && said === null) return null;
   return (
-    <div className={cx("mt-4 flex min-w-0 flex-col items-center gap-2 *:max-w-full", open && "sticky bottom-3 z-2")}>
-      <ResultNotice result={result} />
+    // Stuck for the result too: after a save from high up the page it is still in view.
+    <div className="sticky bottom-3 z-2 mt-4 flex min-w-0 flex-col items-center gap-2 *:max-w-full">
+      <ResultNotice result={said} />
       {open ? (
         <div role="group" aria-label="Unsaved changes" className="flex w-full min-w-0 items-center justify-end gap-2 rounded-surface bg-ink py-1.5 pr-1.5 pl-1.5 text-ink-fg shadow-overlay tablet:w-auto tablet:pl-4">
           {/* A phone has no room for the words beside the two buttons; they are still read out. */}

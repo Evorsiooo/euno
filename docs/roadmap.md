@@ -411,7 +411,7 @@ Checked screen by screen on 2026-12-22 against the [layout rules](design-guide.m
 - [x] **Library** (the song library): table and edit column match, with cover art in the rows and the edit column.
 - [x] **Playlists** (list with detail): the list beside the open playlist, tracks searched in place, with cover art.
 - [ ] **Schedule** (the schedule calendar): the grid matches; shows carry no picture or DJ, and a show has no way into the Studio.
-- [ ] **DJs and users** (the people table): no initials in rows; a Manage button where the reference opens the row.
+- [x] **DJs and users** (the people table): initials in the rows; the row opens the account.
 - [ ] **History** (a table page): filters sit in their own block instead of the page bar; no cover art.
 - [x] **Settings pages** (settings with a save bar): one floating bar with Discard and Save appears once something has changed.
 - [ ] **Audit log** (a table page): filters in their own block instead of the page bar.
