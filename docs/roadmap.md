@@ -335,14 +335,14 @@ Open review findings for step 3:
 - [x] Dead-air protection with admin time, level and switch (F4, UX4.3)
 - [ ] Studio commands sent and applied by browsers; listeners mix locally and poll only when a show is live, at the server's pace (ADR1.8)
 - [x] A loaded track is checked to exist (RM step 4)
-- [ ] Separated replay recording: voice tracks plus command log, stored (F4)
-- [ ] Studio Replays: edit, publish, unpublish, delete; DJ sees own, admin all (UX4.5)
+- [ ] Separated replay recording: voice tracks plus command log, stored (F4) Built: each live show is noted with its tracks and times. Open: the voice recording and jingle pad presses.
+- [ ] Studio Replays: edit, publish, unpublish, delete; DJ sees own, admin all (UX4.5) Built: the server side. Open: the screen.
 - [ ] Public Replays: list, replay page, play through the Player bar, "Back to live", track jumps and the switch to turn them off (UX3.4, F2)
 - [ ] Shared blocks still missing: menus, level meter, pad, time display, toast or equal (UX2, DG11)
 - [ ] Studio patterns checked with a real DJ before building (UX8, DG9)
 - [ ] "Getting ready" keeps Go live disabled until voice is ready; empty queue and no-jingles texts with their next step; "Music resumed after silence. Unmute to go back on air." (UX4.3)
 - [ ] Meters and clocks stop animating under reduced motion (DG7)
-- [ ] Public studio sync has a limit against made-up channel ids (R pr-studio-server)
+- [x] Public studio sync has a limit against made-up channel ids (R pr-studio-server)
 - [x] Decide in the studio route whether `applyAtUtcMs` may go backwards (R pr-30)
 - [x] A tab re-claimed during a fade cancels the fade (R pr-30)
 
