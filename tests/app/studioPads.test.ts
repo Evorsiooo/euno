@@ -70,4 +70,30 @@ describe("createAirMix", () => {
     expect(path).toEqual(["mic>gain", "gain>out", "gain>gain", "gain>out"]);
     vi.unstubAllGlobals();
   });
+
+  it("keeps the others in the room for the replay only, across a reopened mix", () => {
+    const path: string[] = [];
+    let made = 0;
+    const node = (name: string) => ({ name, connect: (next: { name: string }) => (path.push(`${name}>${next.name}`), next), disconnect: () => void path.push(`${name} off`), gain: { value: 0 } });
+    const out = (name: string) => ({ name, stream: { getAudioTracks: () => [{} as MediaStreamTrack], getTracks: () => [] } });
+    const destinations = ["out", "record", "out", "record"];
+    const context = {
+      state: "running",
+      resume: () => Promise.resolve(),
+      createMediaStreamSource: () => node((made += 1) % 2 === 1 ? "mic" : "other"),
+      createGain: () => node("gain"),
+      createMediaStreamDestination: () => out(destinations.shift() ?? "record"),
+    };
+    vi.stubGlobal("MediaStream", class {});
+    const mix = createAirMix(() => context as unknown as AudioContext);
+    void mix.prime();
+    // Heard before the mix is open: joined to it once it is, and into the gate the replay copy is taken from.
+    const gone = mix.hear({} as MediaStreamTrack);
+    mix.open({} as MediaStreamTrack);
+    expect(path).toEqual(["mic>gain", "gain>out", "gain>gain", "gain>record", "other>gain"]);
+    path.length = 0;
+    gone();
+    expect(path).toEqual(["other off"]);
+    vi.unstubAllGlobals();
+  });
 });

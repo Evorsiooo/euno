@@ -329,7 +329,7 @@ Open review findings for step 3:
 - [x] Queue: now playing with time left and intro or outro marker, skip, pause, resume, add track, play next, up and down as well as drag (UX4.3)
 - [x] Jingle pads chosen by the DJ, admin pad count, "Playing" with progress; settle whether a pad ducks the music (UX4.3, F4)
 - [x] Automatic ducking under the voice (F4)
-- [ ] Co-host room management: DJ accounts only (F4, RM P2 step 3). Built: a DJ joins the show from the Live page, both hear each other, the host removes them. Open: co-host voices in replays; not tried on a real voice provider. No guest invitations (decided 2026-12-22): a guest gets an account, or calls in through the `call-ins` module (Phase 5).
+- [ ] Co-host room management: DJ accounts only (F4, RM P2 step 3). Built: a DJ joins the show from the Live page, both hear each other, the host removes them. Co-host voices go into the host's replay recording. Open: not tried on a real voice provider. No guest invitations (decided 2026-12-22): a guest gets an account, or calls in through the `call-ins` module (Phase 5).
 - [x] DJ voice client: join, renew, pre-warm and crossfade on a switch, "Reconnecting voice", "Live voice is paused" (ADR3.7, UX4.3) (not tried on real provider accounts)
 - [x] Voice ends when the studio lease ends (R pr-studio-server)
 - [x] Shortcuts off by default, listed, remappable (UX4.3, DG5)
@@ -338,7 +338,7 @@ Open review findings for step 3:
 - [x] Dead-air protection with admin time, level and switch (F4, UX4.3)
 - [ ] Studio commands sent and applied by browsers; listeners mix locally and poll only when a show is live, at the server's pace (ADR1.8)
 - [x] A loaded track is checked to exist (RM step 4)
-- [ ] Separated replay recording: voice tracks plus command log, stored (F4) Built: each live show is noted with its tracks and times, and the DJ's browser records jingle pads, and the voice while listeners can hear it, in short files straight to storage. Open: a browser that cannot mix records without the pads; co-host voices; not tried on real devices or a real storage service.
+- [ ] Separated replay recording: voice tracks plus command log, stored (F4) Built: each live show is noted with its tracks and times, and the DJ's browser records jingle pads, and the voice while listeners can hear it, in short files straight to storage. Co-host voices are recorded by the host's browser with the rest. Open: a browser that cannot mix records without the pads and co-hosts; not tried on real devices or a real storage service.
 - [x] Studio Replays: edit, publish, unpublish, delete; DJ sees own, admin all (UX4.5)
 - [ ] Public Replays: list, replay page, play through the Player bar, "Back to live", track jumps and the switch to turn them off (UX3.4, F2) Built. Open: a replay does not yet pause replays or the live show playing in other tabs, has no lock-screen controls, and is not tried on a real phone or in Safari (an iPhone may refuse to start the next track by itself: unknown).
 - [ ] Shared blocks still missing: menus, level meter, pad, time display, toast or equal (UX2, DG11)

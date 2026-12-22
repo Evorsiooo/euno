@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { roomVoices } from "../../../entities/voice/roomVoices";
 import { createAirMix } from "./airMix";
 import { readMicChoice } from "./micChoice";
 import { studioApi } from "./api";
@@ -47,6 +48,7 @@ export const studioVoice = createDjVoice({ api: voiceApi(CHANNEL_ID), loadPublis
 const recording = createVoiceRecording({ channelId: CHANNEL_ID });
 /** The microphone and the jingle pads, mixed into what the voice sends. */
 export const airMix = createAirMix();
+roomVoices.watch((track) => airMix.hear(track));
 const recordFeed = createRecordFeed(airMix, () => studioVoice.state().status === "live" && !studioVoice.state().listenersPaused);
 studioVoice.subscribe(recordFeed.apply);
 const onAirVoice = {
