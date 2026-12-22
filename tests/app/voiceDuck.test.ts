@@ -25,7 +25,7 @@ describe("startVoiceDucker", () => {
     const audio = fakeAudio();
     const gains: number[] = [];
     let tracks: readonly MediaStreamTrack[] = [{} as MediaStreamTrack];
-    const stop = startVoiceDucker({ tracks: () => tracks, settings: () => DUCK_FALLBACK, onGain: (gain) => gains.push(gain), makeContext: () => audio.context, now: () => Date.now() });
+    const stop = startVoiceDucker({ tracks: () => tracks, settings: () => DUCK_FALLBACK, onGain: (gain) => gains.push(gain), context: () => audio.context, now: () => Date.now() });
     vi.advanceTimersByTime(200);
     expect(gains).toEqual([]);
     audio.voice.level = 0.2;
@@ -48,7 +48,7 @@ describe("startVoiceDucker", () => {
     audio.voice.level = 0.2;
     const gains: number[] = [];
     const off = { ...DUCK_FALLBACK, enabled: false };
-    startVoiceDucker({ tracks: () => [{} as MediaStreamTrack], settings: () => off, onGain: (gain) => gains.push(gain), makeContext: () => audio.context })();
+    startVoiceDucker({ tracks: () => [{} as MediaStreamTrack], settings: () => off, onGain: (gain) => gains.push(gain), context: () => audio.context })();
     vi.advanceTimersByTime(500);
     expect(gains).toEqual([]);
   });

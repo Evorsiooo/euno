@@ -14,7 +14,8 @@ export type VoiceDuckerDeps = {
   readonly settings: () => DuckSettings;
   /** The gain to give the music: 1 is untouched. */
   readonly onGain: (gain: number) => void;
-  readonly makeContext?: () => AudioContext;
+  /** The audio context a press has already started (the player's): a browser may never start one made here. */
+  readonly context: () => AudioContext | null;
   readonly now?: () => number;
 };
 
@@ -40,8 +41,7 @@ function detector(rules: DuckSettings): TalkDetectorState {
 
 /** Starts watching. Returns the way to stop, which gives the music back. */
 export function startVoiceDucker(deps: VoiceDuckerDeps): () => void {
-  const { tracks, settings, onGain, makeContext = () => new AudioContext(), now = () => performance.now() } = deps;
-  let context: AudioContext | null = null;
+  const { tracks, settings, onGain, context, now = () => performance.now() } = deps;
   const meters = new Map<MediaStreamTrack, Meter>();
   let state: TalkDetectorState | null = null;
   let rules: DuckSettings | null = null;
@@ -73,8 +73,8 @@ export function startVoiceDucker(deps: VoiceDuckerDeps): () => void {
       meters.delete(track);
     }
     if (live.length === 0) return null;
-    context ??= makeContext();
-    const audio = context;
+    const audio = context();
+    if (audio === null) return null;
     if (audio.state !== "running") {
       void audio.resume().catch(() => undefined);
       return null;
@@ -105,6 +105,7 @@ export function startVoiceDucker(deps: VoiceDuckerDeps): () => void {
   return () => {
     clearInterval(timer);
     give(1);
-    void context?.close().catch(() => undefined);
+    for (const meter of meters.values()) meter.source.disconnect();
+    meters.clear();
   };
 }

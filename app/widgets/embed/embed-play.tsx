@@ -1,5 +1,5 @@
 import { togglePlayback, useListenerActivity, useStationPlayer } from "../../features/player/model/controls";
-import { setPlayerDuck, currentSession, playerChannelId, usePlayerAvailable, usePlayerSnapshot, usePlayerVolume } from "../../features/player/model/runtime";
+import { playerDuck, currentSession, playerChannelId, usePlayerAvailable, usePlayerSnapshot, usePlayerVolume } from "../../features/player/model/runtime";
 import { showsPause } from "../../features/player/model/wording";
 import { VoiceLine } from "../../features/player/ui/player-bar";
 import { loadListenerDriver } from "../../features/voice-listener/model/drivers";
@@ -17,7 +17,7 @@ export function EmbedPlay() {
   const snap = usePlayerSnapshot();
   const available = usePlayerAvailable();
   const volume = usePlayerVolume();
-  const voice = useListenerVoice(playerChannelId(), snap.wantsPlay, loadListenerDriver, volume / 100, setPlayerDuck);
+  const voice = useListenerVoice(playerChannelId(), snap.wantsPlay, loadListenerDriver, volume / 100, playerDuck);
   useShowFollow(voice.showLive, playerChannelId(), voice);
   const pause = showsPause(snap.status, snap.wantsPlay);
   return (

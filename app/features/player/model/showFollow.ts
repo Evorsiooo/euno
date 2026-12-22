@@ -16,18 +16,16 @@ export type ShowFollowOptions = {
 
 export type PadPress = { readonly url: string; readonly onVoice: boolean };
 
-/** The newest pad pressed after command `after` in an answer, and the last command's number. */
-function newPad(body: unknown, after: number): PadPress | null {
+/** The pads pressed after command `after` in an answer, oldest first. */
+function newPads(body: unknown, after: number): readonly PadPress[] {
   const commands = field(body, "commands");
-  if (!Array.isArray(commands)) return null;
-  for (let at = commands.length - 1; at >= 0; at -= 1) {
-    const command: unknown = commands[at];
+  if (!Array.isArray(commands)) return [];
+  return commands.flatMap((command: unknown) => {
     const seq = field(command, "seq");
-    if (typeof seq !== "number" || seq <= after) return null;
     const url = field(command, "payload", "url");
-    if (field(command, "type") === "soundboard.trigger" && typeof url === "string") return { url, onVoice: field(command, "payload", "onVoice") === true };
-  }
-  return null;
+    if (typeof seq !== "number" || seq <= after || field(command, "type") !== "soundboard.trigger" || typeof url !== "string") return [];
+    return [{ url, onVoice: field(command, "payload", "onVoice") === true }];
+  });
 }
 
 /**
@@ -47,9 +45,11 @@ export function followShow(options: ShowFollowOptions): () => void {
     const session = field(body, "sessionId");
     const last = field(body, "lastSeq");
     if (typeof session !== "string" || typeof last !== "number") return;
-    const pad = heard === null ? null : newPad(body, heard.session === session ? heard.seq : 0);
-    heard = { session, seq: last };
-    if (pad !== null) options.onPad?.(pad);
+    const same = heard?.session === session ? heard.seq : 0;
+    const found = heard === null ? [] : newPads(body, same);
+    // An older stored copy of the answer must not make a pad play again.
+    heard = { session, seq: Math.max(same, last) };
+    found.forEach((pad) => options.onPad?.(pad));
   };
 
   const look = async (): Promise<void> => {

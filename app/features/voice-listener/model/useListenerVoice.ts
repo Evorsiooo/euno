@@ -18,13 +18,16 @@ export type ListenerVoice = {
   readonly resume: () => void;
 };
 
+/** Where the player takes the level to leave the music at, and the audio context to measure in. */
+export type VoiceDuckPort = { readonly onGain: (gain: number) => void; readonly context: () => AudioContext | null };
+
 /**
  * A listener's live voice for one channel. While `enabled`, the client asks to listen, connects, renews, follows switches and
  * sends the "still here" signal; when `enabled` turns false, the page is left or hidden-then-closed (`pagehide`) it leaves. Coming back to
  * a hidden tab asks again. `volume` is `0` to `1`. `loadDriver` decides which provider libraries exist in this build; pass a
  * function that does not change between renders (a changed function restarts the client).
  */
-export function useListenerVoice(channelId: string, enabled: boolean, loadDriver: DriverLoader, volume: number, onDuck?: (gain: number) => void): ListenerVoice {
+export function useListenerVoice(channelId: string, enabled: boolean, loadDriver: DriverLoader, volume: number, duck?: VoiceDuckPort): ListenerVoice {
   const [status, setStatus] = useState<ListenerVoiceStatus>("off");
   const [showLive, setShowLive] = useState(false);
   const station = useStation();
@@ -99,9 +102,11 @@ export function useListenerVoice(channelId: string, enabled: boolean, loadDriver
 
   const live = enabled && status === "live";
   useEffect(() => {
-    if (!live || onDuck === undefined) return;
-    return startVoiceDucker({ tracks: () => clientRef.current?.voiceTracks() ?? [], settings: () => duckRef.current, onGain: onDuck });
-  }, [live, onDuck]);
+    if (!live || duck === undefined) return;
+    // A voice the browser is holding back lowers nothing.
+    const tracks = () => (clientRef.current?.isAudioBlocked() === false ? clientRef.current.voiceTracks() : []);
+    return startVoiceDucker({ tracks, settings: () => duckRef.current, onGain: duck.onGain, context: duck.context });
+  }, [live, duck]);
 
   const isBlocked = useCallback(() => clientRef.current?.isAudioBlocked() ?? false, []);
   const resume = useCallback(() => void clientRef.current?.resumeAudio().catch(() => undefined), []);

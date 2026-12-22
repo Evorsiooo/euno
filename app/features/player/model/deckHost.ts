@@ -25,7 +25,7 @@ export interface GainLike {
 }
 
 /** A one-off sound source, as far as a jingle needs it. */
-type SoundSource = { buffer: unknown; onended: unknown; connect(next: unknown): unknown; start(): void };
+type SoundSource = { buffer: unknown; onended: unknown; connect(next: unknown): unknown; start(): void; stop(): void };
 
 /** The part of the Web Audio context the player uses. */
 export interface AudioContextLike {
@@ -82,6 +82,10 @@ export class DeckHost {
   private readonly master: { readonly gain: GainLike; connect(next: unknown): unknown };
   /** After the volume: lowers the music under a live voice. */
   private readonly duck: { readonly gain: GainLike; connect(next: unknown): unknown };
+  private readonly pads: { readonly gain: GainLike; connect(next: unknown): unknown };
+  private readonly jingles = new Set<SoundSource>();
+  /** Grows when jingles are stopped, so one still being decoded does not start afterwards. */
+  private jingleRun = 0;
   private readonly generation: Record<DeckId, number> = { A: 0, B: 0 };
   private readonly expectedPause: Record<DeckId, boolean> = { A: false, B: false };
   private readonly rampTimer: Partial<Record<DeckId, number>> = {};
@@ -103,6 +107,9 @@ export class DeckHost {
     this.duck = context.createGain();
     this.duck.connect(context.destination);
     this.master.connect(this.duck);
+    // Jingles go past the gain that lowers the music, and follow the volume.
+    this.pads = context.createGain();
+    this.pads.connect(context.destination);
     for (const deck of ["A", "B"] as const) this.listen(deck);
     context.addEventListener("statechange", () => {
       if (context.state !== "running") this.o.send((now) => ({ type: "audio_interrupted", now }));
@@ -112,6 +119,7 @@ export class DeckHost {
   /** The listener's volume, `0` to `1`. It applies to both decks. */
   setVolume(volume: number): void {
     this.master.gain.value = Math.min(1, Math.max(0, volume));
+    this.pads.gain.value = this.master.gain.value;
   }
 
   setDuck(gain: number): void {
@@ -122,27 +130,33 @@ export class DeckHost {
     else param.setTargetAtTime(target, this.o.context.currentTime, 0.05);
   }
 
-  /**
-   * Plays a jingle over the music at the listener's volume. It goes straight to the output, so lowering the music
-   * under it does not lower it too. Resolves when it has finished, or at once when it cannot be played.
-   */
+  /** Plays a jingle over the music at the listener's volume. Resolves when it has finished or been stopped, or at once when it cannot be played. */
   async playJingle(data: ArrayBuffer): Promise<void> {
     const { context } = this.o;
     if (context.state !== "running" || context.decodeAudioData === undefined || context.createBufferSource === undefined) return;
+    const run = this.jingleRun;
     try {
       const source = context.createBufferSource() as SoundSource;
       source.buffer = await context.decodeAudioData(data);
-      const gain = context.createGain();
-      gain.gain.value = this.master.gain.value;
-      source.connect(gain);
-      gain.connect(context.destination);
+      if (run !== this.jingleRun) return;
+      source.connect(this.pads);
+      this.jingles.add(source);
       await new Promise<void>((resolve) => {
-        source.onended = resolve;
+        source.onended = () => {
+          this.jingles.delete(source);
+          resolve();
+        };
         source.start();
       });
     } catch {
       // Not a sound this browser can read: the music goes on.
     }
+  }
+
+  /** The listener stopped listening: nothing of a jingle goes on. */
+  stopJingles(): void {
+    this.jingleRun += 1;
+    for (const source of this.jingles) source.stop();
   }
 
   /** Whether this device can change speed without changing pitch (tempo matching needs it). */

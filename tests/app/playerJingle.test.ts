@@ -11,6 +11,7 @@ describe("DeckHost.playJingle", () => {
     const links: unknown[] = [];
     const made: { gain: { value: number } }[] = [];
     let ended: () => void = () => undefined;
+    let stopped = 0;
     const context = {
       currentTime: 0,
       state: "running",
@@ -34,6 +35,10 @@ describe("DeckHost.playJingle", () => {
           ended = run;
         },
         start: () => undefined,
+        stop: () => {
+          stopped += 1;
+          ended();
+        },
       }),
     } satisfies AudioContextLike;
     const host = new DeckHost({
@@ -55,9 +60,12 @@ describe("DeckHost.playJingle", () => {
     await Promise.resolve();
     expect(made.at(-1)?.gain.value).toBe(0.6);
     expect(links.at(-1)).toBe(context.destination);
+    host.setVolume(0);
+    expect(made.at(-1)?.gain.value).toBe(0);
     expect(done).toBe(false);
-    ended();
+    host.stopJingles();
     await playing;
+    expect(stopped).toBe(1);
     expect(done).toBe(true);
   });
 });

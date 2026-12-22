@@ -114,7 +114,9 @@ async function withJingleAddresses<TBindings>(
   const ids = outcome.commands.flatMap((command) => (command.type === "soundboard.trigger" ? [command.payload.clipTrackId] : []));
   const library = services?.resolveLibrary?.(bindings) ?? null;
   if (ids.length === 0 || library === null) return outcome;
-  const urls = await library.audioUrls([...new Set(ids)]);
+  // Without the addresses the rest of the answer still matters: queue changes travel with it.
+  const urls = await library.audioUrls([...new Set(ids)]).catch(() => null);
+  if (urls === null) return outcome;
   const commands = outcome.commands.map((command) => {
     const url = command.type === "soundboard.trigger" ? urls.get(command.payload.clipTrackId) : undefined;
     return command.type === "soundboard.trigger" && url !== undefined ? { ...command, payload: { ...command.payload, url } } : command;

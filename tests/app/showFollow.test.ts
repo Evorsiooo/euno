@@ -45,7 +45,7 @@ describe("followShow", () => {
   it("hands over each new pad press once, and none from before it arrived", async () => {
     const press = (seq: number, url: string, onVoice?: boolean) => ({ seq, type: "soundboard.trigger", payload: { url, ...(onVoice === undefined ? {} : { onVoice }) } });
     const at = (lastSeq: number, commands: unknown[], sessionId = "s1") => ({ ...answer(0, sessionId), lastSeq, commands });
-    const answers = [at(2, [press(2, "old")]), at(3, [press(2, "old"), press(3, "u3", true)]), at(3, [press(3, "u3", true)]), at(5, [press(4, "u4"), { seq: 5, type: "autodj.skip", payload: {} }]), at(1, [press(1, "next-show")], "s2")];
+    const answers = [at(2, [press(2, "old")]), at(3, [press(2, "old"), press(3, "u3", true)]), at(3, [press(3, "u3", true)]), at(5, [press(4, "u4"), { seq: 5, type: "autodj.skip", payload: {} }, press(6, "u6")]), at(3, [press(3, "u3", true)]), at(1, [press(1, "next-show")], "s2")];
     let asked = 0;
     const onPad = vi.fn();
     const stop = followShow({
@@ -55,7 +55,7 @@ describe("followShow", () => {
       fetch: () => Promise.resolve(new Response(JSON.stringify(answers[Math.min(asked++, answers.length - 1)]))),
     });
     await vi.advanceTimersByTimeAsync(30_000);
-    expect(onPad.mock.calls).toEqual([[{ url: "u3", onVoice: true }], [{ url: "u4", onVoice: false }], [{ url: "next-show", onVoice: false }]]);
+    expect(onPad.mock.calls).toEqual([[{ url: "u3", onVoice: true }], [{ url: "u4", onVoice: false }], [{ url: "u6", onVoice: false }], [{ url: "next-show", onVoice: false }]]);
     stop();
   });
 });

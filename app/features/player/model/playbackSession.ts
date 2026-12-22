@@ -155,15 +155,21 @@ export class PlaybackSession {
     this.applyDuck();
   }
 
-  /** A pad the listener does not hear through the voice. Only while they are playing. */
+  /** A pad the listener does not hear through the voice. Only while they are listening. */
   async playJingle(data: ArrayBuffer, musicGain: number): Promise<void> {
-    if (this.closed || !this.state.intent.wantsPlay) return;
+    if (this.closed || !this.listening()) return;
     this.jingles += 1;
     this.jingleDuck = musicGain;
     this.applyDuck();
     await this.host.playJingle(data);
     this.jingles -= 1;
     this.applyDuck();
+  }
+
+  /** Wants sound, was not stopped for being away, and playing has not failed. */
+  private listening(): boolean {
+    const { intent, transport } = this.state;
+    return intent.wantsPlay && !intent.afkPaused && transport.kind !== "failed";
   }
 
   private applyDuck(): void {
@@ -206,6 +212,7 @@ export class PlaybackSession {
 
   /** Stops everything: timers, requests, page listeners and both decks. The session cannot be used again. */
   close(): void {
+    this.host.stopJingles();
     if (this.closed) return;
     this.dispatch((now) => ({ type: "user_pause", now }));
     this.closed = true;
@@ -325,6 +332,7 @@ export class PlaybackSession {
   }
 
   private publish(): void {
+    if (!this.listening()) this.host.stopJingles();
     const status = derivePlaybackStatus(this.state, monoMs(this.o.monoNow()));
     const { current, next } = this.surroundingItems();
     const wantsPlay = this.state.intent.wantsPlay;
