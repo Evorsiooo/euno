@@ -44,6 +44,9 @@ test.describe("Voice settings page", () => {
     await expect(items).toHaveCount(3);
     await expect(items.nth(0)).toContainText("1. Cloudflare");
     await expect(items.nth(1)).toContainText("2. Daily");
+    // Only Daily carries the note about what it sends from listeners' browsers.
+    await expect(items.nth(1)).toContainText("sends Daily an error report");
+    await expect(items.nth(0)).not.toContainText("error report");
     await expect(items.nth(1)).toContainText("Used this month: 1,200 minutes (estimated by Euno)");
     await expect(page.getByLabel("Daily allowance (minutes)")).toHaveValue("10000");
     await expect(page.getByLabel("Daily switch point (minutes)")).toHaveValue("8000");
