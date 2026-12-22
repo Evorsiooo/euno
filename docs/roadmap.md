@@ -344,7 +344,7 @@ Open review findings for step 3:
 - [ ] Shared blocks still missing: menus, level meter, pad, time display, toast or equal (UX2, DG11)
 - [ ] Studio patterns checked with a real DJ before building (UX8, DG9)
 - [ ] "Getting ready" keeps Go live disabled until voice is ready; empty queue and no-jingles texts with their next step; "Music resumed after silence. Unmute to go back on air." (UX4.3)
-- [ ] Meters and clocks stop animating under reduced motion (DG7)
+- [ ] Meters and clocks stop animating under reduced motion (DG7) Built: the microphone meters redraw once a second then; to be checked by review.
 - [x] Public studio sync has a limit against made-up channel ids (R pr-studio-server)
 - [x] Decide in the studio route whether `applyAtUtcMs` may go backwards (R pr-30)
 - [x] A tab re-claimed during a fade cancels the fade (R pr-30)

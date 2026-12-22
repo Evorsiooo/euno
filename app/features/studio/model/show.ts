@@ -4,7 +4,7 @@ import { createAirMix } from "./airMix";
 import { readMicChoice } from "./micChoice";
 import { studioApi } from "./api";
 import { createDeadAirWatch } from "./deadAir";
-import { readLevel } from "./level";
+import { drawEvery, readLevel } from "./level";
 import { readStudioSettings, studioSettings } from "./studioSettings";
 import { createMicControl, openMic, type MicState } from "./mic";
 import { loadPublisher } from "./publish";
@@ -120,7 +120,10 @@ export function useMicLevel(running: boolean): number {
   useEffect(() => {
     if (track === null) return;
     const reader = readLevel(track);
+    const every = drawEvery(150);
+    let taken = 0;
     const timer = setInterval(() => {
+      if ((taken += 1) % every !== 0) return;
       // The top 60 dB under full scale, as on Audio check.
       const db = reader.read()?.rmsDb ?? -60;
       setLevel(Math.min(100, Math.max(0, Math.round(((db + 60) / 60) * 100))));
