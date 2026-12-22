@@ -18,7 +18,7 @@ import {
  * Phase 3 geometry checks (roadmap, Phase 3 exit gate), in Chromium and WebKit:
  * (a) no sideways overflow and the page is as wide as the window,
  * (b) no overlapping boxes, no cut-off text, columns aligned,
- * (c) touch targets of at least 44 px, and still pages under reduced motion.
+ * (c) control sizes (design guide section 6), and still pages under reduced motion.
  * Each page is checked at 320, 375, 768 and 1280 px, light and dark. The empty frames are checked again with
  * every label replaced by a 3-character and by a 60-character unbroken text; the showcase already carries both.
  */
@@ -79,7 +79,8 @@ test.describe("shell geometry", () => {
         test(`station name row and page header line up at ${width}px, ${theme}, ${path}`, async ({ page }) => {
           await openPage(page, path, { width }, theme);
           const brand = await page.getByTestId("brand-row").boundingBox();
-          const bar = await page.locator("main#main header").first().boundingBox();
+          // The title row: below desktop width a bar with filters has a second row under it.
+          const bar = await page.locator("main#main header > div").first().boundingBox();
           expect(brand).not.toBeNull();
           expect(bar).not.toBeNull();
           // Same top, same height: the two thin lines meet and the two texts share one vertical centre.
@@ -115,14 +116,16 @@ test.describe("shell geometry", () => {
     });
   }
 
-  test("menu entries share one left edge, children are indented", async ({ page }) => {
+  test("menu entries share one left edge, second-level entries sit in their own column", async ({ page }) => {
     await openPage(page, "/admin/settings/limits", { width: 1280 }, "light");
-    const lefts = await page.locator("aside nav a").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)));
-    expect(lefts.length).toBeGreaterThan(7);
-    const distinct = [...new Set(lefts)].sort((a, b) => a - b);
-    expect(distinct, "two left edges: top level and second level").toHaveLength(2);
-    const [top, child] = distinct as [number, number];
-    expect(child).toBeGreaterThan(top);
+    const edges = (selector: string) => page.locator(selector).evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)));
+    const menu = await edges("aside nav a");
+    expect(menu.length).toBeGreaterThan(5);
+    expect(new Set(menu).size, "one left edge in the side menu").toBe(1);
+    const second = await edges('nav[aria-label="Settings"] a');
+    expect(second.length).toBeGreaterThan(1);
+    expect(new Set(second).size, "one left edge in the second column").toBe(1);
+    expect(second[0]).toBeGreaterThan(menu[0] ?? 0);
   });
 
   test("the empty slots take no space", async ({ page }) => {
@@ -138,13 +141,13 @@ test.describe("shell geometry", () => {
 test.describe("touch targets", () => {
   for (const theme of THEMES) {
     for (const width of [320, 768]) {
-      test(`every control is at least 44 px, ${theme} ${width}px`, async ({ page }) => {
+      test(`every control is big enough, ${theme} ${width}px`, async ({ page }) => {
         for (const path of [SHOWCASE_PATH, "/", "/admin/settings/limits"]) {
           await openPage(page, path, { width }, theme);
-          expect(await measureTargets(page), `${path} controls under 44 px`).toEqual([]);
+          expect(await measureTargets(page), `${path} controls too small`).toEqual([]);
           if (path !== SHOWCASE_PATH) {
             await stressFrameText(page, LONG_UNBROKEN);
-            expect(await measureTargets(page), `${path} controls under 44 px with 60-character labels`).toEqual([]);
+            expect(await measureTargets(page), `${path} controls too small with 60-character labels`).toEqual([]);
           }
         }
       });

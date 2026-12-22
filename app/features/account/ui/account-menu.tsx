@@ -1,6 +1,6 @@
 import type { MouseEvent } from "react";
 import { shellsFor, type UserRole } from "../../../entities/session/roles";
-import { Button } from "../../../shared/ui/button";
+import { Button, IconButton } from "../../../shared/ui/button";
 import { NavItem } from "../../../shared/ui/nav-item";
 import { Skeleton } from "../../../shared/ui/loading";
 import { signOut, useSession } from "../model/sessionStore";
@@ -54,18 +54,23 @@ export function AccountMenu({ onNavigate, compact = false }: { onNavigate: (path
       </nav>
     );
   }
+  const name = session.username ?? "Signed in";
   return (
-    <nav aria-label="Account" className="flex min-w-0 flex-col gap-1">
-      <p className="min-w-0 px-3 py-1 text-caption break-anywhere text-fg-muted">
-        <span className="font-semibold text-fg">{session.username ?? "Signed in"}</span> · {ROLE_LABEL[session.role]}
-      </p>
+    <nav aria-label="Account" className="flex min-w-0 flex-col gap-0.5">
       {shellsFor(session.role).map((shell) => (
         <Link key={shell.path} label={shell.label} path={shell.path} onNavigate={onNavigate} />
       ))}
-      {session.username === null ? null : <ChangePasswordDialog />}
-      <Button variant="quiet" className="justify-start border border-transparent px-3! font-medium" onClick={leave}>
-        Sign out
-      </Button>
+      <div className="flex min-w-0 items-center gap-2 px-1 pt-2">
+        <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-pill bg-surface text-caption font-bold text-fg-muted uppercase">
+          {name.slice(0, 1)}
+        </span>
+        <p className="min-w-0 flex-1">
+          <span className="block truncate text-body font-semibold text-fg">{name}</span>
+          <span className="block truncate text-caption text-fg-muted">{ROLE_LABEL[session.role]}</span>
+        </p>
+        {session.username === null ? null : <ChangePasswordDialog />}
+        <IconButton label="Sign out" title="Sign out" icon="signout" className="min-h-8 w-8 min-w-8" onClick={leave} />
+      </div>
     </nav>
   );
 }

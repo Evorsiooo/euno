@@ -274,7 +274,7 @@ test.describe("layout and keyboard", () => {
         const wide = () => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
         expect(await wide()).toBe(false);
         const small = await page.evaluate(() =>
-          [...document.querySelectorAll<HTMLElement>("main button, main [role=tab]")].filter((el) => el.getBoundingClientRect().height > 0 && el.getBoundingClientRect().height < 44).map((el) => el.textContent),
+          [...document.querySelectorAll<HTMLElement>("main button, main [role=tab]")].filter((el) => el.getBoundingClientRect().height > 0 && el.getBoundingClientRect().height < 32).map((el) => el.textContent),
         );
         expect(small).toEqual([]);
         await page.getByRole("button", { name: `Manage ${long}` }).click();
@@ -307,4 +307,19 @@ test.describe("layout and keyboard", () => {
     await expect(dialog).toHaveCount(0);
     await expect(trigger).toBeFocused();
   });
+});
+
+test.describe("touch screen at tablet width", () => {
+  test.use({ hasTouch: true });
+  for (const width of [768, 820]) {
+    test(`every role filter shows in full at ${width}px`, async ({ page }) => {
+      await open(page, fresh(), width, "light");
+      expect(await page.getByRole("tablist", { name: "Filter by role" }).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      const tab = await page.getByRole("tab", { name: "Everyone" }).boundingBox();
+      expect(tab?.height ?? 0).toBeGreaterThanOrEqual(44);
+      // A row button stays on one line.
+      const manage = await page.getByRole("button", { name: /^Manage / }).first().boundingBox();
+      expect(manage?.height ?? 99).toBeLessThanOrEqual(48);
+    });
+  }
 });

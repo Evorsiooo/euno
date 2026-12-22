@@ -165,7 +165,7 @@ function Form({
   return (
     <form
       onSubmit={submit}
-      className="flex max-w-dialog min-w-0 flex-col"
+      className="flex max-w-180 min-w-0 flex-col"
       aria-label="Voice"
     >
       <Section

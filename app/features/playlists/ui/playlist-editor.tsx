@@ -98,14 +98,14 @@ export function PlaylistEditor({ playlist, limits, atLimit, onChanged, onOpen, o
       <TopBar
         title={playlist === null ? "New playlist" : playlist.name}
         end={
-          <Button variant="secondary" onClick={back}>
+          <Button variant="secondary" onClick={back} className="whitespace-nowrap">
             Back to playlists
           </Button>
         }
       />
-      <div className="flex min-w-0 flex-col gap-6 p-4 tablet:p-6">
+      <div className="flex min-w-0 flex-col">
         <LeaveDialog open={leaving} onStay={() => setLeaving(false)} onLeave={onBack} />
-        <form onSubmit={submit} noValidate className="flex max-w-dialog min-w-0 flex-col gap-4" aria-label="Playlist details">
+        <form onSubmit={submit} noValidate className="flex w-full max-w-180 min-w-0 flex-col gap-4 p-3 tablet:p-5" aria-label="Playlist details">
           <DetailFields form={form} limits={limits} problem={problem} onChange={set} />
           {message === null ? null : <Notice tone={message.tone}>{message.text}</Notice>}
           <div className="flex flex-wrap gap-3">

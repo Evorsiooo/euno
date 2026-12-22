@@ -9,12 +9,12 @@ type SwitchRoot = ComponentProps<typeof BaseSwitch.Root>;
 
 const ROW = "flex min-w-0 min-h-touch cursor-pointer items-center gap-3 text-body text-fg";
 
-/** Checkbox with a visible label. The whole row is the target (44 px high). */
+/** Checkbox with a visible label. The whole row is the target (a full row). */
 export function Checkbox({ label, className, ...rest }: Omit<CheckboxRoot, "className"> & { label: string; className?: string }) {
   return (
     <label className={cx(ROW, className)}>
       <BaseCheckbox.Root
-        className="flex size-6 shrink-0 items-center justify-center rounded-control border border-line-strong bg-surface data-checked:border-ink data-checked:bg-ink data-checked:text-ink-fg data-disabled:opacity-50"
+        className="flex size-5 shrink-0 items-center justify-center rounded-control border border-line-strong bg-surface data-checked:border-ink data-checked:bg-ink data-checked:text-ink-fg data-disabled:opacity-50"
         {...rest}
       >
         <BaseCheckbox.Indicator>
@@ -31,10 +31,10 @@ export function Switch({ label, className, ...rest }: Omit<SwitchRoot, "classNam
   return (
     <label className={cx(ROW, className)}>
       <BaseSwitch.Root
-        className="relative flex h-7 w-12 shrink-0 items-center rounded-pill border border-line-strong bg-surface-muted data-checked:border-ink data-checked:bg-ink data-disabled:opacity-50"
+        className="relative flex h-5 w-9 shrink-0 items-center rounded-pill border border-line-strong bg-surface-muted data-checked:border-ink data-checked:bg-ink data-disabled:opacity-50"
         {...rest}
       >
-        <BaseSwitch.Thumb className="block size-5 translate-x-0.75 rounded-pill bg-fg motion-slide data-checked:translate-x-5.75 data-checked:bg-ink-fg" />
+        <BaseSwitch.Thumb className="block size-3.5 translate-x-0.5 rounded-pill bg-fg motion-slide data-checked:translate-x-4.5 data-checked:bg-ink-fg" />
       </BaseSwitch.Root>
       <span className="min-w-0 break-anywhere">{label}</span>
     </label>

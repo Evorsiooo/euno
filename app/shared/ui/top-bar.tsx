@@ -3,19 +3,30 @@ import { cx } from "./cx";
 import { Heading } from "./heading";
 
 /**
- * The bar at the top of a screen: the title, then tabs, search and filters, and on the far end the one
- * main action. On a phone the title and the main action share the first line and the tools wrap onto the second; from tablet width everything sits on one line and ends in one thin line. From tablet width the bar is at least as tall as the side menu's station name row (4.5rem), so the two lines meet and the texts share one centre.
+ * The 56 px bar on top of every screen: the title, then filters and search, and on the far end the actions.
+ * Below desktop width the title and the actions share the first row and the tools take their own row under it.
+ * From tablet width it stays at the top while the page scrolls.
  */
 export function TopBar({ title, level = 1, tools, end, className }: { title: string; level?: 1 | 2; tools?: ReactNode; end?: ReactNode; className?: string }) {
   return (
-    <header className={cx("flex min-w-0 flex-wrap items-center gap-3 border-b border-line bg-canvas px-4 py-3 tablet:min-h-bar tablet:py-2", className)}>
-      <Heading level={level} size="title" className="max-w-full">
-        {title}
-      </Heading>
-      {tools === undefined ? null : (
-        <div className="order-3 flex min-w-0 basis-full flex-wrap items-center gap-2 tablet:order-2 tablet:flex-1 tablet:basis-0 tablet:flex-nowrap">{tools}</div>
+    <header
+      className={cx(
+        "z-2 flex min-w-0 flex-wrap items-center gap-x-3 border-b border-line bg-canvas tablet:sticky tablet:top-0",
+        tools === undefined ? "tablet:h-bar tablet:flex-nowrap" : "desktop:h-bar desktop:flex-nowrap",
+        className,
       )}
-      {end === undefined ? null : <div className="order-2 ml-auto flex max-w-full min-w-0 items-center gap-2 tablet:order-3">{end}</div>}
+    >
+      <div className="flex min-h-bar min-w-0 items-center pl-3 tablet:pl-5">
+        <Heading level={level} size="heading" className="max-w-full">
+          {title}
+        </Heading>
+      </div>
+      {tools === undefined ? null : (
+        <div className="order-3 flex min-w-0 basis-full flex-wrap items-center gap-2 border-t border-line px-3 py-2 tablet:px-5 desktop:order-2 desktop:flex-1 desktop:basis-0 desktop:flex-nowrap desktop:border-t-0 desktop:px-0 desktop:py-0">
+          {tools}
+        </div>
+      )}
+      {end === undefined ? null : <div className="order-2 ml-auto flex max-w-full min-w-0 items-center gap-2 pr-3 tablet:pr-5 desktop:order-3">{end}</div>}
     </header>
   );
 }

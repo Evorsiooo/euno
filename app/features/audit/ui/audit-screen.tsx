@@ -11,29 +11,34 @@ import { useAudit, type AuditState } from "../model/useAudit";
 
 function Rows({ rows }: { rows: readonly AuditRow[] }) {
   return (
-    <Table label="Audit log">
+    <Table label="Audit log" columns="fixed">
       <TableHead>
         <TableRow className="hover:bg-surface-muted">
-          <TableHeaderCell>Time</TableHeaderCell>
-          <TableHeaderCell>Who</TableHeaderCell>
+          <TableHeaderCell className="hidden w-48 desktop:table-cell">Time</TableHeaderCell>
+          <TableHeaderCell className="w-28 desktop:w-48">Who</TableHeaderCell>
           <TableHeaderCell>What</TableHeaderCell>
         </TableRow>
       </TableHead>
       <TableBody>
-        {rows.map((row, index) => (
-          <TableRow key={`${row.atUtcMs}-${index}`}>
-            <TableCell>
-              <time dateTime={new Date(row.atUtcMs).toISOString()}>{new Date(row.atUtcMs).toLocaleString()}</time>
-            </TableCell>
-            <TableCell className="font-semibold">
-              <span className="flex flex-wrap items-center gap-2">
-                {row.actor}
-                {row.byAi ? <StatusBadge signal="synced">by AI</StatusBadge> : null}
-              </span>
-            </TableCell>
-            <TableCell>{sentenceOf(row)}</TableCell>
-          </TableRow>
-        ))}
+        {rows.map((row, index) => {
+          const when = <time dateTime={new Date(row.atUtcMs).toISOString()}>{new Date(row.atUtcMs).toLocaleString()}</time>;
+          return (
+            <TableRow key={`${row.atUtcMs}-${index}`}>
+              <TableCell className="hidden text-fg-muted desktop:table-cell">{when}</TableCell>
+              <TableCell className="font-semibold">
+                <span className="flex flex-wrap items-center gap-2">
+                  {row.actor}
+                  {row.byAi ? <StatusBadge signal="synced">by AI</StatusBadge> : null}
+                </span>
+              </TableCell>
+              <TableCell>
+                {sentenceOf(row)}
+                {/* On a narrower window the time moves under the sentence, where its column is hidden. */}
+                <span className="block text-caption text-fg-muted desktop:hidden">{when}</span>
+              </TableCell>
+            </TableRow>
+          );
+        })}
       </TableBody>
     </Table>
   );
@@ -42,7 +47,7 @@ function Rows({ rows }: { rows: readonly AuditRow[] }) {
 function Body({ state, filtered, reload, more }: { state: AuditState; filtered: boolean; reload: () => void; more: () => void }) {
   if (state.status === "loading") {
     return (
-      <div role="status" aria-label="Loading the audit log" className="flex flex-col gap-2">
+      <div role="status" aria-label="Loading the audit log" className="flex flex-col gap-2 p-3">
         <Skeleton className="h-touch" />
         <Skeleton className="h-touch" />
         <Skeleton className="h-touch" />
@@ -51,20 +56,20 @@ function Body({ state, filtered, reload, more }: { state: AuditState; filtered: 
   }
   if (state.status === "error") {
     return (
-      <ErrorState title="Could not load the audit log" action={<Button onClick={reload}>Try again</Button>}>
+      <ErrorState className="m-3" title="Could not load the audit log" action={<Button onClick={reload}>Try again</Button>}>
         Check your connection and try again.
       </ErrorState>
     );
   }
   if (state.rows.length === 0) {
-    return <EmptyState title="Nothing to show">{filtered ? "No changes match these filters." : "Changes to accounts and settings will appear here."}</EmptyState>;
+    return <EmptyState className="m-3" title="Nothing to show">{filtered ? "No changes match these filters." : "Changes to accounts and settings will appear here."}</EmptyState>;
   }
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="flex min-w-0 flex-col">
       <Rows rows={state.rows} />
       {state.moreFailed ? <ErrorState title="Could not load more">Try again in a moment.</ErrorState> : null}
       {state.next === null ? null : (
-        <Button variant="secondary" onClick={more} disabled={state.loadingMore} focusableWhenDisabled className="self-start">
+        <Button variant="secondary" onClick={more} disabled={state.loadingMore} focusableWhenDisabled className="m-3 self-start">
           {state.loadingMore ? "Loading" : "Show more"}
         </Button>
       )}
@@ -84,7 +89,7 @@ function Filters({ applied, onApply }: { applied: AuditFilter; onApply: (filter:
     onApply(NO_FILTER);
   };
   return (
-    <form onSubmit={submit} className="flex flex-wrap items-end gap-3" aria-label="Filter the audit log">
+    <form onSubmit={submit} className="flex flex-wrap items-end gap-2 border-b border-line px-3 py-2 tablet:px-5" aria-label="Filter the audit log">
       <TextField label="From" type="date" value={draft.fromDay} onChange={(e) => setDraft({ ...draft, fromDay: e.target.value })} />
       <TextField
         label="To"
@@ -112,7 +117,7 @@ export function AuditScreen() {
   return (
     <>
       <TopBar title="Audit log" />
-      <div className="flex min-w-0 flex-col gap-4 p-4 tablet:p-6">
+      <div className="flex min-w-0 flex-1 flex-col bg-surface">
         <Filters applied={filter} onApply={setFilter} />
         <Body state={state} filtered={filtered} reload={reload} more={more} />
       </div>

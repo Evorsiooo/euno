@@ -177,13 +177,13 @@ test.describe("layout and keyboard with the account menu", () => {
   for (const path of ["/", "/studio", "/admin"]) {
     for (const width of WIDTHS) {
       for (const theme of THEMES) {
-        test(`${path} signed in fits at ${width}px in ${theme}, controls are 44px`, async ({ page }) => {
+        test(`${path} signed in fits at ${width}px in ${theme}, controls are big enough`, async ({ page }) => {
           await signedIn(page, "admin", "a-very-long-username-with-no-spaces-at-all-to-stress-wrapping");
           await openPage(page, path, { width, height: 700 }, theme);
           if (width < 768 && path !== "/") await page.getByRole("button", { name: "Open menu" }).click();
           const metrics = await page.evaluate(() => ({
             over: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-            small: [...document.querySelectorAll<HTMLElement>("nav[aria-label=Account] button, nav[aria-label=Account] a")].filter((el) => el.getBoundingClientRect().height > 0 && el.getBoundingClientRect().height < 44).map((el) => el.textContent),
+            small: [...document.querySelectorAll<HTMLElement>("nav[aria-label=Account] button, nav[aria-label=Account] a")].filter((el) => el.getBoundingClientRect().height > 0 && el.getBoundingClientRect().height < (document.querySelector("[data-shell=admin]") ? 32 : 44)).map((el) => el.textContent),
           }));
           expect(metrics.over).toBe(false);
           expect(metrics.small).toEqual([]);

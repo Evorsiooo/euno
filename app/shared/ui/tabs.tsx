@@ -38,7 +38,7 @@ export function Tabs({
         aria-label={label}
         className={cx(
           "flex min-w-0 overflow-x-auto",
-          segmented ? "items-stretch gap-1 rounded-control border border-line bg-surface-muted p-1" : "gap-2 border-b border-line p-1",
+          segmented ? "items-stretch rounded-control border border-line bg-surface-muted p-0.5" : "gap-2 border-b border-line p-1",
         )}
       >
         {items.map((item) => (
@@ -46,10 +46,10 @@ export function Tabs({
             key={item.id}
             value={item.id}
             className={cx(
-              "shrink-0 px-3 text-body font-semibold select-none",
+              "shrink-0 px-2.5 text-label whitespace-nowrap select-none",
               segmented
-                ? "flex min-h-touch min-w-touch items-center justify-center rounded-control border border-transparent text-fg-muted hover:text-fg data-active:border-line data-active:bg-surface data-active:text-fg"
-                : "min-h-touch rounded-t-control text-fg-muted hover:text-fg data-active:border-b-2 data-active:border-ink data-active:text-fg",
+                ? "flex min-h-touch-small flex-1 items-center justify-center rounded-control border border-transparent font-medium text-fg-muted hover:text-fg data-active:border-line data-active:bg-surface data-active:font-semibold data-active:text-fg data-active:shadow-raised"
+                : "min-h-touch rounded-t-control font-semibold text-fg-muted hover:text-fg data-active:border-b-2 data-active:border-ink data-active:text-fg",
             )}
           >
             {item.label}

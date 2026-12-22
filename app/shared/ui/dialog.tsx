@@ -1,12 +1,16 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import type { ReactElement, ReactNode } from "react";
-import { Button } from "./button";
+import { Button, IconButton } from "./button";
+import { cx } from "./cx";
 
 const BACKDROP = "fixed inset-0 bg-overlay-scrim motion-fade data-starting-style:opacity-0 data-ending-style:opacity-0";
 const VIEWPORT = "fixed inset-0 flex items-center justify-center p-4";
 const POPUP =
-  "flex max-h-full w-full max-w-dialog flex-col gap-4 overflow-y-auto rounded-surface bg-surface p-6 text-fg shadow-overlay motion-lift data-starting-style:opacity-0 data-ending-style:opacity-0";
+  "flex max-h-full w-full max-w-dialog flex-col gap-4 overflow-y-auto rounded-surface border border-line bg-surface p-5 text-fg shadow-overlay motion-lift data-starting-style:opacity-0 data-ending-style:opacity-0";
+// The side panel for creating or editing: full height at the right edge, the whole screen on a phone.
+const SHEET =
+  "flex h-full w-full max-w-sheet flex-col border-l border-line bg-canvas text-fg shadow-overlay motion-lift data-starting-style:opacity-0 data-ending-style:opacity-0";
 const TITLE = "text-title font-semibold break-anywhere";
 const BODY = "text-body text-fg-muted break-anywhere";
 
@@ -21,28 +25,34 @@ export type DialogProps = {
   /** Label of the close button, for example "Close" or "Done". */
   closeLabel: string;
   children?: ReactNode;
+  /** Actions that stay at the bottom of the panel while the body scrolls, the main one last. */
+  footer?: ReactNode;
 };
 
 /**
- * Modal dialog on the headless Dialog: focus moves in, Tab stays inside, Escape closes,
+ * The side panel for creating or editing something: the full height at the right edge (the whole screen on a phone), a head
+ * with the title and close, a scrolling body and an optional foot. A modal dialog on the headless Dialog: focus moves in, Tab stays inside, Escape closes,
  * focus returns to the trigger (design guide section 5).
  */
-export function Dialog({ trigger, open, onOpenChange, title, description, closeLabel, children }: DialogProps) {
+export function Dialog({ trigger, open, onOpenChange, title, description, closeLabel, children, footer }: DialogProps) {
   return (
     <BaseDialog.Root {...(open === undefined ? {} : { open })} {...(onOpenChange === undefined ? {} : { onOpenChange: (next: boolean) => onOpenChange(next) })}>
       {trigger === undefined ? null : <BaseDialog.Trigger render={trigger} />}
       <BaseDialog.Portal>
         <BaseDialog.Backdrop className={BACKDROP} />
-        <BaseDialog.Viewport className={VIEWPORT}>
-          <BaseDialog.Popup className={POPUP}>
-            <BaseDialog.Title className={TITLE}>{title}</BaseDialog.Title>
-            {description === undefined ? null : (
-              <BaseDialog.Description className={BODY}>{description}</BaseDialog.Description>
-            )}
-            {children}
-            <div className="flex flex-wrap justify-end gap-3">
-              <BaseDialog.Close render={<Button variant="secondary">{closeLabel}</Button>} />
+        <BaseDialog.Viewport className="fixed inset-0 flex justify-end">
+          <BaseDialog.Popup className={SHEET}>
+            <div className="flex min-h-bar shrink-0 items-center gap-2 border-b border-line pr-3 pl-5">
+              <BaseDialog.Title className={cx(TITLE, "min-w-0 flex-1")}>{title}</BaseDialog.Title>
+              <BaseDialog.Close render={<IconButton label={closeLabel} icon="close" />} />
             </div>
+            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3 tablet:p-5">
+              {description === undefined ? null : (
+                <BaseDialog.Description className={BODY}>{description}</BaseDialog.Description>
+              )}
+              {children}
+            </div>
+            {footer === undefined ? null : <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line px-3 py-3 tablet:px-5">{footer}</div>}
           </BaseDialog.Popup>
         </BaseDialog.Viewport>
       </BaseDialog.Portal>

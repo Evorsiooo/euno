@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from "react";
-import { Button } from "../../../shared/ui/button";
-import { Dialog } from "../../../shared/ui/dialog";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Button, IconButton } from "../../../shared/ui/button";
+import { cx } from "../../../shared/ui/cx";
 import { TextField } from "../../../shared/ui/field";
 import { Notice } from "../../../shared/ui/notice";
 import { Switch } from "../../../shared/ui/toggle";
@@ -9,7 +9,7 @@ import type { TrackRow } from "../model/libraryApi";
 import { editMessage } from "../model/messages";
 import { useLibraryAction } from "../model/useLibrary";
 
-function Form({ track, onSaved }: { track: TrackRow; onSaved: () => void }) {
+function Form({ track, onSaved, onDirty }: { track: TrackRow; onSaved: () => void; onDirty: (dirty: boolean) => void }) {
   const action = useLibraryAction();
   const [title, setTitle] = useState(track.title);
   const [artist, setArtist] = useState(track.artist);
@@ -23,6 +23,10 @@ function Form({ track, onSaved }: { track: TrackRow; onSaved: () => void }) {
     endMs: cueText(track.cues.endMs),
   });
   const [tried, setTried] = useState(false);
+  const typed = JSON.stringify([title, artist, album, isJingle, allowLoopMix, cues]);
+  // What the boxes held when the track was opened or last saved.
+  const [kept, setKept] = useState(typed);
+  useEffect(() => onDirty(typed !== kept), [typed, kept, onDirty]);
   const titleError = title.trim() === "" ? "Give the track a title." : undefined;
   const cueError = cueProblem(cues, track.durationMs) ?? undefined;
   const saved = action.outcome?.kind === "ok";
@@ -34,7 +38,9 @@ function Form({ track, onSaved }: { track: TrackRow; onSaved: () => void }) {
     void action
       .run("/api/admin/library/edit", { id: track.id, title, artist, album, cues: cuesFromTexts(cues), isJingle, allowLoopMix })
       .then((result) => {
-        if (result?.kind === "ok") onSaved();
+        if (result?.kind !== "ok") return;
+        setKept(typed);
+        onSaved();
       });
   };
 
@@ -56,18 +62,42 @@ function Form({ track, onSaved }: { track: TrackRow; onSaved: () => void }) {
       <Switch label="Jingle" checked={isJingle} onCheckedChange={setIsJingle} />
       <Switch label="Allow loop mix" checked={allowLoopMix} onCheckedChange={setAllowLoopMix} />
       {action.outcome === null ? null : action.outcome.kind === "ok" ? <Notice tone="synced">Changes saved.</Notice> : <Notice tone="error">{editMessage(action.outcome)}</Notice>}
-      <Button type="submit" variant="primary" disabled={action.pending} focusableWhenDisabled>
+      <Button type="submit" variant="strong" className="self-start" disabled={action.pending} focusableWhenDisabled>
         {action.pending ? "Saving changes" : saved ? "Save again" : "Save changes"}
       </Button>
     </form>
   );
 }
 
-/** "Edit track" (ux-spec 5.2). The form is rebuilt for each track, so nothing typed leaks between tracks. */
-export function EditTrackDialog({ track, onClose, onSaved }: { track: TrackRow | null; onClose: () => void; onSaved: () => void }) {
+/**
+ * "Edit track" (ux-spec 5.2) as the list's detail column. It is rebuilt for each track, so nothing typed leaks
+ * between tracks. With no track open a wide window keeps the column, with one line saying what it is for.
+ */
+export function EditTrackPane({ track, onClose, onSaved, onDirty }: { track: TrackRow | null; onClose: () => void; onSaved: () => void; onDirty: (dirty: boolean) => void }) {
+  const head = useRef<HTMLDivElement>(null);
+  const id = track?.id;
+  useEffect(() => {
+    if (id !== undefined) head.current?.focus();
+  }, [id]);
   return (
-    <Dialog open={track !== null} onOpenChange={(open) => !open && onClose()} title="Edit track" closeLabel="Close">
-      {track === null ? null : <Form key={track.id} track={track} onSaved={onSaved} />}
-    </Dialog>
+    <section
+      aria-label="Edit track"
+      onKeyDown={(event) => event.key === "Escape" && track !== null && onClose()}
+      className={cx("min-w-0 flex-col border-l border-line bg-canvas desktop:flex desktop:w-pane desktop:shrink-0", track === null ? "hidden" : "flex flex-1 desktop:flex-none")}
+    >
+      {track === null ? (
+        <p className="sticky top-bar p-6 text-center text-fg-muted">Choose a track to see and edit it.</p>
+      ) : (
+        <div className="min-w-0 desktop:sticky desktop:top-bar desktop:max-h-dvh desktop:overflow-y-auto desktop:pb-14">
+          <div ref={head} tabIndex={-1} className="flex min-h-bar items-center gap-2 border-b border-line pr-3 pl-5 outline-none">
+            <h2 className="min-w-0 flex-1 text-title font-semibold">Edit track</h2>
+            <IconButton label="Close" icon="close" onClick={onClose} />
+          </div>
+          <div className="min-w-0 p-3 tablet:p-5">
+            <Form key={track.id} track={track} onSaved={onSaved} onDirty={onDirty} />
+          </div>
+        </div>
+      )}
+    </section>
   );
 }

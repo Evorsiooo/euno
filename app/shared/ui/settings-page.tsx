@@ -12,9 +12,9 @@ export function SettingsPage<T>({ title, load, reload, children }: { title: stri
   return (
     <>
       <TopBar title={title} />
-      <div className="min-w-0 p-4 tablet:p-6">
+      <div className="min-w-0 p-3 tablet:p-6">
         {load.status === "loading" ? (
-          <div role="status" aria-label={`Loading ${title.toLowerCase()} settings`} className="flex max-w-dialog flex-col gap-2">
+          <div role="status" aria-label={`Loading ${title.toLowerCase()} settings`} className="flex max-w-180 flex-col gap-2">
             <Skeleton className="h-touch" />
             <Skeleton className="h-touch" />
             <Skeleton className="h-touch" />
