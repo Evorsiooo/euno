@@ -1,4 +1,4 @@
-import { dateOfDayNumber, dayNumber, dayNumberAt, occurrencesBetween, wallClockToUtc } from "../../../../core";
+import { dateOfDayNumber, dayNumber, dayNumberAt, occurrencesBetween, offsetAt, wallClockToUtc } from "../../../../core";
 import type { Show } from "./scheduleApi";
 
 export type View = "day" | "week" | "month";
@@ -55,8 +55,8 @@ export function dayLabel(day: number): string {
 }
 
 /** "Mon 21 Dec" for a day number. */
-export function shortDayLabel(day: number): string {
-  return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(day * 86_400_000);
+export function shortDayLabel(day: number): { readonly dayAndDate: string; readonly month: string } {
+  return { dayAndDate: `${part(day, { weekday: "short" })} ${part(day, { day: "numeric" })}`, month: part(day, { month: "short" }) };
 }
 
 /** "December 2026" for a day number. */
@@ -68,4 +68,34 @@ export function monthLabel(day: number): string {
 export function timeRange(startUtcMs: number, endUtcMs: number, timeZone: string): string {
   const time = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit" });
   return `${time.format(startUtcMs)} to ${time.format(endUtcMs)}`;
+}
+
+/** An airing cut to one day, in minutes after midnight on the station's clock. */
+export type Block = { readonly airing: Airing; readonly startMin: number; readonly endMin: number };
+
+export function blocksOf({ day, airings }: CalendarDay, timeZone: string): readonly Block[] {
+  const minuteOf = (utcMs: number) => Math.round((utcMs + offsetAt(utcMs, timeZone) - day * 86_400_000) / 60_000);
+  return airings.map((airing) => ({ airing, startMin: Math.max(0, minuteOf(airing.startUtcMs)), endMin: Math.min(24 * 60, minuteOf(airing.endUtcMs)) }));
+}
+
+const part = (day: number, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...options }).format(day * 86_400_000);
+
+/** The heading of a calendar view, short: "Monday 21 December", "21 to 27 Dec", "28 Dec to 3 Jan" or "December 2026". */
+export function rangeLabel(view: View, days: readonly number[]): string {
+  const first = days[0] ?? 0;
+  const last = days[days.length - 1] ?? first;
+  if (view === "day") return dayLabel(first);
+  if (view === "month") return monthLabel(first);
+  const sameMonth = part(first, { month: "short" }) === part(last, { month: "short" });
+  return `${part(first, sameMonth ? { day: "numeric" } : { day: "numeric", month: "short" })} to ${part(last, { day: "numeric", month: "short" })}`;
+}
+
+/** What is on air at `nowMs` and what comes after it, looking a week ahead. */
+export function nowAndNext(shows: readonly Show[], timeZone: string, nowMs: number): { readonly current: Airing | null; readonly next: Airing | null } {
+  const today = dayNumberAt(nowMs, timeZone);
+  const airings = calendar(shows, timeZone, Array.from({ length: 8 }, (_, i) => today + i)).flatMap((d) => d.airings);
+  return {
+    current: airings.find((a) => a.startUtcMs <= nowMs && nowMs < a.endUtcMs) ?? null,
+    next: airings.find((a) => a.startUtcMs > nowMs) ?? null,
+  };
 }

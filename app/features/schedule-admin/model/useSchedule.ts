@@ -51,7 +51,7 @@ export function useSchedule(): { readonly state: ScheduleState; readonly reload:
 }
 
 /** One change at a time: a second press while one runs does nothing, and leaving the screen cancels it. */
-export function useChange(): { readonly pending: boolean; readonly run: (path: string, body: unknown) => Promise<{ readonly failure: Failure | null } | null> } {
+export function useChange(): { readonly pending: boolean; readonly run: (path: string, body: unknown) => Promise<{ readonly failure: Failure | null; readonly body: unknown } | null> } {
   const [pending, setPending] = useState(false);
   const running = useRef<AbortController | null>(null);
   useEffect(() => () => running.current?.abort(), []);
@@ -61,7 +61,8 @@ export function useChange(): { readonly pending: boolean; readonly run: (path: s
     running.current = controller;
     setPending(true);
     try {
-      return { failure: failureOf(await send("POST", path, body, controller.signal)) };
+      const reply = await send("POST", path, body, controller.signal);
+      return { failure: failureOf(reply), body: reply?.body };
     } catch {
       return null;
     } finally {

@@ -10,16 +10,16 @@ const KEY = "euno:live-since";
 const remembered: Remembered = {
   read() {
     try {
-      const value = Number(window.sessionStorage.getItem(KEY));
-      return value > 0 ? value : null;
+      const [sinceMs, leaseMs] = (window.sessionStorage.getItem(KEY) ?? "").split(":").map(Number);
+      return sinceMs !== undefined && leaseMs !== undefined && sinceMs > 0 && leaseMs > 0 ? { sinceMs, leaseMs } : null;
     } catch {
       return null;
     }
   },
-  write(sinceMs) {
+  write(memory) {
     try {
-      if (sinceMs === null) window.sessionStorage.removeItem(KEY);
-      else window.sessionStorage.setItem(KEY, String(sinceMs));
+      if (memory === null) window.sessionStorage.removeItem(KEY);
+      else window.sessionStorage.setItem(KEY, `${memory.sinceMs}:${memory.leaseMs}`);
     } catch {
       // Storage blocked: nothing to remember.
     }

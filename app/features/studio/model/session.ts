@@ -16,10 +16,12 @@ export type StudioState =
       readonly commandFailed: boolean;
     };
 
-/** What survives a reload of the tab: only that this tab was live, and since when. */
+/** What survives a reload of the tab: only that this tab was live, since when, and how long its lease lasts. */
+export type LiveMemory = { readonly sinceMs: number; readonly leaseMs: number };
+
 export interface Remembered {
-  read(): number | null;
-  write(sinceMs: number | null): void;
+  read(): LiveMemory | null;
+  write(memory: LiveMemory | null): void;
 }
 
 export interface StudioSessionOptions {
@@ -28,9 +30,6 @@ export interface StudioSessionOptions {
   readonly now?: () => number;
   readonly setTimer?: (work: () => void, ms: number) => () => void;
 }
-
-/** How soon a tab asks again about its show when the server did not answer. */
-const REJOIN_MS = 5_000;
 
 type Running = { epoch: number; sessionId: string; expiresAtMs: number };
 
@@ -91,7 +90,7 @@ export function createStudioSession(options: StudioSessionOptions) {
   };
   const begin = (lease: Lease, sessionId: string, askedAt: number, sinceMs: number) => {
     running = { epoch: lease.epoch, sessionId, expiresAtMs: askedAt + lease.ttlSeconds * 1000 };
-    remembered.write(sinceMs);
+    remembered.write({ sinceMs, leaseMs: lease.ttlSeconds * 1000 });
     set({ phase: "live", sinceMs, reconnectUntilMs: null, ending: false, commandFailed: false });
     schedule(running);
   };
@@ -119,17 +118,18 @@ export function createStudioSession(options: StudioSessionOptions) {
 
   /** Carries on a show this tab had. With no answer the memory of it stays and it is asked again shortly. */
   const resume = async (): Promise<void> => {
-    const sinceMs = remembered.read();
-    if (sinceMs === null || state.phase !== "off") return;
+    const memory = remembered.read();
+    if (memory === null || state.phase !== "off") return;
     stopTimer?.();
     set({ phase: "starting" });
     const sessionId = await api.liveSessionId();
     const askedAt = now();
     const answer = typeof sessionId === "string" ? await api.acquire() : null;
-    if (typeof sessionId === "string" && answer?.status === "held") begin(answer.lease, sessionId, askedAt, sinceMs);
+    if (typeof sessionId === "string" && answer?.status === "held") begin(answer.lease, sessionId, askedAt, memory.sinceMs);
     else if (sessionId === undefined || answer?.status === "offline") {
       set({ phase: "off", problem: "rejoining" });
-      stopTimer = setTimer(() => void resume().catch(() => undefined), REJOIN_MS);
+      // A quarter of the lease (the admin's setting), as a renewal waits, so it asks several times before the lease ends.
+      stopTimer = setTimer(() => void resume().catch(() => undefined), Math.max(1_000, memory.leaseMs / 4));
     } else finish("lost");
   };
 

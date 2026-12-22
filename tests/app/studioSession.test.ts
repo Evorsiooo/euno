@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { studioApi, type Send } from "../../app/features/studio/model/api";
-import { createStudioSession } from "../../app/features/studio/model/session";
+import { createStudioSession, type LiveMemory } from "../../app/features/studio/model/session";
 
 type Call = { path: string; body: Record<string, unknown> };
 type Answer = { status: number; body: unknown } | null;
@@ -23,8 +23,8 @@ function setup() {
   const clock = { now: 1_000_000 };
   const timers: { work: () => void; ms: number }[] = [];
   const current = () => timers.at(-1) ?? null;
-  let memory: number | null = null;
-  const remembered = { read: () => memory, write: (value: number | null) => void (memory = value) };
+  let memory: LiveMemory | null = null;
+  const remembered = { read: () => memory, write: (value: LiveMemory | null) => void (memory = value) };
   const session = createStudioSession({
     api: studioApi("default", send),
     remembered,
@@ -162,17 +162,17 @@ describe("what must not drop a running show", () => {
 
   it("keeps the memory of the show when a reload happens without network", async () => {
     const t = setup();
-    t.remembered.write(5);
+    t.remembered.write({ sinceMs: 5, leaseMs: 20_000 });
     t.override("/api/studio/sync", null);
     await t.session.resume();
-    expect(t.remembered.read()).toBe(5);
+    expect(t.remembered.read()).toEqual({ sinceMs: 5, leaseMs: 20_000 });
     await t.session.resume();
     expect(t.session.state()).toMatchObject({ phase: "live" });
   });
 
   it("goes back to the show rather than starting over it, when Go live is pressed after that", async () => {
     const t = setup();
-    t.remembered.write(5);
+    t.remembered.write({ sinceMs: 5, leaseMs: 20_000 });
     t.override("/api/studio/sync", null);
     await t.session.resume();
     expect(t.session.state()).toEqual({ phase: "off", problem: "rejoining" });
@@ -193,7 +193,7 @@ describe("after a reload", () => {
     const t = setup();
     await t.session.resume();
     expect(t.calls).toEqual([]);
-    t.remembered.write(5);
+    t.remembered.write({ sinceMs: 5, leaseMs: 20_000 });
     await t.session.resume();
     expect(t.session.state()).toMatchObject({ phase: "live", sinceMs: 5 });
   });
@@ -202,7 +202,7 @@ describe("after a reload", () => {
     const t = setup();
     const gone = vi.fn();
     t.session.subscribe(gone);
-    t.remembered.write(5);
+    t.remembered.write({ sinceMs: 5, leaseMs: 20_000 });
     t.override("/api/studio/sync", { status: 200, body: { status: "ok", live: false, sessionId: "s1" } });
     await t.session.resume();
     expect(t.session.state()).toEqual({ phase: "off", problem: "lost" });

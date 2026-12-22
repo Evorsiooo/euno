@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "../../../shared/ui/button";
 import { ConfirmDialog, Dialog } from "../../../shared/ui/dialog";
+import { useLeaveGuard } from "../../../shared/ui/use-leave-guard";
 import { TextField } from "../../../shared/ui/field";
 import { Notice } from "../../../shared/ui/notice";
 import { SelectField } from "../../../shared/ui/select";
@@ -48,7 +49,7 @@ export function PlaylistEditor({ playlist, limits, atLimit, onChanged, onOpen, o
   const [form, setForm] = useState<PlaylistForm>(saved);
   const [tried, setTried] = useState(false);
   const [message, setMessage] = useState<Message>(null);
-  const [leaving, setLeaving] = useState(false);
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
   const { pending, run } = useChange();
   const dirty = !sameForm(form, saved);
   const problem = tried ? formProblem(form, limits) : null;
@@ -56,12 +57,7 @@ export function PlaylistEditor({ playlist, limits, atLimit, onChanged, onOpen, o
   // A saved change arrives as a new `playlist`; the form follows it so "unsaved" means "different from what is saved".
   const savedKey = JSON.stringify(saved);
   useEffect(() => setForm(JSON.parse(savedKey) as PlaylistForm), [savedKey]);
-  useEffect(() => {
-    if (!dirty) return undefined;
-    const guard = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", guard);
-    return () => window.removeEventListener("beforeunload", guard);
-  }, [dirty]);
+  useLeaveGuard(dirty, (leave) => setLeaving(() => leave));
 
   const set = <K extends keyof PlaylistForm>(key: K, value: PlaylistForm[K]) => setForm({ ...form, [key]: value });
   const fail = (outcome: Exclude<Outcome, "ok">) => setMessage({ tone: "error", text: failureText(outcome) });
@@ -92,7 +88,7 @@ export function PlaylistEditor({ playlist, limits, atLimit, onChanged, onOpen, o
     });
   };
 
-  const back = () => (dirty ? setLeaving(true) : onBack());
+  const back = () => (dirty ? setLeaving(() => onBack) : onBack());
   return (
     <>
       <TopBar
@@ -104,7 +100,7 @@ export function PlaylistEditor({ playlist, limits, atLimit, onChanged, onOpen, o
         }
       />
       <div className="flex min-w-0 flex-col">
-        <LeaveDialog open={leaving} onStay={() => setLeaving(false)} onLeave={onBack} />
+        <LeaveDialog open={leaving !== null} onStay={() => setLeaving(null)} onLeave={() => leaving?.()} />
         <form onSubmit={submit} noValidate className="flex w-full max-w-180 min-w-0 flex-col gap-4 p-3 tablet:p-5" aria-label="Playlist details">
           <DetailFields form={form} limits={limits} problem={problem} onChange={set} />
           {message === null ? null : <Notice tone={message.tone}>{message.text}</Notice>}

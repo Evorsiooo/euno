@@ -32,7 +32,7 @@ async function mockAdmin(page: Page, mock: Mock): Promise<void> {
     const users = role === "dj" ? [{ id: uuid(2), username: "sam", role, createdAtUtcMs: 1 }] : [{ id: uuid(3), username: "admin", role, createdAtUtcMs: 1 }];
     return json(route, 200, { ok: true, users, next: null });
   });
-  await page.route("**/api/admin/playlists**", (route) => json(route, 200, { ok: true, playlists: [{ id: uuid(9), name: "Morning mix" }] }));
+  await page.route("**/api/admin/playlists**", (route) => json(route, 200, { ok: true, playlists: [{ id: uuid(9), name: "Morning mix", totalDurationMs: 42 * 60_000 }] }));
   await page.route("**/api/admin/schedule**", (route) => {
     const request = route.request();
     if (request.method() === "GET") {
@@ -79,6 +79,7 @@ test.describe("admin schedule", () => {
     const mock: Mock = { shows: [], posts: [] };
     await openAdmin(page, mock);
     await expect(page.getByText("No shows yet")).toBeVisible();
+    await expect(page.getByText("No shows in the next week.")).toBeVisible();
     await page.getByRole("button", { name: "New show", exact: true }).click();
     await page.getByRole("button", { name: "Save show" }).click();
     await expect(page.getByText("Enter a title.")).toBeVisible();
@@ -114,7 +115,7 @@ test.describe("admin schedule", () => {
     await expect(page.getByText("Removed.")).toBeVisible();
     expect(mock.posts[0]).toEqual({ path: "/delete", body: { id: uuid(1), scope: "one", date: "2026-12-28" } });
     // Back on the week that was being looked at.
-    await expect(page.getByText("Week of Monday 28 December")).toBeVisible();
+    await expect(page.getByText("28 Dec to 3 Jan")).toBeVisible();
   });
 
   test("a delete that fails says so on the form", async ({ page }) => {
@@ -122,22 +123,63 @@ test.describe("admin schedule", () => {
     await page.getByRole("button", { name: /^Edit Morning Show/ }).click();
     await page.getByRole("button", { name: "Delete show" }).click();
     await page.getByRole("button", { name: "Only this one" }).click();
-    await expect(page.getByRole("dialog")).toBeHidden();
+    // The question has closed, and the panel says what happened.
+    await expect(page.getByRole("button", { name: "Only this one" })).toBeHidden();
     await expect(page.getByRole("alert")).toContainText("Something went wrong");
+  });
+
+  test("the week is a timetable on a wide screen, and an empty hour starts a show then", async ({ page }) => {
+    await openAdmin(page, { shows: [show()], posts: [] });
+    const grid = page.getByRole("group", { name: "Week by hour" });
+    await expect(grid.getByRole("group", { name: "Monday 21 December" }).getByRole("button", { name: /^Edit Morning Show/ })).toBeVisible();
+    // The whole week fits a 900 px high window without scrolling.
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
+    await grid.getByRole("button", { name: "New show on Wednesday 23 December at 14:00" }).click();
+    await expect(page.getByLabel("Starts")).toHaveValue("14:00");
+    await expect(page.getByLabel("Date", { exact: true })).toHaveValue("2026-12-23");
+  });
+
+  test("a show longer than its playlist is marked, quietly", async ({ page }) => {
+    await openAdmin(page, { shows: [show()], posts: [] });
+    await page.getByRole("button", { name: /^Edit Morning Show.*not filled with music$/ }).filter({ visible: true }).click();
+    await expect(page.getByText("'Morning mix' has 42 min for a 90 min show")).toBeVisible();
+    await page.getByLabel("Length in minutes").fill("40");
+    await expect(page.getByText("Not filled with music:")).toBeHidden();
+  });
+
+  test("on a tablet the tools keep their words whole and short shows do not cover each other", async ({ page }) => {
+    const shows = [0, 1, 2].map((n) => show({ id: uuid(30 + n), title: `Quarter ${n}`, startTime: `12:${n === 0 ? "00" : n * 15}`, durationMinutes: 15 }));
+    await openAdmin(page, { shows, posts: [] }, 768);
+    const today = await page.getByRole("button", { name: "Today", exact: true }).boundingBox();
+    expect(today?.height).toBeLessThanOrEqual(48);
+    const boxes = [];
+    for (const n of [0, 1, 2]) boxes.push(await page.getByRole("button", { name: new RegExp(`^Edit Quarter ${n}`) }).boundingBox());
+    expect(boxes[0]!.y + boxes[0]!.height).toBeLessThanOrEqual(boxes[1]!.y);
+    expect(boxes[1]!.y + boxes[1]!.height).toBeLessThanOrEqual(boxes[2]!.y);
+    await expectFits(page);
+  });
+
+  test("a show ending just after midnight does not stretch the hours", async ({ page }) => {
+    await openAdmin(page, { shows: [show({ startDate: "2026-12-22", startTime: "22:05" , durationMinutes: 120 })], posts: [] });
+    // 24 tight hours, not a grid several screens tall.
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
   });
 
   test("leaving with unsaved changes asks first", async ({ page }) => {
     await openAdmin(page, { shows: [show()], posts: [] });
     await page.getByRole("button", { name: /^Edit Morning Show/ }).click();
     await page.getByLabel("Title").fill("Half typed");
-    await page.getByRole("button", { name: "Back to schedule" }).click();
+    await page.getByRole("button", { name: "Close" }).click();
     await page.getByRole("button", { name: "Keep editing" }).click();
     await expect(page.getByLabel("Title")).toHaveValue("Half typed");
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Leave without saving" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
   });
 
   test("the show on air is marked, and Month and Day views work", async ({ page }) => {
     await openAdmin(page, { shows: [show()], posts: [] });
-    await expect(page.getByText("On now")).toBeVisible();
+    await expect(page.getByRole("button", { name: /on now/ }).filter({ visible: true })).toBeVisible();
     await page.getByRole("tab", { name: "Month" }).click();
     await expect(page.getByRole("button", { name: /^Edit Morning Show/ })).toHaveCount(2);
     await page.getByRole("tab", { name: "Day" }).click();
@@ -160,9 +202,12 @@ test.describe("public schedule", () => {
   test("lists the week in the visitor's time zone and marks the show on now", async ({ page }) => {
     await openPublic(page, publicShows);
     await expect(page.getByText("Times in your time zone: Europe/Paris")).toBeVisible();
-    await expect(page.getByText("On now").filter({ visible: true })).toBeVisible();
-    await expect(page.getByText("09:30 to 11:00").filter({ visible: true })).toBeVisible();
-    await expect(page.getByText("Late Session").filter({ visible: true })).toBeVisible();
+    await expect(page.getByText(/On now/).filter({ visible: true })).toBeVisible();
+    // Wide screen: the week is a timetable, and a block opens the show's words.
+    await page.getByRole("button", { name: /^Morning Show, Monday 21 December, 09:30 to 11:00, on now$/ }).click();
+    await expect(page.getByRole("dialog")).toContainText("Coffee and new music");
+    await page.getByRole("button", { name: "Close" }).click();
+    await expect(page.getByRole("button", { name: /^Late Session/ })).toBeVisible();
   });
 
   test("a phone shows one day at a time", async ({ page }) => {
@@ -171,6 +216,15 @@ test.describe("public schedule", () => {
     await expect(page.getByText("Late Session").filter({ visible: true })).toBeHidden();
     await page.getByRole("group", { name: "Day" }).getByRole("button", { name: /23/ }).click();
     await expect(page.getByText("Late Session").filter({ visible: true })).toBeVisible();
+  });
+
+  test("a show past midnight is on both days of the phone list", async ({ page }) => {
+    const night = { showId: uuid(8), title: "Night Shift", description: "", hosts: [], startUtcMs: Date.parse("2026-12-22T22:00:00Z"), endUtcMs: Date.parse("2026-12-23T00:00:00Z") };
+    await openPublic(page, [night], 375);
+    for (const day of [/22/, /23/]) {
+      await page.getByRole("group", { name: "Day" }).getByRole("button", { name: day }).click();
+      await expect(page.getByText("Night Shift").filter({ visible: true })).toBeVisible();
+    }
   });
 
   test("says when nothing is scheduled, and when it cannot load", async ({ page }) => {
@@ -197,4 +251,45 @@ test.describe("widths and themes", () => {
       });
     }
   }
+});
+
+test.describe("show artwork", () => {
+  // A 1x1 png.
+  const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+
+  async function mockPictures(page: Page, calls: string[]) {
+    await page.route("**/api/station-settings", (route) => json(route, 200, { ok: true, settings: { images: { maxUploadBytes: 1_000_000, maxDimensionPx: 1024, qualityPercent: 85 } } }));
+    await page.route("**/api/admin/images/**", (route) => {
+      const step = new URL(route.request().url()).pathname.split("/").pop() ?? "";
+      calls.push(step);
+      return json(route, 200, step === "start" ? { ok: true, status: "upload", uploadId: uuid(70), uploadUrl: "https://media.test/put", contentType: "image/png" } : { ok: true, url: null });
+    });
+    await page.route("https://media.test/put", (route) => {
+      calls.push("put");
+      return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "PUT" } });
+    });
+  }
+
+  test("a chosen picture is uploaded after the show is saved", async ({ page }) => {
+    const calls: string[] = [];
+    const mock: Mock = { shows: [show()], posts: [] };
+    await openAdmin(page, mock);
+    await mockPictures(page, calls);
+    await page.getByRole("button", { name: /^Edit Morning Show/ }).click();
+    await page.getByLabel("Artwork (optional)").setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: PNG });
+    await page.getByRole("button", { name: "Save show" }).click();
+    await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+    expect(calls).toEqual(["start", "put", "attach"]);
+  });
+
+  test("a file that is not a picture leaves the show saved and says so", async ({ page }) => {
+    const calls: string[] = [];
+    await openAdmin(page, { shows: [show()], posts: [] });
+    await mockPictures(page, calls);
+    await page.getByRole("button", { name: /^Edit Morning Show/ }).click();
+    await page.getByLabel("Artwork (optional)").setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: Buffer.from("not a picture") });
+    await page.getByRole("button", { name: "Save show" }).click();
+    await expect(page.getByText("Saved, but that file cannot be used as a picture.")).toBeVisible();
+    expect(calls).toEqual([]);
+  });
 });

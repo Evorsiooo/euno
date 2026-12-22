@@ -26,6 +26,8 @@ export type StationSettings = {
   readonly accentHue: number;
   readonly accentChroma: number;
   readonly themeDefault: ThemeChoice;
+  /** The uploaded station logo, or null. */
+  readonly logoUrl: string | null;
 };
 
 /** What the screens use until the read answers, and when it never does. The same seed values the server starts from. */
@@ -37,6 +39,7 @@ export const STATION_FALLBACK: StationSettings = {
   accentHue: DEFAULT_ACCENT_HUE,
   accentChroma: DEFAULT_ACCENT_CHROMA,
   themeDefault: DEFAULT_THEME_CHOICE,
+  logoUrl: null,
 };
 
 function textOr(value: unknown, fallback: string, allowEmpty = false): string {
@@ -55,7 +58,9 @@ export function stationFromAnswer(body: unknown): StationSettings {
   const hue = numberOr(field(look, "accentHue"), 0, 360, STATION_FALLBACK.accentHue);
   const chroma = numberOr(field(look, "accentChroma"), 0, MAX_ACCENT_CHROMA, STATION_FALLBACK.accentChroma);
   const readable = accentLabelContrast(hue, chroma) >= MIN_ACCENT_LABEL_CONTRAST;
+  const logoUrl = field(body, "logoUrl");
   return {
+    logoUrl: typeof logoUrl === "string" ? logoUrl : null,
     name: textOr(field(station, "name"), STATION_FALLBACK.name),
     tagline: textOr(field(station, "tagline"), STATION_FALLBACK.tagline, true),
     timeZone: textOr(field(station, "timeZone"), STATION_FALLBACK.timeZone),

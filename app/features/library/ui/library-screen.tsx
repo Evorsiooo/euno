@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type MutableRefObject, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type MutableRefObject, type ReactNode } from "react";
 import { Button } from "../../../shared/ui/button";
 import { ConfirmDialog, Dialog } from "../../../shared/ui/dialog";
 import { TextField } from "../../../shared/ui/field";
 import { Skeleton } from "../../../shared/ui/loading";
 import { Notice } from "../../../shared/ui/notice";
 import { EmptyState, ErrorState } from "../../../shared/ui/states";
+import { useLeaveGuard } from "../../../shared/ui/use-leave-guard";
 import { cx } from "../../../shared/ui/cx";
 import { Strip } from "../../../shared/ui/strip";
 import { isRowClick, PHONE_HIDDEN, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "../../../shared/ui/table";
@@ -148,12 +149,11 @@ export function LibraryScreen({ addTracks, uploads, reloadRef }: { addTracks?: R
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [opened, setOpened] = useState<TrackRow | null>(null);
   const removal = useLibraryAction();
-  const dirty = useRef(false);
-  const setDirty = useCallback((value: boolean) => {
-    dirty.current = value;
-  }, []);
-  // The track clicked while the open one has unsaved typing.
-  const [next, setNext] = useState<TrackRow | null>(null);
+  const [dirty, setDirty] = useState(false);
+  // What to do once the person agrees to drop the unsaved typing: open another track, close, or leave the screen.
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  const unlessDirty = (go: () => void) => (dirty ? setLeaving(() => go) : go());
+  useLeaveGuard(dirty, (leave) => setLeaving(() => leave));
   const searchRef = useRef<HTMLFormElement>(null);
 
   // Forget a selection that is no longer on screen (a new search, or tracks that were deleted).
@@ -186,16 +186,14 @@ export function LibraryScreen({ addTracks, uploads, reloadRef }: { addTracks?: R
   const filtered = search !== "" || jingle !== "all";
   // The row as last loaded, so a save shows the new values while the panel stays open.
   const editing = (state.status === "ready" ? state.tracks.find((t) => t.id === opened?.id) : undefined) ?? opened;
-  const edit = (track: TrackRow) => {
-    if (opened !== null && track.id !== opened.id && dirty.current) setNext(track);
-    else setOpened(track);
-  };
+  const edit = (track: TrackRow) => (track.id === opened?.id ? undefined : unlessDirty(() => setOpened(track)));
   const close = () => {
     const id = opened?.id;
-    dirty.current = false;
-    setOpened(null);
-    // Back to the row that opened the panel.
-    setTimeout(() => document.querySelector<HTMLElement>(`[data-edit="${id}"]`)?.focus(), 0);
+    unlessDirty(() => {
+      setOpened(null);
+      // Back to the row that opened the panel.
+      setTimeout(() => document.querySelector<HTMLElement>(`[data-edit="${id}"]`)?.focus(), 0);
+    });
   };
 
   return (
@@ -243,14 +241,14 @@ export function LibraryScreen({ addTracks, uploads, reloadRef }: { addTracks?: R
           />
         </div>
         <EditTrackPane track={editing} onClose={close} onSaved={reload} onDirty={setDirty} />
-        <Dialog open={next !== null} onOpenChange={(open) => (open ? undefined : setNext(null))} title="Leave without saving?" description="Your changes to this track are not saved." closeLabel="Keep editing">
+        <Dialog open={leaving !== null} onOpenChange={(open) => (open ? undefined : setLeaving(null))} title="Leave without saving?" description="Your changes to this track are not saved." closeLabel="Keep editing">
           <Button
             variant="danger"
             className="self-start"
             onClick={() => {
-              dirty.current = false;
-              setOpened(next);
-              setNext(null);
+              setDirty(false);
+              setLeaving(null);
+              leaving?.();
             }}
           >
             Leave without saving

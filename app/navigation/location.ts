@@ -19,9 +19,19 @@ export function usePathname(): string {
   return useSyncExternalStore(subscribe, () => window.location.pathname, () => "/");
 }
 
+/**
+ * Sent before leaving a screen, with the way to carry on. A screen with unsaved typing cancels it and asks the person
+ * (`shared/ui/use-leave-guard.ts`, which also handles Back).
+ */
+const LEAVE = "euno:leave";
+
 /** Moves to another screen without reloading the page, and adds one history entry. */
 export function navigate(path: string): void {
   if (window.location.pathname === path) return;
+  if (window.dispatchEvent(new CustomEvent(LEAVE, { cancelable: true, detail: () => move(path) }))) move(path);
+}
+
+function move(path: string): void {
   window.history.pushState(null, "", path);
   window.dispatchEvent(new Event(CHANGE));
   window.scrollTo(0, 0);

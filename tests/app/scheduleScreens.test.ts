@@ -45,7 +45,7 @@ describe("admin schedule model", () => {
 });
 
 describe("public schedule model", () => {
-  const show = (start: string, end: string) => ({ showId: start, title: "t", description: "", hosts: [], startUtcMs: Date.parse(start), endUtcMs: Date.parse(end) });
+  const show = (start: string, end: string) => ({ showId: start, title: "t", description: "", hosts: [], artworkUrl: null, startUtcMs: Date.parse(start), endUtcMs: Date.parse(end) });
 
   it("lists a show that began yesterday and is still on under today", () => {
     const week = weekFrom([show("2026-12-20T23:00:00Z", "2026-12-21T02:00:00Z")], Date.parse("2026-12-21T01:00:00Z"), "UTC", Date.parse("2026-12-24T00:00:00Z"));
