@@ -43,6 +43,7 @@ export type TrackRow = {
   readonly artist: string;
   readonly durationMs: number;
   readonly isJingle: boolean;
+  readonly coverUrl: string | null;
 };
 
 /** What the form holds while someone types. Numbers stay text until saved. */
@@ -168,7 +169,8 @@ export function tracksFromAnswer(body: unknown): { readonly tracks: readonly Tra
     const artist = field(item, "artist");
     const duration = num(item, "durationMs");
     if (typeof id !== "string" || typeof title !== "string" || typeof artist !== "string" || duration === null) return null;
-    tracks.push({ id, title, artist, durationMs: duration, isJingle: field(item, "isJingle") === true });
+    const coverUrl = field(item, "coverUrl");
+    tracks.push({ id, title, artist, durationMs: duration, isJingle: field(item, "isJingle") === true, coverUrl: typeof coverUrl === "string" ? coverUrl : null });
   }
   return { tracks, next: next ?? null };
 }

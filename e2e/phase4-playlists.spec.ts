@@ -70,7 +70,7 @@ async function mockRoutes(page: Page, mock: Mock): Promise<void> {
         const tracks = (target?.tracks ?? []).map((t, position) => ({ ...(SONGS.find((s) => s.id === t) as Song), album: "", position }));
         return json(route, 200, { ok: true, tracks, next: null });
       }
-      return json(route, 200, { ok: true, playlists: mock.items.map(rowOf), limits: LIMITS });
+      return json(route, 200, { ok: true, playlists: [...mock.items].sort((a, b) => a.name.localeCompare(b.name)).map(rowOf), limits: LIMITS });
     }
     const body = JSON.parse(req.postData() ?? "{}") as Record<string, unknown>;
     mock.posts.push({ path: url.pathname.replace("/api/admin/playlists", ""), body });
@@ -83,7 +83,7 @@ async function open(page: Page, mock: Mock, width = 1280, theme: "light" | "dark
   await mockRoutes(page, mock);
   await openPage(page, "/admin/playlists", { width, height: 800 }, theme);
 }
-const row = (page: Page, name: string) => page.getByRole("row", { name: new RegExp(`^${name}\\b`) });
+const row = (page: Page, name: string) => page.getByRole("region", { name: "All playlists" }).getByRole("button", { name: new RegExp(`^${name}\\b`) });
 
 test.describe("list", () => {
   test("first run says so and offers New playlist", async ({ page }) => {
@@ -174,11 +174,11 @@ test.describe("editor", () => {
   });
 
   test("leaving with unsaved changes asks first", async ({ page }) => {
-    await open(page, fresh([item()]));
-    await row(page, "Morning mix").getByRole("button", { name: "Edit Morning mix" }).click();
+    await open(page, fresh([item()]), 375);
+    await row(page, "Morning mix").click();
     await page.getByRole("button", { name: "Back to playlists" }).click();
     await expect(row(page, "Morning mix")).toBeVisible();
-    await row(page, "Morning mix").getByRole("button", { name: "Edit Morning mix" }).click();
+    await row(page, "Morning mix").click();
     await page.getByLabel("Name").fill("Changed");
     await page.getByRole("button", { name: "Back to playlists" }).click();
     await expect(page.getByText("Leave without saving?")).toBeVisible();
@@ -189,14 +189,45 @@ test.describe("editor", () => {
     await expect(row(page, "Morning mix")).toBeVisible();
   });
 
+  test("on a wide screen the list stays, the first playlist shows, and picking another asks about unsaved changes", async ({ page }) => {
+    await open(page, fresh([item(), item({ id: uuid(51), name: "Week nights" })]));
+    await expect(page.getByLabel("Name")).toHaveValue("Morning mix");
+    await page.getByLabel("Name").fill("Changed");
+    await row(page, "Week nights").click();
+    await page.getByRole("button", { name: "Keep editing" }).click();
+    await expect(page.getByLabel("Name")).toHaveValue("Changed");
+    await row(page, "Week nights").click();
+    await page.getByRole("button", { name: "Leave without saving" }).click();
+    await expect(page.getByLabel("Name")).toHaveValue("Week nights");
+  });
+
+  test("renaming the playlist that opened by itself keeps it on screen and says Saved", async ({ page }) => {
+    await open(page, fresh([item({ name: "Alpha" }), item({ id: uuid(51), name: "Evening" })]));
+    await expect(page.getByLabel("Name")).toHaveValue("Alpha");
+    await page.getByLabel("Name").fill("Zulu");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Saved.", { exact: true })).toBeInViewport();
+    await expect(row(page, "Zulu")).toHaveAttribute("aria-current", "true");
+    await expect(page.getByLabel("Name")).toHaveValue("Zulu");
+  });
+
+  for (const width of [320, 768, 1024, 1280]) {
+    test(`a sequential playlist's track keeps its buttons on the title's line at ${width}px`, async ({ page }) => {
+      await open(page, fresh([item({ mode: "sequential", tracks: [uuid(1), uuid(2)] })]), width);
+      if (width < 1024) await row(page, "Morning mix").click();
+      const track = page.getByRole("list", { name: "Tracks in this playlist" }).getByRole("listitem").first();
+      await expect(track).toBeVisible();
+      expect((await track.boundingBox())?.height).toBeLessThan(80);
+    });
+  }
+
   test("adding a track does not throw away unsaved details", async ({ page }) => {
     await open(page, fresh([item()]));
-    await row(page, "Morning mix").getByRole("button", { name: "Edit Morning mix" }).click();
+    await row(page, "Morning mix").click();
     await page.getByLabel("Name").fill("Typed but not saved");
-    await page.getByRole("button", { name: "Add tracks" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Add Song 1 by Artist 1" }).click();
-    await expect(page.getByRole("dialog").getByText('Added "Song 1".')).toBeVisible();
-    await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
+    await page.getByLabel("Search the Library").fill("song 1");
+    await page.getByRole("button", { name: "Add Song 1 by Artist 1" }).click();
+    await expect(page.getByText('Added "Song 1".')).toBeVisible();
     await expect(page.getByRole("heading", { name: "Tracks (1)" })).toBeVisible();
     await expect(page.getByLabel("Name")).toHaveValue("Typed but not saved");
   });
@@ -204,7 +235,7 @@ test.describe("editor", () => {
   test("delete names the playlist, keeps the tracks, and nothing is sent until confirmed", async ({ page }) => {
     const mock = fresh([item()]);
     await open(page, mock);
-    await row(page, "Morning mix").getByRole("button", { name: "Edit Morning mix" }).click();
+    await row(page, "Morning mix").click();
     await page.getByRole("button", { name: "Delete playlist" }).click();
     await expect(page.getByText('Delete "Morning mix"?')).toBeVisible();
     await expect(page.getByText("Tracks stay in the Library.")).toBeVisible();
@@ -220,7 +251,7 @@ test.describe("when it plays", () => {
   test("choosing days, a time range and a date sends them, and a range without an end is refused first", async ({ page }) => {
     const mock = fresh([item({})]);
     await open(page, mock);
-    await page.getByRole("button", { name: "Edit Morning mix" }).click();
+    await row(page, "Morning mix").click();
     await page.getByRole("switch", { name: "Only at certain times" }).click();
     for (const day of ["Saturday", "Sunday"]) await page.getByRole("checkbox", { name: day }).click();
     await page.getByRole("button", { name: "Add time range" }).click();
@@ -240,7 +271,7 @@ test.describe("tracks", () => {
   test("Up and Down show only for a sequential playlist, and moving changes the order", async ({ page }) => {
     const mock = fresh([item({ mode: "sequential", tracks: [uuid(1), uuid(2), uuid(3)] })]);
     await open(page, mock);
-    await row(page, "Morning mix").getByRole("button", { name: "Edit Morning mix" }).click();
+    await row(page, "Morning mix").click();
     await expect(page.getByRole("button", { name: "Move Song 1 by Artist 1 up" })).toBeDisabled();
     await page.getByRole("button", { name: "Move Song 3 by Artist 3 up" }).click();
     await expect(page.getByRole("listitem").nth(1)).toContainText("Song 3");
@@ -250,7 +281,7 @@ test.describe("tracks", () => {
   test("a general playlist has no move buttons, and Remove says what was removed", async ({ page }) => {
     const mock = fresh([item({ tracks: [uuid(1), uuid(2)] })]);
     await open(page, mock);
-    await row(page, "Morning mix").getByRole("button", { name: "Edit Morning mix" }).click();
+    await row(page, "Morning mix").click();
     await expect(page.getByRole("button", { name: /Move Song/ })).toHaveCount(0);
     await page.getByRole("button", { name: "Remove Song 1 by Artist 1" }).click();
     await expect(page.getByText('Removed "Song 1".')).toBeVisible();
@@ -259,26 +290,18 @@ test.describe("tracks", () => {
 
   test("adding a track already in the playlist says so", async ({ page }) => {
     await open(page, fresh([item({ tracks: [uuid(1)] })]));
-    await row(page, "Morning mix").getByRole("button", { name: "Edit Morning mix" }).click();
-    await page.getByRole("button", { name: "Add tracks" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Add Song 1 by Artist 1" }).click();
-    await expect(page.getByRole("dialog").getByText('"Song 1" is already in this playlist.')).toBeVisible();
-    await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.getByLabel("Search the Library").fill("song 1");
+    await page.getByRole("button", { name: "Add Song 1 by Artist 1" }).click();
     await expect(page.getByText('"Song 1" is already in this playlist.')).toBeVisible();
   });
 
   test("searching the Library narrows the list, and no match says so", async ({ page }) => {
     await open(page, fresh([item()]));
-    await row(page, "Morning mix").getByRole("button", { name: "Edit Morning mix" }).click();
-    await page.getByRole("button", { name: "Add tracks" }).click();
-    const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Search the Library").fill("song 2");
-    await dialog.getByRole("button", { name: "Search" }).click();
-    await expect(dialog.getByRole("button", { name: /^Add / })).toHaveCount(1);
-    await dialog.getByLabel("Search the Library").fill("zzz");
-    await dialog.getByRole("button", { name: "Search" }).click();
-    await expect(dialog.getByText("No tracks match.")).toBeVisible();
+    const search = page.getByLabel("Search the Library");
+    await search.fill("song 2");
+    await expect(page.getByRole("list", { name: "Found tracks" }).getByRole("listitem")).toHaveCount(1);
+    await search.fill("zzz");
+    await expect(page.getByText("No tracks match.")).toBeVisible();
   });
 });
 
@@ -288,7 +311,7 @@ test.describe("layout", () => {
       test(`list and editor fit at ${width}px in ${theme}`, async ({ page }) => {
         await open(page, fresh([item({ name: "A very long playlist name that has to wrap on a small screen", mode: "sequential", tracks: [uuid(1), uuid(2)] })]), width, theme);
         expect((await measureWidth(page)).overflowing).toEqual([]);
-        await page.getByRole("button", { name: /^Edit / }).click();
+        await page.getByRole("button", { name: /^A very long playlist name/ }).click();
         await expect(page.getByRole("heading", { name: "Tracks (2)" })).toBeVisible();
         const sizes = await measureWidth(page);
         expect(sizes.scrollWidth).toBeLessThanOrEqual(sizes.windowWidth);

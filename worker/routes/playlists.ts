@@ -19,6 +19,8 @@ export interface PlaylistLimits {
 /** What the playlist routes need from the host (built in `worker/playlists.ts`). */
 export interface PlaylistRuntime {
   readonly settings: () => Promise<PlaylistLimits>;
+  /** Track pictures, for those that have one. */
+  coverUrls?(ids: readonly string[]): Promise<ReadonlyMap<string, string>>;
   list(): Promise<{ readonly playlists: readonly Playlist[]; readonly limits: PlaylistLimits }>;
   /** Null when the playlist does not exist. */
   tracks(id: string, after?: { readonly position: number; readonly trackId: string }): Promise<{ readonly tracks: readonly PlaylistTrack[]; readonly more: boolean } | null>;
@@ -104,7 +106,10 @@ export function createPlaylistRoutes<TBindings>(services?: PlaylistRouteServices
         const page = await runtime.tracks(input.id, input.after === undefined ? undefined : { position: Number(position), trackId });
         if (page === null) return notFound();
         const last = page.tracks.at(-1);
-        return noStore(Response.json({ ok: true, tracks: page.tracks, next: page.more && last !== undefined ? `${last.position}.${last.id}` : null }));
+        // A missing picture never stops the list.
+        const covers = await runtime.coverUrls?.(page.tracks.map((t) => t.id)).catch(() => undefined);
+        const tracks = page.tracks.map((t) => ({ ...t, coverUrl: covers?.get(t.id) ?? null }));
+        return noStore(Response.json({ ok: true, tracks, next: page.more && last !== undefined ? `${last.position}.${last.id}` : null }));
       },
     }),
     defineRoute({

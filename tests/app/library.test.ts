@@ -83,3 +83,12 @@ describe("cue point text", () => {
     expect(lengthText(3_725_000)).toBe("1:02:05");
   });
 });
+
+describe("track pictures", () => {
+  const item = { id: "a", title: "T", artist: "", album: "", durationMs: 1, cues: { startMs: null, introMs: null, outroMs: null, endMs: null } };
+
+  it("reads the picture address and date, and does without them", () => {
+    const rows = pageFromAnswer({ tracks: [{ ...item, coverUrl: "https://x/c.png", createdAtUtcMs: 5 }, item], next: null })?.tracks;
+    expect(rows?.map((row) => [row.coverUrl, row.createdAtUtcMs])).toEqual([["https://x/c.png", 5], [null, 0]]);
+  });
+});

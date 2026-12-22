@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type MutableRefObject, type ReactNode } from "react";
 import { Button } from "../../../shared/ui/button";
+import { Cover } from "../../../shared/ui/media";
 import { ConfirmDialog, Dialog } from "../../../shared/ui/dialog";
 import { TextField } from "../../../shared/ui/field";
 import { Skeleton } from "../../../shared/ui/loading";
@@ -8,7 +9,7 @@ import { EmptyState, ErrorState } from "../../../shared/ui/states";
 import { useLeaveGuard } from "../../../shared/ui/use-leave-guard";
 import { cx } from "../../../shared/ui/cx";
 import { Strip } from "../../../shared/ui/strip";
-import { isRowClick, PHONE_HIDDEN, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "../../../shared/ui/table";
+import { isRowClick, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "../../../shared/ui/table";
 import { Tabs } from "../../../shared/ui/tabs";
 import { Checkbox } from "../../../shared/ui/toggle";
 import { TopBar } from "../../../shared/ui/top-bar";
@@ -24,10 +25,14 @@ const FILTERS = [
   { id: "no", label: "Not jingles" },
 ] as const;
 
+const addedText = (ms: number): string => (ms === 0 ? "" : new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }));
+
 type RowsProps = { tracks: readonly TrackRow[]; selected: ReadonlySet<string>; onToggle: (id: string) => void; onToggleAll: () => void; onEdit: (track: TrackRow) => void; openId: string | null };
 
 function Rows({ tracks, selected, onToggle, onToggleAll, onEdit, openId }: RowsProps) {
   const all = tracks.length > 0 && tracks.every((t) => selected.has(t.id));
+  // With a track open the pane needs the room, so album and date give it up.
+  const wideOnly = openId === null ? "desktop:table-cell" : "";
   return (
     <Table label="Tracks" columns="fixed">
       <TableHead>
@@ -36,10 +41,11 @@ function Rows({ tracks, selected, onToggle, onToggleAll, onEdit, openId }: RowsP
             <Checkbox label="" aria-label="Select all shown tracks" checked={all} onCheckedChange={onToggleAll} />
           </TableHeaderCell>
           <TableHeaderCell>Title</TableHeaderCell>
-          <TableHeaderCell className={cx("w-1/4", PHONE_HIDDEN)}>Artist</TableHeaderCell>
-          <TableHeaderCell className="hidden w-1/5 desktop:table-cell">Album</TableHeaderCell>
-          <TableHeaderCell numeric className="w-22">Length</TableHeaderCell>
-          <TableHeaderCell className={cx("w-20", PHONE_HIDDEN)}>Jingle</TableHeaderCell>
+          <TableHeaderCell className="hidden w-1/4 wide:table-cell">Artist</TableHeaderCell>
+          <TableHeaderCell className={cx("hidden w-1/5", wideOnly)}>Album</TableHeaderCell>
+          <TableHeaderCell numeric className="w-16 tablet:w-22">Length</TableHeaderCell>
+          <TableHeaderCell className="hidden w-20 wide:table-cell">Jingle</TableHeaderCell>
+          <TableHeaderCell className={cx("hidden w-30", wideOnly)}>Added</TableHeaderCell>
         </TableRow>
       </TableHead>
       <TableBody>
@@ -49,20 +55,24 @@ function Rows({ tracks, selected, onToggle, onToggleAll, onEdit, openId }: RowsP
               <Checkbox label="" aria-label={`Select ${track.title}`} checked={selected.has(track.id)} onCheckedChange={() => onToggle(track.id)} />
             </TableCell>
             <TableCell>
-              <button type="button" aria-label={`Edit ${track.title}`} data-edit={track.id} onClick={() => onEdit(track)} className="flex min-h-touch w-full min-w-0 flex-col justify-center text-left">
+              <button type="button" aria-label={`Edit ${track.title}`} data-edit={track.id} onClick={() => onEdit(track)} className="flex min-h-touch w-full min-w-0 items-center gap-3 text-left">
+                <Cover url={track.coverUrl} />
+                <span className="flex min-w-0 flex-1 flex-col">
                 <span className="w-full truncate font-semibold">{track.title}</span>
-                {/* On a phone the artist and the jingle mark move under the title, where their columns are hidden. */}
+                {/* Below the wide width the artist and the jingle mark move under the title, where their columns are hidden. */}
                 {track.artist === "" && !track.isJingle ? null : (
-                  <span className="w-full truncate text-caption text-fg-muted tablet:hidden">{track.artist === "" ? "Jingle" : track.artist}</span>
+                  <span className="w-full truncate text-caption text-fg-muted wide:hidden">{[track.artist, track.isJingle ? "Jingle" : ""].filter(Boolean).join(" · ")}</span>
                 )}
+                </span>
               </button>
             </TableCell>
-            <TableCell truncate className={PHONE_HIDDEN}>{track.artist}</TableCell>
-            <TableCell truncate className="hidden text-fg-muted desktop:table-cell">{track.album}</TableCell>
+            <TableCell truncate className="hidden wide:table-cell">{track.artist}</TableCell>
+            <TableCell truncate className={cx("hidden text-fg-muted", wideOnly)}>{track.album}</TableCell>
             <TableCell numeric className="whitespace-nowrap text-fg-muted">{lengthText(track.durationMs)}</TableCell>
-            <TableCell className={PHONE_HIDDEN}>
+            <TableCell className="hidden wide:table-cell">
               {track.isJingle ? <span className="rounded-pill bg-synced-soft px-2 py-0.5 text-caption font-semibold text-synced">Jingle</span> : null}
             </TableCell>
+            <TableCell className={cx("hidden whitespace-nowrap text-fg-muted", wideOnly)}>{addedText(track.createdAtUtcMs)}</TableCell>
           </TableRow>
         ))}
       </TableBody>
