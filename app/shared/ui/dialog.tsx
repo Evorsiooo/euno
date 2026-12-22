@@ -61,7 +61,10 @@ export function Dialog({ trigger, open, onOpenChange, title, description, closeL
 }
 
 export type ConfirmDialogProps = {
-  trigger: ReactElement;
+  /** The control that opens it. Leave it out to open the dialog from state with `open` and `onOpenChange`. */
+  trigger?: ReactElement;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   /** Names the thing and the result, for example "End the broadcast?". */
   title: string;
   /** What will happen and whether it can be undone. */
@@ -76,10 +79,10 @@ export type ConfirmDialogProps = {
 };
 
 /** Confirmation for serious or irreversible actions only (design guide section 3). Never default to the destructive choice. */
-export function ConfirmDialog({ trigger, title, description, confirmLabel, cancelLabel, onConfirm, tone = "danger" }: ConfirmDialogProps) {
+export function ConfirmDialog({ trigger, open, onOpenChange, title, description, confirmLabel, cancelLabel, onConfirm, tone = "danger" }: ConfirmDialogProps) {
   return (
-    <AlertDialog.Root>
-      <AlertDialog.Trigger render={trigger} />
+    <AlertDialog.Root {...(open === undefined ? {} : { open })} {...(onOpenChange === undefined ? {} : { onOpenChange: (next: boolean) => onOpenChange(next) })}>
+      {trigger === undefined ? null : <AlertDialog.Trigger render={trigger} />}
       <AlertDialog.Portal>
         <AlertDialog.Backdrop className={BACKDROP} />
         <AlertDialog.Viewport className={VIEWPORT}>

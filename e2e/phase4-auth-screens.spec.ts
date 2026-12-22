@@ -200,7 +200,8 @@ test.describe("layout and keyboard", () => {
           const metrics = await page.evaluate(() => ({
             scrollWidth: document.documentElement.scrollWidth,
             clientWidth: document.documentElement.clientWidth,
-            small: [...document.querySelectorAll<HTMLElement>("button, input, a")]
+            // The skip link is shown, at full size, only when it has focus.
+            small: [...document.querySelectorAll<HTMLElement>("button, input, a:not(.sr-only)")]
               .map((el) => ({ name: el.getAttribute("aria-label") ?? el.textContent ?? el.id, h: el.getBoundingClientRect().height }))
               .filter((c) => c.h < 44),
           }));

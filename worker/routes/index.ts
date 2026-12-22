@@ -1,4 +1,5 @@
 import type { RegisteredRoute } from "../http/defineRoute";
+import { createExternalAuthRoutes, type ExternalAuthRouteServices } from "./externalAuth";
 import { createAuditRoutes, type AuditRouteServices } from "./audit";
 import { createAccountRoutes, type AccountRouteServices } from "./accounts";
 import { createAdminCleanupRoutes, type CleanupRouteServices } from "./cleanup";
@@ -29,6 +30,7 @@ export type { LibraryRouteServices, LibraryRuntime } from "./library";
 export type { PlaylistRouteServices, PlaylistRuntime } from "./playlists";
 export type { AuditRouteServices, AuditRuntime } from "./audit";
 export type { AccountRouteServices, AccountRuntime } from "./accounts";
+export type { ExternalAuthRouteServices, ExternalAuthRuntime } from "./externalAuth";
 export type { CleanupAdminServices, CleanupRouteServices } from "./cleanup";
 export type { SettingsRouteServices, SettingsRuntime } from "./settings";
 export type { StudioLeaseRouteServices } from "./studioLease";
@@ -48,6 +50,7 @@ export interface WorkerRouteServices<TBindings>
     CleanupRouteServices<TBindings>,
     SettingsRouteServices<TBindings>,
     AccountRouteServices<TBindings>,
+    ExternalAuthRouteServices<TBindings>,
     AuditRouteServices<TBindings>,
     LibraryRouteServices<TBindings>,
     PlaylistRouteServices<TBindings>,
@@ -73,6 +76,7 @@ export function createApiRoutes<TBindings>(
     ...createSettingsRoutes<TBindings>(services),
     ...createStudioLeaseRoutes<TBindings>(services),
     ...createAccountRoutes<TBindings>(services),
+    ...createExternalAuthRoutes<TBindings>(services),
     ...createUserAdminRoutes<TBindings>(services),
     ...createAuditRoutes<TBindings>(services),
     ...createSetupRoutes<TBindings>(services),

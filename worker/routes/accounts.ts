@@ -7,6 +7,8 @@ import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRout
 
 /** What the account routes need from the running app. Null from the resolver means "not set up": the routes answer 503. */
 export interface AccountRuntime {
+  /** The outside provider's button text, or null when there is none. */
+  readonly externalLabel: string | null;
   readonly service: AccountOperations;
   readonly issueSessionCookie: (input: {
     readonly userId: string;
@@ -140,7 +142,7 @@ function sessionRoutes<TBindings>(resolve: Resolve<TBindings>, settings?: Settin
         }
         const server = await settings?.resolveSettings?.(bindings)?.get("server");
         return Response.json(
-          { ok: true, rules: await accounts.service.rules() },
+          { ok: true, rules: await accounts.service.rules(), external: accounts.externalLabel === null ? null : { label: accounts.externalLabel } },
           server === undefined ? undefined : { headers: { "cache-control": publicCacheControl(server) } },
         );
       },

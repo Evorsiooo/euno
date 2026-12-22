@@ -42,6 +42,8 @@ import { LISTENER_VOICE_GROUP } from "./listenerVoiceGroup";
 import { UPDATES_GROUP } from "./updatesGroup";
 import { STUDIO_DEFAULTS_GROUP } from "./studioDefaultsGroup";
 import { defineGroup, flag, idList, int, intList, num, originList, rate, type GroupValues, type SettingsGroup } from "./fields";
+import { SECURITY_GROUP } from "./securityGroup";
+export { SECURITY_GROUP };
 
 /**
  * Every admin setting group (ADR 0003, decision 5: nothing is hardcoded).
@@ -122,6 +124,8 @@ export const RATE_LIMITS_GROUP = defineGroup("rateLimits", "admin", {
   "auth.resetRedeem": rate(10, 300),
   "auth.session": rate(60, 60),
   "auth.changePassword": rate(10, 300),
+  "auth.sso": rate(10, 60),
+  "auth.external": rate(20, 300),
   "admin.users.read": rate(60, 60),
   "admin.users.write": rate(30, 60),
   "admin.audit.read": rate(60, 60),
@@ -334,25 +338,6 @@ export const STUDIO_PROTOCOL_GROUP = defineGroup("studioProtocol", "public", {
   /** Most recent commands sent with each sync answer; the snapshot already holds the state they led to. */
   syncMaxCommands: int(20, 0, 200),
 });
-
-/**
- * Password hashing (group 15). More rounds are stronger and slower. A host that
- * caps them (Cloudflare Workers allow at most 100,000) applies its own ceiling on top.
- */
-export const SECURITY_GROUP = defineGroup(
-  "security",
-  "admin",
-  {
-    pbkdf2Iterations: int(100_000, 10_000, 10_000_000),
-    /**
-     * Highest round count an existing stored hash may have and still be accepted. Setting it
-     * below the rounds of hashes already stored makes those users unable to sign in, so
-     * lower it only after the stored hashes are known.
-     */
-    pbkdf2MaxAcceptedIterations: int(100_000, 10_000, 10_000_000),
-  },
-  (v) => v.pbkdf2Iterations <= v.pbkdf2MaxAcceptedIterations,
-);
 
 export const SETTINGS_GROUPS = {
   voice: VOICE_GROUP,

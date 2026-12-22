@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { field } from "../../../entities/session/json";
-import { forgetSignedIn, hasSignedInHint, rememberSignedIn } from "../../../entities/session/hint";
+import { forgetSignedIn, hasSignedInHint, rememberSignedIn, sessionEnded } from "../../../entities/session/hint";
 import type { UserRole } from "../../../entities/session/roles";
 
 /** Who is signed in, as far as this page knows. One store, so every place that shows it agrees. */
@@ -44,7 +44,10 @@ async function load(): Promise<void> {
   }
   if (startedIn !== generation) return;
   if (next.status === "signed-in") rememberSignedIn();
-  if (next.status === "signed-out") forgetSignedIn();
+  if (next.status === "signed-out") {
+    sessionEnded.report();
+    forgetSignedIn();
+  }
   set(next);
 }
 
@@ -60,6 +63,7 @@ export function refreshSession(): Promise<void> {
 export async function signOut(): Promise<void> {
   generation += 1;
   forgetSignedIn();
+  sessionEnded.dismiss();
   set({ status: "signed-out" });
   try {
     await fetch("/api/auth/sign-out", {

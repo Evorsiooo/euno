@@ -161,6 +161,8 @@ These phases are complete (their exit gates passed). The boxes are every promise
 
 ### Phase 4 checklist
 
+The sign-in and account boxes from "Cross-site signed-in person" to "session ended", and the three "R pr-55/56/57" focus and form boxes, are built (2026-12-22) and stay unticked until an independent review checks each one. The bot check box is not part of that work. Outside sign-in is not tried against a real provider.
+
 Every promise for this phase. A box marked **(no phase named)** had no phase in the documents, or was promised for a finished phase and not built; it is placed here until the owner says otherwise.
 
 #### Step 1: accounts, settings, setup, audit

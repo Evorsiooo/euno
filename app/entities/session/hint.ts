@@ -13,7 +13,31 @@ export function hasSignedInHint(): boolean {
   }
 }
 
+/** Set when a signed-in browser is told it no longer is (not when the person signs out themselves). */
+let ended = false;
+const listeners = new Set<() => void>();
+
+function setEnded(next: boolean): void {
+  if (ended === next) return;
+  ended = next;
+  for (const listener of listeners) listener();
+}
+
+export const sessionEnded = {
+  get: (): boolean => ended,
+  subscribe: (onChange: () => void): (() => void) => {
+    listeners.add(onChange);
+    return () => listeners.delete(onChange);
+  },
+  /** The server no longer accepts this browser. Only news to someone who was signed in. */
+  report: (): void => {
+    if (hasSignedInHint()) setEnded(true);
+  },
+  dismiss: (): void => setEnded(false),
+};
+
 export function rememberSignedIn(): void {
+  setEnded(false);
   try {
     window.localStorage.setItem(HINT_KEY, "1");
   } catch {
@@ -21,6 +45,7 @@ export function rememberSignedIn(): void {
   }
 }
 
+/** Call after `sessionEnded.report()` when the server ended the session, so the news is not lost with the hint. */
 export function forgetSignedIn(): void {
   try {
     window.localStorage.removeItem(HINT_KEY);
