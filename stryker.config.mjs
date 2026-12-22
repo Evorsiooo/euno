@@ -9,7 +9,8 @@ export default {
   },
   symlinkNodeModules: false,
   coverageAnalysis: "perTest",
-  concurrency: 2,
+  // One runner per core of the hosted CI machine for a public repository (4).
+  concurrency: 4,
   disableTypeChecks: "{core,worker,platform,tests}/**/*.ts",
   ignorePatterns: [
     ".stryker-tmp",
