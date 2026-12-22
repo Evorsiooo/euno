@@ -1,7 +1,7 @@
 import { useCallback, useState, type ReactNode } from "react";
-import { Button } from "../../../shared/ui/button";
-import { Dialog } from "../../../shared/ui/dialog";
-import { useLeaveGuard } from "../../../shared/ui/use-leave-guard";
+import { Button } from "./button";
+import { Dialog } from "./dialog";
+import { useLeaveGuard } from "./use-leave-guard";
 
 /** Remembers which forms hold unsaved changes and asks before the screen is left. */
 export function useUnsaved(): { readonly setDirty: (key: string, dirty: boolean) => void; readonly question: ReactNode } {

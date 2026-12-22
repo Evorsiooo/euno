@@ -193,7 +193,7 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 
 #### Admin Overview and setup checklist
 - [x] Checklist item: create admin (UX5.1)
-- [ ] Checklist item: choose limits, "free plan, paid plan or custom", completable on screen (UX5.1, ADR3.5)
+- [x] Checklist item: choose limits, "free plan, paid plan or custom", completable on screen (UX5.1, ADR3.5)
 - [ ] Checklist item: set up storage (UX5.1, F5)
 - [x] Checklist item: name your station (UX5.1)
 - [ ] Checklist item: upload and prepare tracks (UX5.1, H library-rest)
@@ -205,14 +205,14 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [ ] Overview: quick links (Upload tracks, Go to Studio) (UX5.1) (no phase named)
 
 #### Admin pages with no step until now
-- [ ] Limits and usage page: storage, database, requests, voice against limits, "estimated by Euno", edit and switch off, plan presets with source and date (UX6.7, ADR3.5)
+- [x] Limits and usage page: storage, database, requests, voice against limits, "estimated by Euno", edit and switch off, plan presets with source and date (UX6.7, ADR3.5)
 - [ ] Counters written at real call sites for storage, Durable Object, Turso and others; features are actually shed or refused at limits, never playback, login or health (ADR3.5, multi-host 5, R pr-16)
-- [ ] Storage page: targets, used, soft cap, "Test connection", empty state (UX6.4) (no phase named)
+- [x] Storage page: targets, used, soft cap, "Test connection", empty state (UX6.4) (no phase named)
 - [ ] Several storage targets can be configured and pooled from settings (F5, ADR3.3) (no phase named)
 - [x] Studio defaults page: disconnect grace time, dead-air (on, time, level), pad count (UX6.6) (no phase named) The reconnect time works today (studio lease lifetime); dead air and pad count are saved and the studio does not read them yet.
 - [ ] Advanced page: every remaining settings group, including idle prompt, give-up time, embed theme, replay jumping (UX6.9) (no phase named) Built: every group without its own page. Open: there is no replay-jumping setting until replays exist.
-- [ ] History screen: time, title, artist, source; "Show jingles"; date range; "Show more" (UX5.6) (no phase named)
-- [ ] Play history is recorded, jingles left out, no listener addresses (UX5.6, F2, F6) (no phase named)
+- [x] History screen: time, title, artist, source; "Show jingles"; date range; "Show more" (UX5.6) (no phase named) The source is Auto-DJ until the studio records live plays.
+- [x] Play history is recorded, jingles left out, no listener addresses (UX5.6, F2, F6) (no phase named)
 - [x] Settings "Modules" page (UX7) (says there are none until a module ships)
 
 #### Step 2: library, prepare, playlists

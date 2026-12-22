@@ -1,0 +1,57 @@
+import { SqlPlayHistoryStore } from "../platform/adapters/history";
+import type { PlayedTrack, PlayHistoryStore } from "../platform/contracts";
+import { SETTINGS_GROUPS } from "../platform/settings";
+import type { AppServices } from "./app";
+import type { HistoryRuntime } from "./routes/history";
+
+const DAY_MS = 86_400_000;
+
+export interface PlayHistory extends HistoryRuntime {
+  /** Notes tracks that were put on the timeline. Never throws: the music matters more than the list. */
+  record(channelId: string, tracks: readonly PlayedTrack[]): Promise<void>;
+}
+
+interface HistoryDeps {
+  readonly store: PlayHistoryStore;
+  readonly settings: () => Promise<{ readonly retentionDays: number; readonly listPageSize: number }>;
+  readonly now: () => number;
+}
+
+export function makePlayHistory(deps: HistoryDeps): PlayHistory {
+  return {
+    async record(channelId, tracks) {
+      try {
+        const { retentionDays } = await deps.settings();
+        await deps.store.record(channelId, tracks, deps.now() - retentionDays * DAY_MS);
+      } catch (error) {
+        console.error(JSON.stringify({ event: "history_record_error", error: error instanceof Error ? error.message : "unknown_error" }));
+      }
+    },
+    async list(query) {
+      const { listPageSize } = await deps.settings();
+      // Tracks already on the timeline but not started yet are not history.
+      const rows = await deps.store.list({
+        channelId: query.channelId,
+        includeJingles: query.includeJingles,
+        ...(query.fromUtcMs === undefined ? {} : { fromUtcMs: query.fromUtcMs }),
+        beforeUtcMs: Math.min(query.toUtcMs ?? Number.MAX_SAFE_INTEGER, deps.now() + 1),
+        limit: listPageSize + 1,
+      });
+      return { tracks: rows.slice(0, listPageSize), more: rows.length > listPageSize };
+    },
+  };
+}
+
+export function createPlayHistory(services: AppServices): PlayHistory {
+  return makePlayHistory({
+    store: new SqlPlayHistoryStore(services.usage.database),
+    now: () => Date.now(),
+    settings: async () => {
+      try {
+        return (await services.settings?.get("history")) ?? SETTINGS_GROUPS.history.defaults;
+      } catch {
+        return SETTINGS_GROUPS.history.defaults;
+      }
+    },
+  });
+}

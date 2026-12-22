@@ -1,0 +1,67 @@
+import { expect, test, type Page, type Route } from "@playwright/test";
+import { openPage, THEMES, WIDTHS } from "./uiHelpers";
+
+/** Phase 4: the Limits and usage settings page. */
+
+const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+const row = (provider: string, metric: string, label: string, unit: string, window: string, used: number, state = "ok") => ({ source: { provider, metric, label, unit, window }, decision: { used, state } });
+const usage = {
+  ok: true,
+  overview: {
+    settings: { limitsEnabled: true, protectionEnabled: true, cacheSeconds: 60, flushIntervalSeconds: 60 },
+    rows: [row("cloudflare-workers", "http.requests", "Worker requests", "requests", "day", 81_250, "soft"), row("cloudflare-d1", "db.rows_written", "Database rows written", "rows", "day", 1_204)],
+  },
+  limits: [{ scope: "site", provider: "cloudflare-workers", metric: "http.requests", softLimit: 80_000, hardLimit: 100_000, enabled: true }],
+  presets: [{ id: "cloudflare-free", name: "Cloudflare free plan", provider: "cloudflare-workers", checkedOn: "2026-12-10", sourceUrl: "https://developers.cloudflare.com/workers/platform/limits/" }],
+};
+
+async function mock(page: Page): Promise<unknown[]> {
+  const sent: unknown[] = [];
+  await page.route("**/api/admin/usage", (route) => {
+    if (route.request().method() !== "PUT") return json(route, usage);
+    sent.push(route.request().postDataJSON());
+    return json(route, { ok: true });
+  });
+  await page.route("**/api/admin/usage/preset", (route) => {
+    sent.push(route.request().postDataJSON());
+    return json(route, { ok: true, applied: 1 });
+  });
+  return sent;
+}
+
+test("shows what is used and saves only the limits that changed", async ({ page }) => {
+  const sent = await mock(page);
+  await openPage(page, "/admin/settings/limits", { width: 1280 }, "light");
+  await expect(page.getByText("81,250 requests used today, estimated by Euno.")).toBeVisible();
+  await expect(page.getByText("Near the limit")).toBeVisible();
+  const rows = page.getByRole("group", { name: "Database rows written (Cloudflare D1)" });
+  await rows.getByLabel("Stop at").fill("10");
+  await rows.getByLabel("Warn at").fill("20");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(rows.getByText("The warning number must not be higher than the stop number.")).toBeVisible();
+  expect(sent).toEqual([]);
+  await rows.getByLabel("Warn at").fill("5");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  expect(sent).toEqual([{ settings: usage.overview.settings, upsertLimits: [{ scope: "site", provider: "cloudflare-d1", metric: "db.rows_written", softLimit: 5, hardLimit: 10, enabled: true }] }]);
+});
+
+test("a plan is applied only after asking", async ({ page }) => {
+  const sent = await mock(page);
+  await openPage(page, "/admin/settings/limits", { width: 375 }, "dark");
+  await page.getByRole("button", { name: "Use these limits" }).click();
+  expect(sent).toEqual([]);
+  await page.getByRole("alertdialog").getByRole("button", { name: "Use these limits" }).click();
+  await expect.poll(() => sent).toEqual([{ presetId: "cloudflare-free" }]);
+});
+
+for (const theme of THEMES) {
+  for (const width of WIDTHS) {
+    test(`fits without sideways scrolling at ${width}px, ${theme}`, async ({ page }) => {
+      await mock(page);
+      await openPage(page, "/admin/settings/limits", { width }, theme);
+      await expect(page.getByRole("button", { name: "Save changes" })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    });
+  }
+}

@@ -13,9 +13,10 @@ import {
 import { SqlAutoDjStore } from "../platform/adapters/autoDj";
 import { SqlNowPlayingStore } from "../platform/adapters/nowPlaying";
 import { SqlScheduleStore } from "../platform/adapters/schedule";
-import type { AutoDjPlaylist, AutoDjStore, AutoDjTrackRow, NowPlayingSnapshot, NowPlayingStore, ScheduleStore, StorageTargetId } from "../platform/contracts";
+import type { AutoDjPlaylist, AutoDjStore, AutoDjTrackRow, NowPlayingSnapshot, NowPlayingStore, PlayedTrack, ScheduleStore, StorageTargetId } from "../platform/contracts";
 import { defaultsSnapshot } from "../platform/adapters/settings";
 import type { AppServices } from "./app";
+import type { PlayHistory } from "./history";
 import type { PictureService } from "./images";
 import type { SettingsRuntime } from "./routes/settings";
 import type { AutoDjRuntime, PublicTimeline } from "./routes/timeline";
@@ -28,6 +29,8 @@ export interface AutoDjDeps {
   /** The address listeners fetch the audio from, or null when the storage target is gone. */
   readonly mediaUrl: (targetId: StorageTargetId, objectKey: string) => string | null;
   readonly now: () => number;
+  /** Notes the tracks just put on the timeline. */
+  readonly played?: (channelId: string, tracks: readonly PlayedTrack[]) => Promise<void>;
   /** Cover pictures by track id; a track without one is absent. */
   readonly covers?: (trackIds: readonly string[]) => Promise<ReadonlyMap<string, string>>;
 }
@@ -181,6 +184,14 @@ function snapshotOf(state: AutoDjState, now: number): NowPlayingSnapshot {
   return { mode: "auto_dj", track, voiceLive: false };
 }
 
+/** The items the refill just added, as history entries. */
+function addedSince(before: AutoDjState, after: AutoDjState): readonly PlayedTrack[] {
+  const lastStart = before.items.at(-1)?.item.startUtcMs ?? -1;
+  return after.items
+    .filter((entry) => entry.item.startUtcMs > lastStart)
+    .map((entry) => ({ startedAtUtcMs: entry.item.startUtcMs, trackId: entry.item.trackId, title: entry.title, artist: entry.artist, durationMs: entry.item.durationMs, isJingle: entry.hidden, djName: null }));
+}
+
 /** Writes the now-playing row when what is on air changed. A live show's row belongs to the studio and is left alone. */
 async function publish(deps: AutoDjDeps, channelId: string, state: AutoDjState, now: number): Promise<void> {
   // The Auto-DJ never ran on this channel, so it has nothing to say about it.
@@ -207,6 +218,7 @@ export function makeAutoDjRuntime(deps: AutoDjDeps): AutoDjRuntime {
         if (next.added > 0) {
           const saved = await deps.store.save(channelId, JSON.stringify(next.state), stored.revision, now);
           // Another request got there first: its timeline is the one every listener must get.
+          if (saved) await deps.played?.(channelId, addedSince(state, next.state));
           state = saved ? next.state : parseState((await deps.store.read(channelId)).stateJson);
         }
       }
@@ -237,7 +249,7 @@ export function makeAutoDjRuntime(deps: AutoDjDeps): AutoDjRuntime {
 }
 
 /** Wires the Auto-DJ to the app's own database, settings and storage. */
-export function createAutoDjRuntime(services: AppServices, pictures: PictureService | null): AutoDjRuntime {
+export function createAutoDjRuntime(services: AppServices, pictures: PictureService | null, history: Pick<PlayHistory, "record">): AutoDjRuntime {
   const db = services.usage.database;
   return makeAutoDjRuntime({
     store: new SqlAutoDjStore(db),
@@ -258,6 +270,7 @@ export function createAutoDjRuntime(services: AppServices, pictures: PictureServ
         return null;
       }
     },
+    played: (channelId, tracks) => history.record(channelId, tracks),
     covers: async (trackIds) => (await pictures?.urls("track_cover", trackIds)) ?? new Map(),
     now: () => Date.now(),
   });

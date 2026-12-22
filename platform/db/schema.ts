@@ -348,3 +348,23 @@ export const autoDjState = sqliteTable("auto_dj_state", {
   stateJson: text("state_json").notNull(),
   updatedAtUtcMs: integer("updated_at_utc_ms").notNull(),
 });
+
+/**
+ * What the station played (ux-spec 5.6): written when a track is put on the timeline, read once its start time has
+ * passed. Titles are copies, so the list stays right after a track is deleted. It holds nothing about listeners.
+ */
+export const playHistory = sqliteTable(
+  "play_history",
+  {
+    channelId: text("channel_id").notNull(),
+    startedAtUtcMs: integer("started_at_utc_ms").notNull(),
+    trackId: text("track_id").notNull(),
+    title: text("title").notNull(),
+    artist: text("artist").notNull(),
+    durationMs: integer("duration_ms").notNull(),
+    isJingle: integer("is_jingle").notNull(),
+    /** The live DJ's name, or null when Auto-DJ played it. */
+    djName: text("dj_name"),
+  },
+  (table) => [primaryKey({ columns: [table.channelId, table.startedAtUtcMs] })],
+);

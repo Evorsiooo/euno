@@ -137,6 +137,10 @@ export class MultiBucketObjectStorage implements ObjectStorage {
     this.tuningFn = options.tuningFn;
   }
 
+  async listTargets(): Promise<readonly StorageTargetConfig[]> {
+    return this.effectiveConfigs();
+  }
+
   /** Every target's config with the admin's current tuning applied. */
   private async effectiveConfigs(): Promise<StorageTargetConfig[]> {
     const tuning = (await this.tuningFn?.()) ?? {};
