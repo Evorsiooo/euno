@@ -14,9 +14,11 @@ if (typeof window !== "undefined") window.addEventListener("popstate", (event) =
  * While `dirty`, leaving this screen (a menu link, Back or Forward) calls `ask` with the way to carry on, and closing
  * or reloading the tab shows the browser's own warning.
  */
-export function useLeaveGuard(dirty: boolean, ask: (leave: () => void) => void): void {
+export function useLeaveGuard(dirty: boolean, ask: (leave: () => void) => void, stillDirty: () => boolean = () => true): void {
   const latest = useRef(ask);
   latest.current = ask;
+  const now = useRef(stillDirty);
+  now.current = stillDirty;
   useEffect(() => {
     if (!dirty) return undefined;
     let shown = window.location.pathname;
@@ -64,7 +66,9 @@ export function useLeaveGuard(dirty: boolean, ask: (leave: () => void) => void):
         window.dispatchEvent(new PopStateEvent("popstate"));
       });
     };
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    const warn = (event: BeforeUnloadEvent) => {
+      if (now.current()) event.preventDefault();
+    };
     window.addEventListener(LEAVE, hold);
     window.addEventListener(CHANGE, moved);
     onBack = back;

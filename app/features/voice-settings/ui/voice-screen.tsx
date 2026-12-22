@@ -209,7 +209,8 @@ function Form({
         />
         <NumberField
           label="Prepare backup at (percent)"
-          range={rules.range("prepareAtPercent") ?? { min: 1, max: 100 }}
+          range={range}
+          checked
           value={percent}
           onChange={(e) => edit(setPercent)(e.target.value)}
           hint="Get the next provider ready when this share of the allowance is used."

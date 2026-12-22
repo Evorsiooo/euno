@@ -11,7 +11,8 @@ export function numberProblem(text: string, { min, max }: Range, whole: boolean)
   const fits = Number.isFinite(value) && (!whole || Number.isInteger(value)) && (min === undefined || value >= min) && (max === undefined || value <= max);
   if (fits) return undefined;
   if (min !== undefined && max !== undefined) return `Enter a number from ${min} to ${max}.`;
-  return min === undefined ? "Enter a number." : `Enter a number of at least ${min}.`;
+  if (min !== undefined) return `Enter a number of at least ${min}.`;
+  return whole ? "Enter a whole number." : "Enter a number.";
 }
 
 type Props = Omit<TextFieldProps, "value" | "error"> & {

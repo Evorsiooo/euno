@@ -56,6 +56,37 @@ test("Advanced opens a group, refuses a word for a number, and asks before unsav
   await expect(fade).toHaveValue(String(SETTINGS_GROUPS.transitions.defaults.crossfadeMs));
 });
 
+test("a settings page names a number's range on leaving the box, and can go back to the shipped values", async ({ page }) => {
+  const saved = await mock(page);
+  await openPage(page, "/admin/settings/station", { width: 1280 }, "light");
+  const limit = page.getByLabel("Request time limit (seconds)");
+  await limit.fill("500");
+  await page.getByLabel("Tagline").focus();
+  await expect(page.getByText("Enter a number from 1 to 120.")).toBeVisible();
+  await page.getByRole("button", { name: "Reset station to defaults" }).click();
+  await expect(limit).toHaveValue(String(SETTINGS_GROUPS.station.defaults.requestTimeoutSeconds));
+  expect(saved).toEqual([]);
+});
+
+test("Back with unsaved changes asks, and after leaving the next Back goes further back", async ({ page }) => {
+  await mock(page);
+  await openPage(page, "/admin", { width: 1280 }, "light");
+  const menu = page.getByRole("navigation", { name: "Main" }).first();
+  await menu.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("link", { name: "Rotation" }).first().click();
+  const before = await page.evaluate(() => window.history.length);
+  await page.getByLabel("Same artist again after (minutes)").fill("5");
+  await page.goBack();
+  const question = page.getByRole("dialog", { name: "Leave without saving?" });
+  await expect(question).toBeVisible();
+  await expect(page).toHaveURL(/\/rotation$/);
+  await page.getByRole("button", { name: "Leave without saving" }).click();
+  await expect(page).not.toHaveURL(/\/rotation$/);
+  expect(await page.evaluate(() => window.history.length)).toBe(before);
+  await page.goBack();
+  await expect(page).not.toHaveURL(/\/rotation$/);
+});
+
 test("Modules says there are none", async ({ page }) => {
   await openPage(page, "/admin/settings/modules", { width: 375 }, "light");
   await expect(page.getByText("No modules yet")).toBeVisible();

@@ -11,7 +11,7 @@ describe("number boxes on settings pages", () => {
 
   it("copes with one end or none", () => {
     expect(numberProblem("-1", { min: 0 }, true)).toBe("Enter a number of at least 0.");
-    expect(numberProblem("x", {}, true)).toBe("Enter a number.");
+    expect(numberProblem("x", {}, true)).toBe("Enter a whole number.");
     expect(rangeHint({ min: 0 })).toBe("At least 0.");
     expect(rangeHint({})).toBe("");
   });
