@@ -5,6 +5,7 @@ import { Drawer } from "../shared/ui/drawer";
 import { IconButton } from "../shared/ui/button";
 import { navigate } from "../navigation/location";
 import { AccountMenu } from "../widgets/account-menu";
+import { OnAirBar } from "../widgets/on-air";
 import { PlayerBar } from "../widgets/player";
 import { NavLink } from "./nav-link";
 import { NavGroup } from "../shared/ui/nav-item";
@@ -63,9 +64,11 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
       >
         Skip to content
       </a>
-      <Slot id="studio.session" />
+      <Slot id="studio.session" className="contents">
+        <OnAirBar showReturn={pathname !== "/studio"} onReturn={() => navigate("/studio")} />
+      </Slot>
       <div className="flex min-w-0 flex-1">
-        <aside className="sticky top-0 hidden h-dvh w-55 shrink-0 flex-col overflow-y-auto border-r border-line bg-side tablet:flex">
+        <aside className="sticky top-under-onair hidden h-under-onair w-55 shrink-0 flex-col overflow-y-auto border-r border-line bg-side tablet:flex">
           <p data-testid="brand-row" className="flex min-h-bar shrink-0 items-center py-2 border-b border-line px-4 text-title font-bold break-anywhere font-display">{stationName}</p>
           <div className="flex-1">
             <ShellNav shell={shell} pathname={pathname} />

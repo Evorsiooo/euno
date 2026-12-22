@@ -4,7 +4,7 @@ import type { CommandBody, Lease, StudioApi } from "./api";
 export type StudioProblem = "other_dj" | "live_elsewhere" | "failed" | "lost" | null;
 
 export type StudioState =
-  | { readonly phase: "off"; readonly problem: StudioProblem }
+  | { readonly phase: "off"; readonly problem: StudioProblem; readonly otherDj?: string }
   | { readonly phase: "starting" }
   | {
       readonly phase: "live";
@@ -104,7 +104,8 @@ export function createStudioSession(options: StudioSessionOptions) {
     const askedAt = now();
     const answer = await api.acquire();
     if (answer.status !== "held") {
-      set({ phase: "off", problem: answer.status === "taken" ? "other_dj" : "failed" });
+      const other = answer.status === "taken" && answer.holderName !== null ? { otherDj: answer.holderName } : {};
+      set({ phase: "off", problem: answer.status === "taken" ? "other_dj" : "failed", ...other });
       return;
     }
     const command = { type: "broadcast.start", payload: { mode } };
@@ -136,7 +137,7 @@ export function createStudioSession(options: StudioSessionOptions) {
 
   return {
     state: () => state,
-    subscribe(listener: () => void) {
+    subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },

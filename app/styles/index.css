@@ -79,6 +79,19 @@
   }
 }
 
+/* While the On air bar is up, what sticks to the top of the window sticks under it. */
+[data-shell]:has([data-onair]) {
+  --onair-height: var(--spacing-bar);
+}
+
+@utility top-under-onair {
+  top: var(--onair-height, 0px);
+}
+
+@utility h-under-onair {
+  height: calc(100dvh - var(--onair-height, 0px));
+}
+
 /* Bottom padding that keeps a bar clear of a phone's home indicator, never less than the normal 8 px. */
 @utility pb-safe {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));

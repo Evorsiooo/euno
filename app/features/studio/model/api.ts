@@ -7,7 +7,11 @@ export type Send = typeof sendRequest;
 export type Lease = { readonly epoch: number; readonly ttlSeconds: number };
 
 /** `taken`: someone else holds it (or ours ran out). `offline`: no answer, so nothing is known. */
-export type LeaseAnswer = { readonly status: "held"; readonly lease: Lease } | { readonly status: "taken" | "offline" | "failed" };
+export type LeaseAnswer =
+  | { readonly status: "held"; readonly lease: Lease }
+  /** `holderName` is sent to admins only. */
+  | { readonly status: "taken"; readonly holderName: string | null }
+  | { readonly status: "offline" | "failed" };
 
 export type CommandAnswer = { readonly status: "ok"; readonly sessionId: string } | { readonly status: "lost" | "state" | "refused" | "offline" | "failed" };
 
@@ -23,7 +27,10 @@ async function within(send: Send, timeoutMs: number, path: string, body: unknown
 
 function leaseFrom(reply: Reply | null): LeaseAnswer {
   if (reply === null) return { status: "offline" };
-  if (reply.status === 409) return { status: "taken" };
+  if (reply.status === 409) {
+    const name = field(reply.body, "holderName");
+    return { status: "taken", holderName: typeof name === "string" ? name : null };
+  }
   const epoch = field(reply.body, "lease", "epoch");
   const ttlSeconds = field(reply.body, "ttlSeconds");
   if (reply.status !== 200 || typeof epoch !== "number" || typeof ttlSeconds !== "number") return { status: "failed" };
