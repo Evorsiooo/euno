@@ -391,7 +391,7 @@ Open review findings for step 3:
 - [x] README, AGENTS.md and CONTRIBUTING.md status matches the code (AGENTS)
 
 #### Phase 4 exit gate
-- [ ] 401 and 403 matrix over every non-public route (ADR5.5)
+- [x] 401 and 403 matrix over every non-public route (ADR5.5) `tests/worker/authzEveryRoute.test.ts` asks every route.
 - [ ] 1,000-track batch within quota, resumable, no per-item write explosion (ADR2)
 - [ ] A live broadcast survives navigation (ADR4)
 - [ ] End-to-end and chaos tests on Chromium and WebKit (ADR5.5)
