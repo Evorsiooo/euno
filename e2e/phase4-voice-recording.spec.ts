@@ -29,29 +29,19 @@ test("records what goes on air in short files and sends each to storage", async 
       return out.stream;
     };
   });
-  const asked: string[] = [];
-  page.on("request", (request) => {
-    if (/replays\/voice|stored-voice/.test(request.url())) asked.push(`${request.method()} ${new URL(request.url()).pathname}`);
-  });
+  // The WebKit build the tests run on has no recorder at all (Safari has one). There the show must simply go on.
+  const canRecord = await page.evaluate(() => typeof MediaRecorder !== "undefined");
+  const asked = page.waitForResponse("**/api/studio/replays/voice?**");
   await goLive(page);
-  // What this browser's recorder does with such a track, to name the cause if nothing arrives.
-  const probe = await page.evaluate(async () => {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const types = ["audio/mp4;codecs=mp4a.40.2", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"];
-    try {
-      const supported = types.filter((type) => MediaRecorder.isTypeSupported(type));
-      const recorder = new MediaRecorder(stream, supported[0] === undefined ? {} : { mimeType: supported[0] });
-      let bytes = 0;
-      recorder.ondataavailable = (event) => (bytes += event.data.size);
-      recorder.start();
-      await new Promise((resolve) => setTimeout(resolve, 1_000));
-      await new Promise((resolve) => ((recorder.onstop = resolve), recorder.stop()));
-      return { supported, type: recorder.mimeType, bytes };
-    } catch (error) {
-      return { error: String(error) };
-    }
-  });
-  await expect.poll(() => noted.length, { timeout: 15_000, message: JSON.stringify({ probe, asked: asked.slice(0, 8) }) }).toBeGreaterThanOrEqual(2);
+  if (!canRecord) {
+    await asked;
+    await page.getByRole("button", { name: "End broadcast" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "End broadcast" }).click();
+    await expect(page.getByText("OFF AIR")).toBeVisible();
+    expect(sent).toEqual([]);
+    return;
+  }
+  await expect.poll(() => noted.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
   expect(sent[0]!.type).toMatch(/^audio\/(mp4|webm|ogg)$/);
   expect(sent[0]!.bytes).toBeGreaterThan(500);
   expect(noted[0]!.durationMs).toBeGreaterThanOrEqual(900);
