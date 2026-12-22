@@ -118,9 +118,13 @@ export function LiveScreen({ isAdmin }: { isAdmin: boolean }) {
           <>
             <Mic />
             {/* Queue left and pads right on a wide screen; one column in that order on a phone. */}
-            <div className="grid min-w-0 items-start border-b border-line desktop:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] desktop:gap-6 desktop:[&>section]:border-b-0">
-              <QueueSection />
-              <PadsSection />
+            <div className="grid min-w-0 items-start border-b border-line desktop:grid-cols-5 desktop:gap-6">
+              <div className="min-w-0 border-b border-line desktop:col-span-3 desktop:border-b-0">
+                <QueueSection />
+              </div>
+              <div className="min-w-0 desktop:col-span-2">
+                <PadsSection />
+              </div>
             </div>
             <OnAir show={show} />
           </>
