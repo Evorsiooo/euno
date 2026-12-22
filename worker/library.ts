@@ -12,7 +12,7 @@ interface LibraryDeps {
   readonly settings: () => Promise<{ readonly listPageSize: number; readonly maxTagLength: number; readonly maxBulkTracks: number; readonly searchMaxLength: number }>;
   readonly log: (detail: string) => void;
   /** Takes away the cover pictures of removed tracks. Null when no storage is set up. */
-  readonly pictures: Pick<PictureService, "remove"> | null;
+  readonly pictures: Pick<PictureService, "removeMany"> | null;
 }
 
 /** The set cue points, in order, must not go backwards and must fit inside the track. */
@@ -60,7 +60,7 @@ export function makeLibraryRuntime(deps: LibraryDeps): LibraryRuntime {
         }
       }
       await deps.store.forgetObjects(gone);
-      for (const id of ids) await deps.pictures?.remove("track_cover", id);
+      await deps.pictures?.removeMany("track_cover", ids);
     },
   };
 }

@@ -11,7 +11,7 @@ export interface QueueDeps {
   /** Called after any track was added, so a list can refresh. */
   readonly onAdded?: () => void;
   /** Sends a new track's cover picture. A cover that does not go through leaves the track with the fallback. */
-  readonly setCover?: (trackId: string, cover: Blob) => Promise<unknown>;
+  readonly setCover?: (trackId: string, cover: Blob, signal: AbortSignal) => Promise<unknown>;
 }
 
 interface Entry {
@@ -252,7 +252,23 @@ export class UploadQueue {
     const added = sent.map((entry) => this.settle(entry, answers));
     if (added.some((track) => track !== null)) this.deps.onAdded?.();
     // One at a time: the tracks are already in, and pictures can wait.
-    for (const track of added) if (track?.cover) await this.deps.setCover?.(track.id, track.cover).catch(() => undefined);
+    for (const track of added) if (track?.cover && !signal.aborted) await this.sendCover(track.id, track.cover, signal, timeoutSeconds);
+  }
+
+  /** A cover never fails its track, and a stuck one gives up so the files behind it still go. */
+  private async sendCover(trackId: string, cover: Blob, signal: AbortSignal, timeoutSeconds: number): Promise<void> {
+    const limit = new AbortController();
+    const stop = () => limit.abort();
+    const timer = setTimeout(stop, timeoutSeconds * 1000);
+    signal.addEventListener("abort", stop);
+    try {
+      await this.deps.setCover?.(trackId, cover, limit.signal);
+    } catch {
+      // The track is in; it just has no picture.
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", stop);
+    }
   }
 
   /** Marks one finished file from the server's answers. Gives the new track when it was added. */

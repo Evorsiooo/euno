@@ -89,7 +89,7 @@ export function useUploadQueue(onAdded: () => void): {
       limits: (): UploadLimits => ({ batch: settings.current.batch, parallel: settings.current.prepare.parallelJobs, requestSeconds: settings.current.requestSeconds, stallSeconds: settings.current.stallSeconds }),
       newId: () => crypto.randomUUID(),
       onAdded: () => onAddedRef.current(),
-      setCover: (trackId, cover) => setPicture("track_cover", trackId, cover, new AbortController().signal),
+      setCover: (trackId, cover, signal) => setPicture("track_cover", trackId, cover, signal),
     });
     return { queue: created };
   }, []);

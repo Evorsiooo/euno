@@ -24,7 +24,10 @@ interface ImageDeps {
 }
 
 /** Pictures for the rest of the app: their addresses, and taking them away with their owner. */
-export type PictureService = ImageRuntime;
+export type PictureService = ImageRuntime & {
+  /** Takes away the pictures of many owners at once, for a bulk delete. */
+  removeMany(ownerKind: PictureOwnerKind, ownerIds: readonly string[]): Promise<void>;
+};
 
 const detail = (error: unknown): string => (error instanceof Error ? error.message : "unknown_error");
 
@@ -114,12 +117,21 @@ export function makeImageRuntime(deps: ImageDeps): PictureService {
 
     async remove(ownerKind, ownerId) {
       try {
-        await deps.store.detach(ownerKind, ownerId);
+        await deps.store.detach(ownerKind, [ownerId]);
         await sweep();
         return { status: "done", url: null };
       } catch (error) {
         deps.log(`pictures: could not remove a picture: ${detail(error)}`);
         return { status: "failed", reason: "retry" };
+      }
+    },
+
+    async removeMany(ownerKind, ownerIds) {
+      try {
+        await deps.store.detach(ownerKind, ownerIds);
+        await sweep();
+      } catch (error) {
+        deps.log(`pictures: could not remove pictures: ${detail(error)}`);
       }
     },
 

@@ -45,8 +45,13 @@ export class SqlImageStore implements ImageStore {
     return (results[insert.length]?.rowsWritten ?? 0) > 0;
   }
 
-  async detach(ownerKind: PictureOwnerKind, ownerId: string): Promise<void> {
-    await this.db.execute("DELETE FROM image_refs WHERE owner_kind = ? AND owner_id = ?", [ownerKind, ownerId]);
+  async detach(ownerKind: PictureOwnerKind, ownerIds: readonly string[]): Promise<void> {
+    const parts = [];
+    for (let start = 0; start < ownerIds.length; start += CHUNK) {
+      const part = ownerIds.slice(start, start + CHUNK);
+      parts.push({ sql: `DELETE FROM image_refs WHERE owner_kind = ? AND owner_id IN (${part.map(() => "?").join(", ")})`, params: [ownerKind, ...part] });
+    }
+    if (parts.length > 0) await this.db.batch(parts);
   }
 
   async forOwners(ownerKind: PictureOwnerKind, ownerIds: readonly string[]): Promise<ReadonlyMap<string, PictureObject>> {
