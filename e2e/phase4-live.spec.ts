@@ -182,6 +182,14 @@ test.describe("Live layout", () => {
 });
 
 test.describe("Queue", () => {
+  test("names the next step when nothing is queued and there are no jingles", async ({ page }) => {
+    await open(page, fresh({ role: "admin", bare: true }));
+    await goLive(page);
+    await page.getByRole("button", { name: "Add track" }).click();
+    await expect(page.getByRole("searchbox", { name: "Search the Library" })).toBeFocused();
+    await expect(page.getByRole("link", { name: "Open the Library" })).toHaveAttribute("href", "/admin/library");
+  });
+
   test("offers Mute in the page bar as soon as the card's own is under the column's head", async ({ page }) => {
     await open(page, fresh());
     await page.setViewportSize({ width: 1280, height: 500 });

@@ -84,10 +84,11 @@ export function createDeskMix(o: DeskMixOptions) {
   const load = (channel: Channel, trackId: string | null, url: string | undefined): void => {
     if (channel.trackId === trackId) return;
     channel.element.pause();
-    if (url === undefined) channel.element.removeAttribute("src");
+    // An empty address is a track with no file left: the deck is silent.
+    if (!url) channel.element.removeAttribute("src");
     else channel.element.src = url;
     // A track whose address is not known yet is asked for again at the next look.
-    channel.trackId = url === undefined ? null : trackId;
+    channel.trackId = url ? trackId : null;
   };
 
   /** Puts one deck where it should be. True when it is sounding. */

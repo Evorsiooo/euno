@@ -18,9 +18,10 @@ export interface ScheduleSnapshot {
  * a check made on a snapshot (for example "this show overlaps nothing") still holds when the write lands.
  */
 export interface ScheduleStore {
-  read(): Promise<ScheduleSnapshot>;
-  /** Adds the show or replaces the one with the same id. False when the schedule changed since `expectedRevision`; nothing is written then. */
-  save(show: StoredShow, expectedRevision: number): Promise<boolean>;
+  /** The shows of one channel; `null` reads every channel. The revision covers the whole table. */
+  read(channelId?: string | null): Promise<ScheduleSnapshot>;
+  /** Adds the show to a channel's schedule or replaces the one with the same id. False when the schedule changed since `expectedRevision`; nothing is written then. */
+  save(show: StoredShow, expectedRevision: number, channelId?: string): Promise<boolean>;
   /** False when the schedule changed since `expectedRevision`; nothing is changed then. Removing an unknown id is a success. */
   remove(id: string, expectedRevision: number): Promise<boolean>;
 }

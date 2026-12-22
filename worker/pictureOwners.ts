@@ -8,7 +8,7 @@ export function pictureOwnerExists(services: AppServices): (kind: PictureOwnerKi
   const db = services.usage.database;
   return async (kind, id) => {
     if (kind === "station_logo") return id === STATION_LOGO_OWNER;
-    if (kind === "show") return (await new SqlScheduleStore(db).read()).shows.some((show) => show.id === id);
+    if (kind === "show") return (await new SqlScheduleStore(db).read(null)).shows.some((show) => show.id === id);
     return (await db.query("SELECT 1 AS present FROM tracks WHERE id = ?", [id])).rows.length > 0;
   };
 }

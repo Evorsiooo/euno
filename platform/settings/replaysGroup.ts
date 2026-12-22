@@ -9,7 +9,7 @@ export const REPLAYS_GROUP = defineGroup("replays", "admin", {
   /** Off: no replay can be jumped through, whatever its own switch says. */
   allowJumping: flag(true),
   maxTracks: int(500, 1, 2_000),
-  /** Desk moves kept for one show's replay (loads, plays, fader moves). `0`: desk shows are not copied. */
+  /** A replay copies the desk up to this many commands into the show (fader moves count). `0`: desk shows are not copied. */
   maxDeskEvents: int(5_000, 0, 20_000),
   listPageSize: int(20, 1, 200),
   maxTitleLength: int(120, 1, 500),

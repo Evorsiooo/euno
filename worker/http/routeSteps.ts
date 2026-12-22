@@ -9,7 +9,7 @@ import type {
   HttpMethod,
   RouteRuntimeDeps,
 } from "./defineRoute";
-import { readBodyWithCap, type HttpPolicy } from "./httpPolicy";
+import { answersEverySite, NO_STORED_POLICY, readBodyWithCap, type CorsRouteInfo, type HttpPolicy } from "./httpPolicy";
 
 /** The one error answer shape. `extraBody` adds sibling fields next to `error` (for example a sanitized lease). */
 export function jsonError(
@@ -128,8 +128,8 @@ export function withCacheControlIfNeeded(
 
 
 /** The current `http` policy. `resolveHttpPolicy` must not throw; if it does, the caller answers with a generic 500. */
-export function currentHttpPolicy<TBindings>(deps: RouteRuntimeDeps<TBindings>): Promise<HttpPolicy> {
-  return deps.resolveHttpPolicy();
+export function currentHttpPolicy<TBindings>(deps: RouteRuntimeDeps<TBindings>, route?: CorsRouteInfo): Promise<HttpPolicy> {
+  return route !== undefined && answersEverySite(route) ? Promise.resolve(NO_STORED_POLICY) : deps.resolveHttpPolicy();
 }
 
 /**

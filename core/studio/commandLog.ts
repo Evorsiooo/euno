@@ -5,7 +5,7 @@
 import { toSafeIntegerMs } from "../clock/serverClock";
 import { asNonEmptyStr } from "./protocol";
 import { DEFAULT_STUDIO_LOG_MAX_ENTRIES, type AppendStudioCommandResult, type StudioCommand, type StudioCommandLogState } from "./protocolTypes";
-import { applyStudioCommand, createStudioSnapshot, type StudioSnapshot } from "./snapshot";
+import { applyServerCommand, createStudioSnapshot, type StudioDeskFacts, type StudioSnapshot } from "./snapshot";
 
 /** What a polling client gets back from {@link syncStudioLog}. */
 export type StudioSyncResult =
@@ -44,7 +44,7 @@ export function createStudioCommandLog(
 export function appendStudioCommand(
   state: StudioCommandLogState,
   command: StudioCommand,
-  options: { readonly requireContiguous?: boolean } = {},
+  options: { readonly requireContiguous?: boolean; readonly desk?: StudioDeskFacts } = {},
 ): AppendStudioCommandResult {
   if (command.channelId !== state.channelId) {
     return { ok: false, reason: "channel_mismatch" };
@@ -69,7 +69,7 @@ export function appendStudioCommand(
     ok: true,
     state: {
       ...state,
-      snapshot: applyStudioCommand(state.snapshot, command),
+      snapshot: applyServerCommand(state.snapshot, command, options.desk ?? {}),
       lastSeq: command.seq,
       entries: bounded,
     },

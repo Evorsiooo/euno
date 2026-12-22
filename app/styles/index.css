@@ -175,3 +175,21 @@
 :root[data-lighter] :is(.motion-spin, .motion-pulse) {
   animation: none;
 }
+
+/* DM Sans digits keep no equal width, so clocks and number columns use the display font's, which do. */
+@layer components {
+  .tabular-nums {
+    font-family: var(--font-display);
+  }
+}
+
+/* Loading blocks stay unseen for the first second: a quicker load shows nothing (ux-spec, section 1). */
+@utility show-late {
+  animation: show-late 0s linear 1s both;
+}
+
+@keyframes show-late {
+  from {
+    visibility: hidden;
+  }
+}

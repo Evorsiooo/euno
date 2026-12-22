@@ -224,6 +224,17 @@ describe("ending a session early (account re-check)", () => {
     await t.services.usage.database.execute("DELETE FROM users");
     expect((await t.app.request(`${ORIGIN}/api/clock?channelId=main`, { headers: { cookie } })).status).toBe(200);
   });
+
+  it("reads no setting and no row for the clock, with a cookie from another site", async () => {
+    const t = build();
+    const cookie = await setupAdmin(t);
+    const settings = vi.spyOn(t.services.settings, "get");
+    const reads = (["query", "execute", "batch"] as const).map((name) => vi.spyOn(t.services.usage.database, name));
+    const res = await t.app.request(`${ORIGIN}/api/clock?channelId=main`, { headers: { cookie, origin: "https://other.example" } });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("access-control-allow-origin")).toBe("*");
+    for (const spy of [settings, ...reads]) expect(spy).not.toHaveBeenCalled();
+  });
 });
 
 describe("session read, change password and account rules", () => {

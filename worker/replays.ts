@@ -1,3 +1,4 @@
+import { logError } from "./http/log";
 import { SqlPlayHistoryStore } from "../platform/adapters/history";
 import { SqlReplayStore } from "../platform/adapters/replays";
 import type { PlayHistoryStore, Replay, ReplayTrack } from "../platform/contracts";
@@ -24,7 +25,7 @@ async function quietly(work: () => Promise<void>): Promise<void> {
   try {
     await work();
   } catch (error) {
-    console.error(JSON.stringify({ event: "replay_record_error", error: error instanceof Error ? error.message : "unknown_error" }));
+    logError("replay_record_error", error);
   }
 }
 

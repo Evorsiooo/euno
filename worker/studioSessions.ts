@@ -2,15 +2,16 @@ import { deskDelaySeconds, isDeskChange } from "../core/studio/deskDelay";
 import type { Coordinator } from "../platform/contracts";
 import type { SqlStudioSessionStore, StoredStudioSession } from "../platform/adapters/studio";
 import { STUDIO_PROTOCOL_GROUP, type SettingsOf } from "../platform/settings";
+import { STUDIO_DEFAULTS_GROUP } from "../platform/settings/studioDefaultsGroup";
 import { appendStudioCommand, createStudioCommandLog } from "../core/studio/commandLog";
 import { parseStudioCommand } from "../core/studio/protocol";
 import { STUDIO_PROTOCOL_VERSION, type ParseStudioCommandResult, type StudioCommand, type StudioCommandLogState } from "../core/studio/protocolTypes";
 import type { StudioSubmitInput, StudioSubmitOutcome, StudioSyncOutcome } from "./routes/studio";
-import { applyStudioCommand, studioCommandEffectiveAtUtcMs, type StudioSnapshot } from "../core/studio/snapshot";
+import { applyStudioCommand, studioCommandEffectiveAtUtcMs, type StudioDeskFacts, type StudioSnapshot } from "../core/studio/snapshot";
 
 /** The part of the admin settings the studio sessions read. */
 export interface StudioSessionSettings {
-  get(key: "studioProtocol"): Promise<SettingsOf<"studioProtocol">>;
+  get<K extends "studioProtocol" | "studioDefaults">(key: K): Promise<SettingsOf<K>>;
 }
 
 export interface StudioSessionServiceOptions {
@@ -18,7 +19,7 @@ export interface StudioSessionServiceOptions {
   /** Where the lease is read back, to check the sender still holds it. */
   readonly coordinator: Coordinator;
   /** The library, so a command cannot name a track that does not exist. */
-  readonly tracks?: { get(id: string): Promise<unknown> };
+  readonly tracks?: { get(id: string): Promise<{ readonly durationMs?: number } | null> };
   /** Admin settings. Without them the seed defaults apply. */
   readonly settings?: StudioSessionSettings;
   /** Receives detail for server logs. Never shown to visitors. */
@@ -161,6 +162,17 @@ export class StudioSessionService {
   }
 
   /**
+   * What the desk's state needs that the command does not say: how long a silent desk keeps listeners (without
+   * dead-air protection, for good), and the length of a track being loaded.
+   */
+  private async deskFacts(command: StudioCommand): Promise<StudioDeskFacts> {
+    const air = (await this.options.settings?.get("studioDefaults")) ?? STUDIO_DEFAULTS_GROUP.defaults;
+    const holdMs = air.deadAirEnabled ? air.deadAirSeconds * 1_000 : Number.MAX_SAFE_INTEGER;
+    const loadedMs = command.type === "deck.load" ? (await this.options.tracks?.get(command.payload.trackId))?.durationMs : undefined;
+    return loadedMs === undefined ? { holdMs } : { holdMs, loadedMs };
+  }
+
+  /**
    * Applies one command from `holderId`, who says it holds lease `epoch` of `channelId`. `rawCommand` is what the
    * browser sent: the server replaces its channel, sender, sequence number and time. A `broadcast.start` begins a
    * new session; every other command must name the live session (`sessionId`).
@@ -208,14 +220,14 @@ export class StudioSessionService {
     if (command === null) {
       return { status: "invalid" };
     }
-    const appended = appendStudioCommand(base, inOrder(deskDelayed(command, deskDelaySeconds(settings) * 1_000), base.snapshot.asOfUtcMs), { requireContiguous: true });
+    const appended = appendStudioCommand(base, inOrder(deskDelayed(command, deskDelaySeconds(settings) * 1_000), base.snapshot.asOfUtcMs), { requireContiguous: true, desk: await this.deskFacts(command) });
     if (!appended.ok) {
       // Cannot happen: the sequence number was just made from the log. Treated as a lost race.
       return null;
     }
     const saved = await this.options.store.save(appended.state, epoch, stored?.version ?? null, now);
     if (saved === "conflict") return null;
-    return saved === "saved" ? { status: "ok", seq: command.seq, sessionId: base.sessionId, command } : { status: "not_holder" };
+    return saved === "saved" ? { status: "ok", seq: command.seq, sessionId: base.sessionId, command, before: base.snapshot, after: appended.state.snapshot } : { status: "not_holder" };
   }
 
   /** The command, if it parsed and any track it names is in the library. */

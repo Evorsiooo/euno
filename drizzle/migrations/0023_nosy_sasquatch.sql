@@ -1,0 +1,1 @@
+ALTER TABLE `shows` ADD `channel_id` text DEFAULT 'default' NOT NULL;

@@ -347,8 +347,59 @@ const noRawHonoRoutesRule = {
   },
 };
 
+// A colour or a size written out by hand. Parts filled from a variable (`oklch(${x}% ...)`) and `var(--token)` pass.
+const RAW_STYLE_VALUE_REGEX = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?)\(|\b(?:oklch|oklab|lch|lab|hwb)\(\s*[\d.]|(?<![\w-])(?!0(?:px|rem|em)\b)\d*\.?\d+(?:px|rem|em|pt)\b|^(?:red|green|blue|black|white|gr[ae]y|orange|yellow|purple|pink)$/i;
+
+/** Every written value inside a `style` object, through ternaries, joins, templates and local names. */
+function hasRawStyleValue(node, bindings, seen = new Set()) {
+  if (!node || seen.has(node)) return false;
+  seen.add(node);
+  const next = (child) => hasRawStyleValue(child, bindings, seen);
+  const expr = unwrapExpression(node);
+  switch (expr.type) {
+    case "Literal":
+      if (typeof expr.value === "number") return expr.value !== 0;
+      return typeof expr.value === "string" && RAW_STYLE_VALUE_REGEX.test(expr.value);
+    case "TemplateLiteral":
+      return expr.quasis.some((quasi) => RAW_STYLE_VALUE_REGEX.test(quasi.value.raw));
+    case "ConditionalExpression":
+      return next(expr.consequent) || next(expr.alternate);
+    case "LogicalExpression":
+      return next(expr.left) || next(expr.right);
+    case "ObjectExpression":
+      return expr.properties.some((prop) => next(prop.type === "SpreadElement" ? prop.argument : prop.value));
+    case "Identifier":
+      return (bindings.varExprs.get(expr.name) ?? []).some(next);
+    default:
+      // Arithmetic and calls work out a position from data; their numbers are not sizes.
+      return false;
+  }
+}
+
+const noRawStyleValueRule = {
+  meta: {
+    type: "problem",
+    docs: { description: "Inline style values come from data or tokens, never a hand-written colour or size." },
+    messages: { raw: "Inline style holds a hand-written colour or size. Use a token class or var(--token)." },
+    schema: [],
+  },
+  create(context) {
+    let bindings = { varExprs: new Map(), fnReturns: new Map() };
+    return {
+      Program(node) {
+        bindings = collectBindings(node);
+      },
+      JSXAttribute(node) {
+        if (node.name?.name !== "style" || node.value?.type !== "JSXExpressionContainer") return;
+        if (hasRawStyleValue(node.value.expression, bindings)) context.report({ node, messageId: "raw" });
+      },
+    };
+  },
+};
+
 export default {
   rules: {
+    "no-raw-style-value": noRawStyleValueRule,
     "no-forbidden-classname": noForbiddenClassNameRule,
     "no-raw-hono-routes": noRawHonoRoutesRule,
   },
