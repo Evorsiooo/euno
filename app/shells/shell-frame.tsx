@@ -116,7 +116,7 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
           {shell === "public" ? (
             <div className="sticky bottom-0 z-3">
               <Slot id="player.bar">
-                <PlayerBar />
+                <PlayerBar onNavigate={navigate} />
               </Slot>
             </div>
           ) : null}

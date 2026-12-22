@@ -18,8 +18,8 @@ export function Rows({ children }: { children: ReactNode }) {
   return <ul className="flex min-w-0 flex-col overflow-hidden rounded-surface border border-line bg-surface">{children}</ul>;
 }
 
-/** One row: a picture, a title with a line under it, and a short word at the far end. */
-export function Row({ lead, title, detail, end }: { lead?: ReactNode; title: ReactNode; detail?: string; end?: string }) {
+/** One row: a picture, a title with a line under it, a short word at the far end and a button after it. */
+export function Row({ lead, title, detail, end, action }: { lead?: ReactNode; title: ReactNode; detail?: string; end?: string; action?: ReactNode }) {
   return (
     <li className="flex min-w-0 items-center gap-3 border-b border-line px-3.5 py-2.5 last:border-b-0">
       {lead}
@@ -28,6 +28,7 @@ export function Row({ lead, title, detail, end }: { lead?: ReactNode; title: Rea
         {detail === undefined || detail === "" ? null : <span className="line-clamp-1 min-w-0 text-caption break-anywhere text-fg-muted">{detail}</span>}
       </span>
       {end === undefined ? null : <span className="shrink-0 text-caption text-fg-muted tabular-nums">{end}</span>}
+      {action}
     </li>
   );
 }

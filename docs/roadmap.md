@@ -216,7 +216,7 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [x] Several storage targets can be configured and pooled from settings (F5, ADR3.3) (no phase named) Built: added, changed and removed on the Storage page; keys are stored sealed. A real second provider is unchecked (see the real-account list).
 - [ ] Added storage: looking up a file address does not read the database and open every key each time (10 ms free-plan limit); redirects and private network addresses are not followed or accepted; the number allowed can be changed with no main storage (from the PR 125 review)
 - [x] Studio defaults page: disconnect grace time, dead-air (on, time, level), pad count (UX6.6) (no phase named) The studio uses the reconnect time (studio lease lifetime) and dead air; the pad count is used by the pads.
-- [ ] Advanced page: every remaining settings group, including idle prompt, give-up time, embed theme, replay jumping (UX6.9) (no phase named) Built: every group without its own page. Open: there is no replay-jumping setting until replays exist.
+- [x] Advanced page: every remaining settings group, including idle prompt, give-up time, embed theme, replay jumping (UX6.9) (no phase named) Built: every group without its own page. Replay jumping is in the Replays group.
 - [x] History screen: time, title, artist, source; "Show jingles"; date range; "Show more" (UX5.6) (no phase named) The source is Auto-DJ until the studio records live plays.
 - [x] Play history is recorded, jingles left out, no listener addresses (UX5.6, F2, F6) (no phase named) Auto-DJ plays only; live DJ plays are not recorded yet.
 - [x] Settings "Modules" page (UX7) (says there are none until a module ships)
@@ -316,7 +316,7 @@ Open review findings for step 3:
 - [x] Admin schedule form says times are in the station time zone (UX5.4) (checked in code 2026-12-22)
 - [x] Home says "Nothing has played yet." on a first run; the Live show banner shows only while a DJ is live (UX3.2)
 - [x] Player mute as well as volume (F2)
-- [ ] Seeking in Replays from the player (RM step 3)
+- [x] Seeking in Replays from the player (RM step 3) Built: position slider and a button per track.
 - [x] The timeline read sends cover pictures (RM step 3)
 - [x] Up next in the embed, from the schedule route (H embed-now-playing, RM step 3)
 - [ ] Node host pages: security headers decided (`/embed` stays frameable) and an ETag or equal outside `assets/` (RM step 3, R pr-90)
@@ -340,7 +340,7 @@ Open review findings for step 3:
 - [x] A loaded track is checked to exist (RM step 4)
 - [ ] Separated replay recording: voice tracks plus command log, stored (F4) Built: each live show is noted with its tracks and times, and the DJ's browser records jingle pads, and the voice while listeners can hear it, in short files straight to storage. Open: a browser that cannot mix records without the pads; co-host voices; not tried on real devices or a real storage service.
 - [x] Studio Replays: edit, publish, unpublish, delete; DJ sees own, admin all (UX4.5)
-- [ ] Public Replays: list, replay page, play through the Player bar, "Back to live", track jumps and the switch to turn them off (UX3.4, F2)
+- [ ] Public Replays: list, replay page, play through the Player bar, "Back to live", track jumps and the switch to turn them off (UX3.4, F2) Built. Open: a replay does not yet pause replays or the live show playing in other tabs, has no lock-screen controls, and is not tried on a real phone or in Safari (an iPhone may refuse to start the next track by itself: unknown).
 - [ ] Shared blocks still missing: menus, level meter, pad, time display, toast or equal (UX2, DG11)
 - [ ] Studio patterns checked with a real DJ before building (UX8, DG9)
 - [ ] "Getting ready" keeps Go live disabled until voice is ready; empty queue and no-jingles texts with their next step; "Music resumed after silence. Unmute to go back on air." (UX4.3)

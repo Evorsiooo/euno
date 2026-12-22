@@ -19,6 +19,7 @@ import { VoiceScreen } from "./features/voice-settings/ui/voice-screen";
 import { PlaylistsScreen } from "./features/playlists/ui/playlists-screen";
 import { ScheduleScreen } from "./features/schedule-admin/ui/schedule-screen";
 import { SchedulePage } from "./features/schedule-public/ui/schedule-page";
+import { Replays } from "./widgets/replays";
 import { RotationScreen } from "./features/look-settings/ui/rotation-screen";
 import { StationScreen } from "./features/station-settings/ui/station-screen";
 import { UsersScreen } from "./features/users/ui/users-screen";
@@ -26,7 +27,7 @@ import { LibraryScreen } from "./features/library/ui/library-screen";
 import { useUploadQueue } from "./features/library-upload/model/useUploadQueue";
 import { AddTracksButton, DropArea, UploadPanel } from "./features/library-upload/ui/upload-panel";
 import { AuthPage } from "./widgets/auth-page";
-import { navigate, usePathname } from "./navigation/location";
+import { navigate, usePathname, useSearch } from "./navigation/location";
 import { findRoute } from "./navigation/registry";
 import { EmbedShell } from "./shells/embed-shell";
 import { FramePage, NotFoundPage } from "./shells/frame-page";
@@ -57,6 +58,11 @@ function LibraryPage() {
   );
 }
 
+/** The public Replays; the address says which show is open. */
+function ReplaysPage() {
+  return <Replays search={useSearch()} onNavigate={navigate} />;
+}
+
 /** The Live page. Only an admin is offered "Take over"; the server checks it again. */
 function LivePage() {
   const session = useSession();
@@ -74,6 +80,7 @@ const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/studio/audio-check": () => <AudioCheckScreen onContinue={() => navigate("/studio")} />,
   "/admin/schedule": () => <ScheduleScreen />,
   "/schedule": () => <SchedulePage />,
+  "/replays": () => <ReplaysPage />,
   "/admin/users": () => <UsersScreen />,
   "/admin/history": () => <HistoryScreen />,
   "/admin/library": () => <LibraryPage />,
