@@ -9,7 +9,7 @@ import { EmptyState, ErrorState } from "../../../shared/ui/states";
 import { useLeaveGuard } from "../../../shared/ui/use-leave-guard";
 import { cx } from "../../../shared/ui/cx";
 import { Strip } from "../../../shared/ui/strip";
-import { isRowClick, PHONE_HIDDEN, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "../../../shared/ui/table";
+import { isRowClick, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "../../../shared/ui/table";
 import { Tabs } from "../../../shared/ui/tabs";
 import { Checkbox } from "../../../shared/ui/toggle";
 import { TopBar } from "../../../shared/ui/top-bar";
@@ -41,10 +41,10 @@ function Rows({ tracks, selected, onToggle, onToggleAll, onEdit, openId }: RowsP
             <Checkbox label="" aria-label="Select all shown tracks" checked={all} onCheckedChange={onToggleAll} />
           </TableHeaderCell>
           <TableHeaderCell>Title</TableHeaderCell>
-          <TableHeaderCell className={cx("w-1/4", PHONE_HIDDEN)}>Artist</TableHeaderCell>
+          <TableHeaderCell className="hidden w-1/4 wide:table-cell">Artist</TableHeaderCell>
           <TableHeaderCell className={cx("hidden w-1/5", wideOnly)}>Album</TableHeaderCell>
-          <TableHeaderCell numeric className="w-22">Length</TableHeaderCell>
-          <TableHeaderCell className={cx("w-20", PHONE_HIDDEN)}>Jingle</TableHeaderCell>
+          <TableHeaderCell numeric className="w-16 tablet:w-22">Length</TableHeaderCell>
+          <TableHeaderCell className="hidden w-20 wide:table-cell">Jingle</TableHeaderCell>
           <TableHeaderCell className={cx("hidden w-30", wideOnly)}>Added</TableHeaderCell>
         </TableRow>
       </TableHead>
@@ -59,17 +59,17 @@ function Rows({ tracks, selected, onToggle, onToggleAll, onEdit, openId }: RowsP
                 <Cover url={track.coverUrl} />
                 <span className="flex min-w-0 flex-1 flex-col">
                 <span className="w-full truncate font-semibold">{track.title}</span>
-                {/* On a phone the artist and the jingle mark move under the title, where their columns are hidden. */}
+                {/* Below the wide width the artist and the jingle mark move under the title, where their columns are hidden. */}
                 {track.artist === "" && !track.isJingle ? null : (
-                  <span className="w-full truncate text-caption text-fg-muted tablet:hidden">{track.artist === "" ? "Jingle" : track.artist}</span>
+                  <span className="w-full truncate text-caption text-fg-muted wide:hidden">{[track.artist, track.isJingle ? "Jingle" : ""].filter(Boolean).join(" · ")}</span>
                 )}
                 </span>
               </button>
             </TableCell>
-            <TableCell truncate className={PHONE_HIDDEN}>{track.artist}</TableCell>
+            <TableCell truncate className="hidden wide:table-cell">{track.artist}</TableCell>
             <TableCell truncate className={cx("hidden text-fg-muted", wideOnly)}>{track.album}</TableCell>
             <TableCell numeric className="whitespace-nowrap text-fg-muted">{lengthText(track.durationMs)}</TableCell>
-            <TableCell className={PHONE_HIDDEN}>
+            <TableCell className="hidden wide:table-cell">
               {track.isJingle ? <span className="rounded-pill bg-synced-soft px-2 py-0.5 text-caption font-semibold text-synced">Jingle</span> : null}
             </TableCell>
             <TableCell className={cx("hidden whitespace-nowrap text-fg-muted", wideOnly)}>{addedText(track.createdAtUtcMs)}</TableCell>

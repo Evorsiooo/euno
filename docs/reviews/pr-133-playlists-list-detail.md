@@ -1,19 +1,22 @@
-# PR 133: admin Playlists as a list with the open playlist beside it
+# PR 133: admin Playlists list-with-detail, and Library cover art
 
-Head f1e6ae3. Independent read-only review, 2026-12-22.
+Head 2f0ac24. Independent read-only review, 2026-12-22.
 
-**Verdict: BLOCK.** One row layout fault on tablets. The earlier block (rename jumped to another playlist) is fixed.
+**Verdict: BLOCK.** One layout change. The track rows are fixed.
 
-## Must fix (VERIFIED in Chromium at 768)
-Every track row puts its Remove button alone on a second line, so each row is twice as tall with a large gap. The reference screen keeps a row on one line (from its code). It was there at dac99db too: I saw it only at 320 then and called it a warning. It happens whenever the open playlist pane is narrow (768 and 320). A single button should sit beside the title; with Up and Down as well, drop the cover or number to make room.
+## Must fix (VERIFIED in Chromium at 1024)
+Below 1280 the Playlists screen now shows only the list, with most of the page empty, and opening a playlist replaces it. The reference shows list and open playlist side by side from 761 px up (from its styles). So laptops, half-screen windows and landscape tablets lost the layout this PR is about. At 1024 there is room: side menu, a 320 list and about 480 for the playlist, with rows on one line. Split from about 1024 (or by the space the pane really has). One column at 768 is fine.
 
 ## Fixed (VERIFIED)
-- Renaming the playlist that opened by itself keeps it on screen and says "Saved."; a browser test covers it.
-- "Saved." and errors sit under Save and stay in view when scrolled, also after creating a playlist.
-- On phones the top of the playlist stays pinned. At 768 Delete and Save sit side by side.
+Track rows are one line at 320, 390, 768, 1024 and 1280, also with Up and Down.
+
+## Library
+Cover art in rows and the edit column, date added at 1280 with no track open, and the list takes the full width until a track is opened: works.
+
+Warning: at 320 and 768 titles are still cut to about ten letters ("A really long m…"), now that the cover takes room. At 768 the Artist and Jingle columns could move under the title, as on phones.
 
 ## Checked
-- Typecheck, lint, stylelint clean. Unit tests 1339 passed, 1 skipped. Playlists, layout and keyboard browser tests (Chromium) 205 passed. CI green except WebKit E2E, still running. Merges cleanly. No session links or reference-site name.
+- Typecheck, lint, stylelint, database bundle check clean. Unit tests 1340 passed, 1 skipped. Playlists, Library, layout and keyboard browser tests (Chromium) 234 passed. Merges cleanly. E2E on CI still running. No session links or reference-site name. Pictures are looked up in batches.
 
 ## Looked at
-320, 390 (dark), 768 and 1280: rename and save, 30 tracks scrolled, new playlist with a long name, a failed save. No sideways scrolling. Not tried on a real phone or Safari (UNKNOWN).
+320, 390 (dark), 768, 1024 and 1280: Library list and edit column with a long title; Playlists list and a 14-track sequential playlist. Not tried on a real phone or Safari (UNKNOWN).

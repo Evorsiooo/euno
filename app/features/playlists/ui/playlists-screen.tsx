@@ -71,7 +71,7 @@ export function PlaylistsScreen() {
   const picked = state.status === "ready" ? (state.playlists.find((p) => p.id === shown) ?? null) : null;
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col desktop:h-under-onair desktop:flex-none">
+    <div className="flex min-w-0 flex-1 flex-col wide:h-under-onair wide:flex-none">
       <TopBar title="Playlists" />
       {state.status === "loading" ? (
         <div role="status" aria-label="Loading playlists" className="flex flex-col gap-2 p-3">

@@ -123,6 +123,9 @@
 
   /* Widths where layouts change (the browser tests check 320, 375, 768 and 1280 px). */
   --breakpoint-tablet: 48rem;
+
+  /* Room for a list and the thing picked from it, beside the side menu. */
+  --breakpoint-wide: 64rem;
   --breakpoint-desktop: 80rem;
 
   /* Motion: one easing; durations are plain variables below. Only transform and opacity animate. */

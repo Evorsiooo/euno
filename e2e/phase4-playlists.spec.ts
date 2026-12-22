@@ -211,7 +211,7 @@ test.describe("editor", () => {
     await expect(page.getByLabel("Name")).toHaveValue("Zulu");
   });
 
-  for (const width of [320, 768, 1280]) {
+  for (const width of [320, 768, 1024, 1280]) {
     test(`a sequential playlist's track keeps its buttons on the title's line at ${width}px`, async ({ page }) => {
       await open(page, fresh([item({ mode: "sequential", tracks: [uuid(1), uuid(2)] })]), width);
       if (width < 1024) await row(page, "Morning mix").click();
