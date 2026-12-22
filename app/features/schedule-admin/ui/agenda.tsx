@@ -6,10 +6,11 @@ import { describeAiring, toneOf, type CalendarProps } from "./airing";
 
 /** Narrow screens: the same days as a list, one heading per day, because seven columns do not fit. */
 export function Agenda(props: CalendarProps) {
-  const shown = props.view === "month" ? props.days.filter((d) => d.airings.length > 0 || d.day === props.today) : props.days;
+  // A month lists every day, so a show can be added on an empty one; empty days take one line there.
+  const month = props.view === "month";
   return (
     <div className="flex min-w-0 flex-col">
-      {shown.map(({ day, airings }) => (
+      {props.days.map(({ day, airings }) => (
         <section key={day} aria-label={dayLabel(day)} className="flex min-w-0 flex-col">
           <div className="sticky top-0 z-1 flex min-w-0 items-center justify-between gap-2 border-b border-line bg-surface-muted px-4">
             <Heading level={2} size="title" className="text-caption">
@@ -19,7 +20,7 @@ export function Agenda(props: CalendarProps) {
               Add show
             </Button>
           </div>
-          {airings.length === 0 ? <p className="border-b border-line bg-surface px-4 py-3 text-caption text-fg-muted">Nothing scheduled</p> : null}
+          {airings.length === 0 && !month ? <p className="border-b border-line bg-surface px-4 py-3 text-caption text-fg-muted">Nothing scheduled</p> : null}
           {airings.map((airing) => {
             const { onNow, short, range, hosts, name } = describeAiring(airing, props);
             const note = [onNow ? "On now" : "", hosts, short ? "Not filled" : ""].filter((part) => part !== "").join(" · ");

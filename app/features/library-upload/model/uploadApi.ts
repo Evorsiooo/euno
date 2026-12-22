@@ -7,7 +7,7 @@ async function post(path: string, body: unknown, outer: AbortSignal, timeoutSeco
   // A request that takes longer than the admin's limit counts as failed; a cancel still rejects so the caller can tell the difference.
   const limit = requestLimit(outer, timeoutSeconds);
   try {
-    const response = await sessionFetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin", signal: limit.signal });
+    const response = await sessionFetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin", signal: limit.signal }, timeoutSeconds);
     return response.ok ? await response.json().catch(() => null) : null;
   } catch (error) {
     if (outer.aborted) throw error;

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { airsOn } from "../../../../core";
 import { Button } from "../../../shared/ui/button";
 import { TextField } from "../../../shared/ui/field";
 import { SelectField } from "../../../shared/ui/select";
@@ -12,10 +13,17 @@ type Props = { readonly form: ShowForm; readonly problem: Problem | null; readon
 
 const errorFor = (problem: Problem | null, name: Problem["field"]) => (problem?.field === name ? { error: problem.text } : {});
 
-function SkipDates({ dates, onChange }: { dates: readonly string[]; onChange: (dates: readonly string[]) => void }) {
+/** Whether the form's repeating show would start on that date (dates already skipped count). */
+const airs = (form: ShowForm, date: string): boolean =>
+  airsOn({ id: "", title: "", description: "", djIds: [], startDate: form.date, startTime: form.time, durationMinutes: 1, repeat: form.repeat, untilDate: form.until === "" ? null : form.until, skipDates: [] }, date);
+
+function SkipDates({ form, onChange }: { form: ShowForm; onChange: (dates: readonly string[]) => void }) {
+  const dates = form.skipDates;
   const [date, setDate] = useState("");
+  const [refused, setRefused] = useState(false);
   const add = () => {
     if (date === "") return;
+    if (!airs(form, date)) return setRefused(true);
     onChange([...new Set([...dates, date])].sort());
     setDate("");
   };
@@ -23,7 +31,7 @@ function SkipDates({ dates, onChange }: { dates: readonly string[]; onChange: (d
     <fieldset className="flex min-w-0 flex-col gap-2">
       <legend className="text-caption font-semibold text-fg">Skip these dates</legend>
       <div className="flex min-w-0 flex-wrap items-end gap-3">
-        <TextField label="Date to skip" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        <TextField label="Date to skip" type="date" value={date} onChange={(e) => (setRefused(false), setDate(e.target.value))} {...(refused ? { error: "The show does not air on that date." } : {})} />
         <Button onClick={add}>Add date</Button>
       </div>
       {dates.length === 0 ? null : (
@@ -54,7 +62,7 @@ export function TimeFields({ form, problem, timeZone, onChange: set }: Props & {
       {form.repeat === "none" ? null : (
         <>
           <TextField label="Last date (optional)" type="date" name="show-until" value={form.until} onChange={(e) => set("until", e.target.value)} {...errorFor(problem, "until")} />
-          <SkipDates dates={form.skipDates} onChange={(dates) => set("skipDates", dates)} />
+          <SkipDates form={form} onChange={(dates) => set("skipDates", dates)} />
         </>
       )}
     </>

@@ -1,3 +1,4 @@
+import { timedFetch } from "../../../entities/session/timedFetch";
 import { useEffect, useSyncExternalStore } from "react";
 import { field } from "../../../entities/session/json";
 import { forgetSignedIn, hasSignedInHint, rememberSignedIn, sessionEnded, signingOut } from "../../../entities/session/hint";
@@ -36,7 +37,7 @@ async function load(): Promise<void> {
   const startedIn = generation;
   let next: SessionState;
   try {
-    const response = await fetch("/api/auth/session", { credentials: "same-origin" });
+    const response = await timedFetch("/api/auth/session", { credentials: "same-origin" });
     const body: unknown = await response.json().catch(() => null);
     next = stateFromAnswer(response.status, body);
   } catch {
@@ -68,7 +69,7 @@ export async function signOut(): Promise<void> {
   sessionEnded.dismiss();
   set({ status: "signed-out" });
   try {
-    await fetch("/api/auth/sign-out", {
+    await timedFetch("/api/auth/sign-out", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: "{}",

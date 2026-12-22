@@ -49,7 +49,7 @@ function Form({ initial, rules, saving, result, onSave }: { rules: GroupRules; i
           <option key={name} value={name} />
         ))}
       </datalist>
-      <NumberField label="Request time limit (seconds)" name="station-timeout" range={rules.range("requestTimeoutSeconds")} value={form.timeoutSeconds} onChange={set("timeoutSeconds")} hint="How long the sign-in screens wait for an answer before they give up." />
+      <NumberField label="Request time limit (seconds)" name="station-timeout" range={rules.range("requestTimeoutSeconds")} value={form.timeoutSeconds} onChange={set("timeoutSeconds")} hint="How long a screen waits for an answer before it gives up." />
       {defaults === null ? null : <ResetDefaults page="station" onReset={() => setForm(defaults)} />}
       <SaveBar result={result} dirty={saved.dirty(form)} saving={saving} onDiscard={() => setForm(saved.baseline)} />
     </form>

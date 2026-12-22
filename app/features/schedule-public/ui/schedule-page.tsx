@@ -35,7 +35,7 @@ function ShowRow({ show, nowMs, timeZone }: { show: PublicShow; nowMs: number; t
       <span aria-hidden="true" className="w-0.75 shrink-0 self-stretch rounded-pill bg-accent" />
       <span className="flex min-w-0 flex-1 flex-col items-start">
         <span className="font-semibold break-anywhere">{show.title}</span>
-        {onNow ? <StatusBadge signal="synced">On now</StatusBadge> : null}
+        {onNow ? <StatusBadge signal="synced" className="whitespace-nowrap">On now</StatusBadge> : null}
         {show.hosts.length === 0 ? null : <span className="text-caption break-anywhere text-fg-muted">With {show.hosts.join(", ")}</span>}
         {show.description === "" ? null : <span className="text-caption break-anywhere">{show.description}</span>}
       </span>
@@ -146,6 +146,7 @@ export function SchedulePage() {
         <div className="flex min-w-0 flex-1 flex-col">
           <Strip className="text-caption">
             <p className="min-w-0 break-anywhere text-fg-muted">Times in your time zone: {timeZone}</p>
+            {state.cut ? <p className="min-w-0 break-anywhere text-fg-muted">The list is long, so later shows are not listed.</p> : null}
           </Strip>
           <Agenda days={weekFrom(state.shows, nowMs, timeZone, state.toUtcMs)} nowMs={nowMs} timeZone={timeZone} />
           <div className="hidden min-w-0 flex-1 flex-col tablet:flex">

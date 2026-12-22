@@ -1,3 +1,4 @@
+import { timedFetch } from "../session/timedFetch";
 import { send } from "../http/send";
 import { field } from "../session/json";
 import { preparePicture, type PictureLimits, type Prepared } from "./prepare";
@@ -15,7 +16,7 @@ async function limits(signal: AbortSignal): Promise<PictureLimits | null> {
 /** Sends the bytes straight to storage with the one-time link. */
 async function put(url: string, blob: Blob, contentType: string, signal: AbortSignal): Promise<boolean> {
   try {
-    const response = await fetch(url, { method: "PUT", headers: { "content-type": contentType }, body: blob, signal });
+    const response = await timedFetch(url, { method: "PUT", headers: { "content-type": contentType }, body: blob, signal });
     // 412: an earlier try already stored this file (the link never overwrites). The server checks it on attach.
     return response.ok || response.status === 412;
   } catch (error) {

@@ -78,6 +78,25 @@ function Calendar({ state, week, now, onOpen, onOpenStudio }: CalendarBodyProps)
   );
 }
 
+/** What the last change did, and whether the calendar below is out of date. */
+function Said({ message, stale, onRetry }: { message: string | null; stale: boolean; onRetry: () => void }) {
+  return (
+    <>
+      {message === null ? null : <Notice tone="synced" className="rounded-none">{message}</Notice>}
+      {stale ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Notice tone="error" className="min-w-0 flex-1 rounded-none">
+            The calendar below could not be updated.
+          </Notice>
+          <Button onClick={onRetry} className="mx-3">
+            Try again
+          </Button>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 /** The Admin "Schedule" screen (ux-spec 5.4): place shows in time. */
 export function ScheduleScreen({ onOpenStudio }: { onOpenStudio: () => void }) {
   const { state, reload } = useSchedule();
@@ -110,7 +129,7 @@ export function ScheduleScreen({ onOpenStudio }: { onOpenStudio: () => void }) {
         }
       />
       {tools === null || roomy ? null : <Strip>{tools}</Strip>}
-      {message === null ? null : <Notice tone="synced" className="rounded-none">{message}</Notice>}
+      <Said message={message} stale={ready?.stale === true} onRetry={reload} />
       {state.status === "loading" ? (
         <div role="status" aria-label="Loading the schedule" className="flex flex-col gap-2 p-3 tablet:p-5">
           <Skeleton className="h-touch" />

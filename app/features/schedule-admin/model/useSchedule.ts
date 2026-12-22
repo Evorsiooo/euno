@@ -5,7 +5,7 @@ import { failureOf, playlistsFromAnswer, scheduleFromAnswer, usersPage, type Cho
 export type ScheduleState =
   | { readonly status: "loading" }
   | { readonly status: "error" }
-  | { readonly status: "ready"; readonly timeZone: string; readonly shows: readonly Show[]; readonly people: readonly Person[]; readonly playlists: readonly Choice[] };
+  | { readonly status: "ready"; readonly timeZone: string; readonly shows: readonly Show[]; readonly people: readonly Person[]; readonly playlists: readonly Choice[]; readonly stale?: boolean };
 
 async function read(path: string, signal: AbortSignal): Promise<unknown> {
   const reply = await send("GET", path, undefined, signal);
@@ -42,7 +42,8 @@ export function useSchedule(): { readonly state: ScheduleState; readonly reload:
   useEffect(() => {
     const controller = new AbortController();
     const settle = (next: ScheduleState) => {
-      if (!controller.signal.aborted) setState((now) => (next.status === "error" && now.status === "ready" ? now : next));
+      if (!controller.signal.aborted) // A failed second read keeps what is on screen, and the screen says it may be out of date.
+      setState((now) => (next.status === "error" && now.status === "ready" ? { ...now, stale: true } : next));
     };
     readAll(controller.signal).then(settle, () => settle({ status: "error" }));
     return () => controller.abort();
