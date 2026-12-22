@@ -14,6 +14,7 @@ describe("player wording", () => {
     expect(showsPause("idle", false)).toBe(false);
     expect(showsPause("paused_idle", true)).toBe(false);
     expect(showsPause("failed", true)).toBe(false);
+    expect(showsPause("unlocking", true)).toBe(false);
   });
   it("uses plain wording and never leaks internals", () => {
     expect(statusWords("recovering").mode).toBe("Reconnecting");

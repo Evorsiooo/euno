@@ -112,6 +112,21 @@ describe("playback machine: stale and failing decks", () => {
   });
 });
 
+describe("playback machine: a browser that never answers the audio request", () => {
+  it("asks again when Play is pressed while the first request is still pending", () => {
+    const rig = new Sim();
+    rig.timeline = [makeItem("t1", 0, 600_000)];
+    rig.ignoreUnlocks = 1;
+    rig.start();
+    rig.run(5_000);
+    expect(status(rig)).toBe("unlocking");
+    rig.send((now) => ({ type: "user_play", now }));
+    rig.run(rig.now + 1_500);
+    expect(commandsOf(rig, "unlock_audio")).toHaveLength(2);
+    expect(status(rig)).toBe("playing");
+  });
+});
+
 describe("playback machine: drift and clock", () => {
   it("does not nudge playback that is perfectly in sync, even with sparse position reports", () => {
     const sim = new Sim({ progressEveryMs: 900 });

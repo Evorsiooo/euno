@@ -21,7 +21,8 @@ export function onUserPlay(run: Run): void {
   if (run.state.transport.kind === "failed") {
     patch(run, { transport: { kind: "idle" } });
   }
-  if (run.state.audio === "locked" || run.state.audio === "interrupted") {
+  // Ask again even while a request is pending: a browser may never answer one, and only a new press can unstick it.
+  if (run.state.audio !== "ready") {
     patch(run, { audio: "unlocking" });
     emit(run, { type: "unlock_audio" });
   }
