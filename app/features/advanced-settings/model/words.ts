@@ -40,6 +40,7 @@ const LABELS: Readonly<Record<string, string>> = {
   deadAirSeconds: "Silence that counts as dead air (seconds)",
   deadAirLevelDb: "Level that counts as silence (dB)",
   padCount: "Number of jingle pads",
+  botCheck: "Bot check on sign-in and live voice (needs the two keys on the host)",
   micLowDb: "Audio check: too low under (dB)",
   micHighDb: "Audio check: too high over (dB)",
 };

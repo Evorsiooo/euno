@@ -44,6 +44,7 @@ function signInRoutes<TBindings>(resolve: Resolve<TBindings>): readonly Register
     defineRoute({
       method: "POST",
       path: "/api/auth/sign-in",
+      botCheck: true,
       auth: { mode: "public" },
       authorize: () => true,
       rateLimit: routeRateLimit("auth.signIn"),
@@ -154,6 +155,7 @@ function setupRoute<TBindings>(resolve: Resolve<TBindings>): RegisteredRoute<TBi
   return defineRoute({
     method: "POST",
     path: "/api/auth/setup",
+    botCheck: true,
     auth: { mode: "public" },
     authorize: () => true,
     rateLimit: routeRateLimit("auth.setup"),
@@ -183,6 +185,7 @@ function resetRoutes<TBindings>(resolve: Resolve<TBindings>): readonly Registere
     defineRoute({
       method: "POST",
       path: "/api/auth/reset",
+      botCheck: true,
       auth: { mode: "public" },
       authorize: () => true,
       rateLimit: routeRateLimit("auth.resetRedeem"),

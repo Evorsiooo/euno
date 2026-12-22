@@ -1,3 +1,4 @@
+import { throughGates, type BotCheck } from "./botCheck";
 import type { Context, Hono } from "hono";
 import type { z } from "zod";
 import type {
@@ -96,6 +97,8 @@ export interface RouteDefinition<
   readonly authorize: (ctx: RouteAuthContext<TInput>) => boolean | Promise<boolean>;
   readonly rateLimit: RateLimitPolicy<TMethod, TAuth>;
   readonly inputSchema: z.ZodType<TInput>;
+  /** A public write that asks for the bot check when the admin has switched it on. */
+  readonly botCheck?: boolean;
   readonly handler: (ctx: RouteHandlerContext<TBindings, TInput>) => Response | Promise<Response>;
   /**
    * Names the audit entry for this route (ADR 0004). Used only when the route answered below 400
@@ -161,6 +164,8 @@ export interface RouteRuntimeDeps<TBindings> {
    * after the response where the host allows it, must not throw, and never delays the answer.
    */
   readonly afterRoute?: (event: { readonly path: string; readonly status: number }) => Promise<void>;
+  /** The bot check as it applies right now, or null when it is off. Must not throw. */
+  readonly botCheck?: () => Promise<BotCheck | null>;
   /** Optional audit sink. Best effort: it must not throw, and a failure never changes the answer. */
   readonly recordAudit?: (principal: SessionPrincipal, audit: RouteAudit) => Promise<void>;
 }
@@ -198,15 +203,14 @@ export function defineRoute<
           return jsonError(401, "UNAUTHORIZED", "Authentication required");
         }
 
-        const rateLimited = await enforceRateLimit(
-          definition.rateLimit,
+        const turnedAway = await throughGates(
           request,
-          principal,
-          bindings,
-          deps,
+          definition.botCheck === true ? deps.botCheck : undefined,
+          () => enforceRateLimit(definition.rateLimit, request, principal, bindings, deps),
+          () => deps.deriveActorKey(request, principal, bindings),
         );
-        if (rateLimited !== null) {
-          return rateLimited;
+        if (turnedAway !== null) {
+          return turnedAway;
         }
 
         const rawInput = await parseRawInput(definition.method, request, policy.maxBodyBytes);

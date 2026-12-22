@@ -38,6 +38,8 @@ It answers with JSON: `mode` (`live`, `auto_dj` or `offline`), `voiceLive`, and 
 - How phones treat audio that starts inside a frame.
 - The Play button inside the frame arrives with the schedule route (Phase 4 step 3); until then the frame shows what is on air with an "Open station" link.
 
+If the station has its bot check switched on, a player of your own on another website cannot join live voice (the music is unaffected). The iframe player is not affected.
+
 ## Sign your site's users in to the station
 
 If you run the station and another website, people signed in there can be signed in to the station without a second password.

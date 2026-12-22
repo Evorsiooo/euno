@@ -243,14 +243,14 @@ export function createObjectStorage(options: ObjectStorageRuntimeOptions): Objec
 
 export interface BotGuardRuntimeOptions {
   readonly secretKey: string;
-  readonly usage: UsageRuntime;
+  readonly usage: { readonly settings: { get(key: "server"): Promise<{ readonly turnstileTimeoutMs: number }> } };
   readonly expectedHostname?: string;
   readonly fetchFn?: typeof fetch;
 }
 
 /**
  * Cloudflare Turnstile check that works from any host (outbound HTTPS only). The timeout is the
- * admin setting `server.turnstileTimeoutMs`, read on every check. No route asks for a bot check yet.
+ * admin setting `server.turnstileTimeoutMs`, read on every check.
  */
 export function createBotGuard(options: BotGuardRuntimeOptions): BotGuard {
   return new TurnstileBotGuard({

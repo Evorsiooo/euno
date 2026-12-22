@@ -1,3 +1,4 @@
+import { withBotCheck, type BotCheckHeaders } from "../../../entities/bot-check/botCheck";
 import { field } from "../../../entities/session/json";
 import { readJoin } from "../../../entities/voice/join";
 import { requestLimit } from "../../../entities/session/requestLimit";
@@ -153,20 +154,28 @@ export class ListenerVoiceClient {
   }
 
   private async post(path: string, signal: AbortSignal): Promise<{ status: number; body: unknown } | null> {
-    const limit = requestLimit(signal, this.deps.requestTimeoutSeconds());
+    const send = async (extra: BotCheckHeaders): Promise<Response> => {
+      const limit = requestLimit(signal, this.deps.requestTimeoutSeconds());
+      try {
+        const response = await (this.deps.fetch ?? fetch)(path, {
+          method: "POST",
+          headers: { "content-type": "application/json", ...extra },
+          body: JSON.stringify({ channelId: this.deps.channelId }),
+          credentials: "same-origin",
+          signal: limit.signal,
+        });
+        // Read inside the time limit, so a stalled answer cannot hang the ask.
+        const text = await response.text();
+        return new Response(text === "" ? null : text, { status: response.status });
+      } finally {
+        limit.done();
+      }
+    };
     try {
-      const response = await (this.deps.fetch ?? fetch)(path, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ channelId: this.deps.channelId }),
-        credentials: "same-origin",
-        signal: limit.signal,
-      });
+      const response = await withBotCheck(send, signal);
       return { status: response.status, body: await response.json().catch(() => null) };
     } catch {
       return null;
-    } finally {
-      limit.done();
     }
   }
 

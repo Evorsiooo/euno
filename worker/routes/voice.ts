@@ -124,6 +124,7 @@ export function createVoiceRoutes<TBindings>(
     defineRoute({
       method: "POST",
       path: "/api/voice/listen",
+      botCheck: true,
       auth: { mode: "public" },
       authorize: () => true,
       rateLimit: routeRateLimit("voice.listen"),
