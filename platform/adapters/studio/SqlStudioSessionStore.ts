@@ -46,6 +46,12 @@ function parseLog(json: string): StudioCommandLogState | null {
 export class SqlStudioSessionStore {
   constructor(private readonly db: Database) {}
 
+  /** The channels a session is kept for: one row each. */
+  async channelIds(): Promise<readonly string[]> {
+    const result = await this.db.query<{ channel_id: string } & Record<string, unknown>>("SELECT channel_id FROM studio_sessions", []);
+    return result.rows.map((row) => row.channel_id);
+  }
+
   async load(channelId: string): Promise<StoredStudioSession | null> {
     const result = await this.db.query<Row>(
       "SELECT log_json, epoch, version FROM studio_sessions WHERE channel_id = ?",

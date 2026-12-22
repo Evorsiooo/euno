@@ -122,6 +122,22 @@ export class StudioSessionService {
     this.newId = options.newId ?? (() => crypto.randomUUID());
   }
 
+  /** The channels with a saved session, read at most once per idle poll. */
+  private channels: { readonly ids: Set<string>; readonly until: number } | null = null;
+
+  /**
+   * The public sync takes any channel id, so a made-up one must not cost a read of its own. The station's channel is
+   * always looked up; another one is found within an idle poll of its first show (at once on the server that started it).
+   */
+  private async mayHaveSession(channelId: string, settings: SettingsOf<"studioProtocol">): Promise<boolean> {
+    if (channelId === "default") return true;
+    const now = this.nowFn();
+    if (this.channels === null || now >= this.channels.until) {
+      this.channels = { ids: new Set(await this.options.store.channelIds()), until: now + settings.idlePollSeconds * 1_000 };
+    }
+    return this.channels.ids.has(channelId);
+  }
+
   private async logged<T>(what: string, work: () => Promise<T>): Promise<T> {
     try {
       return await work();
@@ -141,7 +157,11 @@ export class StudioSessionService {
    * new session; every other command must name the live session (`sessionId`).
    */
   submit(input: StudioSubmitInput): Promise<StudioSubmitOutcome> {
-    return this.logged("command", () => this.submitOnce(input));
+    return this.logged("command", async () => {
+      const outcome = await this.submitOnce(input);
+      if (outcome.status === "ok") this.channels?.ids.add(input.channelId);
+      return outcome;
+    });
   }
 
   /** Tries the command until it is saved, refused, or the admin's number of tries is used up. */
@@ -201,7 +221,7 @@ export class StudioSessionService {
   sync(channelId: string): Promise<StudioSyncOutcome> {
     return this.logged("sync", async () => {
       const settings = await this.settings();
-      const stored: StoredStudioSession | null = await this.options.store.load(channelId);
+      const stored: StoredStudioSession | null = (await this.mayHaveSession(channelId, settings)) ? await this.options.store.load(channelId) : null;
       if (stored === null) {
         return { status: "none", nextPollSeconds: settings.idlePollSeconds };
       }

@@ -2,6 +2,10 @@
 
 Head `cdf8d9743fa63fe48ac3a210cbca897332c7bba7`. Independent, read-only.
 
+## Re-check at `0856231`: PASS
+
+Pads pressed while a listener was away are no longer played on return (read the one commit; its new test passes). `tsc`, `eslint` and the 274 app tests are clean, and it merges cleanly with `main`. Two presses inside one 5 s look still sound together (small). PR 116 still conflicts in `playbackSession.ts`.
+
 ## Re-check at `9ff9094`: PASS with warnings
 
 All four warnings and the older-answer, address-lookup and blocked-voice points are fixed. No blocker. CI E2E (Chromium and WebKit) was **still running**; merge only once both pass.
@@ -58,7 +62,3 @@ No blocker. E2E (Chromium and WebKit) on CI was **still running** when this was 
 ## Not checked
 
 Real voice providers (Daily, LiveKit, Cloudflare), phones, Safari, WebKit locally.
-
-## After the re-check
-
-Fixed: pads pressed while a listener was asleep or cut off are no longer played all at once on return.
