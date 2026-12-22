@@ -1,24 +1,21 @@
 # PR 156: a voice provider switch or pause reaches the DJ and listeners sooner
 
-Head: 7fe86e9377423620cd2bfc52fa0329983969c9fe
+Head: 218ea7a8cb1f303c0b0b7aa8424620811368229f
 Verdict: PASS with warnings (merge once the two E2E checks are green)
 
-## Checked
-- VERIFIED: tsc, eslint and db bundle clean, unit tests 1397 passed and 1 skipped, the 25 local Chromium tests in the player bar and shortcuts files passed, merges cleanly, no forbidden names or links in the diff, author Evorsiooo, `docs/reviews/pr-154.md` is not in this head (copy it in when convenient).
+## Both earlier warnings are fixed
+- VERIFIED (ran it): a failed switch request is asked again, with waits growing to the set maximum (1, 2, 4, 8, 8 seconds in the test setup). Once it works it is asked once, with no loop.
+- VERIFIED (code and tests): at the switch point, listener and co-host joins stay with the DJ. Only the DJ's join moves the show. Once the provider is used up, any join moves it.
+
+## Warnings (small, not blocking)
+1. INFERRED: once the provider is fully used up, a listener's join can still move the show before the DJ, so there can be up to about 60 seconds without voice. This is now a rare case.
+2. INFERRED: if the DJ's switch request succeeds but the new provider refuses and the server keeps the DJ on the old one, the move is not asked again until the join is renewed. Listeners stay with the DJ, so nobody is cut off.
+
+## Checked at this head
+- VERIFIED: typecheck, lint and db bundle clean, unit tests 1399 passed and 1 skipped, 83 local Chromium tests (live, co-host, player bar) passed, merges cleanly, no forbidden names or links, author Evorsiooo. No screen or text change.
 - VERIFIED: CI unit, build and typecheck passed. E2E Chromium and WebKit were still running.
-- VERIFIED (code): no screen or text change, so nothing to look at.
-
-## Extra usage per heartbeat
-- VERIFIED (code): the new `router.plan` reads settings and usage through caches (settings and usage both 30 seconds by default). Within the cache time it reads nothing from the database.
-- INFERRED: at worst each running Worker instance reloads once per 30 seconds because of heartbeats (3 queries for usage, plus settings), not once per listener. That is small against the free limits. I did not measure it on a deployed Worker.
-
-## Loops
-- VERIFIED (code): no rejoin loop found. The DJ asks once per room for a switch. A listener asks again at most once per heartbeat, and a "paused" answer drops to the normal re-check.
-
-## Warnings
-1. VERIFIED (ran it): if the DJ's one switch request fails (network blip, server error), it is never tried again until the join is renewed (up to about 10 minutes with the shipped settings). `movedFrom` is set before the request succeeds. The DJ stays connected on the old provider, so this is the old behaviour, not a new break, but the "about a minute" line does not hold then. Fix: set `movedFrom` only once a join has answered, and add a test.
-2. INFERRED: if a new listener (or a renewal) reaches the server before the DJ notices the switch point, that join moves the show first. Connected listeners now follow within their next heartbeat, so they can all be on the new provider before the DJ, and hear no voice for up to about 60 seconds. With many listeners this order is likely. One way to avoid it: let only the DJ's join move the show while a DJ is connected.
-3. INFERRED: "within about a minute each" means listeners can be up to about 2 minutes behind the switch point (DJ re-check, then heartbeat). The roadmap line says "each", so it is correct as written.
+- From the first pass, still true: the heartbeat's extra plan reads cached settings and usage (30 seconds), so the added database use is small (INFERRED, not measured on a deployed Worker).
+- `docs/reviews/pr-156-faster-voice-handover.md` holds the first verdict (head 7fe86e9). Copy this one over it when convenient.
 
 ## Roadmap box
-The new ticked line is fair once CI is green. It already says it was not tried on a real provider. Fix warning 1 first if you want the line to hold when a request fails.
+The ticked line is fair once CI is green. It already says it was not tried on a real provider.
