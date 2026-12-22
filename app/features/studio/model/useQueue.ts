@@ -9,6 +9,10 @@ export type QueueState = {
   readonly queue: Queue | null;
   readonly failed: boolean;
   readonly retry: () => void;
+  /** A change is on its way. Track ids move with every change, so nothing else may be asked until the queue is read again. */
+  readonly busy: boolean;
+  /** The last change was not applied. */
+  readonly refused: boolean;
   /** Sends one queue command and reads the queue again, so the change shows at once. */
   readonly change: (command: CommandBody) => Promise<boolean>;
 };
@@ -18,6 +22,8 @@ export function useQueue(): QueueState {
   const { livePollSeconds } = useStudioSettings();
   const [queue, setQueue] = useState<Queue | null>(null);
   const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState(false);
   const latest = useRef(0);
   const closed = useRef(new AbortController());
 
@@ -43,12 +49,18 @@ export function useQueue(): QueueState {
 
   const change = useCallback(
     async (command: CommandBody) => {
-      const applied = await studioShow.run(command);
-      await read();
-      return applied;
+      setBusy(true);
+      try {
+        const applied = await studioShow.run(command);
+        setRefused(!applied);
+        await read();
+        return applied;
+      } finally {
+        setBusy(false);
+      }
     },
     [read],
   );
 
-  return { queue, failed, retry: () => void read(), change };
+  return { queue, failed, busy, refused, retry: () => void read(), change };
 }
