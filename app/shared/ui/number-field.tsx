@@ -5,14 +5,18 @@ export type Range = { readonly min?: number; readonly max?: number };
 
 export const rangeHint = ({ min, max }: Range): string => (min !== undefined && max !== undefined ? `From ${min} to ${max}.` : min !== undefined ? `At least ${min}.` : "");
 
-/** What is wrong with the text as a number in the range, or undefined. */
-export function numberProblem(text: string, { min, max }: Range, whole: boolean): string | undefined {
-  const value = text.trim() === "" ? Number.NaN : Number(text);
-  const fits = Number.isFinite(value) && (!whole || Number.isInteger(value)) && (min === undefined || value >= min) && (max === undefined || value <= max);
-  if (fits) return undefined;
+function wording({ min, max }: Range, whole: boolean): string {
   if (min !== undefined && max !== undefined) return `Enter a number from ${min} to ${max}.`;
   if (min !== undefined) return `Enter a number of at least ${min}.`;
   return whole ? "Enter a whole number." : "Enter a number.";
+}
+
+/** What is wrong with the text as a number in the range, or undefined. */
+export function numberProblem(text: string, range: Range, whole: boolean): string | undefined {
+  const value = text.trim() === "" ? Number.NaN : Number(text);
+  const number = Number.isFinite(value) && (!whole || Number.isInteger(value));
+  const inside = value >= (range.min ?? -Infinity) && value <= (range.max ?? Infinity);
+  return number && inside ? undefined : wording(range, whole);
 }
 
 type Props = Omit<TextFieldProps, "value" | "error"> & {
