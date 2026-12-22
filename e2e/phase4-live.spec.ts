@@ -76,10 +76,13 @@ async function open(page: Page, mock: Mock, width = 1280, theme: "light" | "dark
   await openPage(page, "/studio", { width, height: 800 }, theme);
 }
 
+/** ON AIR is in the Live page's own page bar, and in the On air bar on every other page. */
+const onAir = (page: Page) => page.locator("[data-onair], [data-testid=live-status]");
+
 async function goLive(page: Page) {
   await page.getByRole("button", { name: "Go live" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Go live" }).click();
-  await expect(page.locator("[data-onair]")).toBeVisible();
+  await expect(onAir(page)).toBeVisible();
 }
 
 test.describe("Live page", () => {
@@ -105,7 +108,7 @@ test.describe("Live page", () => {
     await page.getByRole("button", { name: "End broadcast" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "End broadcast" }).click();
     await expect(page.getByText("OFF AIR")).toBeVisible();
-    await expect(page.locator("[data-onair]")).toHaveCount(0);
+    await expect(onAir(page)).toHaveCount(0);
     expect(mock.commands).toEqual(["broadcast.start", "broadcast.end"]);
   });
 
@@ -114,9 +117,9 @@ test.describe("Live page", () => {
     await goLive(page);
     await expect(page.getByText("Live voice is not available. Listeners hear music.")).toBeVisible();
     await page.getByRole("button", { name: "Mute", exact: true }).click();
-    await expect(page.locator("[data-onair]")).toContainText("Muted");
+    await expect(onAir(page)).toContainText("Muted");
     await page.getByRole("button", { name: "Unmute" }).click();
-    await expect(page.locator("[data-onair]")).toContainText("Voice off");
+    await expect(onAir(page)).toContainText("Voice off");
   });
 
   test("does not go live when the microphone is refused", async ({ page }) => {
@@ -126,7 +129,7 @@ test.describe("Live page", () => {
     await page.getByRole("button", { name: "Go live" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Go live" }).click();
     await expect(page.getByText("Microphone access is off. Allow it in your browser, then try again.")).toBeVisible();
-    await expect(page.locator("[data-onair]")).toHaveCount(0);
+    await expect(onAir(page)).toHaveCount(0);
     expect(mock.commands).toEqual([]);
   });
 
@@ -135,7 +138,7 @@ test.describe("Live page", () => {
     await open(page, mock);
     await goLive(page);
     await page.reload();
-    await expect(page.locator("[data-onair]")).toBeVisible();
+    await expect(onAir(page)).toBeVisible();
     expect(mock.commands).toEqual(["broadcast.start"]);
   });
 
@@ -156,7 +159,7 @@ test.describe("Live page", () => {
     mock.renewStatus = 409;
     await expect(page.getByText("Your broadcast ended. Back on Auto-DJ.")).toBeVisible({ timeout: 10_000 });
     await page.getByRole("button", { name: "Dismiss" }).click();
-    await expect(page.locator("[data-onair]")).toHaveCount(0);
+    await expect(onAir(page)).toHaveCount(0);
   });
 
   test("keeps the column headings below both bars when a list is scrolled on air", async ({ page }) => {
@@ -192,7 +195,7 @@ test.describe("Live page", () => {
     await page.getByRole("button", { name: "Take over" }).click();
     await expect(page.getByText("Take over from alex?")).toBeVisible();
     await page.getByRole("alertdialog").getByRole("button", { name: "Take over" }).click();
-    await expect(page.locator("[data-onair]")).toBeVisible();
+    await expect(onAir(page)).toBeVisible();
     expect(mock.releases).toEqual([{ channelId: "default", force: true }]);
   });
 });
@@ -264,7 +267,7 @@ test.describe("Queue", () => {
     const mock = fresh();
     await open(page, mock);
     await goLive(page);
-    await expect(page.getByText("Band, On now")).toBeVisible();
+    await expect(page.getByText("On now", { exact: true }).first()).toBeVisible();
     await expect(page.getByText(/^\d:\d\d left$/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Move up: Band, First up" })).toBeDisabled();
     await expect(page.getByRole("button", { name: "Move down: Band, Second up" })).toBeDisabled();
@@ -272,11 +275,10 @@ test.describe("Queue", () => {
     await page.getByRole("button", { name: "Move down: Band, First up" }).click();
     await page.getByRole("button", { name: "Remove: Band, Second up" }).click();
     await page.getByRole("button", { name: "Play next: Band, Second up" }).click();
-    await page.getByText("Band, Second up", { exact: true }).dragTo(page.getByText("Band, First up", { exact: true }));
-    await page.getByRole("button", { name: "Add track" }).click();
+    await page.getByRole("list", { name: "Up next" }).getByText("Second up", { exact: true }).dragTo(page.getByRole("list", { name: "Up next" }).getByText("First up", { exact: true }));
+    await page.getByRole("searchbox", { name: "Search the Library" }).fill("found");
     await page.getByRole("button", { name: "Play next: Singer, Found song" }).click();
     await expect(page.getByText('Added "Found song".')).toBeVisible();
-    await page.getByRole("button", { name: "Done" }).click();
     await expect.poll(() => mock.commands.slice(1)).toEqual(["autodj.skip", "autodj.move", "autodj.remove", "autodj.move", "autodj.move", "autodj.queue"]);
   });
 
@@ -314,7 +316,7 @@ test.describe("Queue", () => {
       test(`fits at ${width}px in ${theme}`, async ({ page }) => {
         await open(page, fresh(), width, theme);
         await goLive(page);
-        await expect(page.getByText("Band, First up")).toBeVisible();
+        await expect(page.getByText("First up", { exact: true })).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
       });
     }

@@ -1,15 +1,17 @@
 import { useState } from "react";
-import { Button } from "../../../shared/ui/button";
+import { Button, IconButton } from "../../../shared/ui/button";
 import { Skeleton } from "../../../shared/ui/loading";
+import { Box, Cover, SongText } from "../../../shared/ui/media";
 import { Notice } from "../../../shared/ui/notice";
-import { Section } from "../../../shared/ui/section";
 import { ErrorState } from "../../../shared/ui/states";
+import { Panel } from "../../../shared/ui/workspace";
 import type { Queue, QueueTrack } from "../model/queueApi";
 import { clockText, useNow } from "../model/show";
-import { useQueue, type QueueState } from "../model/useQueue";
-import { AddTrack } from "./add-track";
+import type { QueueState } from "../model/useQueue";
 
 const nameOf = (track: QueueTrack): string => (track.artist === "" ? track.title : `${track.artist}, ${track.title}`);
+
+const timeOfDay = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", hour12: false });
 
 /** Time left, and what the DJ can talk over: the intro still to go, or how far away the outro is. */
 function timing(track: QueueTrack, nowMs: number): string {
@@ -26,27 +28,25 @@ function NowPlaying({ track, queue, busy, change }: NowPlayingProps) {
   const ticking = useNow(true) + queue.offsetMs;
   const paused = queue.pausedAtMs !== null || queue.pausing;
   const now = queue.pausedAtMs ?? ticking;
-  const run = (type: string) => () => void change({ type, payload: {} });
   return (
-    <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
-      <div className="flex min-w-0 flex-1 basis-48 flex-col">
-        <span className="text-caption font-semibold text-fg-muted">{queue.pausing ? "Pausing in a few seconds" : paused ? "Music paused" : "Now playing"}</span>
-        <span className="font-semibold break-anywhere">{nameOf(track)}</span>
-        <span className="text-fg-muted tabular-nums">{timing(track, now)}</span>
+    <Box className="flex-wrap">
+      <Cover url={track.coverUrl} size="large" paused={paused} />
+      <div className="flex min-w-0 flex-1 basis-32 flex-col">
+        <span className="text-caption text-fg-muted">{queue.pausing ? "Pausing in a few seconds" : paused ? "Music paused" : "Now playing"}</span>
+        <span className="font-semibold break-anywhere">{track.title}</span>
+        {track.artist === "" ? null : <span className="break-anywhere text-fg-muted">{track.artist}</span>}
+        <span className="text-caption text-fg-muted tabular-nums">{timing(track, now)}</span>
       </div>
-      <span className="flex flex-wrap gap-2">
-        <Button disabled={busy} focusableWhenDisabled onClick={run(paused ? "autodj.resume" : "autodj.pause")}>
-          {paused ? "Resume music" : "Pause music"}
-        </Button>
-        <Button disabled={busy || paused} focusableWhenDisabled onClick={run("autodj.skip")}>
-          Skip
-        </Button>
-      </span>
-    </div>
+      <Button disabled={busy || paused} focusableWhenDisabled onClick={() => void change({ type: "autodj.skip", payload: {} })}>
+        Skip
+      </Button>
+    </Box>
   );
 }
 
-function Upcoming({ tracks, busy, change }: { tracks: readonly QueueTrack[]; busy: boolean; change: QueueState["change"] }) {
+type UpcomingProps = { tracks: readonly QueueTrack[]; offsetMs: number; paused: boolean; busy: boolean; change: QueueState["change"] };
+
+function Upcoming({ tracks, offsetMs, paused, busy, change }: UpcomingProps) {
   // Dragging is a shortcut; the buttons do the same without a pointer.
   const [dragged, setDragged] = useState<string | null>(null);
   const drop = (ontoItemId: string) => {
@@ -59,6 +59,7 @@ function Upcoming({ tracks, busy, change }: { tracks: readonly QueueTrack[]; bus
         const name = nameOf(track);
         const first = index === 0 || tracks[index - 1]?.changeable !== true;
         const act = (type: string, payload: Record<string, unknown>) => () => void change({ type, payload });
+        const starts = timeOfDay.format(track.startUtcMs - offsetMs);
         return (
           <li
             key={track.itemId}
@@ -76,26 +77,18 @@ function Upcoming({ tracks, busy, change }: { tracks: readonly QueueTrack[]; bus
               drop(track.itemId);
             }}
             onDragEnd={() => setDragged(null)}
-            className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-line py-2 last:border-b-0">
-            <span className="min-w-0 flex-1 basis-48 break-anywhere">{name}</span>
+            className="flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 rounded-control py-1.5 hover:bg-control-hover"
+          >
+            <Cover url={track.coverUrl} />
+            <SongText title={track.title} artist={track.artist} {...(track.changeable ? (paused ? {} : { meta: starts }) : { meta: "Starting now" })} />
             {track.changeable ? (
-              <span className="flex flex-wrap gap-1">
-                <Button variant="quiet" focusableWhenDisabled aria-label={`Play next: ${name}`} disabled={busy || first} onClick={act("autodj.move", { itemId: track.itemId, direction: "top" })}>
-                  Play next
-                </Button>
-                <Button variant="quiet" focusableWhenDisabled aria-label={`Move up: ${name}`} disabled={busy || first} onClick={act("autodj.move", { itemId: track.itemId, direction: "up" })}>
-                  Up
-                </Button>
-                <Button variant="quiet" focusableWhenDisabled aria-label={`Move down: ${name}`} disabled={busy || index === tracks.length - 1} onClick={act("autodj.move", { itemId: track.itemId, direction: "down" })}>
-                  Down
-                </Button>
-                <Button variant="quiet" focusableWhenDisabled aria-label={`Remove: ${name}`} disabled={busy} onClick={act("autodj.remove", { itemId: track.itemId })}>
-                  Remove
-                </Button>
+              <span className="flex gap-0.5">
+                <IconButton icon="top" focusableWhenDisabled label={`Play next: ${name}`} title="Play next" disabled={busy || first} onClick={act("autodj.move", { itemId: track.itemId, direction: "top" })} />
+                <IconButton icon="up" focusableWhenDisabled label={`Move up: ${name}`} title="Move up" disabled={busy || first} onClick={act("autodj.move", { itemId: track.itemId, direction: "up" })} />
+                <IconButton icon="down" focusableWhenDisabled label={`Move down: ${name}`} title="Move down" disabled={busy || index === tracks.length - 1} onClick={act("autodj.move", { itemId: track.itemId, direction: "down" })} />
+                <IconButton icon="trash" focusableWhenDisabled label={`Remove: ${name}`} title="Remove" disabled={busy} onClick={act("autodj.remove", { itemId: track.itemId })} />
               </span>
-            ) : (
-              <span className="text-caption text-fg-muted">Starting now</span>
-            )}
+            ) : null}
           </li>
         );
       })}
@@ -108,16 +101,31 @@ function Body({ queue, busy, change }: { queue: Queue; busy: boolean; change: Qu
   return (
     <>
       {current === undefined ? null : <NowPlaying track={current} queue={queue} busy={busy} change={change} />}
-      {next.length === 0 ? <p className="text-fg-muted">The queue is empty. Auto-DJ will choose the next track.</p> : <Upcoming tracks={next} busy={busy} change={change} />}
+      {next.length === 0 ? (
+        <p className="text-fg-muted">The queue is empty. Auto-DJ will choose the next track.</p>
+      ) : (
+        <div className="flex min-w-0 flex-col gap-1">
+          <p className="text-caption font-semibold text-fg-muted">Up next</p>
+          <Upcoming tracks={next} offsetMs={queue.offsetMs} paused={queue.pausedAtMs !== null || queue.pausing} busy={busy} change={change} />
+        </div>
+      )}
     </>
   );
 }
 
 /** The music of a live show: what is on, what comes next, and the DJ's changes to it. */
-export function QueueSection() {
-  const { queue, failed, busy, refused, retry, change } = useQueue();
+export function QueueSection({ state }: { state: QueueState }) {
+  const { queue, failed, busy, refused, retry, change } = state;
+  const paused = queue !== null && (queue.pausedAtMs !== null || queue.pausing);
   return (
-    <Section title="Queue" description="Changes reach listeners a few seconds after you make them.">
+    <Panel
+      title="Music"
+      actions={
+        <Button disabled={busy || queue === null || queue.items.length === 0} focusableWhenDisabled onClick={() => void change({ type: paused ? "autodj.resume" : "autodj.pause", payload: {} })}>
+          {paused ? "Resume music" : "Pause music"}
+        </Button>
+      }
+    >
       {failed ? (
         <ErrorState title="Could not load the queue" action={<Button onClick={retry}>Try again</Button>}>
           Your microphone still works.
@@ -135,9 +143,7 @@ export function QueueSection() {
       ) : (
         <Body queue={queue} busy={busy} change={change} />
       )}
-      <div>
-        <AddTrack onAdd={(trackId, position) => change({ type: "autodj.queue", payload: { trackId, position } })} />
-      </div>
-    </Section>
+      <p className="text-caption text-fg-muted">Changes reach listeners a few seconds after you make them.</p>
+    </Panel>
   );
 }

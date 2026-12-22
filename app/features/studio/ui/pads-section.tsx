@@ -4,9 +4,9 @@ import { Dialog } from "../../../shared/ui/dialog";
 import { Skeleton } from "../../../shared/ui/loading";
 import { Notice } from "../../../shared/ui/notice";
 import { ProgressBar } from "../../../shared/ui/progress";
-import { Section } from "../../../shared/ui/section";
 import { SelectField } from "../../../shared/ui/select";
 import { EmptyState, ErrorState } from "../../../shared/ui/states";
+import { Panel } from "../../../shared/ui/workspace";
 import type { Jingle } from "../model/pads";
 import { airMix, useDjVoice, useNow, useStudioMic } from "../model/show";
 import { usePads, type PlayingPad } from "../model/usePads";
@@ -15,7 +15,7 @@ function Pad({ jingle, playing, press }: { jingle: Jingle | null; playing: Playi
   const now = useNow(playing !== undefined);
   return (
     <li className="flex min-w-0 flex-col gap-1">
-      <Button className="min-h-24 w-full flex-1" disabled={jingle === null} onClick={press}>
+      <Button className="min-h-16 w-full flex-1" disabled={jingle === null} onClick={press}>
         {jingle?.title ?? "Empty"}
       </Button>
       {playing === undefined ? null : <ProgressBar label="Playing" value={Math.min(100, Math.max(0, ((now - playing.startedMs) / playing.durationMs) * 100))} />}
@@ -50,7 +50,7 @@ export function PadsSection() {
   if (pads?.length === 0) return null;
   const unheard = !airMix.mixed() || voice.status !== "live" || voice.listenersPaused;
   return (
-    <Section title="Jingle pads" description="Listeners hear a jingle through your live voice.">
+    <Panel title="Jingle pads">
       {unheard ? <Notice tone="warn">Listeners cannot hear the pads right now.</Notice> : null}
       {failed ? (
         <ErrorState title="Could not load the jingles" action={<Button onClick={retry}>Try again</Button>}>
@@ -79,6 +79,7 @@ export function PadsSection() {
           </div>
         </>
       )}
-    </Section>
+      <p className="text-caption text-fg-muted">Listeners hear a jingle through your live voice.</p>
+    </Panel>
   );
 }

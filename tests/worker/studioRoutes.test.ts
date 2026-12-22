@@ -205,7 +205,7 @@ describe("studio command and sync routes", () => {
     expect((await t.tracks(who("dj-c", "dj", ["other"]), "channelId=main")).status).toBe(403);
     const res = await t.tracks(dj, "channelId=main&jingle=yes");
     expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(await res.json()).toEqual({ ok: true, next: null, tracks: [{ id: "sting", title: "sting", artist: "A", durationMs: 1000, cues: { startMs: null, introMs: null, outroMs: null, endMs: null }, isJingle: true, url: "https://cdn.test/sting" }] });
+    expect(await res.json()).toEqual({ ok: true, next: null, tracks: [{ id: "sting", title: "sting", artist: "A", durationMs: 1000, cues: { startMs: null, introMs: null, outroMs: null, endMs: null }, isJingle: true, coverUrl: null, url: "https://cdn.test/sting" }] });
   });
 
   it("ends the show when its lease ends: released, expired or taken over", async () => {

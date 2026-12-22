@@ -150,6 +150,16 @@ describe("Schedule routes", () => {
     expect((await t.call("GET", "/api/schedule", undefined)).status).toBe(200);
   });
 
+  // The screen fills its DJ list from the users read and sends those ids back, so the read must give them.
+  it("takes the ids the users list gives", async () => {
+    const t = build();
+    const admin = await adminCookie(t);
+    await t.call("POST", "/api/admin/users", admin, { username: "dj1", password: PASSWORD, role: "dj" });
+    const users = await (await t.call("GET", "/api/admin/users?role=dj", admin)).json<{ users: { id: string }[] }>();
+    expect((await save(t, admin, show({ djIds: [users.users[0]?.id] }))).status).toBe(200);
+    expect((await adminList(t, admin)).shows[0]?.djs).toEqual([{ id: users.users[0]?.id, username: "dj1" }]);
+  });
+
   it("records saves and deletes in the audit log", async () => {
     const t = build();
     const admin = await adminCookie(t);

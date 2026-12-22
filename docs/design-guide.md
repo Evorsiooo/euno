@@ -6,9 +6,47 @@ How to design and build Euno's screens so they look deliberate, work for everyon
 
 **Words used.** *APG*: the W3C ARIA Authoring Practices Guide. *ARIA*: attributes that tell screen readers what a control is (`aria-pressed`, `role="status"`). *Reflow*: the page fitting a narrow screen without sideways scrolling. *dvh / svh*: viewport heights that account for phone browser bars. *Tabular figures*: digits of equal width so a changing number does not jiggle. *Productive friction*: a deliberate step that stops you accepting the default.
 
+## Layout and interaction rules: read first
+
+These come before everything below. Euno's Studio and Admin follow a station admin panel used as the visual reference (the owner, 2026-12-12, 12-21 and 12-22). The research in the other sections is for what the reference does not answer, and for accessibility. It is not a reason to lay a screen out differently.
+
+**Order of work for any Studio or Admin screen**
+1. Find the screen of the reference panel that does the same job, and read its code and styles. Do this without being asked. No counterpart: take the closest page shape below.
+2. Copy its layout: the columns, what sits where, what is always visible and what opens. Then place every feature `ux-spec.md` asks for. A feature the reference lacks is made in the same style. None is dropped.
+3. Leave out only its faults (list in section 11). A different taste, or a general design guideline, is not a fault.
+4. The pull request names the counterpart and shows both side by side (screenshots stay out of the repository). The review checks the layout against it.
+
+**Page shapes**
+
+| Shape | Use it for | How it is built |
+|---|---|---|
+| Live desk | running a show | page bar with state and actions; three columns, each with its own head and scroll: who is on and the pads, the music, what to add (`Workspace`, `Column`, `Panel`) |
+| List with detail | one thing picked from many, read or edited at length | list column, the thing beside it; on a narrow window the thing replaces the list |
+| Table | many rows to scan, filter and act on | edge-to-edge table under the page bar; filters in the bar; a strip for selected rows; editing in the column or the side panel |
+| Calendar | anything placed in time | the grid fills the screen |
+| Overview | "what needs me" | one centred column of short titled lists, each row a link |
+| Settings | values to change | sub-menu column, a 720 px column of sections, a save bar |
+
+**What every screen does**
+- **Work stays on one screen.** What a person uses again and again is visible, not behind a button. Adding songs during a show is a column, not a dialog. Dialogs ask yes or no; the side panel creates.
+- **The page bar holds the state and the screen's actions.** No second bar saying the same thing.
+- **Columns scroll, the page does not,** on a desktop live or editing screen. Below desktop width they stack and the page scrolls.
+- **Rows act in place:** picture, text, a line under it, icon buttons at the end, each with a name that says what it acts on.
+- **A change shows at once.** A confirmation only for what cannot be taken back.
+
+**Character.** A screen with only words and hairlines is unfinished. Use what the reference uses:
+- cover art wherever a song or show appears, with a note tile when there is none;
+- a round picture or initial for people, ringed while they talk;
+- live signals where something is live: level bars, the ON AIR pill and its clock, progress under a playing pad;
+- one boxed item for what is on air or who is on, so the eye lands there;
+- counts beside tabs and headings;
+- the station's own name, logo and accent.
+
+The owner may also ask for something the reference does not have. Freedom is in the content and these details; the structure stays.
+
 ## 1. How to run a UI task
 
-1. Find the screen in `docs/ux-spec.md` (flow, placement, the four states). No entry: write it first (ADR 0005, decision 1).
+1. For Studio and Admin, start with the rules above. Then find the screen in `docs/ux-spec.md` (flow, placement, the four states). No entry: write it first (ADR 0005, decision 1).
 2. Name the mode: **listener** (calm), **studio** (high-signal, safe), **admin** (scannable, guarded). Section 7 sets what that means.
 3. Build from `app/shared/ui/` blocks and tokens only. A missing block is added to the shared layer and the token showcase, not made inline.
 4. Write every string with section 4. Write all four states (loading, empty, populated, error) before polishing the populated one.
@@ -25,10 +63,10 @@ How to design and build Euno's screens so they look deliberate, work for everyon
 **What practitioners list as tells** (blogs; no measured data behind them, so treat as INFERRED). Per [one list of six signs](https://lucadidomenico.studio/en/blog/ai-generated-ui-6-signs-ai-slop): default fonts, a purple gradient, three identical feature cards, all text centred, inconsistent text sizes, every word capitalised. Per [another](https://www.925studios.co/blog/ai-slop-design-tells): Inter, indigo-to-purple gradients, a hero then three rounded cards with soft shadows, generic thin-line icons, empty headlines ("Build faster. Ship smarter."), gradient "Get Started" buttons. The popular story that Tailwind's `indigo-500` caused the purple look rests on a joke by Tailwind's author, not a study ([same page](https://www.925studios.co/blog/ai-slop-design-tells)).
 
 **Rules for Euno** (Euno choice, built on the above):
-- **Every visual choice has a reason you can write in one line** (hierarchy, station identity, a state, a constraint). No reason: remove it. This is the "productive friction" the research asks for.
+- **Every visual choice has a reason you can write in one line** (hierarchy, station identity, a state, a constraint, or "the reference does it"). Art, pictures and live signals are reasons of their own (the rules at the top).
 - **Fonts, colours, radii, shadows come from the token files, chosen on purpose.** Not a framework default and not an unreviewed generator pick. The default accent colour is chosen in section 11 (green) and must not become an indigo or purple gradient by habit. Fonts: bundled fonts are allowed if the licence permits and the choice is recorded in section 11 (extra downloads cost load time; size UNKNOWN until measured).
 - **Do not follow the cookbook's advice to layer gradients and effects for "atmosphere".** It conflicts with the One-Surface Rule in AGENTS.md; the repo rule wins. Use only its useful part: name the defaults to avoid.
-- **No gradients on text or buttons, and no cards inside cards.** (Stricter than AGENTS.md, which bans only "gratuitous" gradients: Euno choice, so gradients stay out until `docs/ux-spec.md` records a reason.) Use a card only for items that differ and are browsed, not for lists people scan or compare ([NN/g on cards](https://www.nngroup.com/articles/cards-component/)).
+- **No gradients on text or buttons, and no cards inside cards.** One box for the thing on air or the person on air is wanted. (Stricter than AGENTS.md, which bans only "gratuitous" gradients: Euno choice, so gradients stay out until `docs/ux-spec.md` records a reason.) Use a card only for items that differ and are browsed, not for lists people scan or compare ([NN/g on cards](https://www.nngroup.com/articles/cards-component/)).
 - **Do not repeat one block three times to fill a page.** Layout follows the content and the task, not a template. Align text left; centre only a short single block.
 - **Copy is specific to Euno** (section 4). No slogans.
 - **Hierarchy test:** squint at the screen or blur it. The most important thing must still stand out ([NN/g on visual hierarchy](https://www.nngroup.com/articles/visual-hierarchy-ux-definition/)). The same page suggests at most 3 type sizes in a view and about 2 primary and 2 secondary colours; use as a starting limit (Euno choice).
@@ -112,13 +150,13 @@ Targets are WCAG 2.2 Level AA unless noted ([W3C WCAG 2.2 Understanding pages](h
 ## 6. Mobile-first and layout
 
 - **Touch sizes.** The sources differ, so Euno uses the largest sensible one (Euno choice): primary controls 48 CSS px, other controls at least 44, never below 24, and 8 px or more between neighbours. Sources: Apple's default 44 pt and minimum 28 pt ([Apple HIG](https://developer.apple.com/design/human-interface-guidelines/accessibility.md)); Google 48 dp with 8 dp spacing ([Android help](https://support.google.com/accessibility/android/answer/7101858)); web.dev about 48 px ([web.dev](https://web.dev/articles/accessible-tap-targets)); NN/g at least 1 cm by 1 cm ([NN/g](https://www.nngroup.com/articles/touch-target-size/)). Play, go live and end broadcast are primary actions.
-- **Compact Admin** (a technical choice, 2026-12-21, following the reference admin panel's sizes): in the Admin shell with a mouse or trackpad (`pointer: fine`), controls are 36 px (32 for menu entries and filter tabs), the main action 40 px, body and tables 14 px, labels 13 px, help text 12 px. Touch screens and every other shell keep the sizes above.
+- **Compact Admin and Studio** (a technical choice, following the reference admin panel's sizes; Studio added 2026-12-22): in the Admin and Studio shells with a mouse or trackpad (`pointer: fine`), controls are 36 px (32 for menu entries and filter tabs), the main action 40 px, body and tables 14 px, labels 13 px, help text 12 px. Touch screens and every other shell keep the sizes above.
 - **Mobile-first is a start, not the whole job.** A study of 179 users on six sites found that mobile patterns copied to desktop (hidden menus, icon-only search) hurt desktop navigation; keep content and features the same but design each width on purpose ([NN/g](https://www.nngroup.com/articles/mobile-first-not-mobile-only/); one study, so moderate confidence). The Studio and Admin screens must get a real desktop layout, not a stretched phone layout.
 - **Viewport units.** `100vh` equals the large viewport and can hide content behind mobile browser bars. `dvh` fits the visible area but may resize while scrolling; `svh` is the safe small size ([MDN, length units](https://developer.mozilla.org/en-US/docs/Web/CSS/length)). Use `dvh` for shells, and test while scrolling.
 - **Safe areas.** Pad fixed bars with `env(safe-area-inset-bottom)` ([MDN, env()](https://developer.mozilla.org/en-US/docs/Web/CSS/env)). Whether `viewport-fit=cover` is needed for it to take effect is UNKNOWN here (not on that page); check on a real notched phone.
 - **Scrollbars.** `scrollbar-gutter: stable` stops layout shifts when a scrollbar appears; it does nothing with overlay scrollbars. Euno sets it only from tablet width (48 rem) up, because on a narrow desktop window it leaves a blank band at the right edge (found in the Phase 3 build) ([MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/scrollbar-gutter)).
 - **Changing numbers** (clock, BPM, listener count): `font-variant-numeric: tabular-nums`, which only works if the chosen font has the feature ([MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/font-variant-numeric)). Check the font.
-- **Type size.** Body text 16 px (INFERRED; [NN/g suggests about 14 to 16 px](https://www.nngroup.com/articles/visual-hierarchy-ux-definition/) for body on the web), 14 px for help text. Compact Admin (above) is smaller. Text must stay enlargeable by 200% ([Apple HIG](https://developer.apple.com/design/human-interface-guidelines/accessibility.md)).
+- **Type size.** Body text 16 px (INFERRED; [NN/g suggests about 14 to 16 px](https://www.nngroup.com/articles/visual-hierarchy-ux-definition/) for body on the web), 14 px for help text. Compact Admin and Studio (above) are smaller. Text must stay enlargeable by 200% ([Apple HIG](https://developer.apple.com/design/human-interface-guidelines/accessibility.md)).
 - **Hover** never carries essential actions (also a repo rule). Offer a button for any swipe or gesture ([Apple HIG](https://developer.apple.com/design/human-interface-guidelines/accessibility.md)).
 
 ## 7. Density and patterns by mode
@@ -136,8 +174,8 @@ Targets are WCAG 2.2 Level AA unless noted ([W3C WCAG 2.2 Understanding pages](h
 - **Show state without colour alone:** on air / off air with a word and icon as well as colour, visible on every studio screen (WCAG 1.4.1; Apple HIG). The exact look is for `docs/ux-spec.md`.
 - **Going live and ending a broadcast are deliberate.** Ending cannot be undone, so it needs a confirmation that names the result ([NN/g](https://www.nngroup.com/articles/confirmation-dialog/)). Evidence from streaming-tool users is anecdotal but consistent: people ask for a go-live confirmation after accidental starts, while others warn that automation must not be blocked by one ([OBS forum thread](https://obsproject.com/forum/threads/are-you-sure-you-want-to-go-live-start-recording-confirmation-dialog-box.75537/post-320283)). Euno: confirm for human clicks; scheduled or automatic actions follow their own rules (INFERRED).
 - **Which studio features matter:** radio DJs and club DJs need different things; the ranked list with sources is in section 10.1. Short version: mic with ducking, a queue they can steer, jingle pads, a clear on-air state; not beatmatching, loops or effects.
-- **Reveal in layers, as real DJ software does.** Mixxx's default skin hides samplers and microphone/aux sections until you turn them on, and offers deck sizes (full, compact, mini) ([Mixxx manual](https://manual.mixxx.org/2.4/en/chapters/user_interface)). Show the live essentials first; rare tools one step away, two levels at most.
-- **Controls:** big, well spaced, no accidental neighbours (a mute next to a delete is a bug). Faders are sliders with arrow-key support and a button alternative to dragging. Do not rely on single-key shortcuts alone: they need a way to turn off or remap (WCAG 2.1.4), and should not override standard shortcuts ([NN/g, UI copy](https://www.nngroup.com/articles/ui-copy/)). Show the shortcut in the control's tooltip.
+- **Reveal in layers for rare tools only; the live essentials and adding music are all on the desk, as in the reference.** Mixxx's default skin hides samplers and microphone/aux sections until you turn them on, and offers deck sizes (full, compact, mini) ([Mixxx manual](https://manual.mixxx.org/2.4/en/chapters/user_interface)). Show the live essentials first; rare tools one step away, two levels at most.
+- **Controls:** compact with a mouse, 44 px on touch, no accidental neighbours. What ends a show asks first and stands apart. Faders are sliders with arrow-key support and a button alternative to dragging. Do not rely on single-key shortcuts alone: they need a way to turn off or remap (WCAG 2.1.4), and should not override standard shortcuts ([NN/g, UI copy](https://www.nngroup.com/articles/ui-copy/)). Show the shortcut in the control's tooltip.
 - **Meters and clocks** update fast: tabular numerals, no announcements, stop animating under reduced motion.
 - **Failure must be loud and calm:** if voice is paused or the connection drops, say so in plain words next to the on-air state. The DJ is never cut off by a UI action (product rule).
 - No jokes, no celebration animations.
@@ -158,7 +196,7 @@ Targets are WCAG 2.2 Level AA unless noted ([W3C WCAG 2.2 Understanding pages](h
 - [ ] Keyboard-only run works; focus visible and never hidden; dialogs trap and restore focus.
 - [ ] Screen reader pass: names, roles, states, status announcements (polite, once).
 - [ ] Contrast checked in light and dark and in every state (4.5:1 text, 3:1 controls); meaning never by colour alone.
-- [ ] Control sizes as in section 6 (touch 44 px, 48 main; compact Admin with a mouse 36 px, 40 main); 8 px apart.
+- [ ] Control sizes as in section 6 (touch 44 px, 48 main; compact Admin and Studio with a mouse 36 px, 40 main); 8 px apart.
 - [ ] Reduced-motion version exists; only `transform` and `opacity` animate.
 - [ ] Every string follows section 4: sentence case, verb-first buttons, no internals, no account hints, units shown.
 - [ ] Destructive actions: undo or an outcome-named confirmation.
@@ -249,7 +287,7 @@ What exists in `app/` and why. The files are the source of truth; this section e
 
 **The look: a station admin panel used as the visual reference (the owner, 2026-12-12 and 2026-12-21).** Its layouts and components are followed, not only its colours; where Euno needs something the reference lacks, it is made in the same style. The patterns:
 - Side menu 220 px with named groups; a bar on the current entry. A page with sub-pages (Settings) shows them in a second column inside the page.
-- A page bar (56 px in compact Admin, 72 px otherwise): title, filters and search, the one main button at the far end. Below desktop width (1280 px) the filters take a second row.
+- A page bar (56 px when compact, 72 px otherwise): title, filters and search, the one main button at the far end. Below desktop width (1280 px) the filters take a second row.
 - Lists are edge-to-edge tables with fixed columns, a header that stays under the page bar, 44 px rows that open on click, and no sideways scroll (less important columns hide, and their content moves under the first column).
 - Selecting rows shows a strip with the actions for them. Editing a track happens in a column beside the list (in place of the list on a narrow window). Creating and managing happens in a panel from the right edge with head, scrolling body and foot. Only confirmations are centred dialogs.
 - Settings are a 720 px column of sections divided by thin lines.
@@ -277,5 +315,5 @@ Its weak points are not copied: faint text under 4.5:1 contrast, inputs with no 
 - **Browser tab title** is the page's menu label plus the station name, set from the route (WCAG 2.4.2).
 - **The showcase** (`/design-showcase`) exists only when `import.meta.env.DEV` is true: the development server and the browser tests. A production build contains no showcase code (VERIFIED: `vite build` gives one JS file with no "Design showcase" text; the address shows "Page not found"). It lists every colour, type tier, radius, shadow and touch size, and every shared block with a 3-character text and two 60-character texts (with spaces, and as one unbroken word, `app/widgets/showcase/sample-text.ts`, lengths tested). It has a System, Light, Dark switch that sets `data-theme`.
 - **Long text rule, found by the showcase:** inside a block, text that can be a long unbroken word uses `break-anywhere` (`overflow-wrap: anywhere`), not `break-words`, because only `anywhere` lowers the minimum width, so a block in a flex or grid row can shrink. Buttons wrap their label and grow taller instead of overflowing; segmented tabs scroll inside their own strip.
-- **Browser specs (built 2026-12-12; list and results in the [roadmap](roadmap.md), Phase 3):** `e2e/phase3-layout.spec.ts`, `e2e/phase3-keyboard.spec.ts`, `e2e/uiHelpers.ts`. Rules they enforce on every new block: 44 px targets (32 in compact Admin), the label row of a checkbox or switch is the target, the whole control row of a slider is the target, a sideways-scrolling region takes keyboard focus and has a name (`Table` requires `label`), reduced-motion durations live next to the duration tokens in `tokens.css` (outside a cascade layer, an override in a layer loses). A new block goes into the showcase with a 3-character and a 60-character text, and the specs pick it up with no change.
+- **Browser specs (built 2026-12-12; list and results in the [roadmap](roadmap.md), Phase 3):** `e2e/phase3-layout.spec.ts`, `e2e/phase3-keyboard.spec.ts`, `e2e/uiHelpers.ts`. Rules they enforce on every new block: 44 px targets (32 in compact Admin and Studio), the label row of a checkbox or switch is the target, the whole control row of a slider is the target, a sideways-scrolling region takes keyboard focus and has a name (`Table` requires `label`), reduced-motion durations live next to the duration tokens in `tokens.css` (outside a cascade layer, an override in a layer loses). A new block goes into the showcase with a 3-character and a 60-character text, and the specs pick it up with no change.
 - **Measured (VERIFIED, 2026-12-12, Chromium, script `measure.mjs`, stored with the screenshots in the project's shared files under `euno/screenshots/phase3-frames/`, not in the repo; replaced by the Playwright specs below):** the page width equals the window width at 320, 375, 768 and 1280 px, light and dark, for 18 addresses (a sample: the three shells' home pages, two Admin pages, the Settings page with its children open, the embed frame, an unknown address and the showcase; 144 checks, 0 failed). The independent reviewers repeated it on all 28 addresses (every registry path, the embed frame, an unknown address and the showcase) with no overflow. WebKit is not installed in the build container; WebKit runs in CI with the next task's specs. The side menu scrolls inside itself when the window is short.

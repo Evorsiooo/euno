@@ -20,6 +20,8 @@ export interface QueueEntry {
   readonly itemId: string;
   readonly title: string;
   readonly artist: string;
+  /** The track's picture, when it has one. */
+  readonly coverUrl: string | null;
   readonly startUtcMs: number;
   readonly durationMs: number;
   /** Ms after `startUtcMs` when the singing starts and when the outro begins; null when not set. */

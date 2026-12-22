@@ -5,6 +5,7 @@ export type QueueTrack = {
   readonly itemId: string;
   readonly title: string;
   readonly artist: string;
+  readonly coverUrl: string | null;
   readonly startUtcMs: number;
   readonly durationMs: number;
   readonly introEndsInMs: number | null;
@@ -22,7 +23,9 @@ export type Queue = {
   readonly items: readonly QueueTrack[];
 };
 
-export type FoundTrack = { readonly id: string; readonly title: string; readonly artist: string };
+export type FoundTrack = { readonly id: string; readonly title: string; readonly artist: string; readonly durationMs: number | null; readonly coverUrl: string | null };
+
+const textOrNull = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
 const numberOrNull = (value: unknown): number | null => (typeof value === "number" ? value : null);
 
@@ -37,6 +40,7 @@ function queueTrack(value: unknown): QueueTrack | null {
     itemId,
     title,
     artist: typeof artist === "string" ? artist : "",
+    coverUrl: textOrNull(field(value, "coverUrl")),
     startUtcMs,
     durationMs,
     introEndsInMs: numberOrNull(field(value, "introEndsInMs")),
@@ -57,7 +61,9 @@ function foundTrack(value: unknown): FoundTrack | null {
   const id = field(value, "id");
   const title = field(value, "title");
   const artist = field(value, "artist");
-  return typeof id === "string" && typeof title === "string" ? { id, title, artist: typeof artist === "string" ? artist : "" } : null;
+  return typeof id === "string" && typeof title === "string"
+    ? { id, title, artist: typeof artist === "string" ? artist : "", durationMs: numberOrNull(field(value, "durationMs")), coverUrl: textOrNull(field(value, "coverUrl")) }
+    : null;
 }
 
 /** The queue and the track search. No server text is ever passed on. */

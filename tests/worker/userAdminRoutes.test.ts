@@ -63,7 +63,7 @@ describe("DJs and users routes", () => {
     const text = await res.text();
     expect(text).not.toMatch(/hash|password|pbkdf/i);
     const parsed = JSON.parse(text) as { users: Record<string, unknown>[] };
-    expect(Object.keys(parsed.users[0] ?? {}).sort()).toEqual(["createdAtUtcMs", "role", "username", "you"]);
+    expect(Object.keys(parsed.users[0] ?? {}).sort()).toEqual(["createdAtUtcMs", "id", "role", "username", "you"]);
   });
 
   it("creates accounts that can sign in, refuses a taken or invalid name, and checks the password rules", async () => {

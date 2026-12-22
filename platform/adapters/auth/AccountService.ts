@@ -227,7 +227,7 @@ export class AccountService implements AccountOperations {
     const page = rows.slice(0, listPageSize);
     const last = page[page.length - 1];
     return {
-      users: page.map((u) => ({ username: u.username, role: u.role, createdAtUtcMs: u.createdAtUtcMs, you: u.id === actorId })),
+      users: page.map((u) => ({ id: u.id, username: u.username, role: u.role, createdAtUtcMs: u.createdAtUtcMs, you: u.id === actorId })),
       next: rows.length > listPageSize && last !== undefined ? last.username : null,
     };
   }

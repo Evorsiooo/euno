@@ -30,9 +30,11 @@ function noStore(response: Response): Response {
 async function studioTracks(library: LibraryRuntime, tracks: readonly Track[], withAddress: boolean) {
   // One look-up for the page: a query per jingle would pass the database's limit per request.
   const urls = withAddress ? await library.audioUrls(tracks.map((t) => t.id)) : new Map<string, string>();
+  // A missing picture never holds up the list.
+  const covers = await library.coverUrls?.(tracks.map((t) => t.id)).catch(() => undefined);
   return tracks.map((t) => {
     const url = urls.get(t.id);
-    const shown = { id: t.id, title: t.title, artist: t.artist, durationMs: t.durationMs, cues: t.cues, isJingle: t.isJingle };
+    const shown = { id: t.id, title: t.title, artist: t.artist, durationMs: t.durationMs, cues: t.cues, isJingle: t.isJingle, coverUrl: covers?.get(t.id) ?? null };
     return url === undefined ? shown : { ...shown, url };
   });
 }
