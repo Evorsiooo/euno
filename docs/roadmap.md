@@ -322,7 +322,7 @@ Open review findings for step 3:
 - [ ] Automatic ducking under the voice (F4)
 - [ ] Co-host room management; guest invitations (F4, RM P2 step 3)
 - [ ] DJ voice client: join, renew, pre-warm and crossfade on a switch, "Reconnecting voice", "Live voice is paused" (ADR3.7, UX4.3)
-- [ ] Voice ends when the studio lease ends (R pr-studio-server)
+- [x] Voice ends when the studio lease ends (R pr-studio-server)
 - [ ] Shortcuts off by default, listed, remappable (UX4.3, DG5)
 - [ ] Audio check: permission, input choice, level meter with number and words, Speech or Music toggle, leveller and compressor (UX4.2, F4)
 - [ ] DJ Desk Mode: two decks, crossfader with button alternative, three-band EQ, headphone cue, pads; phone note (UX4.4, F4); first to cut

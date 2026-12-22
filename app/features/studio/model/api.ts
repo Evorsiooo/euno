@@ -17,7 +17,7 @@ const never = () => new AbortController().signal;
 
 /** A request that gives up after `timeoutMs`, so a silent network cannot freeze the show. */
 async function within(send: Send, timeoutMs: number, path: string, body: unknown): Promise<Reply | null> {
-  const signal = AbortSignal.timeout(timeoutMs);
+  const signal = AbortSignal.timeout(Math.floor(timeoutMs));
   return send("POST", path, body, signal).catch(() => null);
 }
 
