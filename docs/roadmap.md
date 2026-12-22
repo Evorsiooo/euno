@@ -262,7 +262,7 @@ Open review findings for step 2:
 - [ ] Import: retried files are added, Clear does not hide the report, playlist requests have a time limit, batch waiting is unit tested (R pr-81)
 - [ ] Import: names in other Unicode forms match; unusual playlist dialects (R pr-playlist-import)
 - [ ] Rotation page error names the allowed range (R pr-rotation-page, UX6)
-- [ ] The bucket CORS rule also allows the browser's upload `PUT`, and the setup steps say so (R pr-78, RM step 2)
+- [ ] The bucket CORS rule also allows the browser's upload `PUT`, and the setup steps say so (R pr-78, RM step 2) The Cloudflare setup steps say so (`npm run setup:cloudflare`); not tried on a real bucket.
 
 #### Step 3: schedule, Auto-DJ, public player, embed
 - [x] Weekly, biweekly, one-off shows with skip dates and last date, correct across clock changes (F3)
@@ -386,7 +386,7 @@ Open review findings for step 3:
 - [ ] Webhook retry, geo-blocking header and transcoding choices recorded when their work starts (RM P2 step 12)
 - [ ] `@euno/client` full headless toolkit (F2, ADR3.1) (no phase named)
 - [ ] `INTEGRATING.md` guide for building a custom player over the API (F2) (no phase named)
-- [ ] A setup script or page per host that prints the manual steps left: Cloudflare part (ADR3.4) (other hosts are under Host Tests)
+- [ ] A setup script or page per host that prints the manual steps left: Cloudflare part (ADR3.4) (other hosts are under Host Tests) Built: `npm run setup:cloudflare`.
 - [ ] CLA text and bot before the first outside pull request (ADR1.1) (no phase named)
 - [ ] README, AGENTS.md and CONTRIBUTING.md status matches the code (AGENTS)
 
