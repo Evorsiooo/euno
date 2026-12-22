@@ -122,6 +122,12 @@ interface Placement {
   readonly tempoReturnMs: number;
 }
 
+/** The tracks that may be picked: none from a playlist outside its hours, unless a show on air asks for that playlist. */
+function candidatesFor(input: AdvanceInput, utcMs: number): readonly AutoDjTrack[] {
+  const show = input.showPlaylistAt(utcMs);
+  return input.tracks.filter((track) => track.playlistId === show || (input.timedPlaylists?.get(track.playlistId)?.(utcMs) ?? true));
+}
+
 /** Where the next track starts and how, relative to the item before it. */
 function place(previous: AutoDjItem | null, next: AutoDjTrack, input: AdvanceInput): Placement {
   const fresh = { startUtcMs: input.nowUtcMs, cueInMs: next.cue.cueInMs ?? 0, tempoRatio: 1, tempoHoldMs: 0, tempoReturnMs: 0 };
@@ -191,7 +197,7 @@ function step(state: AutoDjState, input: AdvanceInput): AutoDjState | null {
     nonJinglePlayCount: playCount,
     currentTrack: input.tracks.find((track) => track.trackId === previous?.item.trackId) ?? null,
     playlists: rulesFor(input, state.playlists, after),
-    candidates: input.tracks,
+    candidates: candidatesFor(input, after),
     history: state.history,
     separation: input.separation,
   });

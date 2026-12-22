@@ -176,6 +176,11 @@ describe("playlists limited to certain hours", () => {
     expect(new Set(listsOf({ timedPlaylists: new Map([["night", () => false]]) }))).toEqual(new Set(["main"]));
   });
 
+  it("play nothing while closed, even when no open playlist has a track", () => {
+    const closed = new Map([["night", () => false]]);
+    expect(listsOf({ tracks: tracks.filter((entry) => entry.playlistId === "night"), timedPlaylists: closed })).toEqual([]);
+  });
+
   it("are judged at the time each track starts", () => {
     const lists = listsOf({ timedPlaylists: new Map([["night", (utcMs: number) => utcMs >= NOW + 7 * MINUTE]]) });
     expect(lists.slice(0, 4)).toEqual(["main", "main", "main", "night"]);

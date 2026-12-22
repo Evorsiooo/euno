@@ -62,4 +62,4 @@ The deploy button creates your own copy of the repository, so `euno` never updat
 
 ## License
 
-Source-available under FSL-1.1-MIT: see [LICENSE](LICENSE). Each release converts to MIT after two years (the date rule is in the license text).
+Source-available under FSL-1.1-MIT: see [LICENSE](LICENSE). Each release converts to MIT after two years (the date rule is in the license text). The software used to convert audio in the browser has its own licences: [third-party notices](public/third-party-notices.txt).

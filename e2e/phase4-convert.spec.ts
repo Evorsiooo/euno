@@ -6,28 +6,29 @@ import { openPage } from "./uiHelpers";
 
 const json = (route: Route, body: unknown) => route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
 
-/** Three seconds of a 440 Hz tone, 16-bit mono. */
-function tone(): Buffer {
+/** Three seconds of a 440 Hz tone, 16-bit, in one of `channels` channels (the third is a 5.1 file's centre). */
+function tone(channels = 1, toneChannel = 0): Buffer {
   const rate = 22_050;
   const samples = rate * 3;
-  const wav = Buffer.alloc(44 + samples * 2);
+  const frame = channels * 2;
+  const wav = Buffer.alloc(44 + samples * frame);
   wav.write("RIFF", 0);
-  wav.writeUInt32LE(36 + samples * 2, 4);
+  wav.writeUInt32LE(36 + samples * frame, 4);
   wav.write("WAVEfmt ", 8);
   wav.writeUInt32LE(16, 16);
   wav.writeUInt16LE(1, 20);
-  wav.writeUInt16LE(1, 22);
+  wav.writeUInt16LE(channels, 22);
   wav.writeUInt32LE(rate, 24);
-  wav.writeUInt32LE(rate * 2, 28);
-  wav.writeUInt16LE(2, 32);
+  wav.writeUInt32LE(rate * frame, 28);
+  wav.writeUInt16LE(frame, 32);
   wav.writeUInt16LE(16, 34);
   wav.write("data", 36);
-  wav.writeUInt32LE(samples * 2, 40);
-  for (let i = 0; i < samples; i += 1) wav.writeInt16LE(Math.round(8_000 * Math.sin((2 * Math.PI * 440 * i) / rate)), 44 + i * 2);
+  wav.writeUInt32LE(samples * frame, 40);
+  for (let i = 0; i < samples; i += 1) wav.writeInt16LE(Math.round(8_000 * Math.sin((2 * Math.PI * 440 * i) / rate)), 44 + i * frame + toneChannel * 2);
   return wav;
 }
 
-async function addTone(page: Page) {
+async function addTone(page: Page, wav = tone()) {
   const uploaded: Buffer[] = [];
   const kinds: string[] = [];
   // A real local server, because a routed request's body cannot be read in WebKit.
@@ -55,7 +56,7 @@ async function addTone(page: Page) {
     return json(route, { ok: true, items: (body.items ?? []).map((item) => ({ uploadId: item.uploadId, status: "added", trackId: "t" })) });
   });
   await openPage(page, "/admin/library", { width: 1280, height: 800 }, "light");
-  await page.getByTestId("add-tracks-input").setInputFiles({ name: "tone.wav", mimeType: "audio/wav", buffer: tone() });
+  await page.getByTestId("add-tracks-input").setInputFiles({ name: "tone.wav", mimeType: "audio/wav", buffer: wav });
   await expect(page.getByRole("region", { name: "Adding tracks" }).getByText("Done", { exact: true })).toBeVisible({ timeout: 60_000 });
   bucket.close();
   return { kinds, body: uploaded[0] ?? Buffer.alloc(0) };
@@ -78,3 +79,20 @@ for (const encoder of ["the browser's", "the bundled"]) {
     expect(seconds).toBeLessThan(3.2);
   });
 }
+
+test("the same file always makes the same bytes, so adding it again is recognised", async ({ page }) => {
+  const first = await addTone(page);
+  await page.waitForTimeout(1_100); // Long enough for a time stamp, if there were one, to differ.
+  await page.unrouteAll();
+  const second = await addTone(page);
+  expect(second.body.equals(first.body)).toBe(true);
+});
+
+test("a 5.1 file keeps the sound of its centre channel", async ({ page }) => {
+  const { body } = await addTone(page, tone(6, 2));
+  const peak = await page.evaluate(async (bytes) => {
+    const audio = await new OfflineAudioContext(2, 1, 44_100).decodeAudioData(new Uint8Array(bytes).buffer);
+    return audio.getChannelData(0).reduce((most, sample) => Math.max(most, Math.abs(sample)), 0);
+  }, [...body]);
+  expect(peak).toBeGreaterThan(0.05);
+});

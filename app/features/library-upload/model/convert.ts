@@ -16,12 +16,18 @@ export interface Converted {
 /** Makes an m4a (AAC) from an audio file the browser can decode. Rejects with `PrepareError`. */
 export type Convert = (file: Blob) => Promise<Converted>;
 
-/** AAC here carries at most two channels: a file with more keeps its first two, like the analysis does. */
-function firstTwoChannels(context: OfflineAudioContext, source: AudioBuffer): AudioBuffer {
+/**
+ * AAC here carries at most two channels. The browser mixes surround down to stereo, so the centre channel is kept; for
+ * layouts it has no mix for, only the first two channels remain.
+ */
+async function toStereo(source: AudioBuffer): Promise<AudioBuffer> {
   if (source.numberOfChannels <= 2) return source;
-  const stereo = context.createBuffer(2, source.length, source.sampleRate);
-  for (const channel of [0, 1]) stereo.copyToChannel(source.getChannelData(channel), channel);
-  return stereo;
+  const mix = new OfflineAudioContext(2, source.length, source.sampleRate);
+  const player = mix.createBufferSource();
+  player.buffer = source;
+  player.connect(mix.destination);
+  player.start();
+  return mix.startRendering();
 }
 
 /** The source file's tags and front cover. They are a nicety: a file whose tags cannot be read is still converted. */
@@ -42,6 +48,8 @@ async function encodeAac(audio: AudioBuffer, bitrate: number): Promise<ArrayBuff
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: "in-memory" }), target: new BufferTarget() });
   const source = new AudioBufferSource({ codec: "aac", bitrate });
   output.addAudioTrack(source);
+  // A fixed date: the same file must always make the same bytes, so adding it again is recognised (no second copy).
+  output.setMetadataTags({ creationTime: new Date(0) });
   await output.start();
   await source.add(audio);
   await output.finalize();
@@ -56,7 +64,7 @@ async function encodeAac(audio: AudioBuffer, bitrate: number): Promise<ArrayBuff
 export async function convertToM4a(file: Blob, settings: ConvertSettings): Promise<Converted> {
   try {
     const context = new OfflineAudioContext(2, 1, settings.decodeSampleRate);
-    const audio = firstTwoChannels(context, await context.decodeAudioData(await file.arrayBuffer()));
+    const audio = await toStereo(await context.decodeAudioData(await file.arrayBuffer()));
     const bytes = await encodeAac(audio, settings.convertBitrateKbps * 1_000);
     return { body: new Blob([bytes], { type: "audio/mp4" }), ...(await sourceMetadata(file)) };
   } catch {
