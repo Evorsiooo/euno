@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useStation } from "../../entities/station/station";
-import { nowFromAnswer, recentFromAnswer, upNextFromAnswer, type OnAirNow } from "../../features/home/model/homeModel";
+import { HOME_FALLBACK, homeFromAnswer, nowFromAnswer, recentFromAnswer, upNextFromAnswer, type OnAirNow } from "../../features/home/model/homeModel";
 import { useVisibleRead, type Read } from "../../features/home/model/useVisibleRead";
 import { Button } from "../../shared/ui/button";
 import { Group, Row, Rows } from "../../shared/ui/group";
@@ -12,9 +12,6 @@ import { ErrorState } from "../../shared/ui/states";
  * What the station is doing, on the Admin Overview (ux-spec 5.1): short titled lists, each with the way to act on it.
  * One failed read shows in its own group only.
  */
-
-/** How often the track on air is asked for again while the page is visible. */
-const NOW_EVERY_MS = 30_000;
 
 const clock = (ms: number) =>
   new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", ...(new Date(ms).toDateString() === new Date().toDateString() ? {} : { weekday: "short" }) }).format(ms);
@@ -45,7 +42,16 @@ function Quiet({ children }: { children: ReactNode }) {
 
 function OnAir({ go }: { go: (label: string, path: string) => ReactNode }) {
   const { requestTimeoutSeconds: timeoutSeconds } = useStation();
-  const { read, retry } = useVisibleRead<OnAirNow>({ path: "/api/now-playing", parse: nowFromAnswer, waitMs: () => NOW_EVERY_MS, timeoutSeconds });
+  // The same admin settings, and the same slowing down off air, as the public Home.
+  const settings = useVisibleRead({ path: "/api/station-settings", parse: homeFromAnswer, waitMs: () => null, timeoutSeconds });
+  const { refreshMs, offAirMaxMs } = settings.read.status === "ready" ? settings.read.value : HOME_FALLBACK;
+  const { read, retry } = useVisibleRead<OnAirNow>({
+    path: "/api/now-playing",
+    parse: nowFromAnswer,
+    isQuiet: (now) => now.offAir,
+    waitMs: (_, quiet) => Math.min(refreshMs * 2 ** Math.max(0, quiet - 1), Math.max(refreshMs, offAirMaxMs)),
+    timeoutSeconds,
+  });
   return (
     <List title="On air" action={go("Open Studio", "/studio")} read={read} retry={retry}>
       {(now) => (now.offAir ? <Quiet>Nothing is on air.</Quiet> : <Row lead={<Cover url={now.coverUrl} />} title={now.title ?? "Playing now"} detail={now.artist} />)}
