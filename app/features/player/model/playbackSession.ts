@@ -24,7 +24,7 @@ import { PLAYER_FALLBACK, type PlayerSettings } from "./playerSettings";
 /** Where the player gets its two reads. The address of each is the host page's business. */
 export interface PlayerSources {
   /** The next stretch of the schedule. Answers with plain JSON items; a bad item is dropped, never guessed at. */
-  fetchTimeline(channelId: string, signal: AbortSignal): Promise<readonly ScheduledTimelineItem[]>;
+  fetchTimeline(channelId: string, signal: AbortSignal, fresh?: boolean): Promise<readonly ScheduledTimelineItem[]>;
   /** The server's time in UTC ms, read once; the session measures the round trip itself. */
   fetchServerTime(channelId: string, signal: AbortSignal): Promise<number>;
 }
@@ -192,6 +192,11 @@ export class PlaybackSession {
     this.listeners.clear();
   }
 
+  /** Reads the schedule again now, past any stored copy: a live DJ changed the queue. */
+  refreshTimeline(): void {
+    if (!this.closed) void this.loadTimeline(true);
+  }
+
   // ---- inside --------------------------------------------------------------------------------------------------
 
   private execute(command: PlaybackCommand): void {
@@ -225,13 +230,13 @@ export class PlaybackSession {
     }
   }
 
-  private async loadTimeline(): Promise<void> {
+  private async loadTimeline(fresh = false): Promise<void> {
     if (this.clock === null && !(await this.syncClock())) return;
     const request = this.newRequest();
     this.timelineSeq += 1;
     const mine = this.timelineSeq;
     try {
-      const raw = await request.limit(this.o.sources.fetchTimeline(this.o.channelId, request.controller.signal));
+      const raw = await request.limit(this.o.sources.fetchTimeline(this.o.channelId, request.controller.signal, fresh));
       if (this.closed || mine !== this.timelineSeq) return;
       const { items } = parseScheduledTimeline(raw);
       const serverNow = this.serverNow();

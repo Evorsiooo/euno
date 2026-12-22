@@ -1,21 +1,26 @@
 import {
   advanceTimeline,
   BaseTrackSelector,
+  editTimeline,
   EMPTY_AUTO_DJ_STATE,
   occurrencesBetween,
   onAirAt,
   onAirItem,
   playsAt,
   upcomingItems,
+  type AutoDjMix,
   type AutoDjState,
   type AutoDjTrack,
   type PlaylistRule,
+  type QueueEdit,
 } from "../core";
+import type { QueueCommand } from "../core/studio/snapshot";
 import { SqlAutoDjStore } from "../platform/adapters/autoDj";
 import { SqlNowPlayingStore } from "../platform/adapters/nowPlaying";
 import { SqlScheduleStore } from "../platform/adapters/schedule";
 import type { AutoDjPlaylist, AutoDjStore, AutoDjTrackRow, NowPlayingSnapshot, NowPlayingStore, PlayedTrack, ScheduleStore, StorageTargetId } from "../platform/contracts";
 import { defaultsSnapshot } from "../platform/adapters/settings";
+import type { SettingsOf } from "../platform/settings";
 import type { AppServices } from "./app";
 import type { PlayHistory } from "./history";
 import type { PictureService } from "./images";
@@ -143,6 +148,18 @@ async function showPlaylists(deps: AutoDjDeps, fromUtcMs: number, toUtcMs: numbe
   return (utcMs) => withPlaylist.get(onAirAt(airings, utcMs)?.showId ?? "") ?? null;
 }
 
+function mixOf(transitions: SettingsOf<"transitions">, loudness: SettingsOf<"loudness">): AutoDjMix {
+  return {
+    crossfadeMs: transitions.crossfadeMs,
+    minimalMaxCrossfadeMs: transitions.minimalMaxCrossfadeMs,
+    minTempoRatio: transitions.minTempoRatio,
+    maxTempoRatio: transitions.maxTempoRatio,
+    tempoReturnMs: transitions.tempoReturnMs,
+    targetLufs: loudness.targetLufs,
+    loudnessLimits: { maxBoostDb: loudness.maxBoostDb, maxCutDb: loudness.maxCutDb, maxTruePeakDb: loudness.maxTruePeakDb },
+  };
+}
+
 async function extend(deps: AutoDjDeps, channelId: string, state: AutoDjState, now: number): Promise<{ state: AutoDjState; added: number }> {
   const [autoDj, rotation, transitions, loudness] = await Promise.all([
     deps.settings("autoDj"),
@@ -170,15 +187,7 @@ async function extend(deps: AutoDjDeps, channelId: string, state: AutoDjState, n
       artistSeparationMs: rotation.artistSeparationMinutes * 60_000,
       albumSeparationMs: rotation.albumSeparationMinutes * 60_000,
     },
-    mix: {
-      crossfadeMs: transitions.crossfadeMs,
-      minimalMaxCrossfadeMs: transitions.minimalMaxCrossfadeMs,
-      minTempoRatio: transitions.minTempoRatio,
-      maxTempoRatio: transitions.maxTempoRatio,
-      tempoReturnMs: transitions.tempoReturnMs,
-      targetLufs: loudness.targetLufs,
-      loudnessLimits: { maxBoostDb: loudness.maxBoostDb, maxCutDb: loudness.maxCutDb, maxTruePeakDb: loudness.maxTruePeakDb },
-    },
+    mix: mixOf(transitions, loudness),
     selector: new BaseTrackSelector(await deps.settings("trackSelection")),
   });
 }
@@ -238,7 +247,43 @@ export function makeAutoDjRuntime(deps: AutoDjDeps): AutoDjRuntime {
     return { state, now };
   };
 
+  /** The change a command asks for, with the added track looked up. `null`: the track has gone. */
+  const editOf = async (command: QueueCommand): Promise<QueueEdit | null> => {
+    if (command.type === "autodj.skip") return { type: "skip" };
+    if (command.type === "autodj.move") return { type: "move", ...command.payload };
+    if (command.type === "autodj.remove") return { type: "remove", ...command.payload };
+    const row = await deps.store.track(command.payload.trackId);
+    const url = row === null ? null : deps.mediaUrl(row.targetId, row.objectKey);
+    return row === null || url === null ? null : { type: "add", track: toTrack(row, undefined, url), position: command.payload.position };
+  };
+
+  /** Changes the timeline as a DJ asked. Another writer getting there first means reading again, a few times. */
+  const change = async (channelId: string, command: QueueCommand, delayMs: number): Promise<void> => {
+    const edit = await editOf(command);
+    if (edit === null) return;
+    const [{ commandSaveAttempts }, transitions, loudness] = await Promise.all([
+      deps.settings("studioProtocol"),
+      deps.settings("transitions"),
+      deps.settings("loudness"),
+    ]);
+    const mix = mixOf(transitions, loudness);
+    for (let attempt = 0; attempt < commandSaveAttempts; attempt += 1) {
+      // Fills the timeline first, so a skip always has something to go to.
+      await tick(channelId);
+      const now = deps.now();
+      const stored = await deps.store.read(channelId);
+      const next = editTimeline(parseState(stored.stateJson), edit, { channelId, nowUtcMs: now, delayMs, mix });
+      if (next === null) return;
+      if (await deps.store.save(channelId, JSON.stringify(next), stored.revision, now)) {
+        await tick(channelId);
+        return;
+      }
+    }
+    throw new Error("the queue kept changing");
+  };
+
   return {
+    change,
     async timeline(channelId): Promise<PublicTimeline> {
       const { state, now } = await tick(channelId);
       const upcoming = upcomingItems(state, now);
