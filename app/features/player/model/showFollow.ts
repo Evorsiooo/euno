@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { field } from "../../../entities/session/json";
-import { currentSession } from "./runtime";
+import { currentSession, playerConfigured } from "./runtime";
+import { longestOffAirWaitMs } from "./station";
 
 /** Used when an answer names no wait, in ms. The server's own pace (`nextPollSeconds`) is what normally applies. */
 const FALLBACK_WAIT_MS = 30_000;
@@ -13,6 +14,8 @@ export type ShowFollowOptions = {
   readonly onPad?: (pad: PadPress) => void;
   /** Whether a DJ is live, after each look that was answered. */
   readonly onLive?: (live: boolean) => void;
+  /** Given while the station has nothing to play: each quiet look then doubles the wait, up to this. */
+  readonly offAirLongestMs?: () => number | null;
   readonly fetch?: typeof fetch;
 };
 
@@ -61,6 +64,20 @@ export function followShow(options: ShowFollowOptions): () => void {
     if (!stopped.signal.aborted) options.onLive?.(field(body, "live") === true);
   };
 
+  // Off air a page left playing asks less and less often. It still ticks at the server's pace without asking, so it
+  // is back to that pace as soon as the station has something to play.
+  let quiet = 0;
+  let nextAt = 0;
+  const holdOff = (body: unknown, wait: number): void => {
+    const longest = options.offAirLongestMs?.() ?? null;
+    quiet = longest === null || field(body, "live") === true ? 0 : Math.min(quiet + 1, 20);
+    nextAt = longest === null || quiet === 0 ? 0 : Date.now() + Math.min(wait * 2 ** (quiet - 1), Math.max(wait, longest));
+  };
+  const tick = (wait: number): void => {
+    if ((options.offAirLongestMs?.() ?? null) !== null && Date.now() < nextAt) timer = setTimeout(() => tick(wait), wait);
+    else void look();
+  };
+
   const look = async (): Promise<void> => {
     let wait = FALLBACK_WAIT_MS;
     try {
@@ -69,6 +86,7 @@ export function followShow(options: ShowFollowOptions): () => void {
       const seconds = field(body, "nextPollSeconds");
       if (typeof seconds === "number" && seconds >= 1) wait = seconds * 1_000;
       if (body !== null) heardShow(body, wait);
+      holdOff(body, wait);
       const session = field(body, "sessionId");
       const queue = field(body, "snapshot", "queueSeq");
       if (typeof session === "string" && typeof queue === "number" && queue > 0) {
@@ -82,7 +100,7 @@ export function followShow(options: ShowFollowOptions): () => void {
     } catch {
       // Quiet: the next look tries again.
     }
-    if (!stopped.signal.aborted) timer = setTimeout(() => void look(), wait);
+    if (!stopped.signal.aborted) timer = setTimeout(() => tick(wait), wait);
   };
   void look();
 
@@ -114,6 +132,7 @@ export function useShowFollow(listening: boolean, channelId: string, voice: { re
     const stop = followShow({
       channelId,
       onLive: setLive,
+      offAirLongestMs: () => (playerConfigured() ? null : longestOffAirWaitMs()),
       refresh: () => currentSession()?.refreshTimeline(),
       onPad: (pad) => {
         const heard = voice.current;
