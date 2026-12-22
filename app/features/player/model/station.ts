@@ -62,22 +62,35 @@ export function connectStationPlayer(reads: StationReads): () => void {
 
   // What the last good answer said. A failed look after an empty one must be followed by another look, or Play would stay off.
   let empty = false;
+  // While off air, the earliest time the station is worth asking again, by the same growing wait.
+  let waitMs = OFF_AIR_RECHECK_MS;
+  let nextReadAt = 0;
+
+  const offAir = (): void => {
+    waitMs = Math.min(recheckMs * 2 ** looksWithoutMusic, Math.max(recheckMs, longestMs));
+    looksWithoutMusic = Math.min(looksWithoutMusic + 1, 20);
+    nextReadAt = Date.now() + waitMs;
+    lookAgain();
+  };
+
+  const read: PlayerSources["fetchTimeline"] = async (channelId, signal, fresh) => {
+    const body = await getJson(run, `/api/timeline?channelId=${encodeURIComponent(channelId)}`, signal, fresh);
+    const items = field(body, "items");
+    if (!Array.isArray(items)) throw new Error("unavailable");
+    older = newer;
+    newer = tracksFromAnswer(body);
+    // Paused by a live DJ: nothing to play for now, but the station is on air.
+    empty = items.length === 0 && field(body, "paused") !== true;
+    setPlayerOnAir(!empty, sources);
+    if (empty) offAir();
+    else looksWithoutMusic = 0;
+    // The player checks every item itself and drops a bad one.
+    return items as readonly ScheduledTimelineItem[];
+  };
 
   const sources: PlayerSources = {
-    async fetchTimeline(channelId, signal, fresh) {
-      const body = await getJson(run, `/api/timeline?channelId=${encodeURIComponent(channelId)}`, signal, fresh);
-      const items = field(body, "items");
-      if (!Array.isArray(items)) throw new Error("unavailable");
-      older = newer;
-      newer = tracksFromAnswer(body);
-      // Paused by a live DJ: nothing to play for now, but the station is on air.
-      empty = items.length === 0 && field(body, "paused") !== true;
-      setPlayerOnAir(!empty, sources);
-      if (empty) lookAgain();
-      else looksWithoutMusic = 0;
-      // The player checks every item itself and drops a bad one.
-      return items as readonly ScheduledTimelineItem[];
-    },
+    // A player that pressed Play keeps asking; while off air it is answered here until the wait is over.
+    fetchTimeline: (channelId, signal, fresh) => (empty && fresh !== true && Date.now() < nextReadAt ? Promise.resolve([]) : read(channelId, signal, fresh)),
     async fetchServerTime(channelId, signal) {
       const body = await getJson(run, `/api/clock?channelId=${encodeURIComponent(channelId)}`, signal);
       const time = field(body, "serverTimeUtcMs");
@@ -93,10 +106,10 @@ export function connectStationPlayer(reads: StationReads): () => void {
     asked = true;
     const limit = requestLimit(stopped.signal, reads.requestTimeoutSeconds());
     try {
-      await sources.fetchTimeline(playerChannelId(), limit.signal);
+      await read(playerChannelId(), limit.signal);
     } catch {
       // Unknown is not "off air": Play stays usable and the player retries on its own.
-      if (empty) lookAgain();
+      if (empty) offAir();
       endPlayerCheck(sources);
     } finally {
       limit.done();
@@ -105,9 +118,7 @@ export function connectStationPlayer(reads: StationReads): () => void {
   function lookAgain(): void {
     // A hidden page waits for no clock: it looks when it shows again.
     if (timer !== undefined || stopped.signal.aborted || document.visibilityState === "hidden") return;
-    const wait = Math.min(recheckMs * 2 ** looksWithoutMusic, Math.max(recheckMs, longestMs));
-    looksWithoutMusic = Math.min(looksWithoutMusic + 1, 20);
-    timer = setTimeout(() => void look(), wait);
+    timer = setTimeout(() => void look(), waitMs);
   }
 
   // Someone coming back to the page wants to know now.
