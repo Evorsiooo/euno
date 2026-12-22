@@ -1,5 +1,7 @@
 /** The public reads behind the Replays pages. Plain requests: no sign-in goes with them. */
+import { currentStation } from "../../../entities/station/station";
 import { field } from "../../../entities/session/json";
+import { requestLimit } from "../../../entities/session/requestLimit";
 
 export type ReplaySummary = { readonly id: string; readonly title: string; readonly hostName: string; readonly startedAtUtcMs: number; readonly durationMs: number };
 export type ReplayTrack = { readonly atMs: number; readonly durationMs: number; readonly title: string; readonly artist: string; readonly isJingle: boolean; readonly url: string | null };
@@ -46,11 +48,14 @@ export function showFrom(body: unknown): ReplayShow | null {
 }
 
 async function read(path: string): Promise<{ readonly status: number; readonly body: unknown } | null> {
+  const limit = requestLimit(undefined, currentStation().requestTimeoutSeconds);
   try {
-    const response = await fetch(path, { credentials: "omit", signal: AbortSignal.timeout(10_000) });
+    const response = await fetch(path, { credentials: "omit", signal: limit.signal });
     return { status: response.status, body: await response.json().catch(() => null) };
   } catch {
     return null;
+  } finally {
+    limit.done();
   }
 }
 

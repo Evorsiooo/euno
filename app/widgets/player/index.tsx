@@ -39,6 +39,8 @@ export function PlayerBar({ onNavigate }: { onNavigate: (path: string) => void }
   useEffect(() => {
     if (wantsPlay && replayPlayer.state().show !== null) replayPlayer.close();
   }, [wantsPlay]);
+  // Studio and Admin have no Player bar, so a replay does not keep sounding where it cannot be stopped.
+  useEffect(() => () => replayPlayer.pause(), []);
   useEffect(() => replayPlayer.setVolume(volume / 100), [volume]);
   // Asked only of a browser that signed in before, so a visitor's page makes no extra request.
   const session = useSession({ onlyIfHinted: true });

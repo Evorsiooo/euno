@@ -85,6 +85,20 @@ test("starting the station from the page takes the replay out, and the bar's sho
   await expect(bar.getByRole("button", { name: "Pause" })).toBeVisible();
 });
 
+test("pauses the replay on leaving the public pages, where nothing could stop it", async ({ page }) => {
+  await mock(page);
+  await openPage(page, "/replays?show=r1", { width: 1280, height: 800 }, "light");
+  await page.getByRole("main").getByRole("button", { name: "Play", exact: true }).click();
+  const bar = page.getByRole("region", { name: "Player" });
+  await expect(bar.getByRole("button", { name: "Pause" })).toBeVisible();
+  // Moved within the app, as a link would: the Admin frame has no Player bar.
+  const go = (path: string) => page.evaluate((to) => { window.history.pushState(null, "", to); window.dispatchEvent(new PopStateEvent("popstate")); }, path);
+  await go("/admin");
+  await expect(bar).toHaveCount(0);
+  await go("/replays?show=r1");
+  await expect(bar.getByRole("button", { name: "Play" })).toBeVisible();
+});
+
 for (const width of WIDTHS) {
   for (const theme of THEMES) {
     test(`the pages fit at ${width}px in ${theme}`, async ({ page }) => {
