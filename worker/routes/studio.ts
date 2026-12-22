@@ -2,10 +2,11 @@ import { z } from "zod";
 import { hasPermission } from "../../platform/contracts";
 import { STUDIO_PROTOCOL_GROUP } from "../../platform/settings";
 import { routeRateLimit } from "./rateLimitSeed";
+import type { TimelineRouteServices } from "./timeline";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
 import type { SettingsRouteServices } from "./settings";
 import type { StudioCommand } from "../../core/studio/protocolTypes";
-import type { StudioSnapshot } from "../../core/studio/snapshot";
+import { isQueueCommand, type StudioSnapshot } from "../../core/studio/snapshot";
 
 /** One command from the DJ who says they hold lease `epoch` of `channelId`. */
 export interface StudioSubmitInput {
@@ -19,7 +20,7 @@ export interface StudioSubmitInput {
 
 /** Why a command was not applied. The route turns each into one generic answer. */
 export type StudioSubmitOutcome =
-  | { readonly status: "ok"; readonly seq: number; readonly sessionId: string }
+  | { readonly status: "ok"; readonly seq: number; readonly sessionId: string; readonly command: StudioCommand }
   /** The command is malformed or breaks a limit. */
   | { readonly status: "invalid" }
   /** The sender does not hold the lease now, or holds an older epoch. */
@@ -50,7 +51,7 @@ export interface StudioSessions {
 }
 
 /** What the studio command and sync routes need, supplied by the host entry. */
-export interface StudioSessionRouteServices<TBindings> extends SettingsRouteServices<TBindings> {
+export interface StudioSessionRouteServices<TBindings> extends TimelineRouteServices<TBindings>, SettingsRouteServices<TBindings> {
   /** The studio session service, or null when none is set up. */
   readonly resolveStudioSessions?: (bindings: TBindings) => StudioSessions | null;
 }
@@ -75,6 +76,32 @@ const commandSchema = z.object({
 const syncSchema = z.object({ channelId: channelIdSchema });
 
 const unavailable = (): Response => jsonError(503, "SERVICE_UNAVAILABLE", "Studio unavailable");
+
+/** Skip and queue commands change the Auto-DJ timeline; listeners get the change by reading it again. */
+async function changeQueue<TBindings>(services: StudioSessionRouteServices<TBindings> | undefined, bindings: TBindings, channelId: string, command: StudioCommand): Promise<boolean> {
+  if (!isQueueCommand(command)) return true;
+  const autoDj = services?.resolveAutoDj?.(bindings) ?? null;
+  // A host without Auto-DJ has no timeline to change.
+  if (autoDj === null) return true;
+  try {
+    const settings = (await services?.resolveSettings?.(bindings)?.get("studioProtocol")) ?? STUDIO_PROTOCOL_GROUP.defaults;
+    await autoDj.change(channelId, command, settings.queueDelaySeconds * 1_000);
+    return true;
+  } catch (error) {
+    console.error("queue change failed", error);
+    return false;
+  }
+}
+
+async function accepted<TBindings>(
+  services: StudioSessionRouteServices<TBindings> | undefined,
+  bindings: TBindings,
+  channelId: string,
+  outcome: Extract<StudioSubmitOutcome, { readonly status: "ok" }>,
+): Promise<Response> {
+  if (!(await changeQueue(services, bindings, channelId, outcome.command))) return unavailable();
+  return Response.json({ ok: true, seq: outcome.seq, sessionId: outcome.sessionId });
+}
 
 /**
  * Studio command and sync routes. A DJ who holds the channel's lease sends commands; the server
@@ -115,7 +142,7 @@ export function createStudioSessionRoutes<TBindings>(
         }
         switch (outcome.status) {
           case "ok":
-            return Response.json({ ok: true, seq: outcome.seq, sessionId: outcome.sessionId });
+            return accepted(services, bindings, input.channelId, outcome);
           case "invalid":
             return jsonError(400, "INVALID_INPUT", "Invalid request parameters");
           case "not_holder":

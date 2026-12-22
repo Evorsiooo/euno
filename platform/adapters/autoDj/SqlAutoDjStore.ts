@@ -126,6 +126,17 @@ export class SqlAutoDjStore implements AutoDjStore {
     return rows;
   }
 
+  async track(id: string): Promise<AutoDjTrackRow | null> {
+    const result = await this.db.query<TrackSqlRow & { readonly unnamed: number }>(
+      `SELECT '' AS playlist_id, 0 AS position, ${TRACK}, EXISTS (SELECT 1 FROM playlist_tracks pt JOIN playlists p ON p.id = pt.playlist_id
+        WHERE pt.track_id = t.id AND p.enabled = 1 AND p.jingle_mode = 1) AS unnamed FROM tracks t ${AUDIO} WHERE t.id = ?`,
+      [id],
+    );
+    const row = result.rows[0];
+    // A track of a Jingle Mode playlist stays unnamed when a DJ queues it, as it does in rotation.
+    return row === undefined ? null : toRow({ ...row, is_jingle: row.is_jingle === 1 || row.unnamed === 1 ? 1 : 0 });
+  }
+
   async librarySample(limit: number): Promise<readonly AutoDjTrackRow[]> {
     const result = await this.db.query<TrackSqlRow>(
       `SELECT '' AS playlist_id, 0 AS position, ${TRACK} FROM tracks t ${AUDIO} WHERE t.is_jingle = 0 AND NOT EXISTS (

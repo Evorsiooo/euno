@@ -16,8 +16,8 @@ export type StationReads = {
   readonly requestTimeoutSeconds: () => number;
 };
 
-async function getJson(run: typeof fetch, path: string, signal: AbortSignal): Promise<unknown> {
-  const response = await run(path, { credentials: "omit", signal });
+async function getJson(run: typeof fetch, path: string, signal: AbortSignal, fresh = false): Promise<unknown> {
+  const response = await run(path, { credentials: "omit", signal, ...(fresh ? { cache: "no-cache" as const } : {}) });
   if (response.status !== 200) throw new Error("unavailable");
   const body: unknown = await response.json();
   return body;
@@ -64,8 +64,8 @@ export function connectStationPlayer(reads: StationReads): () => void {
   let empty = false;
 
   const sources: PlayerSources = {
-    async fetchTimeline(channelId, signal) {
-      const body = await getJson(run, `/api/timeline?channelId=${encodeURIComponent(channelId)}`, signal);
+    async fetchTimeline(channelId, signal, fresh) {
+      const body = await getJson(run, `/api/timeline?channelId=${encodeURIComponent(channelId)}`, signal, fresh);
       const items = field(body, "items");
       if (!Array.isArray(items)) throw new Error("unavailable");
       older = newer;

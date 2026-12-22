@@ -1,0 +1,126 @@
+import { describe, expect, it } from "vitest";
+import {
+  advanceTimeline,
+  BaseTrackSelector,
+  EMPTY_AUTO_DJ_STATE,
+  editTimeline,
+  onAirItem,
+  upcomingItems,
+  type AdvanceInput,
+  type AutoDjState,
+  type AutoDjTrack,
+  type PlaylistRule,
+  type QueueEdit,
+} from "../../core";
+
+const NOW = 1_800_000_000_000;
+const MINUTE = 60_000;
+
+function track(id: string, over: Partial<AutoDjTrack> & { cueOver?: Partial<AutoDjTrack["cue"]> } = {}): AutoDjTrack {
+  const { cueOver, ...rest } = over;
+  const durationMs = rest.durationMs ?? 3 * MINUTE;
+  const isJingle = rest.isJingle ?? false;
+  return {
+    trackId: id,
+    playlistId: "main",
+    artistKey: `artist-${id}`,
+    albumKey: `album-${id}`,
+    durationMs,
+    bpm: null,
+    energy: null,
+    camelotKey: null,
+    weight: 1,
+    isJingle,
+    isPlayable: true,
+    mediaUrl: `https://cdn.test/${id}`,
+    title: `Title ${id}`,
+    artist: `Artist ${id}`,
+    album: `Album ${id}`,
+    hidden: isJingle,
+    cue: {
+      trackId: id, durationMs, bpm: null, beatOffsetMs: null, cueInMs: null, cueOutMs: null, introEndMs: null, outroStartMs: null,
+      integratedLufs: -14, truePeakDb: null, allowLoopMix: false, isJingle, ...cueOver,
+    },
+    ...rest,
+  };
+}
+
+const GENERAL: PlaylistRule = { playlistId: "main", mode: "general", priority: 0, weight: 1 };
+
+function input(over: Partial<AdvanceInput> = {}): AdvanceInput {
+  return {
+    channelId: "default",
+    nowUtcMs: NOW,
+    lookaheadMs: 15 * MINUTE,
+    maxNewItems: 20,
+    historyLimit: 100,
+    tracks: ["a", "b", "c", "d", "e", "f", "g", "h"].map((id) => track(id)),
+    playlists: [GENERAL],
+    showPlaylistAt: () => null,
+    separation: { trackSeparationMs: 60 * MINUTE, artistSeparationMs: 0, albumSeparationMs: 0 },
+    mix: { crossfadeMs: 4_000, minimalMaxCrossfadeMs: 250, targetLufs: -14, loudnessLimits: {}, minTempoRatio: 0.92, maxTempoRatio: 1.08, tempoReturnMs: 20_000 },
+    selector: new BaseTrackSelector(),
+    ...over,
+  };
+}
+
+
+const DELAY = 6_000;
+const AT = NOW + 30_000;
+const filled = (): AutoDjState => advanceTimeline(EMPTY_AUTO_DJ_STATE, input()).state;
+const edit = (state: AutoDjState, change: QueueEdit, nowUtcMs = AT) =>
+  editTimeline(state, change, { channelId: "default", nowUtcMs, delayMs: DELAY, mix: input().mix });
+const ids = (state: AutoDjState) => state.items.map(({ item }) => item.trackId);
+const starts = (state: AutoDjState) => state.items.map(({ item }) => item.startUtcMs);
+
+describe("editTimeline", () => {
+  it("skip cuts the track on air shortly from now and starts the next one there", () => {
+    const before = filled();
+    const after = edit(before, { type: "skip" })!;
+    expect(ids(after)).toEqual(ids(before));
+    const [cut, next] = after.items;
+    expect(cut!.item).toMatchObject({ itemId: before.items[0]!.item.itemId, durationMs: 30_000 + DELAY + 4_000 });
+    expect(next!.item.startUtcMs).toBe(AT + DELAY);
+    expect(next!.item.itemId).not.toBe(before.items[1]!.item.itemId);
+    expect(onAirItem(after, AT + DELAY)?.item.trackId).toBe(before.items[1]!.item.trackId);
+    expect(starts(after)).toEqual([...starts(after)].sort((a, b) => a - b));
+    // The play history moves with the timeline, so repeats are still kept apart.
+    expect(after.history.map((entry) => entry.playedAtUtcMs)).toEqual(starts(after));
+    expect(after.history.every((entry) => entry.artistKey.startsWith("artist-"))).toBe(true);
+  });
+
+  it("skip does nothing when the track is ending or nothing is on air", () => {
+    const state = filled();
+    expect(edit(state, { type: "skip" }, NOW + 3 * MINUTE - 5_000)).toBeNull();
+    expect(edit(EMPTY_AUTO_DJ_STATE, { type: "skip" })).toBeNull();
+  });
+
+  it("adds a track to play next, or at the end, without touching the one on air", () => {
+    const before = filled();
+    const added = track("zz");
+    const next = edit(before, { type: "add", track: added, position: "next" })!;
+    expect(ids(next)).toEqual([ids(before)[0], "zz", ...ids(before).slice(1)]);
+    expect(next.items[0]).toBe(before.items[0]);
+    expect(next.items[1]!.item.startUtcMs).toBe(before.items[1]!.item.startUtcMs);
+    expect(next.nonJinglePlayCount).toBe(before.nonJinglePlayCount + 1);
+    const last = edit(before, { type: "add", track: added, position: "end" })!;
+    expect(ids(last)).toEqual([...ids(before), "zz"]);
+    expect(upcomingItems(last, AT).at(-1)!.item.startUtcMs).toBeGreaterThan(before.items.at(-1)!.item.startUtcMs);
+  });
+
+  it("moves and removes upcoming tracks, never the one on air or about to start", () => {
+    const before = filled();
+    const [first, second, third] = before.items.map(({ item }) => item);
+    const down = edit(before, { type: "move", itemId: second!.itemId, direction: "down" })!;
+    expect(ids(down).slice(0, 3)).toEqual([first!.trackId, third!.trackId, second!.trackId]);
+    const up = edit(before, { type: "move", itemId: third!.itemId, direction: "up" })!;
+    expect(ids(up)).toEqual(ids(down));
+    const gone = edit(before, { type: "remove", itemId: second!.itemId })!;
+    expect(ids(gone)).toEqual([first!.trackId, ...ids(before).slice(2)]);
+    expect(gone.history).toHaveLength(gone.items.length);
+    expect(edit(before, { type: "move", itemId: second!.itemId, direction: "up" })).toBeNull();
+    expect(edit(before, { type: "remove", itemId: first!.itemId })).toBeNull();
+    expect(edit(before, { type: "remove", itemId: second!.itemId }, second!.startUtcMs - DELAY + 1)).toBeNull();
+    expect(edit(before, { type: "remove", itemId: "unknown" })).toBeNull();
+  });
+});

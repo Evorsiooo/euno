@@ -5,7 +5,7 @@
  */
 import { resolveTransitionExecution } from "../automix/transitionPlanner";
 import { utcPlus, type UtcMs } from "../clock/time";
-import { itemAfter, expectedPosition, overlapBetween } from "./timeline";
+import { itemAfter, itemById, expectedPosition, overlapBetween } from "./timeline";
 import { itemGain, loadDeck, otherDeck, withDeck, withTempoPolicy } from "./decks";
 import { emitTempoPlan } from "./tempoCommands";
 import { emit, patch, releaseDeck, type Run } from "./run";
@@ -70,7 +70,9 @@ function scheduleFade(run: Run, from: DeckId, to: DeckId, current: TimelineItem,
 }
 
 /** Preloads the next item when its window opens, and schedules the fade once the deck is ready. */
-export function prepareNext(run: Run, deck: DeckId, current: TimelineItem, serverNow: UtcMs): void {
+export function prepareNext(run: Run, deck: DeckId, loaded: TimelineItem, serverNow: UtcMs): void {
+  // The newest copy: a DJ's skip shortens the item on air, and the fade must use its new end.
+  const current = itemById(run.state.timeline, loaded.itemId) ?? loaded;
   const next = itemAfter(run.state.timeline, current);
   const standby = otherDeck(deck);
   const standbySlot = run.state.decks[standby].slot;

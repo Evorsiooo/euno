@@ -172,3 +172,18 @@ describe("fades", () => {
     expect(rig3.state.decks.B.slot).toBeNull();
   });
 });
+
+describe("a schedule that changes under a planned fade", () => {
+  it("drops the fade and uses the shortened end of the item on air", () => {
+    const rig = playing({ ...FAR, preloadLeadMs: 1e9 }, [makeItem("t1", 0, 64_000), makeItem("t2", 60_000, 60_000)]);
+    rig.ready("B", 1_300);
+    expect(rig.state.transport.kind).toBe("fading");
+    const { items } = parseScheduledTimeline([makeItem("t1", 0, 14_000), makeItem("t2b", 10_000, 60_000)]);
+    const result = rig.send({ type: "timeline_loaded", now: t(1_400), items, serverNowUtcMs: utcMs(SERVER_OFFSET_MS + 1_400) });
+    expect(of(result.commands, "cancel_transition")).toEqual([{ type: "cancel_transition", toDeck: "B" }]);
+    expect(rig.state.decks.B.slot?.item.itemId).toBe("t2b");
+    const ready = rig.ready("B", 1_500);
+    expect(of(ready.commands, "schedule_transition")[0]).toMatchObject({ startsAtUtcMs: SERVER_OFFSET_MS + 10_000 });
+    expect(of(ready.commands, "schedule_transition")[0]!.fadeMs).toBeLessThanOrEqual(4_000);
+  });
+});

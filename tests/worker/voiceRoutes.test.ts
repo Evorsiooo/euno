@@ -6,6 +6,7 @@ import { createRuntimeDeps } from "../../worker/app";
 import { parseAppConfig } from "../../worker/config";
 import { registerRoutes } from "../../worker/http/defineRoute";
 import { createApiRoutes } from "../../worker/routes";
+import type { StudioSyncOutcome } from "../../worker/routes/studio";
 import { VoiceShowService } from "../../worker/voiceShows";
 import { makeServices } from "./support/services";
 import { NOW, rig } from "./support/voiceRig";
@@ -83,6 +84,19 @@ describe("voice routes", () => {
     expect(out).toMatchObject({ ok: true, status: "joined", join: { providerId: "a" } });
     expect(dj.seen).toEqual([]);
     expect(anon.seen.map((r) => r.key)).toEqual(["route:voice.listen:actor:actor"]);
+  });
+
+  it("tells a listener without voice that a show is running, so their player watches the queue", async () => {
+    const app = new Hono<{ Bindings: Record<string, never> }>();
+    const deps = {
+      ...createRuntimeDeps(makeServices(), parseAppConfig({})),
+      checkRateLimit: () => Promise.resolve({ allowed: true, remaining: 1, resetAtUtcMs: NOW }),
+      deriveActorKey: () => Promise.resolve("actor"),
+    };
+    const sync = () => Promise.resolve({ status: "ok", live: true } as unknown as StudioSyncOutcome);
+    registerRoutes(app, createApiRoutes<Record<string, never>>({ resolveStudioSessions: () => ({ sync, submit: () => Promise.reject(new Error("unused")) }) }), deps);
+    const res = await app.request("/api/voice/listen", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ channelId: "main" }) });
+    expect(await res.json()).toEqual({ ok: true, status: "off", show: true });
   });
 
   it("takes a listener's still-here signal with no sign-in: off without a show, counted during one, limited by its own scope", async () => {

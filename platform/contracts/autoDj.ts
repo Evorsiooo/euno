@@ -57,6 +57,8 @@ export interface AutoDjStore {
   sample(playlistIds: readonly string[], perPlaylist: number): Promise<readonly AutoDjTrackRow[]>;
   /** Up to `perPlaylist` tracks of each playlist in play order, starting after its cursor and wrapping to the top. */
   inOrder(cursors: readonly AutoDjCursor[], perPlaylist: number): Promise<readonly AutoDjTrackRow[]>;
+  /** One track by id, or null. */
+  track(id: string): Promise<AutoDjTrackRow | null>;
   /** A random sample of the library for a station with no rotation playlist: no jingles, nothing from "every X" playlists. */
   librarySample(limit: number): Promise<readonly AutoDjTrackRow[]>;
 }

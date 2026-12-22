@@ -78,7 +78,8 @@ describe("core/studio/snapshot", () => {
       cmd("replay.marker", { label: "l", offsetMs: 1, kind: "chapter" }),
     ]) {
       const after = applyStudioCommand(before, c);
-      expect({ ...after, seq: 0, asOfUtcMs: 0 }).toEqual(before);
+      // Queue commands only mark that the queue moved.
+      expect({ ...after, seq: 0, asOfUtcMs: 0, queueSeq: 0 }).toEqual(before);
       expect(after.seq).toBe(c.seq);
     }
   });

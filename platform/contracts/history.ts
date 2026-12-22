@@ -23,6 +23,8 @@ export interface PlayHistoryQuery {
 export interface PlayHistoryStore {
   /** Adds tracks and, in the same step, drops entries that started before `keepFromUtcMs`. */
   record(channelId: string, tracks: readonly PlayedTrack[], keepFromUtcMs: number): Promise<void>;
+  /** Replaces every entry that starts after `afterUtcMs`: a live DJ changed what comes next. */
+  replaceAfter(channelId: string, afterUtcMs: number, tracks: readonly PlayedTrack[]): Promise<void>;
   /** Newest first. */
   list(query: PlayHistoryQuery): Promise<readonly PlayedTrack[]>;
 }

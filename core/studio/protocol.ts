@@ -16,6 +16,8 @@ import {
   type AutodjDuckCommand,
   type AutodjQueueCommand,
   type AutodjSkipCommand,
+  type AutodjMoveCommand,
+  type AutodjRemoveCommand,
   type BroadcastEndCommand,
   type BroadcastStartCommand,
   type CrossfaderSetCommand,
@@ -51,6 +53,8 @@ export {
   type AutodjDuckCommand,
   type AutodjQueueCommand,
   type AutodjSkipCommand,
+  type AutodjMoveCommand,
+  type AutodjRemoveCommand,
   type BroadcastEndCommand,
   type BroadcastStartCommand,
   type CrossfaderSetCommand,
@@ -210,6 +214,15 @@ const PAYLOAD_VALIDATORS: Record<StudioCommandType, PayloadValidator> = {
   "autodj.skip": (p, limits) => {
     const reason = p["reason"] === undefined ? undefined : asNonEmptyStr(p["reason"], limits.text);
     return reason !== null ? { ...(reason !== undefined ? { reason } : {}) } : null;
+  },
+  "autodj.move": (p, limits) => {
+    const itemId = asNonEmptyStr(p["itemId"], limits.id);
+    const direction = asEnum(p["direction"], ["up", "down"]);
+    return itemId && direction ? { itemId, direction } : null;
+  },
+  "autodj.remove": (p, limits) => {
+    const itemId = asNonEmptyStr(p["itemId"], limits.id);
+    return itemId ? { itemId } : null;
   },
   "replay.marker": (p, limits) => {
     const label = asNonEmptyStr(p["label"], limits.text);

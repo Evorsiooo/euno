@@ -40,6 +40,8 @@ export interface StudioSnapshot {
   /** Muted state per host id. A host not listed is not muted. */
   readonly micMuted: Readonly<Record<string, boolean>>;
   readonly autodj: { readonly ducked: boolean; readonly targetGainLinear: number };
+  /** Number of the latest command that changed the queue: listeners read the timeline again when it moves. */
+  readonly queueSeq: number;
 }
 
 /**
@@ -76,6 +78,7 @@ export function createStudioSnapshot(): StudioSnapshot {
     crossfader: { position: 0, curve: "equal_power" },
     micMuted: {},
     autodj: { ducked: false, targetGainLinear: 1 },
+    queueSeq: 0,
   };
 }
 
@@ -148,6 +151,8 @@ const HANDLERS: Handlers = {
   "soundboard.trigger": unchanged,
   "autodj.queue": unchanged,
   "autodj.skip": unchanged,
+  "autodj.move": unchanged,
+  "autodj.remove": unchanged,
   "replay.marker": unchanged,
 };
 
@@ -155,6 +160,13 @@ function applyToState(snap: StudioSnapshot, cmd: StudioCommand, at: number): Stu
   const handler = HANDLERS[cmd.type] as (s: StudioSnapshot, p: StudioCommand["payload"], at: number) => StudioSnapshot;
   return handler(snap, cmd.payload, at);
 }
+
+/** A command that changes what Auto-DJ plays next. */
+export function isQueueCommand(command: StudioCommand): command is QueueCommand {
+  return command.type === "autodj.skip" || command.type === "autodj.queue" || command.type === "autodj.move" || command.type === "autodj.remove";
+}
+
+export type QueueCommand = Extract<StudioCommand, { readonly type: "autodj.skip" | "autodj.queue" | "autodj.move" | "autodj.remove" }>;
 
 /**
  * Applies one command to a snapshot. The command takes effect at
@@ -165,5 +177,6 @@ function applyToState(snap: StudioSnapshot, cmd: StudioCommand, at: number): Stu
 export function applyStudioCommand(snapshot: StudioSnapshot, command: StudioCommand): StudioSnapshot {
   const at = studioCommandEffectiveAtUtcMs(command);
   const next = applyToState(snapshot, command, at);
-  return { ...next, seq: command.seq, asOfUtcMs: Math.max(snapshot.asOfUtcMs, at) };
+  const queueSeq = isQueueCommand(command) ? command.seq : next.queueSeq;
+  return { ...next, queueSeq, seq: command.seq, asOfUtcMs: Math.max(snapshot.asOfUtcMs, at) };
 }

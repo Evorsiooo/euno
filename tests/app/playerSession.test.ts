@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { AudioContextLike, DeckElement, DeckTimers } from "../../app/features/player/model/deckHost";
+import { DeckHost, type AudioContextLike, type DeckElement, type DeckTimers } from "../../app/features/player/model/deckHost";
 import { PlaybackSession, type PlayerSources } from "../../app/features/player/model/playbackSession";
 import { PLAYER_FALLBACK } from "../../app/features/player/model/playerSettings";
-import type { ScheduledTimelineItem } from "../../core";
+import { mediaMs, utcMs, type ScheduledTimelineItem } from "../../core";
 
 class FakeElement implements DeckElement {
   src = "";
@@ -272,5 +272,43 @@ describe("PlaybackSession: tempo, time limits and ordering", () => {
     await t.advance(60_000);
     expect(reads).toBeGreaterThan(1);
     t.session.close();
+  });
+});
+
+describe("cancelling a planned fade", () => {
+  it("gives the outgoing deck its level back", () => {
+    const calls: string[] = [];
+    const gains: { value: number }[] = [];
+    const context = fakeContext();
+    const host = new DeckHost({
+      elements: { A: new FakeElement(), B: new FakeElement() },
+      context: {
+        ...context,
+        createGain: () => {
+          const name = gains.length;
+          const gain = {
+            value: 1,
+            cancelScheduledValues: () => void calls.push(`cancel ${name}`),
+            setValueAtTime: (value: number) => void calls.push(`set ${name} ${value}`),
+            linearRampToValueAtTime: (value: number) => void calls.push(`ramp ${name} ${value}`),
+          };
+          gains.push(gain);
+          return { gain, connect: () => undefined };
+        },
+      },
+      timers: { setTimeout: () => 1, clearTimeout: () => undefined, setInterval: () => 1, clearInterval: () => undefined },
+      serverNowUtcMs: () => 0,
+      send: () => undefined,
+      random: () => 0.5,
+      preRollMs: 0,
+      rampStepMs: 50,
+      canPreservePitch: true,
+    });
+    host.execute({ type: "schedule_transition", fromDeck: "A", toDeck: "B", toGeneration: 2, startsAtUtcMs: utcMs(30_000), fadeMs: 4_000, curve: "equal_power", fromGain: 0.8, toGain: 1, toStartPositionMs: mediaMs(0) });
+    calls.length = 0;
+    host.execute({ type: "cancel_transition", toDeck: "B" });
+    // Gain 0 is the master, 1 is deck A.
+    expect(calls).toEqual(["cancel 1", "set 1 0.8"]);
+    expect(gains[1]?.value).toBe(0.8);
   });
 });
