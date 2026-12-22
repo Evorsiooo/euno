@@ -3,6 +3,8 @@ import { hasPermission } from "../../platform/contracts";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
 import { routeRateLimit } from "./rateLimitSeed";
 import { DEFAULT_STATION_NAME } from "../../core";
+import type { LibraryRouteServices, LibraryRuntime } from "./library";
+import type { PlaylistRouteServices, PlaylistRuntime } from "./playlists";
 import type { SettingsRouteServices, SettingsRuntime } from "./settings";
 import type { UsageAdminServices, UsageRouteServices } from "./usage";
 
@@ -10,6 +12,8 @@ import type { UsageAdminServices, UsageRouteServices } from "./usage";
 export interface SetupDeps {
   readonly usage: UsageAdminServices | null;
   readonly settings: SettingsRuntime | null;
+  readonly library: LibraryRuntime | null;
+  readonly playlists: PlaylistRuntime | null;
 }
 
 /**
@@ -35,10 +39,24 @@ export const SETUP_ITEMS: readonly { readonly id: string; readonly done: (deps: 
     id: "branding",
     done: async ({ settings }) => settings !== null && (await settings.get("station")).name !== DEFAULT_STATION_NAME,
   },
+  // A track is only in the Library once it was uploaded and prepared.
+  { id: "tracks", done: async ({ library }) => library !== null && (await library.list({})).tracks.length > 0 },
+  {
+    // An empty fallback would not keep the station on air, so it has to hold a track.
+    id: "fallback",
+    done: async ({ playlists }) => playlists !== null && (await playlists.list()).playlists.some((p) => p.mode === "fallback" && p.trackCount > 0),
+  },
 ];
 
+type SetupRouteServices<TBindings> = UsageRouteServices<TBindings> & SettingsRouteServices<TBindings> & LibraryRouteServices<TBindings> & PlaylistRouteServices<TBindings>;
+
+function depsOf<TBindings>(services: SetupRouteServices<TBindings>, bindings: TBindings): SetupDeps {
+  const from = <T>(resolve: ((bindings: TBindings) => T | null) | undefined): T | null => resolve?.(bindings) ?? null;
+  return { usage: from(services.resolveUsageAdmin), settings: from(services.resolveSettings), library: from(services.resolveLibrary), playlists: from(services.resolvePlaylists) };
+}
+
 /** `GET /api/admin/setup`: which first-run steps are done. Site-wide admins only, never cached. */
-export function createSetupRoutes<TBindings>(services?: UsageRouteServices<TBindings> & SettingsRouteServices<TBindings>): readonly RegisteredRoute<TBindings>[] {
+export function createSetupRoutes<TBindings>(services?: SetupRouteServices<TBindings>): readonly RegisteredRoute<TBindings>[] {
   return [
     defineRoute({
       method: "GET",
@@ -48,7 +66,7 @@ export function createSetupRoutes<TBindings>(services?: UsageRouteServices<TBind
       rateLimit: routeRateLimit("admin.setup.read"),
       inputSchema: z.object({}),
       handler: async ({ bindings }) => {
-        const deps: SetupDeps = { usage: services?.resolveUsageAdmin?.(bindings) ?? null, settings: services?.resolveSettings?.(bindings) ?? null };
+        const deps = depsOf(services ?? {}, bindings);
         try {
           const items = await Promise.all(SETUP_ITEMS.map(async (item) => ({ id: item.id, done: await item.done(deps) })));
           return Response.json({ ok: true, items }, { headers: { "cache-control": "no-store" } });

@@ -1,4 +1,6 @@
+import type { PlayHours } from "../../../../core";
 import { field } from "../../../entities/session/json";
+import { hoursFormOf, hoursFromAnswer, hoursOfForm, hoursProblem, type HoursForm } from "./hours";
 
 export type PlaylistMode = "general" | "once_per_x_songs" | "once_per_x_minutes" | "sequential" | "fallback";
 
@@ -20,6 +22,7 @@ export type PlaylistRow = {
   readonly jingleMode: boolean;
   readonly enabled: boolean;
   readonly trackCount: number;
+  readonly hours: PlayHours | null;
 };
 
 /** The admin's limits, read with the list so the form can check what was typed before it is sent. */
@@ -30,6 +33,7 @@ export type Limits = {
   readonly maxOncePerMinutes: number;
   readonly maxWeight: number;
   readonly maxTracksPerChange: number;
+  readonly maxPlayWindows: number;
 };
 
 export type TrackRow = {
@@ -48,9 +52,10 @@ export type PlaylistForm = {
   readonly weight: string;
   readonly jingleMode: boolean;
   readonly enabled: boolean;
+  readonly hours: HoursForm;
 };
 
-export const NEW_FORM: PlaylistForm = { name: "", mode: "general", interval: "", weight: "1", jingleMode: false, enabled: true };
+export const NEW_FORM: PlaylistForm = { name: "", mode: "general", interval: "", weight: "1", jingleMode: false, enabled: true, hours: hoursFormOf(null) };
 
 export function formOf(playlist: PlaylistRow): PlaylistForm {
   return {
@@ -60,11 +65,12 @@ export function formOf(playlist: PlaylistRow): PlaylistForm {
     weight: String(playlist.weight),
     jingleMode: playlist.jingleMode,
     enabled: playlist.enabled,
+    hours: hoursFormOf(playlist.hours),
   };
 }
 
 export function sameForm(a: PlaylistForm, b: PlaylistForm): boolean {
-  return a.name === b.name && a.mode === b.mode && a.interval === b.interval && a.weight === b.weight && a.jingleMode === b.jingleMode && a.enabled === b.enabled;
+  return a.name === b.name && a.mode === b.mode && a.interval === b.interval && a.weight === b.weight && a.jingleMode === b.jingleMode && a.enabled === b.enabled && JSON.stringify(hoursOfForm(a.hours)) === JSON.stringify(hoursOfForm(b.hours)) && a.hours.limited === b.hours.limited;
 }
 
 export function hasInterval(mode: PlaylistMode): boolean {
@@ -75,7 +81,7 @@ const WHOLE = /^\d{1,9}$/;
 
 const whole = (text: string): number => (WHOLE.test(text.trim()) ? Number(text.trim()) : NaN);
 
-type Problem = { readonly field: "name" | "interval" | "weight"; readonly text: string };
+type Problem = { readonly field: "name" | "interval" | "weight" | "hours"; readonly text: string };
 
 function intervalProblem(form: PlaylistForm, limits: Limits): Problem | null {
   if (!hasInterval(form.mode)) return null;
@@ -94,14 +100,15 @@ export function formProblem(form: PlaylistForm, limits: Limits): Problem | null 
   if (interval !== null) return interval;
   const weight = whole(form.weight);
   if (form.mode === "general" && !(weight >= 1 && weight <= limits.maxWeight)) return { field: "weight", text: `Enter a whole number from 1 to ${limits.maxWeight}.` };
-  return null;
+  const hours = form.mode === "fallback" ? null : hoursProblem(form.hours, limits.maxPlayWindows);
+  return hours === null ? null : { field: "hours", text: hours };
 }
 
 /** The request body for a form that has no problem. Weight is kept at its saved value outside General rotation. */
 export function bodyOf(form: PlaylistForm, id: string | null, savedWeight: number): Record<string, unknown> {
   const interval = hasInterval(form.mode) ? Number(form.interval.trim()) : null;
   const weight = form.mode === "general" ? Number(form.weight.trim()) : savedWeight;
-  return { ...(id === null ? {} : { id }), name: form.name.trim(), mode: form.mode, interval, weight, jingleMode: form.jingleMode, enabled: form.mode === "fallback" ? true : form.enabled };
+  return { ...(id === null ? {} : { id }), name: form.name.trim(), mode: form.mode, interval, weight, jingleMode: form.jingleMode, enabled: form.mode === "fallback" ? true : form.enabled, hours: form.mode === "fallback" ? null : hoursOfForm(form.hours) };
 }
 
 /** "Once per 5 songs", "General rotation" and so on, for the table. */
@@ -130,10 +137,10 @@ function num(body: unknown, key: string): number | null {
 export function listFromAnswer(body: unknown): { readonly playlists: readonly PlaylistRow[]; readonly limits: Limits } | null {
   const items = field(body, "playlists");
   if (!Array.isArray(items)) return null;
-  const keys = ["maxPlaylists", "maxNameLength", "maxOncePerSongs", "maxOncePerMinutes", "maxWeight", "maxTracksPerChange"] as const;
+  const keys = ["maxPlaylists", "maxNameLength", "maxOncePerSongs", "maxOncePerMinutes", "maxWeight", "maxTracksPerChange", "maxPlayWindows"] as const;
   const values = keys.map((key) => num(field(body, "limits"), key));
   if (values.some((v) => v === null)) return null;
-  const [maxPlaylists, maxNameLength, maxOncePerSongs, maxOncePerMinutes, maxWeight, maxTracksPerChange] = values as number[];
+  const [maxPlaylists, maxNameLength, maxOncePerSongs, maxOncePerMinutes, maxWeight, maxTracksPerChange, maxPlayWindows] = values as number[];
   const playlists: PlaylistRow[] = [];
   for (const item of items as unknown[]) {
     const id = field(item, "id");
@@ -143,9 +150,9 @@ export function listFromAnswer(body: unknown): { readonly playlists: readonly Pl
     const weight = num(item, "weight");
     const count = num(item, "trackCount");
     if (typeof id !== "string" || typeof name !== "string" || !isMode(mode) || (interval !== null && typeof interval !== "number") || weight === null || count === null) return null;
-    playlists.push({ id, name, mode, interval: interval ?? null, weight, jingleMode: field(item, "jingleMode") === true, enabled: field(item, "enabled") === true, trackCount: count });
+    playlists.push({ id, name, mode, interval: interval ?? null, weight, jingleMode: field(item, "jingleMode") === true, enabled: field(item, "enabled") === true, trackCount: count, hours: hoursFromAnswer(field(item, "hours")) });
   }
-  return { playlists, limits: { maxPlaylists: maxPlaylists as number, maxNameLength: maxNameLength as number, maxOncePerSongs: maxOncePerSongs as number, maxOncePerMinutes: maxOncePerMinutes as number, maxWeight: maxWeight as number, maxTracksPerChange: maxTracksPerChange as number } };
+  return { playlists, limits: { maxPlaylists: maxPlaylists as number, maxNameLength: maxNameLength as number, maxOncePerSongs: maxOncePerSongs as number, maxOncePerMinutes: maxOncePerMinutes as number, maxWeight: maxWeight as number, maxTracksPerChange: maxTracksPerChange as number, maxPlayWindows: maxPlayWindows as number } };
 }
 
 /** Reads one page of tracks, from either the playlist's tracks or the Library search. Null when the shape is wrong. Exported for tests. */

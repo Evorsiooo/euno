@@ -31,6 +31,16 @@ export function audioKindOf(head: Uint8Array): AudioKind | null {
   return ftyp ? "m4a" : null;
 }
 
+/**
+ * Whether the leading bytes show a format the Admin browser converts to m4a before upload (ADR 0002): WAV, FLAC, Ogg
+ * (Vorbis or Opus) or WebM.
+ */
+export function isConvertibleAudio(head: Uint8Array): boolean {
+  const starts = (at: number, text: string): boolean => [...text].every((letter, index) => head[at + index] === letter.charCodeAt(0));
+  const webm = head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3;
+  return (starts(0, "RIFF") && starts(8, "WAVE")) || starts(0, "fLaC") || starts(0, "OggS") || webm;
+}
+
 /** The object key of a stored file: by content hash, so the same bytes are stored once. */
 export function audioObjectKey(hash: string, kind: AudioKind): string {
   return `audio/${hash.slice(0, 2)}/${hash}.${kind}`;

@@ -1,4 +1,5 @@
 import { isPlaylistMode, type Database, type Playlist, type PlaylistDraft, type PlaylistStore, type PlaylistTrack } from "../../contracts";
+import { parsePlayHours } from "./playHoursColumn";
 
 interface PlaylistRow extends Record<string, unknown> {
   readonly id: string;
@@ -8,6 +9,7 @@ interface PlaylistRow extends Record<string, unknown> {
   readonly weight: number;
   readonly jingle_mode: number;
   readonly enabled: number;
+  readonly play_hours_json: string | null;
   readonly created_at_utc_ms: number;
   readonly track_count: number;
   readonly total_ms: number;
@@ -16,7 +18,7 @@ interface PlaylistRow extends Record<string, unknown> {
 const OF_PLAYLIST = "FROM playlist_tracks pt JOIN tracks t ON t.id = pt.track_id WHERE pt.playlist_id = playlists.id";
 const COUNT = `(SELECT COUNT(*) ${OF_PLAYLIST})`;
 const TOTAL = `(SELECT COALESCE(SUM(t.duration_ms), 0) ${OF_PLAYLIST})`;
-const COLUMNS = `id, name, mode, interval_value, weight, jingle_mode, enabled, created_at_utc_ms, ${COUNT} AS track_count, ${TOTAL} AS total_ms`;
+const COLUMNS = `id, name, mode, interval_value, weight, jingle_mode, enabled, play_hours_json, created_at_utc_ms, ${COUNT} AS track_count, ${TOTAL} AS total_ms`;
 
 function toPlaylist(row: PlaylistRow): Playlist {
   return {
@@ -28,6 +30,7 @@ function toPlaylist(row: PlaylistRow): Playlist {
     weight: row.weight,
     jingleMode: row.jingle_mode === 1,
     enabled: row.enabled === 1,
+    hours: parsePlayHours(row.play_hours_json),
     trackCount: row.track_count,
     totalDurationMs: row.total_ms,
     createdAtUtcMs: row.created_at_utc_ms,
@@ -71,8 +74,8 @@ export class SqlPlaylistStore implements PlaylistStore {
     if (draft.mode === "fallback" && (await this.fallbackTaken(id))) return "fallback_taken";
     try {
       await this.db.execute(
-        "INSERT INTO playlists (id, name, mode, interval_value, weight, jingle_mode, enabled, created_at_utc_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        [id, draft.name, draft.mode, draft.interval, draft.weight, draft.jingleMode ? 1 : 0, draft.enabled ? 1 : 0, Math.trunc(nowUtcMs)],
+        "INSERT INTO playlists (id, name, mode, interval_value, weight, jingle_mode, enabled, play_hours_json, created_at_utc_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [id, draft.name, draft.mode, draft.interval, draft.weight, draft.jingleMode ? 1 : 0, draft.enabled ? 1 : 0, draft.hours == null ? null : JSON.stringify(draft.hours), Math.trunc(nowUtcMs)],
       );
     } catch (error) {
       // Two admins made a fallback at the same moment: the table's own rule let only one through.
@@ -85,9 +88,10 @@ export class SqlPlaylistStore implements PlaylistStore {
   async update(id: string, draft: PlaylistDraft): Promise<"done" | "not_found" | "fallback_taken"> {
     if (draft.mode === "fallback" && (await this.fallbackTaken(id))) return "fallback_taken";
     try {
+      const hours = draft.hours === undefined ? [] : [draft.hours === null ? null : JSON.stringify(draft.hours)];
       const result = await this.db.execute(
-        "UPDATE playlists SET name = ?, mode = ?, interval_value = ?, weight = ?, jingle_mode = ?, enabled = ? WHERE id = ?",
-        [draft.name, draft.mode, draft.interval, draft.weight, draft.jingleMode ? 1 : 0, draft.enabled ? 1 : 0, id],
+        `UPDATE playlists SET name = ?, mode = ?, interval_value = ?, weight = ?, jingle_mode = ?, enabled = ?${hours.length === 0 ? "" : ", play_hours_json = ?"} WHERE id = ?`,
+        [draft.name, draft.mode, draft.interval, draft.weight, draft.jingleMode ? 1 : 0, draft.enabled ? 1 : 0, ...hours, id],
       );
       return result.rowsWritten > 0 ? "done" : "not_found";
     } catch (error) {

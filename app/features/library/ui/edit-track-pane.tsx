@@ -8,6 +8,7 @@ import { CUE_FIELDS, cueProblem, cuesFromTexts, cueText, lengthText, type CueKey
 import type { TrackRow } from "../model/libraryApi";
 import { editMessage } from "../model/messages";
 import { useLibraryAction } from "../model/useLibrary";
+import { Preview } from "./preview";
 
 function Form({ track, onSaved, onDirty }: { track: TrackRow; onSaved: () => void; onDirty: (dirty: boolean) => void }) {
   const action = useLibraryAction();
@@ -93,7 +94,8 @@ export function EditTrackPane({ track, onClose, onSaved, onDirty }: { track: Tra
             <h2 className="min-w-0 flex-1 text-title font-semibold">Edit track</h2>
             <IconButton label="Close" icon="close" onClick={onClose} />
           </div>
-          <div className="min-w-0 p-3 tablet:p-5">
+          <div key={track.id} className="flex min-w-0 flex-col gap-4 p-3 tablet:p-5">
+            <Preview trackId={track.id} title={track.title} />
             <Form key={track.id} track={track} onSaved={onSaved} onDirty={onDirty} />
           </div>
         </div>

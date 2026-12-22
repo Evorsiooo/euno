@@ -13,6 +13,7 @@ export interface PlaylistLimits {
   readonly maxTracksPerChange: number;
   readonly maxTracksPerPlaylist: number;
   readonly trackPageSize: number;
+  readonly maxPlayWindows: number;
 }
 
 /** What the playlist routes need from the host (built in `worker/playlists.ts`). */
@@ -41,6 +42,16 @@ const draftFields = {
   weight: z.number().int(),
   jingleMode: z.boolean(),
   enabled: z.boolean(),
+  hours: z
+    .object({
+      days: z.array(z.number().int()).max(7),
+      windows: z.array(z.object({ fromMinute: z.number().int(), toMinute: z.number().int() }).strict()).max(200),
+      fromDate: z.string().max(10).nullable(),
+      toDate: z.string().max(10).nullable(),
+    })
+    .strict()
+    .nullable()
+    .optional(),
 };
 const saveSchema = z.object({ id: idSchema.optional(), ...draftFields }).strict();
 const tracksQuerySchema = z.object({ id: idSchema, after: cursorSchema.optional() });
@@ -107,8 +118,8 @@ export function createPlaylistRoutes<TBindings>(services?: PlaylistRouteServices
       handler: async ({ bindings, input }) => {
         const runtime = playlists(bindings);
         if (runtime === null) return unavailable();
-        const { id, ...draft } = input;
-        const outcome = await runtime.save(id ?? null, draft);
+        const { id, hours, ...draft } = input;
+        const outcome = await runtime.save(id ?? null, { ...draft, ...(hours === undefined ? {} : { hours }) });
         switch (outcome.result) {
           case "done":
             return noStore(Response.json({ ok: true, id: outcome.id }));

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { hoursFormOf, hoursOfForm, hoursProblem } from "../../app/features/playlists/model/hours";
 import { bodyOf, clock, formProblem, listFromAnswer, modeText, NEW_FORM, outcomeOf, tracksFromAnswer, type Limits } from "../../app/features/playlists/model/playlistsApi";
 
-const LIMITS: Limits = { maxPlaylists: 200, maxNameLength: 10, maxOncePerSongs: 100, maxOncePerMinutes: 1440, maxWeight: 5, maxTracksPerChange: 50 };
+const LIMITS: Limits = { maxPlaylists: 200, maxNameLength: 10, maxOncePerSongs: 100, maxOncePerMinutes: 1440, maxWeight: 5, maxTracksPerChange: 50, maxPlayWindows: 10 };
 const form = (over: Partial<typeof NEW_FORM> = {}) => ({ ...NEW_FORM, name: "Mix", ...over });
 
 describe("formProblem", () => {
@@ -31,8 +32,8 @@ describe("formProblem", () => {
 
 describe("bodyOf", () => {
   it("sends the interval only for the once modes and keeps the saved weight elsewhere", () => {
-    expect(bodyOf(form({ mode: "once_per_x_songs", interval: " 5 ", weight: "9" }), null, 3)).toEqual({ name: "Mix", mode: "once_per_x_songs", interval: 5, weight: 3, jingleMode: false, enabled: true });
-    expect(bodyOf(form({ weight: "4", interval: "7" }), "id1", 3)).toEqual({ id: "id1", name: "Mix", mode: "general", interval: null, weight: 4, jingleMode: false, enabled: true });
+    expect(bodyOf(form({ mode: "once_per_x_songs", interval: " 5 ", weight: "9" }), null, 3)).toEqual({ name: "Mix", mode: "once_per_x_songs", interval: 5, weight: 3, jingleMode: false, enabled: true, hours: null });
+    expect(bodyOf(form({ weight: "4", interval: "7" }), "id1", 3)).toEqual({ id: "id1", name: "Mix", mode: "general", interval: null, weight: 4, jingleMode: false, enabled: true, hours: null });
   });
   it("keeps a fallback on", () => {
     expect(bodyOf(form({ mode: "fallback", enabled: false }), null, 1).enabled).toBe(true);
@@ -40,10 +41,10 @@ describe("bodyOf", () => {
 });
 
 describe("answers", () => {
-  const limits = { maxPlaylists: 1, maxNameLength: 2, maxOncePerSongs: 3, maxOncePerMinutes: 4, maxWeight: 5, maxTracksPerChange: 6 };
+  const limits = { maxPlaylists: 1, maxNameLength: 2, maxOncePerSongs: 3, maxOncePerMinutes: 4, maxWeight: 5, maxTracksPerChange: 6, maxPlayWindows: 7 };
   const item = { id: "a", name: "A", mode: "general", interval: null, weight: 1, jingleMode: true, enabled: false, trackCount: 2 };
   it("reads a good list and refuses a wrong shape", () => {
-    expect(listFromAnswer({ playlists: [item], limits })?.playlists[0]).toEqual({ id: "a", name: "A", mode: "general", interval: null, weight: 1, jingleMode: true, enabled: false, trackCount: 2 });
+    expect(listFromAnswer({ playlists: [item], limits })?.playlists[0]).toEqual({ id: "a", name: "A", mode: "general", interval: null, weight: 1, jingleMode: true, enabled: false, trackCount: 2, hours: null });
     expect(listFromAnswer({ playlists: [{ ...item, mode: "nonsense" }], limits })).toBeNull();
     expect(listFromAnswer({ playlists: [item], limits: { ...limits, maxWeight: "x" } })).toBeNull();
     expect(listFromAnswer({ playlists: "no", limits })).toBeNull();
@@ -76,5 +77,25 @@ describe("text helpers", () => {
     expect(clock(225_000)).toBe("3:45");
     expect(clock(5_400)).toBe("0:05");
     expect(clock(-1)).toBe("0:00");
+  });
+});
+
+describe("When it plays", () => {
+  const hours = { days: [1, 5], windows: [{ fromMinute: 1_320, toMinute: 90 }], fromDate: "2027-01-01", toDate: null };
+
+  it("goes into the form as times and comes back as the same minutes", () => {
+    const filled = hoursFormOf(hours);
+    expect(filled.windows).toEqual([{ from: "22:00", to: "01:30" }]);
+    expect(hoursOfForm(filled)).toEqual(hours);
+    expect(hoursOfForm(hoursFormOf(null))).toBeNull();
+  });
+
+  it("says what is wrong with what was chosen", () => {
+    const filled = hoursFormOf(hours);
+    expect(hoursProblem(filled, 5)).toBeNull();
+    expect(hoursProblem({ ...filled, days: [] }, 5)).toBe("Choose at least one day.");
+    expect(hoursProblem({ ...filled, windows: [{ from: "08:00", to: "" }] }, 5)).toBe("Give each time range a start and a different end.");
+    expect(hoursProblem({ ...filled, toDate: "2026-01-01" }, 5)).toBe("Check the dates: the first one cannot be after the last one.");
+    expect(hoursProblem({ ...filled, windows: [...filled.windows, ...filled.windows] }, 1)).toBe("Use at most 1 time ranges.");
   });
 });
