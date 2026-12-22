@@ -323,7 +323,7 @@ Open review findings for step 3:
 - [ ] Jingle pads chosen by the DJ, admin pad count, "Playing" with progress; settle whether a pad ducks the music (UX4.3, F4)
 - [ ] Automatic ducking under the voice (F4)
 - [ ] Co-host room management; guest invitations (F4, RM P2 step 3)
-- [ ] DJ voice client: join, renew, pre-warm and crossfade on a switch, "Reconnecting voice", "Live voice is paused" (ADR3.7, UX4.3)
+- [x] DJ voice client: join, renew, pre-warm and crossfade on a switch, "Reconnecting voice", "Live voice is paused" (ADR3.7, UX4.3) (not tried on real provider accounts)
 - [x] Voice ends when the studio lease ends (R pr-studio-server)
 - [ ] Shortcuts off by default, listed, remappable (UX4.3, DG5)
 - [ ] Audio check: permission, input choice, level meter with number and words, Speech or Music toggle, leveller and compressor (UX4.2, F4)
