@@ -212,7 +212,7 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [ ] Counters written at real call sites for storage, Durable Object, Turso and others; features are actually shed or refused at limits, never playback, login or health (ADR3.5, multi-host 5, R pr-16)
 - [x] Storage page: targets, used, soft cap, "Test connection", empty state (UX6.4) (no phase named)
 - [ ] Several storage targets can be configured and pooled from settings (F5, ADR3.3) (no phase named)
-- [x] Studio defaults page: disconnect grace time, dead-air (on, time, level), pad count (UX6.6) (no phase named) The studio uses the reconnect time (studio lease lifetime) and dead air; the pad count waits for the pads.
+- [x] Studio defaults page: disconnect grace time, dead-air (on, time, level), pad count (UX6.6) (no phase named) The studio uses the reconnect time (studio lease lifetime) and dead air; the pad count is used by the pads.
 - [ ] Advanced page: every remaining settings group, including idle prompt, give-up time, embed theme, replay jumping (UX6.9) (no phase named) Built: every group without its own page. Open: there is no replay-jumping setting until replays exist.
 - [x] History screen: time, title, artist, source; "Show jingles"; date range; "Show more" (UX5.6) (no phase named) The source is Auto-DJ until the studio records live plays.
 - [x] Play history is recorded, jingles left out, no listener addresses (UX5.6, F2, F6) (no phase named) Auto-DJ plays only; live DJ plays are not recorded yet.
