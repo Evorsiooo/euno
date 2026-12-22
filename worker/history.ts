@@ -15,7 +15,7 @@ export interface PlayHistory extends HistoryRuntime {
 
 interface HistoryDeps {
   readonly store: PlayHistoryStore;
-  readonly settings: () => Promise<{ readonly retentionDays: number; readonly listPageSize: number }>;
+  readonly settings: () => Promise<{ readonly retentionDays: number; readonly listPageSize: number; readonly publicRecentCount: number }>;
   readonly now: () => number;
 }
 
@@ -35,6 +35,10 @@ export function makePlayHistory(deps: HistoryDeps): PlayHistory {
       } catch (error) {
         console.error(JSON.stringify({ event: "history_record_error", error: error instanceof Error ? error.message : "unknown_error" }));
       }
+    },
+    async recent(channelId) {
+      const { publicRecentCount } = await deps.settings();
+      return deps.store.list({ channelId, includeJingles: false, beforeUtcMs: deps.now() + 1, limit: publicRecentCount });
     },
     async list(query) {
       const { listPageSize } = await deps.settings();

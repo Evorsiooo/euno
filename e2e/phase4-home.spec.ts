@@ -1,0 +1,69 @@
+import { expect, test, type Page, type Route } from "@playwright/test";
+import { openPage, THEMES, WIDTHS } from "./uiHelpers";
+
+/** Phase 4 step 3: the public Home. Its reads are answered by the test. */
+
+const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+
+type Station = { readonly offAir?: boolean; readonly live?: boolean; readonly historyFails?: boolean; readonly blocks?: readonly { id: string; enabled: boolean }[] };
+
+async function stub(page: Page, station: Station = {}): Promise<void> {
+  const blocks = station.blocks ?? ["live", "nowPlaying", "upNext", "recent", "links"].map((id) => ({ id, enabled: true }));
+  await page.route("**/api/station-settings", (route) => json(route, { ok: true, settings: { homepage: { blocks, links: [{ label: "Our shop", url: "https://example.com/shop" }] } } }));
+  await page.route("**/api/studio/sync**", (route) => json(route, station.live === true ? { ok: true, status: "ok", live: true, nextPollSeconds: 5 } : { ok: true, status: "none", nextPollSeconds: 60 }));
+  await page.route("**/api/now-playing**", (route) =>
+    json(route, { ok: true, nowPlaying: station.offAir === true ? { mode: "offline", track: null, voiceLive: false } : { mode: "auto_dj", voiceLive: false, track: { title: "Slow Morning", artist: "The Quiet Hours" } } }),
+  );
+  await page.route("**/api/schedule", (route) =>
+    json(route, { ok: true, shows: station.offAir === true ? [] : [{ showId: "s", title: "Night Drive", hosts: ["sam"], startUtcMs: Date.now() + 3_600_000 }] }),
+  );
+  await page.route("**/api/history/recent", (route) =>
+    station.historyFails === true ? json(route, {}, 500) : json(route, { ok: true, entries: station.offAir === true ? [] : [{ startedAtUtcMs: Date.now() - 200_000, title: "Early Light", artist: "Field Notes" }] }),
+  );
+}
+
+const main = (page: Page) => page.locator("main");
+
+test("shows what is on, what is next, what was played and the station's links", async ({ page }) => {
+  await stub(page);
+  await openPage(page, "/", { width: 1280 }, "light");
+  await expect(main(page)).toContainText("Slow Morning");
+  await expect(main(page)).toContainText("Night Drive");
+  await expect(main(page)).toContainText("With sam");
+  await expect(main(page)).toContainText("Early Light");
+  await expect(page.getByRole("link", { name: "Our shop" })).toHaveAttribute("rel", "noopener noreferrer");
+  await expect(main(page)).not.toContainText("A DJ is live now.");
+});
+
+test("the live banner shows only while a DJ is live", async ({ page }) => {
+  await stub(page, { live: true });
+  await openPage(page, "/", { width: 375 }, "dark");
+  await expect(main(page)).toContainText("A DJ is live now.");
+});
+
+test("a first run says nothing has played and hides the empty blocks", async ({ page }) => {
+  await stub(page, { offAir: true });
+  await openPage(page, "/", { width: 375 }, "light");
+  await expect(main(page)).toContainText("Nothing has played yet.");
+  await expect(main(page)).not.toContainText("Up next");
+  await expect(main(page)).not.toContainText("Recently played");
+});
+
+test("one block that fails does not hide the others, and a switched off block is not read", async ({ page }) => {
+  await stub(page, { historyFails: true, blocks: [{ id: "recent", enabled: true }, { id: "nowPlaying", enabled: true }, { id: "links", enabled: false }] });
+  await openPage(page, "/", { width: 375 }, "light");
+  await expect(main(page)).toContainText("Could not load this.");
+  await expect(main(page)).toContainText("Slow Morning");
+  await expect(page.getByRole("link", { name: "Our shop" })).toHaveCount(0);
+});
+
+for (const theme of THEMES) {
+  for (const width of WIDTHS) {
+    test(`fits without sideways scrolling at ${width}px, ${theme}`, async ({ page }) => {
+      await stub(page, { live: true });
+      await openPage(page, "/", { width }, theme);
+      await expect(main(page)).toContainText("Early Light");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    });
+  }
+}

@@ -60,6 +60,7 @@ Navigation: **Home, Schedule, Replays**. A quiet "Sign in" link sits in the foot
 - **Blocks** (the admin switches each on or off and orders them): Live show banner, Now playing hero, Up next, Recent plays (jingles left out), custom links or info. Branding (name, logo, tagline) is in the top bar.
 - **Loading:** skeleton of the enabled blocks. **Empty:** first run, "Nothing has played yet."; a block with no data hides itself (Up next, Recent plays) rather than showing blank boxes. **Filled:** the hero is the largest thing; the Live banner appears only while a DJ is live. **Error:** per block, "Could not load this. Try again."; one failed block does not hide the rest.
 - **Main action:** Play (in the hero and the bar are the same control).
+- **Built (Phase 4):** the Live banner reads `/api/studio/sync`; Up next names the next three scheduled shows; Recent plays reads `GET /api/history/recent` (public, cached, title, artist and time only; how many is `history.publicRecentCount`). Now playing is asked every `player.homeRefreshMs`, less often while off air, and not while the page is hidden.
 
 ### 3.3 Schedule
 - **Purpose:** know when shows are on, in the visitor's own time zone.

@@ -30,6 +30,7 @@ import { findRoute } from "./navigation/registry";
 import { EmbedShell } from "./shells/embed-shell";
 import { FramePage, NotFoundPage } from "./shells/frame-page";
 import { applyAppearance, useStation } from "./entities/station/station";
+import { Home } from "./widgets/home";
 import { ShellFrame } from "./shells/shell-frame";
 import { TooltipProvider } from "./shared/ui/tooltip";
 
@@ -63,6 +64,7 @@ function LivePage() {
 
 /** The screens built so far, by address. Every other address still shows the empty frame (Phase 4 builds them one step at a time). */
 const SCREENS: Readonly<Record<string, () => ReactNode>> = {
+  "/": () => <Home />,
   "/admin": () => <OverviewScreen onNavigate={navigate} notice={<UpdateNotice onNavigate={navigate} />} />,
   "/admin/playlists": () => <PlaylistsScreen />,
   "/studio": () => <LivePage />,
