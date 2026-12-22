@@ -125,6 +125,8 @@ async function configureWith(page: Page, settings: Record<string, unknown>, brok
 const SETTINGS = { machine: { reconnectBaseDelayMs: 100, maxReconnectAttempts: 1 }, afk: { enabled: false, idlePromptAfterMs: 7_200_000, autoPauseAfterPromptMs: 300_000 }, idleCheckIntervalMs: 200, deckPreRollMs: 400, rateRampStepMs: 50, requestTimeoutSeconds: undefined };
 
 test("the idle question appears, Keep listening clears it, silence pauses the sound", async ({ page }) => {
+  // The player applies the station's settings whenever they arrive; a late answer would replace the ones set below.
+  await page.route("**/api/station-settings", (route) => route.fulfill({ status: 503, json: { ok: false } }));
   await openPage(page, "/", { width: 375 }, "light");
   await configureWith(page, { ...SETTINGS, afk: { enabled: true, idlePromptAfterMs: 1_000, autoPauseAfterPromptMs: 1_500 } });
   await bar(page).getByRole("button", { name: "Play", exact: true }).click();
