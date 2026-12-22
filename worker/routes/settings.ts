@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { hasPermission } from "../../platform/contracts";
 import { SERVER_GROUP, SETTINGS_GROUPS, SETTINGS_GROUP_KEYS, publicCacheControl, type SettingsGroupKey, type SettingsOf } from "../../platform/settings";
+import type { ImageRouteServices, ImageRuntime } from "./images";
+import { STATION_LOGO_OWNER } from "../../core";
 import { routeRateLimit } from "./rateLimitSeed";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
 
@@ -59,12 +61,21 @@ function createGroupRoutes<TBindings>(
   ];
 }
 
+/** The station logo's address. A failure to read it only leaves the logo out. */
+async function logoOf(images: ImageRuntime | null): Promise<string | null> {
+  try {
+    return (await images?.urls("station_logo", [STATION_LOGO_OWNER]))?.get(STATION_LOGO_OWNER) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * `GET /api/station-settings`: the values the browser needs to play and mix (playback, drift,
  * device tiers, transitions, loudness, voice bed, clocks, studio limits). Public and cacheable,
  * it holds no secrets and no admin-only values. Without a settings service it answers 503.
  */
-function createPublicRoute<TBindings>(services?: SettingsRouteServices<TBindings>): RegisteredRoute<TBindings> {
+function createPublicRoute<TBindings>(services?: SettingsRouteServices<TBindings> & ImageRouteServices<TBindings>): RegisteredRoute<TBindings> {
   return defineRoute({
     method: "GET",
     path: "/api/station-settings",
@@ -80,8 +91,9 @@ function createPublicRoute<TBindings>(services?: SettingsRouteServices<TBindings
       const all = await settings.getAll();
       const server = all.server;
       const pub = Object.fromEntries(SETTINGS_GROUP_KEYS.filter((k) => SETTINGS_GROUPS[k].audience === "public").map((k) => [k, all[k]]));
+      const logoUrl = await logoOf(services?.resolveImages?.(bindings) ?? null);
       return Response.json(
-        { ok: true, settings: pub },
+        { ok: true, settings: pub, logoUrl },
         {
           headers: { "cache-control": publicCacheControl(server) },
         },
@@ -90,6 +102,6 @@ function createPublicRoute<TBindings>(services?: SettingsRouteServices<TBindings
   });
 }
 
-export function createSettingsRoutes<TBindings>(services?: SettingsRouteServices<TBindings>): readonly RegisteredRoute<TBindings>[] {
+export function createSettingsRoutes<TBindings>(services?: SettingsRouteServices<TBindings> & ImageRouteServices<TBindings>): readonly RegisteredRoute<TBindings>[] {
   return [...SETTINGS_GROUP_KEYS.flatMap((key) => createGroupRoutes(key, services)), createPublicRoute(services)];
 }

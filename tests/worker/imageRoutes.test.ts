@@ -89,6 +89,17 @@ describe("Picture routes", () => {
     expect(await count(t, "image_refs")).toBe(0);
   });
 
+  it("gives the station logo's address with the public settings", async () => {
+    const t = build();
+    const admin = await adminCookie(t);
+    const read = async () => (await (await t.call("GET", "/api/station-settings", undefined)).json<{ logoUrl: string | null }>()).logoUrl;
+    expect(await read()).toBeNull();
+    const file = await (await t.call("POST", "/api/admin/images/start", admin, { ownerKind: "station_logo", hash: hashOf(9), bytes: PNG.length, contentType: "image/png" })).json<Start>();
+    await put(t, file, PNG);
+    expect((await t.call("POST", "/api/admin/images/attach", admin, { ownerKind: "station_logo", ownerId: "station", hash: hashOf(9), uploadId: file.uploadId })).status).toBe(200);
+    expect(await read()).toContain(imageObjectKey(hashOf(9), "png"));
+  });
+
   it("is closed to anyone who may not change the schedule", async () => {
     const t = build();
     const admin = await adminCookie(t);

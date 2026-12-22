@@ -27,6 +27,8 @@ export interface ImageRuntime {
   /** Checks the stored file and shows it for the owner, replacing any older one. Never throws. */
   attach(userId: string, input: PictureAttach): Promise<PictureResult>;
   remove(ownerKind: PictureOwnerKind, ownerId: string): Promise<PictureResult>;
+  /** The public address of each owner's picture; an owner without one is absent. */
+  urls(ownerKind: PictureOwnerKind, ownerIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
 }
 
 export interface ImageRouteServices<TBindings> {

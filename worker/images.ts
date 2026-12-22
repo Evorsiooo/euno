@@ -24,9 +24,7 @@ interface ImageDeps {
 }
 
 /** Pictures for the rest of the app: their addresses, and taking them away with their owner. */
-export interface PictureService extends ImageRuntime {
-  urls(ownerKind: PictureOwnerKind, ownerIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
-}
+export type PictureService = ImageRuntime;
 
 const detail = (error: unknown): string => (error instanceof Error ? error.message : "unknown_error");
 

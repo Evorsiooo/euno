@@ -38,3 +38,6 @@ export function hashOfImageKey(key: string): string | null {
   const match = /^images\/[0-9a-f]{2}\/([0-9a-f]{64})\.(?:png|jpeg|webp)$/.exec(key);
   return match?.[1] ?? null;
 }
+
+/** The station has one logo, kept under this owner id. */
+export const STATION_LOGO_OWNER = "station";
