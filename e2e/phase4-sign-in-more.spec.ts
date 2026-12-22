@@ -27,7 +27,8 @@ test("offers the outside provider only when one is set up, and says when it fail
 test("comes back from the outside provider to the screen the person was on", async ({ page }) => {
   await rules(page, "Station account");
   await page.route("**/api/auth/session", (route) => json(route, signedInAs("admin", null)));
-  await page.route("**/api/auth/external/start", (route) => route.fulfill({ status: 302, headers: { location: "/sign-in?done=1" } }));
+  // A page that goes on by itself stands in for the provider: WebKit cannot be handed a mocked redirect.
+  await page.route("**/api/auth/external/start", (route) => route.fulfill({ contentType: "text/html", body: '<script>location.replace("/sign-in?done=1")</script>' }));
   await openPage(page, "/sign-in?next=%2Fadmin%2Fusers", DESKTOP, "light");
   await page.getByRole("link", { name: "Sign in with Station account" }).click();
   await expect(page).toHaveURL(/\/admin\/users$/);
