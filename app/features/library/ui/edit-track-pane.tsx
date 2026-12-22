@@ -11,24 +11,70 @@ import { editMessage } from "../model/messages";
 import { useLibraryAction } from "../model/useLibrary";
 import { Preview } from "./preview";
 
-function Form({ track, onSaved, onDirty }: { track: TrackRow; onSaved: () => void; onDirty: (dirty: boolean) => void }) {
-  const action = useLibraryAction();
+const cueTexts = (cues: TrackRow["cues"]): Record<CueKey, string> => ({
+  startMs: cueText(cues.startMs),
+  introMs: cueText(cues.introMs),
+  outroMs: cueText(cues.outroMs),
+  endMs: cueText(cues.endMs),
+});
+
+/** Everything the boxes hold, as one comparable text. */
+const snapshot = (title: string, artist: string, album: string, isJingle: boolean, allowLoopMix: boolean, cues: Record<CueKey, string>) => JSON.stringify([title, artist, album, isJingle, allowLoopMix, cues]);
+
+/** A newer read of the track replaces the boxes, unless something was typed into them. */
+function useNewerRead(track: TrackRow, typed: string, kept: string, take: (track: TrackRow, stored: string) => void): void {
+  const stored = snapshot(track.title, track.artist, track.album, track.isJingle, track.allowLoopMix, cueTexts(track.cues));
+  const latest = useRef({ typed, kept, track, take });
+  latest.current = { typed, kept, track, take };
+  useEffect(() => {
+    const now = latest.current;
+    if (now.typed === now.kept && now.kept !== stored) now.take(now.track, stored);
+  }, [stored]);
+}
+
+type FormProps = { track: TrackRow; maxTagLength: number | undefined; onSaved: () => void; onDirty: (dirty: boolean) => void };
+
+/** What the boxes hold, and what they held when the track was opened or last saved. */
+function useBoxes(track: TrackRow, onDirty: (dirty: boolean) => void) {
   const [title, setTitle] = useState(track.title);
   const [artist, setArtist] = useState(track.artist);
   const [album, setAlbum] = useState(track.album);
   const [isJingle, setIsJingle] = useState(track.isJingle);
   const [allowLoopMix, setAllowLoopMix] = useState(track.allowLoopMix);
-  const [cues, setCues] = useState<Record<CueKey, string>>({
-    startMs: cueText(track.cues.startMs),
-    introMs: cueText(track.cues.introMs),
-    outroMs: cueText(track.cues.outroMs),
-    endMs: cueText(track.cues.endMs),
-  });
-  const [tried, setTried] = useState(false);
-  const typed = JSON.stringify([title, artist, album, isJingle, allowLoopMix, cues]);
-  // What the boxes held when the track was opened or last saved.
+  const [cues, setCues] = useState(() => cueTexts(track.cues));
+  const typed = snapshot(title, artist, album, isJingle, allowLoopMix, cues);
   const [kept, setKept] = useState(typed);
   useEffect(() => onDirty(typed !== kept), [typed, kept, onDirty]);
+  useNewerRead(track, typed, kept, (next, stored) => {
+    setTitle(next.title);
+    setArtist(next.artist);
+    setAlbum(next.album);
+    setIsJingle(next.isJingle);
+    setAllowLoopMix(next.allowLoopMix);
+    setCues(cueTexts(next.cues));
+    setKept(stored);
+  });
+  return { title, setTitle, artist, setArtist, album, setAlbum, isJingle, setIsJingle, allowLoopMix, setAllowLoopMix, cues, setCues, keep: () => setKept(typed) };
+}
+
+type TagProps = { boxes: ReturnType<typeof useBoxes>; maxTagLength: number | undefined; titleError: string | undefined };
+
+function TagFields({ boxes, maxTagLength, titleError }: TagProps) {
+  const limit = maxTagLength === undefined ? {} : { maxLength: maxTagLength };
+  return (
+    <>
+      <TextField label="Title" name="title" required {...limit} value={boxes.title} onChange={(e) => boxes.setTitle(e.target.value)} {...(titleError === undefined ? {} : { error: titleError })} />
+      <TextField label="Artist" name="artist" {...limit} value={boxes.artist} onChange={(e) => boxes.setArtist(e.target.value)} />
+      <TextField label="Album" name="album" {...limit} value={boxes.album} onChange={(e) => boxes.setAlbum(e.target.value)} />
+    </>
+  );
+}
+
+function Form({ track, maxTagLength, onSaved, onDirty }: FormProps) {
+  const action = useLibraryAction();
+  const boxes = useBoxes(track, onDirty);
+  const { title, artist, album, isJingle, setIsJingle, allowLoopMix, setAllowLoopMix, cues, setCues, keep } = boxes;
+  const [tried, setTried] = useState(false);
   const titleError = title.trim() === "" ? "Give the track a title." : undefined;
   const cueError = cueProblem(cues, track.durationMs) ?? undefined;
   const saved = action.outcome?.kind === "ok";
@@ -41,16 +87,14 @@ function Form({ track, onSaved, onDirty }: { track: TrackRow; onSaved: () => voi
       .run("/api/admin/library/edit", { id: track.id, title, artist, album, cues: cuesFromTexts(cues), isJingle, allowLoopMix })
       .then((result) => {
         if (result?.kind !== "ok") return;
-        setKept(typed);
+        keep();
         onSaved();
       });
   };
 
   return (
     <form onSubmit={submit} noValidate className="flex min-w-0 flex-col gap-4">
-      <TextField label="Title" name="title" required value={title} onChange={(e) => setTitle(e.target.value)} {...(tried && titleError !== undefined ? { error: titleError } : {})} />
-      <TextField label="Artist" name="artist" value={artist} onChange={(e) => setArtist(e.target.value)} />
-      <TextField label="Album" name="album" value={album} onChange={(e) => setAlbum(e.target.value)} />
+      <TagFields boxes={boxes} maxTagLength={maxTagLength} titleError={tried ? titleError : undefined} />
       <fieldset className="flex min-w-0 flex-col gap-3">
         <legend className="mb-1 text-caption font-semibold text-fg">Cue points</legend>
         <p className="text-caption text-fg-muted">The track is {lengthText(track.durationMs)} long. Leave a box empty to use the automatic point.</p>
@@ -75,7 +119,7 @@ function Form({ track, onSaved, onDirty }: { track: TrackRow; onSaved: () => voi
  * "Edit track" (ux-spec 5.2) as the list's detail column. It is rebuilt for each track, so nothing typed leaks
  * between tracks. With no track open the list has the whole width.
  */
-export function EditTrackPane({ track, onClose, onSaved, onDirty }: { track: TrackRow | null; onClose: () => void; onSaved: () => void; onDirty: (dirty: boolean) => void }) {
+export function EditTrackPane({ track, maxTagLength, onClose, onSaved, onDirty }: Omit<FormProps, "track"> & { track: TrackRow | null; onClose: () => void }) {
   const head = useRef<HTMLDivElement>(null);
   const id = track?.id;
   useEffect(() => {
@@ -103,7 +147,9 @@ export function EditTrackPane({ track, onClose, onSaved, onDirty }: { track: Tra
               </div>
             </div>
             <Preview trackId={track.id} title={track.title} />
-            <Form key={track.id} track={track} onSaved={onSaved} onDirty={onDirty} />
+            {track.playlists.length === 0 ? null : <p className="text-caption break-anywhere text-fg-muted">In {track.playlists.join(", ")}</p>}
+            {track.inShow ? <Notice tone="info">A scheduled show plays a playlist with this track.</Notice> : null}
+            <Form key={track.id} track={track} maxTagLength={maxTagLength} onSaved={onSaved} onDirty={onDirty} />
           </div>
         </div>
       )}

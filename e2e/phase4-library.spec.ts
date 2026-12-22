@@ -272,7 +272,7 @@ test.describe("layout and keyboard", () => {
     for (const leave of [() => menu.getByRole("link", { name: "Playlists" }).click(), () => page.goBack(), () => panel.getByRole("button", { name: "Close" }).click()]) {
       await leave();
       await page.getByRole("button", { name: "Keep editing" }).click();
-      await expect(page).toHaveURL(/\/admin\/library$/);
+      await expect(page).toHaveURL(/\/admin\/library\?track=/);
       await expect(panel.getByLabel("Title")).toHaveValue("Morning, typed");
     }
     await menu.getByRole("link", { name: "Playlists" }).click();

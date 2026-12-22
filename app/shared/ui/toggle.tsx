@@ -14,11 +14,11 @@ export function Checkbox({ label, className, ...rest }: Omit<CheckboxRoot, "clas
   return (
     <label className={cx(ROW, className)}>
       <BaseCheckbox.Root
-        className="flex size-5 shrink-0 items-center justify-center rounded-control border border-line-strong bg-surface data-checked:border-ink data-checked:bg-ink data-checked:text-ink-fg data-disabled:opacity-50"
+        className="flex size-5 shrink-0 items-center justify-center rounded-control border border-line-strong bg-surface data-checked:border-ink data-checked:bg-ink data-checked:text-ink-fg data-indeterminate:border-ink data-indeterminate:bg-ink data-indeterminate:text-ink-fg data-disabled:opacity-50"
         {...rest}
       >
         <BaseCheckbox.Indicator>
-          <Icon name="check" className="size-4" />
+          <Icon name={rest.indeterminate === true ? "minus" : "check"} className="size-4" />
         </BaseCheckbox.Indicator>
       </BaseCheckbox.Root>
       <span className="min-w-0 break-anywhere">{label}</span>

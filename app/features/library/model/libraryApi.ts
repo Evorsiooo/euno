@@ -14,7 +14,14 @@ export type TrackRow = {
   readonly coverUrl: string | null;
   /** 0 when the server did not say. */
   readonly createdAtUtcMs: number;
+  /** The names of the playlists it is in. */
+  readonly playlists: readonly string[];
+  /** A scheduled show plays one of them. */
+  readonly inShow: boolean;
 };
+
+/** The admin's limits, read with the list. Null when the answer did not say. */
+export type LibraryLimits = { readonly maxTagLength: number; readonly maxBulkTracks: number };
 
 export type Cues = { readonly startMs: number | null; readonly introMs: number | null; readonly outroMs: number | null; readonly endMs: number | null };
 
@@ -64,6 +71,19 @@ function cue(value: unknown): number | null | undefined {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : undefined;
 }
 
+/** The parts of a row the screen can do without. */
+function extrasOf(item: unknown): Pick<TrackRow, "coverUrl" | "createdAtUtcMs" | "playlists" | "inShow"> {
+  const coverUrl = field(item, "coverUrl");
+  const createdAt = field(item, "createdAtUtcMs");
+  const playlists = field(item, "playlists");
+  return {
+    coverUrl: typeof coverUrl === "string" ? coverUrl : null,
+    createdAtUtcMs: typeof createdAt === "number" ? createdAt : 0,
+    playlists: Array.isArray(playlists) ? (playlists as unknown[]).filter((name): name is string => typeof name === "string") : [],
+    inShow: field(item, "inShow") === true,
+  };
+}
+
 function rowOf(item: unknown): TrackRow | null {
   const id = field(item, "id");
   const title = field(item, "title");
@@ -74,8 +94,6 @@ function rowOf(item: unknown): TrackRow | null {
   const introMs = cue(field(item, "cues", "introMs"));
   const outroMs = cue(field(item, "cues", "outroMs"));
   const endMs = cue(field(item, "cues", "endMs"));
-  const coverUrl = field(item, "coverUrl");
-  const createdAt = field(item, "createdAtUtcMs");
   if (typeof id !== "string" || typeof title !== "string" || typeof artist !== "string" || typeof album !== "string") return null;
   if (typeof durationMs !== "number" || startMs === undefined || introMs === undefined || outroMs === undefined || endMs === undefined) return null;
   return {
@@ -87,13 +105,12 @@ function rowOf(item: unknown): TrackRow | null {
     cues: { startMs, introMs, outroMs, endMs },
     isJingle: field(item, "isJingle") === true,
     allowLoopMix: field(item, "allowLoopMix") === true,
-    coverUrl: typeof coverUrl === "string" ? coverUrl : null,
-    createdAtUtcMs: typeof createdAt === "number" ? createdAt : 0,
+    ...extrasOf(item),
   };
 }
 
 /** Reads one page of the list answer. Null when it does not have the expected shape. Exported for tests. */
-export function pageFromAnswer(body: unknown): { readonly tracks: readonly TrackRow[]; readonly next: string | null } | null {
+export function pageFromAnswer(body: unknown): { readonly tracks: readonly TrackRow[]; readonly next: string | null; readonly limits: LibraryLimits | null } | null {
   const tracks = field(body, "tracks");
   const next = field(body, "next");
   if (!Array.isArray(tracks) || (next !== null && typeof next !== "string")) return null;
@@ -103,7 +120,10 @@ export function pageFromAnswer(body: unknown): { readonly tracks: readonly Track
     if (row === null) return null;
     rows.push(row);
   }
-  return { tracks: rows, next: next ?? null };
+  const maxTagLength = field(body, "limits", "maxTagLength");
+  const maxBulkTracks = field(body, "limits", "maxBulkTracks");
+  const limits = typeof maxTagLength === "number" && typeof maxBulkTracks === "number" ? { maxTagLength, maxBulkTracks } : null;
+  return { tracks: rows, next: next ?? null, limits };
 }
 
 export function listPath(search: string, jingle: JingleFilter, after: string | null): string {
