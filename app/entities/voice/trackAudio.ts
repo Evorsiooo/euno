@@ -15,11 +15,13 @@ export interface TrackAudio {
 }
 
 export function createTrackAudio(
-  host: { append(element: HTMLMediaElement): void },
+  /** `heard`: told of each track that is played; its answer is called when the track goes. */
+  host: { append(element: HTMLMediaElement): void; heard?(track: MediaStreamTrack): () => void },
   makeElement: () => HTMLMediaElement = () => document.createElement("audio"),
 ): TrackAudio {
   const elements = new Map<string, HTMLMediaElement>();
   const held = new Map<string, MediaStreamTrack>();
+  const gone = new Map<string, () => void>();
   let volume = 1;
   /** Tracks the browser refused to start. A track that leaves takes its entry with it. */
   const blocked = new Set<string>();
@@ -37,6 +39,8 @@ export function createTrackAudio(
       elements.set(track.id, element);
       held.set(track.id, track);
       host.append(element);
+      const stop = host.heard?.(track);
+      if (stop !== undefined) gone.set(track.id, stop);
       // A browser may refuse to start audio before a tap.
       void Promise.resolve(element.play?.()).catch(() => {
         if (elements.get(track.id) === element) blocked.add(track.id);
@@ -49,6 +53,8 @@ export function createTrackAudio(
       elements.delete(trackId);
       held.delete(trackId);
       blocked.delete(trackId);
+      gone.get(trackId)?.();
+      gone.delete(trackId);
     },
     ids: () => [...elements.keys()],
     tracks: () => [...held.values()],
@@ -56,6 +62,8 @@ export function createTrackAudio(
       for (const element of elements.values()) drop(element);
       elements.clear();
       held.clear();
+      for (const stop of gone.values()) stop();
+      gone.clear();
       blocked.clear();
     },
     isBlocked: () => blocked.size > 0,

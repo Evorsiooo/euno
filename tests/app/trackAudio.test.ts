@@ -15,4 +15,15 @@ describe("track audio", () => {
     audio.remove("a");
     expect(audio.isBlocked()).toBe(false);
   });
+
+  it("says who it is playing and when they have gone, however they go", () => {
+    const element = () => ({ autoplay: false, volume: 1, srcObject: null as unknown, remove: vi.fn(), play: () => Promise.resolve() }) as unknown as HTMLMediaElement;
+    const gone: string[] = [];
+    const audio = createTrackAudio({ append: () => undefined, heard: (track) => () => void gone.push(track.id) }, element);
+    audio.add({ id: "a" } as MediaStreamTrack);
+    audio.add({ id: "b" } as MediaStreamTrack);
+    audio.remove("a");
+    audio.clear();
+    expect(gone).toEqual(["a", "b"]);
+  });
 });

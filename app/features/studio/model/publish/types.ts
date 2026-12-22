@@ -1,9 +1,10 @@
+import { roomVoices } from "../../../../entities/voice/roomVoices";
 import type { VoiceJoin } from "../../../../entities/voice/join";
 
 /** Where the elements that play the others in the room are put. */
-export type AudioHost = { append(element: HTMLMediaElement): void };
+export type AudioHost = { append(element: HTMLMediaElement): void; heard?(track: MediaStreamTrack): () => void };
 
-export const pageAudio: AudioHost = { append: (element) => void document.body.appendChild(element) };
+export const pageAudio: AudioHost = { append: (element) => void document.body.appendChild(element), heard: (track) => roomVoices.add(track) };
 
 /** One connection to one provider's room, sending this DJ's microphone and playing the other DJs in it. When to connect or leave is the voice client's job. */
 export interface Publisher {

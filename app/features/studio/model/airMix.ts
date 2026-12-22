@@ -2,7 +2,8 @@
  * What the DJ's voice sends: the microphone and the jingle pads mixed in the browser, so a pad is heard in time with
  * the talking. Muting the microphone leaves the pads audible. A second copy of the mix is kept for the replay, where the
  * microphone is let through only while listeners can hear it. Where the browser will not run the mix, the microphone
- * is sent as it is and pads are heard by the DJ only.
+ * is sent as it is and pads are heard by the DJ only. The others in the room (co-hosts) go into the replay copy only,
+ * while the DJ can be heard; the room itself already carries them to listeners.
  */
 export type PadSound = { readonly durationMs: number; readonly ended: Promise<void>; stop(): void };
 
@@ -34,6 +35,18 @@ export function createAirMix(makeContext: () => AudioContext = () => new AudioCo
   let air: { mic: GainNode; source: AudioNode; out: MediaStreamAudioDestinationNode; heard: GainNode; record: MediaStreamAudioDestinationNode } | null = null;
   let heard = false;
   const playing = new Set<AudioBufferSourceNode>();
+  /** Each other voice and, while there is a mix, its way into the replay copy. */
+  const others = new Map<MediaStreamTrack, AudioNode | null>();
+  const keep = (track: MediaStreamTrack): AudioNode | null => {
+    if (context === null || air === null) return null;
+    try {
+      const node = context.createMediaStreamSource(new MediaStream([track]));
+      node.connect(air.heard);
+      return node;
+    } catch {
+      return null;
+    }
+  };
 
   /** Call from a press, before anything is awaited: browsers start audio only then. Settles once audio runs, or soon after. */
   const prime = (): Promise<void> => {
@@ -59,6 +72,10 @@ export function createAirMix(makeContext: () => AudioContext = () => new AudioCo
     playing.clear();
     if (air === null) return;
     air.source.disconnect();
+    for (const [track, node] of others) {
+      node?.disconnect();
+      others.set(track, null);
+    }
     air.out.stream.getTracks().forEach((track) => track.stop());
     air.record.stream.getTracks().forEach((track) => track.stop());
     air = null;
@@ -83,10 +100,19 @@ export function createAirMix(makeContext: () => AudioContext = () => new AudioCo
         const record = context.createMediaStreamDestination();
         mic.connect(gate).connect(record);
         air = { mic, source, out, heard: gate, record };
+        for (const track of others.keys()) others.set(track, keep(track));
         return out.stream.getAudioTracks()[0] ?? track;
       } catch {
         return track;
       }
+    },
+    /** Somebody else in the room, for the replay. Call the answer when they are gone. */
+    hear(track: MediaStreamTrack): () => void {
+      others.set(track, keep(track));
+      return () => {
+        others.get(track)?.disconnect();
+        others.delete(track);
+      };
     },
     recordTrack: (): MediaStreamTrack | null => air?.record.stream.getAudioTracks()[0] ?? null,
     /** Whether listeners can hear the microphone now; only then is it kept for the replay. */
