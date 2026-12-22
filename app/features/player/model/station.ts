@@ -1,3 +1,4 @@
+import { timedFetch } from "../../../entities/station/stationFetch";
 import type { ScheduledTimelineItem } from "../../../../core";
 import { field } from "../../../entities/session/json";
 import { requestLimit } from "../../../entities/session/requestLimit";
@@ -54,7 +55,7 @@ let newer: ReadonlyMap<string, TrackInfo> = new Map();
  * Returns the way to stop looking.
  */
 export function connectStationPlayer(reads: StationReads): () => void {
-  const run: typeof fetch = reads.fetch ?? ((input, init) => fetch(input, init));
+  const run: typeof fetch = reads.fetch ?? ((input, init) => timedFetch(input, init));
   const stopped = new AbortController();
   let recheckMs = OFF_AIR_RECHECK_MS;
   let longestMs = OFF_AIR_RECHECK_MAX_MS;
