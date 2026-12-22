@@ -21,6 +21,7 @@ export function createClockRoute<TBindings>(): RegisteredRoute<TBindings> {
     path: "/api/clock",
     auth: { mode: "public" },
     authorize: () => true,
+    noDatabase: true,
     rateLimit: {
       mode: "cacheable-read",
       cacheControl: "no-store",
