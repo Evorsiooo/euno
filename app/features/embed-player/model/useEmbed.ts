@@ -13,11 +13,12 @@ export type EmbedState =
  * (a hidden frame asks nothing, and asks again as soon as it shows). One request at a time; leaving cancels it. After a failed
  * ask the last good answer stays; with no good answer yet the frame shows the error state until "Try again".
  */
-export function useEmbed(): { readonly state: EmbedState; readonly settings: EmbedSettings; readonly retry: () => void } {
+export function useEmbed(): { readonly state: EmbedState; readonly settings: EmbedSettings; readonly settled: boolean; readonly retry: () => void } {
   const station = useStation();
   const [settings, setSettings] = useState<EmbedSettings>(EMBED_FALLBACK);
   const [state, setState] = useState<EmbedState>({ status: "loading" });
   const [round, setRound] = useState(0);
+  const [settled, setSettled] = useState(false);
   const timeout = useRef(station.requestTimeoutSeconds);
   timeout.current = station.requestTimeoutSeconds;
 
@@ -27,7 +28,9 @@ export function useEmbed(): { readonly state: EmbedState; readonly settings: Emb
     fetch("/api/station-settings", { credentials: "omit", signal: limit.signal })
       .then(async (response) => (response.status === 200 ? embedFromAnswer(await response.json().catch(() => null)) : null))
       .then((next) => {
-        if (next !== null && !controller.signal.aborted) setSettings(next);
+        if (next === null || controller.signal.aborted) return;
+        setSettings(next);
+        setSettled(true);
       })
       .catch(() => undefined)
       .finally(limit.done);
@@ -39,9 +42,12 @@ export function useEmbed(): { readonly state: EmbedState; readonly settings: Emb
     let timer: ReturnType<typeof setTimeout> | null = null;
     let stopped = false;
 
+    // Answers in a row that found nothing on air: each doubles the wait, so a frame left open off air costs next to nothing.
+    let offAir = 0;
     const schedule = () => {
       if (stopped || document.visibilityState === "hidden") return;
-      timer = setTimeout(ask, settings.pollIntervalSeconds * 1000);
+      const longest = Math.max(settings.pollIntervalSeconds, settings.offAirPollMaxSeconds);
+      timer = setTimeout(ask, Math.min(settings.pollIntervalSeconds * 2 ** Math.max(0, offAir - 1), longest) * 1000);
     };
     const ask = () => {
       if (stopped) return;
@@ -53,6 +59,7 @@ export function useEmbed(): { readonly state: EmbedState; readonly settings: Emb
         .then(async (response) => (response.status === 200 ? viewFromAnswer(await response.json().catch(() => null)) : null))
         .then((view) => {
           if (own.signal.aborted) return;
+          if (view !== null) offAir = view.mode === "offline" ? Math.min(offAir + 1, 20) : 0;
           if (view !== null) setState({ status: "ready", view });
           else setState((old) => (old.status === "ready" ? old : { status: "error" }));
         })
@@ -70,6 +77,7 @@ export function useEmbed(): { readonly state: EmbedState; readonly settings: Emb
         timer = null;
         controller?.abort();
       } else {
+        offAir = 0;
         ask();
       }
     };
@@ -82,11 +90,11 @@ export function useEmbed(): { readonly state: EmbedState; readonly settings: Emb
       controller?.abort();
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [settings.pollIntervalSeconds, round]);
+  }, [settings.pollIntervalSeconds, settings.offAirPollMaxSeconds, round]);
 
   const retry = useCallback(() => {
     setState({ status: "loading" });
     setRound((n) => n + 1);
   }, []);
-  return { state, settings, retry };
+  return { state, settings, settled, retry };
 }

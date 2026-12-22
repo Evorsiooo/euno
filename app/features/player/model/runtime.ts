@@ -29,6 +29,7 @@ export function configurePlayer(next: { channelId?: string; sources?: PlayerSour
   if (next.sources !== undefined) {
     config.sources = next.sources;
     onAir = true;
+    checking = false;
   }
   if (next.trackInfo !== undefined) config.trackInfo = next.trackInfo;
   if (next.settings !== undefined) {
@@ -53,12 +54,32 @@ export function playerChannelId(): string {
 
 /** `false` after the schedule answered that there is nothing to play. Until it answers, the station is taken to be on air. */
 let onAir = true;
+/** True until the first look for something to play has ended. */
+let checking = false;
 
 /** `from` is the source that gave the answer: a late answer from a source that has since been replaced is ignored. */
 export function setPlayerOnAir(next: boolean, from: PlayerSources): void {
-  if (from !== config.sources || onAir === next) return;
+  if (from !== config.sources || (onAir === next && !checking)) return;
   onAir = next;
+  checking = false;
   emit();
+}
+
+/** A first look for something to play has begun: Play waits for it. */
+export function startPlayerCheck(): void {
+  checking = true;
+  emit();
+}
+
+/** The first look is over without an answer: Play stays usable and the player retries on its own. */
+export function endPlayerCheck(from: PlayerSources): void {
+  if (from !== config.sources || !checking) return;
+  checking = false;
+  emit();
+}
+
+export function usePlayerChecking(): boolean {
+  return useSyncExternalStore(subscribe, () => checking, () => false);
 }
 
 /** Whether the player can start: it has a source for the schedule, and the schedule is not empty. */
@@ -136,19 +157,27 @@ export function resetPlayerForTests(): void {
   session = null;
   config.sources = null;
   onAir = true;
+  checking = false;
   config.trackInfo = () => null;
   config.settings = PLAYER_FALLBACK;
   emit();
 }
 
 let volumePercent = 100;
+let heardPercent = 100;
 const volumeListeners = new Set<() => void>();
 
 /** The listener's volume in percent. It is kept for the whole visit, so it survives a screen change. */
 export function setPlayerVolume(percent: number): void {
   volumePercent = Math.min(100, Math.max(0, Math.round(percent)));
+  if (volumePercent > 0) heardPercent = volumePercent;
   session?.setVolume(volumePercent / 100);
   for (const listener of [...volumeListeners]) listener();
+}
+
+/** Silences the player, or brings back the volume it had. */
+export function toggleMute(): void {
+  setPlayerVolume(volumePercent === 0 ? heardPercent : 0);
 }
 
 export function usePlayerVolume(): number {

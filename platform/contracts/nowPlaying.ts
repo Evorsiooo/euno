@@ -13,6 +13,8 @@ export interface NowPlayingTrack {
   readonly durationMs: number;
   /** When the track started, in UTC milliseconds, so a page can show elapsed time against the server clock. */
   readonly startedAtUtcMs: number;
+  /** The public address of the track's cover picture, when it has one. */
+  readonly coverUrl?: string | null;
 }
 
 export interface NowPlayingSnapshot {

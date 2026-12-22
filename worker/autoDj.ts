@@ -207,7 +207,23 @@ async function publish(deps: AutoDjDeps, channelId: string, state: AutoDjState, 
   const stored = await deps.nowPlaying.read(channelId);
   if (stored?.snapshot.mode === "live") return;
   const next = snapshotOf(state, now);
-  if (JSON.stringify(stored?.snapshot) !== JSON.stringify(next)) await deps.nowPlaying.write(channelId, next, now);
+  if (stored !== null && JSON.stringify(withoutCover(stored.snapshot)) === JSON.stringify(next)) return;
+  await deps.nowPlaying.write(channelId, await withCover(deps, state, next, now), now);
+}
+
+/** The cover is looked up only when the track changes, so it is left out of the "did it change" question. */
+function withoutCover(snapshot: NowPlayingSnapshot): NowPlayingSnapshot {
+  if (snapshot.track === null) return snapshot;
+  const { title, artist, album, durationMs, startedAtUtcMs } = snapshot.track;
+  return { mode: snapshot.mode, track: { title, artist, album, durationMs, startedAtUtcMs }, voiceLive: snapshot.voiceLive };
+}
+
+async function withCover(deps: AutoDjDeps, state: AutoDjState, snapshot: NowPlayingSnapshot, now: number): Promise<NowPlayingSnapshot> {
+  const trackId = onAirItem(state, now)?.item.trackId;
+  if (snapshot.track === null || trackId === undefined) return snapshot;
+  // A missing picture never stops the music.
+  const coverUrl = (await deps.covers?.([trackId]).catch(() => undefined))?.get(trackId);
+  return coverUrl === undefined ? snapshot : { ...snapshot, track: { ...snapshot.track, coverUrl } };
 }
 
 export function makeAutoDjRuntime(deps: AutoDjDeps): AutoDjRuntime {

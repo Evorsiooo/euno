@@ -104,7 +104,7 @@ export function App() {
   const stationName = station.name;
   // The design showcase sets its own theme to show both, so the station's default is left alone there.
   useEffect(() => {
-    if (pathname !== SHOWCASE_PATH) applyAppearance(station);
+    if (pathname !== SHOWCASE_PATH) applyAppearance(station, document.documentElement, findRoute(pathname)?.kind === "embed");
   }, [station, pathname]);
   const route = findRoute(pathname);
   const pageTitle = titleOf(route);

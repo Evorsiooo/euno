@@ -13,10 +13,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function parseTrack(t: unknown): NowPlayingTrack | null {
   if (!isRecord(t)) return null;
-  const { title, artist, album, durationMs, startedAtUtcMs } = t;
+  const { title, artist, album, durationMs, startedAtUtcMs, coverUrl } = t;
   const texts = typeof title === "string" && typeof artist === "string" && typeof album === "string";
   const numbers = Number.isFinite(durationMs) && Number.isFinite(startedAtUtcMs) && typeof durationMs === "number" && typeof startedAtUtcMs === "number";
-  return texts && numbers ? { title, artist, album, durationMs, startedAtUtcMs } : null;
+  const cover = typeof coverUrl === "string" ? { coverUrl } : {};
+  return texts && numbers ? { title, artist, album, durationMs, startedAtUtcMs, ...cover } : null;
 }
 
 /** Reads stored JSON back into a snapshot, or null for anything that is not one. Only the known fields are kept. */

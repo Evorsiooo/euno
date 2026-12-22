@@ -128,3 +128,10 @@ test("with an empty timeline the frame's Play is off", async ({ page }) => {
   await openPage(page, "/embed", { width: 320 }, "light");
   await expect(page.getByRole("region", { name: "Radio player" }).getByRole("button", { name: "Play", exact: true })).toBeDisabled();
 });
+
+test("names the next show from the schedule", async ({ page }) => {
+  await answers(page, autoDj);
+  await page.route("**/api/schedule", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ shows: [{ title: "Night Drive", startUtcMs: Date.now() + 3_600_000 }] }) }));
+  await openPage(page, "/embed", { width: 375 }, "light");
+  await expect(page.getByRole("region", { name: "Radio player" })).toContainText("Next show: Night Drive");
+});

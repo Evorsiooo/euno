@@ -3,10 +3,12 @@ import { field } from "../../../entities/session/json";
 import { requestLimit } from "../../../entities/session/requestLimit";
 import type { PlayerSources } from "./playbackSession";
 import { playerSettingsFromAnswer } from "./playerSettings";
-import { configurePlayer, playerChannelId, setPlayerOnAir, type TrackInfo } from "./runtime";
+import { configurePlayer, endPlayerCheck, playerChannelId, setPlayerOnAir, startPlayerCheck, type TrackInfo } from "./runtime";
 
 /** Used until the public settings answer; the same starting value as the server's `player.offAirRecheckMs`. */
 export const OFF_AIR_RECHECK_MS = 30_000;
+/** The same starting value as the server's `player.offAirRecheckMaxMs`: the longest wait between looks while off air. */
+export const OFF_AIR_RECHECK_MAX_MS = 600_000;
 
 export type StationReads = {
   readonly fetch?: typeof fetch;
@@ -51,6 +53,11 @@ export function connectStationPlayer(reads: StationReads): () => void {
   const run: typeof fetch = reads.fetch ?? ((input, init) => fetch(input, init));
   const stopped = new AbortController();
   let recheckMs = OFF_AIR_RECHECK_MS;
+  let longestMs = OFF_AIR_RECHECK_MAX_MS;
+  // Each look that finds nothing doubles the wait, so a page left open off air costs next to nothing.
+  let looksWithoutMusic = 0;
+  // False until a first look was made: a page opened in the background makes it when it shows.
+  let asked = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   // What the last good answer said. A failed look after an empty one must be followed by another look, or Play would stay off.
@@ -66,6 +73,7 @@ export function connectStationPlayer(reads: StationReads): () => void {
       empty = items.length === 0;
       setPlayerOnAir(!empty, sources);
       if (empty) lookAgain();
+      else looksWithoutMusic = 0;
       // The player checks every item itself and drops a bad one.
       return items as readonly ScheduledTimelineItem[];
     },
@@ -80,23 +88,39 @@ export function connectStationPlayer(reads: StationReads): () => void {
   const look = async (): Promise<void> => {
     timer = undefined;
     if (stopped.signal.aborted) return;
-    if (document.visibilityState === "hidden") return lookAgain();
+    if (document.visibilityState === "hidden") return;
+    asked = true;
     const limit = requestLimit(stopped.signal, reads.requestTimeoutSeconds());
     try {
       await sources.fetchTimeline(playerChannelId(), limit.signal);
     } catch {
       // Unknown is not "off air": Play stays usable and the player retries on its own.
       if (empty) lookAgain();
+      endPlayerCheck(sources);
     } finally {
       limit.done();
     }
   };
   function lookAgain(): void {
-    if (timer !== undefined || stopped.signal.aborted) return;
-    timer = setTimeout(() => void look(), recheckMs);
+    // A hidden page waits for no clock: it looks when it shows again.
+    if (timer !== undefined || stopped.signal.aborted || document.visibilityState === "hidden") return;
+    const wait = Math.min(recheckMs * 2 ** looksWithoutMusic, Math.max(recheckMs, longestMs));
+    looksWithoutMusic = Math.min(looksWithoutMusic + 1, 20);
+    timer = setTimeout(() => void look(), wait);
   }
 
+  // Someone coming back to the page wants to know now.
+  const onShown = (): void => {
+    if (document.visibilityState !== "visible" || (!empty && asked)) return;
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+    looksWithoutMusic = 0;
+    void look();
+  };
+  document.addEventListener("visibilitychange", onShown);
+
   configurePlayer({ sources, trackInfo: (item) => newer.get(item.trackId) ?? older.get(item.trackId) ?? null });
+  startPlayerCheck();
 
   const readSettings = async (): Promise<void> => {
     const limit = requestLimit(stopped.signal, reads.requestTimeoutSeconds());
@@ -104,6 +128,8 @@ export function connectStationPlayer(reads: StationReads): () => void {
       const body = await getJson(run, "/api/station-settings", limit.signal);
       const seconds = field(body, "settings", "player", "offAirRecheckMs");
       if (typeof seconds === "number" && seconds >= 5_000 && seconds <= 600_000) recheckMs = seconds;
+      const longest = field(body, "settings", "player", "offAirRecheckMaxMs");
+      if (typeof longest === "number" && longest >= 5_000 && longest <= 3_600_000) longestMs = longest;
       if (!stopped.signal.aborted) configurePlayer({ settings: playerSettingsFromAnswer(body) });
     } catch {
       // The player keeps its starting values.
@@ -115,6 +141,7 @@ export function connectStationPlayer(reads: StationReads): () => void {
 
   return () => {
     stopped.abort();
+    document.removeEventListener("visibilitychange", onShown);
     if (timer !== undefined) clearTimeout(timer);
   };
 }
