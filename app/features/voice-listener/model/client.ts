@@ -339,11 +339,16 @@ export class ListenerVoiceClient {
     if (reply === null || reply.status !== 200) return this.refreshAfterOff(generation);
     // A connection that stayed up long enough to send a signal is a working one: the next drop starts from the short wait.
     this.failures = 0;
-    // "off": the show ended. Stop counting and ask again, which will answer off or a new show.
-    if (field(reply.body, "status") === "off") {
+    // "off": the show ended. "paused": no allowance is left for listeners. Stop counting and ask again.
+    const status = field(reply.body, "status");
+    if (status === "off" || status === "paused") {
       this.stopBeat();
       this.refreshAfterOff(generation);
+      return;
     }
+    // The show moved to another provider: follow now, not when this join runs out.
+    const providerId = field(reply.body, "providerId");
+    if (typeof providerId === "string" && providerId !== this.current?.join.providerId) this.refreshAfterOff(generation);
   }
 
   private refreshAfterOff(generation: number): void {

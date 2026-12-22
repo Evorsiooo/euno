@@ -292,3 +292,18 @@ describe("listener voice volume and blocked audio", () => {
     expect(t.log).toContain("resume livekit");
   });
 });
+
+describe("a move or a pause reaches a connected listener at the next heartbeat", () => {
+  it.each([
+    ["moved", { ok: true, status: "counted", providerId: "b" }],
+    ["paused", { ok: true, status: "paused" }],
+  ])("asks again when the show has %s", async (_name, beat) => {
+    const s = setup([joined(join("a", "r1", 9_000_000)), joined(join("a", "r1", 9_000_000))], { beat });
+    s.client.start();
+    await flush();
+    await s.advance(60_000);
+    await flush();
+    expect(s.log.filter((l) => l === "post /api/voice/listen")).toHaveLength(2);
+    await s.client.stop();
+  });
+});

@@ -253,7 +253,9 @@ export class VoiceShowService {
     for (let attempt = 0; attempt < settings.saveAttempts; attempt += 1) {
       const stored = await this.liveShow(channelId, settings.sessionIdleSeconds);
       if (stored === null || stored.state.activeProviderId === null) return { status: "off" };
-      const result = await this.options.router.join(stored.state, request);
+      // With switching off for this join, the listener goes where the DJ is.
+      const waits = await this.options.router.leavesMoveToDj(stored.state);
+      const result = await this.options.router.join(stored.state, request, waits ? false : undefined);
       if (result.kind === "paused") return { status: "paused" };
       // Only a change of provider or a new room is saved; an ordinary join writes nothing.
       const changed = JSON.stringify(result.state) !== JSON.stringify(stored.state);
@@ -274,14 +276,17 @@ export class VoiceShowService {
    * provider. Answers `off` when no show is live. How often a signal is accepted is limited by the
    * `voice.heartbeat` rate limit, so one visitor cannot count more time than has passed.
    */
-  listenerHeartbeat(channelId: string): Promise<{ readonly status: "off" | "counted" }> {
+  listenerHeartbeat(channelId: string): Promise<{ readonly status: "off" | "paused" } | { readonly status: "counted"; readonly providerId: string }> {
+    // `providerId` is where the show is now.
     return this.logged("listener heartbeat", async () => {
       const settings = await this.voiceSettings();
       const stored = await this.liveShow(channelId, settings.sessionIdleSeconds);
       const providerId = stored?.state.activeProviderId ?? null;
-      if (providerId === null) return { status: "off" as const };
+      if (stored === null || providerId === null) return { status: "off" as const };
       await this.options.router.recordConnectedMinutes(providerId, settings.listenerHeartbeatMinutes);
-      return { status: "counted" as const };
+      // Without this a listener learns of a move or a pause only when their join runs out.
+      const { listenersPaused } = await this.options.router.plan(stored.state);
+      return listenersPaused ? { status: "paused" as const } : { status: "counted" as const, providerId };
     });
   }
 

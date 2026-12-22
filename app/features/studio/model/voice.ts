@@ -57,6 +57,8 @@ export function createDjVoice(deps: DjVoiceDeps) {
   let pending: Answer | null = null;
   /** The next provider has been asked for once since the last renewal or switch. */
   let prepareTried = false;
+  /** The room a move away from has already been asked for, so a move that cannot be made is not asked for over and over. */
+  let movedFrom: string | null = null;
   const listeners = new Set<() => void>();
 
   const set = (change: Partial<DjVoice>) => {
@@ -161,8 +163,18 @@ export function createDjVoice(deps: DjVoiceDeps) {
     schedule(mine, settings().recheckMs);
   };
 
-  const needsStandby = (found: VoiceState, active: Room): boolean =>
-    found.plan === "prepare" && !prepareTried && ![...rooms.values()].some((room) => room !== active && room.dropAtMs === null);
+  /** Whether what the server says calls for a new join now. Each reason is asked for once. */
+  const needsJoin = (found: VoiceState, active: Room): boolean => {
+    if (found.activeProviderId !== active.join.providerId) {
+      prepareTried = false;
+      return true;
+    }
+    // The switch point is reached: joining again moves the show now, with the DJ there first.
+    if (found.plan === "switch" && movedFrom !== activeId) return true;
+    if (found.plan !== "prepare" || prepareTried || [...rooms.values()].some((room) => room !== active && room.dropAtMs === null)) return false;
+    prepareTried = true;
+    return true;
+  };
 
   /** Between renewals: what the server says about the show, and whether that calls for another room. */
   const check = async (mine: number, active: Room | undefined): Promise<void> => {
@@ -175,13 +187,12 @@ export function createDjVoice(deps: DjVoiceDeps) {
       if (pending !== null && found.activeProviderId !== pending.join.providerId) pending = null;
     }
     if (active === undefined) return rejoin(mine);
-    if (found !== null && found.activeProviderId !== active.join.providerId) {
-      prepareTried = false;
-      return rejoin(mine);
-    }
-    if (found !== null && needsStandby(found, active)) {
-      prepareTried = true;
-      return rejoin(mine);
+    if (found !== null && needsJoin(found, active)) {
+      const from = activeId;
+      await rejoin(mine);
+      // Only a join that worked counts as asked: after a failed one the move is asked for again.
+      if (found.plan === "switch" && failures === 0) movedFrom = from;
+      return;
     }
     if (found !== null) {
       failures = 0;
@@ -225,6 +236,7 @@ export function createDjVoice(deps: DjVoiceDeps) {
     failures = 0;
     pending = null;
     prepareTried = false;
+    movedFrom = null;
     dropped = false;
     set({ status: "off", listenersPaused: false });
   };

@@ -18,7 +18,7 @@ export interface VoiceShows {
   ): Promise<{ readonly status: "off" } | { readonly status: "paused" } | { readonly status: "joined"; readonly join: JoinDescriptor }>;
   /** Whether asking to listen now would hand out a join: a show with voice is live and listeners are not paused. */
   listenerWouldJoin(channelId: string): Promise<boolean>;
-  listenerHeartbeat(channelId: string): Promise<{ readonly status: "off" | "counted" }>;
+  listenerHeartbeat(channelId: string): Promise<{ readonly status: "off" | "paused" } | { readonly status: "counted"; readonly providerId: string }>;
   djState(
     channelId: string,
     participantId: string,

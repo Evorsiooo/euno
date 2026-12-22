@@ -296,6 +296,7 @@ Open review findings for step 2:
 - [x] Embed: one row with cover, title, artist, mode, Play, "Open station", station accent, theme setting, four states (UX3.5, F2)
 - [x] `INTEGRATING.md` has the snippet, the now-playing data and the schedule and up-next data (F2)
 - [ ] Listener voice: join, renew, switch with crossfade, heartbeat about once a minute, only while playing and while the station is live (ADR3.7, RM P2 step 13)
+- [x] A voice provider switch or pause reaches the DJ and connected listeners within about a minute each, not only when a join runs out (ADR3.7). Not tried on a real voice provider.
 - [x] "Live voice paused. Music continues." and "Turn on voice" (UX3.1, ADR3.7)
 - [ ] `CUSTOMIZING.md` and the `app/custom/` zone work without editing `core/` or `platform/` (F5, ADR5.4)
 
