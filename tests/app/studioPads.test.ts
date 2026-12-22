@@ -37,9 +37,10 @@ describe("readJingles", () => {
 describe("createAirMix", () => {
   it("sends the microphone as it is when the browser will not run audio", () => {
     const mix = createAirMix(() => ({ state: "suspended", resume: () => Promise.resolve() }) as unknown as AudioContext);
-    mix.prime();
+    void mix.prime();
     const track = {} as MediaStreamTrack;
     expect(mix.open(track)).toBe(track);
     expect(mix.setMuted(true)).toBe(false);
+    expect(mix.mixed()).toBe(false);
   });
 });

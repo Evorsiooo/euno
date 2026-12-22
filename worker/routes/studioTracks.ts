@@ -27,14 +27,14 @@ function noStore(response: Response): Response {
 }
 
 /** What the studio shows of each track. Pads play the file itself, so with `withAddress` a jingle carries it; one without cannot sit on a pad. */
-function studioTracks(library: LibraryRuntime, tracks: readonly Track[], withAddress: boolean) {
-  return Promise.all(
-    tracks.map(async (t) => {
-      const found = withAddress ? await library.audioUrl(t.id) : "not_found";
-      const shown = { id: t.id, title: t.title, artist: t.artist, durationMs: t.durationMs, cues: t.cues, isJingle: t.isJingle };
-      return typeof found === "string" ? shown : { ...shown, url: found.url };
-    }),
-  );
+async function studioTracks(library: LibraryRuntime, tracks: readonly Track[], withAddress: boolean) {
+  // One look-up for the page: a query per jingle would pass the database's limit per request.
+  const urls = withAddress ? await library.audioUrls(tracks.map((t) => t.id)) : new Map<string, string>();
+  return tracks.map((t) => {
+    const url = urls.get(t.id);
+    const shown = { id: t.id, title: t.title, artist: t.artist, durationMs: t.durationMs, cues: t.cues, isJingle: t.isJingle };
+    return url === undefined ? shown : { ...shown, url };
+  });
 }
 
 /**

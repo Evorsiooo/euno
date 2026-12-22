@@ -53,9 +53,12 @@ const onAirVoice = {
   },
 };
 // Audio starts only from a press, and going live is one.
-const openOnPress: typeof openMic = () => {
-  airMix.prime();
-  return openMic();
+// Asked again once the microphone is open: after a reload there was no press, and capturing lets the browser start it.
+const openOnPress: typeof openMic = async () => {
+  void airMix.prime();
+  const track = await openMic();
+  await airMix.prime();
+  return track;
 };
 export const studioMic = createMicControl(studioShow, onAirVoice, openOnPress, createDeadAirWatch({ rules: studioSettings, read: readLevel }));
 studioShow.subscribe(() => {

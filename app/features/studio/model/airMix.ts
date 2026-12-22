@@ -5,18 +5,30 @@
  */
 export type PadSound = { readonly durationMs: number; readonly ended: Promise<void>; stop(): void };
 
+/** The longest the microphone waits for the browser to start audio. */
+const RESUME_WAIT_MS = 500;
+
 export function createAirMix(makeContext: () => AudioContext = () => new AudioContext()) {
   let context: AudioContext | null = null;
   let air: { mic: GainNode; source: AudioNode; out: MediaStreamAudioDestinationNode } | null = null;
   const playing = new Set<AudioBufferSourceNode>();
 
-  /** Call from a press, before anything is awaited: browsers start audio only then. */
-  const prime = (): void => {
+  /** Call from a press, before anything is awaited: browsers start audio only then. Settles once audio runs, or soon after. */
+  const prime = (): Promise<void> => {
     try {
-      context ??= makeContext();
-      void context.resume().catch(() => undefined);
+      if (context === null) {
+        context = makeContext();
+        const made = context;
+        // A phone call or a locked screen can stop audio mid-show; the voice runs through it, so start it again.
+        made.addEventListener?.("statechange", () => {
+          if (air !== null && made.state !== "running") void made.resume().catch(() => undefined);
+        });
+      }
+      // A browser that wants a press may leave the answer pending for good.
+      return Promise.race([context.resume().catch(() => undefined), new Promise<void>((resolve) => setTimeout(resolve, RESUME_WAIT_MS))]);
     } catch {
       context = null;
+      return Promise.resolve();
     }
   };
 
@@ -32,6 +44,8 @@ export function createAirMix(makeContext: () => AudioContext = () => new AudioCo
   return {
     prime,
     close,
+    /** Whether pads go out with the voice. */
+    mixed: (): boolean => air !== null,
     /** The track to send for this microphone. */
     open(track: MediaStreamTrack): MediaStreamTrack {
       close();
@@ -55,7 +69,7 @@ export function createAirMix(makeContext: () => AudioContext = () => new AudioCo
     },
     /** Plays one sound to the DJ and, while there is a mix, to listeners. Null when the file cannot be played. */
     async play(data: ArrayBuffer): Promise<PadSound | null> {
-      prime();
+      await prime();
       if (context === null) return null;
       try {
         const buffer = await context.decodeAudioData(data.slice(0));

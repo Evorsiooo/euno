@@ -49,6 +49,8 @@ export function usePads() {
 
   /** A pad pressed while it plays starts again. */
   const press = async (pad: number, jingle: Jingle): Promise<void> => {
+    // Before the file is fetched, while this still counts as a press.
+    void airMix.prime();
     const data = await file(jingle);
     sounds.current.get(pad)?.stop();
     const sound = data === null ? null : await airMix.play(data);

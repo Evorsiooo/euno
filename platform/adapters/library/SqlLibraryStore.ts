@@ -98,6 +98,9 @@ export function trackInsert(track: NewTrack): SqlStatement {
 }
 
 /** The track library in the app's own database (`tracks` table). */
+/** D1 takes at most 100 bound values in one query. */
+const MAX_VALUES = 90;
+
 export class SqlLibraryStore implements LibraryStore {
   constructor(private readonly db: Database) {}
 
@@ -119,6 +122,20 @@ export class SqlLibraryStore implements LibraryStore {
     );
     const row = result.rows[0];
     return row === undefined ? null : { targetId: row.target_id, objectKey: row.object_key };
+  }
+
+  /** Where the audio of each of these tracks is, in as few queries as the database's limit on values allows. */
+  async audioOfMany(ids: readonly string[]): Promise<ReadonlyMap<string, { readonly targetId: string; readonly objectKey: string }>> {
+    const found = new Map<string, { readonly targetId: string; readonly objectKey: string }>();
+    for (let from = 0; from < ids.length; from += MAX_VALUES) {
+      const part = ids.slice(from, from + MAX_VALUES);
+      const result = await this.db.query<{ id: string; target_id: string; object_key: string }>(
+        `SELECT t.id, o.target_id, o.object_key FROM tracks t JOIN stored_objects o ON o.id = t.stored_object_id WHERE t.id IN (${part.map(() => "?").join(", ")})`,
+        part,
+      );
+      for (const row of result.rows) found.set(row.id, { targetId: row.target_id, objectKey: row.object_key });
+    }
+    return found;
   }
 
   async list(query: TrackQuery): Promise<readonly Track[]> {

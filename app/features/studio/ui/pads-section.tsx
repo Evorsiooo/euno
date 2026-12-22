@@ -8,7 +8,7 @@ import { Section } from "../../../shared/ui/section";
 import { SelectField } from "../../../shared/ui/select";
 import { EmptyState, ErrorState } from "../../../shared/ui/states";
 import type { Jingle } from "../model/pads";
-import { useDjVoice, useNow } from "../model/show";
+import { airMix, useDjVoice, useNow, useStudioMic } from "../model/show";
 import { usePads, type PlayingPad } from "../model/usePads";
 
 function Pad({ jingle, playing, press }: { jingle: Jingle | null; playing: PlayingPad | undefined; press: () => void }) {
@@ -45,8 +45,10 @@ function ChangePads({ pads, jingles, assign }: ChangeProps) {
 export function PadsSection() {
   const { pads, jingles, failed, refused, playing, retry, press, assign } = usePads();
   const voice = useDjVoice();
+  // Read so the notice follows the microphone: there is no mix without one.
+  useStudioMic();
   if (pads?.length === 0) return null;
-  const unheard = voice.status === "unavailable" || voice.listenersPaused;
+  const unheard = !airMix.mixed() || voice.status !== "live" || voice.listenersPaused;
   return (
     <Section title="Jingle pads" description="Listeners hear a jingle through your live voice.">
       {unheard ? <Notice tone="warn">Listeners cannot hear the pads right now.</Notice> : null}
