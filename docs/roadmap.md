@@ -311,7 +311,7 @@ Open review findings for step 3:
 - [ ] Embed theme does not flash; embed poll count and framing by other sites checked (R pr-embed-widget) The frame now starts from the theme of the last visit; a first visit can still flash. Framing by other sites is not checked.
 - [ ] The tempo end-to-end test and the tempo property test are not flaky (R pr-embed-widget, R phase-2-final)
 - [ ] Voice runs only while the station is live, so idle listeners make no voice requests (RM step 3, R pr-85)
-- [ ] Off-air re-checks keep open pages inside the free plan: about 35 idle tabs at 30 s would use 100,000 requests a day (RM step 3, R pr-89) Built: a page that never pressed Play, and the embed, look less and less often. Open: a page that pressed Play still asks about every 10 seconds after the station goes off air.
+- [x] Off-air re-checks keep open pages inside the free plan: about 35 idle tabs at 30 s would use 100,000 requests a day (RM step 3, R pr-89) Built: a page and the embed look less and less often off air, also after Play was pressed.
 - [ ] Public Schedule shows each show's title, hosts and description (F2, UX3.3)
 - [ ] Admin schedule form says times are in the station time zone (UX5.4)
 - [x] Home says "Nothing has played yet." on a first run; the Live show banner shows only while a DJ is live (UX3.2)

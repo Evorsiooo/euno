@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import * as runtime from "../../app/features/player/model/runtime";
+import type { PlayerSources } from "../../app/features/player/model/playbackSession";
 import { playerConfigured, resetPlayerForTests } from "../../app/features/player/model/runtime";
 import { connectStationPlayer, OFF_AIR_RECHECK_MS, tracksFromAnswer } from "../../app/features/player/model/station";
 
@@ -88,6 +90,33 @@ describe("station player reads", () => {
     for (const listener of shown) listener();
     await vi.advanceTimersByTimeAsync(0);
     expect(looks).toBe(before + 1);
+    stop();
+  });
+
+  it("asks no more often off air when the player itself keeps asking", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("document", { visibilityState: "hidden", addEventListener: () => undefined, removeEventListener: () => undefined });
+    let looks = 0;
+    const run = vi.fn((input: string | URL | Request) => {
+      const timeline = (input as string).startsWith("/api/timeline");
+      if (timeline) looks += 1;
+      return Promise.resolve(answer(timeline ? { items: [], tracks: {} } : { settings: {} }));
+    });
+    let sources: PlayerSources | undefined;
+    const configure = runtime.configurePlayer;
+    const spy = vi.spyOn(runtime, "configurePlayer").mockImplementation((next) => {
+      sources ??= next.sources;
+      configure(next);
+    });
+    const stop = connectStationPlayer({ fetch: run, requestTimeoutSeconds: () => 10 });
+    spy.mockRestore();
+    const ask = () => sources?.fetchTimeline("default", new AbortController().signal);
+    // A hidden page whose player asks every 10 seconds for ten minutes: the waits are 30, 60, 120, 240 seconds.
+    for (let second = 0; second < 600; second += 10) {
+      await ask();
+      await vi.advanceTimersByTimeAsync(10_000);
+    }
+    expect(looks).toBe(5);
     stop();
   });
 });
