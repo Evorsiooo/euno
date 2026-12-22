@@ -94,19 +94,19 @@ These phases are complete (their exit gates passed). The boxes are every promise
 - [x] Server clock with RTT-filtered monotonic offset; resync on tab wake and network recovery (F1)
 - [x] Gapless dual-deck playback with cue-aligned fades from `Prepare` data; no listener-side analysis or full decoding to plan mixes (F1, ADR1.3)
 - [x] Loudness leveling to a station target (F1, ADR1.6)
-- [ ] Drift servo with WebKit seek guard and Firefox coarse nudging; audio unlock only inside a user gesture (F1)
+- [x] Drift servo with WebKit seek guard and Firefox coarse nudging; audio unlock only inside a user gesture (F1)
 - [x] Stall watchdog, jittered backoff, `failed` after the retry limit; system pause treated as listener pause; suspend detection (ADR1.6)
-- [ ] Preload lead, generation ids, late fade becomes a clean cut, jingles hard cut, minimal tier caps the fade (ADR1.6)
+- [x] Preload lead, generation ids, late fade becomes a clean cut, jingles hard cut, minimal tier caps the fade (ADR1.6)
 - [x] Tempo matching: `preservesPitch`, `ramp_deck_rate`, tempo hold, servo quiet during the plan, off where pitch cannot be kept (ADR1.9)
 - [x] Device tier ladder with cooldown and hysteresis, hidden-tab samples ignored, step-down only at safe boundaries (F1, ADR1.3)
 - [x] One playing tab through Web Locks with a handoff crossfade; plays on its own without it (ADR1.7) Built: the old tab fades out while the new one fades in.
-- [ ] Studio command log with snapshots, target apply time and limits; talk detector, voice leveller, EQ, crossfader, headphone cue routing (ADR1.8, architecture)
-- [ ] Track selector with repeat windows and harmonic, BPM and energy flow; pluggable strategy (F3, ADR1.2)
-- [ ] All timelines, schedules and leases keyed by channel (F1, ADR4.1)
+- [x] Studio command log with snapshots, target apply time and limits; talk detector, voice leveller, EQ, crossfader, headphone cue routing (ADR1.8, architecture)
+- [x] Track selector with repeat windows and harmonic, BPM and energy flow; pluggable strategy (F3, ADR1.2)
+- [x] All timelines, schedules and leases keyed by channel (F1, ADR4.1)
 
 **Platform, server and security**
 - [x] `Database` contract with one atomic batch and a configured cap; D1, local file and libSQL adapters (ADR3.3)
-- [ ] `ObjectStorage` over any S3-compatible provider: presigned write-once PUT, HEAD, ranged read, delete; overflow pooling by soft cap (ADR3.3)
+- [x] `ObjectStorage` over any S3-compatible provider: presigned write-once PUT, HEAD, ranged read, delete; overflow pooling by soft cap (ADR3.3)
 - [x] `Coordinator` on the app database plus the Durable Object, one shared contract suite (ADR3.3)
 - [x] Migrations applied by the app; secrets generated if unset; weak secret fails at start; no cron; lazy cleanup with admin settings (ADR3.4, 3.6)
 - [x] One thin entry per host; config checked once at start (ADR3.2)
@@ -116,9 +116,9 @@ These phases are complete (their exit gates passed). The boxes are every promise
 - [x] CORS allow-list, body cap, anonymous rate limit by daily-rotating salted hash, no raw address stored (ADR4.5)
 - [x] Every error answer is generic; unknown user and wrong password look the same (ADR4.6)
 - [x] Usage metrics, batched counters, limits with soft and hard levels, master off switches, dated presets never applied silently, limits ship empty (ADR3.5)
-- [ ] Every tuning number is an admin setting (ADR3.5)
+- [ ] Every tuning number is an admin setting (ADR3.5) Open: some browser-side timings are still fixed in code (player re-check while off air, live-show and desk polling, replay preload and drift, schedule screen tick).
 - [x] Voice contract and router with Cloudflare, Daily and LiveKit adapters; prepare, switch, never switch back in a show; DJ never cut; "live voice paused" (ADR3.7)
-- [ ] Clock route does no database work; public reads cached by declared parameters only (ADR4 notes)
+- [x] Clock route does no database work; public reads cached by declared parameters only (ADR4 notes)
 
 **UI base (Phase 3)**
 - [x] Token files with palette, blur and breakpoints emptied; lint bans raw colours, arbitrary sizes, `transition: all`, layout animation (ADR5.2)
@@ -367,19 +367,19 @@ Open review findings for step 3:
 - [x] A test scans UI strings for forbidden words, not only server messages (ADR4.6) Built for the screens a visitor, listener or signed-out person sees.
 - [x] A request id in server logs that a signed-out person can quote; one logger (ADR4.6, DG4, RM P2 step 12) (no phase named) The sign-in, setup and reset screens show it when the server fails.
 - [x] Digits of equal width for timers, BPM and meters (UX2, DG6)
-- [ ] `light-dark()` works or has a fallback on the oldest supported browsers (DG11)
+- [ ] `light-dark()` works or has a fallback on the oldest supported browsers (DG11) Checked 2026-12-23: the built CSS still uses `light-dark()` as written, with no fallback.
 - [x] Font licence text ships with the build (DG11) (no phase named)
-- [ ] Focus ring contrast, 8 px spacing and dark overlays covered by tests; lint catches raw values in inline `style` (R phase-3-final)
+- [ ] Focus ring contrast, 8 px spacing and dark overlays covered by tests; lint catches raw values in inline `style` (R phase-3-final) Built: focus-ring contrast on every fill around a control (the ink save bar has its own ring colour), the dialog backdrop in both themes, and lint for hand-written colours and sizes in `style`. Open: the 8 px spacing check.
 - [ ] A screen-reader pass on new screens (DG1, DG8)
 - [ ] Every new screen has screenshots at 320, 375, 768 and 1280 px and a keyboard-only run (DG8)
 - [x] Player clock uses several round-trip-filtered samples and a monotonic offset, not one reading (F1, RM P2) (no phase named)
 - [x] The player passes the browser engine profile, so the WebKit seek guard and Firefox coarse nudging run (F1) (no phase named)
-- [ ] Shows and the schedule are keyed by channel (F1, ADR4.1) (no phase named)
+- [x] Shows and the schedule are keyed by channel (F1, ADR4.1) (no phase named)
 - [ ] Remaining hardcoded tuning numbers become admin settings, such as the reseek threshold and calendar tick (ADR3.5) (no phase named)
 - [x] `/api/clock` does no database work, including the cross-site policy read (ADR4 notes) (no phase named) Public reads no longer read the `http` setting at all.
 - [ ] Long text and reduced motion on new blocks: added to the showcase (DG11)
 - [x] Node host: serves the built pages, compresses text or says the proxy must, Dockerfile mentions `CLIENT_ADDRESS_HEADER` (RM P2 step 8, R pr-90, R phase-2-final)
-- [ ] `/api/clock` request volume limited or reduced (RM P2 step 12)
+- [ ] `/api/clock` request volume limited or reduced (RM P2 step 12) Reduced by two admin settings already: how many readings one sync takes (seed 3) and how old a reading may get (seed 5 minutes), so a playing listener asks about 3 times in 5 minutes, plus after a wake. No per-visitor limit: counting it would be a database write per call.
 - [ ] Coordinator contract separates leases and rate limits; cacheable routes and key derivation failures handled; duplicate helpers removed; adapter batch cap below 100 works (RM P2 step 12)
 - [ ] Unverified limits settled or labelled: presigned `maxBytes`, Durable Object rows written, D1 batch size (RM P2 step 12)
 - [ ] A workerd test project; chaos spec without self-sent wake events; a diagnostics event and a last slow retry after the fifth failure (RM P2 step 12)

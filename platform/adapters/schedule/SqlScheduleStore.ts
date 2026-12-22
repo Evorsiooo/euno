@@ -44,6 +44,8 @@ function toShow(row: ShowRow): StoredShow {
   };
 }
 
+const DEFAULT_CHANNEL = "default";
+
 /** The first statement of every write: moves the revision on only if the caller saw the current one. */
 const GUARD = "UPDATE schedule_state SET revision = revision + 1, last_token = ? WHERE id = 1 AND revision = ?";
 const STILL_MINE = "EXISTS (SELECT 1 FROM schedule_state WHERE id = 1 AND last_token = ?)";
@@ -52,19 +54,22 @@ const STILL_MINE = "EXISTS (SELECT 1 FROM schedule_state WHERE id = 1 AND last_t
 export class SqlScheduleStore implements ScheduleStore {
   constructor(private readonly db: Database) {}
 
-  async read(): Promise<ScheduleSnapshot> {
+  async read(channelId: string | null = DEFAULT_CHANNEL): Promise<ScheduleSnapshot> {
     // Revision first: a write that lands between the two reads only makes this snapshot look older, so its writes are refused.
     const state = await this.db.query<{ revision: number }>("SELECT revision FROM schedule_state WHERE id = 1");
-    const rows = await this.db.query<ShowRow>(`SELECT ${COLUMNS} FROM shows ORDER BY created_at_utc_ms, id`);
+    const rows = await this.db.query<ShowRow>(
+      `SELECT ${COLUMNS} FROM shows${channelId === null ? "" : " WHERE channel_id = ?"} ORDER BY created_at_utc_ms, id`,
+      channelId === null ? [] : [channelId],
+    );
     return { revision: state.rows[0]?.revision ?? 0, shows: rows.rows.map(toShow) };
   }
 
-  async save(show: StoredShow, expectedRevision: number): Promise<boolean> {
+  async save(show: StoredShow, expectedRevision: number, channelId: string = DEFAULT_CHANNEL): Promise<boolean> {
     const token = crypto.randomUUID();
     const [guard] = await this.db.batch([
       { sql: GUARD, params: [token, expectedRevision] },
       {
-        sql: `INSERT OR REPLACE INTO shows (${COLUMNS}) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${STILL_MINE}`,
+        sql: `INSERT OR REPLACE INTO shows (${COLUMNS}, channel_id) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${STILL_MINE}`,
         params: [
           show.id,
           show.title,
@@ -78,6 +83,7 @@ export class SqlScheduleStore implements ScheduleStore {
           JSON.stringify(show.skipDates),
           show.playlistId,
           Math.trunc(show.createdAtUtcMs),
+          channelId,
           token,
         ],
       },

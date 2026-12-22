@@ -154,8 +154,8 @@ async function timedPlaylists(deps: AutoDjDeps, playlists: readonly AutoDjPlayli
 }
 
 /** Which playlist a show asks for at a time, from the shows stored now. */
-async function showPlaylists(deps: AutoDjDeps, fromUtcMs: number, toUtcMs: number): Promise<(utcMs: number) => string | null> {
-  const [{ shows }, station, schedule] = await Promise.all([deps.schedule.read(), deps.settings("station"), deps.settings("schedule")]);
+async function showPlaylists(deps: AutoDjDeps, channelId: string, fromUtcMs: number, toUtcMs: number): Promise<(utcMs: number) => string | null> {
+  const [{ shows }, station, schedule] = await Promise.all([deps.schedule.read(channelId), deps.settings("station"), deps.settings("schedule")]);
   const withPlaylist = new Map(shows.flatMap((show) => (show.playlistId === null ? [] : [[show.id, show.playlistId] as const])));
   if (withPlaylist.size === 0) return () => null;
   const airings = occurrencesBetween(shows, station.timeZone, fromUtcMs, toUtcMs, schedule.maxDurationMinutes);
@@ -185,7 +185,7 @@ async function extend(deps: AutoDjDeps, channelId: string, state: AutoDjState, n
   if (tracks.length === 0) return { state, added: 0 };
   const lookaheadMs = autoDj.lookaheadSeconds * 1_000;
   const longestTrackMs = Math.max(...tracks.map((track) => track.durationMs));
-  const showPlaylistAt = await showPlaylists(deps, now, now + lookaheadMs + longestTrackMs);
+  const showPlaylistAt = await showPlaylists(deps, channelId, now, now + lookaheadMs + longestTrackMs);
   return advanceTimeline(state, {
     channelId,
     nowUtcMs: now,

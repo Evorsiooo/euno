@@ -65,7 +65,7 @@ function Block({ block, hours }: { block: TimetableBlock; hours: Hours }) {
       title={`${block.title}, ${block.detail}`}
       onClick={block.onOpen}
       // Position and height come from the block's own times.
-      style={{ top: `${share(block.startMin, hours)}%`, height: `calc(${share(block.endMin, hours) - share(block.startMin, hours)}% - 2px)` }}
+      style={{ top: `${share(block.startMin, hours)}%`, height: `calc(${share(block.endMin, hours) - share(block.startMin, hours)}% - var(--spacing) / 2)` }}
       className={cx("absolute inset-x-1 flex min-w-0 flex-col overflow-hidden rounded-control border px-1.5 text-left text-caption text-fg", TONE[block.tone], block.current && "ring-2 ring-synced", block.past && "opacity-60")}
     >
       <span className="flex min-w-0 shrink-0 items-center gap-1 font-semibold">
@@ -125,7 +125,7 @@ export function Timetable({ label, columns, nowMin }: { label: string; columns: 
   const blocks = columns.flatMap((c) => c.blocks);
   const hours = hourRange(blocks);
   const rows = hours.last - hours.first;
-  const template = `3.5rem repeat(${columns.length}, minmax(0, 1fr))`;
+  const template = `calc(var(--spacing) * 14) repeat(${columns.length}, minmax(0, 1fr))`;
   return (
     <div role="group" aria-label={label} className="flex min-w-0 flex-1 flex-col">
       <div className="grid min-w-0 border-b border-line bg-surface" style={{ gridTemplateColumns: template }}>

@@ -151,3 +151,44 @@ describe("station token file", () => {
     expect(HUE).toBeLessThan(360);
   });
 });
+
+describe.each<Theme>(["light", "dark"])("focus ring and dialog backdrop, %s theme", (theme) => {
+  /** Every light or tinted fill a control can sit on (the ink-filled save bar is checked next). The ring is drawn outside the control, so it is seen against these. */
+  const AROUND = ["canvas", "surface", "side", "surface-muted", "control", "control-hover", "accent-soft", "on-air-soft", "synced-soft", "warn-soft", "error-soft"];
+
+  it("keeps the focus ring at 3:1 on every fill around a control (WCAG 1.4.11)", () => {
+    const colour = palette(theme, HUE, CHROMA);
+    const failures = AROUND.filter((bg) => ratio(colour("focus"), colour(bg)) < 3);
+    expect(failures).toEqual([]);
+  });
+
+  it("draws the ring in the ink text colour on an ink-filled bar, where the usual ring would not show", () => {
+    const colour = palette(theme, HUE, CHROMA);
+    expect(ratio(colour("ink-fg"), colour("ink"))).toBeGreaterThanOrEqual(3);
+    // The save bar is the one ink-filled container that holds controls.
+    expect(readFileSync("app/shared/ui/save-bar.tsx", "utf8")).toMatch(/\*\*:focus-visible:outline-ink-fg[^"]*\bbg-ink\b/);
+  });
+
+  it("dims the page behind a dialog, so the dialog stands apart", () => {
+    const pair = readColors().get("overlay-scrim");
+    if (pair === undefined) throw new Error("no scrim");
+    const match = /^oklch\(([0-9.]+%\s+[0-9.]+\s+[0-9.]+)(?:deg)?\s*\/\s*([0-9.]+)%\)$/.exec(theme === "light" ? pair[0] : pair[1]);
+    const alpha = Number(match?.[2]) / 100;
+    expect(alpha).toBeGreaterThanOrEqual(0.4);
+    const scrim = oklchToRgb(`oklch(${match?.[1] ?? ""})`, HUE, CHROMA);
+    const colour = palette(theme, HUE, CHROMA);
+    // Screens blend in the encoded (gamma) space, so the mix is done there and brought back.
+    const encode = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+    const decode = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    const under = (fill: string) => scrim.map((top, i) => decode(alpha * encode(top) + (1 - alpha) * encode(colour(fill)[i] ?? 0))) as unknown as Rgb;
+    for (const fill of ["canvas", "surface", "side"]) expect(luminance(under(fill)), fill).toBeLessThan(luminance(colour(fill)));
+    expect(luminance(colour("surface"))).toBeGreaterThan(luminance(under("canvas")));
+  });
+});
+
+describe("focus ring placement", () => {
+  it("stands off the control, so a filled button never swallows it", () => {
+    const css = readFileSync("app/styles/index.css", "utf8");
+    expect(css).toMatch(/:focus-visible\s*\{[^}]*outline:\s*0\.125rem solid var\(--color-focus\);[^}]*outline-offset:\s*0\.125rem;/);
+  });
+});

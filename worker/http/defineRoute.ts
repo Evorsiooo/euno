@@ -9,7 +9,7 @@ import type {
   RateLimitResult,
   SessionPrincipal,
 } from "../../platform/contracts";
-import { declaredBodyTooLarge, preflightResponse, withCors, type CorsRouteInfo, type HttpPolicy } from "./httpPolicy";
+import { declaredBodyTooLarge, NO_STORED_POLICY, preflightResponse, withCors, type CorsRouteInfo, type HttpPolicy } from "./httpPolicy";
 import {
   currentHttpPolicy,
   enforceRateLimit,
@@ -105,6 +105,11 @@ export interface RouteDefinition<
   readonly botCheck?: true | ((ctx: { readonly bindings: TBindings; readonly body: unknown }) => Promise<boolean>);
   readonly handler: (ctx: RouteHandlerContext<TBindings, TInput>) => Response | Promise<Response>;
   /**
+   * For a public `GET` whose answer needs nothing stored (the server clock): no settings are read (the body cap and the
+   * list of allowed sites do not apply to it) and nobody is signed in, even with a cookie.
+   */
+  readonly noDatabase?: true;
+  /**
    * Names the audit entry for this route (ADR 0004). Used only when the route answered below 400
    * and someone was signed in. Return null to record nothing for this request.
    */
@@ -123,6 +128,7 @@ export interface RegisteredRoute<TBindings> {
   readonly path: `/${string}`;
   readonly auth: AuthPolicy;
   readonly rateLimit: CoordinatorRateLimitPolicy | CacheableReadRateLimitPolicy;
+  readonly noDatabase?: true;
   readonly dispatch: (
     bindings: TBindings,
     request: Request,
@@ -196,14 +202,15 @@ export function defineRoute<
     path: definition.path,
     auth: definition.auth,
     rateLimit: definition.rateLimit,
+    ...(definition.noDatabase === undefined ? {} : { noDatabase: definition.noDatabase }),
     dispatch: async (bindings, request, deps, ref = newReference()) => {
       try {
         // The body cap is checked first: an oversized request costs nothing else.
-        const policy = await currentHttpPolicy(deps, definition);
+        const { policy, who } = await readFor(definition, deps);
         if (declaredBodyTooLarge(definition.method, request, policy.maxBodyBytes)) {
           return jsonError(413, "PAYLOAD_TOO_LARGE", "Request too large");
         }
-        const principal = await resolvePrincipal(request, bindings, definition.auth.mode, deps);
+        const principal = await who(request, bindings, definition.auth.mode);
 
         if (definition.auth.mode === "required" && principal === null) {
           return jsonError(401, "UNAUTHORIZED", "Authentication required");
@@ -324,13 +331,24 @@ function named(response: Response, route: { readonly method: string; readonly pa
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
+/** The `http` settings and the sign-in check for a route, or neither when it must not read the database. */
+async function readFor<TBindings>(route: CorsRouteInfo & { readonly noDatabase?: true }, deps: RouteRuntimeDeps<TBindings>) {
+  if (route.noDatabase === true) {
+    return { policy: NO_STORED_POLICY, who: (): Promise<null> => Promise.resolve(null) };
+  }
+  return {
+    policy: await currentHttpPolicy(deps, route),
+    who: (request: Request, bindings: TBindings, mode: AuthPolicy["mode"]) => resolvePrincipal(request, bindings, mode, deps),
+  };
+}
+
 /** Same as `currentHttpPolicy`, but a failing reader gives the closed policy (no other site allowed). */
 async function safeHttpPolicy<TBindings>(deps: RouteRuntimeDeps<TBindings>, route?: CorsRouteInfo): Promise<HttpPolicy> {
   try {
     return await currentHttpPolicy(deps, route);
   } catch {
     // Only the empty allow-list matters here: this policy is used for response headers, never for the body cap.
-    return { allowedOrigins: [], maxBodyBytes: 0, preflightMaxAgeSeconds: 0 };
+    return NO_STORED_POLICY;
   }
 }
 

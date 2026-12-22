@@ -212,6 +212,16 @@ describe("Schedule store", () => {
     expect((await t.store.read()).shows).toHaveLength(0);
   });
 
+  it("keeps each channel's shows apart", async () => {
+    const t = build();
+    expect(await t.store.save(stored("a"), 0)).toBe(true);
+    expect(await t.store.save(stored("b"), 1, "other")).toBe(true);
+    const ids = async (channel?: string | null) => (await t.store.read(channel)).shows.map((s) => s.id).sort();
+    expect(await ids()).toEqual(["a"]);
+    expect(await ids("other")).toEqual(["b"]);
+    expect(await ids(null)).toEqual(["a", "b"]);
+  });
+
   it("keeps the first save time when a show is replaced, and survives a list that is not text", async () => {
     const t = build();
     await t.store.save(stored("a"), 0);
