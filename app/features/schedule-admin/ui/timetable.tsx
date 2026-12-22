@@ -20,6 +20,7 @@ export function Timetable(props: CalendarProps) {
         key: `${airing.show.id}-${airing.startUtcMs}`,
         startMin,
         endMin,
+        lengthMin: (airing.endUtcMs - airing.startUtcMs) / 60_000,
         title: airing.show.title,
         detail: hosts === "" ? range : `${range} · ${hosts}`,
         name,

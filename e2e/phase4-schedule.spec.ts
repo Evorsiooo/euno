@@ -159,6 +159,12 @@ test.describe("admin schedule", () => {
     await expectFits(page);
   });
 
+  test("a show ending just after midnight does not stretch the hours", async ({ page }) => {
+    await openAdmin(page, { shows: [show({ startDate: "2026-12-22", startTime: "22:05" , durationMinutes: 120 })], posts: [] });
+    // 24 tight hours, not a grid several screens tall.
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
+  });
+
   test("leaving with unsaved changes asks first", async ({ page }) => {
     await openAdmin(page, { shows: [show()], posts: [] });
     await page.getByRole("button", { name: /^Edit Morning Show/ }).click();

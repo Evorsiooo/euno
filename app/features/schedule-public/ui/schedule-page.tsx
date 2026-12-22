@@ -75,6 +75,7 @@ function WideWeek({ days, shows, nowMs, timeZone }: { days: readonly Day[]; show
         key: `${show.showId}-${show.startUtcMs}`,
         startMin,
         endMin,
+        lengthMin: (show.endUtcMs - show.startUtcMs) / 60_000,
         title: show.title,
         detail: timeText(show, timeZone),
         name: `${show.title}, ${label(day, "long")}, ${timeText(show, timeZone)}${current ? ", on now" : ""}`,

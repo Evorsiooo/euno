@@ -6,6 +6,8 @@ export type TimetableBlock = {
   readonly key: string;
   readonly startMin: number;
   readonly endMin: number;
+  /** The whole length in minutes, also when only a part of it falls on this day. */
+  readonly lengthMin: number;
   readonly title: string;
   readonly detail: string;
   /** Said by a screen reader in place of the visible words. */
@@ -46,7 +48,7 @@ const share = (minutes: number, { first, last }: Hours) => ((minutes - first * 6
  * them taller, so every block keeps a line of text without covering the next one.
  */
 function hourHeight(blocks: readonly TimetableBlock[], rows: number): number {
-  const shortest = Math.max(1, Math.min(60, ...blocks.map((b) => b.endMin - b.startMin)));
+  const shortest = Math.max(1, Math.min(60, ...blocks.map((b) => b.lengthMin)));
   return Math.min(5, Math.max(rows > 17 ? 1.5 : 2.25, 66 / shortest));
 }
 
@@ -100,7 +102,7 @@ function Column({ column, hours, nowMin }: { column: TimetableColumn; hours: Hou
 function Heading({ column }: { column: TimetableColumn }) {
   const inner = (
     <>
-      <span className={cx("truncate rounded-pill px-2", column.today && "bg-accent font-semibold text-accent-fg")}>
+      <span className={cx("truncate rounded-pill px-1 desktop:px-2", column.today && "bg-accent font-semibold text-accent-fg")}>
         {column.heading}
         {column.headingMore === undefined ? null : <span className="hidden desktop:inline"> {column.headingMore}</span>}
       </span>
