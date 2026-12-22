@@ -23,7 +23,7 @@ export type Queue = {
   readonly items: readonly QueueTrack[];
 };
 
-export type FoundTrack = { readonly id: string; readonly title: string; readonly artist: string; readonly durationMs: number | null; readonly coverUrl: string | null };
+export type FoundTrack = { readonly id: string; readonly title: string; readonly artist: string; readonly durationMs: number | null; readonly coverUrl: string | null; /** Where the desk gets the file; null when there is no address for it. */ readonly url: string | null; readonly integratedLufs: number | null; readonly cueInMs: number };
 
 const textOrNull = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
@@ -62,7 +62,7 @@ function foundTrack(value: unknown): FoundTrack | null {
   const title = field(value, "title");
   const artist = field(value, "artist");
   return typeof id === "string" && typeof title === "string"
-    ? { id, title, artist: typeof artist === "string" ? artist : "", durationMs: numberOrNull(field(value, "durationMs")), coverUrl: textOrNull(field(value, "coverUrl")) }
+    ? { id, title, artist: typeof artist === "string" ? artist : "", durationMs: numberOrNull(field(value, "durationMs")), coverUrl: textOrNull(field(value, "coverUrl")), url: textOrNull(field(value, "url")), integratedLufs: numberOrNull(field(value, "integratedLufs")), cueInMs: numberOrNull(field(value, "cues", "startMs")) ?? 0 }
     : null;
 }
 

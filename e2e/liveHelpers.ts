@@ -60,9 +60,10 @@ async function mockStudio(page: Page, mock: Mock): Promise<void> {
   });
   await page.route("**/api/studio/tracks?**", (route) => {
     const jingles = [{ id: "j1", title: "Station ident", artist: "", url: "/jingle.wav" }, { id: "j2", title: "Weather", artist: "", url: "/jingle.wav" }];
-    return json(route, 200, { ok: true, tracks: route.request().url().includes("jingle=yes") ? jingles : [{ id: "t9", title: "Found song", artist: "Singer" }], next: null });
+    return json(route, 200, { ok: true, tracks: route.request().url().includes("jingle=yes") ? jingles : [{ id: "t9", title: "Found song", artist: "Singer", durationMs: 60_000, url: "/song.wav" }], next: null });
   });
   await page.route("**/jingle.wav", (route) => route.fulfill({ status: 200, contentType: "audio/wav", body: silentWav(2) }));
+  await page.route("**/song.wav", (route) => route.fulfill({ status: 200, contentType: "audio/wav", body: silentWav(60) }));
   await page.route("**/api/studio/command", (route) => {
     const type = (JSON.parse(route.request().postData() ?? "{}") as { command: { type: string } }).command.type;
     mock.commands.push(type);

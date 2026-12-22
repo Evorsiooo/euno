@@ -27,13 +27,30 @@ function levelled(context: AudioContext, from: AudioNode, leveller: Leveller | n
   }
 }
 
+/** The longest hold the admin's setting allows. */
+const MAX_HOLD_SECONDS = 60;
+
+/** `from`, followed by a delay. A browser that will not make one sends the voice on time. */
+function delayed(context: AudioContext, from: AudioNode, seconds: number): { readonly from: AudioNode; readonly node: DelayNode | null } {
+  try {
+    const node = context.createDelay(MAX_HOLD_SECONDS);
+    node.delayTime.value = seconds;
+    from.connect(node);
+    return { from: node, node };
+  } catch {
+    return { from, node: null };
+  }
+}
+
 /** The longest the microphone waits for the browser to start audio. */
 const RESUME_WAIT_MS = 500;
 
 export function createAirMix(makeContext: () => AudioContext = () => new AudioContext()) {
   let context: AudioContext | null = null;
-  let air: { mic: GainNode; source: AudioNode; out: MediaStreamAudioDestinationNode; heard: GainNode; record: MediaStreamAudioDestinationNode } | null = null;
+  let air: { late: DelayNode | null; mic: GainNode; source: AudioNode; out: MediaStreamAudioDestinationNode; heard: GainNode; record: MediaStreamAudioDestinationNode } | null = null;
   let heard = false;
+  /** How long the microphone is held back, in seconds: listeners run that far behind the DJ's desk. */
+  let holdSeconds = 0;
   const playing = new Set<AudioBufferSourceNode>();
   /** Each other voice and, while there is a mix, its way into the replay copy. */
   const others = new Map<MediaStreamTrack, AudioNode | null>();
@@ -94,17 +111,23 @@ export function createAirMix(makeContext: () => AudioContext = () => new AudioCo
         const source = context.createMediaStreamSource(new MediaStream([track]));
         const mic = context.createGain();
         const out = context.createMediaStreamDestination();
-        levelled(context, source, leveller).connect(mic).connect(out);
+        const late = delayed(context, levelled(context, source, leveller), holdSeconds);
+        late.from.connect(mic).connect(out);
         const gate = context.createGain();
         gate.gain.value = heard ? 1 : 0;
         const record = context.createMediaStreamDestination();
         mic.connect(gate).connect(record);
-        air = { mic, source, out, heard: gate, record };
+        air = { late: late.node, mic, source, out, heard: gate, record };
         for (const track of others.keys()) others.set(track, keep(track));
         return out.stream.getAudioTracks()[0] ?? track;
       } catch {
         return track;
       }
+    },
+    /** Holds the microphone back by this long, so talk reaches listeners in step with the desk. */
+    delay(seconds: number): void {
+      holdSeconds = Math.min(MAX_HOLD_SECONDS, Math.max(0, seconds));
+      if (air?.late) air.late.delayTime.value = holdSeconds;
     },
     /** Somebody else in the room, for the replay. Call the answer when they are gone. */
     hear(track: MediaStreamTrack): () => void {

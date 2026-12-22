@@ -1,6 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { roomVoices } from "../../../entities/voice/roomVoices";
+import { createDeskMix } from "../../../entities/desk/deskMix";
 import { createAirMix } from "./airMix";
+import { createDesk, deskFromAnswer, type DeskView } from "./desk";
 import { readMicChoice } from "./micChoice";
 import { studioApi } from "./api";
 import { createDeadAirWatch } from "./deadAir";
@@ -40,7 +42,8 @@ const remembered: Remembered = {
 };
 
 /** The tab's one live show. It lives here, outside every screen, so moving between pages does not end it. */
-export const studioShow = createStudioSession({ api: studioApi(CHANNEL_ID), remembered });
+const api = studioApi(CHANNEL_ID);
+export const studioShow = createStudioSession({ api, remembered });
 
 export const studioQueue = queueApi(CHANNEL_ID);
 export const studioVoice = createDjVoice({ api: voiceApi(CHANNEL_ID), loadPublisher, settings: () => studioSettings().voice });
@@ -69,6 +72,40 @@ const onAirVoice = {
     if (!airMix.setMuted(muted)) studioVoice.setMuted(muted);
   },
 };
+/** The DJ desk. Its audio starts at the DJ's first press on it. */
+let deskContext: AudioContext | null = null;
+let deskMix: ReturnType<typeof createDeskMix> | null = null;
+export const studioDesk = createDesk({
+  send: (command) => studioShow.run(command),
+  mix: () => {
+    if (typeof AudioContext === "undefined") return null;
+    deskContext ??= new AudioContext();
+    void deskContext.resume().catch(() => undefined);
+    return (deskMix ??= createDeskMix({ context: deskContext }));
+  },
+  delayMs: () => studioSettings().deskDelaySeconds * 1_000,
+  holdVoice: (ms) => airMix.delay(ms / 1_000),
+});
+
+/** After a reload, or a move from another tab: the decks as the show left them. */
+async function restoreDesk(): Promise<void> {
+  await readStudioSettings();
+  const desk = deskFromAnswer(await api.sync().catch(() => null));
+  if (desk !== null && !studioDesk.view().on) studioDesk.restore(desk.snapshot, desk.tracks);
+}
+
+let wasLive = false;
+studioShow.subscribe(() => {
+  const live = studioShow.state().phase === "live";
+  if (live && !wasLive) void restoreDesk().catch(() => undefined);
+  if (!live && wasLive) studioDesk.reset();
+  wasLive = live;
+});
+
+export function useStudioDesk(): DeskView {
+  return useSyncExternalStore(studioDesk.subscribe, studioDesk.view, studioDesk.view);
+}
+
 // Audio starts only from a press, and going live is one.
 // Asked again once the microphone is open: after a reload there was no press, and capturing lets the browser start it.
 const openOnPress: typeof openMic = async () => {
