@@ -297,9 +297,9 @@ describe("core/tiering/deviceTierLadder", () => {
     const cfg = { stepDownSampleCount: 2, stepUpSampleCount: 2, stepDownCooldownMs: 1_000, stepUpCooldownMs: 5_000 };
     let state = createTierLadderState("auto", cfg);
 
-    // Test each pressure trigger at exact boundary (frameDropRatio=0.25, audioGlitchCount=1, eventLoopLagMs=80).
+    // Test each pressure trigger at exact boundary (frameDropRatio=0.25, eventLoopLagMs=80, or a glitch with some strain).
     state = evaluateDeviceTierStep(state, { frameDropRatio: 0.25, audioGlitchCount: 0, eventLoopLagMs: 0 }, 100, true);
-    state = evaluateDeviceTierStep(state, { frameDropRatio: 0, audioGlitchCount: 1, eventLoopLagMs: 0 }, 200, true);
+    state = evaluateDeviceTierStep(state, { frameDropRatio: 0, audioGlitchCount: 1, eventLoopLagMs: 26 }, 200, true);
     // full -> visual_trim keeps same audio pipeline, so audioTier updates immediately even when isTransitionActive=true.
     expect(state.visualTier).toBe("visual_trim");
     expect(state.audioTier).toBe("visual_trim");

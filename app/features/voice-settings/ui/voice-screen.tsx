@@ -17,6 +17,7 @@ import {
   orderProviders,
   percentProblem,
   providerName,
+  providerNote,
   voiceBody,
   type ProviderDraft,
   type ProviderUsage,
@@ -43,6 +44,7 @@ function ProviderRow({
 }) {
   const name = providerName(draft.id);
   const problem = draftProblem(draft);
+  const note = providerNote(draft.id);
   return (
     <li className="flex min-w-0 flex-col gap-3 border-b border-line py-3 last:border-b-0">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
@@ -54,6 +56,7 @@ function ProviderRow({
             Used this month: {number.format(provider?.used ?? 0)} minutes
             (estimated by Euno)
           </span>
+          {note === null ? null : <span className="text-caption text-fg-muted break-anywhere">{note}</span>}
         </div>
         <span className="flex gap-2">
           <Button

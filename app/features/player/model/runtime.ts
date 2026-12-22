@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { browserEngine } from "./engine";
 import { watchHealth } from "./health";
+import { setPlayerLook } from "./look";
 import { PlaybackSession, type PlayerSnapshot, type PlayerSources } from "./playbackSession";
 import { PLAYER_FALLBACK, type PlayerSettings } from "./playerSettings";
 import { keepQuality, QualityControl, storedQuality, type QualityChoice } from "./quality";
@@ -82,6 +83,7 @@ function watchQuality(created: PlaybackSession): void {
     monoNow: () => performance.now(),
     fading: () => created.machineState().transport.kind === "fading",
     apply: (tier) => created.setTier(tier),
+    look: setPlayerLook,
   });
   quality = control;
   // Each time the sound breaks off counts once.
@@ -253,6 +255,7 @@ export function resetPlayerForTests(): void {
   stopHealth = () => undefined;
   quality = null;
   choice = null;
+  setPlayerLook("full");
   session?.close();
   session = null;
   config.sources = null;

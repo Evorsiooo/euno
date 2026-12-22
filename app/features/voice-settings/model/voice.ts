@@ -12,6 +12,15 @@ const PROVIDER_NAMES: Readonly<Record<string, string>> = {
   livekit: "LiveKit",
 };
 
+/** What the admin should know about a provider before using it. */
+const PROVIDER_NOTES: Readonly<Record<string, string>> = {
+  daily: "When a call fails, Daily's code in a listener's browser sends Daily an error report with browser details.",
+};
+
+export function providerNote(id: string): string | null {
+  return PROVIDER_NOTES[id] ?? null;
+}
+
 export function providerName(id: string): string {
   return PROVIDER_NAMES[id] ?? id;
 }

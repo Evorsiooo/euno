@@ -17,8 +17,8 @@ export type PlayerView = {
   readonly artist: string;
   readonly album: string;
   readonly coverUrl: string | null;
-  /** Elapsed and total length of the track on air, in ms, or `null`. */
-  readonly progress: { readonly elapsedMs: number; readonly totalMs: number } | null;
+  /** Elapsed and total length of the track on air, in ms, or `null`. `elapsedMs` is `null` where the time is not counted. */
+  readonly progress: { readonly elapsedMs: number | null; readonly totalMs: number } | null;
 };
 
 type Props = {
@@ -31,6 +31,17 @@ type Props = {
   readonly quality: QualityChoice;
   readonly onQuality: (choice: QualityChoice) => void;
 };
+
+function Times({ progress }: { progress: PlayerView["progress"] }) {
+  if (progress === null) return null;
+  if (progress.elapsedMs === null) return <p className="text-caption tabular-nums text-fg-muted">Length {formatClock(progress.totalMs)}</p>;
+  return (
+    <p className="flex justify-between text-caption tabular-nums text-fg-muted">
+      <span>{formatClock(progress.elapsedMs)}</span>
+      <span>-{formatClock(progress.totalMs - progress.elapsedMs)}</span>
+    </p>
+  );
+}
 
 /** The larger view: cover, text, the long status line, times, volume, and the main button. */
 export function NowPlayingView({ view, voice, volume, onVolume, onMute, onToggle, quality, onQuality }: Props) {
@@ -51,12 +62,7 @@ export function NowPlayingView({ view, voice, volume, onVolume, onMute, onToggle
       </div>
       {words.note === null ? null : <p className="text-body text-fg-muted">{words.note}</p>}
       <VoiceLine voice={voice} className="" />
-      {view.progress === null ? null : (
-        <p className="flex justify-between text-caption tabular-nums text-fg-muted">
-          <span>{formatClock(view.progress.elapsedMs)}</span>
-          <span>-{formatClock(view.progress.totalMs - view.progress.elapsedMs)}</span>
-        </p>
-      )}
+      <Times progress={view.progress} />
       <Button variant="primary" size="primary" onClick={onToggle}>
         {pause ? "Pause" : view.status === "failed" ? "Try again" : "Play"}
       </Button>

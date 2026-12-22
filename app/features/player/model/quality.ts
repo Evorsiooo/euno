@@ -44,6 +44,8 @@ export type QualityOptions = {
   /** A crossfade is under way: the sound is not changed in the middle of it. */
   readonly fading: () => boolean;
   readonly apply: (capabilities: TierCapabilities) => void;
+  /** The level the screen should look like. It does not wait for a fade to end. */
+  readonly look?: (tier: DeviceTier) => void;
 };
 
 /** Holds the device's quality tier: the listener's choice, moved by how well the device keeps up. */
@@ -77,6 +79,7 @@ export class QualityControl {
   }
 
   private push(): void {
+    this.o.look?.(this.state.visualTier);
     if (this.state.audioTier === this.applied) return;
     this.applied = this.state.audioTier;
     this.o.apply(getTierCapabilities(this.applied));
