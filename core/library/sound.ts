@@ -16,3 +16,5 @@ export { withoutArt } from "./stripArt";
 export { baseName, isPlaylistFileName, matchEntries, parsePlaylistFile, playlistNameOf } from "./playlistFile";
 export type { AddedFile, ImportMatch, ParsedPlaylist, PlaylistEntry } from "./playlistFile";
 export { declaredSeconds } from "./duration";
+export { cleanTags, type CleanTags } from "./cleanTags";
+export { pickAlbum } from "./catalog";
