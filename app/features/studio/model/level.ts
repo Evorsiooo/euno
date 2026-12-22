@@ -39,3 +39,12 @@ export function readLevel(track: MediaStreamTrack): LevelReader {
     close: () => void context.close().catch(() => undefined),
   };
 }
+
+/** How long a meter holds still when the person asks for less motion: the eye gets a reading, not a flicker. */
+const STILL_MS = 1_000;
+
+/** Of the readings taken every `readMs`, which is worth drawing: every one, or one a second with reduced motion. */
+export function drawEvery(readMs: number): number {
+  const still = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+  return still ? Math.ceil(STILL_MS / readMs) : 1;
+}

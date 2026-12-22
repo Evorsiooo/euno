@@ -178,7 +178,7 @@ Targets are WCAG 2.2 Level AA unless noted ([W3C WCAG 2.2 Understanding pages](h
 - **Which studio features matter:** radio DJs and club DJs need different things; the ranked list with sources is in section 10.1. Short version: mic with ducking, a queue they can steer, jingle pads, a clear on-air state; not beatmatching, loops or effects.
 - **Reveal in layers for rare tools only; the live essentials and adding music are all on the desk, as in the reference.** Mixxx's default skin hides samplers and microphone/aux sections until you turn them on, and offers deck sizes (full, compact, mini) ([Mixxx manual](https://manual.mixxx.org/2.4/en/chapters/user_interface)). Show the live essentials first; rare tools one step away, two levels at most.
 - **Controls:** compact with a mouse, 44 px on touch, no accidental neighbours. What ends a show asks first and stands apart. Faders are sliders with arrow-key support and a button alternative to dragging. Do not rely on single-key shortcuts alone: they need a way to turn off or remap (WCAG 2.1.4), and should not override standard shortcuts ([NN/g, UI copy](https://www.nngroup.com/articles/ui-copy/)). Show the shortcut in the control's tooltip.
-- **Meters and clocks** update fast: tabular numerals, no announcements, stop animating under reduced motion.
+- **Meters and clocks** update fast: tabular numerals, no announcements, stop animating under reduced motion (built: the microphone meters redraw once a second then; clocks count in whole seconds and have no animation).
 - **Failure must be loud and calm:** if voice is paused or the connection drops, say so in plain words next to the on-air state. The DJ is never cut off by a UI action (product rule).
 - No jokes, no celebration animations.
 
