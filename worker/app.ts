@@ -1,3 +1,5 @@
+import { createBotGuard } from "./services";
+import type { BotCheck } from "./http/botCheck";
 import { Hono } from "hono";
 import type { CleanupSettingsStore } from "../platform/adapters/cleanup";
 import type { SettingsRuntime } from "./routes";
@@ -133,6 +135,22 @@ function createAuth(config: AppConfig, settings: SettingsRuntime | null): WebCry
   });
 }
 
+/** The bot check, when the host has its keys and the admin has switched it on. */
+function botCheckFor(services: AppServices, config: AppConfig): () => Promise<BotCheck | null> {
+  const keys = config.botCheck;
+  const settings = services.settings;
+  if (keys === null || settings === undefined || settings === null) return () => Promise.resolve(null);
+  const check: BotCheck = { siteKey: keys.siteKey, guard: createBotGuard({ secretKey: keys.secretKey, usage: { settings } }) };
+  return async () => {
+    try {
+      return (await settings.get("security")).botCheck ? check : null;
+    } catch {
+      // Settings that cannot be read must not lock every visitor out: the switch is off by default.
+      return null;
+    }
+  };
+}
+
 /**
  * The route layer's runtime dependencies: cookie or bearer authentication, the
  * coordinator's rate limit, and a daily-rotating hashed key for anonymous
@@ -191,6 +209,7 @@ export function createRuntimeDeps(
         return seed;
       }
     },
+    botCheck: botCheckFor(services, config),
     resolveHttpPolicy: async () => {
       // A settings failure must not open the routes to other sites: the closed seed policy applies.
       try {

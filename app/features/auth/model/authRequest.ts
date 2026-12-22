@@ -1,3 +1,4 @@
+import { withBotCheck, type BotCheckHeaders } from "../../../entities/bot-check/botCheck";
 import { field } from "../../../entities/session/json";
 import { requestLimit } from "../../../entities/session/requestLimit";
 import type { UserRole } from "../../../entities/session/roles";
@@ -53,21 +54,25 @@ export async function outcomeOf(response: Response): Promise<AuthOutcome> {
  * caller can ignore it; any other failure of the network is "unavailable".
  */
 export async function postAuth(endpoint: AuthEndpoint, body: Readonly<Record<string, string>>, signal: AbortSignal, timeoutSeconds?: number): Promise<AuthOutcome> {
-  // The station's own time limit (a public setting). A request that runs past it is "unavailable", like a lost connection.
-  const limit = requestLimit(signal, timeoutSeconds);
+  const send = async (extra: BotCheckHeaders): Promise<Response> => {
+    // The station's own time limit (a public setting). A request that runs past it is "unavailable", like a lost connection.
+    const limit = requestLimit(signal, timeoutSeconds);
+    try {
+      return await fetch(endpoint, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...extra },
+        body: JSON.stringify(body),
+        credentials: "same-origin",
+        signal: limit.signal,
+      });
+    } finally {
+      limit.done();
+    }
+  };
   try {
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-      credentials: "same-origin",
-      signal: limit.signal,
-    });
-    return await outcomeOf(response);
+    return await outcomeOf(await withBotCheck(send, signal));
   } catch (error) {
     if (signal.aborted) throw error;
     return { kind: "unavailable" };
-  } finally {
-    limit.done();
   }
 }

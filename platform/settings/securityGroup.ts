@@ -1,4 +1,4 @@
-import { defineGroup, int } from "./fields";
+import { defineGroup, flag, int } from "./fields";
 
 /**
  * Password hashing (group 15). More rounds are stronger and slower. A host that
@@ -14,6 +14,8 @@ export const SECURITY_GROUP = defineGroup(
     /** Longest wait per request to an outside sign-in provider, and how long a person may take at it. */
     externalSignInTimeoutSeconds: int(10, 1, 60),
     externalSignInAttemptSeconds: int(600, 60, 3_600),
+    /** Asks for a bot check on public write routes. Does nothing until the host has the two keys. */
+    botCheck: flag(false),
   },
   (v) => v.pbkdf2Iterations <= v.pbkdf2MaxAcceptedIterations,
 );

@@ -86,6 +86,28 @@ describe("voice routes", () => {
     expect(anon.seen.map((r) => r.key)).toEqual(["route:voice.listen:actor:actor"]);
   });
 
+  it("with the bot check on, asks for it only when a join would be handed out", async () => {
+    const { service } = rig();
+    const app = new Hono<{ Bindings: Record<string, never> }>();
+    registerRoutes(app, createApiRoutes<Record<string, never>>({ resolveVoice: () => service }), {
+      ...createRuntimeDeps(makeServices(), parseAppConfig({})),
+      authenticate: () => Promise.resolve({ authenticated: true, principal: principal("admin") }),
+      recheckPrincipal: (p: SessionPrincipal) => Promise.resolve(p),
+      checkRateLimit: () => Promise.resolve({ allowed: true, remaining: 1, resetAtUtcMs: NOW }),
+      deriveActorKey: () => Promise.resolve("actor"),
+      botCheck: () => Promise.resolve({ siteKey: "k", guard: { verifyToken: () => Promise.resolve({ verified: true, reason: null }) } }),
+    });
+    const listen = (extra: Record<string, string> = {}) =>
+      app.request("/api/voice/listen", { method: "POST", headers: { "content-type": "application/json", ...extra }, body: JSON.stringify({ channelId: "main" }) });
+
+    expect(await (await listen()).json()).toEqual({ ok: true, status: "off" });
+    await app.request("/api/studio/voice/join", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ channelId: "main" }) });
+    const asked = await listen();
+    expect(asked.status).toBe(403);
+    expect(await asked.json()).toMatchObject({ error: { code: "BOT_CHECK" }, siteKey: "k" });
+    expect(await (await listen({ "x-bot-check": "answer" })).json()).toMatchObject({ status: "joined" });
+  });
+
   it("tells a listener without voice that a show is running, so their player watches the queue", async () => {
     const app = new Hono<{ Bindings: Record<string, never> }>();
     const deps = {

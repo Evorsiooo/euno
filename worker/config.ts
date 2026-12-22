@@ -8,6 +8,7 @@
  */
 
 import type { OAuthSettings } from "../platform/adapters/auth";
+import { parseBotCheck, type BotCheckConfig } from "./botCheckConfig";
 import { parseExternalSignIn } from "./externalSignInConfig";
 import { ConfigError, read, type ConfigSource } from "./configSource";
 
@@ -63,6 +64,8 @@ export interface AppConfig {
   readonly crossOriginSso: CrossOriginSsoSettings | null;
   /** Null when no outside sign-in provider is set up. */
   readonly externalSignIn: OAuthSettings | null;
+  /** Null when no bot check keys are set up. */
+  readonly botCheck: BotCheckConfig | null;
   /** Salt for anonymous rate-limit keys. Null makes the app use a random one per start. */
   readonly ipHashSalt: string | null;
   /**
@@ -204,6 +207,7 @@ export function parseAppConfig(source: ConfigSource): AppConfig {
     },
     crossOriginSso: parseSso(source),
     externalSignIn: parseExternalSignIn(source),
+    botCheck: parseBotCheck(source),
     ipHashSalt: read(source, "IP_HASH_SALT"),
     setupCode: read(source, "SETUP_CODE"),
     databaseMaxBatchSize: readPositiveInt(source, "DB_MAX_BATCH_SIZE"),

@@ -87,6 +87,9 @@ async function installHost(page: Page, scenario: "good" | "bad-media" | "tempo" 
         void el.play().catch(() => log.push(`play-blocked-${deck}`));
       };
       const rampTimers: Partial<Record<"A" | "B", number>> = {};
+      // The server time the machine itself had when it gave its latest commands. Commands are timed with this and not with
+      // `Date.now()`: the two differ by a few milliseconds, which misfiles a correction made right as the tempo plan ends.
+      let machineUtcMs = Date.now();
       const stop = (deck: "A" | "B", release: boolean): void => {
         expectedPause[deck] = true;
         if (release) window.clearInterval(rampTimers[deck]);
@@ -138,8 +141,8 @@ async function installHost(page: Page, scenario: "good" | "bad-media" | "tempo" 
       };
 
       const adjustDeck = (cmd: Extract<CoreModuleNs.PlaybackCommand, { type: "seek_deck" | "set_deck_rate" | "ramp_deck_rate" }>): void => {
-        if (cmd.type === "seek_deck") { seekTimes.push(Date.now()); seekInfo.push({ atUtcMs: Date.now(), targetMs: cmd.positionMs, elementMs: Math.round(decks[cmd.deck].currentTime * 1_000), rate: decks[cmd.deck].playbackRate }); decks[cmd.deck].currentTime = cmd.positionMs / 1_000; }
-        else if (cmd.type === "set_deck_rate") { rateTimes.push(Date.now()); decks[cmd.deck].playbackRate = cmd.rate; }
+        if (cmd.type === "seek_deck") { seekTimes.push(machineUtcMs); seekInfo.push({ atUtcMs: Date.now(), targetMs: cmd.positionMs, elementMs: Math.round(decks[cmd.deck].currentTime * 1_000), rate: decks[cmd.deck].playbackRate }); decks[cmd.deck].currentTime = cmd.positionMs / 1_000; }
+        else if (cmd.type === "set_deck_rate") { rateTimes.push(machineUtcMs); decks[cmd.deck].playbackRate = cmd.rate; }
         else runRamp(cmd);
       };
 
@@ -187,8 +190,10 @@ async function installHost(page: Page, scenario: "good" | "bad-media" | "tempo" 
         state: () => state,
         status: () => core.derivePlaybackStatus(state, mono()),
         send(build: (now: CoreModuleNs.MonoMs) => CoreModuleNs.PlaybackEvent): void {
-          const result = core.reducePlayback(state, build(mono()), { reconnectBaseDelayMs: 300, stallThresholdMs: kind === "stall" ? 1_500 : 8_000 });
+          const event = build(mono());
+          const result = core.reducePlayback(state, event, { reconnectBaseDelayMs: 300, stallThresholdMs: kind === "stall" ? 1_500 : 8_000 });
           state = result.state;
+          if (state.clock !== null) machineUtcMs = state.clock.utc + (event.now - state.clock.atMono);
           result.commands.forEach(execute);
           window.clearTimeout(wakeTimer);
           if (result.nextWakeMono !== null) {
