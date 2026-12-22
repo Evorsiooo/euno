@@ -45,14 +45,17 @@ export function useAudioCheck() {
       setCheck({ status: "ready", inputs, inputId, rmsDb: null, peakDb: null });
       const every = drawEvery(DRAW_MS);
       let taken = 0;
+      let loudest = -Infinity;
       const timer = setInterval(() => {
         const level = reader.read();
         if (level === null) return;
         peaks.push(level.peakDb);
         if (peaks.length > HELD) peaks.shift();
-        // The loudest moment is still taken from every reading; only the drawing waits.
+        // Every reading counts, towards the words and towards the bar; only the drawing waits.
+        loudest = Math.max(loudest, level.rmsDb);
         if ((taken += 1) % every !== 0) return;
-        setCheck({ status: "ready", inputs, inputId, rmsDb: level.rmsDb, peakDb: Math.max(...peaks) });
+        setCheck({ status: "ready", inputs, inputId, rmsDb: loudest, peakDb: Math.max(...peaks) });
+        loudest = -Infinity;
       }, DRAW_MS);
       stop = () => {
         clearInterval(timer);
