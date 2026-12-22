@@ -14,7 +14,7 @@ const SETTINGS: PrepareSettings = {
   parallelJobs: 2,
   jobTimeoutSeconds: 60,
   maxTrackSeconds: 600,
-  decodeSampleRate: 44_100,
+  decodeSampleRate: 44_100, convertBitrateKbps: 192,
 };
 const ANALYSIS: PrepareAnalysis = {
   durationMs: 1000,

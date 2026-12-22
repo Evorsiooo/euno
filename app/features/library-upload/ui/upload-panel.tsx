@@ -6,7 +6,7 @@ import { Surface } from "../../../shared/ui/surface";
 import { STATUS_LABEL } from "../model/messages";
 import type { FileRow } from "../model/types";
 
-const ACCEPT = "audio/mpeg,audio/mp4,.mp3,.m4a,.m3u,.m3u8,.pls";
+const ACCEPT = "audio/mpeg,audio/mp4,.mp3,.m4a,.wav,.flac,.ogg,.opus,.webm,.m3u,.m3u8,.pls";
 
 /** The main button of the Library: opens the file picker. The chosen files go to `onChoose`. */
 export function AddTracksButton({ onChoose }: { onChoose: (files: readonly File[]) => void }) {

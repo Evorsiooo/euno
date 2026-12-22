@@ -93,7 +93,7 @@ describe("prepare one file", () => {
     await expect(makePrepare(pool, () => 200, noConvert)(fileOf("a.mp3", bytes(enc("RIFFxxxxAVI "))), never)).rejects.toMatchObject({ code: "unsupported" });
   });
   it("converts wav, flac, ogg and webm to m4a and hashes what will be uploaded", async () => {
-    const converted = { body: new Blob(["made"]), tags: { title: "From the source", artist: "B", album: "" } };
+    const converted = { body: new Blob(["made"]), cover: null, tags: { title: "From the source", artist: "B", album: "" } };
     const heads = [bytes(enc("RIFFxxxxWAVE")), bytes(enc("fLaC00000000")), bytes(enc("OggS00000000")), new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0, 0, 0, 0, 0, 0, 0, 0])];
     for (const head of heads) {
       const result = await makePrepare(pool, () => 200, async () => converted)(fileOf("a.wav", head), never);

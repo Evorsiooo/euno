@@ -14,7 +14,7 @@ Removing `euno-radio` eliminates any mandatory VPS for downloading, probing, or 
 
 1. **Universal Stored Formats & Browser Conversion:**
    - Store only universally playable compressed audio formats: **`.m4a` (AAC-LC in MP4)** and **`.mp3`**.
-   - Uploaded `.mp3` files pass through without double-lossy re-encoding. Non-universal formats (`.wav`, `.flac`, `.ogg`, `.opus`, `.webm`) are transcoded client-side to `.m4a` in the Admin browser before upload.
+   - Uploaded `.mp3` files pass through without double-lossy re-encoding. Non-universal formats (`.wav`, `.flac`, `.ogg`, `.opus`, `.webm`) are transcoded client-side to `.m4a` in the Admin browser before upload. The browser's own decoder reads them and its WebCodecs AAC encoder writes them; where a browser has none, a WebAssembly build of FFmpeg's AAC encoder does (`mediabunny` and `@mediabunny/aac-encoder`, MPL-2.0, about 1.1 MB, loaded only when a file needs converting). Which audio a browser can decode is up to the browser (decided 2026-12-22).
    - Strip bloated embedded artwork from audio payloads and resize/compress cover images client-side into web-ready artwork assets.
    - Keep exact file size limits, encoding bitrates, and cover dimensions configurable rather than hardcoded in this decision.
 
@@ -42,7 +42,7 @@ Removing `euno-radio` eliminates any mandatory VPS for downloading, probing, or 
 
 ## Consequences & Verification
 
-- **Deferred to `0003` and `0004`:** Concrete browser transcoding backend (WebCodecs vs. WASM fallback), storage/DB adapter interfaces, exact batch-size/quota budgets, and Ingest API auth tokens.
+- **Deferred to `0003` and `0004`:** Storage/DB adapter interfaces, exact batch-size/quota budgets, and Ingest API auth tokens.
 - **Required verification once implemented:**
   - Reject spoofed extensions and malformed headers at `finalize` via magic-byte range checks.
   - Block overwrite attempts on existing content-addressed keys.
