@@ -46,6 +46,8 @@ export interface AutoDjState {
   readonly history: readonly PlayHistoryEntry[];
   readonly nonJinglePlayCount: number;
   readonly playlists: Readonly<Record<string, PlaylistMemory>>;
+  /** A live DJ paused the music from this time: nothing on the timeline plays past it until it is resumed. */
+  readonly pausedAtUtcMs?: number;
 }
 
 export const EMPTY_AUTO_DJ_STATE: AutoDjState = { items: [], history: [], nonJinglePlayCount: 0, playlists: {} };

@@ -55,7 +55,7 @@ async function mockStudio(page: Page, mock: Mock): Promise<void> {
     const item = (itemId: string, title: string, startsIn: number, changeable: boolean) =>
       ({ itemId, title, artist: "Band", startUtcMs: Date.now() + startsIn, durationMs: 200_000, introEndsInMs: null, outroStartsInMs: null, changeable });
     const items = [item("a", "On now", -20_000, false), item("b", "First up", 180_000, true), item("c", "Second up", 380_000, true)];
-    return json(route, 200, { ok: true, serverTimeUtcMs: Date.now(), items });
+    return json(route, 200, { ok: true, serverTimeUtcMs: Date.now(), paused: mock.commands.at(-1) === "autodj.pause", items });
   });
   await page.route("**/api/studio/tracks?**", (route) => json(route, 200, { ok: true, tracks: [{ id: "t9", title: "Found song", artist: "Singer" }], next: null }));
   await page.route("**/api/studio/command", (route) => {
@@ -273,6 +273,18 @@ test.describe("Queue", () => {
     await expect(page.getByText('Added "Found song".')).toBeVisible();
     await page.getByRole("button", { name: "Done" }).click();
     await expect.poll(() => mock.commands.slice(1)).toEqual(["autodj.skip", "autodj.move", "autodj.remove", "autodj.move", "autodj.move", "autodj.queue"]);
+  });
+
+  test("pauses the music and resumes it", async ({ page }) => {
+    const mock = fresh();
+    await open(page, mock);
+    await goLive(page);
+    await page.getByRole("button", { name: "Pause music" }).click();
+    await expect(page.getByText("Music paused")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Skip" })).toBeDisabled();
+    await page.getByRole("button", { name: "Resume music" }).click();
+    await expect(page.getByText("Now playing")).toBeVisible();
+    expect(mock.commands.slice(1)).toEqual(["autodj.pause", "autodj.resume"]);
   });
 
   for (const theme of THEMES) {

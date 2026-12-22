@@ -153,6 +153,8 @@ const HANDLERS: Handlers = {
   "autodj.skip": unchanged,
   "autodj.move": unchanged,
   "autodj.remove": unchanged,
+  "autodj.pause": unchanged,
+  "autodj.resume": unchanged,
   "replay.marker": unchanged,
 };
 
@@ -161,12 +163,14 @@ function applyToState(snap: StudioSnapshot, cmd: StudioCommand, at: number): Stu
   return handler(snap, cmd.payload, at);
 }
 
-/** A command that changes what Auto-DJ plays next. */
-export function isQueueCommand(command: StudioCommand): command is QueueCommand {
-  return command.type === "autodj.skip" || command.type === "autodj.queue" || command.type === "autodj.move" || command.type === "autodj.remove";
-}
+const QUEUE_TYPES = ["autodj.skip", "autodj.queue", "autodj.move", "autodj.remove", "autodj.pause", "autodj.resume"] as const;
 
-export type QueueCommand = Extract<StudioCommand, { readonly type: "autodj.skip" | "autodj.queue" | "autodj.move" | "autodj.remove" }>;
+export type QueueCommand = Extract<StudioCommand, { readonly type: (typeof QUEUE_TYPES)[number] }>;
+
+/** A command that changes what Auto-DJ plays, or when. */
+export function isQueueCommand(command: StudioCommand): command is QueueCommand {
+  return (QUEUE_TYPES as readonly string[]).includes(command.type);
+}
 
 /**
  * Applies one command to a snapshot. The command takes effect at

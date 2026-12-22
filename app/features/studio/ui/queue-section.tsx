@@ -20,18 +20,28 @@ function timing(track: QueueTrack, nowMs: number): string {
   return into < track.outroStartsInMs ? `${left}. Outro in ${clockText(track.outroStartsInMs - into)}.` : `${left}. Outro.`;
 }
 
-function NowPlaying({ track, offsetMs, busy, skip }: { track: QueueTrack; offsetMs: number; busy: boolean; skip: () => void }) {
-  const now = useNow(true) + offsetMs;
+type NowPlayingProps = { track: QueueTrack; queue: Queue; busy: boolean; change: QueueState["change"] };
+
+function NowPlaying({ track, queue, busy, change }: NowPlayingProps) {
+  const ticking = useNow(true) + queue.offsetMs;
+  const paused = queue.pausedAtMs !== null;
+  const now = queue.pausedAtMs ?? ticking;
+  const run = (type: string) => () => void change({ type, payload: {} });
   return (
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
       <div className="flex min-w-0 flex-1 basis-48 flex-col">
-        <span className="text-caption font-semibold text-fg-muted">Now playing</span>
+        <span className="text-caption font-semibold text-fg-muted">{paused ? "Music paused" : "Now playing"}</span>
         <span className="font-semibold break-anywhere">{nameOf(track)}</span>
         <span className="text-fg-muted tabular-nums">{timing(track, now)}</span>
       </div>
-      <Button disabled={busy} focusableWhenDisabled onClick={skip}>
-        Skip
-      </Button>
+      <span className="flex flex-wrap gap-2">
+        <Button disabled={busy} focusableWhenDisabled onClick={run(paused ? "autodj.resume" : "autodj.pause")}>
+          {paused ? "Resume music" : "Pause music"}
+        </Button>
+        <Button disabled={busy || paused} focusableWhenDisabled onClick={run("autodj.skip")}>
+          Skip
+        </Button>
+      </span>
     </div>
   );
 }
@@ -97,7 +107,7 @@ function Body({ queue, busy, change }: { queue: Queue; busy: boolean; change: Qu
   const [current, ...next] = queue.items;
   return (
     <>
-      {current === undefined ? null : <NowPlaying track={current} offsetMs={queue.offsetMs} busy={busy} skip={() => void change({ type: "autodj.skip", payload: {} })} />}
+      {current === undefined ? null : <NowPlaying track={current} queue={queue} busy={busy} change={change} />}
       {next.length === 0 ? <p className="text-fg-muted">The queue is empty. Auto-DJ will choose the next track.</p> : <Upcoming tracks={next} busy={busy} change={change} />}
     </>
   );

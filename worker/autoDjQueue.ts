@@ -3,6 +3,7 @@ import {
   changeableItems,
   editTimeline,
   onAirItem,
+  playableItems,
   upcomingItems,
   type AutoDjItem,
   type AutoDjMix,
@@ -25,6 +26,20 @@ export interface QueueTools {
 }
 
 type Tick = (channelId: string) => Promise<{ state: AutoDjState; now: number }>;
+
+/** What the play history should list ahead of now: what will be heard, without a paused track that carries on. */
+const planned = (state: AutoDjState, nowUtcMs: number): readonly AutoDjItem[] =>
+  playableItems(state).filter((entry) => entry.item.startUtcMs > nowUtcMs && entry.item.cueInMs <= (entry.cue.cueInMs ?? 0));
+
+/** Ends a pause whose show is over, so nothing a DJ left behind keeps the station silent. */
+export async function endStalePause(deps: AutoDjDeps, mixOf: QueueTools["mixOf"], channelId: string, state: AutoDjState): Promise<boolean> {
+  if (state.pausedAtUtcMs === undefined || (await deps.live?.(channelId)) !== false) return false;
+  const [transitions, loudness] = await Promise.all([deps.settings("transitions"), deps.settings("loudness")]);
+  const now = deps.now();
+  const stored = await deps.store.read(channelId);
+  const next = editTimeline(state, { type: "resume" }, { channelId, nowUtcMs: now, delayMs: 0, mix: mixOf(transitions, loudness) });
+  return next !== null && (await deps.store.save(channelId, JSON.stringify(next), stored.revision, now));
+}
 
 /** A track position as time after the item starts, at normal speed. */
 const sinceStart = (entry: AutoDjItem, positionMs: number | null): number | null =>
@@ -49,6 +64,8 @@ export function djQueue(deps: AutoDjDeps, tick: Tick, tools: QueueTools): Pick<A
   /** The change a command asks for, with the added track looked up. `null`: the track has gone. */
   const editOf = async (command: QueueCommand): Promise<QueueEdit | null> => {
     if (command.type === "autodj.skip") return { type: "skip" };
+    if (command.type === "autodj.pause") return { type: "pause" };
+    if (command.type === "autodj.resume") return { type: "resume" };
     if (command.type === "autodj.move") return { type: "move", ...command.payload };
     if (command.type === "autodj.remove") return { type: "remove", ...command.payload };
     const row = await deps.store.track(command.payload.trackId);
@@ -57,9 +74,7 @@ export function djQueue(deps: AutoDjDeps, tick: Tick, tools: QueueTools): Pick<A
   };
 
   /** Changes the timeline as a DJ asked. Another writer getting there first means reading again, a few times. */
-  const change = async (channelId: string, command: QueueCommand, delayMs: number): Promise<void> => {
-    const edit = await editOf(command);
-    if (edit === null) return;
+  const apply = async (channelId: string, edit: QueueEdit, delayMs: number): Promise<void> => {
     const [{ commandSaveAttempts }, transitions, loudness] = await Promise.all([
       deps.settings("studioProtocol"),
       deps.settings("transitions"),
@@ -75,7 +90,7 @@ export function djQueue(deps: AutoDjDeps, tick: Tick, tools: QueueTools): Pick<A
       if (next === null) return;
       if (await deps.store.save(channelId, JSON.stringify(next), stored.revision, now)) {
         // The history noted the old plan for what had not started yet.
-        await deps.requeued?.(channelId, now, next.items.filter((entry) => entry.item.startUtcMs > now).map(playedOf));
+        await deps.requeued?.(channelId, now, planned(next, now).map(playedOf));
         await tick(channelId);
         return;
       }
@@ -83,17 +98,25 @@ export function djQueue(deps: AutoDjDeps, tick: Tick, tools: QueueTools): Pick<A
     throw new Error("the queue kept changing");
   };
 
+  const change = async (channelId: string, command: QueueCommand, delayMs: number): Promise<void> => {
+    const edit = await editOf(command);
+    if (edit !== null) await apply(channelId, edit, delayMs);
+  };
+
   return {
     change,
     async queue(channelId, delayMs): Promise<DjQueue> {
-      const { state, now } = await tick(channelId);
-      const changeable = new Set(changeableItems(state, now, delayMs));
+      const { state, now: clock } = await tick(channelId);
+      // While paused, the list stands still at the pause.
+      const paused = state.pausedAtUtcMs !== undefined;
+      const now = Math.min(clock, state.pausedAtUtcMs ?? clock);
+      const changeable = new Set(changeableItems(state, now, paused && now < clock ? 0 : delayMs));
       // During a fade the outgoing track is still on the timeline; the DJ's list starts at the one that took over.
       const from = onAirItem(state, now)?.item.startUtcMs ?? now;
       const items = upcomingItems(state, now)
         .filter((entry) => entry.item.startUtcMs >= from)
         .map((entry) => queueEntry(entry, changeable.has(entry)));
-      return { serverTimeUtcMs: now, items };
+      return { serverTimeUtcMs: now, paused, items };
     },
   };
 }
