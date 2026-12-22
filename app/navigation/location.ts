@@ -31,15 +31,23 @@ export function useSearch(): string {
 const LEAVE = "euno:leave";
 
 /** Moves to another screen without reloading the page, and adds one history entry. */
-export function navigate(path: string): void {
+export function navigate(path: string, options: NavigateOptions = {}): void {
   if (window.location.pathname + window.location.search === path) return;
-  if (window.dispatchEvent(new CustomEvent(LEAVE, { cancelable: true, detail: () => move(path) }))) move(path);
+  const go = () => move(path, options);
+  if (options.force === true || window.dispatchEvent(new CustomEvent(LEAVE, { cancelable: true, detail: go }))) go();
 }
 
+export type NavigateOptions = {
+  /** Stay where the page is scrolled: for opening a record or a filter on the same screen. */
+  readonly keepScroll?: boolean;
+  /** Do not ask the screen first: for a move that follows a save. */
+  readonly force?: boolean;
+};
+
 /** Entries are numbered so an unsaved screen can undo a Back exactly (the other half is `shared/ui/history-entry.ts`). */
-function move(path: string): void {
+function move(path: string, options: NavigateOptions): void {
   const at: unknown = (window.history.state as { eunoAt?: unknown } | null)?.eunoAt;
   window.history.pushState({ eunoAt: (typeof at === "number" ? at : 0) + 1 }, "", path);
   window.dispatchEvent(new Event(CHANGE));
-  window.scrollTo(0, 0);
+  if (options.keepScroll !== true) window.scrollTo(0, 0);
 }

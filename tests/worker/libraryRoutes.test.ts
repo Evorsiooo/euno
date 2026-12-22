@@ -54,7 +54,9 @@ describe("Library routes", () => {
     expect((await t.call("POST", "/api/admin/library/delete", admin, { ids: [id] })).status).toBe(200);
     expect((await list(t, admin)).tracks).toEqual([]);
     expect(t.deleted).toEqual([]);
-    expect((await t.db.query("SELECT id FROM stored_objects")).rows).toHaveLength(1);
+    // The audio leaves the inventory and stays noted for the clean-up sweep.
+    expect((await t.db.query("SELECT id FROM stored_objects")).rows).toEqual([]);
+    expect((await t.db.query("SELECT id FROM pending_uploads")).rows).toHaveLength(1);
   });
 
   it("searches title, artist and album in any case, treats % and _ as plain letters, and filters jingles", async () => {
@@ -165,7 +167,7 @@ describe("Library routes", () => {
     ]);
   });
 
-  it("keeps the stored-object row when the bucket cannot delete, and ignores unknown or repeated ids", async () => {
+  it("keeps a note of audio the bucket could not delete, and ignores unknown or repeated ids", async () => {
     const t = build();
     const admin = await adminCookie(t);
     const a = await t.track(1);
@@ -175,7 +177,33 @@ describe("Library routes", () => {
     });
     expect(res.status).toBe(200);
     expect((await list(t, admin)).tracks).toEqual([]);
-    expect((await t.db.query("SELECT id FROM stored_objects")).rows).toHaveLength(1);
+    expect((await t.db.query("SELECT id FROM pending_uploads")).rows).toHaveLength(1);
+  });
+
+  it("gives the playlists of each track, marks those a scheduled show plays, and reads one track by id", async () => {
+    const t = build();
+    const admin = await adminCookie(t);
+    const a = await t.track(1);
+    const b = await t.track(2);
+    await t.db.execute("INSERT INTO playlists (id, name, mode, weight, jingle_mode, enabled, created_at_utc_ms) VALUES ('p', 'Morning', 'general', 1, 0, 1, 1)");
+    await t.db.execute("INSERT INTO playlist_tracks (playlist_id, track_id, position) VALUES ('p', ?, 1)", [a]);
+    type Row = { id: string; playlists: string[]; inShow: boolean };
+    const read = async (query: string) => (await (await t.call("GET", `/api/admin/library${query}`, admin)).json<{ tracks: Row[] }>()).tracks;
+    expect((await read("")).map((r) => [r.id, r.playlists, r.inShow])).toEqual([[b, [], false], [a, ["Morning"], false]]);
+    await t.db.execute("INSERT INTO shows (id, title, description, dj_ids_json, start_date, start_time, duration_minutes, repeat, skip_dates_json, playlist_id, created_at_utc_ms) VALUES ('s', 'Show', '', '[]', '2020-01-01', '10:00', 60, 'weekly', '[]', 'p', 1)");
+    expect((await read(`?id=${a}`)).map((r) => [r.id, r.inShow])).toEqual([[a, true]]);
+    expect(await read("?id=00000000-0000-0000-0000-000000000000")).toEqual([]);
+  });
+
+  it("finds letters outside plain English whatever their case or form", async () => {
+    const t = build();
+    const admin = await adminCookie(t);
+    const id = await t.track(1);
+    const edit = { id, title: "\u00c9t\u00e9 \u00e0 Gen\u00e8ve", artist: "BJ\u00d6RK", album: "", cues: { startMs: null, introMs: null, outroMs: null, endMs: null }, isJingle: false, allowLoopMix: false };
+    expect((await t.call("POST", "/api/admin/library/edit", admin, edit)).status).toBe(200);
+    for (const term of ["\u00e9t\u00e9", "E\u0301TE\u0301", "bj\u00f6rk"]) {
+      expect((await (await t.call("GET", `/api/admin/library?search=${encodeURIComponent(term)}`, admin)).json<{ tracks: unknown[] }>()).tracks, term).toHaveLength(1);
+    }
   });
 
   it("refuses more tracks than the bulk setting allows, and bad ids", async () => {
