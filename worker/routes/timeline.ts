@@ -13,11 +13,32 @@ export interface PublicTimeline {
   readonly tracks: Readonly<Record<string, { readonly title: string; readonly artist: string; readonly album: string; readonly coverUrl: string | null }>>;
 }
 
+/** One upcoming track as the live DJ sees it, jingles included. */
+export interface QueueEntry {
+  readonly itemId: string;
+  readonly title: string;
+  readonly artist: string;
+  readonly startUtcMs: number;
+  readonly durationMs: number;
+  /** Ms after `startUtcMs` when the singing starts and when the outro begins; null when not set. */
+  readonly introEndsInMs: number | null;
+  readonly outroStartsInMs: number | null;
+  /** It can still be moved or removed. */
+  readonly changeable: boolean;
+}
+
+export interface DjQueue {
+  readonly serverTimeUtcMs: number;
+  /** The track on air first, when there is one. */
+  readonly items: readonly QueueEntry[];
+}
+
 /** What the timeline route needs from the host (built in `worker/autoDj.ts`). */
 export interface AutoDjRuntime {
   timeline(channelId: string): Promise<PublicTimeline>;
   /** Brings the timeline and the now-playing row up to date. */
   refresh(channelId: string): Promise<void>;
+  queue(channelId: string, delayMs: number): Promise<DjQueue>;
   /** Carries out a DJ's skip or queue change. It takes effect `delayMs` from now. */
   change(channelId: string, command: QueueCommand, delayMs: number): Promise<void>;
 }

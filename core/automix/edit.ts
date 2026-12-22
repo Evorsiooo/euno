@@ -10,7 +10,7 @@ import type { PlayHistoryEntry } from "./trackSelector";
 export type QueueEdit =
   | { readonly type: "skip" }
   | { readonly type: "add"; readonly track: AutoDjTrack; readonly position: "next" | "end" }
-  | { readonly type: "move"; readonly itemId: string; readonly direction: "up" | "down" }
+  | ({ readonly type: "move"; readonly itemId: string } & ({ readonly direction: "up" | "down" | "top" } | { readonly ontoItemId: string }))
   | { readonly type: "remove"; readonly itemId: string };
 
 export interface EditInput {
@@ -91,15 +91,22 @@ function skip(state: AutoDjState, input: EditInput): AutoDjState | null {
   return withItems(state, rebuild([...before, cut], tail, input, cutAt), null);
 }
 
+/** Where a move asks the item at `index` to end up. */
+function targetOf(tail: readonly AutoDjItem[], index: number, edit: Extract<QueueEdit, { type: "move" }>): number {
+  if ("ontoItemId" in edit) return tail.findIndex(({ item }) => item.itemId === edit.ontoItemId);
+  if (edit.direction === "top") return 0;
+  return edit.direction === "up" ? index - 1 : index + 1;
+}
+
 function reorder(tail: readonly AutoDjItem[], edit: Extract<QueueEdit, { type: "move" | "remove" }>): readonly AutoDjItem[] | null {
   const index = tail.findIndex(({ item }) => item.itemId === edit.itemId);
-  if (index < 0) return null;
-  if (edit.type === "remove") return tail.filter((_, at) => at !== index);
-  const other = edit.direction === "up" ? index - 1 : index + 1;
   const moved = tail[index];
-  const swapped = tail[other];
-  if (moved === undefined || swapped === undefined) return null;
-  return tail.map((item, at) => (at === index ? swapped : at === other ? moved : item));
+  if (moved === undefined) return null;
+  const rest = tail.filter((_, at) => at !== index);
+  if (edit.type === "remove") return rest;
+  const target = targetOf(tail, index, edit);
+  if (target < 0 || target >= tail.length || target === index) return null;
+  return [...rest.slice(0, target), moved, ...rest.slice(target)];
 }
 
 /** The state after the change, or `null` when there is nothing to change (the track is already playing or gone). */

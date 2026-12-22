@@ -103,6 +103,30 @@ async function accepted<TBindings>(
   return Response.json({ ok: true, seq: outcome.seq, sessionId: outcome.sessionId });
 }
 
+/** `GET /api/studio/queue`: what plays now and next, for the live DJ. Never cached. */
+function queueRoute<TBindings>(services: StudioSessionRouteServices<TBindings> | undefined): RegisteredRoute<TBindings> {
+  return defineRoute({
+    method: "GET",
+    path: "/api/studio/queue",
+    auth: { mode: "required" },
+    authorize: ({ principal, input }) => hasPermission(principal, "studio:control", input.channelId),
+    rateLimit: routeRateLimit("studio.queue"),
+    inputSchema: syncSchema,
+    handler: async ({ bindings, input }) => {
+      const autoDj = services?.resolveAutoDj?.(bindings) ?? null;
+      if (autoDj === null) return unavailable();
+      try {
+        const settings = (await services?.resolveSettings?.(bindings)?.get("studioProtocol")) ?? STUDIO_PROTOCOL_GROUP.defaults;
+        const queue = await autoDj.queue(input.channelId, settings.queueDelaySeconds * 1_000);
+        return Response.json({ ok: true, ...queue }, { headers: { "cache-control": "no-store" } });
+      } catch (error) {
+        console.error("queue read failed", error);
+        return unavailable();
+      }
+    },
+  });
+}
+
 /**
  * Studio command and sync routes. A DJ who holds the channel's lease sends commands; the server
  * checks the lease and its epoch, numbers each command and stamps its time, and keeps the bounded
@@ -154,6 +178,7 @@ export function createStudioSessionRoutes<TBindings>(
         }
       },
     }),
+    queueRoute(services),
     defineRoute({
       method: "GET",
       path: "/api/studio/sync",
