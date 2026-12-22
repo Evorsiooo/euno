@@ -242,6 +242,8 @@ export const tracks = sqliteTable(
     isJingle: integer("is_jingle").notNull().default(0),
     allowLoopMix: integer("allow_loop_mix").notNull().default(0),
     createdAtUtcMs: integer("created_at_utc_ms").notNull(),
+    /** Title, artist and album folded for searching (`searchText`): SQLite lower-cases plain letters only. */
+    searchText: text("search_text").notNull().default(""),
   },
   (table) => [
     check("tracks_duration_check", sql`${table.durationMs} > 0`),

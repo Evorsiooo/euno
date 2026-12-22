@@ -265,6 +265,14 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
   const studioCohosts = createStudioCohosts(services);
   const autoDj = createAutoDjRuntime(services, images, history);
   const nowPlaying = createNowPlayingRuntime(services, autoDj);
+  // A deleted track also leaves what is about to play.
+  const libraryAndTimeline = {
+    ...library,
+    async remove(ids: readonly string[]) {
+      await library.remove(ids);
+      await autoDj.drop?.(ids).catch((error: unknown) => console.error("euno: could not take deleted tracks off the timeline", error));
+    },
+  };
   const upload = createUploadRuntime(services);
   const schedule = createScheduleRuntime(services, (id) => accounts?.service.describeAccount(id) ?? Promise.resolve(null), images);
   const updates = makeUpdatesRuntime({ settings: services.settings === undefined ? null : () => services.settings!.get("updates") });
@@ -278,14 +286,7 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
     resolvePublicReplays: () => publicReplays,
     resolveStudioCohosts: () => studioCohosts,
     resolveStorageAdmin: () => storageAdmin,
-    // A deleted track also leaves what the Auto-DJ had lined up.
-    resolveLibrary: () => ({
-      ...library,
-      remove: async (ids) => {
-        await library.remove(ids);
-        await autoDj.forget(ids).catch((error: unknown) => console.error("auto-dj could not drop deleted tracks", error));
-      },
-    }),
+    resolveLibrary: () => libraryAndTimeline,
     resolvePlaylists: () => playlists,
     resolveNowPlaying: () => nowPlaying,
     resolveUpload: () => upload,

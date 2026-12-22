@@ -74,8 +74,9 @@ export class SqlAutoDjStore implements AutoDjStore {
     return result.rowsWritten > 0;
   }
 
+  /** Channels that have a timeline. */
   async channels(): Promise<readonly string[]> {
-    const result = await this.db.query<{ channel_id: string }>("SELECT channel_id FROM auto_dj_state ORDER BY channel_id LIMIT ?", [CHUNK]);
+    const result = await this.db.query<{ channel_id: string }>("SELECT channel_id FROM auto_dj_state");
     return result.rows.map((row) => row.channel_id);
   }
 

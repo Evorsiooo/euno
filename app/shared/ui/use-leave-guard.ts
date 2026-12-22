@@ -21,11 +21,13 @@ export function useLeaveGuard(dirty: boolean, ask: (leave: () => void) => void, 
   now.current = stillDirty;
   useEffect(() => {
     if (!dirty) return undefined;
-    let shown = window.location.pathname;
+    const address = () => window.location.pathname + window.location.search;
+    // The query too: it names the open record on some screens.
+    let shown = address();
     let shownAt = entryIndex();
     // The same screen can add entries of its own (an open record in the address).
     const moved = () => {
-      shown = window.location.pathname;
+      shown = address();
       shownAt = entryIndex();
     };
     const stop = () => {
@@ -44,7 +46,7 @@ export function useLeaveGuard(dirty: boolean, ask: (leave: () => void) => void, 
     };
     // The browser has already moved: go back to this screen's entry before the screens read the address, then ask.
     const back = (event: PopStateEvent) => {
-      const target = window.location.pathname;
+      const target = address();
       if (target === shown) return;
       event.stopImmediatePropagation();
       const targetAt = entryIndex();

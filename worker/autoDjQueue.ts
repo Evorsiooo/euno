@@ -69,7 +69,7 @@ function queueEntry(entry: AutoDjItem, changeable: boolean, coverUrl: string | n
   };
 }
 
-export function djQueue(deps: AutoDjDeps, tick: Tick, tools: QueueTools): Pick<AutoDjRuntime, "change" | "queue" | "forget"> {
+export function djQueue(deps: AutoDjDeps, tick: Tick, tools: QueueTools): Pick<AutoDjRuntime, "change" | "queue" | "drop"> {
   const { toTrack, mixOf, parseState, playedOf } = tools;
   /** The change a command asks for, with the added track looked up. `null`: the track has gone. */
   const editOf = async (command: QueueCommand): Promise<QueueEdit | null> => {
@@ -114,26 +114,11 @@ export function djQueue(deps: AutoDjDeps, tick: Tick, tools: QueueTools): Pick<A
     if (edit !== null) await apply(channelId, edit, delayMs);
   };
 
-  /** One item at a time, read again each time: taking one out moves the later ones and renames them. */
-  const forget = async (trackIds: readonly string[]): Promise<void> => {
-    const gone = new Set(trackIds);
-    for (const channelId of await deps.store.channels()) {
-      const first = async (): Promise<{ item: AutoDjItem | undefined; length: number }> => {
-        const state = parseState((await deps.store.read(channelId)).stateJson);
-        return { item: changeableItems(state, state.pausedAtUtcMs ?? deps.now(), 0).find((entry) => gone.has(entry.item.trackId)), length: state.items.length };
-      };
-      let next = await first();
-      // Never more rounds than there were items, whatever another writer does meanwhile.
-      for (let rounds = next.length; next.item !== undefined && rounds > 0; rounds -= 1) {
-        await apply(channelId, { type: "remove", itemId: next.item.item.itemId }, 0);
-        next = await first();
-      }
-    }
-  };
-
   return {
     change,
-    forget,
+    async drop(trackIds) {
+      for (const channelId of await deps.store.channels()) await apply(channelId, { type: "drop", trackIds }, 0);
+    },
     async queue(channelId, delayMs): Promise<DjQueue> {
       const { state, now: clock } = await tick(channelId);
       // While paused, the list stands still at the pause.

@@ -6,6 +6,7 @@ import { emit, isActive, patch, stopAll, type Run } from "./run";
 import { isCurrentGeneration, withDeck } from "./decks";
 import { outgoingDeckFailed, recover } from "./recovery";
 import { handleStandbyFailure } from "./transitions";
+import { requestRefresh } from "./housekeeping";
 import { type MonoMs } from "../clock/time";
 import { type DeckId, type PlaybackEvent } from "./types";
 
@@ -95,6 +96,8 @@ export function onDeckError(run: Run, event: Of<"deck_error">): void {
     return;
   }
   patch(run, { randomUnit: event.randomUnit });
+  // The file may be gone (its track was deleted): the schedule is read again while the player recovers.
+  requestRefresh(run, "deck_failed");
   const { transport } = run.state;
   if (transport.kind === "fading" && transport.to === event.deck) {
     emit(run, { type: "cancel_transition", toDeck: transport.to });

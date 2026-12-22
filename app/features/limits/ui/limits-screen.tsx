@@ -1,13 +1,14 @@
 import { useState, type FormEvent } from "react";
 import { Button } from "../../../shared/ui/button";
-import { TextField } from "../../../shared/ui/field";
+import { NumberField } from "../../../shared/ui/number-field";
+import { ResetDefaults } from "../../../shared/ui/reset-defaults";
 import { Skeleton } from "../../../shared/ui/loading";
 import { SaveBar } from "../../../shared/ui/save-bar";
 import { Section } from "../../../shared/ui/section";
 import { ErrorState } from "../../../shared/ui/states";
 import { Switch } from "../../../shared/ui/toggle";
 import { TopBar } from "../../../shared/ui/top-bar";
-import { bodyOf, idOf, sameDraft, type Draft, type Problems, type Switches, type Usage } from "../model/limits";
+import { bodyOf, idOf, sameDraft, type Draft, type Problems, type Ranges, type Switches, type Usage } from "../model/limits";
 import { useLimits } from "../model/useLimits";
 import { PlanSection } from "./plan-section";
 import { StorageSection } from "./storage-section";
@@ -15,13 +16,13 @@ import { UsageRow } from "./usage-row";
 
 type Limits = ReturnType<typeof useLimits>;
 
-function MasterSwitches({ switches, problem, onChange }: { switches: Switches; problem: string | undefined; onChange: (next: Switches) => void }) {
+function MasterSwitches({ switches, ranges, tried, onChange }: { switches: Switches; ranges: Ranges; tried: boolean; onChange: (next: Switches) => void }) {
   return (
     <Section title="How limits work" description="Uploads and live voice stop at their limit. Live voice can also move to a backup provider before that. The other numbers only warn for now. The music, signing in and health checks are never stopped.">
       <Switch label="Use limits" checked={switches.limitsEnabled} onCheckedChange={(limitsEnabled) => onChange({ ...switches, limitsEnabled })} />
       <Switch label="Skip extra work and use backup voice when usage is high" checked={switches.protectionEnabled} onCheckedChange={(protectionEnabled) => onChange({ ...switches, protectionEnabled })} />
-      <TextField label="Check usage again after (seconds)" name="usage-cache" inputMode="numeric" value={switches.cacheSeconds} onChange={(e) => onChange({ ...switches, cacheSeconds: e.target.value })} />
-      <TextField label="Write counts every (seconds)" name="usage-flush" inputMode="numeric" value={switches.flushIntervalSeconds} onChange={(e) => onChange({ ...switches, flushIntervalSeconds: e.target.value })} {...(problem === undefined ? {} : { error: problem })} />
+      <NumberField label="Check usage again after (seconds)" name="usage-cache" range={ranges.cacheSeconds} checked={tried} value={switches.cacheSeconds} onChange={(e) => onChange({ ...switches, cacheSeconds: e.target.value })} />
+      <NumberField label="Write counts every (seconds)" name="usage-flush" range={ranges.flushIntervalSeconds} checked={tried} value={switches.flushIntervalSeconds} onChange={(e) => onChange({ ...switches, flushIntervalSeconds: e.target.value })} />
     </Section>
   );
 }
@@ -53,7 +54,8 @@ function Form({ usage, limits }: { usage: Usage; limits: Limits }) {
           return boxes === undefined ? null : <UsageRow key={id} row={row} boxes={boxes} problem={problems[id]} onChange={(next) => change({ ...draft, rows: { ...draft.rows, [id]: next } })} />;
         })}
       </Section>
-      <MasterSwitches switches={draft.switches} problem={problems["switches"]} onChange={(switches) => change({ ...draft, switches })} />
+      <MasterSwitches switches={draft.switches} ranges={usage.ranges} tried={problems["switches"] !== undefined} onChange={(switches) => change({ ...draft, switches })} />
+      {usage.shipped === null ? null : <ResetDefaults className="mt-4" page="how limits work" onReset={() => change({ ...draft, switches: usage.shipped ?? draft.switches })} />}
       <SaveBar result={limits.result} dirty={dirty} saving={limits.busy} onDiscard={() => { limits.clearResult(); setProblems({}); setDraft(saved); }} />
     </form>
   );

@@ -68,6 +68,31 @@ test("a settings page names a number's range on leaving the box, and can go back
   expect(saved).toEqual([]);
 });
 
+test("Enter names the range, and Sign out asks before unsaved changes are lost", async ({ page }) => {
+  await mock(page);
+  let signedOut = 0;
+  await page.route("**/api/auth/session", (route) => json(route, { ok: true, user: { role: "admin", username: "boss" } }));
+  await page.route("**/api/auth/sign-out", (route) => {
+    signedOut += 1;
+    return json(route, { success: true });
+  });
+  await openPage(page, "/admin/settings/station", { width: 1280 }, "light");
+  const limit = page.getByLabel("Request time limit (seconds)");
+  await limit.fill("500");
+  await limit.press("Enter");
+  await expect(page.getByText("Enter a number from 1 to 120.")).toBeVisible();
+  // The mock takes the save, so type something new to have an unsaved change again.
+  await page.getByLabel("Tagline").fill("Not saved yet");
+  await page.getByRole("button", { name: "Sign out" }).first().click();
+  const question = page.getByRole("dialog", { name: "Leave without saving?" });
+  await expect(question).toBeVisible();
+  expect(signedOut).toBe(0);
+  await page.getByRole("button", { name: "Leave without saving" }).click();
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await expect(question).toHaveCount(0);
+  expect(signedOut).toBe(1);
+});
+
 test("Back with unsaved changes asks, and after leaving the next Back goes further back", async ({ page }) => {
   await mock(page);
   await openPage(page, "/admin", { width: 1280 }, "light");

@@ -42,14 +42,14 @@ export interface DjQueue {
 
 /** What the timeline route needs from the host (built in `worker/autoDj.ts`). */
 export interface AutoDjRuntime {
+  /** Takes deleted tracks off every channel's timeline. */
+  drop?(trackIds: readonly string[]): Promise<void>;
   timeline(channelId: string): Promise<PublicTimeline>;
   /** Brings the timeline and the now-playing row up to date. */
   refresh(channelId: string): Promise<void>;
   queue(channelId: string, delayMs: number): Promise<DjQueue>;
   /** Carries out a DJ's skip or queue change. It takes effect `delayMs` from now. */
   change(channelId: string, command: QueueCommand, delayMs: number): Promise<void>;
-  /** Takes deleted tracks off what is still to come. */
-  forget(trackIds: readonly string[]): Promise<void>;
 }
 
 export interface TimelineRouteServices<TBindings> {

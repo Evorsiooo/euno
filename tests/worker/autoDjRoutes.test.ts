@@ -208,7 +208,7 @@ describe("a DJ changing the queue", () => {
     const runtime = createAutoDjRuntime(t.services, null, createPlayHistory(t.services));
     const before = await (await t.get("/api/timeline")).json<Timeline>();
     const gone = before.items[1]!.trackId;
-    await runtime.forget([gone]);
+    await runtime.drop!([gone]);
     const after = await (await t.get("/api/timeline")).json<Timeline>();
     // What is already playing is left to the player; nothing later is that track.
     expect(after.items[0]?.itemId).toBe(before.items[0]?.itemId);

@@ -53,6 +53,7 @@ function Form({ initial, rules, onSave, onEdit, saving, result }: { rules: Group
       </Section>
       {defaults === null ? null : (
         <ResetDefaults
+          className="mt-4"
           page="rotation"
           onReset={() => {
             onEdit();

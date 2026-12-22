@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { useGroup } from "../../../entities/settings/useGroup";
 import { field } from "../../../entities/session/json";
 import { Button } from "../../../shared/ui/button";
-import { TextField } from "../../../shared/ui/field";
 import { Skeleton } from "../../../shared/ui/loading";
 import { Notice } from "../../../shared/ui/notice";
 import { ProgressBar } from "../../../shared/ui/progress";
@@ -80,14 +79,15 @@ function CapForm({ initial, rules, saver }: { rules: GroupRules; initial: Saved;
   return (
     <form onSubmit={submit} noValidate aria-label="Storage limits" className="flex min-w-0 flex-col gap-3">
       <Switch label="Take new uploads" checked={on} onCheckedChange={(next) => (edit(), setOn(next))} />
-      <TextField
+      <NumberField
         label="Stop uploading at (GB)"
         name="storage-cap"
-        inputMode="decimal"
+        range={{ min: 0 }}
+        whole={false}
+        checked={bad}
         hint="1 GB is 1,000,000,000 bytes. Files already stored stay."
         value={cap}
         onChange={(e) => (edit(), setCap(e.target.value))}
-        {...(bad ? { error: "Enter a number from 0." } : {})}
       />
       <NumberField label="Most storages that can be added" name="storage-most" range={rules.range("maxAddedTargets")} value={most} onChange={(e) => (edit(), setMost(e.target.value))} />
       <NumberField label="Say storage is nearly full at (percent)" name="storage-warn" range={rules.range("warnAtPercent")} value={warnAt} onChange={(e) => (edit(), setWarnAt(e.target.value))} />
