@@ -32,8 +32,9 @@ const heard = (snapshot: StudioSnapshot, atUtcMs: number, tracks: ReadonlyMap<st
 /** Until when, at `atUtcMs`, listeners have had the desk and not Auto-DJ: while it sounds and for the dead-air time after. */
 async function coveredUntil(deps: DeskAirDeps, snapshot: StudioSnapshot, atUtcMs: number, tracks: ReadonlyMap<string, Track>): Promise<number> {
   if (heard(snapshot, atUtcMs, tracks) !== null) return atUtcMs;
-  // Silenced by a command, or a deck ran out on its own.
-  const quietAt = snapshot.deskQuietAtUtcMs ?? heard(snapshot, snapshot.asOfUtcMs, tracks)?.endsAtUtcMs ?? snapshot.asOfUtcMs;
+  // Silenced by a command, or a deck ran out on its own. Not knowing when, nothing counts as covered.
+  const quietAt = snapshot.deskQuietAtUtcMs ?? heard(snapshot, snapshot.asOfUtcMs, tracks)?.endsAtUtcMs;
+  if (quietAt === undefined) return snapshot.deskSinceUtcMs ?? atUtcMs;
   const holdMs = await deps.holdMs();
   return holdMs === null ? atUtcMs : Math.min(atUtcMs, quietAt + holdMs);
 }

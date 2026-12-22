@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { applyStudioCommand, createStudioSnapshot, STUDIO_PROTOCOL_VERSION, type StudioCommand, type StudioSnapshot } from "../../core";
+import { applyServerCommand } from "../../core/studio/snapshot";
+import { createStudioSnapshot, STUDIO_PROTOCOL_VERSION, type StudioCommand, type StudioSnapshot } from "../../core";
 import { makeDeskAir, type DeskAirDeps } from "../../worker/deskAir";
 
 type Body = Pick<StudioCommand, "type" | "payload">;
@@ -7,7 +8,7 @@ type Body = Pick<StudioCommand, "type" | "payload">;
 /** The desk after these commands, each taking effect at its time. */
 function desk(...commands: readonly (readonly [number, Body])[]): StudioSnapshot {
   return commands.reduce(
-    (state, [at, body], seq) => applyStudioCommand(state, { version: STUDIO_PROTOCOL_VERSION, channelId: "default", sessionId: "s", seq: seq + 1, sentAtUtcMs: at, actorId: "dj", ...body } as StudioCommand),
+    (state, [at, body], seq) => applyServerCommand(state, { version: STUDIO_PROTOCOL_VERSION, channelId: "default", sessionId: "s", seq: seq + 1, sentAtUtcMs: at, actorId: "dj", ...body } as StudioCommand, { holdMs: 8_000, loadedMs: 60_000 }),
     createStudioSnapshot(),
   );
 }
@@ -68,5 +69,13 @@ describe("what the desk puts on air", () => {
 
   it("names nothing in the dead-air time after the desk falls silent", async () => {
     expect((await setup(55_000, desk(load, play, pause)).air.nowPlaying("default"))?.snapshot.track).toBeNull();
+  });
+
+  it("clears nothing heard after a track ran out, even once something else was pressed", async () => {
+    const pressed = desk(load, play, [80_000, { type: "deck.pfl", payload: { deckId: "A", enabled: true } }]);
+    const t = setup(120_000, pressed);
+    await t.air.settle("default");
+    // The track was over at 62 s: the dead-air time after it, and nothing later.
+    expect(t.history.dropUnheard).toHaveBeenCalledWith("default", 2_000, 70_000);
   });
 });

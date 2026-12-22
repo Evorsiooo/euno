@@ -7,7 +7,7 @@ import { appendStudioCommand, createStudioCommandLog } from "../core/studio/comm
 import { parseStudioCommand } from "../core/studio/protocol";
 import { STUDIO_PROTOCOL_VERSION, type ParseStudioCommandResult, type StudioCommand, type StudioCommandLogState } from "../core/studio/protocolTypes";
 import type { StudioSubmitInput, StudioSubmitOutcome, StudioSyncOutcome } from "./routes/studio";
-import { applyStudioCommand, studioCommandEffectiveAtUtcMs, type StudioSnapshot } from "../core/studio/snapshot";
+import { applyStudioCommand, studioCommandEffectiveAtUtcMs, type StudioDeskFacts, type StudioSnapshot } from "../core/studio/snapshot";
 
 /** The part of the admin settings the studio sessions read. */
 export interface StudioSessionSettings {
@@ -19,7 +19,7 @@ export interface StudioSessionServiceOptions {
   /** Where the lease is read back, to check the sender still holds it. */
   readonly coordinator: Coordinator;
   /** The library, so a command cannot name a track that does not exist. */
-  readonly tracks?: { get(id: string): Promise<unknown> };
+  readonly tracks?: { get(id: string): Promise<{ readonly durationMs?: number } | null> };
   /** Admin settings. Without them the seed defaults apply. */
   readonly settings?: StudioSessionSettings;
   /** Receives detail for server logs. Never shown to visitors. */
@@ -161,10 +161,15 @@ export class StudioSessionService {
     return this.options.settings?.get("studioProtocol") ?? Promise.resolve(STUDIO_PROTOCOL_GROUP.defaults);
   }
 
-  /** How long a silent desk keeps listeners; without dead-air protection, for good. */
-  private async deskHoldMs(): Promise<number> {
+  /**
+   * What the desk's state needs that the command does not say: how long a silent desk keeps listeners (without
+   * dead-air protection, for good), and the length of a track being loaded.
+   */
+  private async deskFacts(command: StudioCommand): Promise<StudioDeskFacts> {
     const air = (await this.options.settings?.get("studioDefaults")) ?? STUDIO_DEFAULTS_GROUP.defaults;
-    return air.deadAirEnabled ? air.deadAirSeconds * 1_000 : Number.MAX_SAFE_INTEGER;
+    const holdMs = air.deadAirEnabled ? air.deadAirSeconds * 1_000 : Number.MAX_SAFE_INTEGER;
+    const loadedMs = command.type === "deck.load" ? (await this.options.tracks?.get(command.payload.trackId))?.durationMs : undefined;
+    return loadedMs === undefined ? { holdMs } : { holdMs, loadedMs };
   }
 
   /**
@@ -215,7 +220,7 @@ export class StudioSessionService {
     if (command === null) {
       return { status: "invalid" };
     }
-    const appended = appendStudioCommand(base, inOrder(deskDelayed(command, deskDelaySeconds(settings) * 1_000), base.snapshot.asOfUtcMs), { requireContiguous: true, deskHoldMs: await this.deskHoldMs() });
+    const appended = appendStudioCommand(base, inOrder(deskDelayed(command, deskDelaySeconds(settings) * 1_000), base.snapshot.asOfUtcMs), { requireContiguous: true, desk: await this.deskFacts(command) });
     if (!appended.ok) {
       // Cannot happen: the sequence number was just made from the log. Treated as a lost race.
       return null;

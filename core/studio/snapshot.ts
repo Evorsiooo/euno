@@ -25,6 +25,8 @@ export interface StudioDeckSnapshot {
   readonly gainDb: number;
   readonly eq: { readonly lowDb: number; readonly midDb: number; readonly highDb: number };
   readonly pfl: boolean;
+  /** The loaded track's length, as the server read it. A deck past it is silent. */
+  readonly durationMs?: number;
 }
 
 /** Full studio state after command `seq`. Serializable. */
@@ -177,31 +179,71 @@ export function isQueueCommand(command: StudioCommand): command is QueueCommand 
   return (QUEUE_TYPES as readonly string[]).includes(command.type);
 }
 
+/** What the server knows about the desk that a command does not say. */
+export interface StudioDeskFacts {
+  /** The dead-air time, after which a silent desk hands back to Auto-DJ. */
+  readonly holdMs?: number;
+  /** The length of the track a `deck.load` names. */
+  readonly loadedMs?: number;
+}
+
 /**
  * Applies one command to a snapshot. The command takes effect at
  * {@link studioCommandEffectiveAtUtcMs}; the snapshot's `asOfUtcMs` never
  * moves backward, so a late-arriving command with an earlier time does not
  * rewind it.
  */
-export function applyStudioCommand(snapshot: StudioSnapshot, command: StudioCommand, deskHoldMs = 0): StudioSnapshot {
+export function applyStudioCommand(snapshot: StudioSnapshot, command: StudioCommand): StudioSnapshot {
+  return applyServerCommand(snapshot, command, {});
+}
+
+/** {@link applyStudioCommand}, with what only the server knows about the desk. */
+export function applyServerCommand(snapshot: StudioSnapshot, command: StudioCommand, desk: StudioDeskFacts): StudioSnapshot {
   const at = studioCommandEffectiveAtUtcMs(command);
   const next = applyToState(snapshot, command, at);
   const queueSeq = isQueueCommand(command) ? command.seq : next.queueSeq;
-  return trackDesk(snapshot, { ...next, queueSeq, seq: command.seq, asOfUtcMs: Math.max(snapshot.asOfUtcMs, at) }, at, deskHoldMs);
+  const applied = { ...next, queueSeq, seq: command.seq, asOfUtcMs: Math.max(snapshot.asOfUtcMs, at) };
+  return trackDesk(snapshot, command.type === "deck.load" ? withLength(applied, command.payload.deckId, desk.loadedMs) : applied, at, desk.holdMs ?? 0);
 }
 
-/** Whether any deck can be heard: playing, and let through by the crossfader. */
-function deskSounds({ decks, crossfader }: StudioSnapshot): boolean {
+function without<T extends object, K extends keyof T>(value: T, key: K): Omit<T, K> & Partial<Pick<T, K>> {
+  const copy: Partial<T> = { ...value };
+  delete copy[key];
+  return copy as Omit<T, K> & Partial<Pick<T, K>>;
+}
+
+function withLength(snap: StudioSnapshot, id: StudioDeckId, durationMs: number | undefined): StudioSnapshot {
+  return withDeck(snap, id, (d) => (durationMs === undefined ? without(d, "durationMs") : { ...d, durationMs }));
+}
+
+/** When each deck the crossfader lets through runs out, or ran out: `Infinity` when its length is not known. */
+function deckEnds({ decks, crossfader }: StudioSnapshot, fromUtcMs: number): number[] {
   const fader = computeCrossfaderGains(crossfader.position, crossfader.curve);
-  return (decks.A.playing && fader.deckAGain >= 0.001) || (decks.B.playing && fader.deckBGain >= 0.001);
+  return ([[decks.A, fader.deckAGain], [decks.B, fader.deckBGain]] as const).flatMap(([deck, share]) => {
+    if (!deck.playing || share < 0.001) return [];
+    const endsAt = deck.durationMs === undefined ? Infinity : deck.positionAtUtcMs + deck.durationMs - deck.positionMs;
+    // Over before the time asked about: it was not sounding then.
+    return endsAt > fromUtcMs ? [endsAt] : [];
+  });
+}
+
+const deskSounds = (snap: StudioSnapshot, atUtcMs: number): boolean => deckEnds(snap, atUtcMs).length > 0;
+
+/** When a desk that is silent at `at` fell silent: at the last command that silenced it, or when the last track ran out. */
+function quietSince(before: StudioSnapshot, at: number): number | undefined {
+  const ranOut = deckEnds(before, before.asOfUtcMs);
+  return ranOut.length > 0 ? Math.min(at, Math.max(...ranOut)) : before.deskQuietAtUtcMs;
 }
 
 /** Keeps `deskSinceUtcMs` and `deskQuietAtUtcMs` true across a command. */
 function trackDesk(before: StudioSnapshot, after: StudioSnapshot, at: number, holdMs: number): StudioSnapshot {
-  const sounds = deskSounds(after);
-  if (sounds === deskSounds(before)) return after;
-  if (!sounds) return { ...after, deskQuietAtUtcMs: at };
-  const { deskQuietAtUtcMs: quietAt, ...rest } = after;
-  const resumed = quietAt !== undefined && at - quietAt <= holdMs && before.deskSinceUtcMs !== undefined;
-  return resumed ? rest : { ...rest, deskSinceUtcMs: at };
+  const sounded = deskSounds(before, at);
+  const quietAt = sounded ? undefined : quietSince(before, at);
+  const rest = without(after, "deskQuietAtUtcMs");
+  if (!deskSounds(after, at)) {
+    const silentFrom = sounded ? at : quietAt;
+    return silentFrom === undefined ? rest : { ...rest, deskQuietAtUtcMs: silentFrom };
+  }
+  const resumed = sounded || (quietAt !== undefined && at - quietAt <= holdMs);
+  return resumed && before.deskSinceUtcMs !== undefined ? rest : { ...rest, deskSinceUtcMs: at };
 }
