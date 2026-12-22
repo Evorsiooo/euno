@@ -1,4 +1,5 @@
 import { mediaMs, type DeckId, type MonoMs, type PlaybackCommand, type PlaybackEvent } from "../../../../core";
+import { equalPower } from "./fadeCurve";
 
 /** The part of an audio element the player uses. A real `HTMLAudioElement` fits; tests pass a fake. */
 export interface DeckElement {
@@ -21,6 +22,7 @@ export interface GainLike {
   cancelScheduledValues(time: number): unknown;
   setValueAtTime(value: number, time: number): unknown;
   linearRampToValueAtTime(value: number, time: number): unknown;
+  setValueCurveAtTime?(values: Float32Array, time: number, duration: number): unknown;
   value: number;
 }
 
@@ -329,8 +331,9 @@ export class DeckHost {
       g.cancelScheduledValues(0);
       g.setValueAtTime(from, context.currentTime);
       g.setValueAtTime(from, when);
-      if (fadeS > 0) g.linearRampToValueAtTime(to, when + fadeS);
-      else g.setValueAtTime(to, when);
+      if (fadeS <= 0) g.setValueAtTime(to, when);
+      else if (cmd.curve === "equal_power" && g.setValueCurveAtTime !== undefined) g.setValueCurveAtTime(equalPower(from, to), when, fadeS);
+      else g.linearRampToValueAtTime(to, when + fadeS);
     };
     this.outgoing[cmd.toDeck] = { deck: cmd.fromDeck, gain: cmd.fromGain };
     ramp(cmd.toDeck, 0, cmd.toGain);

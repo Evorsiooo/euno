@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from "react";
 import { browserEngine } from "./engine";
+import { watchHealth } from "./health";
 import { PlaybackSession, type PlayerSnapshot, type PlayerSources } from "./playbackSession";
 import { PLAYER_FALLBACK, type PlayerSettings } from "./playerSettings";
+import { keepQuality, QualityControl, storedQuality, type QualityChoice } from "./quality";
 import { keepOneTabPlaying, tabLockName } from "./tabs";
 import type { ChannelLike, TimelineItem } from "../../../../core";
 
@@ -37,6 +39,7 @@ export function configurePlayer(next: { channelId?: string; sources?: PlayerSour
   if (next.settings !== undefined) {
     config.settings = next.settings;
     session?.applySettings(next.settings);
+    quality?.configure(next.settings.tiers);
   }
   emit();
 }
@@ -45,6 +48,70 @@ let session: PlaybackSession | null = null;
 let leaveTabs: () => void = () => undefined;
 /** The session's audio context, started by the press that made it. */
 let audio: AudioContext | null = null;
+let quality: QualityControl | null = null;
+let stopHealth: () => void = () => undefined;
+let choice: QualityChoice | null = null;
+const choiceListeners = new Set<() => void>();
+const kept = (): Storage | undefined => (typeof localStorage === "undefined" ? undefined : localStorage);
+const currentChoice = (): QualityChoice => (choice ??= storedQuality(kept()));
+
+/** The listener's audio quality: Auto follows the device, Full and Lite hold it. */
+export function setPlayerQuality(next: QualityChoice): void {
+  choice = next;
+  keepQuality(kept(), next);
+  quality?.choose(next);
+  for (const listener of [...choiceListeners]) listener();
+}
+
+export function usePlayerQuality(): QualityChoice {
+  return useSyncExternalStore(
+    (listener) => {
+      choiceListeners.add(listener);
+      return () => choiceListeners.delete(listener);
+    },
+    currentChoice,
+    () => "auto",
+  );
+}
+
+/** Watches how the device keeps up while it plays, and lightens the mix when it does not. */
+function watchQuality(created: PlaybackSession): void {
+  const control = new QualityControl({
+    choice: currentChoice(),
+    config: config.settings.tiers,
+    monoNow: () => performance.now(),
+    fading: () => created.machineState().transport.kind === "fading",
+    apply: (tier) => created.setTier(tier),
+  });
+  quality = control;
+  // Each time the sound breaks off counts once.
+  let broken = 0;
+  let before = created.getSnapshot().status;
+  created.subscribe(() => {
+    const status = created.getSnapshot().status;
+    if (before === "playing" && (status === "recovering" || status === "buffering")) broken += 1;
+    before = status;
+  });
+  stopHealth = watchHealth(
+    {
+      setTimeout: (run, ms) => window.setTimeout(run, ms),
+      clearTimeout: (id) => window.clearTimeout(id),
+      requestFrame: (run) => window.requestAnimationFrame(run),
+      monoNow: () => performance.now(),
+      hidden: () => document.visibilityState === "hidden",
+    },
+    () => config.settings.healthSampleMs,
+    () => {
+      const count = broken;
+      broken = 0;
+      return count;
+    },
+    (sample) => {
+      // A silent player says nothing about the device.
+      if (created.getSnapshot().wantsPlay) control.sample(sample);
+    },
+  );
+}
 const listeners = new Set<() => void>();
 const IDLE: PlayerSnapshot = { status: "idle", wantsPlay: false, current: null, next: null, idlePrompt: false };
 
@@ -139,6 +206,7 @@ export function ensureSession(): PlaybackSession | null {
   });
   session.subscribe(emit);
   applyKeptVolume(session);
+  watchQuality(session);
   const channelName = tabLockName(config.channelId);
   leaveTabs = keepOneTabPlaying(session, {
     // Only has to differ from the other open tabs.
@@ -173,6 +241,10 @@ export function currentSession(): PlaybackSession | null {
 export function resetPlayerForTests(): void {
   leaveTabs();
   leaveTabs = () => undefined;
+  stopHealth();
+  stopHealth = () => undefined;
+  quality = null;
+  choice = null;
   session?.close();
   session = null;
   config.sources = null;

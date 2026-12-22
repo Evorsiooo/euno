@@ -1,4 +1,4 @@
-import type { AfkGuardConfig, PlaybackMachineConfig } from "../../../../core";
+import type { AfkGuardConfig, PlaybackMachineConfig, TierLadderConfig } from "../../../../core";
 import { field } from "../../../entities/session/json";
 
 /** What the player reads from the public settings answer (`GET /api/station-settings`). */
@@ -14,6 +14,10 @@ export type PlayerSettings = {
   readonly clockMaxRttMs: number;
   /** The fade when playback moves to another tab. */
   readonly handoffFadeMs: number;
+  /** When a struggling device drops to a lighter mix; missing values keep the ladder's own. */
+  readonly tiers: Partial<TierLadderConfig>;
+  /** How often the player looks at how well the device is keeping up. */
+  readonly healthSampleMs: number;
   /** The station's request time limit in seconds (the `station` group). */
   readonly requestTimeoutSeconds: number | undefined;
 };
@@ -31,6 +35,8 @@ export const PLAYER_FALLBACK: PlayerSettings = {
   clockSamples: 3,
   clockMaxRttMs: 2_000,
   handoffFadeMs: 300,
+  tiers: {},
+  healthSampleMs: 5_000,
   requestTimeoutSeconds: undefined,
 };
 
@@ -70,6 +76,19 @@ const DRIFT_KEYS = [
   "conservativeRateMax",
 ] as const;
 
+const TIER_KEYS = [
+  "stepDownCooldownMs",
+  "stepUpCooldownMs",
+  "stepDownSampleCount",
+  "stepUpSampleCount",
+  "pressureFrameDropRatio",
+  "healthyFrameDropRatio",
+  "pressureAudioGlitchCount",
+  "healthyAudioGlitchCount",
+  "pressureEventLoopLagMs",
+  "healthyEventLoopLagMs",
+] as const;
+
 function numbersOf(source: unknown, keys: readonly string[]): Record<string, number> {
   const out: Record<string, number> = {};
   for (const key of keys) {
@@ -85,6 +104,7 @@ export function playerSettingsFromAnswer(body: unknown): PlayerSettings {
   const machine = {
     ...numbersOf(field(body, "settings", "playback"), MACHINE_KEYS),
     ...(Object.keys(driftServo).length === 0 ? {} : { driftServo }),
+    ...numbersOf(field(body, "settings", "transitions"), ["minimalMaxCrossfadeMs"]),
   };
   const clocks = field(body, "settings", "clocks");
   const player = field(body, "settings", "player");
@@ -104,6 +124,8 @@ export function playerSettingsFromAnswer(body: unknown): PlayerSettings {
     clockSamples: numberIn(field(clocks, "clientClockSamples"), 1, 50) ?? PLAYER_FALLBACK.clockSamples,
     clockMaxRttMs: numberIn(field(clocks, "serverMaxRttMs"), 0, Number.MAX_SAFE_INTEGER) ?? PLAYER_FALLBACK.clockMaxRttMs,
     handoffFadeMs: numberIn(field(field(body, "settings", "tabOwnership"), "handoffFadeMs"), 0, 10_000) ?? PLAYER_FALLBACK.handoffFadeMs,
+    tiers: numbersOf(field(body, "settings", "deviceTiers"), TIER_KEYS),
+    healthSampleMs: numberIn(field(field(body, "settings", "deviceTiers"), "sampleIntervalMs"), 1_000, 600_000) ?? PLAYER_FALLBACK.healthSampleMs,
     requestTimeoutSeconds: numberIn(field(field(body, "settings", "station"), "requestTimeoutSeconds"), 1, Number.MAX_SAFE_INTEGER),
   };
 }

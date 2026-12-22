@@ -6,7 +6,7 @@ import { Dialog } from "../../../shared/ui/dialog";
 import { VisuallyHidden } from "../../../shared/ui/visually-hidden";
 import { togglePlayback, useListenerActivity } from "../model/controls";
 import { attachMediaSession, type MediaInfo } from "../model/mediaSession";
-import { currentSession, ensureSession, setPlayerVolume, toggleMute, trackInfoFor, usePlayerAvailable, usePlayerChecking, usePlayerSnapshot, usePlayerVolume } from "../model/runtime";
+import { currentSession, ensureSession, setPlayerVolume, toggleMute, trackInfoFor, usePlayerAvailable, usePlayerChecking, usePlayerSnapshot, usePlayerVolume, setPlayerQuality, usePlayerQuality } from "../model/runtime";
 import { showsPause, statusWords } from "../model/wording";
 import { useNowPlayingHistory } from "./use-now-playing-history";
 import { NowPlayingView, type PlayerView } from "./now-playing-view";
@@ -121,6 +121,7 @@ export function PlayerBar({ voice = NO_VOICE, isAdmin = false }: { voice?: Voice
   const { view, media: info } = useView(name);
   const snap = usePlayerSnapshot();
   const volume = usePlayerVolume();
+  const quality = usePlayerQuality();
   const [open, setOpen] = useNowPlayingHistory();
 
   useEffect(() => {
@@ -147,7 +148,7 @@ export function PlayerBar({ voice = NO_VOICE, isAdmin = false }: { voice?: Voice
         <span role="status">{info === null ? "" : `Now playing: ${info.title}${info.artist === "" ? "" : ` by ${info.artist}`}`}</span>
       </VisuallyHidden>
       <Dialog open={open} onOpenChange={setOpen} title="Now playing" closeLabel="Close">
-        <NowPlayingView view={view} voice={voice} volume={volume} onVolume={setPlayerVolume} onMute={toggleMute} onToggle={onToggle} />
+        <NowPlayingView view={view} voice={voice} volume={volume} onVolume={setPlayerVolume} onMute={toggleMute} onToggle={onToggle} quality={quality} onQuality={setPlayerQuality} />
       </Dialog>
       <Dialog open={snap.idlePrompt} onOpenChange={(next) => { if (!next) currentSession()?.pause(); }} title="Are you still listening?" closeLabel="Stop">
         <Button variant="primary" size="primary" onClick={() => currentSession()?.confirmListening()}>

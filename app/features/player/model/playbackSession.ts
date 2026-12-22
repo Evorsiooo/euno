@@ -16,9 +16,11 @@ import {
   type PlaybackState,
   type PlaybackStatus,
   type ScheduledTimelineItem,
+  type TierCapabilities,
   type TimelineItem,
 } from "../../../../core";
 import { syncServerClock } from "./clockSync";
+import { limitedRequest } from "./limitedRequest";
 import { DeckHost, type AudioContextLike, type DeckElement, type DeckTimers } from "./deckHost";
 import { PLAYER_FALLBACK, type PlayerSettings } from "./playerSettings";
 
@@ -109,10 +111,7 @@ export class PlaybackSession {
       canPreservePitch: options.canPreservePitch,
     });
     // A device that cannot keep pitch when speed changes must not do tempo matching (ADR 0001, decision 9).
-    if (!options.canPreservePitch) {
-      const caps = { ...this.state.tier, allowTempoMatch: false };
-      this.state = reducePlayback(this.state, { type: "tier_changed", now: monoMs(options.monoNow()), tier: caps }, this.settings.machine).state;
-    }
+    if (!options.canPreservePitch) this.setTier(this.state.tier);
     this.stopPage = options.page.onWake(() => this.dispatch((now) => ({ type: "woke", now, randomUnit: this.o.random() })));
     this.afkTimer = options.timers.setInterval(() => this.tickIdle(), this.settings.idleCheckIntervalMs);
   }
@@ -210,6 +209,12 @@ export class PlaybackSession {
     this.runAfk({ type: "update_config", config: settings.afk, nowMonoMs: this.o.monoNow() });
   }
 
+  /** What this device can do now: applies from the next transition on. */
+  setTier(tier: TierCapabilities): void {
+    const allowed = this.o.canPreservePitch ? tier : { ...tier, allowTempoMatch: false };
+    this.dispatch((now) => ({ type: "tier_changed", now, tier: allowed }));
+  }
+
   /** Lets another controller (live voice) send the machine an event. */
   dispatch = (build: (now: MonoMs) => PlaybackEvent): void => {
     if (this.closed) return;
@@ -266,7 +271,7 @@ export class PlaybackSession {
       monoNow: this.o.monoNow,
       current: () => !this.closed && mine === this.clockSeq,
       read: async () => {
-        const request = this.newRequest();
+        const request = limitedRequest(this.o.timers, this.aborts, this.settings.requestTimeoutSeconds);
         try {
           return await request.limit(this.o.sources.fetchServerTime(this.o.channelId, request.controller.signal));
         } finally {
@@ -282,7 +287,7 @@ export class PlaybackSession {
 
   private async loadTimeline(fresh = false): Promise<void> {
     if (this.clock === null && !(await this.syncClock())) return;
-    const request = this.newRequest();
+    const request = limitedRequest(this.o.timers, this.aborts, this.settings.requestTimeoutSeconds);
     this.timelineSeq += 1;
     const mine = this.timelineSeq;
     try {
@@ -297,27 +302,6 @@ export class PlaybackSession {
     } finally {
       request.done();
     }
-  }
-
-  /**
-   * One request with the station's time limit. `limit` ends the wait when the time is up or the session closes,
-   * even if the read ignores its cancel signal. `done` must be called when the request is over.
-   */
-  private newRequest(): { readonly controller: AbortController; readonly limit: <T>(read: Promise<T>) => Promise<T>; readonly done: () => void } {
-    const controller = new AbortController();
-    this.aborts.add(controller);
-    const seconds = this.settings.requestTimeoutSeconds;
-    const timer = seconds === undefined ? undefined : this.o.timers.setTimeout(() => controller.abort(), seconds * 1_000);
-    const cancelled = new Promise<never>((_, reject) => controller.signal.addEventListener("abort", () => reject(new Error("cancelled"))));
-    cancelled.catch(() => undefined);
-    return {
-      controller,
-      limit: (read) => Promise.race([read, cancelled]),
-      done: () => {
-        if (timer !== undefined) this.o.timers.clearTimeout(timer);
-        this.aborts.delete(controller);
-      },
-    };
   }
 
   private tickIdle(): void {
