@@ -17,6 +17,8 @@ export type MixerDeps = {
   readonly context: AudioContext;
   readonly duck: () => DuckSettings;
   readonly makeAudio?: () => HTMLAudioElement;
+  /** How far a file may be from its place before it jumps there, in ms. */
+  readonly driftMs?: () => number;
   /** A file could not be played. */
   readonly onFailed: () => void;
   /** A song is sounding, so an earlier failure is over. */
@@ -25,7 +27,7 @@ export type MixerDeps = {
   readonly onBlocked: () => void;
 };
 
-export function createReplayMixer({ context, duck, makeAudio = () => new Audio(), onFailed, onPlaying, onBlocked }: MixerDeps) {
+export function createReplayMixer({ context, duck, makeAudio = () => new Audio(), driftMs = () => DRIFT_MS, onFailed, onPlaying, onBlocked }: MixerDeps) {
   const master = context.createGain();
   const music = context.createGain();
   const talk = context.createAnalyser();
@@ -67,7 +69,7 @@ export function createReplayMixer({ context, duck, makeAudio = () => new Audio()
   const run = (element: HTMLAudioElement, offsetMs: number): void => {
     // Past the file's own end (its listed length is longer than its sound): leave it silent.
     if (Number.isFinite(element.duration) && offsetMs / 1_000 >= element.duration) return;
-    if (Math.abs(element.currentTime * 1_000 - offsetMs) > DRIFT_MS) element.currentTime = offsetMs / 1_000;
+    if (Math.abs(element.currentTime * 1_000 - offsetMs) > driftMs()) element.currentTime = offsetMs / 1_000;
     if (element.paused) {
       void element.play().catch((error: unknown) => {
         if ((error as { name?: string }).name === "NotAllowedError") onBlocked();
@@ -89,7 +91,7 @@ export function createReplayMixer({ context, duck, makeAudio = () => new Audio()
     /** Plays the desk's decks as they stood at `positionMs`, under the voice like the rest of the music. `null` stops them. */
     keepDesk(desk: ReplayDesk | null, positionMs: number): void {
       if (desk === null) return decks?.stop();
-      decks ??= createDeskMix({ context, output: music, driftMs: () => DRIFT_MS });
+      decks ??= createDeskMix({ context, output: music, driftMs });
       decks.update(deskAt(desk, positionMs), desk.tracks, positionMs, 1);
     },
     /** Lowers the music while the voice talks. Call often. */

@@ -299,6 +299,8 @@ export const STUDIO_PROTOCOL_GROUP = defineGroup("studioProtocol", "public", {
   deskDelaySeconds: int(8, 1, 60),
   /** How far a listener's or the DJ's deck may wander before it is moved. A move is heard. UNVALIDATED. */
   deskDriftMs: int(400, 50, 5_000),
+  /** While the DJ moves a fader, its newest value is sent this often (ms). Every send counts as a request. UNVALIDATED. */
+  deskSendEveryMs: int(500, 100, 5_000),
   /** The same while no show is live. UNVALIDATED. */
   idlePollSeconds: int(60, 5, 3_600),
   /** Most recent commands sent with each sync answer; the snapshot already holds the state they led to. */

@@ -99,6 +99,7 @@ export function useOthersInRoom(): boolean {
 let deskContext: AudioContext | null = null;
 let deskMix: ReturnType<typeof createDeskMix> | null = null;
 export const studioDesk = createDesk({
+  sendEveryMs: () => studioSettings().deskSendEveryMs,
   send: (command) => studioShow.run(command),
   mix: () => {
     if (typeof AudioContext === "undefined") return null;
