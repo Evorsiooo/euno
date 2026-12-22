@@ -105,9 +105,9 @@ async function readNeeds(signal: AbortSignal): Promise<readonly Need[] | null> {
   const limits = usage.rows
     .filter((row) => row.state !== "ok")
     .map((row) => ({ id: idOf(row), title: `${row.label} (${providerName(row.provider)})`, detail: row.state === "hard" ? "At the limit" : "Near the limit", path: "/admin/settings/limits" }));
-  const full = targets
-    .filter((target) => target.usedBytes >= target.softCapBytes)
-    .map((target) => ({ id: `storage-${target.id}`, title: "Storage is full", detail: "New uploads are stopped.", path: "/admin/settings/storage" }));
+  // Uploads go to any switched-on store with room, so they are only stopped when every such store is full.
+  const open = targets.filter((target) => target.enabled && target.usable);
+  const full = open.length > 0 && open.every((target) => target.usedBytes >= target.softCapBytes) ? [{ id: "storage", title: "Storage is full", detail: "New uploads are stopped.", path: "/admin/settings/storage" }] : [];
   return [...full, ...limits];
 }
 
@@ -126,6 +126,14 @@ function Attention({ onNavigate }: { onNavigate: (path: string) => void }) {
     );
     return () => controller.abort();
   }, [round]);
+  // Read again on coming back to the page: the person may have just fixed it in another tab.
+  useEffect(() => {
+    const again = () => {
+      if (document.visibilityState === "visible") setRound((n) => n + 1);
+    };
+    document.addEventListener("visibilitychange", again);
+    return () => document.removeEventListener("visibilitychange", again);
+  }, []);
   const retry = useCallback(() => {
     setRead({ status: "loading" });
     setRound((n) => n + 1);
