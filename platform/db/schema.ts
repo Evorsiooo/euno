@@ -234,6 +234,7 @@ export const tracks = sqliteTable(
     bpm: real("bpm"),
     energy: real("energy"),
     camelotKey: text("camelot_key"),
+    beatOffsetMs: integer("beat_offset_ms"),
     integratedLufs: real("integrated_lufs"),
     cueStartMs: integer("cue_start_ms"),
     cueIntroMs: integer("cue_intro_ms"),

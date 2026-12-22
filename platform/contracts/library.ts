@@ -26,6 +26,7 @@ export interface Track {
   readonly bpm: number | null;
   readonly energy: number | null;
   readonly camelotKey: string | null;
+  readonly beatOffsetMs: number | null;
   readonly integratedLufs: number | null;
   readonly cues: TrackCues;
   readonly isJingle: boolean;

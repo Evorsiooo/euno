@@ -13,7 +13,7 @@ const prepared = (name: string): PrepareResult => ({
   album: "",
   bpm: null,
   energy: null,
-  camelotKey: null,
+  camelotKey: null, beatOffsetMs: null,
   integratedLufs: null,
   cues: { startMs: null, introMs: null, outroMs: null, endMs: null },
 });

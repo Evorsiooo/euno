@@ -113,7 +113,7 @@ function mean(values: readonly number[]): number {
   return sum / values.length;
 }
 
-const TAPS_PER_SIDE = 6;
+const TAPS_PER_SIDE = 12;
 
 /** Windowed-sinc taps for the three in-between points of a 4x oversampler (phase 1 to 3 of 4). */
 function oversamplingTaps(): readonly Float64Array[] {

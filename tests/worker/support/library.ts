@@ -54,7 +54,7 @@ export function build(withStorage = true) {
       durationMs: 200_000,
       bpm: null,
       energy: null,
-      camelotKey: null,
+      camelotKey: null, beatOffsetMs: null,
       integratedLufs: null,
       cues: NO_CUES,
       isJingle: false,

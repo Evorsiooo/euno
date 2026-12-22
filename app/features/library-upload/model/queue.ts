@@ -37,6 +37,7 @@ function finishBodies(sent: readonly Entry[]): FinishBody[] {
       bpm: prepared.bpm,
       energy: prepared.energy,
       camelotKey: prepared.camelotKey,
+      beatOffsetMs: prepared.beatOffsetMs,
       integratedLufs: prepared.integratedLufs,
       cues: prepared.cues,
     };

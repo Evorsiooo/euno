@@ -14,6 +14,8 @@ const SLOW_HALF_WIDTH = 20;
 export interface TempoEstimate {
   readonly bpm: number | null;
   readonly confidence: number;
+  /** Where a beat falls, in ms from the start of the track (the first one at or after 0); null without a tempo. */
+  readonly beatOffsetMs: number | null;
 }
 
 export interface TempoLimits {
@@ -26,9 +28,9 @@ export interface TempoLimits {
 }
 
 /** Level (RMS, mixed to mono) in 5 ms frames from the middle of the track, and how much it moves compared with its average. */
-function levelCurve(pcm: DecodedPcm, analysisSeconds: number): { readonly env: Float64Array; readonly contrast: number } {
+function levelCurve(pcm: DecodedPcm, analysisSeconds: number): { readonly env: Float64Array; readonly contrast: number; readonly fromSample: number; readonly frame: number } {
   const first = pcm.channels[0];
-  if (first === undefined) return { env: new Float64Array(0), contrast: 0 };
+  if (first === undefined) return { env: new Float64Array(0), contrast: 0, fromSample: 0, frame: 1 };
   const frame = Math.max(1, Math.round(pcm.sampleRate / ENVELOPE_RATE));
   const wanted = Math.min(first.length, Math.round(analysisSeconds * pcm.sampleRate));
   const from = Math.floor((first.length - wanted) / 2);
@@ -48,7 +50,7 @@ function levelCurve(pcm: DecodedPcm, analysisSeconds: number): { readonly env: F
   for (const v of env) mean += v / Math.max(1, frames);
   let variance = 0;
   for (const v of env) variance += (v - mean) ** 2 / Math.max(1, frames);
-  return { env, contrast: mean > 0 ? Math.sqrt(variance) / mean : 0 };
+  return { env, contrast: mean > 0 ? Math.sqrt(variance) / mean : 0, fromSample: from, frame };
 }
 
 /** The rises of the level, with the slow average removed so a steady loud part does not look like a beat. */
@@ -125,10 +127,25 @@ function refinedLag(scores: Float64Array, lag: number): number {
   return lag + (denom === 0 ? 0 : Math.max(-1, Math.min(1, (0.5 * (a - c)) / denom)));
 }
 
+/** The frame within one beat at which the rises line up best, with beats `lag` frames apart. */
+function beatPhase(curve: Float64Array, lag: number): number {
+  let best = 0;
+  let bestSum = -1;
+  for (let start = 0; start < lag; start += 1) {
+    let sum = 0;
+    for (let beat = 0; Math.round(start + beat * lag) < curve.length; beat += 1) sum += curve[Math.round(start + beat * lag)] ?? 0;
+    if (sum > bestSum) {
+      bestSum = sum;
+      best = start;
+    }
+  }
+  return best;
+}
+
 export function estimateTempo(pcm: DecodedPcm, limits: TempoLimits): TempoEstimate {
-  const none: TempoEstimate = { bpm: null, confidence: 0 };
+  const none: TempoEstimate = { bpm: null, confidence: 0, beatOffsetMs: null };
   if (!(limits.minBpm > 0) || limits.maxBpm < limits.minBpm) return none;
-  const { env, contrast } = levelCurve(pcm, limits.analysisSeconds);
+  const { env, contrast, fromSample, frame } = levelCurve(pcm, limits.analysisSeconds);
   const curve = onsetCurve(env);
   const zero = autocorrelation(curve, 0);
   if (curve.length < ENVELOPE_RATE * 4 || zero <= 0 || contrast < limits.minContrast) return none;
@@ -140,7 +157,11 @@ export function estimateTempo(pcm: DecodedPcm, limits: TempoLimits): TempoEstima
   const first = bestLagOf(scores, minLag, maxLag);
   if (first === 0) return none;
   const lag = preferShorterBeat(scores, first, minLag);
-  const bpm = foldIntoRange((60 * ENVELOPE_RATE) / refinedLag(scores, lag), limits.minBpm, limits.maxBpm);
+  const exact = refinedLag(scores, lag);
+  const bpm = foldIntoRange((60 * ENVELOPE_RATE) / exact, limits.minBpm, limits.maxBpm);
   const confidence = Math.max(0, Math.min(1, (scores[lag] ?? 0) / zero));
-  return bpm === null || confidence < limits.minConfidence ? { bpm: null, confidence } : { bpm: Math.round(bpm * 10) / 10, confidence };
+  if (bpm === null || confidence < limits.minConfidence) return { bpm: null, confidence, beatOffsetMs: null };
+  // Counted back from the analysed part to the start of the track.
+  const beatMs = ((fromSample + beatPhase(curve, exact) * frame) / pcm.sampleRate) * 1_000;
+  return { bpm: Math.round(bpm * 10) / 10, confidence, beatOffsetMs: Math.round(beatMs % (60_000 / bpm)) };
 }

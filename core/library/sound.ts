@@ -15,3 +15,4 @@ export { id3Length, boxesIn, findBox } from "./boxes";
 export { withoutArt } from "./stripArt";
 export { baseName, isPlaylistFileName, matchEntries, parsePlaylistFile, playlistNameOf } from "./playlistFile";
 export type { AddedFile, ImportMatch, ParsedPlaylist, PlaylistEntry } from "./playlistFile";
+export { declaredSeconds } from "./duration";

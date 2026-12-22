@@ -28,7 +28,7 @@ function build() {
   const track = async (n: number) => {
     const id = `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
     await db.execute("INSERT INTO stored_objects (id, target_id, object_key, content_hash_sha256, bytes, content_type, ref_count, created_at_utc_ms) VALUES (?, 'main', ?, ?, 10, 'audio/mpeg', 1, 1)", [`obj-${n}`, `audio/${n}`, `hash-${n}`]);
-    await library.add({ id, storedObjectId: `obj-${n}`, title: `Song ${n}`, artist: "Artist", album: "Album", durationMs: 200_000, bpm: null, energy: null, camelotKey: null, integratedLufs: null, cues: NO_CUES, isJingle: n === 9, allowLoopMix: false, createdAtUtcMs: 1_000 + n });
+    await library.add({ id, storedObjectId: `obj-${n}`, title: `Song ${n}`, artist: "Artist", album: "Album", durationMs: 200_000, bpm: null, energy: null, camelotKey: null, beatOffsetMs: null, integratedLufs: null, cues: NO_CUES, isJingle: n === 9, allowLoopMix: false, createdAtUtcMs: 1_000 + n });
     return id;
   };
   return { services, call, store, library, track, db };

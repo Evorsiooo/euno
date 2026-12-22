@@ -1,4 +1,5 @@
 import { PrepareError } from "./prepare";
+import { toStereo } from "./prepare/stereo";
 
 export interface ConvertSettings {
   readonly decodeSampleRate: number;
@@ -15,20 +16,6 @@ export interface Converted {
 
 /** Makes an m4a (AAC) from an audio file the browser can decode. Rejects with `PrepareError`. */
 export type Convert = (file: Blob) => Promise<Converted>;
-
-/**
- * AAC here carries at most two channels. The browser mixes surround down to stereo, so the centre channel is kept; for
- * layouts it has no mix for, only the first two channels remain.
- */
-async function toStereo(source: AudioBuffer): Promise<AudioBuffer> {
-  if (source.numberOfChannels <= 2) return source;
-  const mix = new OfflineAudioContext(2, source.length, source.sampleRate);
-  const player = mix.createBufferSource();
-  player.buffer = source;
-  player.connect(mix.destination);
-  player.start();
-  return mix.startRendering();
-}
 
 /** The source file's tags and front cover. They are a nicety: a file whose tags cannot be read is still converted. */
 async function sourceMetadata(file: Blob): Promise<Pick<Converted, "tags" | "cover">> {

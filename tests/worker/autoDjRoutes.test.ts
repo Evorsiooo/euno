@@ -29,7 +29,7 @@ function build() {
     );
     await library.add({
       id, storedObjectId: `obj-${n}`, title: `Song ${n}`, artist: `Artist ${n}`, album: `Album ${n}`, durationMs: 180_000,
-      bpm: null, energy: null, camelotKey: null, integratedLufs: null, cues: NO_CUES, isJingle, allowLoopMix: false, createdAtUtcMs: n,
+      bpm: null, energy: null, camelotKey: null, beatOffsetMs: null, integratedLufs: null, cues: NO_CUES, isJingle, allowLoopMix: false, createdAtUtcMs: n,
     });
     return id;
   };

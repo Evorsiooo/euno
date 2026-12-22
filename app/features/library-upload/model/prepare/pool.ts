@@ -1,4 +1,4 @@
-import type { PrepareAnalysis, PrepareAnalysisOptions } from "../../../../../core";
+import { declaredSeconds, type PrepareAnalysis, type PrepareAnalysisOptions } from "../../../../../core";
 import { PrepareError, type Decoder, type PreparePool, type PrepareSettings, type WorkerLike, type WorkerReply } from "./types";
 
 interface Job {
@@ -31,11 +31,14 @@ export function createPreparePool(deps: PoolDeps): PreparePool {
   const setTimer = deps.setTimer ?? ((run, ms) => setTimeout(run, ms));
   const clearTimer = deps.clearTimer ?? ((id) => clearTimeout(id as ReturnType<typeof setTimeout>));
   let disposed = false;
+  // Jobs given up while the browser was still decoding them. A decode cannot be stopped, so each keeps its lane until it
+  // ends; otherwise the next one would pile its memory on top.
+  let abandoned = 0;
 
   const limit = (): number => Math.max(1, Math.min(deps.settings().parallelJobs, deps.cores));
 
   function pump(): void {
-    while (!disposed && running.size < limit()) {
+    while (!disposed && running.size + abandoned < limit()) {
       const job = waiting.shift();
       if (job === undefined) return;
       void run(job);
@@ -48,10 +51,12 @@ export function createPreparePool(deps: PoolDeps): PreparePool {
     let worker: WorkerLike | null = null;
     let timer: unknown = null;
     let finished = false;
+    let decoding = false;
     const stop = (): void => {
       worker?.terminate();
       if (timer !== null) clearTimer(timer);
       running.delete(cancel);
+      if (decoding) abandoned += 1;
     };
     const end = (settle: () => void): void => {
       if (finished) return;
@@ -71,8 +76,15 @@ export function createPreparePool(deps: PoolDeps): PreparePool {
     try {
       const bytes = await job.file.arrayBuffer();
       if (finished) return;
+      // Where the header says how long it is, an over-long track is never decoded.
+      if ((declaredSeconds(new Uint8Array(bytes)) ?? 0) > settings.maxTrackSeconds) return fail("too_long");
+      decoding = true;
       const decoded = await deps.decode(bytes, settings.decodeSampleRate).catch(() => null);
-      if (finished) return;
+      decoding = false;
+      if (finished) {
+        abandoned -= 1;
+        return pump();
+      }
       if (decoded === null) return fail("unreadable");
       const seconds = (decoded.channels[0]?.length ?? 0) / decoded.sampleRate;
       if (!(seconds > 0)) return fail("unreadable");
@@ -84,6 +96,7 @@ export function createPreparePool(deps: PoolDeps): PreparePool {
         else fail("failed");
       };
       worker.onerror = () => fail("failed");
+      worker.onmessageerror = () => fail("failed");
       const options = analysisOptionsOf(settings);
       worker.postMessage(
         { sampleRate: decoded.sampleRate, channels: decoded.channels, options },
@@ -132,6 +145,7 @@ function analysisOptionsOf(settings: PrepareSettings): PrepareAnalysisOptions {
     tempoAnalysisSeconds: settings.tempoAnalysisSeconds,
     minTempoConfidence: settings.minTempoConfidence,
     minBeatContrast: settings.minBeatContrast,
+    minKeyCorrelation: settings.minKeyCorrelation,
   };
 }
 

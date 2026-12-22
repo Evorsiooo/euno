@@ -48,6 +48,8 @@ export function detailsAreValid(item: FinishItem, settings: UploadSettings): boo
     within(item.energy, 0, 1) &&
     within(item.integratedLufs, -70, 0) &&
     (item.camelotKey === null || CAMELOT.test(item.camelotKey)) &&
+    // A beat is never further in than one beat of the slowest tempo allowed above.
+    within(item.beatOffsetMs, 0, 3_000) &&
     cuesAreValid(item.cues, item.durationMs)
   );
 }
@@ -201,6 +203,7 @@ export function makeUploadRuntime(deps: UploadDeps): UploadRuntime {
           bpm: item.bpm,
           energy: item.energy,
           camelotKey: item.camelotKey,
+          beatOffsetMs: item.beatOffsetMs,
           integratedLufs: item.integratedLufs,
           cues: item.cues,
           isJingle: item.isJingle,
