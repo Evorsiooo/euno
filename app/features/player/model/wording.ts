@@ -32,7 +32,7 @@ export function statusWords(status: PlaybackStatus): StatusWords {
 
 /** Whether the main button should offer Pause (sound is wanted and not paused by the idle guard). */
 export function showsPause(status: PlaybackStatus, wantsPlay: boolean): boolean {
-  return wantsPlay && status !== "paused_idle" && status !== "failed";
+  return wantsPlay && status !== "paused_idle" && status !== "failed" && status !== "unlocking";
 }
 
 /** `m:ss`, or `h:mm:ss` from an hour up. Negative and broken values show as zero. */

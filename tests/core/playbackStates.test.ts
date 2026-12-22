@@ -17,15 +17,17 @@ const gen = (rig: Rig, deck: "A" | "B"): number => rig.state.decks[deck].slot?.g
 const of = <T extends PlaybackCommand["type"]>(cmds: readonly PlaybackCommand[], type: T) => cmds.filter((c): c is Extract<PlaybackCommand, { type: T }> => c.type === type);
 
 describe("handlers record intent and observations", () => {
-  it("asks for audio unlock once and clears a failed state when the listener presses play", () => {
+  it("asks for audio unlock on every press until the browser answers", () => {
     const rig = new Rig(FAR);
     rig.send({ type: "user_play", now: t(10) });
     expect(rig.state.audio).toBe("unlocking");
     expect(of(rig.all, "unlock_audio")).toHaveLength(1);
     rig.send({ type: "user_play", now: t(20) });
-    expect(of(rig.all, "unlock_audio")).toHaveLength(1);
+    expect(of(rig.all, "unlock_audio")).toHaveLength(2);
     rig.send({ type: "audio_unlocked", now: t(30) });
     expect(rig.state.audio).toBe("ready");
+    rig.send({ type: "user_play", now: t(40) });
+    expect(of(rig.all, "unlock_audio")).toHaveLength(2);
     expect(rig.state.intent).toEqual({ wantsPlay: true, afkPaused: false });
   });
 

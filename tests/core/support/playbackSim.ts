@@ -76,6 +76,8 @@ export class Sim {
   failUrls: Set<string>;
   loadDelayMs: number;
   mediaEvents = true;
+  /** This many audio requests are never answered. */
+  ignoreUnlocks = 0;
   private queue: Action[] = [];
   private seq = 0;
   private wakeToken = 0;
@@ -179,6 +181,10 @@ export class Sim {
   private execute(command: PlaybackCommand): void {
     switch (command.type) {
       case "unlock_audio":
+        if (this.ignoreUnlocks > 0) {
+          this.ignoreUnlocks -= 1;
+          return;
+        }
         this.schedule(this.now + 10, () => this.send((now) => ({ type: "audio_unlocked", now })));
         break;
       case "load_deck": {
