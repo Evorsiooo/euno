@@ -3,6 +3,8 @@
  * the Player bar. The show's own clock says what should be heard; the mixer follows it.
  */
 import { useSyncExternalStore } from "react";
+import { requestLimit } from "../../../entities/session/requestLimit";
+import { currentStation } from "../../../entities/station/station";
 import { DUCK_FALLBACK, duckSettingsFromAnswer, type DuckSettings } from "../../../entities/voice/duck";
 import { createReplayMixer } from "./mixer";
 import type { ReplayShow } from "./replayData";
@@ -22,11 +24,14 @@ export type ReplayDeps = {
 };
 
 async function stationDuck(): Promise<DuckSettings> {
+  const limit = requestLimit(undefined, currentStation().requestTimeoutSeconds);
   try {
-    const response = await fetch("/api/station-settings", { credentials: "omit" });
+    const response = await fetch("/api/station-settings", { credentials: "omit", signal: limit.signal });
     return response.ok ? duckSettingsFromAnswer(await response.json()) : DUCK_FALLBACK;
   } catch {
     return DUCK_FALLBACK;
+  } finally {
+    limit.done();
   }
 }
 
