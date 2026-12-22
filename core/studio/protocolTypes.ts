@@ -106,7 +106,15 @@ export interface CrossfaderSetCommand extends StudioCommandEnvelope {
 
 export interface SoundboardTriggerCommand extends StudioCommandEnvelope {
   readonly type: "soundboard.trigger";
-  readonly payload: { readonly padId: string; readonly clipTrackId: string; readonly gainDb?: number };
+  readonly payload: {
+    readonly padId: string;
+    readonly clipTrackId: string;
+    readonly gainDb?: number;
+    /** The jingle is also in the DJ's live voice, so a listener connected to it has heard it. */
+    readonly onVoice?: boolean;
+    /** Where a listener can get the file. Added by the server to what it hands out; never taken from a sender. */
+    readonly url?: string;
+  };
 }
 
 export interface MicMuteCommand extends StudioCommandEnvelope {

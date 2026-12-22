@@ -5,6 +5,7 @@ import { routeRateLimit } from "./rateLimitSeed";
 import type { TimelineRouteServices } from "./timeline";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
 import type { SettingsRouteServices } from "./settings";
+import type { LibraryRouteServices } from "./library";
 import type { StudioCommand } from "../../core/studio/protocolTypes";
 import { isQueueCommand, type StudioSnapshot } from "../../core/studio/snapshot";
 
@@ -51,7 +52,7 @@ export interface StudioSessions {
 }
 
 /** What the studio command and sync routes need, supplied by the host entry. */
-export interface StudioSessionRouteServices<TBindings> extends TimelineRouteServices<TBindings>, SettingsRouteServices<TBindings> {
+export interface StudioSessionRouteServices<TBindings> extends TimelineRouteServices<TBindings>, SettingsRouteServices<TBindings>, LibraryRouteServices<TBindings> {
   /** The studio session service, or null when none is set up. */
   readonly resolveStudioSessions?: (bindings: TBindings) => StudioSessions | null;
 }
@@ -101,6 +102,24 @@ async function accepted<TBindings>(
 ): Promise<Response> {
   if (!(await changeQueue(services, bindings, channelId, outcome.command))) return unavailable();
   return Response.json({ ok: true, seq: outcome.seq, sessionId: outcome.sessionId });
+}
+
+/** Listeners without the live voice play the jingle themselves, so each pad press handed out says where its file is. */
+async function withJingleAddresses<TBindings>(
+  services: StudioSessionRouteServices<TBindings> | undefined,
+  bindings: TBindings,
+  outcome: StudioSyncOutcome,
+): Promise<StudioSyncOutcome> {
+  if (outcome.status !== "ok") return outcome;
+  const ids = outcome.commands.flatMap((command) => (command.type === "soundboard.trigger" ? [command.payload.clipTrackId] : []));
+  const library = services?.resolveLibrary?.(bindings) ?? null;
+  if (ids.length === 0 || library === null) return outcome;
+  const urls = await library.audioUrls([...new Set(ids)]);
+  const commands = outcome.commands.map((command) => {
+    const url = command.type === "soundboard.trigger" ? urls.get(command.payload.clipTrackId) : undefined;
+    return command.type === "soundboard.trigger" && url !== undefined ? { ...command, payload: { ...command.payload, url } } : command;
+  });
+  return { ...outcome, commands };
 }
 
 /** `GET /api/studio/queue`: what plays now and next, for the live DJ. Never cached. */
@@ -199,7 +218,7 @@ export function createStudioSessionRoutes<TBindings>(
         let seconds: number = STUDIO_PROTOCOL_GROUP.defaults.syncCacheSeconds;
         try {
           seconds = (await services?.resolveSettings?.(bindings)?.get("studioProtocol"))?.syncCacheSeconds ?? seconds;
-          outcome = await studio.sync(input.channelId);
+          outcome = await withJingleAddresses(services, bindings, await studio.sync(input.channelId));
         } catch {
           return unavailable();
         }

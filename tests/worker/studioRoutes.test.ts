@@ -196,6 +196,13 @@ describe("studio command and sync routes", () => {
     expect((await t.command({ type: "autodj.queue", payload: { trackId: "track-1", position: "next" } })).status).toBe(200);
   });
 
+  it("tells listeners where a pressed pad's file is", async () => {
+    const t = await live();
+    expect((await t.command({ type: "soundboard.trigger", payload: { padId: "pad-1", clipTrackId: "track-1", onVoice: true } })).status).toBe(200);
+    const { body } = await t.sync();
+    expect(body.commands?.at(-1)).toMatchObject({ type: "soundboard.trigger", payload: { onVoice: true, url: "https://cdn.test/track-1" } });
+  });
+
   it("lets a DJ of the channel look up tracks and jingles, and no one else", async () => {
     const t = build();
     await t.addTrack("song");

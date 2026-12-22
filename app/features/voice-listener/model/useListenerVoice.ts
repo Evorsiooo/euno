@@ -12,6 +12,8 @@ export type ListenerVoice = {
   readonly showLive: boolean;
   /** Whether the browser is blocking the voice until a tap. Read at render time. */
   readonly isBlocked: () => boolean;
+  /** How much of the music to leave under a jingle, as the station set it for voice. */
+  readonly musicUnderPad: () => number;
   /** Call from a tap. */
   readonly resume: () => void;
 };
@@ -103,5 +105,6 @@ export function useListenerVoice(channelId: string, enabled: boolean, loadDriver
 
   const isBlocked = useCallback(() => clientRef.current?.isAudioBlocked() ?? false, []);
   const resume = useCallback(() => void clientRef.current?.resumeAudio().catch(() => undefined), []);
-  return { status: enabled ? status : "off", showLive: enabled && showLive, isBlocked, resume };
+  const musicUnderPad = useCallback(() => (duckRef.current.enabled ? duckRef.current.musicPercent / 100 : 1), []);
+  return { status: enabled ? status : "off", showLive: enabled && showLive, isBlocked, resume, musicUnderPad };
 }

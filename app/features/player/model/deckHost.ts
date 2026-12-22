@@ -24,6 +24,9 @@ export interface GainLike {
   value: number;
 }
 
+/** A one-off sound source, as far as a jingle needs it. */
+type SoundSource = { buffer: unknown; onended: unknown; connect(next: unknown): unknown; start(): void };
+
 /** The part of the Web Audio context the player uses. */
 export interface AudioContextLike {
   readonly currentTime: number;
@@ -33,6 +36,9 @@ export interface AudioContextLike {
   createMediaElementSource(element: DeckElement): { connect(next: unknown): { connect(next: unknown): unknown } };
   readonly destination: unknown;
   addEventListener(type: "statechange", listener: () => void): void;
+  /** For jingle pads; a context without them plays none. */
+  decodeAudioData?(data: ArrayBuffer): Promise<unknown>;
+  createBufferSource?(): unknown;
 }
 
 /** Timers the host uses. Tests replace them. */
@@ -114,6 +120,29 @@ export class DeckHost {
     const param = this.duck.gain as GainLike & { setTargetAtTime?: (value: number, at: number, constant: number) => unknown };
     if (param.setTargetAtTime === undefined) param.value = target;
     else param.setTargetAtTime(target, this.o.context.currentTime, 0.05);
+  }
+
+  /**
+   * Plays a jingle over the music at the listener's volume. It goes straight to the output, so lowering the music
+   * under it does not lower it too. Resolves when it has finished, or at once when it cannot be played.
+   */
+  async playJingle(data: ArrayBuffer): Promise<void> {
+    const { context } = this.o;
+    if (context.state !== "running" || context.decodeAudioData === undefined || context.createBufferSource === undefined) return;
+    try {
+      const source = context.createBufferSource() as SoundSource;
+      source.buffer = await context.decodeAudioData(data);
+      const gain = context.createGain();
+      gain.gain.value = this.master.gain.value;
+      source.connect(gain);
+      gain.connect(context.destination);
+      await new Promise<void>((resolve) => {
+        source.onended = resolve;
+        source.start();
+      });
+    } catch {
+      // Not a sound this browser can read: the music goes on.
+    }
   }
 
   /** Whether this device can change speed without changing pitch (tempo matching needs it). */

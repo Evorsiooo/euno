@@ -82,6 +82,10 @@ export class PlaybackSession {
   private snapshot: PlayerSnapshot = EMPTY;
   private readonly stopPage: () => void;
   private closed = false;
+  private voiceDuck = 1;
+  private jingleDuck = 1;
+  /** Pads playing now; the music comes back when the last one ends. */
+  private jingles = 0;
   private clockSeq = 0;
   private timelineSeq = 0;
 
@@ -145,8 +149,25 @@ export class PlaybackSession {
     this.host.setVolume(volume);
   }
 
+  /** Under a voice or a jingle, whichever asks for less music. */
   setDuck(gain: number): void {
-    this.host.setDuck(gain);
+    this.voiceDuck = gain;
+    this.applyDuck();
+  }
+
+  /** A pad the listener does not hear through the voice. Only while they are playing. */
+  async playJingle(data: ArrayBuffer, musicGain: number): Promise<void> {
+    if (this.closed || !this.state.intent.wantsPlay) return;
+    this.jingles += 1;
+    this.jingleDuck = musicGain;
+    this.applyDuck();
+    await this.host.playJingle(data);
+    this.jingles -= 1;
+    this.applyDuck();
+  }
+
+  private applyDuck(): void {
+    this.host.setDuck(Math.min(this.voiceDuck, this.jingles > 0 ? this.jingleDuck : 1));
   }
 
   /** Any sign the listener is there (a press, a key). Cheap; call it as often as you like. */

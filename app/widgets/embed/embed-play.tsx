@@ -3,6 +3,7 @@ import { setPlayerDuck, currentSession, playerChannelId, usePlayerAvailable, use
 import { showsPause } from "../../features/player/model/wording";
 import { VoiceLine } from "../../features/player/ui/player-bar";
 import { loadListenerDriver } from "../../features/voice-listener/model/drivers";
+import { useShowFollow } from "../../features/player/model/showFollow";
 import { useListenerVoice } from "../../features/voice-listener/model/useListenerVoice";
 import { Button, IconButton } from "../../shared/ui/button";
 
@@ -17,6 +18,7 @@ export function EmbedPlay() {
   const available = usePlayerAvailable();
   const volume = usePlayerVolume();
   const voice = useListenerVoice(playerChannelId(), snap.wantsPlay, loadListenerDriver, volume / 100, setPlayerDuck);
+  useShowFollow(voice.showLive, playerChannelId(), voice);
   const pause = showsPause(snap.status, snap.wantsPlay);
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">

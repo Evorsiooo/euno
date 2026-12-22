@@ -197,7 +197,7 @@ const PAYLOAD_VALIDATORS: Record<StudioCommandType, PayloadValidator> = {
     const clipTrackId = asNonEmptyStr(p["clipTrackId"], limits.id);
     const gainDb = p["gainDb"] === undefined ? undefined : asFiniteRange(p["gainDb"], -60, 12);
     return padId && clipTrackId && gainDb !== null
-      ? { padId, clipTrackId, ...(gainDb !== undefined ? { gainDb } : {}) }
+      ? { padId, clipTrackId, ...(gainDb !== undefined ? { gainDb } : {}), ...(p["onVoice"] === true ? { onVoice: true } : {}) }
       : null;
   },
   "mic.mute": (p, limits) => {

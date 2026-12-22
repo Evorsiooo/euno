@@ -18,7 +18,7 @@ export function PlayerBar() {
   // Voice runs only while the listener is playing, so a paused listener uses none of the voice allowance.
   const voice = useListenerVoice(playerChannelId(), wantsPlay, loadListenerDriver, volume / 100, setPlayerDuck);
   // While a DJ is live their skips and queue changes reach this player within seconds.
-  useShowFollow(voice.showLive, playerChannelId());
+  useShowFollow(voice.showLive, playerChannelId(), voice);
   // Asked only of a browser that signed in before, so a visitor's page makes no extra request.
   const session = useSession({ onlyIfHinted: true });
   return <Bar voice={voice} isAdmin={session.status === "signed-in" && session.role === "admin"} />;
