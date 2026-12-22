@@ -40,15 +40,17 @@ export function followShow(options: ShowFollowOptions): () => void {
   let seen = "";
   let again = false;
   // Pads pressed before the first look were for someone else: a listener who just arrived hears none of them.
-  let heard: { session: string; seq: number } | null = null;
-  const pads = (body: unknown): void => {
+  // Nor any pressed while this listener was away (asleep, or cut off): they are not all played at once on return.
+  let heard: { session: string; seq: number; until: number } | null = null;
+  const pads = (body: unknown, wait: number): void => {
     const session = field(body, "sessionId");
     const last = field(body, "lastSeq");
     if (typeof session !== "string" || typeof last !== "number") return;
     const same = heard?.session === session ? heard.seq : 0;
-    const found = heard === null ? [] : newPads(body, same);
+    const found = heard === null || Date.now() > heard.until ? [] : newPads(body, same);
     // An older stored copy of the answer must not make a pad play again.
-    heard = { session, seq: Math.max(same, last) };
+    // One missed look is let through; two mean the listener was away.
+    heard = { session, seq: Math.max(same, last), until: Date.now() + 2 * wait };
     found.forEach((pad) => options.onPad?.(pad));
   };
 
@@ -59,7 +61,7 @@ export function followShow(options: ShowFollowOptions): () => void {
       const body: unknown = response.status === 200 ? await response.json() : null;
       const seconds = field(body, "nextPollSeconds");
       if (typeof seconds === "number" && seconds >= 1) wait = seconds * 1_000;
-      pads(body);
+      if (body !== null) pads(body, wait);
       const session = field(body, "sessionId");
       const queue = field(body, "snapshot", "queueSeq");
       if (typeof session === "string" && typeof queue === "number" && queue > 0) {

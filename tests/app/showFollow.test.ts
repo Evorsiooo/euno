@@ -58,4 +58,34 @@ describe("followShow", () => {
     expect(onPad.mock.calls).toEqual([[{ url: "u3", onVoice: true }], [{ url: "u4", onVoice: false }], [{ url: "u6", onVoice: false }], [{ url: "next-show", onVoice: false }]]);
     stop();
   });
+
+  it("does not play what was pressed while the listener was away", async () => {
+    const press = (seq: number) => ({ seq, type: "soundboard.trigger", payload: { url: `u${seq}` } });
+    const at = (lastSeq: number) => ({ ...answer(0, "s1"), lastSeq, nextPollSeconds: 5, commands: Array.from({ length: lastSeq }, (_, i) => press(i + 1)) });
+    let asked = 0;
+    let lastSeq = 1;
+    let online = true;
+    const onPad = vi.fn();
+    const stop = followShow({
+      channelId: "default",
+      refresh: () => undefined,
+      onPad,
+      fetch: () => {
+        asked += 1;
+        return online ? Promise.resolve(new Response(JSON.stringify(at(lastSeq)))) : Promise.reject(new Error("offline"));
+      },
+    });
+    await vi.advanceTimersByTimeAsync(1_000);
+    online = false;
+    await vi.advanceTimersByTimeAsync(10_000);
+    lastSeq = 4;
+    online = true;
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(onPad).not.toHaveBeenCalled();
+    lastSeq = 5;
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(onPad.mock.calls).toEqual([[{ url: "u5", onVoice: false }]]);
+    expect(asked).toBeGreaterThan(3);
+    stop();
+  });
 });

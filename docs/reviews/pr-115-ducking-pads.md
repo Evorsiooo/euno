@@ -2,7 +2,24 @@
 
 Head `cdf8d9743fa63fe48ac3a210cbca897332c7bba7`. Independent, read-only.
 
-## Verdict: PASS with warnings
+## Re-check at `9ff9094`: PASS with warnings
+
+All four warnings and the older-answer, address-lookup and blocked-voice points are fixed. No blocker. CI E2E (Chromium and WebKit) was **still running**; merge only once both pass.
+
+VERIFIED at this head:
+
+- `tsc`, `eslint`, `db:bundle:check` clean; 1295 unit tests passed, 1 skipped; 88 live, player, embed and settings browser tests (Chromium) passed. Merges cleanly with `main`.
+- In a real player with a stand-in voice track: the music drops to 0.25 under the voice and comes back when the voice is blocked; a pad starts and Pause stops it.
+
+Remaining warning:
+
+- **VERIFIED. Every missed pad now plays at once.** After a gap in the network (or a sleeping laptop) the next answer holds every pad among the last 20 commands, and all start together. Probe: 20 pads started in one look. Two presses inside one normal 5 s look also sound on top of each other. Fix: after a long gap, treat the next answer like a first look (play nothing old).
+
+Small: the idle-pause and failed-player cases were checked by reading only. PR 116 still conflicts with this one in `playbackSession.ts`.
+
+## First review (history)
+
+### Verdict: PASS with warnings
 
 No blocker. E2E (Chromium and WebKit) on CI was **still running** when this was written; merge only once both pass.
 
@@ -42,6 +59,6 @@ No blocker. E2E (Chromium and WebKit) on CI was **still running** when this was 
 
 Real voice providers (Daily, LiveKit, Cloudflare), phones, Safari, WebKit locally.
 
-## After the review
+## After the re-check
 
-The four warnings are fixed: a pad stops on Pause and follows the volume, every new pad plays, pads only play while the listener is listening, and the voice is measured in the audio context the Play press started (still not tried on Safari). Also: an older sync answer no longer replays a pad, a failed address lookup no longer fails the sync, and a blocked voice no longer lowers the music.
+Fixed: pads pressed while a listener was asleep or cut off are no longer played all at once on return.
