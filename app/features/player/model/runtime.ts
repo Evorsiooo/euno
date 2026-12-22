@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from "react";
+import { browserEngine } from "./engine";
 import { PlaybackSession, type PlayerSnapshot, type PlayerSources } from "./playbackSession";
 import { PLAYER_FALLBACK, type PlayerSettings } from "./playerSettings";
-import type { TimelineItem } from "../../../../core";
+import { keepOneTabPlaying, tabLockName } from "./tabs";
+import type { ChannelLike, TimelineItem } from "../../../../core";
 
 /** What the screens show about a track. The text comes from the station's now-playing read, which another part fills in. */
 export type TrackInfo = {
@@ -40,6 +42,7 @@ export function configurePlayer(next: { channelId?: string; sources?: PlayerSour
 }
 
 let session: PlaybackSession | null = null;
+let leaveTabs: () => void = () => undefined;
 const listeners = new Set<() => void>();
 const IDLE: PlayerSnapshot = { status: "idle", wantsPlay: false, current: null, next: null, idlePrompt: false };
 
@@ -105,6 +108,7 @@ export function ensureSession(): PlaybackSession | null {
   session = new PlaybackSession({
     channelId: config.channelId,
     settings: config.settings,
+    engineProfile: browserEngine(navigator.userAgent, navigator.maxTouchPoints),
     sources,
     page: {
       onWake: (run) => {
@@ -133,6 +137,17 @@ export function ensureSession(): PlaybackSession | null {
   });
   session.subscribe(emit);
   applyKeptVolume(session);
+  const channelName = tabLockName(config.channelId);
+  leaveTabs = keepOneTabPlaying(session, {
+    // Only has to differ from the other open tabs.
+    tabId: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
+    channelId: config.channelId,
+    locks: "locks" in navigator ? navigator.locks : undefined,
+    channel: typeof BroadcastChannel === "undefined" ? undefined : (new BroadcastChannel(channelName) as unknown as ChannelLike),
+    handoffFadeMs: config.settings.handoffFadeMs,
+    timers: { setInterval: (run, ms) => window.setInterval(run, ms), clearInterval: (id) => window.clearInterval(id) },
+    monoNow: () => performance.now(),
+  });
   return session;
 }
 
@@ -153,6 +168,8 @@ export function currentSession(): PlaybackSession | null {
 
 /** For tests: forget the session and the settings. */
 export function resetPlayerForTests(): void {
+  leaveTabs();
+  leaveTabs = () => undefined;
   session?.close();
   session = null;
   config.sources = null;

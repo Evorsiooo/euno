@@ -122,7 +122,7 @@ async function configureWith(page: Page, settings: Record<string, unknown>, brok
   );
 }
 
-const SETTINGS = { machine: { reconnectBaseDelayMs: 100, maxReconnectAttempts: 1 }, afk: { enabled: false, idlePromptAfterMs: 7_200_000, autoPauseAfterPromptMs: 300_000 }, idleCheckIntervalMs: 200, deckPreRollMs: 400, rateRampStepMs: 50, requestTimeoutSeconds: undefined };
+const SETTINGS = { machine: { reconnectBaseDelayMs: 100, maxReconnectAttempts: 1 }, afk: { enabled: false, idlePromptAfterMs: 7_200_000, autoPauseAfterPromptMs: 300_000 }, idleCheckIntervalMs: 200, deckPreRollMs: 400, rateRampStepMs: 50, requestTimeoutSeconds: undefined, clockSamples: 1, clockMaxRttMs: 2_000, handoffFadeMs: 300 };
 
 test("the idle question appears, Keep listening clears it, silence pauses the sound", async ({ page }) => {
   // The player applies the station's settings whenever they arrive; a late answer would replace the ones set below.
@@ -255,4 +255,18 @@ test("a double click on Close stays on the screen it was opened from", async ({ 
   await expect(dialog).toBeHidden();
   await page.waitForTimeout(300);
   await expect(page).toHaveURL(/\/schedule$/);
+});
+
+test("pressing Play in a second tab stops the first one", async ({ page, context }) => {
+  const second = await context.newPage();
+  const play = async (tab: Page): Promise<void> => {
+    await openPage(tab, "/", { width: 375 }, "light");
+    await configure(tab, true);
+    await bar(tab).getByRole("button", { name: "Play", exact: true }).click();
+    await expect(bar(tab).getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  };
+  await play(page);
+  await play(second);
+  await expect(bar(page).getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  await expect(bar(second).getByRole("button", { name: "Pause", exact: true })).toBeVisible();
 });

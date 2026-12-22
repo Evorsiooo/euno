@@ -20,6 +20,7 @@ export function emptyDeck(): DeckState {
     ready: false,
     position: null,
     lastAdvanceAtMono: null,
+    runningSinceMono: null,
     lastSeekAtMono: null,
     commandedPlaying: false,
     rate: 1,

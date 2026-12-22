@@ -18,6 +18,7 @@ import {
   type ScheduledTimelineItem,
   type TimelineItem,
 } from "../../../../core";
+import { syncServerClock } from "./clockSync";
 import { DeckHost, type AudioContextLike, type DeckElement, type DeckTimers } from "./deckHost";
 import { PLAYER_FALLBACK, type PlayerSettings } from "./playerSettings";
 
@@ -82,6 +83,8 @@ export class PlaybackSession {
   private snapshot: PlayerSnapshot = EMPTY;
   private readonly stopPage: () => void;
   private closed = false;
+  private volume = 1;
+  private fade = 1;
   private clockSeq = 0;
   private timelineSeq = 0;
 
@@ -142,7 +145,19 @@ export class PlaybackSession {
   }
 
   setVolume(volume: number): void {
-    this.host.setVolume(volume);
+    this.volume = volume;
+    this.host.setVolume(volume * this.fade);
+  }
+
+  /** A share of the volume, `0` to `1`, for fading in or out when playback moves between tabs. */
+  setFade(share: number): void {
+    this.fade = share;
+    this.host.setVolume(this.volume * share);
+  }
+
+  /** Stops because another tab took over. Unlike a press on Pause, it is no sign that the listener is here. */
+  yieldPlayback(): void {
+    this.dispatch((now) => ({ type: "user_pause", now }));
   }
 
   /** Any sign the listener is there (a press, a key). Cheap; call it as often as you like. */
@@ -209,25 +224,28 @@ export class PlaybackSession {
     }
   }
 
-  /** Reads the server clock once and anchors it at the middle of the round trip. A newer read wins over an older one. */
-  private async syncClock(): Promise<boolean> {
-    const request = this.newRequest();
-    const sentAt = this.o.monoNow();
+  /** Anchors the server clock. A newer sync wins over an older one. */
+  private syncClock(): Promise<boolean> {
     this.clockSeq += 1;
     const mine = this.clockSeq;
-    try {
-      const utc = await request.limit(this.o.sources.fetchServerTime(this.o.channelId, request.controller.signal));
-      const receivedAt = this.o.monoNow();
-      if (this.closed || mine !== this.clockSeq || !Number.isFinite(utc)) return false;
-      this.clock = { utc, atMono: (sentAt + receivedAt) / 2 };
-      this.dispatch((now) => ({ type: "clock_synced", now, serverNowUtcMs: utcMs(this.serverNow() ?? utc) }));
-      return true;
-    } catch {
-      // The machine asks again on its own; the listener sees nothing.
-      return false;
-    } finally {
-      request.done();
-    }
+    return syncServerClock({
+      samples: this.settings.clockSamples,
+      maxRttMs: this.settings.clockMaxRttMs,
+      monoNow: this.o.monoNow,
+      current: () => !this.closed && mine === this.clockSeq,
+      read: async () => {
+        const request = this.newRequest();
+        try {
+          return await request.limit(this.o.sources.fetchServerTime(this.o.channelId, request.controller.signal));
+        } finally {
+          request.done();
+        }
+      },
+      use: (reading) => {
+        this.clock = { utc: reading.utc, atMono: reading.atMono };
+        this.dispatch((now) => ({ type: "clock_synced", now, serverNowUtcMs: utcMs(this.serverNow() ?? reading.utc) }));
+      },
+    });
   }
 
   private async loadTimeline(fresh = false): Promise<void> {

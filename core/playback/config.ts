@@ -45,6 +45,8 @@ export interface PlaybackMachineConfig {
   readonly reconnectJitterRatio?: number;
   /** Retries before the machine reports `failed` (default 5). */
   readonly maxReconnectAttempts?: number;
+  /** A track must play this long without trouble before earlier retries are forgotten (default 5000). */
+  readonly healthyRunMs?: number;
   /** Drift servo tuning. */
   readonly driftServo?: DriftServoConfig;
 }
@@ -73,6 +75,7 @@ export const DEFAULT_PLAYBACK_CONFIG: ResolvedPlaybackConfig = {
   reconnectMaxDelayMs: 30_000,
   reconnectJitterRatio: 0.25,
   maxReconnectAttempts: 5,
+  healthyRunMs: 5_000,
   driftServo: undefined,
 };
 
@@ -95,6 +98,7 @@ const NON_NEGATIVE: readonly (keyof ResolvedPlaybackConfig)[] = [
   "timelineRefreshLeadMs",
   "refreshJitterMaxMs",
   "maxReconnectAttempts",
+  "healthyRunMs",
 ];
 
 function numberOf(config: ResolvedPlaybackConfig, key: keyof ResolvedPlaybackConfig): number {

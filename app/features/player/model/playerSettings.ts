@@ -8,6 +8,12 @@ export type PlayerSettings = {
   readonly idleCheckIntervalMs: number;
   readonly deckPreRollMs: number;
   readonly rateRampStepMs: number;
+  /** How many times the server's clock is read at each sync; the quickest answer wins. */
+  readonly clockSamples: number;
+  /** A clock answer slower than this is used only until a quicker one arrives. */
+  readonly clockMaxRttMs: number;
+  /** The fade when playback moves to another tab. */
+  readonly handoffFadeMs: number;
   /** The station's request time limit in seconds (the `station` group). */
   readonly requestTimeoutSeconds: number | undefined;
 };
@@ -22,6 +28,9 @@ export const PLAYER_FALLBACK: PlayerSettings = {
   idleCheckIntervalMs: 15_000,
   deckPreRollMs: 400,
   rateRampStepMs: 50,
+  clockSamples: 3,
+  clockMaxRttMs: 2_000,
+  handoffFadeMs: 300,
   requestTimeoutSeconds: undefined,
 };
 
@@ -46,16 +55,38 @@ const MACHINE_KEYS = [
   "reconnectMaxDelayMs",
   "reconnectJitterRatio",
   "maxReconnectAttempts",
+  "healthyRunMs",
 ] as const;
+
+const DRIFT_KEYS = [
+  "deadbandMs",
+  "hardSeekThresholdMs",
+  "minSettleAfterLoadMs",
+  "seekCooldownMs",
+  "standardRateMin",
+  "standardRateMax",
+  "standardRateGainPerMs",
+  "conservativeRateMin",
+  "conservativeRateMax",
+] as const;
+
+function numbersOf(source: unknown, keys: readonly string[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const key of keys) {
+    const value = numberIn(field(source, key), 0, Number.MAX_SAFE_INTEGER);
+    if (value !== undefined) out[key] = value;
+  }
+  return out;
+}
 
 /** Reads the public settings answer. A missing or wrongly typed value keeps its fallback. Exported for tests. */
 export function playerSettingsFromAnswer(body: unknown): PlayerSettings {
-  const playback = field(body, "settings", "playback");
-  const machine: Record<string, number> = {};
-  for (const key of MACHINE_KEYS) {
-    const value = numberIn(field(playback, key), 0, Number.MAX_SAFE_INTEGER);
-    if (value !== undefined) machine[key] = value;
-  }
+  const driftServo = numbersOf(field(body, "settings", "driftServo"), DRIFT_KEYS);
+  const machine = {
+    ...numbersOf(field(body, "settings", "playback"), MACHINE_KEYS),
+    ...(Object.keys(driftServo).length === 0 ? {} : { driftServo }),
+  };
+  const clocks = field(body, "settings", "clocks");
   const player = field(body, "settings", "player");
   const enabled = field(player, "idlePromptEnabled");
   const idleAfter = numberIn(field(player, "idlePromptAfterMs"), 1, Number.MAX_SAFE_INTEGER);
@@ -70,6 +101,9 @@ export function playerSettingsFromAnswer(body: unknown): PlayerSettings {
     idleCheckIntervalMs: numberIn(field(player, "idleCheckIntervalMs"), 1, Number.MAX_SAFE_INTEGER) ?? PLAYER_FALLBACK.idleCheckIntervalMs,
     deckPreRollMs: numberIn(field(player, "deckPreRollMs"), 0, Number.MAX_SAFE_INTEGER) ?? PLAYER_FALLBACK.deckPreRollMs,
     rateRampStepMs: numberIn(field(player, "rateRampStepMs"), 1, Number.MAX_SAFE_INTEGER) ?? PLAYER_FALLBACK.rateRampStepMs,
+    clockSamples: numberIn(field(clocks, "clientClockSamples"), 1, 50) ?? PLAYER_FALLBACK.clockSamples,
+    clockMaxRttMs: numberIn(field(clocks, "serverMaxRttMs"), 0, Number.MAX_SAFE_INTEGER) ?? PLAYER_FALLBACK.clockMaxRttMs,
+    handoffFadeMs: numberIn(field(field(body, "settings", "tabOwnership"), "handoffFadeMs"), 0, 10_000) ?? PLAYER_FALLBACK.handoffFadeMs,
     requestTimeoutSeconds: numberIn(field(field(body, "settings", "station"), "requestTimeoutSeconds"), 1, Number.MAX_SAFE_INTEGER),
   };
 }

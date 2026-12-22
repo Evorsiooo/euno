@@ -95,7 +95,8 @@ export class DeckHost {
     this.gains = { A: makeGain("A"), B: makeGain("B") };
     for (const deck of ["A", "B"] as const) this.listen(deck);
     context.addEventListener("statechange", () => {
-      if (context.state !== "running") this.o.send((now) => ({ type: "audio_interrupted", now }));
+      // Audio that comes back by itself (the end of a call) picks up again; a listener who was stopped stays stopped.
+      this.o.send((now) => ({ type: context.state === "running" ? "audio_unlocked" : "audio_interrupted", now }));
     });
   }
 

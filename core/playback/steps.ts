@@ -31,7 +31,7 @@ export function startCurrent(run: Run, serverNow: UtcMs): void {
 function startPlaying(run: Run, deck: DeckId, item: TimelineItem, generation: number, serverNow: UtcMs): void {
   emitTempoPlan(run, deck, generation, item, serverNow);
   emit(run, { type: "play_deck", deck, generation, positionMs: expectedPosition(item, serverNow) });
-  run.state = withDeck(run.state, deck, { commandedPlaying: true, lastAdvanceAtMono: run.now, position: null });
+  run.state = withDeck(run.state, deck, { commandedPlaying: true, lastAdvanceAtMono: run.now, runningSinceMono: null, position: null });
   patch(run, { transport: { kind: "playing", deck } });
 }
 
