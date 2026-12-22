@@ -17,6 +17,7 @@ describe("parseAppConfig", () => {
       session: { secret: null, cookieName: "euno_session", ttlSeconds: 86_400, secure: true },
       crossOriginSso: null,
       externalSignIn: null,
+      botCheck: null,
       ipHashSalt: null,
       setupCode: null,
       databaseMaxBatchSize: null,

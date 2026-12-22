@@ -214,6 +214,16 @@ export class VoiceShowService {
     });
   }
 
+  /** Whether `joinAsListener` would hand out a join now. Writes nothing for a live show and counts no use. */
+  listenerWouldJoin(channelId: string): Promise<boolean> {
+    return this.logged("listener look", async () => {
+      const { sessionIdleSeconds } = await this.voiceSettings();
+      const stored = await this.liveShow(channelId, sessionIdleSeconds);
+      if (stored === null || stored.state.activeProviderId === null) return false;
+      return !(await this.options.router.plan(stored.state)).listenersPaused;
+    });
+  }
+
   /** Gives a listener a join if a show is live and its provider has room; otherwise says why not. */
   joinAsListener(channelId: string, participantId: string): Promise<ListenerOutcome> {
     return this.logged("listener join", () => this.runListenerJoin(channelId, participantId));
