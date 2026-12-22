@@ -4,7 +4,7 @@ import { watchHealth } from "./health";
 import { PlaybackSession, type PlayerSnapshot, type PlayerSources } from "./playbackSession";
 import { PLAYER_FALLBACK, type PlayerSettings } from "./playerSettings";
 import { keepQuality, QualityControl, storedQuality, type QualityChoice } from "./quality";
-import { keepOneTabPlaying, tabLockName } from "./tabs";
+import { keepOneTabPlaying, tabLockName, type OwnedPlayer } from "./tabs";
 import type { ChannelLike, TimelineItem } from "../../../../core";
 
 /** What the screens show about a track. The text comes from the station's now-playing read, which another part fills in. */
@@ -207,9 +207,18 @@ export function ensureSession(): PlaybackSession | null {
   session.subscribe(emit);
   applyKeptVolume(session);
   watchQuality(session);
+  leaveTabs = shareTabs(session);
+  return session;
+}
+
+/**
+ * One playing tab for anything that sounds on this station (the live player, or a replay): the last to press Play has
+ * it, and the others fade out and pause. Returns the way to stop.
+ */
+export function shareTabs(player: OwnedPlayer): () => void {
   const channelName = tabLockName(config.channelId);
-  leaveTabs = keepOneTabPlaying(session, {
-    // Only has to differ from the other open tabs.
+  return keepOneTabPlaying(player, {
+    // Only has to differ from the other players, in this tab and the others.
     tabId: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
     channelId: config.channelId,
     locks: "locks" in navigator ? navigator.locks : undefined,
@@ -219,7 +228,6 @@ export function ensureSession(): PlaybackSession | null {
     monoNow: () => performance.now(),
     ...("locks" in navigator ? { heldElsewhere: async () => (await navigator.locks.query()).held?.some((lock) => lock.name === channelName) === true } : {}),
   });
-  return session;
 }
 
 function subscribe(listener: () => void): () => void {

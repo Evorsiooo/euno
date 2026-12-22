@@ -340,11 +340,11 @@ Open review findings for step 3:
 - [x] A loaded track is checked to exist (RM step 4)
 - [ ] Separated replay recording: voice tracks plus command log, stored (F4) Built: each live show is noted with its tracks and times, and the DJ's browser records jingle pads, and the voice while listeners can hear it, in short files straight to storage. Co-host voices are recorded by the host's browser with the rest. Open: a browser that cannot mix records without the pads and co-hosts; not tried on real devices or a real storage service.
 - [x] Studio Replays: edit, publish, unpublish, delete; DJ sees own, admin all (UX4.5)
-- [ ] Public Replays: list, replay page, play through the Player bar, "Back to live", track jumps and the switch to turn them off (UX3.4, F2) Built. Open: a replay does not yet pause replays or the live show playing in other tabs, has no lock-screen controls, and is not tried on a real phone or in Safari (an iPhone may refuse to start the next track by itself: unknown).
+- [ ] Public Replays: list, replay page, play through the Player bar, "Back to live", track jumps and the switch to turn them off (UX3.4, F2) Built, with one playing tab for replays and the live show alike, and lock-screen Play and Pause. Open: not tried on a real phone or in Safari (an iPhone may refuse to start the next track by itself: unknown).
 - [ ] Shared blocks still missing: menus, level meter, pad, time display, toast or equal (UX2, DG11)
 - [ ] Studio patterns checked with a real DJ before building (UX8, DG9)
 - [ ] "Getting ready" keeps Go live disabled until voice is ready; empty queue and no-jingles texts with their next step; "Music resumed after silence. Unmute to go back on air." (UX4.3)
-- [ ] Meters and clocks stop animating under reduced motion (DG7) Built: the microphone meters redraw once a second then; to be checked by review.
+- [x] Meters and clocks stop animating under reduced motion (DG7) The microphone meters redraw once a second then (R pr-151).
 - [x] Public studio sync has a limit against made-up channel ids (R pr-studio-server)
 - [x] Decide in the studio route whether `applyAtUtcMs` may go backwards (R pr-30)
 - [x] A tab re-claimed during a fade cancels the fade (R pr-30)

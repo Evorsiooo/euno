@@ -122,10 +122,14 @@ export function useMicLevel(running: boolean): number {
     const reader = readLevel(track);
     const every = drawEvery(150);
     let taken = 0;
+    let loudest = -60;
     const timer = setInterval(() => {
+      // Every reading counts, so a pause between words does not draw as silence when the bars hold still.
+      loudest = Math.max(loudest, reader.read()?.rmsDb ?? -60);
       if ((taken += 1) % every !== 0) return;
       // The top 60 dB under full scale, as on Audio check.
-      const db = reader.read()?.rmsDb ?? -60;
+      const db = loudest;
+      loudest = -60;
       setLevel(Math.min(100, Math.max(0, Math.round(((db + 60) / 60) * 100))));
     }, 150);
     return () => {

@@ -6,11 +6,13 @@
 import { useEffect, useRef } from "react";
 import { useSession } from "../../features/account/model/sessionStore";
 import { useStationPlayer } from "../../features/player/model/controls";
-import { currentSession, ensureSession, playerDuck, playerChannelId, usePlayerSnapshot, usePlayerVolume } from "../../features/player/model/runtime";
+import { attachMediaSession } from "../../features/player/model/mediaSession";
+import { currentSession, ensureSession, playerDuck, playerChannelId, shareTabs, usePlayerSnapshot, usePlayerVolume } from "../../features/player/model/runtime";
 import { useShowFollow, type HeardVoice } from "../../features/player/model/showFollow";
 import { PlayerBar as Bar } from "../../features/player/ui/player-bar";
 import { replayPlayer, useReplayPlayer } from "../../features/replays/model/replayPlayer";
 import { ReplayBar } from "../../features/replays/ui/replay-bar";
+import { titleOf } from "../../features/replays/ui/words";
 import { loadListenerDriver } from "../../features/voice-listener/model/drivers";
 import { useListenerVoice } from "../../features/voice-listener/model/useListenerVoice";
 
@@ -18,6 +20,36 @@ import { useListenerVoice } from "../../features/voice-listener/model/useListene
 export function backToLive(): void {
   replayPlayer.close();
   ensureSession()?.play();
+}
+
+/** A replay keeps to one playing tab like the station does, and the system's media controls drive it. */
+function useReplayLikeThePlayer(): void {
+  const { show, playing } = useReplayPlayer();
+  useEffect(
+    () =>
+      shareTabs({
+        subscribe: replayPlayer.subscribe,
+        getSnapshot: () => ({ wantsPlay: replayPlayer.state().playing }),
+        setFade: (share) => replayPlayer.setFade(share),
+        yieldPlayback: replayPlayer.pause,
+      }),
+    [],
+  );
+  const media = useRef<ReturnType<typeof attachMediaSession> | null>(null);
+  useEffect(() => {
+    if (show === null) return;
+    const attached = attachMediaSession(navigator, (init) => new MediaMetadata(init), {
+      play: () => replayPlayer.play(show),
+      pause: replayPlayer.pause,
+    });
+    attached.show({ title: titleOf(show), artist: "", album: "Replay", artworkUrl: null });
+    media.current = attached;
+    return () => {
+      media.current = null;
+      attached.detach();
+    };
+  }, [show]);
+  useEffect(() => media.current?.setPlaying(playing), [show, playing]);
 }
 
 export function PlayerBar({ onNavigate }: { onNavigate: (path: string) => void }) {
@@ -39,6 +71,7 @@ export function PlayerBar({ onNavigate }: { onNavigate: (path: string) => void }
   useEffect(() => {
     if (wantsPlay && replayPlayer.state().show !== null) replayPlayer.close();
   }, [wantsPlay]);
+  useReplayLikeThePlayer();
   // Studio and Admin have no Player bar, so a replay does not keep sounding where it cannot be stopped.
   useEffect(() => () => replayPlayer.pause(), []);
   useEffect(() => replayPlayer.setVolume(volume / 100), [volume]);

@@ -9,7 +9,7 @@ export type Check =
   | { readonly status: "looking" | "none" | "refused" | "busy" }
   | { readonly status: "ready"; readonly inputs: readonly Input[]; readonly inputId: string; readonly rmsDb: number | null; readonly peakDb: number | null };
 
-/** How often the meter is redrawn, and how many redraws the loudest moment is remembered for (about two seconds). */
+/** How often the microphone is read (each reading is drawn, unless less motion is asked for), and how many readings the loudest moment is remembered for (about two seconds). */
 const DRAW_MS = 100;
 const HELD = 20;
 
