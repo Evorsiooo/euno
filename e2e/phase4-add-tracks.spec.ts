@@ -21,7 +21,7 @@ type Received = { method: string; url: string; type: string; size: number };
 async function startBucket(): Promise<{ url: string; received: Received[]; server: Server }> {
   const received: Received[] = [];
   const server = createServer((req, res) => {
-    const cors = { "access-control-allow-origin": "*", "access-control-allow-methods": "PUT", "access-control-allow-headers": "content-type" };
+    const cors = { "access-control-allow-origin": "*", "access-control-allow-methods": "PUT", "access-control-allow-headers": "content-type, if-none-match" };
     if (req.method === "OPTIONS") return void res.writeHead(204, cors).end();
     let size = 0;
     req.on("data", (chunk: Buffer) => void (size += chunk.length));
