@@ -186,6 +186,14 @@ describe("a DJ changing the queue", () => {
     expect((await (await t.get("/api/timeline")).json<Timeline>()).items[1]?.trackId).not.toBe(jingle);
   });
 
+  it("keeps a track of a Jingle Mode playlist unnamed when a DJ queues it", async () => {
+    const t = build();
+    const id = await t.addTrack(1);
+    await t.db.execute("INSERT INTO playlists (id, name, mode, weight, jingle_mode, enabled, created_at_utc_ms) VALUES ('p', 'IDs', 'general', 1, 1, 1, 1)");
+    await t.db.execute("INSERT INTO playlist_tracks (playlist_id, track_id, position) VALUES ('p', ?, 0)", [id]);
+    expect(await new SqlAutoDjStore(t.db).track(id)).toMatchObject({ isJingle: true });
+  });
+
   it("changes nothing for a track that has gone", async () => {
     const t = build();
     await t.addTrack(1);
