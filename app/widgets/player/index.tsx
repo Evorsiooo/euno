@@ -20,7 +20,7 @@ export function backToLive(): void {
   ensureSession()?.play();
 }
 
-export function PlayerBar() {
+export function PlayerBar({ onNavigate }: { onNavigate: (path: string) => void }) {
   useStationPlayer();
   const { wantsPlay } = usePlayerSnapshot();
   const volume = usePlayerVolume();
@@ -35,9 +35,13 @@ export function PlayerBar() {
   useEffect(() => {
     if (replay.playing) currentSession()?.pause();
   }, [replay.playing]);
+  // And the station started from anywhere else (Home, the system media keys) takes the replay out.
+  useEffect(() => {
+    if (wantsPlay && replayPlayer.state().show !== null) replayPlayer.close();
+  }, [wantsPlay]);
   useEffect(() => replayPlayer.setVolume(volume / 100), [volume]);
   // Asked only of a browser that signed in before, so a visitor's page makes no extra request.
   const session = useSession({ onlyIfHinted: true });
-  if (replay.show !== null) return <ReplayBar onBackToLive={backToLive} />;
+  if (replay.show !== null) return <ReplayBar onBackToLive={backToLive} onOpen={onNavigate} />;
   return <Bar voice={voice} isAdmin={session.status === "signed-in" && session.role === "admin"} />;
 }

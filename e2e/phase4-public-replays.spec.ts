@@ -62,6 +62,29 @@ test("says when there are none, when a show is gone and when the read fails", as
   await expect(page.getByText("Could not load replays", { exact: true })).toBeVisible();
 });
 
+/** A station with one song on air now, so Home offers Listen. */
+async function onAirStation(page: Page) {
+  const item = { channelId: "default", itemId: "a", trackId: "a", mediaUrl: "/audio.wav", startUtcMs: Date.now() - 2_000, durationMs: 38_000, cueInMs: 0, integratedLufs: null, truePeakDb: null, isJingle: false };
+  await page.route("**/api/now-playing**", (route) => json(route, 200, { ok: true, nowPlaying: { mode: "auto_dj", voiceLive: false, track: { title: "On air song", artist: "Band" } } }));
+  await page.route("**/api/timeline*", (route) => json(route, 200, { ok: true, serverTimeUtcMs: Date.now(), items: [item], tracks: {} }));
+}
+
+test("starting the station from the page takes the replay out, and the bar's show name keeps it playing", async ({ page }) => {
+  await mock(page);
+  await onAirStation(page);
+  await openPage(page, "/replays?show=r1", { width: 1280, height: 800 }, "light");
+  await page.getByRole("main").getByRole("button", { name: "Play", exact: true }).click();
+  const bar = page.getByRole("region", { name: "Player" });
+  await page.getByRole("button", { name: "All replays" }).click();
+  await bar.getByRole("link").click();
+  await expect(page).toHaveURL(/\/replays\?show=r1$/);
+  await expect(bar.getByRole("button", { name: "Pause" })).toBeVisible();
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await page.getByRole("main").getByRole("button", { name: "Listen" }).click();
+  await expect(bar).not.toContainText("Replay");
+  await expect(bar.getByRole("button", { name: "Pause" })).toBeVisible();
+});
+
 for (const width of WIDTHS) {
   for (const theme of THEMES) {
     test(`the pages fit at ${width}px in ${theme}`, async ({ page }) => {

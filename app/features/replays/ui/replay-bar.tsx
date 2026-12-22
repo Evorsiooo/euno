@@ -4,7 +4,7 @@ import { trackAt } from "../model/timeline";
 import { titleOf } from "./words";
 
 /** The Player bar while a replay is in the player. */
-export function ReplayBar({ onBackToLive }: { onBackToLive: () => void }) {
+export function ReplayBar({ onBackToLive, onOpen }: { onBackToLive: () => void; onOpen: (path: string) => void }) {
   const { show, playing, positionMs, failed } = useReplayPlayer();
   if (show === null) return null;
   const track = trackAt(show, positionMs);
@@ -12,7 +12,15 @@ export function ReplayBar({ onBackToLive }: { onBackToLive: () => void }) {
   return (
     <section aria-label="Player" className="min-w-0 border-t border-line bg-canvas px-4 py-2 pb-safe">
       <div className="flex min-w-0 items-center gap-3">
-        <a href={`/replays?show=${show.id}`} className="flex min-w-0 flex-1 flex-col">
+        <a
+          href={`/replays?show=${show.id}`}
+          className="flex min-w-0 flex-1 flex-col"
+          // Moving without reloading keeps the replay playing.
+          onClick={(event) => {
+            event.preventDefault();
+            onOpen(`/replays?show=${encodeURIComponent(show.id)}`);
+          }}
+        >
           <span className="min-w-0 truncate font-semibold">{titleOf(show)}</span>
           <span className="min-w-0 truncate text-caption text-fg-muted">{line}</span>
         </a>

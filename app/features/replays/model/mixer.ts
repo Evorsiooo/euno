@@ -17,11 +17,13 @@ export type MixerDeps = {
   readonly makeAudio?: () => HTMLAudioElement;
   /** A file could not be played. */
   readonly onFailed: () => void;
+  /** A song is sounding, so an earlier failure is over. */
+  readonly onPlaying: () => void;
   /** The browser refused to start sound. */
   readonly onBlocked: () => void;
 };
 
-export function createReplayMixer({ context, duck, makeAudio = () => new Audio(), onFailed, onBlocked }: MixerDeps) {
+export function createReplayMixer({ context, duck, makeAudio = () => new Audio(), onFailed, onPlaying, onBlocked }: MixerDeps) {
   const master = context.createGain();
   const music = context.createGain();
   const talk = context.createAnalyser();
@@ -39,6 +41,7 @@ export function createReplayMixer({ context, duck, makeAudio = () => new Audio()
     element.preload = "auto";
     element.src = sound.url;
     element.addEventListener("error", onFailed);
+    if (sound.kind === "music") element.addEventListener("playing", onPlaying);
     const source = context.createMediaElementSource(element);
     source.connect(sound.kind === "music" ? music : talk);
     const made = { element, source, kind: sound.kind };
@@ -51,6 +54,7 @@ export function createReplayMixer({ context, duck, makeAudio = () => new Audio()
     if (gone === undefined) return;
     held.delete(key);
     gone.element.removeEventListener("error", onFailed);
+    gone.element.removeEventListener("playing", onPlaying);
     gone.element.pause();
     gone.element.removeAttribute("src");
     gone.element.load();

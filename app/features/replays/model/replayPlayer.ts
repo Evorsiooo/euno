@@ -83,7 +83,7 @@ export function createReplayPlayer({ makeContext, makeMixer = createReplayMixer,
       asked = true;
       void readDuck().then((read) => (duck = read));
     }
-    mixer ??= makeMixer({ context, duck: () => duck, onFailed: () => set({ failed: true }), onBlocked: pause });
+    mixer ??= makeMixer({ context, duck: () => duck, onFailed: () => set({ failed: true }), onPlaying: () => set({ failed: false }), onBlocked: pause });
     mixer.setVolume(volume);
     anchor = { positionMs, atMs: now() };
     set({ playing: true, positionMs });
