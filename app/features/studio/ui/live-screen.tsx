@@ -8,11 +8,13 @@ import { Column, ColumnGroup, Panel, Workspace } from "../../../shared/ui/worksp
 import type { MicState } from "../model/mic";
 import { studioMic, studioShow, useDjVoice, useMicLevel, useStudioMic, useStudioShow } from "../model/show";
 import type { StudioState } from "../model/session";
+import { keyHint, useShortcut } from "../model/shortcuts";
 import { useQueue } from "../model/useQueue";
 import { AddPanel } from "./add-panel";
 import { LiveStatus } from "./on-air-bar";
 import { PadsSection } from "./pads-section";
 import { QueueSection } from "./queue-section";
+import { ShortcutsSection } from "./shortcuts-section";
 
 const MODE = "voice_over_autodj";
 
@@ -96,10 +98,13 @@ function OnAirPanel({ name }: { name: string }) {
 /** Mute and End broadcast, at the end of the page bar. */
 function LiveActions({ show }: { show: Extract<StudioState, { phase: "live" }> }) {
   const mic = useStudioMic();
+  const muteKey = useShortcut("mute", () => {
+    if (isOpen(mic)) studioMic.toggleMute();
+  });
   return (
     <>
       {isOpen(mic) ? (
-        <Button variant={mic === "live" ? "secondary" : "strong"} onClick={() => studioMic.toggleMute()}>
+        <Button variant={mic === "live" ? "secondary" : "strong"} {...keyHint(muteKey)} onClick={() => studioMic.toggleMute()}>
           <Icon name={mic === "live" ? "mic" : "mic-off"} />
           {mic === "live" ? "Mute" : "Unmute"}
         </Button>
@@ -135,6 +140,7 @@ function Desk({ show, name }: { show: Extract<StudioState, { phase: "live" }>; n
         <Column className="tablet:w-70 tablet:shrink-0 tablet:overflow-y-auto tablet:border-r tablet:border-b-0 desktop:w-pane">
           <OnAirPanel name={name} />
           <PadsSection />
+          <ShortcutsSection />
         </Column>
         <ColumnGroup>
           <Column className="desktop:flex-1 desktop:basis-0">

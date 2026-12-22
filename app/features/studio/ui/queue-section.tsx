@@ -7,6 +7,7 @@ import { ErrorState } from "../../../shared/ui/states";
 import { Panel } from "../../../shared/ui/workspace";
 import type { Queue, QueueTrack } from "../model/queueApi";
 import { clockText, useNow } from "../model/show";
+import { keyHint, useShortcut } from "../model/shortcuts";
 import type { QueueState } from "../model/useQueue";
 
 const nameOf = (track: QueueTrack): string => (track.artist === "" ? track.title : `${track.artist}, ${track.title}`);
@@ -28,6 +29,10 @@ function NowPlaying({ track, queue, busy, change }: NowPlayingProps) {
   const ticking = useNow(true) + queue.offsetMs;
   const paused = queue.pausedAtMs !== null || queue.pausing;
   const now = queue.pausedAtMs ?? ticking;
+  const skip = () => void change({ type: "autodj.skip", payload: {} });
+  const skipKey = useShortcut("skip", () => {
+    if (!busy && !paused) skip();
+  });
   return (
     <Box className="flex-wrap">
       <Cover url={track.coverUrl} size="large" paused={paused} />
@@ -37,7 +42,7 @@ function NowPlaying({ track, queue, busy, change }: NowPlayingProps) {
         {track.artist === "" ? null : <span className="break-anywhere text-fg-muted">{track.artist}</span>}
         <span className="text-caption text-fg-muted tabular-nums">{timing(track, now)}</span>
       </div>
-      <Button disabled={busy || paused} focusableWhenDisabled onClick={() => void change({ type: "autodj.skip", payload: {} })}>
+      <Button disabled={busy || paused} focusableWhenDisabled {...keyHint(skipKey)} onClick={skip}>
         Skip
       </Button>
     </Box>
