@@ -46,3 +46,30 @@ test("the host sees a co-host and removes them", async ({ page }) => {
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await expect(list).toHaveCount(0);
 });
+
+for (const width of WIDTHS) {
+  test(`keeps saying a co-host is on air on other pages, until they sign out, at ${width}px`, async ({ page }) => {
+    await mockCohosts(page);
+    await page.route("**/api/auth/sign-out", (route) => json(route, 200, { ok: true }));
+    await open(page, fresh({ live: true, heldBy: "alex" }), width, "light");
+    await page.getByRole("button", { name: "Join as co-host" }).click();
+    await expect(page.getByRole("button", { name: "Leave show" })).toBeVisible();
+
+    const menu = page.getByRole("button", { name: "Open menu" });
+    const goTo = async (name: string) => {
+      if (await menu.isVisible()) await menu.click();
+      await page.getByRole("link", { name, exact: true }).click();
+    };
+    await goTo("Audio check");
+    await expect(page.getByRole("heading", { name: "You are on air" })).toBeVisible();
+    await expect(page.getByText("CO-HOSTING")).toBeVisible();
+    await page.getByRole("button", { name: "Mute" }).click();
+    await expect(page.getByRole("button", { name: "Unmute" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: `test-results/cohost/bar-${width}.png` });
+
+    if (await menu.isVisible()) await menu.click();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page.getByText("CO-HOSTING")).toHaveCount(0);
+  });
+}

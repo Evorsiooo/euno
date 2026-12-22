@@ -1,5 +1,7 @@
 import { Button } from "../../../shared/ui/button";
+import { IconButton } from "../../../shared/ui/button";
 import { StatusBadge } from "../../../shared/ui/status-badge";
+import { cohost, useCohost, useCohostVoice } from "../model/cohostShow";
 import type { MicState } from "../model/mic";
 import type { StudioState } from "../model/session";
 import { clockText, studioShow, useDjVoice, useNow, useStudioMic, useStudioShow } from "../model/show";
@@ -43,13 +45,45 @@ export function LiveStatus({ show }: { show: Live }) {
   );
 }
 
+/** `short`: on a phone only "Studio" is shown, to leave room for what the microphone is doing. */
+function ReturnLink({ onReturn, short = false }: { onReturn: () => void; short?: boolean }) {
+  return (
+    <a
+      href="/studio"
+      className="ml-auto shrink-0 font-semibold underline"
+      onClick={(event) => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+        event.preventDefault();
+        onReturn();
+      }}
+    >
+      <span className={short ? "sr-only tablet:not-sr-only" : undefined}>Return to </span>Studio
+    </a>
+  );
+}
+
+/** A co-host's microphone is on air too: every other page says so, with the mute beside it. */
+function CohostBar({ muted, onReturn }: { muted: boolean; onReturn: () => void }) {
+  const voice = useCohostVoice();
+  return (
+    <div data-onair className="sticky top-0 z-3 flex h-bar min-w-0 items-center gap-2 border-b border-line bg-surface px-3 tablet:gap-3 tablet:px-5">
+      <StatusBadge signal="on-air" className="shrink-0">CO-HOSTING</StatusBadge>
+      <span role="status" className="min-w-0 truncate text-caption font-semibold text-fg-muted">{micText(muted ? "muted" : "live", voice.status)}</span>
+      <IconButton label={muted ? "Unmute" : "Mute"} icon={muted ? "mic-off" : "mic"} variant="quiet" onClick={() => cohost.toggleMute()} />
+      <ReturnLink onReturn={onReturn} short />
+    </div>
+  );
+}
+
 /**
- * The bar on every page while this person is live, with the way back to the Studio. The Studio's Live page is the
+ * The bar on every page while this person is live or co-hosting, with the way back to the Studio. The Studio's Live page is the
  * one place without it: its page bar says the same.
  */
 export function OnAirBar({ showReturn, onReturn }: { showReturn: boolean; onReturn: () => void }) {
   const show = useStudioShow();
+  const { phase, muted } = useCohost();
   if (!showReturn) return null;
+  if (phase === "in" && show.phase === "off") return <CohostBar muted={muted} onReturn={onReturn} />;
   // The Live page says this itself; every other page needs telling that the show is over.
   if (show.phase === "off" && show.problem === "lost") {
     return (
@@ -63,17 +97,7 @@ export function OnAirBar({ showReturn, onReturn }: { showReturn: boolean; onRetu
   return (
     <div data-onair className="sticky top-0 z-3 flex h-bar min-w-0 items-center gap-3 border-b border-line bg-surface px-3 tablet:px-5">
       <LiveStatus show={show} />
-      <a
-        href="/studio"
-        className="ml-auto shrink-0 font-semibold underline"
-        onClick={(event) => {
-          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
-          event.preventDefault();
-          onReturn();
-        }}
-      >
-        Return to Studio
-      </a>
+      <ReturnLink onReturn={onReturn} />
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { Meter } from "../../../shared/ui/meter";
 import { SelectField } from "../../../shared/ui/select";
 import { ErrorState } from "../../../shared/ui/states";
 import { TopBar } from "../../../shared/ui/top-bar";
+import { useCohost } from "../model/cohostShow";
 import { useStudioShow } from "../model/show";
 import { useStudioSettings, type StudioSettings } from "../model/studioSettings";
 import { useAudioCheck, type Check } from "../model/useAudioCheck";
@@ -53,7 +54,8 @@ function Card({ title, description, children }: { title: string; description: st
  */
 export function AudioCheckScreen({ onContinue }: { onContinue: () => void }) {
   const show = useStudioShow();
-  if (show.phase !== "live") return <Checking onContinue={onContinue} />;
+  const cohosting = useCohost().phase !== "out";
+  if (show.phase !== "live" && !cohosting) return <Checking onContinue={onContinue} />;
   return (
     <>
       <TopBar title="Audio check" />

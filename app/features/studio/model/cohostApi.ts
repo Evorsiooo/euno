@@ -11,6 +11,8 @@ export type CohostEnd = "gone" | "refused";
 export function cohostApi(channelId: string, onEnd: (why: CohostEnd) => void, send: Send = sendRequest): VoiceApi & { leave(timeoutMs: number): Promise<void> } {
   const post = async (action: string, timeoutMs: number) => {
     const reply = await send("POST", `/api/studio/cohosts/${action}`, { channelId }, AbortSignal.timeout(timeoutMs)).catch(() => null);
+    // Signed out, or no longer allowed to: not a lost connection, so the microphone does not wait for it to come back.
+    if (action !== "leave" && (reply?.status === 401 || reply?.status === 403)) onEnd("gone");
     return reply?.status === 200 ? reply.body : null;
   };
   return {

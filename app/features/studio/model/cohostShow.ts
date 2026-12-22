@@ -1,6 +1,7 @@
 /** This tab's co-hosting, and what the Studio screens read about co-hosts. */
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { send } from "../../../entities/http/send";
+import { signingOut } from "../../../entities/session/hint";
 import { field } from "../../../entities/session/json";
 import { currentStation } from "../../../entities/station/station";
 import { requestLimit } from "../../../entities/session/requestLimit";
@@ -37,6 +38,8 @@ export const cohost = createCohost({
   },
   leave: () => api.leave(studioSettings().voice.retryMaxMs),
 });
+
+signingOut.subscribe(() => cohost.leave());
 
 export function useCohost(): Cohost {
   return useSyncExternalStore(cohost.subscribe, cohost.state, cohost.state);

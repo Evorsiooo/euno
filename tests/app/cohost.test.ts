@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createCohost } from "../../app/features/studio/model/cohost";
+import { cohostApi } from "../../app/features/studio/model/cohostApi";
 
 const stopped = vi.fn();
 
@@ -48,5 +49,22 @@ describe("co-hosting", () => {
     cohost.ended("gone");
     expect(cohost.state()).toMatchObject({ phase: "out", problem: "gone" });
     expect(calls).toEqual(["start", "stop", "off"]);
+  });
+});
+
+describe("co-host requests", () => {
+  it.each([401, 403])("end co-hosting on %i instead of waiting for the connection", async (status) => {
+    const ended = vi.fn();
+    const api = cohostApi("main", ended, () => Promise.resolve({ status, body: null }));
+    expect(await api.state(1_000)).toBeNull();
+    expect(ended).toHaveBeenCalledWith("gone");
+  });
+
+  it("keeps trying when the server or the network fails for a moment", async () => {
+    const ended = vi.fn();
+    const api = cohostApi("main", ended, () => Promise.resolve({ status: 503, body: null }));
+    await api.state(1_000);
+    await cohostApi("main", ended, () => Promise.resolve(null)).state(1_000);
+    expect(ended).not.toHaveBeenCalled();
   });
 });
