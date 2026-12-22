@@ -299,3 +299,42 @@ test("a long song title leaves the pinned player within the space kept free for 
   const kept = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom));
   expect((await bar(page).boundingBox())?.height ?? Infinity).toBeLessThanOrEqual(kept);
 });
+
+test("a track on the DJ's deck takes over from the schedule, and the schedule returns when the show ends", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  let url = "";
+  let live = true;
+  await page.route("**/api/studio/sync**", (route) => {
+    const deck = { trackId: "d", cueMs: null, playing: true, positionMs: 0, positionAtUtcMs: Date.now() - 3_000, gainDb: 0, eq: { lowDb: 0, midDb: 0, highDb: 0 }, pfl: false };
+    const empty = { ...deck, trackId: null, playing: false };
+    return route.fulfill({
+      json: {
+        status: "ok", sessionId: "desk-1", live, lastSeq: 3, nextPollSeconds: 1, commands: [],
+        snapshot: { seq: 3, asOfUtcMs: Date.now(), live, mode: "dj_desk", title: null, decks: { A: deck, B: empty }, crossfader: { position: -1, curve: "equal_power" }, micMuted: {}, autodj: { ducked: false, targetGainLinear: 1 }, queueSeq: 0 },
+        deskTracks: { d: { url, title: "Desk Song", artist: "The DJ", durationMs: 60_000, gainDb: 0 } },
+        deskHoldMs: 8_000,
+      },
+    });
+  });
+  await openPage(page, "/", { width: 1280 }, "light");
+  url = await page.evaluate(() => {
+    const rate = 8_000;
+    const bytes = rate * 60 * 2;
+    const buf = new ArrayBuffer(44 + bytes);
+    const v = new DataView(buf);
+    const put = (o: number, s: string): void => { for (let i = 0; i < s.length; i += 1) v.setUint8(o + i, s.charCodeAt(i)); };
+    put(0, "RIFF"); v.setUint32(4, 36 + bytes, true); put(8, "WAVE"); put(12, "fmt ");
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    put(36, "data"); v.setUint32(40, bytes, true);
+    return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+  });
+  await configure(page, true);
+  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+  await expect(bar(page)).toContainText("Desk Song");
+  live = false;
+  await expect(bar(page)).toContainText("Slow Morning", { timeout: 10_000 });
+  await expect(bar(page)).not.toContainText("Desk Song");
+  expect(errors).toEqual([]);
+});

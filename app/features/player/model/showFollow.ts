@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { field } from "../../../entities/session/json";
-import { currentSession, playerConfigured } from "./runtime";
+import { createDeskMix } from "../../../entities/desk/deskMix";
+import { createDeskFollower } from "./deskFollow";
+import { currentSession, playerConfigured, playerDuck, setDeskTrack } from "./runtime";
 import { longestOffAirWaitMs } from "./station";
 
 /** Used when an answer names no wait, in ms. The server's own pace (`nextPollSeconds`) is what normally applies. */
@@ -14,6 +16,8 @@ export type ShowFollowOptions = {
   readonly onPad?: (pad: PadPress) => void;
   /** Whether a DJ is live, after each look that was answered. */
   readonly onLive?: (live: boolean) => void;
+  /** Each answered look, whole. */
+  readonly onAnswer?: (body: unknown) => void;
   /** Given while the station has nothing to play: each quiet look then doubles the wait, up to this. */
   readonly offAirLongestMs?: () => number | null;
   readonly fetch?: typeof fetch;
@@ -61,7 +65,9 @@ export function followShow(options: ShowFollowOptions): () => void {
 
   const heardShow = (body: unknown, wait: number): void => {
     pads(body, wait);
-    if (!stopped.signal.aborted) options.onLive?.(field(body, "live") === true);
+    if (stopped.signal.aborted) return;
+    options.onLive?.(field(body, "live") === true);
+    options.onAnswer?.(body);
   };
 
   // Off air a page left playing asks less and less often. It still ticks at the server's pace without asking, so it
@@ -118,6 +124,28 @@ async function playPad(url: string, musicGain: number): Promise<void> {
   if (data !== null) await currentSession()?.playJingle(data, musicGain);
 }
 
+/** Follows the DJ's decks with the player's own audio. Nothing is set up until a show has a track on a deck. */
+function deskOfPlayer(): { readonly heard: (body: unknown) => void; readonly stop: () => void } {
+  let follower: ReturnType<typeof createDeskFollower> | null = null;
+  return {
+    heard(body) {
+      const context = playerDuck.context();
+      if (follower === null) {
+        if (context === null || field(body, "deskTracks") === undefined) return;
+        follower = createDeskFollower({
+          mix: createDeskMix({ context }),
+          now: () => currentSession()?.serverNow() ?? null,
+          level: () => currentSession()?.deskLevel() ?? 0,
+          hold: (on) => currentSession()?.setDeskHold(on),
+          onTrack: (track) => setDeskTrack(track === null ? null : { title: track.title, artist: track.artist, album: "", coverUrl: null }),
+        });
+      }
+      follower.heard(body);
+    },
+    stop: () => follower?.stop(),
+  };
+}
+
 /** What the player knows of the listener's voice. */
 export type HeardVoice = { readonly status: string; readonly isBlocked: () => boolean; readonly musicUnderPad: () => number };
 
@@ -129,9 +157,11 @@ export function useShowFollow(listening: boolean, channelId: string, voice: { re
   const [live, setLive] = useState(false);
   useEffect(() => {
     if (!listening) return;
+    const desk = deskOfPlayer();
     const stop = followShow({
       channelId,
       onLive: setLive,
+      onAnswer: desk.heard,
       offAirLongestMs: () => (playerConfigured() ? null : longestOffAirWaitMs()),
       refresh: () => currentSession()?.refreshTimeline(),
       onPad: (pad) => {
@@ -141,6 +171,7 @@ export function useShowFollow(listening: boolean, channelId: string, voice: { re
     });
     return () => {
       stop();
+      desk.stop();
       setLive(false);
     };
   }, [listening, channelId, voice]);

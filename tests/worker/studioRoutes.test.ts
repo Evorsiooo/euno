@@ -61,6 +61,7 @@ function build() {
       edit: () => Promise.resolve("done" as const),
       remove: () => Promise.resolve(),
       audioUrl: () => Promise.resolve("not_found" as const),
+      track: (id: string) => library.get(id),
       audioUrls: (ids: readonly string[]) => Promise.resolve(new Map(ids.map((id) => [id, `https://cdn.test/${id}`]))),
     });
     const routes = createApiRoutes<Record<string, never>>({ resolveStudioSessions: () => studioSessions, resolveSettings: () => services.settings, resolveLibrary });
@@ -136,6 +137,17 @@ describe("studio command and sync routes", () => {
     const last = body.commands?.at(-1) as { applyAtUtcMs?: number } | undefined;
     expect(last?.applyAtUtcMs).toBeGreaterThanOrEqual(later - 100);
     expect(body.snapshot).toMatchObject({ autodj: { ducked: false } });
+  });
+
+  it("holds desk changes back by the admin's delay, and says where the tracks on the decks are", async () => {
+    const t = await live();
+    await t.command({ type: "deck.load", payload: { deckId: "A", trackId: "track-1" } });
+    await t.command({ type: "deck.play", payload: { deckId: "A", positionMs: 0 } });
+    const { body } = await t.sync();
+    const play = body.commands?.at(-1) as unknown as { sentAtUtcMs: number; applyAtUtcMs?: number };
+    expect(play.applyAtUtcMs).toBe(play.sentAtUtcMs + 8_000);
+    expect(body).toMatchObject({ deskTracks: { "track-1": { url: "https://cdn.test/track-1", title: "track-1", artist: "A", durationMs: 1000 } } });
+    expect(body.snapshot).toMatchObject({ decks: { A: { trackId: "track-1", playing: true, positionAtUtcMs: play.sentAtUtcMs + 8_000 } } });
   });
 
   it("answers none before any show, and takes the cache and poll times from the admin settings", async () => {

@@ -69,6 +69,16 @@ function trackIdOf(command: StudioCommand): string | null {
   return command.type === "soundboard.trigger" ? command.payload.clipTrackId : null;
 }
 
+const DESK_TYPES: readonly StudioCommand["type"][] = ["deck.load", "deck.play", "deck.pause", "deck.seek", "deck.gain", "deck.eq", "crossfader.set"];
+
+/**
+ * What the DJ does at the desk reaches listeners this much later than it was sent, set by the server's clock: by
+ * then their players have heard of it, so nothing is cut off the start of a track.
+ */
+function deskDelayed(command: StudioCommand, delayMs: number): StudioCommand {
+  return DESK_TYPES.includes(command.type) ? { ...command, applyAtUtcMs: command.sentAtUtcMs + delayMs } : command;
+}
+
 /**
  * Commands take effect in the order they are numbered: one that asks for a time before the command ahead of it
  * takes effect with that command instead. The time asked for was already limited, so this stays inside the limit.
@@ -199,7 +209,7 @@ export class StudioSessionService {
     if (command === null) {
       return { status: "invalid" };
     }
-    const appended = appendStudioCommand(base, inOrder(command, base.snapshot.asOfUtcMs), { requireContiguous: true });
+    const appended = appendStudioCommand(base, inOrder(deskDelayed(command, settings.deskDelaySeconds * 1_000), base.snapshot.asOfUtcMs), { requireContiguous: true });
     if (!appended.ok) {
       // Cannot happen: the sequence number was just made from the log. Treated as a lost race.
       return null;

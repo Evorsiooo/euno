@@ -9,6 +9,8 @@ export interface LibraryRuntime {
   /** One page, newest first. `more` says whether an older page exists. */
   list(query: Omit<TrackQuery, "limit">): Promise<{ readonly tracks: readonly Track[]; readonly more: boolean }>;
   edit(id: string, edit: TrackEdit): Promise<"done" | "not_found" | "invalid">;
+  /** One track's tags, or `null` when it is gone. */
+  track?(id: string): Promise<Track | null>;
   /** The address a browser can play the track from. */
   audioUrl(id: string): Promise<{ readonly url: string } | "not_found" | "unavailable">;
   /** The same for many tracks at once; one without an address is left out. */

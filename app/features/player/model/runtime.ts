@@ -171,6 +171,26 @@ export function trackInfoFor(item: TimelineItem | null): TrackInfo | null {
   return item === null ? null : config.trackInfo(item);
 }
 
+let deskTrack: TrackInfo | null = null;
+const deskListeners = new Set<() => void>();
+
+/** What the DJ's decks are playing, shown in place of the schedule's track. `null` when the decks are not heard. */
+export function setDeskTrack(next: TrackInfo | null): void {
+  deskTrack = next;
+  for (const listener of [...deskListeners]) listener();
+}
+
+export function useDeskTrack(): TrackInfo | null {
+  return useSyncExternalStore(
+    (listener) => {
+      deskListeners.add(listener);
+      return () => deskListeners.delete(listener);
+    },
+    () => deskTrack,
+    () => null,
+  );
+}
+
 /** Creates the session on the first press: the audio context needs a press to start, so nothing is made earlier. */
 export function ensureSession(): PlaybackSession | null {
   if (session !== null) return session;

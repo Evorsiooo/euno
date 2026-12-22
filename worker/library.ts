@@ -58,6 +58,7 @@ export function makeLibraryRuntime(deps: LibraryDeps): LibraryRuntime {
         return "unavailable";
       }
     },
+    track: (id: string) => deps.store.get(id),
     async audioUrls(ids: readonly string[]) {
       const urls = new Map<string, string>();
       if (deps.storage === null) return urls;
