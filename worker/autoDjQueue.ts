@@ -69,7 +69,7 @@ function queueEntry(entry: AutoDjItem, changeable: boolean, coverUrl: string | n
   };
 }
 
-export function djQueue(deps: AutoDjDeps, tick: Tick, tools: QueueTools): Pick<AutoDjRuntime, "change" | "queue"> {
+export function djQueue(deps: AutoDjDeps, tick: Tick, tools: QueueTools): Pick<AutoDjRuntime, "change" | "queue" | "forget"> {
   const { toTrack, mixOf, parseState, playedOf } = tools;
   /** The change a command asks for, with the added track looked up. `null`: the track has gone. */
   const editOf = async (command: QueueCommand): Promise<QueueEdit | null> => {
@@ -114,8 +114,21 @@ export function djQueue(deps: AutoDjDeps, tick: Tick, tools: QueueTools): Pick<A
     if (edit !== null) await apply(channelId, edit, delayMs);
   };
 
+  /** One item at a time, so that the later ones close up behind it. */
+  const forget = async (trackIds: readonly string[]): Promise<void> => {
+    const gone = new Set(trackIds);
+    for (const channelId of await deps.store.channels()) {
+      const state = parseState((await deps.store.read(channelId)).stateJson);
+      const now = deps.now();
+      for (const entry of changeableItems(state, state.pausedAtUtcMs ?? now, 0)) {
+        if (gone.has(entry.item.trackId)) await apply(channelId, { type: "remove", itemId: entry.item.itemId }, 0);
+      }
+    }
+  };
+
   return {
     change,
+    forget,
     async queue(channelId, delayMs): Promise<DjQueue> {
       const { state, now: clock } = await tick(channelId);
       // While paused, the list stands still at the pause.

@@ -53,22 +53,19 @@ async function liveHost(signal: AbortSignal): Promise<string | null> {
   return field(newest, "endedAtUtcMs") === null && typeof name === "string" && name !== "" ? name : null;
 }
 
-function useLiveHost(live: boolean): string | null {
+/** Read again whenever what is on air changes. */
+function useLiveHost(onAir: unknown): string | null {
   const [host, setHost] = useState<string | null>(null);
   useEffect(() => {
-    if (!live) {
-      setHost(null);
-      return undefined;
-    }
     const controller = new AbortController();
     liveHost(controller.signal).then(setHost, () => undefined);
     return () => controller.abort();
-  }, [live]);
+  }, [onAir]);
   return host;
 }
 
 const onAirDetail = (now: OnAirNow, host: string | null): string =>
-  [now.mode === "live" ? (host === null ? "Live" : `Live with ${host}`) : "Auto-DJ", now.artist].filter((part) => part !== "").join(" · ");
+  [host !== null ? `Live with ${host}` : now.mode === "live" ? "Live" : "Auto-DJ", now.artist].filter((part) => part !== "").join(" · ");
 
 function OnAir({ go }: { go: (label: string, path: string) => ReactNode }) {
   const { requestTimeoutSeconds: timeoutSeconds } = useStation();
@@ -82,10 +79,10 @@ function OnAir({ go }: { go: (label: string, path: string) => ReactNode }) {
     waitMs: (_, quiet) => Math.min(refreshMs * 2 ** Math.max(0, quiet - 1), Math.max(refreshMs, offAirMaxMs)),
     timeoutSeconds,
   });
-  const host = useLiveHost(read.status === "ready" && read.value.mode === "live");
+  const host = useLiveHost(read.status === "ready" ? read.value.title : null);
   return (
     <List title="On air" action={go("Open Studio", "/studio")} read={read} retry={retry}>
-      {(now) => (now.offAir ? <Quiet>Nothing is on air.</Quiet> : <Row lead={<Cover url={now.coverUrl} />} title={now.title ?? "Playing now"} detail={onAirDetail(now, host)} />)}
+      {(now) => (now.offAir && host === null ? <Quiet>Nothing is on air.</Quiet> : <Row lead={<Cover url={now.coverUrl} />} title={now.title ?? "Playing now"} detail={onAirDetail(now, host)} />)}
     </List>
   );
 }
@@ -143,6 +140,15 @@ function voiceNeeds(usage: Usage, pauses: unknown): readonly Need[] {
   return paused ? [{ id: "voice", title: "Live voice is paused for listeners", detail: "The voice allowance is used up. Music continues.", path: "/admin/settings/voice" }] : [];
 }
 
+/** Shows that would be on at once, for example after the station's time zone changed. */
+function overlapNeeds(schedule: unknown): readonly Need[] {
+  const shows = field(schedule, "shows");
+  if (!Array.isArray(shows)) return [];
+  const times = shows.map((show: unknown) => [field(show, "startUtcMs"), field(show, "endUtcMs")] as const);
+  const overlaps = times.some(([start, end], i) => times.some(([s, e], j) => i < j && Number(start) < Number(e) && Number(s) < Number(end)));
+  return overlaps ? [{ id: "overlap", title: "Two shows overlap", detail: "Check the times in the schedule.", path: "/admin/schedule" }] : [];
+}
+
 function limitNeeds(usage: Usage): readonly Need[] {
   return usage.rows
     .filter((row) => row.state !== "ok")
@@ -151,8 +157,8 @@ function limitNeeds(usage: Usage): readonly Need[] {
 
 /** What the server itself says needs a person. The thresholds are the admin's own settings. */
 async function readNeeds(signal: AbortSignal): Promise<readonly Need[] | null> {
-  const [usageReply, storageReply, warnReply, voiceReply] = await Promise.all(
-    ["/api/admin/usage", "/api/admin/storage", "/api/admin/settings/storage", "/api/admin/settings/voice"].map((path) => send("GET", path, undefined, signal)),
+  const [usageReply, storageReply, warnReply, voiceReply, scheduleReply] = await Promise.all(
+    ["/api/admin/usage", "/api/admin/storage", "/api/admin/settings/storage", "/api/admin/settings/voice", "/api/schedule"].map((path) => send("GET", path, undefined, signal)),
   );
   const usage = usageReply?.status === 200 ? parseUsage(usageReply.body) : null;
   const targets = storageReply?.status === 200 ? parseTargets(storageReply.body) : null;
@@ -161,6 +167,7 @@ async function readNeeds(signal: AbortSignal): Promise<readonly Need[] | null> {
     ...storageNeeds(targets, field(warnReply?.body, "settings", "warnAtPercent")),
     ...voiceNeeds(usage, field(voiceReply?.body, "settings", "pauseListenersWhenExhausted")),
     ...limitNeeds(usage),
+    ...overlapNeeds(scheduleReply?.body),
   ];
 }
 

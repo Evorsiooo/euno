@@ -271,12 +271,12 @@ Open review findings for step 2:
 - [x] "Not filled with music" warning (UX5.4, DG10)
 - [x] Delete "only this one" or "this and all later" (UX5.4)
 - [x] Public Schedule in the visitor's time zone, grid on desktop, day list with week strip on phones, "On now", time zone shown (UX3.3)
-- [ ] Time-based playlist overrides apply in Auto-DJ (F3)
+- [ ] Time-based playlist overrides apply in Auto-DJ (F3) Built with the playlist "When it plays" windows.
 - [x] Server-side idempotent advance; listeners never pick tracks; repeat windows, modes, show playlist, fallback so there is no dead air (F3, ADR4.2)
-- [ ] Zero-listener "virtual on air" position with no writes (F1, ADR4.2)
-- [ ] Auto-DJ never replaces a live show's now-playing row (conditional write) (R pr-auto-dj-advance)
-- [ ] A deleted track leaves the timeline (architecture, Auto-DJ)
-- [ ] Changing the station time zone re-checks saved shows (R pr-schedule-engine)
+- [ ] Zero-listener "virtual on air" position with no writes (F1, ADR4.2) Built.
+- [ ] Auto-DJ never replaces a live show's now-playing row (conditional write) (R pr-auto-dj-advance) Built: the database decides in the writing step.
+- [ ] A deleted track leaves the timeline (architecture, Auto-DJ) Built.
+- [ ] Changing the station time zone re-checks saved shows (R pr-schedule-engine) Built: the Overview says when shows in the coming days would overlap.
 - [x] Public now-playing and schedule or up-next route, cached, readable by any site (F2)
 - [x] Player bar never unmounts across public screens: cover with fallback, title, artist, mode (Live, Auto-DJ, Reconnecting, Offline), 48 px Play or Pause, never autoplays with sound (UX3.1, F2)
 - [x] Now playing: album, elapsed and remaining, volume, one polite announcement per track change; Back closes it (UX3.1)
@@ -308,7 +308,7 @@ Open review findings for step 3:
 - [x] Daily stays usable although its library sends fatal call errors, with browser details, to Daily's error service from a listener's browser (VERIFIED in the package code; what its remotely loaded call code sends is UNKNOWN). Decided by the owner 2026-12-22: keep Daily and warn the admin on the Voice settings page (R pr-85, ADR1.2).
 - [ ] Schedule screens: save and delete time limits, unsaved show protected, failed re-read not shown as saved, "Add date" only for real airing dates, phone month view can add on empty days, "On now" does not wrap, a list cut by the public limit is said (R pr-schedule-screens)
 - [x] Finished one-off shows do not count toward the show limit, or this is shown; audit entry names a new show (R pr-schedule-engine) Built: finished shows do not count; a new show is named in the audit log by its title.
-- [ ] Auto-DJ refill cost: concurrent refills and rows read bounded (R pr-auto-dj-advance)
+- [ ] Auto-DJ refill cost: concurrent refills and rows read bounded (R pr-auto-dj-advance) Built: one refill per `autoDj.refillGapSeconds` while something is still playing. Rows read per refill still grow with the library.
 - [ ] Embed theme does not flash; embed poll count and framing by other sites checked (R pr-embed-widget) The frame now starts from the theme of the last visit; a first visit can still flash. Framing by other sites is not checked. Headers checked on a local Cloudflare run (2026-12-22): `/embed` carries no framing limit.
 - [x] The tempo end-to-end test and the tempo property test are not flaky (R pr-embed-widget, R phase-2-final). The property was wrong at one instant (fixed, R pr-84); the browser test now times commands with the player's own clock (PR 113; that this caused the one failure is INFERRED). 40 repeat runs in Chromium and 300,000 runs per property passed (2026-12-22).
 - [x] Voice runs only while the station is live, so idle listeners make no voice requests (RM step 3, R pr-85) Built: a playing page asks about the show at the server's pace (once a minute off air) and asks for voice only while a DJ is live.

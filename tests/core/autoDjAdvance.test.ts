@@ -100,12 +100,16 @@ describe("advanceTimeline", () => {
     expect(timelineOf(next.state).slice(0, kept.length)).toEqual(kept);
   });
 
-  it("starts again at the current time after a quiet stretch", () => {
+  it("is joined where it would be by now after a quiet stretch, as if it had played on", () => {
     const first = advanceTimeline(EMPTY_AUTO_DJ_STATE, input()).state;
     const muchLater = NOW + 24 * 60 * MINUTE;
     const next = advanceTimeline(first, input({ nowUtcMs: muchLater }));
-    expect(timelineOf(next.state)[0]?.startUtcMs).toBe(muchLater);
-    expect(onAirItem(next.state, muchLater)?.item.startUtcMs).toBe(muchLater);
+    const current = onAirItem(next.state, muchLater)!.item;
+    const start = timelineOf(next.state)[0]!;
+    const last = first.items.at(-1)!.item;
+    expect(current.startUtcMs).toBeLessThanOrEqual(muchLater);
+    expect(current.startUtcMs).toBeGreaterThan(muchLater - current.durationMs);
+    expect(muchLater - start.startUtcMs).toBe((muchLater - last.startUtcMs - last.durationMs) % start.durationMs);
   });
 
   it("stops at the item limit and adds nothing when no track can play", () => {

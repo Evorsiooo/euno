@@ -192,8 +192,17 @@ export function toItem(track: ItemSource, at: Placement, channelId: string): Aut
   };
 }
 
+/**
+ * "Virtual on air": the station counts as having played on while nobody was asking, so the first track after a quiet
+ * stretch is joined where it would be by now. Worked out from the stored timeline, with nothing written while idle.
+ */
+function virtualStart(quietSince: number, nowUtcMs: number, track: AutoDjTrack): number {
+  const length = Math.max(1, Math.min(track.cue.cueOutMs ?? track.durationMs, track.durationMs) - (track.cue.cueInMs ?? 0));
+  return nowUtcMs - (Math.max(0, nowUtcMs - quietSince) % length);
+}
+
 /** Adds one item after the last one, or returns null when no track can play. */
-function step(state: AutoDjState, input: AdvanceInput): AutoDjState | null {
+function step(state: AutoDjState, input: AdvanceInput, quietSince: number | null): AutoDjState | null {
   const previous = state.items.at(-1) ?? null;
   const after = previous === null ? input.nowUtcMs : Math.max(input.nowUtcMs, previous.item.startUtcMs + previous.item.durationMs - input.mix.crossfadeMs);
   const playCount = state.nonJinglePlayCount;
@@ -210,7 +219,8 @@ function step(state: AutoDjState, input: AdvanceInput): AutoDjState | null {
   const track = input.tracks.find((entry) => entry.trackId === picked.track.trackId && entry.playlistId === picked.playlistId)
     ?? input.tracks.find((entry) => entry.trackId === picked.track.trackId);
   if (track === undefined) return null;
-  const at = place(previous, track, input);
+  const placed = place(previous, track, input);
+  const at = quietSince === null ? placed : { ...placed, startUtcMs: virtualStart(quietSince, input.nowUtcMs, track) };
   const nextCount = playCount + (track.isJingle ? 0 : 1);
   return {
     items: [...state.items, toItem(track, at, input.channelId)],
@@ -243,9 +253,12 @@ function prune(state: AutoDjState, input: AdvanceInput): AutoDjState {
 /** The state with the timeline filled ahead; `added` counts the new items (0 means nothing needs saving). */
 export function advanceTimeline(state: AutoDjState, input: AdvanceInput): { readonly state: AutoDjState; readonly added: number } {
   let current = prune(state, input);
+  // Where the station stopped being looked at, when everything on the timeline is over.
+  const last = state.items.at(-1);
+  const quietSince = current.items.length === 0 && last !== undefined ? last.item.startUtcMs + last.item.durationMs : null;
   let added = 0;
   while (added < input.maxNewItems && needsMore(current, input)) {
-    const next = step(current, input);
+    const next = step(current, input, added === 0 ? quietSince : null);
     if (next === null) break;
     current = next;
     added += 1;

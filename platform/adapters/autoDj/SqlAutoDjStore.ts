@@ -74,6 +74,11 @@ export class SqlAutoDjStore implements AutoDjStore {
     return result.rowsWritten > 0;
   }
 
+  async channels(): Promise<readonly string[]> {
+    const result = await this.db.query<{ channel_id: string }>("SELECT channel_id FROM auto_dj_state ORDER BY channel_id LIMIT ?", [CHUNK]);
+    return result.rows.map((row) => row.channel_id);
+  }
+
   async channelExists(channelId: string): Promise<boolean> {
     const result = await this.db.query("SELECT 1 AS found FROM channels WHERE id = ?", [channelId]);
     return result.rows.length > 0;

@@ -22,7 +22,7 @@ export async function publish(deps: Deps, channelId: string, state: AutoDjState,
   if (stored?.snapshot.mode === "live") return;
   const next = snapshotOf(state, now);
   if (stored !== null && JSON.stringify(withoutCover(stored.snapshot)) === JSON.stringify(next)) return;
-  await deps.nowPlaying.write(channelId, await withCover(deps, state, next, now), now);
+  await deps.nowPlaying.writeUnlessLive(channelId, await withCover(deps, state, next, now), now);
 }
 
 /** The cover is looked up only when the track changes, so it is left out of the "did it change" question. */

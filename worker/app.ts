@@ -278,7 +278,14 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
     resolvePublicReplays: () => publicReplays,
     resolveStudioCohosts: () => studioCohosts,
     resolveStorageAdmin: () => storageAdmin,
-    resolveLibrary: () => library,
+    // A deleted track also leaves what the Auto-DJ had lined up.
+    resolveLibrary: () => ({
+      ...library,
+      remove: async (ids) => {
+        await library.remove(ids);
+        await autoDj.forget(ids).catch((error: unknown) => console.error("auto-dj could not drop deleted tracks", error));
+      },
+    }),
     resolvePlaylists: () => playlists,
     resolveNowPlaying: () => nowPlaying,
     resolveUpload: () => upload,
