@@ -364,11 +364,11 @@ Open review findings for step 3:
 #### Whole phase and carried items
 - [ ] Every data screen has loading, empty (first run and no match), filled and error states with the listed timings (UX1, DG3)
 - [x] Studio, upload, Admin code is loaded only when needed, so listeners never download it (ADR3.1) (no phase named) Built: those screens are fetched when opened. An account known to be a listener's does not fetch the Studio's On air bar either (it may once, right after signing in) (R pr-155).
-- [ ] A test scans UI strings for forbidden words, not only server messages (ADR4.6)
-- [ ] A request id in server logs that a signed-out person can quote; one logger (ADR4.6, DG4, RM P2 step 12) (no phase named)
-- [ ] Digits of equal width for timers, BPM and meters (UX2, DG6)
+- [x] A test scans UI strings for forbidden words, not only server messages (ADR4.6) Built for the screens a visitor, listener or signed-out person sees.
+- [x] A request id in server logs that a signed-out person can quote; one logger (ADR4.6, DG4, RM P2 step 12) (no phase named) The sign-in, setup and reset screens show it when the server fails.
+- [x] Digits of equal width for timers, BPM and meters (UX2, DG6)
 - [ ] `light-dark()` works or has a fallback on the oldest supported browsers (DG11)
-- [ ] Font licence text ships with the build (DG11) (no phase named)
+- [x] Font licence text ships with the build (DG11) (no phase named)
 - [ ] Focus ring contrast, 8 px spacing and dark overlays covered by tests; lint catches raw values in inline `style` (R phase-3-final)
 - [ ] A screen-reader pass on new screens (DG1, DG8)
 - [ ] Every new screen has screenshots at 320, 375, 768 and 1280 px and a keyboard-only run (DG8)
@@ -376,19 +376,19 @@ Open review findings for step 3:
 - [x] The player passes the browser engine profile, so the WebKit seek guard and Firefox coarse nudging run (F1) (no phase named)
 - [ ] Shows and the schedule are keyed by channel (F1, ADR4.1) (no phase named)
 - [ ] Remaining hardcoded tuning numbers become admin settings, such as the reseek threshold and calendar tick (ADR3.5) (no phase named)
-- [ ] `/api/clock` does no database work, including the cross-site policy read (ADR4 notes) (no phase named)
+- [x] `/api/clock` does no database work, including the cross-site policy read (ADR4 notes) (no phase named) Public reads no longer read the `http` setting at all.
 - [ ] Long text and reduced motion on new blocks: added to the showcase (DG11)
-- [ ] Node host: serves the built pages, compresses text or says the proxy must, Dockerfile mentions `CLIENT_ADDRESS_HEADER` (RM P2 step 8, R pr-90, R phase-2-final)
+- [x] Node host: serves the built pages, compresses text or says the proxy must, Dockerfile mentions `CLIENT_ADDRESS_HEADER` (RM P2 step 8, R pr-90, R phase-2-final)
 - [ ] `/api/clock` request volume limited or reduced (RM P2 step 12)
 - [ ] Coordinator contract separates leases and rate limits; cacheable routes and key derivation failures handled; duplicate helpers removed; adapter batch cap below 100 works (RM P2 step 12)
 - [ ] Unverified limits settled or labelled: presigned `maxBytes`, Durable Object rows written, D1 batch size (RM P2 step 12)
 - [ ] A workerd test project; chaos spec without self-sent wake events; a diagnostics event and a last slow retry after the fifth failure (RM P2 step 12)
 - [ ] Webhook retry, geo-blocking header and transcoding choices recorded when their work starts (RM P2 step 12)
 - [ ] `@euno/client` full headless toolkit (F2, ADR3.1) (no phase named)
-- [ ] `INTEGRATING.md` guide for building a custom player over the API (F2) (no phase named)
+- [x] `INTEGRATING.md` guide for building a custom player over the API (F2) (no phase named) The voice needs the provider's library and is left to the iframe player until the toolkit above exists.
 - [ ] A setup script or page per host that prints the manual steps left: Cloudflare part (ADR3.4) (other hosts are under Host Tests)
 - [ ] CLA text and bot before the first outside pull request (ADR1.1) (no phase named)
-- [ ] README, AGENTS.md and CONTRIBUTING.md status matches the code (AGENTS)
+- [x] README, AGENTS.md and CONTRIBUTING.md status matches the code (AGENTS)
 
 #### Phase 4 exit gate
 - [ ] 401 and 403 matrix over every non-public route (ADR5.5)

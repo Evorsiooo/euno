@@ -1,3 +1,4 @@
+import { logError } from "../http/log";
 import { z } from "zod";
 import { hasPermission } from "../../platform/contracts";
 import { LOUDNESS_GROUP, STUDIO_PROTOCOL_GROUP, type SettingsOf } from "../../platform/settings";
@@ -96,7 +97,7 @@ async function changeQueue<TBindings>(services: StudioSessionRouteServices<TBind
     await autoDj.change(channelId, command, settings.queueDelaySeconds * 1_000);
     return true;
   } catch (error) {
-    console.error("queue change failed", error);
+    logError("queue_change_error", error);
     return false;
   }
 }
@@ -192,7 +193,7 @@ function queueRoute<TBindings>(services: StudioSessionRouteServices<TBindings> |
         const queue = await autoDj.queue(input.channelId, settings.queueDelaySeconds * 1_000);
         return Response.json({ ok: true, ...queue }, { headers: { "cache-control": "no-store" } });
       } catch (error) {
-        console.error("queue read failed", error);
+        logError("queue_read_error", error);
         return unavailable();
       }
     },

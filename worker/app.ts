@@ -1,3 +1,4 @@
+import { logError } from "./http/log";
 import { createBotGuard } from "./services";
 import type { BotCheck } from "./http/botCheck";
 import { Hono } from "hono";
@@ -111,7 +112,7 @@ async function sha256Hex(value: string): Promise<string> {
  */
 function createAuth(config: AppConfig, settings: SettingsRuntime | null): WebCryptoAuthProvider | null {
   if (config.session.secret === null) {
-    console.error("euno: SESSION_SECRET is not set; authenticated routes will return 401 until it is configured.");
+    logError("session_secret_missing", "authenticated routes return 401 until SESSION_SECRET is set");
     return null;
   }
   return new WebCryptoAuthProvider({

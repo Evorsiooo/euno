@@ -101,13 +101,21 @@ function Upcoming({ tracks, offsetMs, paused, busy, change }: UpcomingProps) {
   );
 }
 
+/** The Library search is on the page already: "Add track" puts the cursor in it. */
+function focusLibrarySearch(): void {
+  document.querySelector<HTMLInputElement>('input[name="queue-track-search"]')?.focus();
+}
+
 function Body({ queue, busy, change }: { queue: Queue; busy: boolean; change: QueueState["change"] }) {
   const [current, ...next] = queue.items;
   return (
     <>
       {current === undefined ? null : <NowPlaying track={current} queue={queue} busy={busy} change={change} />}
       {next.length === 0 ? (
-        <p className="text-fg-muted">The queue is empty. Auto-DJ will choose the next track.</p>
+        <div className="flex min-w-0 flex-col items-start gap-2">
+          <p className="text-fg-muted">The queue is empty. Auto-DJ will choose the next track.</p>
+          <Button onClick={focusLibrarySearch}>Add track</Button>
+        </div>
       ) : (
         <div className="flex min-w-0 flex-col gap-1">
           <p className="text-caption font-semibold text-fg-muted">Up next</p>

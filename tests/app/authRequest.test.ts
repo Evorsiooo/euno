@@ -27,6 +27,12 @@ describe("auth answers", () => {
     expect(await outcomeOf(new Response("<html>", { status: 500 }))).toEqual({ kind: "unavailable" });
   });
 
+  it("keeps the reference number of a server failure, and only one that looks like it", async () => {
+    const failed = (ref: string) => outcomeOf(new Response("{}", { status: 500, headers: { "x-request-id": ref } }));
+    expect(await failed("9a1de9d8")).toEqual({ kind: "unavailable", ref: "9a1de9d8" });
+    expect(await failed("<script>")).toEqual({ kind: "unavailable" });
+  });
+
   it("sends each role to its own shell", () => {
     expect(homeFor("admin")).toBe("/admin");
     expect(homeFor("dj")).toBe("/studio");
