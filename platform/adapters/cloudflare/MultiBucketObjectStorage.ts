@@ -268,8 +268,17 @@ export class MultiBucketObjectStorage implements ObjectStorage {
 
   /** Deletes `key` from `targetId` idempotently. */
   async delete(targetId: StorageTargetId, key: string): Promise<void> {
-    const safeKey = sanitizeObjectKey(key);
     await this.refresh();
+    await this.erase(targetId, key);
+  }
+
+  async deleteAll(files: readonly { readonly targetId: StorageTargetId; readonly key: string }[]): Promise<void> {
+    await this.refresh();
+    for (const file of files) await this.erase(file.targetId, file.key);
+  }
+
+  private async erase(targetId: StorageTargetId, key: string): Promise<void> {
+    const safeKey = sanitizeObjectKey(key);
     const binding = this.requireTarget(targetId);
     if (binding.bucket) {
       await binding.bucket.delete(safeKey);

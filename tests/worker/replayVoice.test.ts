@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MultiBucketObjectStorage } from "../../platform/adapters/cloudflare/MultiBucketObjectStorage";
 import { LocalObjectStorage } from "../../platform/adapters/local/LocalObjectStorage";
 import { makePrincipal, type SessionPrincipal } from "../../platform/contracts";
 import { createRuntimeDeps } from "../../worker/app";
@@ -82,6 +83,28 @@ describe("the DJ's voice in a replay", () => {
     vi.setSystemTime(T0 + 3_600_000 - 1);
     expect(await t.sendFile(dj, replayId)).toBe(409);
     expect(await t.count("replay_voice")).toBe(1);
+  });
+
+  it("removes a page of files with few database queries, whatever the page holds", async () => {
+    const t = build();
+    const added = vi.fn(() => Promise.resolve([]));
+    const real = new MultiBucketObjectStorage({ targets: [], addedTargets: added, getTargetUsedBytes: () => Promise.resolve(0) });
+    const deleted: string[] = [];
+    Object.assign(real, { erase: (_target: string, key: string) => Promise.resolve(void deleted.push(key)) });
+    const replayId = await t.start();
+    for (let index = 0; index < 25; index += 1) expect(await t.sendFile(dj, replayId)).toBe(200);
+    const database = t.services.usage.database;
+    let statements = 0;
+    const counted = {
+      query: (...args: Parameters<typeof database.query>) => ((statements += 1), database.query(...args)),
+      execute: (...args: Parameters<typeof database.execute>) => ((statements += 1), database.execute(...args)),
+      batch: (list: Parameters<typeof database.batch>[0]) => ((statements += list.length), database.batch(list)),
+    } as typeof database;
+    const voice = createReplayVoice({ ...t.services, storage: real, usage: { ...t.services.usage, database: counted } })!;
+    expect(await voice.discard(replayId)).toBe(true);
+    expect(deleted).toHaveLength(25);
+    expect(added).toHaveBeenCalledTimes(1);
+    expect(statements).toBeLessThanOrEqual(6);
   });
 
   it("removes the voice files with the replay, a few per request", async () => {

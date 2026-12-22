@@ -63,11 +63,11 @@ describe("createAirMix", () => {
     const mix = createAirMix(() => context as unknown as AudioContext);
     void mix.prime();
     mix.open({} as MediaStreamTrack, { thresholdDb: -20, kneeDb: 6, ratio: 3, attackMs: 10, releaseMs: 250 });
-    expect(path).toEqual(["mic>compressor", "compressor>gain", "gain>out"]);
+    expect(path).toEqual(["mic>compressor", "compressor>gain", "gain>out", "gain>gain", "gain>out"]);
     expect([settings.threshold.value, settings.ratio.value, settings.attack.value, settings.release.value]).toEqual([-20, 3, 0.01, 0.25]);
     path.length = 0;
     mix.open({} as MediaStreamTrack, null);
-    expect(path).toEqual(["mic>gain", "gain>out"]);
+    expect(path).toEqual(["mic>gain", "gain>out", "gain>gain", "gain>out"]);
     vi.unstubAllGlobals();
   });
 });

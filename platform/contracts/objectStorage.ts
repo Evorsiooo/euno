@@ -62,6 +62,8 @@ export interface ObjectStorage {
   /** Reads an exact byte slice (used at `finalize` for structural magic-byte checks). */
   readRange(targetId: StorageTargetId, key: string, range: ByteRange): Promise<Uint8Array>;
   delete(targetId: StorageTargetId, key: string): Promise<void>;
+  /** Deletes many at the cost of reading the list of storages once. A host limits how much one request may do. */
+  deleteAll?(files: readonly { readonly targetId: StorageTargetId; readonly key: string }[]): Promise<void>;
   getPublicUrl(targetId: StorageTargetId, key: string): string;
   /** Reads the list of storages again. Call it before `getPublicUrl`, which cannot wait for anything. */
   refresh?(): Promise<void>;

@@ -17,5 +17,5 @@ export const REPLAYS_GROUP = defineGroup("replays", "admin", {
   maxVoiceSegments: int(480, 1, 5_000),
   voiceUploadLinkSeconds: int(300, 30, 3_600),
   voiceLateSeconds: int(600, 0, 86_400),
-  voiceDeletesPerRequest: int(40, 1, 500),
+  voiceDeletesPerRequest: int(25, 1, 500),
 });

@@ -9,6 +9,7 @@ import { createMicControl, openMic, type MicState } from "./mic";
 import { loadPublisher } from "./publish";
 import { queueApi } from "./queueApi";
 import { createDjVoice, type DjVoice } from "./voice";
+import { createRecordFeed } from "./recordFeed";
 import { createVoiceRecording } from "./voiceRecording";
 import { voiceApi } from "./voiceApi";
 import { createStudioSession, type Remembered, type StudioState } from "./session";
@@ -46,19 +47,23 @@ export const studioVoice = createDjVoice({ api: voiceApi(CHANNEL_ID), loadPublis
 const recording = createVoiceRecording({ channelId: CHANNEL_ID });
 /** The microphone and the jingle pads, mixed into what the voice sends. */
 export const airMix = createAirMix();
+const recordFeed = createRecordFeed(airMix, () => studioVoice.state().status === "live" && !studioVoice.state().listenersPaused);
+studioVoice.subscribe(recordFeed.apply);
 const onAirVoice = {
   start: (mic: MediaStreamTrack) => {
     const onAir = airMix.open(mic, readMicChoice().music ? null : studioSettings().leveller);
-    void recording.start(onAir);
+    void recording.start(recordFeed.open(mic));
     return studioVoice.start(onAir);
   },
   stop: () => {
     // Before the mix closes, so the last file is whole.
     recording.stop();
+    recordFeed.close();
     studioVoice.stop();
     airMix.close();
   },
   setMuted: (muted: boolean) => {
+    recordFeed.setMuted(muted);
     if (!airMix.setMuted(muted)) studioVoice.setMuted(muted);
   },
 };

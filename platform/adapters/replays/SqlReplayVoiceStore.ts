@@ -1,5 +1,8 @@
 import type { Database, NewStoredObject, ReplayVoiceFile } from "../../contracts";
 
+/** One query carries at most this many values on the smallest supported database. */
+const MOST_VALUES = 90;
+
 interface Row extends Record<string, unknown> {
   readonly stored_object_id: string;
   readonly target_id: string;
@@ -49,11 +52,15 @@ export class SqlReplayVoiceStore {
     return result.rows.map((row) => ({ storedObjectId: row.stored_object_id, targetId: row.target_id, objectKey: row.object_key }));
   }
 
-  /** Forgets one file, once it is gone from storage. */
-  async forget(storedObjectId: string): Promise<void> {
-    await this.db.batch([
-      { sql: "DELETE FROM replay_voice WHERE stored_object_id = ?", params: [storedObjectId] },
-      { sql: "DELETE FROM stored_objects WHERE id = ?", params: [storedObjectId] },
-    ]);
+  /** Forgets files that are gone from storage, in two statements however many there are. */
+  async forget(storedObjectIds: readonly string[]): Promise<void> {
+    for (let from = 0; from < storedObjectIds.length; from += MOST_VALUES) {
+      const part = storedObjectIds.slice(from, from + MOST_VALUES);
+      const places = part.map(() => "?").join(", ");
+      await this.db.batch([
+        { sql: `DELETE FROM replay_voice WHERE stored_object_id IN (${places})`, params: part },
+        { sql: `DELETE FROM stored_objects WHERE id IN (${places})`, params: part },
+      ]);
+    }
   }
 }

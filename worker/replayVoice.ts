@@ -35,12 +35,14 @@ export function makeReplayVoice(deps: VoiceDeps): ReplayVoiceRuntime {
     return replay.endedAtUtcMs === null || deps.now() - replay.endedAtUtcMs <= voiceLateSeconds * 1_000 ? replay : null;
   }
 
-  async function remove(targetId: string, objectKey: string): Promise<boolean> {
+  async function remove(files: readonly { readonly targetId: string; readonly objectKey: string }[]): Promise<boolean> {
+    const stored = files.map((file) => ({ targetId: file.targetId, key: file.objectKey }));
     try {
-      await deps.storage.delete(targetId, objectKey);
+      if (deps.storage.deleteAll !== undefined) await deps.storage.deleteAll(stored);
+      else for (const file of stored) await deps.storage.delete(file.targetId, file.key);
       return true;
     } catch (error) {
-      deps.log(`replays: could not remove a voice file: ${error instanceof Error ? error.message : "unknown_error"}`);
+      deps.log(`replays: could not remove voice files: ${error instanceof Error ? error.message : "unknown_error"}`);
       return false;
     }
   }
@@ -80,14 +82,19 @@ export function makeReplayVoice(deps: VoiceDeps): ReplayVoiceRuntime {
       const pending = await deps.uploads.getPending(file.uploadId);
       // Only the person who made a reservation may use it, and only for the show it was made for.
       if (replay === null || pending === null || pending.createdByUserId !== userId || !pending.objectKey.startsWith(prefix(file.replayId))) return false;
+      // Counted again here: links can be asked for faster than files arrive.
+      const { maxVoiceSegments, voiceSegmentSeconds } = await deps.settings();
+      if ((await deps.store.count(replay.id)) >= maxVoiceSegments) return false;
       // A file that is wrong stays reserved until the reservation runs out, when the clean-up removes it.
       if (!(await sound(pending))) return false;
       const id = deps.newId();
       // Not a hash of the bytes: recordings are never shared, and must never be taken for a track with the same hash.
       const object = { id, targetId: pending.targetId, objectKey: pending.objectKey, hash: `voice:${id}`, bytes: pending.expectedBytes, contentType: pending.contentType, createdAtUtcMs: deps.now() };
       const atMs = Math.max(0, deps.now() - file.agoMs - replay.startedAtUtcMs);
-      const added = await deps.store.add({ pendingId: pending.id, object, replayId: replay.id, atMs, durationMs: file.durationMs });
-      if (!added) await remove(pending.targetId, pending.objectKey);
+      // The browser says how long it is; it cannot be far past the length it was asked to record.
+      const durationMs = Math.min(file.durationMs, 2 * voiceSegmentSeconds * 1_000);
+      const added = await deps.store.add({ pendingId: pending.id, object, replayId: replay.id, atMs, durationMs });
+      if (!added) await remove([pending]);
       return added;
     },
 
@@ -95,9 +102,9 @@ export function makeReplayVoice(deps: VoiceDeps): ReplayVoiceRuntime {
     async discard(replayId) {
       const { voiceDeletesPerRequest } = await deps.settings();
       const files = await deps.store.files(replayId, voiceDeletesPerRequest);
-      for (const file of files) {
-        if (!(await remove(file.targetId, file.objectKey))) throw new Error("voice_delete_failed");
-        await deps.store.forget(file.storedObjectId);
+      if (files.length > 0) {
+        if (!(await remove(files))) throw new Error("voice_delete_failed");
+        await deps.store.forget(files.map((file) => file.storedObjectId));
       }
       return (await deps.store.count(replayId)) === 0;
     },
