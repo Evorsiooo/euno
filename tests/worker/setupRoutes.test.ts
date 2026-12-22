@@ -31,7 +31,7 @@ describe("setup checklist route", () => {
     const t = build();
     const admin = cookieOf(await t.call("POST", "/api/auth/setup", undefined, { setupCode: SETUP, username: "admin", password: PASSWORD }));
     const first = await (await t.call("GET", "/api/admin/setup", admin)).json<Items>();
-    expect(first.items).toEqual([{ id: "admin", done: true }, { id: "limits", done: false }, { id: "branding", done: false }]);
+    expect(first.items).toEqual([{ id: "admin", done: true }, { id: "limits", done: false }, { id: "branding", done: false }, { id: "tracks", done: false }, { id: "fallback", done: false }]);
     const preset = (await (await t.call("GET", "/api/admin/usage", admin)).json<{ presets: { id: string }[] }>()).presets[0];
     expect((await t.call("POST", "/api/admin/usage/preset", admin, { presetId: preset?.id })).status).toBe(200);
     const after = await (await t.call("GET", "/api/admin/setup", admin)).json<Items>();
@@ -97,7 +97,7 @@ describe("setup checklist route, edge cases", () => {
   it("counts limits as not chosen when there is no usage service", async () => {
     const res = await bare(null);
     expect(res.status).toBe(200);
-    expect((await res.json<Items>()).items).toEqual([{ id: "admin", done: true }, { id: "limits", done: false }, { id: "branding", done: false }]);
+    expect((await res.json<Items>()).items).toEqual([{ id: "admin", done: true }, { id: "limits", done: false }, { id: "branding", done: false }, { id: "tracks", done: false }, { id: "fallback", done: false }]);
   });
 
   it("answers a plain 503 that is not cached when a check fails", async () => {
@@ -111,5 +111,21 @@ describe("setup checklist route, edge cases", () => {
 
   it("is rate limited", async () => {
     expect((await bare(null, false)).status).toBe(429);
+  });
+});
+
+describe("tracks and fallback items", () => {
+  it("need a track in the Library, and a fallback playlist that holds one", async () => {
+    const t = build();
+    const admin = cookieOf(await t.call("POST", "/api/auth/setup", undefined, { setupCode: SETUP, username: "admin", password: PASSWORD }));
+    const state = async () => Object.fromEntries((await (await t.call("GET", "/api/admin/setup", admin)).json<Items>()).items.map((i) => [i.id, i.done]));
+    const db = t.services.usage.database;
+    await db.execute("INSERT INTO stored_objects (id, target_id, object_key, content_hash_sha256, bytes, content_type, ref_count, created_at_utc_ms) VALUES ('o', 'main', 'audio/o', 'h', 10, 'audio/mpeg', 1, 1)");
+    await db.execute("INSERT INTO playlists (id, name, mode, created_at_utc_ms) VALUES ('p', 'Fallback', 'fallback', 1)");
+    expect(await state()).toMatchObject({ tracks: false, fallback: false });
+    await db.execute("INSERT INTO tracks (id, stored_object_id, title, artist, album, artist_key, album_key, duration_ms, is_jingle, allow_loop_mix, created_at_utc_ms) VALUES ('t', 'o', 'Song', '', '', '', '', 1000, 0, 0, 1)");
+    expect(await state()).toMatchObject({ tracks: true, fallback: false });
+    await db.execute("INSERT INTO playlist_tracks (playlist_id, track_id, position) VALUES ('p', 't', 1)");
+    expect(await state()).toMatchObject({ tracks: true, fallback: true });
   });
 });

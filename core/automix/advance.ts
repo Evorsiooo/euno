@@ -72,6 +72,8 @@ export interface AdvanceInput {
   readonly playlists: readonly PlaylistRule[];
   /** The playlist a show on air at this time asks for, or null. */
   readonly showPlaylistAt: (utcMs: number) => string | null;
+  /** For each playlist limited to certain hours ("When it plays"), whether it plays at a time. */
+  readonly timedPlaylists?: ReadonlyMap<string, (utcMs: number) => boolean>;
   readonly separation: SeparationRules;
   readonly mix: AutoDjMix;
   readonly selector: TrackSelector;
@@ -95,14 +97,21 @@ const isEveryX = (rule: PlaylistRule): boolean => rule.mode === "once_per_x_song
 
 /**
  * The rules for one pick. During a show with its own playlist, that playlist is the whole rotation (in order when it is a
- * sequential one); the "every X" playlists, which carry station IDs, keep playing.
+ * sequential one). Otherwise a rotation playlist limited to the current hours takes over from the ones that play all the
+ * time. In both cases the "every X" playlists, which carry station IDs, keep playing.
  */
-function rulesFor(input: AdvanceInput, memory: AutoDjState["playlists"], showPlaylist: string | null): readonly PlaylistRule[] {
+function rulesFor(input: AdvanceInput, memory: AutoDjState["playlists"], utcMs: number): readonly PlaylistRule[] {
   const rules = input.playlists.map((rule) => ({ ...rule, ...memory[rule.playlistId] }));
-  const show = rules.find((rule) => rule.playlistId === showPlaylist);
-  if (show === undefined) return rules;
-  const rotation: PlaylistRule = { ...show, mode: show.mode === "sequential" ? "sequential" : "general" };
-  return [rotation, ...rules.filter((rule) => rule !== show && isEveryX(rule))];
+  const show = rules.find((rule) => rule.playlistId === input.showPlaylistAt(utcMs));
+  if (show !== undefined) {
+    const rotation: PlaylistRule = { ...show, mode: show.mode === "sequential" ? "sequential" : "general" };
+    return [rotation, ...rules.filter((rule) => rule !== show && isEveryX(rule))];
+  }
+  const timed = input.timedPlaylists;
+  const open = rules.filter((rule) => timed?.get(rule.playlistId)?.(utcMs) ?? true);
+  const takingOver = open.filter((rule) => (rule.mode === "general" || rule.mode === "sequential") && timed?.has(rule.playlistId) === true);
+  if (takingOver.length === 0) return open;
+  return open.filter((rule) => takingOver.includes(rule) || isEveryX(rule) || rule.mode === "fallback");
 }
 
 export interface Placement {
@@ -111,6 +120,12 @@ export interface Placement {
   readonly tempoRatio: number;
   readonly tempoHoldMs: number;
   readonly tempoReturnMs: number;
+}
+
+/** The tracks that may be picked: none from a playlist outside its hours, unless a show on air asks for that playlist. */
+function candidatesFor(input: AdvanceInput, utcMs: number): readonly AutoDjTrack[] {
+  const show = input.showPlaylistAt(utcMs);
+  return input.tracks.filter((track) => track.playlistId === show || (input.timedPlaylists?.get(track.playlistId)?.(utcMs) ?? true));
 }
 
 /** Where the next track starts and how, relative to the item before it. */
@@ -184,8 +199,8 @@ function step(state: AutoDjState, input: AdvanceInput): AutoDjState | null {
     nowUtcMs: after,
     nonJinglePlayCount: playCount,
     currentTrack: input.tracks.find((track) => track.trackId === previous?.item.trackId) ?? null,
-    playlists: rulesFor(input, state.playlists, input.showPlaylistAt(after)),
-    candidates: input.tracks,
+    playlists: rulesFor(input, state.playlists, after),
+    candidates: candidatesFor(input, after),
     history: state.history,
     separation: input.separation,
   });

@@ -9,6 +9,7 @@ import { Switch } from "../../../shared/ui/toggle";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { bodyOf, failureText, formOf, formProblem, hasInterval, MODES, NEW_FORM, sameForm, type Limits, type Outcome, type PlaylistForm, type PlaylistMode, type PlaylistRow } from "../model/playlistsApi";
 import { useChange } from "../model/usePlaylists";
+import { HoursFields } from "./hours-fields";
 import { PlaylistTracks } from "./playlist-tracks";
 
 type Message = { readonly tone: "synced" | "error"; readonly text: string } | null;
@@ -25,20 +26,38 @@ function LeaveDialog({ open, onStay, onLeave }: { open: boolean; onStay: () => v
 
 type SetField = <K extends keyof PlaylistForm>(key: K, value: PlaylistForm[K]) => void;
 
-function DetailFields({ form, limits, problem, onChange: set }: { form: PlaylistForm; limits: Limits; problem: ReturnType<typeof formProblem>; onChange: SetField }) {
+type FieldProps = { form: PlaylistForm; problem: ReturnType<typeof formProblem>; onChange: SetField };
+
+/** The number only the "once per X" modes have, and the weight only General rotation has. */
+function NumberFields({ form, problem, onChange: set }: FieldProps) {
   const interval = form.mode === "once_per_x_songs" ? "songs" : "minutes";
   return (
     <>
-      <TextField label="Name" name="playlist-name" required maxLength={limits.maxNameLength} value={form.name} onChange={(e) => set("name", e.target.value)} {...(problem?.field === "name" ? { error: problem.text } : {})} />
-      <SelectField label="How it plays" name="playlist-mode" options={MODES} value={form.mode} onChange={(e) => set("mode", e.target.value as PlaylistMode)} hint={form.mode === "fallback" ? "Plays whenever nothing else would, so the station never goes silent. Only one playlist can be the fallback." : undefined} />
       {hasInterval(form.mode) ? (
         <TextField label={`Play one every X ${interval}`} name="playlist-interval" inputMode="numeric" value={form.interval} onChange={(e) => set("interval", e.target.value)} {...(problem?.field === "interval" ? { error: problem.text } : {})} />
       ) : null}
       {form.mode === "general" ? (
         <TextField label="Weight" name="playlist-weight" inputMode="numeric" value={form.weight} onChange={(e) => set("weight", e.target.value)} hint="A playlist with weight 2 is chosen twice as often as one with weight 1." {...(problem?.field === "weight" ? { error: problem.text } : {})} />
       ) : null}
+    </>
+  );
+}
+
+/** The fallback cannot be limited to certain times. */
+function WhenItPlays({ form, limits, problem, onChange: set }: FieldProps & { limits: Limits }) {
+  if (form.mode === "fallback") return null;
+  return <HoursFields form={form.hours} maxWindows={limits.maxPlayWindows} problem={problem?.field === "hours" ? problem.text : null} onChange={(hours) => set("hours", hours)} />;
+}
+
+function DetailFields({ form, limits, problem, onChange: set }: { form: PlaylistForm; limits: Limits; problem: ReturnType<typeof formProblem>; onChange: SetField }) {
+  return (
+    <>
+      <TextField label="Name" name="playlist-name" required maxLength={limits.maxNameLength} value={form.name} onChange={(e) => set("name", e.target.value)} {...(problem?.field === "name" ? { error: problem.text } : {})} />
+      <SelectField label="How it plays" name="playlist-mode" options={MODES} value={form.mode} onChange={(e) => set("mode", e.target.value as PlaylistMode)} hint={form.mode === "fallback" ? "Plays whenever nothing else would, so the station never goes silent. Only one playlist can be the fallback." : undefined} />
+      <NumberFields form={form} problem={problem} onChange={set} />
       <Switch label="Do not show these tracks in Now playing or History" checked={form.jingleMode} onCheckedChange={(checked) => set("jingleMode", checked)} />
       {form.mode === "fallback" ? null : <Switch label="Playlist is on" checked={form.enabled} onCheckedChange={(checked) => set("enabled", checked)} />}
+      <WhenItPlays form={form} limits={limits} problem={problem} onChange={set} />
     </>
   );
 }

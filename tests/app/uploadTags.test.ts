@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { makePrepare } from "../../app/features/library-upload/model/browserPrepare";
 import { readId3, readMp4, titleFromName } from "../../app/features/library-upload/model/tags";
@@ -68,29 +69,42 @@ const ANALYSIS = { durationMs: 1234, bpm: 120, bpmConfidence: 0.9, integratedLuf
 const pool: PreparePool = { analyze: async () => ANALYSIS, dispose: () => undefined };
 const fileOf = (name: string, data: Uint8Array) => new File([data as BlobPart], name);
 const never = new AbortController().signal;
+const noConvert = async () => {
+  throw new Error("not expected to convert");
+};
 
 describe("prepare one file", () => {
   it("hashes the bytes, reads the tags and keeps the analysis", async () => {
     const file = fileOf("x.mp3", id3([id3Frame("TIT2", 0, enc("Night Drive"))]));
-    const result = await makePrepare(pool, () => 200)(file, never);
+    const result = await makePrepare(pool, () => 200, noConvert)(file, never);
     expect(result).toMatchObject({ kind: "mp3", title: "Night Drive", artist: "", durationMs: 1234, bpm: 120, energy: null, camelotKey: null, integratedLufs: -14 });
     expect(result.hash).toMatch(/^[0-9a-f]{64}$/);
     expect(result.body).toBe(file);
   });
   it("uses the file name when there is no title, and cuts tags to the admin limit", async () => {
     const long = id3([id3Frame("TPE1", 0, enc("A".repeat(50)))]);
-    const result = await makePrepare(pool, () => 10)(fileOf("folder/My Song.mp3", long), never);
+    const result = await makePrepare(pool, () => 10, noConvert)(fileOf("folder/My Song.mp3", long), never);
     expect(result.title).toBe("My Song");
     expect(result.artist).toBe("A".repeat(10));
   });
   it("accepts an m4a by its first bytes and refuses other formats, whatever the name says", async () => {
     const m4a = bytes(box("ftyp", enc("M4A "), [0, 0, 0, 0]));
-    expect((await makePrepare(pool, () => 200)(fileOf("a.bin", m4a), never)).kind).toBe("m4a");
-    await expect(makePrepare(pool, () => 200)(fileOf("a.mp3", bytes(enc("RIFFxxxxWAVE"))), never)).rejects.toThrow();
+    expect((await makePrepare(pool, () => 200, noConvert)(fileOf("a.bin", m4a), never)).kind).toBe("m4a");
+    await expect(makePrepare(pool, () => 200, noConvert)(fileOf("a.mp3", bytes(enc("RIFFxxxxAVI "))), never)).rejects.toMatchObject({ code: "unsupported" });
+  });
+  it("converts wav, flac, ogg and webm to m4a and hashes what will be uploaded", async () => {
+    const converted = { body: new Blob(["made"]), cover: null, tags: { title: "From the source", artist: "B", album: "" } };
+    const heads = [bytes(enc("RIFFxxxxWAVE")), bytes(enc("fLaC00000000")), bytes(enc("OggS00000000")), new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0, 0, 0, 0, 0, 0, 0, 0])];
+    for (const head of heads) {
+      const result = await makePrepare(pool, () => 200, async () => converted)(fileOf("a.wav", head), never);
+      expect(result).toMatchObject({ kind: "m4a", title: "From the source", artist: "B" });
+      expect(result.body).toBe(converted.body);
+      expect(result.hash).toBe(createHash("sha256").update("made").digest("hex"));
+    }
   });
   it("stops when cancelled before it starts analysing", async () => {
     const controller = new AbortController();
     controller.abort();
-    await expect(makePrepare(pool, () => 200)(fileOf("a.mp3", id3([])), controller.signal)).rejects.toThrow();
+    await expect(makePrepare(pool, () => 200, noConvert)(fileOf("a.mp3", id3([])), controller.signal)).rejects.toThrow();
   });
 });

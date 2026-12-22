@@ -1,4 +1,5 @@
 import { isPlaylistMode, type AutoDjCursor, type AutoDjPlaylist, type AutoDjStore, type AutoDjTrackRow, type Database } from "../../contracts";
+import { parsePlayHours } from "../playlists/playHoursColumn";
 
 interface TrackSqlRow extends Record<string, unknown> {
   readonly playlist_id: string;
@@ -79,8 +80,8 @@ export class SqlAutoDjStore implements AutoDjStore {
   }
 
   async playlists(limit: number): Promise<readonly AutoDjPlaylist[]> {
-    const result = await this.db.query<{ id: string; mode: string; interval_value: number | null; weight: number; jingle_mode: number }>(
-      "SELECT id, mode, interval_value, weight, jingle_mode FROM playlists p WHERE enabled = 1 AND EXISTS (SELECT 1 FROM playlist_tracks pt WHERE pt.playlist_id = p.id) ORDER BY created_at_utc_ms, id LIMIT ?",
+    const result = await this.db.query<{ id: string; mode: string; interval_value: number | null; weight: number; jingle_mode: number; play_hours_json: string | null }>(
+      "SELECT id, mode, interval_value, weight, jingle_mode, play_hours_json FROM playlists p WHERE enabled = 1 AND EXISTS (SELECT 1 FROM playlist_tracks pt WHERE pt.playlist_id = p.id) ORDER BY created_at_utc_ms, id LIMIT ?",
       [Math.trunc(limit)],
     );
     return result.rows.map((row) => ({
@@ -89,6 +90,7 @@ export class SqlAutoDjStore implements AutoDjStore {
       interval: row.interval_value,
       weight: row.weight,
       jingleMode: row.jingle_mode === 1,
+      hours: parsePlayHours(row.play_hours_json),
     }));
   }
 

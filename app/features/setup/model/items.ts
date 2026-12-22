@@ -8,6 +8,8 @@ export const SETUP_STEPS: Readonly<Record<string, { readonly label: string; read
   admin: { label: "Create the admin account", hint: "Done when the first admin signs in.", path: "/admin/users" },
   branding: { label: "Name your station", hint: "The name, tagline and time zone.", path: "/admin/settings/station" },
   limits: { label: "Choose your limits", hint: "Free plan, paid plan or custom.", path: "/admin/settings/limits" },
+  tracks: { label: "Upload tracks", hint: "They are prepared in your browser as they upload.", path: "/admin/library" },
+  fallback: { label: "Set a fallback playlist", hint: "It plays whenever nothing else would. It needs at least one track.", path: "/admin/playlists" },
 };
 
 export type SetupItem = { readonly id: string; readonly done: boolean; readonly label: string; readonly hint: string; readonly path: string };

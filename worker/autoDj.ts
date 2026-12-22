@@ -6,6 +6,7 @@ import {
   occurrencesBetween,
   onAirAt,
   onAirItem,
+  playsAt,
   upcomingItems,
   type AutoDjMix,
   type AutoDjState,
@@ -103,12 +104,12 @@ function toRule(playlist: AutoDjPlaylist): PlaylistRule {
 const ROTATION_MODES: readonly string[] = ["general", "sequential", "fallback"];
 
 /**
- * What may play: the enabled playlists' tracks. When none of them can carry the rotation (there are no playlists, or
- * only "every X" ones), the library is the rotation.
+ * What may play: the enabled playlists' tracks. When none of them can always carry the rotation (there are no
+ * playlists, only "every X" ones, or only ones limited to certain hours), the library is the rotation.
  */
 async function loadCandidates(deps: AutoDjDeps, state: AutoDjState, maxCandidates: number) {
   const playlists = await deps.store.playlists((await deps.settings("playlists")).maxPlaylists);
-  const needsLibrary = !playlists.some((p) => ROTATION_MODES.includes(p.mode));
+  const needsLibrary = !playlists.some((p) => ROTATION_MODES.includes(p.mode) && p.hours === null);
   const perPlaylist = Math.max(5, Math.floor(maxCandidates / Math.max(1, playlists.length)));
   const shuffled = playlists.filter((p) => p.mode !== "sequential").map((p) => p.id);
   const cursors = playlists
@@ -126,7 +127,13 @@ async function loadCandidates(deps: AutoDjDeps, state: AutoDjState, maxCandidate
     const url = deps.mediaUrl(row.targetId, row.objectKey);
     return url === null ? [] : [toTrack(row, playlists.find((p) => p.id === row.playlistId), url)];
   });
-  return { tracks, rules: [...playlists.map(toRule), ...(needsLibrary ? [LIBRARY_RULE] : [])] };
+  return { playlists, tracks, rules: [...playlists.map(toRule), ...(needsLibrary ? [LIBRARY_RULE] : [])] };
+}
+
+/** For the playlists limited to certain hours, whether each plays at a time, in the station's time zone. */
+async function timedPlaylists(deps: AutoDjDeps, playlists: readonly AutoDjPlaylist[]) {
+  const { timeZone } = await deps.settings("station");
+  return new Map(playlists.flatMap(({ id, hours }) => (hours === null ? [] : [[id, (utcMs: number) => playsAt(hours, utcMs, timeZone)] as const])));
 }
 
 /** Which playlist a show asks for at a time, from the shows stored now. */
@@ -157,7 +164,7 @@ async function extend(deps: AutoDjDeps, channelId: string, state: AutoDjState, n
     deps.settings("transitions"),
     deps.settings("loudness"),
   ]);
-  const { tracks, rules } = await loadCandidates(deps, state, autoDj.maxCandidates);
+  const { playlists, tracks, rules } = await loadCandidates(deps, state, autoDj.maxCandidates);
   if (tracks.length === 0) return { state, added: 0 };
   const lookaheadMs = autoDj.lookaheadSeconds * 1_000;
   const longestTrackMs = Math.max(...tracks.map((track) => track.durationMs));
@@ -171,6 +178,7 @@ async function extend(deps: AutoDjDeps, channelId: string, state: AutoDjState, n
     tracks,
     playlists: rules,
     showPlaylistAt,
+    timedPlaylists: await timedPlaylists(deps, playlists),
     separation: {
       trackSeparationMs: rotation.trackSeparationMinutes * 60_000,
       artistSeparationMs: rotation.artistSeparationMinutes * 60_000,

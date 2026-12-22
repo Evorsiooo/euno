@@ -60,6 +60,7 @@ function build() {
       list: async (query: Parameters<typeof library.list>[0] extends infer Q ? Omit<Q, "limit"> : never) => ({ tracks: await library.list({ ...query, limit: 10 }), more: false }),
       edit: () => Promise.resolve("done" as const),
       remove: () => Promise.resolve(),
+      audioUrl: () => Promise.resolve("not_found" as const),
     });
     const routes = createApiRoutes<Record<string, never>>({ resolveStudioSessions: () => studioSessions, resolveSettings: () => services.settings, resolveLibrary });
     registerRoutes(app, routes, deps);

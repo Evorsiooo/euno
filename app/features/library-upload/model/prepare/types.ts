@@ -6,6 +6,7 @@ export interface PrepareSettings extends PrepareAnalysisOptions {
   readonly jobTimeoutSeconds: number;
   readonly maxTrackSeconds: number;
   readonly decodeSampleRate: number;
+  readonly convertBitrateKbps: number;
 }
 
 /** Why a track could not be analysed. Codes only: the screen chooses the words (ADR 0004, decision 6). */

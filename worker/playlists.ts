@@ -1,3 +1,4 @@
+import { arePlayHoursValid } from "../core";
 import { SqlPlaylistStore } from "../platform/adapters/playlists";
 import { modeHasInterval, type PlaylistDraft, type PlaylistStore } from "../platform/contracts";
 import { SETTINGS_GROUPS } from "../platform/settings";
@@ -16,6 +17,12 @@ function intervalRange(mode: PlaylistDraft["mode"], limits: PlaylistLimits): { r
   return mode === "once_per_x_songs" ? { least: 2, most: limits.maxOncePerSongs } : { least: 1, most: limits.maxOncePerMinutes };
 }
 
+/** The fallback is what plays when nothing else would, so it cannot be switched off or limited to hours. */
+function withHours(draft: PlaylistDraft, limits: PlaylistLimits): PlaylistDraft | null {
+  if (draft.hours != null && !arePlayHoursValid(draft.hours, limits.maxPlayWindows)) return null;
+  return draft.mode === "fallback" ? { ...draft, enabled: true, hours: null } : draft;
+}
+
 /** Checks a draft against the admin's limits. Gives the cleaned draft, or null when it is not allowed. */
 export function cleanDraft(draft: PlaylistDraft, limits: PlaylistLimits): PlaylistDraft | null {
   const name = draft.name.trim();
@@ -27,8 +34,7 @@ export function cleanDraft(draft: PlaylistDraft, limits: PlaylistLimits): Playli
     if (draft.interval === null || !Number.isInteger(draft.interval) || draft.interval < least || draft.interval > most) return null;
     interval = draft.interval;
   }
-  // The fallback is what plays when nothing else would, so it cannot be switched off.
-  return { ...draft, name, interval, enabled: draft.mode === "fallback" ? true : draft.enabled };
+  return withHours({ ...draft, name, interval }, limits);
 }
 
 /** Builds the playlist runtime from its parts. Kept apart from the host wiring so tests can use fakes. */

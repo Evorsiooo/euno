@@ -142,6 +142,7 @@ export {
   type PlaylistMemory,
 } from "./automix/advance";
 export { changeableItems, editTimeline, type EditInput, type QueueEdit } from "./automix/edit";
+export { arePlayHoursValid, playsAt, type PlayHours, type PlayWindow } from "./automix/playHours";
 export {
   computeVirtualOnAirCursor,
   DEFAULT_CROSSFADE_MS,
@@ -284,6 +285,7 @@ export {
   AUDIO_HEAD_BYTES,
   SHA256_HEX,
   audioKindOf,
+  isConvertibleAudio,
   audioKindOfContentType,
   audioObjectKey,
   hashOfAudioKey,

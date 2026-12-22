@@ -65,6 +65,8 @@ export interface UnusedObject {
 export interface LibraryStore {
   add(track: NewTrack): Promise<void>;
   get(id: string): Promise<Track | null>;
+  /** Where a track's audio is stored. Null when the track does not exist. */
+  audioOf(id: string): Promise<{ readonly targetId: string; readonly objectKey: string } | null>;
   /** Newest first. */
   list(query: TrackQuery): Promise<readonly Track[]>;
   /** False when the track does not exist. */

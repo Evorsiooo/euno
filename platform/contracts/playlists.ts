@@ -1,3 +1,5 @@
+import type { PlayHours } from "../../core";
+
 /**
  * Playlists (ux-spec 5.3): what Auto-DJ plays and how. A playlist has a mode, an optional number X for the two
  * "once per X" modes, a weight for general rotation, Jingle Mode (its tracks are not shown in Now playing or History)
@@ -25,6 +27,8 @@ export interface Playlist {
   readonly weight: number;
   readonly jingleMode: boolean;
   readonly enabled: boolean;
+  /** "When it plays"; null means all the time. */
+  readonly hours: PlayHours | null;
   /** Tracks that exist in the Library and are in this playlist. */
   readonly trackCount: number;
   /** How long those tracks play, added up. */
@@ -40,6 +44,8 @@ export interface PlaylistDraft {
   readonly weight: number;
   readonly jingleMode: boolean;
   readonly enabled: boolean;
+  /** Left out keeps what is stored (a new playlist then plays all the time). */
+  readonly hours?: PlayHours | null;
 }
 
 /** The part of a track the playlist screen shows. */

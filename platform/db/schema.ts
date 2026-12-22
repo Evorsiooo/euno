@@ -275,6 +275,8 @@ export const playlists = sqliteTable(
     weight: integer("weight").notNull().default(1),
     jingleMode: integer("jingle_mode").notNull().default(0),
     enabled: integer("enabled").notNull().default(1),
+    /** "When it plays" as JSON; null means all the time. */
+    playHoursJson: text("play_hours_json"),
     createdAtUtcMs: integer("created_at_utc_ms").notNull(),
   },
   (table) => [

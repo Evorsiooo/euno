@@ -46,6 +46,17 @@ export function makeLibraryRuntime(deps: LibraryDeps): LibraryRuntime {
       });
       return done ? "done" : "not_found";
     },
+    async audioUrl(id: string) {
+      const audio = await deps.store.audioOf(id);
+      if (audio === null) return "not_found";
+      if (deps.storage === null) return "unavailable";
+      try {
+        return { url: deps.storage.getPublicUrl(audio.targetId, audio.objectKey) };
+      } catch (error) {
+        deps.log(`library: no address for stored audio: ${error instanceof Error ? error.message : "unknown_error"}`);
+        return "unavailable";
+      }
+    },
     async remove(ids: readonly string[]) {
       const unused = await deps.store.remove(ids);
       const gone: string[] = [];
