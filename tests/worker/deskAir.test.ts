@@ -1,0 +1,61 @@
+import { describe, expect, it, vi } from "vitest";
+import { applyStudioCommand, createStudioSnapshot, STUDIO_PROTOCOL_VERSION, type StudioCommand, type StudioSnapshot } from "../../core";
+import { makeDeskAir, type DeskAirDeps } from "../../worker/deskAir";
+
+type Body = Pick<StudioCommand, "type" | "payload">;
+
+/** The desk after these commands, each taking effect at its time. */
+function desk(...commands: readonly (readonly [number, Body])[]): StudioSnapshot {
+  return commands.reduce(
+    (state, [at, body], seq) => applyStudioCommand(state, { version: STUDIO_PROTOCOL_VERSION, channelId: "default", sessionId: "s", seq: seq + 1, sentAtUtcMs: at, actorId: "dj", ...body } as StudioCommand),
+    createStudioSnapshot(),
+  );
+}
+
+const load = [1_000, { type: "deck.load", payload: { deckId: "A", trackId: "a" } }] as const;
+const play = [2_000, { type: "deck.play", payload: { deckId: "A", positionMs: 0 } }] as const;
+const fader = [3_000, { type: "crossfader.set", payload: { position: -0.5, curve: "linear" } }] as const;
+const pause = [50_000, { type: "deck.pause", payload: { deckId: "A", positionMs: 48_000 } }] as const;
+
+function setup(now = 10_000, snapshot = desk(load, play)) {
+  const history = { record: vi.fn(async () => undefined), dropUnheard: vi.fn(async () => undefined) };
+  const track = async (id: string) => (id === "a" ? { id, title: "Desk song", artist: "Someone", durationMs: 60_000 } : null);
+  const deps = {
+    library: { track, coverUrls: async () => new Map([["a", "/cover.png"]]) },
+    history,
+    sync: async () => ({ status: "ok", live: true, snapshot }),
+    name: async () => "Sam",
+    now: () => now,
+  } as unknown as DeskAirDeps;
+  return { history, air: makeDeskAir(deps) };
+}
+
+const change = (before: StudioSnapshot, after: StudioSnapshot) => ({ channelId: "default", userId: "u", before, after });
+
+describe("what the desk puts on air", () => {
+  it("lists a track once, when it starts being heard", async () => {
+    const t = setup();
+    await t.air.changed(change(desk(load), desk(load, play)));
+    expect(t.history.record).toHaveBeenCalledWith("default", [{ startedAtUtcMs: 2_000, trackId: "a", title: "Desk song", artist: "Someone", durationMs: 60_000, isJingle: false, djName: "Sam" }]);
+    await t.air.changed(change(desk(load, play), desk(load, play, fader)));
+    expect(t.history.record).toHaveBeenCalledTimes(1);
+  });
+
+  it("forgets the Auto-DJ songs of the time the desk was heard", async () => {
+    const t = setup();
+    await t.air.changed(change(desk(load, play), desk(load, play, pause)));
+    expect(t.history.dropUnheard).toHaveBeenCalledWith("default", 2_000, 50_000);
+  });
+
+  it("names the desk track while a deck is heard", async () => {
+    expect(await setup().air.nowPlaying("default")).toEqual({
+      snapshot: { mode: "live", voiceLive: false, track: { title: "Desk song", artist: "Someone", album: "", durationMs: 60_000, startedAtUtcMs: 2_000, coverUrl: "/cover.png" } },
+      updatedAtUtcMs: 2_000,
+    });
+  });
+
+  it("leaves the row alone once the deck has stopped or run out", async () => {
+    expect(await setup(60_000, desk(load, play, pause)).air.nowPlaying("default")).toBeNull();
+    expect(await setup(70_000).air.nowPlaying("default")).toBeNull();
+  });
+});

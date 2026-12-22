@@ -215,7 +215,7 @@ export class StudioSessionService {
     }
     const saved = await this.options.store.save(appended.state, epoch, stored?.version ?? null, now);
     if (saved === "conflict") return null;
-    return saved === "saved" ? { status: "ok", seq: command.seq, sessionId: base.sessionId, command } : { status: "not_holder" };
+    return saved === "saved" ? { status: "ok", seq: command.seq, sessionId: base.sessionId, command, before: base.snapshot, after: appended.state.snapshot } : { status: "not_holder" };
   }
 
   /** The command, if it parsed and any track it names is in the library. */

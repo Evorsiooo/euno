@@ -25,6 +25,8 @@ export interface PlayHistoryStore {
   record(channelId: string, tracks: readonly PlayedTrack[], keepFromUtcMs: number): Promise<void>;
   /** Replaces every entry that starts after `afterUtcMs`: a live DJ changed what comes next. */
   replaceAfter(channelId: string, afterUtcMs: number, tracks: readonly PlayedTrack[]): Promise<void>;
+  /** Drops the Auto-DJ entries that start in `[fromUtcMs, toUtcMs)`: the live desk played instead. */
+  dropUnheard(channelId: string, fromUtcMs: number, toUtcMs: number): Promise<void>;
   /** Newest first. */
   list(query: PlayHistoryQuery): Promise<readonly PlayedTrack[]>;
 }

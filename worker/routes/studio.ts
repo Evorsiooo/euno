@@ -3,15 +3,16 @@ import { hasPermission } from "../../platform/contracts";
 import { LOUDNESS_GROUP, STUDIO_PROTOCOL_GROUP, type SettingsOf } from "../../platform/settings";
 import { STUDIO_DEFAULTS_GROUP } from "../../platform/settings/studioDefaultsGroup";
 import { computeLoudnessAdjustment } from "../../core/automix/loudness";
-import { deskDelaySeconds, isDeskChange } from "../../core/studio/deskDelay";
+import { deskDelaySeconds } from "../../core/studio/deskDelay";
 import { routeRateLimit } from "./rateLimitSeed";
 import type { TimelineRouteServices } from "./timeline";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
 import type { SettingsRouteServices } from "./settings";
 import type { LibraryRouteServices, LibraryRuntime } from "./library";
-import type { ReplayRouteServices, ReplayRuntime } from "./replays";
+import type { ReplayRouteServices } from "./replays";
+import { noteCommand, type DeskAir } from "./studioNotes";
 import type { StudioCommand } from "../../core/studio/protocolTypes";
-import { isQueueCommand, studioCommandEffectiveAtUtcMs, type StudioSnapshot } from "../../core/studio/snapshot";
+import { isQueueCommand, type StudioSnapshot } from "../../core/studio/snapshot";
 
 /** One command from the DJ who says they hold lease `epoch` of `channelId`. */
 export interface StudioSubmitInput {
@@ -25,7 +26,7 @@ export interface StudioSubmitInput {
 
 /** Why a command was not applied. The route turns each into one generic answer. */
 export type StudioSubmitOutcome =
-  | { readonly status: "ok"; readonly seq: number; readonly sessionId: string; readonly command: StudioCommand }
+  | { readonly status: "ok"; readonly seq: number; readonly sessionId: string; readonly command: StudioCommand; /** The show before and after the command. */ readonly before?: StudioSnapshot; readonly after?: StudioSnapshot }
   /** The command is malformed or breaks a limit. */
   | { readonly status: "invalid" }
   /** The sender does not hold the lease now, or holds an older epoch. */
@@ -59,6 +60,8 @@ export interface StudioSessions {
 export interface StudioSessionRouteServices<TBindings> extends TimelineRouteServices<TBindings>, SettingsRouteServices<TBindings>, LibraryRouteServices<TBindings>, ReplayRouteServices<TBindings> {
   /** The studio session service, or null when none is set up. */
   readonly resolveStudioSessions?: (bindings: TBindings) => StudioSessions | null;
+  /** What the desk puts on air, for the history. */
+  readonly resolveDeskAir?: (bindings: TBindings) => DeskAir | null;
 }
 
 const channelIdSchema = z
@@ -98,22 +101,6 @@ async function changeQueue<TBindings>(services: StudioSessionRouteServices<TBind
   }
 }
 
-/** A show that starts or ends is noted, for its replay. */
-async function noteShow<TBindings>(services: StudioSessionRouteServices<TBindings> | undefined, bindings: TBindings, channelId: string, userId: string, command: StudioCommand): Promise<void> {
-  const replays = services?.resolveReplays?.(bindings) ?? null;
-  if (replays === null) return;
-  if (command.type === "broadcast.start") await replays.started({ channelId, userId, title: command.payload.title ?? "" });
-  else if (command.type === "broadcast.end") await replays.ended(channelId);
-  else if (isDeskChange(command.type)) await noteDesk(replays, services?.resolveLibrary?.(bindings) ?? null, channelId, command);
-}
-
-/** The tags are kept with a load, so the replay names the track even after it left the Library. */
-async function noteDesk(replays: ReplayRuntime, library: LibraryRuntime | null, channelId: string, command: StudioCommand): Promise<void> {
-  const track = command.type === "deck.load" ? await library?.track?.(command.payload.trackId).catch(() => null) : null;
-  const tags = track ? { track: { title: track.title, artist: track.artist, durationMs: track.durationMs, integratedLufs: track.integratedLufs } } : {};
-  await replays.desk(channelId, command.seq, studioCommandEffectiveAtUtcMs(command), { type: command.type, payload: { ...command.payload }, ...tags });
-}
-
 type SyncAnswer = Extract<StudioSyncOutcome, { readonly status: "ok" }> & { readonly deskTracks?: Readonly<Record<string, DeskTrack>>; readonly deskHoldMs?: number | null; readonly deskDelayMs?: number; readonly deskDriftMs?: number };
 
 async function accepted<TBindings>(
@@ -123,7 +110,7 @@ async function accepted<TBindings>(
   userId: string,
   outcome: Extract<StudioSubmitOutcome, { readonly status: "ok" }>,
 ): Promise<Response> {
-  await noteShow(services, bindings, channelId, userId, outcome.command);
+  await noteCommand(services, bindings, channelId, userId, outcome);
   if (!(await changeQueue(services, bindings, channelId, outcome.command))) return unavailable();
   return Response.json({ ok: true, seq: outcome.seq, sessionId: outcome.sessionId });
 }

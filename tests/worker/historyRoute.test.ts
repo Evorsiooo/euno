@@ -56,4 +56,15 @@ describe("play history", () => {
     expect(Number(query.get("to")) - Number(query.get("from"))).toBe(86_400_000);
     expect(query.get("jingles")).toBe("1");
   });
+
+  it("drops only the Auto-DJ tracks of a time the desk covered", async () => {
+    const t = build();
+    await adminCookie(t);
+    const store = new SqlPlayHistoryStore(t.db);
+    const track = (startedAtUtcMs: number, djName: string | null) => ({ startedAtUtcMs, trackId: "t", title: "T", artist: "", durationMs: 1_000, isJingle: false, djName });
+    await store.record("default", [track(1_000, null), track(2_000, null), track(3_000, "Sam"), track(4_000, null)], 0);
+    await store.dropUnheard("default", 2_000, 4_000);
+    const rows = await store.list({ channelId: "default", beforeUtcMs: 10_000, includeJingles: false, limit: 10 });
+    expect(rows.map((row) => row.startedAtUtcMs)).toEqual([4_000, 3_000, 1_000]);
+  });
 });

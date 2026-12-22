@@ -33,6 +33,10 @@ export class SqlPlayHistoryStore implements PlayHistoryStore {
     ]);
   }
 
+  async dropUnheard(channelId: string, fromUtcMs: number, toUtcMs: number): Promise<void> {
+    await this.db.execute("DELETE FROM play_history WHERE channel_id = ? AND started_at_utc_ms >= ? AND started_at_utc_ms < ? AND dj_name IS NULL", [channelId, Math.trunc(fromUtcMs), Math.trunc(toUtcMs)]);
+  }
+
   async list(query: PlayHistoryQuery): Promise<readonly PlayedTrack[]> {
     const result = await this.db.query<Row>(
       `SELECT started_at_utc_ms, track_id, title, artist, duration_ms, is_jingle, dj_name FROM play_history
