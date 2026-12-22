@@ -35,6 +35,7 @@ describe("overall progress and time left", () => {
     expect(overallProgress([])).toBe(0);
     expect(overallProgress([row("a", "done"), row("b", "waiting")])).toBe(0.5);
     expect(overallProgress([row("a", "uploading", 50)])).toBeCloseTo(0.6);
+    expect(overallProgress([row("a", "failed"), row("b", "waiting")])).toBe(0);
   });
   it("says nothing for the first ten seconds, then how long at this pace", () => {
     expect(timeLeft(9_000, 0, 0.5)).toBeNull();
