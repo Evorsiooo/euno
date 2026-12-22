@@ -32,13 +32,22 @@ const planned = (state: AutoDjState, nowUtcMs: number): readonly AutoDjItem[] =>
   playableItems(state).filter((entry) => entry.item.startUtcMs > nowUtcMs && entry.item.cueInMs <= (entry.cue.cueInMs ?? 0));
 
 /** Ends a pause whose show is over, so nothing a DJ left behind keeps the station silent. */
-export async function endStalePause(deps: AutoDjDeps, mixOf: QueueTools["mixOf"], channelId: string, state: AutoDjState): Promise<boolean> {
+export async function endStalePause(
+  deps: AutoDjDeps,
+  tools: Pick<QueueTools, "mixOf" | "parseState">,
+  channelId: string,
+  state: AutoDjState,
+): Promise<boolean> {
+  const { mixOf, parseState } = tools;
   if (state.pausedAtUtcMs === undefined || (await deps.live?.(channelId)) !== false) return false;
   const [transitions, loudness] = await Promise.all([deps.settings("transitions"), deps.settings("loudness")]);
   const now = deps.now();
   const stored = await deps.store.read(channelId);
-  const next = editTimeline(state, { type: "resume" }, { channelId, nowUtcMs: now, delayMs: 0, mix: mixOf(transitions, loudness) });
-  return next !== null && (await deps.store.save(channelId, JSON.stringify(next), stored.revision, now));
+  // From the row read now, not the caller's: another request may have resumed it since, and that must stand.
+  const next = editTimeline(parseState(stored.stateJson), { type: "resume" }, { channelId, nowUtcMs: now, delayMs: 0, mix: mixOf(transitions, loudness) });
+  if (next !== null) await deps.store.save(channelId, JSON.stringify(next), stored.revision, now);
+  // Whoever saved it, the caller's copy is out of date.
+  return true;
 }
 
 /** A track position as time after the item starts, at normal speed. */
@@ -116,7 +125,9 @@ export function djQueue(deps: AutoDjDeps, tick: Tick, tools: QueueTools): Pick<A
       const items = upcomingItems(state, now)
         .filter((entry) => entry.item.startUtcMs >= from)
         .map((entry) => queueEntry(entry, changeable.has(entry)));
-      return { serverTimeUtcMs: now, paused, items };
+      // Asked for, but listeners still hear the music until then.
+      const pausing = (state.pausedAtUtcMs ?? 0) > clock;
+      return { serverTimeUtcMs: now, paused, ...(pausing ? { pausing } : {}), items };
     },
   };
 }

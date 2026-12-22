@@ -204,7 +204,8 @@ async function extend(deps: AutoDjDeps, channelId: string, state: AutoDjState, n
 
 function snapshotOf(state: AutoDjState, now: number): NowPlayingSnapshot {
   const current = onAirItem({ ...state, items: playableItems(state) }, now);
-  if (current === null) return { mode: "offline", track: null, voiceLive: false };
+  // Paused by a live DJ: no track, but the station has not gone off air.
+  if (current === null) return { mode: state.pausedAtUtcMs === undefined ? "offline" : "auto_dj", track: null, voiceLive: false };
   const track = current.hidden
     ? null
     : { title: current.title, artist: current.artist, album: current.album, durationMs: current.item.durationMs, startedAtUtcMs: current.item.startUtcMs };
@@ -244,7 +245,7 @@ export function makeAutoDjRuntime(deps: AutoDjDeps): AutoDjRuntime {
     const stored = await deps.store.read(channelId);
     let state = parseState(stored.stateJson);
     let revision = stored.revision;
-    if (await endStalePause(deps, mixOf, channelId, state)) {
+    if (await endStalePause(deps, { mixOf, parseState }, channelId, state)) {
       const resumed = await deps.store.read(channelId);
       state = parseState(resumed.stateJson);
       revision = resumed.revision;

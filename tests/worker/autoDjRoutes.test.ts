@@ -208,6 +208,7 @@ describe("a DJ changing the queue", () => {
     const before = await runtime.timeline("default");
     vi.setSystemTime(NOW + 30_000);
     await runtime.change("default", command("autodj.pause", {}), 6_000);
+    expect(await runtime.queue("default", 6_000)).toMatchObject({ paused: true, pausing: true });
     vi.setSystemTime(NOW + 600_000);
     const paused = await runtime.timeline("default");
     expect(paused).toMatchObject({ paused: true, items: [] });
@@ -227,9 +228,27 @@ describe("a DJ changing the queue", () => {
     await runtime.change("default", command("autodj.pause", {}), 0);
     live = false;
     vi.setSystemTime(NOW + 900_000);
-    const after = await runtime.timeline("default");
+    // Two listeners ask at once and the second is slower to learn the show is over: it must not restart the track.
+    let release = (): void => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let asked = 0;
+    const slowSessions = {
+      sync: async () => {
+        if ((asked += 1) > 1) {
+          await gate;
+          vi.setSystemTime(NOW + 960_000);
+        }
+        return { status: "ok", live };
+      },
+    } as unknown as typeof studioSessions;
+    const racing = createAutoDjRuntime({ ...t.services, studioSessions: slowSessions }, null, createPlayHistory(t.services));
+    const first = racing.timeline("default");
+    const second = racing.timeline("default");
+    const after = await first;
+    release();
     expect(after.paused).toBeUndefined();
     expect(after.items[0]?.startUtcMs).toBe(NOW + 900_000);
+    expect((await second).items[0]?.itemId).toBe(after.items[0]?.itemId);
   });
 
   it("changes nothing for a track that has gone", async () => {

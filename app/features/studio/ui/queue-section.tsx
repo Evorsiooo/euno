@@ -24,13 +24,13 @@ type NowPlayingProps = { track: QueueTrack; queue: Queue; busy: boolean; change:
 
 function NowPlaying({ track, queue, busy, change }: NowPlayingProps) {
   const ticking = useNow(true) + queue.offsetMs;
-  const paused = queue.pausedAtMs !== null;
+  const paused = queue.pausedAtMs !== null || queue.pausing;
   const now = queue.pausedAtMs ?? ticking;
   const run = (type: string) => () => void change({ type, payload: {} });
   return (
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
       <div className="flex min-w-0 flex-1 basis-48 flex-col">
-        <span className="text-caption font-semibold text-fg-muted">{paused ? "Music paused" : "Now playing"}</span>
+        <span className="text-caption font-semibold text-fg-muted">{queue.pausing ? "Pausing in a few seconds" : paused ? "Music paused" : "Now playing"}</span>
         <span className="font-semibold break-anywhere">{nameOf(track)}</span>
         <span className="text-fg-muted tabular-nums">{timing(track, now)}</span>
       </div>

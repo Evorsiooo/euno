@@ -32,6 +32,8 @@ export interface QueueEntry {
 export interface DjQueue {
   readonly serverTimeUtcMs: number;
   readonly paused: boolean;
+  /** The pause is on its way: listeners still hear the music. */
+  readonly pausing?: boolean;
   /** The track on air first, when there is one. */
   readonly items: readonly QueueEntry[];
 }

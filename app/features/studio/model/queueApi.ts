@@ -17,6 +17,8 @@ export type Queue = {
   readonly offsetMs: number;
   /** The server time the music stands still at; null while it plays. */
   readonly pausedAtMs: number | null;
+  /** The pause has been asked for and listeners still hear the music. */
+  readonly pausing: boolean;
   readonly items: readonly QueueTrack[];
 };
 
@@ -48,7 +50,7 @@ export function queueFrom(body: unknown, nowMs: number): Queue | null {
   const items = field(body, "items");
   const serverTime = field(body, "serverTimeUtcMs");
   if (!Array.isArray(items) || typeof serverTime !== "number") return null;
-  return { offsetMs: serverTime - nowMs, pausedAtMs: field(body, "paused") === true ? serverTime : null, items: items.map(queueTrack).filter((item): item is QueueTrack => item !== null) };
+  return { offsetMs: serverTime - nowMs, pausedAtMs: field(body, "paused") === true && field(body, "pausing") !== true ? serverTime : null, pausing: field(body, "pausing") === true, items: items.map(queueTrack).filter((item): item is QueueTrack => item !== null) };
 }
 
 function foundTrack(value: unknown): FoundTrack | null {
