@@ -7,14 +7,16 @@ import { Heading } from "./heading";
  * Below desktop width the title and the actions share the first row and the tools take their own row under it.
  * From tablet width it stays at the top while the page scrolls.
  */
-export function TopBar({ title, level = 1, tools, end, pinned = false, className }: { title: string; level?: 1 | 2; tools?: ReactNode; end?: ReactNode; pinned?: boolean; className?: string }) {
+export function TopBar({ title, level = 1, tools, end, pinned = false, loose = false, className }: { title: string; level?: 1 | 2; tools?: ReactNode; end?: ReactNode; pinned?: boolean; /** Tall tools (filters) scroll away below desktop width instead of covering the page. */ loose?: boolean; className?: string }) {
   return (
     <header
       className={cx(
-        "z-2 flex min-w-0 flex-wrap items-center gap-x-3 border-b border-line bg-canvas tablet:sticky tablet:top-under-onair",
+        "z-2 flex min-w-0 flex-wrap items-center gap-x-3 border-b border-line bg-canvas tablet:top-under-onair",
+        loose ? "desktop:sticky" : "tablet:sticky",
         // On a phone too, where the bar says something that must not scroll away (on air).
         pinned && "sticky top-under-onair",
-        tools === undefined ? "tablet:h-bar tablet:flex-nowrap" : "desktop:h-bar desktop:flex-nowrap",
+        // With tools the bar may grow, for a message under a filter.
+        tools === undefined ? "tablet:h-bar tablet:flex-nowrap" : "desktop:min-h-bar desktop:flex-nowrap",
         className,
       )}
     >
@@ -24,7 +26,7 @@ export function TopBar({ title, level = 1, tools, end, pinned = false, className
         </Heading>
       </div>
       {tools === undefined ? null : (
-        <div className="order-3 flex min-w-0 basis-full flex-wrap items-center gap-2 border-t border-line px-3 py-2 tablet:px-5 desktop:order-2 desktop:flex-1 desktop:basis-0 desktop:flex-nowrap desktop:border-t-0 desktop:px-0 desktop:py-0">
+        <div className="order-3 flex min-w-0 basis-full flex-wrap items-center gap-2 border-t border-line px-3 py-2 tablet:px-5 desktop:order-2 desktop:flex-1 desktop:basis-0 desktop:flex-nowrap desktop:border-t-0 desktop:px-0 desktop:py-1">
           {tools}
         </div>
       )}

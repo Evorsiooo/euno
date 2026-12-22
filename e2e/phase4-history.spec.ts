@@ -41,6 +41,22 @@ test("says when nothing has played, and when the dates match nothing", async ({ 
   await expect(page.getByText("No plays in this range")).toBeVisible();
 });
 
+for (const width of [320, 1280]) {
+  test(`the backwards-range message leaves the dates readable at ${width}px`, async ({ page }) => {
+    await mock(page);
+    await openPage(page, "/admin/history", { width }, "light");
+    await page.getByLabel("To", { exact: true }).fill("2026-01-02");
+    await page.getByLabel("From").fill("2026-01-03");
+    await expect(page.getByText("Pick a day on or after the start.")).toBeVisible();
+    for (const field of [page.getByLabel("From"), page.getByLabel("To", { exact: true })]) {
+      const box = await field.boundingBox();
+      expect(box?.y).toBeGreaterThanOrEqual(0);
+      expect(box?.width).toBeGreaterThanOrEqual(130);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
+}
+
 for (const theme of THEMES) {
   for (const width of WIDTHS) {
     test(`fits without sideways scrolling at ${width}px, ${theme}`, async ({ page }) => {

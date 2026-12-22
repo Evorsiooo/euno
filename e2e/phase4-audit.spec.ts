@@ -83,6 +83,22 @@ test.describe("audit log screen", () => {
     expect(Number(sent?.get("to")) - Number(sent?.get("from"))).toBeLessThanOrEqual(25 * 3_600_000);
   });
 
+  for (const width of [320, 1280]) {
+    test(`the backwards-range message leaves the filters readable at ${width}`, async ({ page }) => {
+      await open(page, fresh());
+      await page.setViewportSize({ width, height: 800 });
+      await page.getByLabel("To").fill("2026-01-02");
+      await page.getByLabel("From").fill("2026-01-03");
+      await expect(page.getByText("Pick a day on or after the start.")).toBeVisible();
+      for (const field of [page.getByLabel("From"), page.getByLabel("To")]) {
+        const box = await field.boundingBox();
+        expect(box?.y).toBeGreaterThanOrEqual(0);
+        expect(box?.width).toBeGreaterThanOrEqual(130);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    });
+  }
+
   test("Show more adds the next page and then goes away", async ({ page }) => {
     await open(page, fresh({ pageSize: 3 }));
     await expect(page.getByRole("row")).toHaveCount(4);

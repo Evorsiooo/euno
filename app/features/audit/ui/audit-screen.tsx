@@ -116,7 +116,7 @@ export function AuditScreen() {
   const filtered = filter.fromDay !== "" || filter.toDay !== "" || filter.person.trim() !== "";
   return (
     <>
-      <TopBar title="Audit log" tools={<Filters applied={filter} onApply={setFilter} />} />
+      <TopBar title="Audit log" loose tools={<Filters applied={filter} onApply={setFilter} />} />
       <div className="flex min-w-0 flex-1 flex-col bg-surface">
         <Body state={state} filtered={filtered} reload={reload} more={more} />
       </div>

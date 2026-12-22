@@ -102,6 +102,7 @@ export function HistoryScreen() {
     <>
       <TopBar
         title="History"
+        loose
         tools={
           <form onSubmit={submit} className="flex min-w-0 flex-1 flex-wrap items-center gap-2" aria-label="Filter the history">
             <FilterField label="From" type="date" value={draft.fromDay} onChange={(e) => setDraft({ ...draft, fromDay: e.target.value })} />

@@ -6,21 +6,24 @@ export function FilterField({ label, error, ...input }: Omit<ComponentProps<"inp
   const id = useId();
   const errorId = `${id}-error`;
   return (
-    <div className="flex w-full min-w-0 flex-wrap items-center gap-2 tablet:w-auto">
-      <label htmlFor={id} className="w-12 shrink-0 text-label font-semibold break-anywhere text-fg-muted tablet:w-auto">
-        {label}
-      </label>
-      <input
-        id={id}
-        className="min-h-touch w-full min-w-0 flex-1 rounded-control border border-line-strong bg-surface px-2.5 text-body text-fg aria-invalid:border-error tablet:w-40 tablet:flex-none"
-        {...(error === undefined ? {} : { "aria-invalid": true, "aria-describedby": errorId })}
-        {...input}
-      />
+    <>
+      <div className="flex w-full min-w-0 items-center gap-2 tablet:w-auto">
+        <label htmlFor={id} className="w-14 shrink-0 text-label font-semibold break-anywhere text-fg-muted tablet:w-auto">
+          {label}
+        </label>
+        <input
+          id={id}
+          className="min-h-touch w-full min-w-0 flex-1 rounded-control border border-line-strong bg-surface px-2.5 text-body text-fg aria-invalid:border-error tablet:w-40 tablet:flex-none"
+          {...(error === undefined ? {} : { "aria-invalid": true, "aria-describedby": errorId })}
+          {...input}
+        />
+      </div>
+      {/* A line of its own after the fields: beside one it would squeeze the date unreadable. */}
       {error === undefined ? null : (
-        <span id={errorId} role="alert" className="min-w-0 text-caption font-semibold break-anywhere text-error">
+        <p id={errorId} role="alert" className="order-last min-w-0 basis-full text-caption font-semibold break-anywhere text-error">
           {error}
-        </span>
+        </p>
       )}
-    </div>
+    </>
   );
 }
