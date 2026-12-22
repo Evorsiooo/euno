@@ -72,6 +72,28 @@ The live desk on air at 375, 768, 1024 (touch) and 1280 (mouse) in Chromium, wit
 
 Not checked: real devices, Safari, WebKit locally, dark theme this round.
 
-## Fixed after the re-check
+## Re-check at `28b703e71d7155351b9f5a2558af63f552a0decc`
 
-Pads are two across at every width. From tablet to desktop width, pads stay on the left and Music is on the right with Add music under it, so what is playing is on screen (browser test added). Long titles stop at two lines. End broadcast has red words. The ON AIR line still takes a second bar row below desktop width.
+## Verdict: PASS
+
+Merge once CI E2E is green (it was still running).
+
+### What I looked at
+The live desk on air with long titles at 375 (also scrolled), 667x375, 768, 1024, 1279 dark and 1280, against the matching admin live desk as rendered for the last round.
+
+### Fixed
+- **VERIFIED.** Pad labels read whole at every width.
+- **VERIFIED.** From 768 to 1279, Now playing, Skip and Up next are on screen beside the pads.
+- **VERIFIED.** Long titles stop at two lines; rows are 80 to 128 px.
+- **VERIFIED.** End broadcast is red, light and dark. Jingle pads has a line above it.
+
+### Small points (not blocking)
+- ON AIR still takes a second bar row below desktop; on a sideways phone the two bars take about a third of the screen while scrolled.
+- A cut title shows in full only on mouse hover.
+
+### Checked (VERIFIED)
+- Live, schedule, users, account-menu, add-tracks and layout browser tests in Chromium: 324 passed.
+- `tsc`, `eslint`, `stylelint`, `db:bundle:check` clean. Merged with today's `main`: no conflicts, `tsc` clean, 1319 unit tests passed, 1 skipped.
+- Nothing new names the reference. CI: typecheck, unit tests, build pass.
+
+Not checked: real devices, Safari, WebKit locally.
