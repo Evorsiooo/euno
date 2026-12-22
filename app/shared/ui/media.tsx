@@ -4,8 +4,8 @@ import { Icon } from "./icons";
 
 /* Music and people are shown with a picture: cover art, or a plain tile with a note or an initial. */
 
-export function Cover({ url, size = "row", paused = false }: { url: string | null; size?: "row" | "large"; paused?: boolean }) {
-  const box = cx("shrink-0 rounded-control bg-surface-muted object-cover", size === "large" ? "size-14" : "size-9");
+export function Cover({ url, size = "row", paused = false }: { url: string | null; size?: "row" | "large" | "hero"; paused?: boolean }) {
+  const box = cx("shrink-0 rounded-control bg-surface-muted object-cover", size === "hero" ? "size-24" : size === "large" ? "size-14" : "size-9");
   if (url !== null && !paused) return <img src={url} alt="" loading="lazy" className={box} />;
   return (
     <span aria-hidden="true" className={cx(box, "flex items-center justify-center text-fg-muted")}>

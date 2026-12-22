@@ -1,14 +1,14 @@
 import type { ReactNode } from "react";
 import { Button } from "../../../shared/ui/button";
 import { Skeleton } from "../../../shared/ui/loading";
-import { Section } from "../../../shared/ui/section";
+import { Group } from "../../../shared/ui/group";
 import { ErrorState } from "../../../shared/ui/states";
 import type { Read } from "../model/useVisibleRead";
 
 /** One block of the Home with its own loading and error state, so one failed read does not hide the rest. */
-export function Block<T>({ title, read, retry, children }: { title: string; read: Read<T>; retry: () => void; children: (value: T) => ReactNode }) {
+export function Block<T>({ title, action, read, retry, children }: { title: string; action?: ReactNode; read: Read<T>; retry: () => void; children: (value: T) => ReactNode }) {
   return (
-    <Section title={title}>
+    <Group title={title} action={action}>
       {read.status === "loading" ? (
         <div role="status" aria-label={`Loading ${title}`} className="flex flex-col gap-2">
           <Skeleton className="h-6 w-full" />
@@ -21,6 +21,6 @@ export function Block<T>({ title, read, retry, children }: { title: string; read
       ) : (
         children(read.value)
       )}
-    </Section>
+    </Group>
   );
 }

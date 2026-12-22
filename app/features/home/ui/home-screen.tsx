@@ -19,7 +19,7 @@ function useNowPlaying(settings: HomeSettings) {
   });
 }
 
-function Blocks({ settings, play }: { settings: HomeSettings; play: ReactNode }) {
+function Blocks({ settings, play, scheduleLink }: { settings: HomeSettings; play: ReactNode; scheduleLink: ReactNode }) {
   const { read, retry } = useNowPlaying(settings);
   const now: Read<OnAirNow> = read;
   const track = now.status === "ready" ? (now.value.title ?? "") : "";
@@ -27,7 +27,7 @@ function Blocks({ settings, play }: { settings: HomeSettings; play: ReactNode })
   const block: Record<HomeBlockId, () => ReactNode> = {
     live: () => <LiveBanner key="live" />,
     nowPlaying: () => <NowHero key="nowPlaying" read={now} retry={retry} play={play} />,
-    upNext: () => <UpNext key="upNext" />,
+    upNext: () => <UpNext key="upNext" scheduleLink={scheduleLink} />,
     recent: () => <Recent key="recent" track={track} firstRun={offAir} />,
     links: () => <Links key="links" links={settings.links} />,
   };
@@ -35,23 +35,23 @@ function Blocks({ settings, play }: { settings: HomeSettings; play: ReactNode })
 }
 
 /** The public Home (ux-spec 3.2): the blocks the station switched on, in its order. */
-export function HomeScreen({ play }: { play: ReactNode }) {
+export function HomeScreen({ play, scheduleLink }: { play: ReactNode; scheduleLink: ReactNode }) {
   const { name, tagline, requestTimeoutSeconds } = useStation();
   // If the settings cannot be read, the blocks show in their starting order.
   const { read } = useVisibleRead({ path: "/api/station-settings", parse: homeFromAnswer, waitMs: () => null, timeoutSeconds: requestTimeoutSeconds });
   return (
     <>
       <TopBar title={name} />
-      <div className="min-w-0 p-3 tablet:p-6">
-        <div className="flex min-w-0 flex-col">
-          {tagline === "" ? null : <p className="break-anywhere text-fg-muted">{tagline}</p>}
+      <div className="min-w-0 px-3 py-6 tablet:px-5">
+        <div className="mx-auto flex w-full max-w-190 min-w-0 flex-col gap-7">
+          {tagline === "" ? null : <p className="font-semibold break-anywhere">{tagline}</p>}
           {read.status === "loading" ? (
-            <div role="status" aria-label="Loading home" className="flex flex-col gap-2 py-5">
+            <div role="status" aria-label="Loading home" className="flex flex-col gap-2">
               <Skeleton className="h-24 w-full" />
               <Skeleton className="h-6 w-full" />
             </div>
           ) : (
-            <Blocks settings={read.status === "ready" ? read.value : HOME_FALLBACK} play={play} />
+            <Blocks settings={read.status === "ready" ? read.value : HOME_FALLBACK} play={play} scheduleLink={scheduleLink} />
           )}
         </div>
       </div>

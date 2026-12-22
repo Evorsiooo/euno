@@ -173,18 +173,24 @@ async function findCutOffText(page: Page): Promise<Finding[]> {
   });
 }
 
-/** Two in-flow siblings whose boxes cross by more than 1 px in both directions. Positioned (absolute, fixed) boxes are left out. */
+/**
+ * Two in-flow siblings whose boxes cross by more than 1 px in both directions. Positioned (absolute, fixed) boxes are
+ * left out, and so is what scrolls under a bar stuck to the bottom of the window (the public player): that is its job,
+ * and the Home tests check that it stays on screen.
+ */
 async function findOverlaps(page: Page): Promise<Finding[]> {
   return page.evaluate(() => {
     const probe = window.__probe;
     const findings: { kind: string; detail: string }[] = [];
     const cross = (a: DOMRect, b: DOMRect) => [Math.min(a.right, b.right) - Math.max(a.left, b.left), Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)] as const;
+    // Only a later sibling stuck to the bottom: the content before it passes under it while the page scrolls.
+    const covers = (bar: Element) => getComputedStyle(bar).position === "sticky" && getComputedStyle(bar).bottom === "0px";
     const checkParent = (parent: Element) => {
       const kids = Array.from(parent.children).filter(probe.inflow);
       for (let i = 0; i < kids.length; i += 1) {
         for (let j = i + 1; j < kids.length; j += 1) {
           const [a, b] = [kids[i], kids[j]];
-          if (a === undefined || b === undefined) continue;
+          if (a === undefined || b === undefined || covers(b)) continue;
           const [dx, dy] = cross(a.getBoundingClientRect(), b.getBoundingClientRect());
           if (dx > 1 && dy > 1) findings.push({ kind: "overlap", detail: `${probe.label(a)} and ${probe.label(b)} in ${probe.label(parent)} cross by ${Math.round(dx)}x${Math.round(dy)}` });
         }
