@@ -10,23 +10,29 @@ if (typeof window !== "undefined") window.addEventListener("popstate", (event) =
 
 /**
  * While `dirty`, leaving this screen (a menu link, Back or Forward) calls `ask` with the way to carry on, and closing
- * or reloading the tab shows the browser's own warning.
+ * or reloading the tab shows the browser's own warning. While only `running` (work that carries on as long as the screen
+ * is open), moves that stay on this screen pass.
  */
-export function useLeaveGuard(dirty: boolean, ask: (leave: () => void) => void): void {
+export function useLeaveGuard(dirty: boolean, ask: (leave: () => void) => void, running = false): void {
   const latest = useRef(ask);
   latest.current = ask;
   useEffect(() => {
-    if (!dirty) return undefined;
+    if (!dirty && !running) return undefined;
+    const stays = (target: string) => !dirty && new URL(target, window.location.origin).pathname === new URL(shown, window.location.origin).pathname;
     const address = () => window.location.pathname + window.location.search;
     // The query too: it names the open record on some screens.
-    const shown = address();
+    let shown = address();
     const stop = () => {
       window.removeEventListener(LEAVE, hold);
       if (onBack === back) onBack = null;
       window.removeEventListener("beforeunload", warn);
     };
     const hold = (event: Event) => {
-      const carryOn = (event as CustomEvent<() => void>).detail;
+      const carryOn = (event as CustomEvent<(() => void) & { to?: string }>).detail;
+      if (carryOn.to !== undefined && stays(carryOn.to)) {
+        shown = carryOn.to;
+        return;
+      }
       event.preventDefault();
       latest.current(() => {
         stop();
@@ -37,6 +43,11 @@ export function useLeaveGuard(dirty: boolean, ask: (leave: () => void) => void):
     const back = (event: PopStateEvent) => {
       const target = address();
       if (target === shown) return;
+      // Back within the screen: remember where it now is.
+      if (stays(target)) {
+        shown = target;
+        return;
+      }
       event.stopImmediatePropagation();
       window.history.pushState(null, "", shown);
       latest.current(() => {
@@ -50,5 +61,5 @@ export function useLeaveGuard(dirty: boolean, ask: (leave: () => void) => void):
     onBack = back;
     window.addEventListener("beforeunload", warn);
     return stop;
-  }, [dirty]);
+  }, [dirty, running]);
 }

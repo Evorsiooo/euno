@@ -171,3 +171,27 @@ test.describe("layout", () => {
     }
   }
 });
+
+test.describe("leaving while uploads run", () => {
+  test("asks before going to another screen, not for a filter on this one", async ({ page }) => {
+    await serve(page);
+    // The upload links never come, so the file stays on its way.
+    await page.route("**/api/admin/library/upload/start", () => undefined);
+    await openPage(page, "/admin/library", { width: 1280, height: 800 }, "light");
+    await choose(page);
+    await expect(panel(page)).toContainText("0 of 1 done");
+    await page.getByRole("tab", { name: "Jingles", exact: true }).click();
+    await expect(page).toHaveURL(/jingle=yes/);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.getByRole("link", { name: "Playlists" }).click();
+    const dialog = page.getByRole("dialog", { name: "Uploads are still running" });
+    await expect(dialog).toContainText("Leave anyway?");
+    await dialog.getByRole("button", { name: "Stay" }).click();
+    await expect(page).toHaveURL(/\/admin\/library/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/admin\/library$/);
+    await page.getByRole("link", { name: "Playlists" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Leave", exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/playlists/);
+  });
+});

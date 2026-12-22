@@ -28,13 +28,29 @@ export type ImportReport = {
   readonly skipped: number;
   /** The file had more entries than the limit. */
   readonly truncated: boolean;
+  /** The playlist that was made, once there is one. */
+  readonly playlistId?: string;
 };
 
+/**
+ * The text of a playlist file. UTF-16 is known by its byte order mark; otherwise UTF-8, and where the bytes are not valid
+ * UTF-8 the older Windows encoding many players wrote `.m3u` files in.
+ */
+export function decodePlaylist(bytes: Uint8Array): string {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes);
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder("utf-16be").decode(bytes);
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
+}
+
 /** Reads a playlist file as text. Null when it is bigger than the limit (it is not read at all then) or cannot be read. */
-export async function readPlaylistText(file: Pick<File, "size" | "text">, maxBytes: number): Promise<string | null> {
+export async function readPlaylistText(file: Pick<File, "size" | "arrayBuffer">, maxBytes: number): Promise<string | null> {
   if (file.size > maxBytes) return null;
   try {
-    return await file.text();
+    return decodePlaylist(new Uint8Array(await file.arrayBuffer()));
   } catch {
     return null;
   }
@@ -74,7 +90,15 @@ export async function importPlaylist(input: { readonly fileName: string; readonl
   const id = saved !== null && saved.status >= 200 && saved.status < 300 ? idOf(saved.body) : null;
   if (id === null) return { ...base, result: "failed", added: 0 };
   const outcome = await addInChunks(send, id, match.trackIds, limits.maxTracksPerChange);
-  return { ...base, result: outcome.complete ? "done" : "failed", added: outcome.added };
+  return { ...base, playlistId: id, result: outcome.complete ? "done" : "failed", added: outcome.added };
+}
+
+/** Adds the tracks of files that went through later (a retry) to the playlist that was made without them. */
+export async function addLater(input: { readonly playlistName: string; readonly playlistId: string; readonly trackIds: readonly string[]; readonly limits: ImportLimits; readonly send: ImportSend }): Promise<readonly string[]> {
+  const { playlistName, playlistId, trackIds, limits, send } = input;
+  const { added, complete } = await addInChunks(send, playlistId, trackIds, limits.maxTracksPerChange);
+  const done = `Added ${added} more ${plural(added, "track", "tracks")} to "${playlistName}".`;
+  return complete ? [done] : [`Could not add every track to "${playlistName}". Add them from the Library.`];
 }
 
 /** Adds the tracks a request's worth at a time. Stops at the first request that fails. */

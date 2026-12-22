@@ -35,12 +35,13 @@ export function baseName(location: string): string {
   const trimmed = location.trim().replace(/^file:\/\/\/?/i, "");
   const parts = trimmed.split(/[\\/]/);
   const last = (parts[parts.length - 1] ?? "").trim();
-  if (!isFile) return last;
+  // One form for accented letters: some systems write "é" as two characters, others as one.
+  if (!isFile) return last.normalize("NFC");
   // A `file://` address writes spaces and other characters as %20 and the like; a bad escape leaves the text as it is.
   try {
-    return decodeURIComponent(last);
+    return decodeURIComponent(last).normalize("NFC");
   } catch {
-    return last;
+    return last.normalize("NFC");
   }
 }
 
@@ -83,7 +84,8 @@ function readM3u(lines: readonly string[]): Raw[] {
       if (info !== null) pending = info;
       continue;
     }
-    out.push({ location: text, title: pending?.title ?? null, seconds: pending?.seconds ?? null });
+    // Some exports put quotes around each location.
+    out.push({ location: text.replace(/^"(.*)"$/, "$1"), title: pending?.title ?? null, seconds: pending?.seconds ?? null });
     pending = null;
   }
   return out;

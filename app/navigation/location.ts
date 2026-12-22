@@ -33,7 +33,8 @@ const LEAVE = "euno:leave";
 /** Moves to another screen without reloading the page, and adds one history entry. */
 export function navigate(path: string, options: NavigateOptions = {}): void {
   if (window.location.pathname + window.location.search === path) return;
-  const go = () => move(path, options);
+  // The guard may let a move within the same screen pass, so it is told where the move goes.
+  const go = Object.assign(() => move(path, options), { to: path });
   if (options.force === true || window.dispatchEvent(new CustomEvent(LEAVE, { cancelable: true, detail: go }))) go();
 }
 
