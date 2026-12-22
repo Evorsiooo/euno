@@ -1,6 +1,6 @@
 import type { AuthOutcome } from "./authRequest";
 
-export type AuthScreen = "sign-in" | "reset" | "setup";
+export type AuthScreen = "sign-in" | "reset" | "setup" | "sso";
 
 type Failure = Exclude<AuthOutcome, { kind: "ok" }>;
 
@@ -12,6 +12,12 @@ const MESSAGES: Record<AuthScreen, Record<Failure["kind"], string>> = {
   "sign-in": {
     refused: "Sign-in failed. Check your details and try again.",
     invalid: "Sign-in failed. Check your details and try again.",
+    rate_limited: "Too many tries. Wait a moment and try again.",
+    unavailable: "Something went wrong. Try again in a moment.",
+  },
+  sso: {
+    refused: "Sign-in failed. Start again from the site that sent you here.",
+    invalid: "Sign-in failed. Start again from the site that sent you here.",
     rate_limited: "Too many tries. Wait a moment and try again.",
     unavailable: "Something went wrong. Try again in a moment.",
   },

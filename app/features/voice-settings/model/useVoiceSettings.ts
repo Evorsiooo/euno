@@ -8,6 +8,7 @@ import {
   type VoiceGroup,
 } from "./voice";
 import { field } from "../../../entities/session/json";
+import { sessionFetch } from "../../../entities/session/sessionFetch";
 
 export type VoiceLoad =
   | { readonly status: "loading" }
@@ -19,7 +20,7 @@ export type VoiceLoad =
     };
 
 async function readJson(path: string, signal: AbortSignal): Promise<unknown> {
-  const response = await fetch(path, { credentials: "same-origin", signal });
+  const response = await sessionFetch(path, { credentials: "same-origin", signal });
   return response.status === 200
     ? await response.json().catch(() => null)
     : null;
@@ -30,7 +31,7 @@ async function put(
   body: unknown,
   signal: AbortSignal,
 ): Promise<"ok" | "invalid" | "failed"> {
-  const response = await fetch(path, {
+  const response = await sessionFetch(path, {
     method: "PUT",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),

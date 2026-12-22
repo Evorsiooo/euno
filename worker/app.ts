@@ -3,6 +3,7 @@ import type { CleanupSettingsStore } from "../platform/adapters/cleanup";
 import type { SettingsRuntime } from "./routes";
 import { WebCryptoAuthProvider } from "../platform/adapters/auth";
 import { createAccountRuntime } from "./accounts";
+import { createExternalAuthRuntime } from "./externalAuth";
 import { createAuditRuntime } from "./audit";
 import { createLibraryRuntime } from "./library";
 import { createPlaylistRuntime } from "./playlists";
@@ -228,6 +229,7 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
   const auth = createAuth(config, services.settings ?? null);
   const accounts = createAccountRuntime(services, config, auth);
   const audit = createAuditRuntime(services, (id) => accounts?.service.describeAccount(id) ?? Promise.resolve(null));
+  const externalAuth = createExternalAuthRuntime(services, config, auth);
   const images = createImageRuntime(services, pictureOwnerExists(services));
   const library = createLibraryRuntime(services, images);
   const playlists = createPlaylistRuntime(services);
@@ -240,6 +242,7 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
   const updates = makeUpdatesRuntime({ settings: services.settings === undefined ? null : () => services.settings!.get("updates") });
   const routes = createApiRoutes<AppBindings>({
     resolveAccounts: () => accounts,
+    resolveExternalAuth: () => externalAuth,
     resolveAudit: () => audit,
     resolveHistory: () => history,
     resolveStorageAdmin: () => storageAdmin,

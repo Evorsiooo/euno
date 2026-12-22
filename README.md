@@ -33,6 +33,7 @@ Required bindings declared in [wrangler.jsonc](wrangler.jsonc):
 - Secrets (`npx wrangler secret put <NAME>`):
   - `SESSION_SECRET` (optional, minimum 32 characters; if unset the app makes one and keeps it in its database, see ADR 0004)
   - `CROSS_ORIGIN_SSO_SECRET` (optional; minimum 32 characters for signed external-site SSO handoff)
+  - `OAUTH_*` (optional; sign-in with an outside OAuth or OpenID Connect provider, see [the settings list](docs/architecture/multi-host.md))
   - `R2_PUBLIC_URL` (optional; the bucket's public address. Switches R2 storage and cleanup on. For uploads also set `R2_ACCOUNT_ID`, `R2_BUCKET_NAME`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`)
   - `SETUP_CODE` (the one value you must choose: any string, used once on the sign-in page to create the first admin; ignored after that)
   - `IP_HASH_SALT` (optional; salts daily rotating anonymous rate-limit hashes)

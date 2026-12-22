@@ -46,6 +46,8 @@ export interface SessionCookieIssueInput {
   readonly userId: string;
   readonly role: UserRole;
   readonly channels: ChannelScope;
+  /** Ends the session earlier than the configured lifetime, never later. */
+  readonly maxTtlSeconds?: number;
 }
 
 /** The auth values an admin can change. Read on every call, so a saved change applies at once. */
@@ -197,7 +199,7 @@ export class WebCryptoAuthProvider implements AuthProvider, PasswordHasher {
       throw new AuthConfigError("userId must be non-empty when issuing a session cookie");
     }
     const issuedAt = Math.trunc(nowUtcMs ?? this.nowFn());
-    const ttlSeconds = Math.trunc(this.sessionConfig.ttlSeconds);
+    const ttlSeconds = Math.trunc(Math.max(0, Math.min(this.sessionConfig.ttlSeconds, input.maxTtlSeconds ?? Infinity)));
     const payload: SignedSessionPayload = {
       sub: input.userId,
       role: input.role,

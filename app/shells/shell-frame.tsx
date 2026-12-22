@@ -5,6 +5,8 @@ import { Drawer } from "../shared/ui/drawer";
 import { IconButton } from "../shared/ui/button";
 import { navigate } from "../navigation/location";
 import { AccountMenu } from "../widgets/account-menu";
+import { SessionEnded } from "../widgets/session-ended";
+import { useFocusAfterRemoval } from "../shared/ui/use-focus-after-removal";
 import { OnAirBar } from "../widgets/on-air";
 import { PlayerBar } from "../widgets/player";
 import { NavLink } from "./nav-link";
@@ -60,6 +62,7 @@ function StationLogo({ url }: { url: string | null }) {
 export function ShellFrame({ shell, pathname, children }: { shell: ShellId; pathname: string; children: ReactNode }) {
   const { name: stationName, logoUrl } = useStation();
   const [menuOpen, setMenuOpen] = useState(false);
+  useFocusAfterRemoval();
   const section = NAVIGATION[shell].find((entry) => entry.children !== undefined && isInside(pathname, entry));
   return (
     <div data-shell={shell} className="flex min-h-dvh min-w-0 flex-col">
@@ -69,6 +72,7 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
       >
         Skip to content
       </a>
+      {shell === "public" ? null : <SessionEnded onSignIn={() => navigate(`/sign-in?next=${encodeURIComponent(pathname)}`)} />}
       <Slot id="studio.session" className="contents">
         <OnAirBar showReturn={pathname !== "/studio"} onReturn={() => navigate("/studio")} />
       </Slot>
