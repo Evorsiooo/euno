@@ -302,8 +302,8 @@ Open review findings for step 2:
 Open review findings for step 3:
 - [x] Idle pause does not override a manual pause in the status; retry count resets only after a healthy run (R pr-11 F7, F8; that review left both unfixed on purpose)
 - [ ] A late preload that starts a ramp in the past is tested (R pr-35)
-- [ ] Voice: a renewal uses the new token, heartbeat failures are handled, renewal is never after expiry, stop then start is safe, tab switching does not spam (R pr-67)
-- [ ] Voice drivers: two RealtimeKit rooms at once, a room lost during join, Daily error events, "Turn on voice" redraws and clears, and has a test (R pr-76, R pr-83, R pr-85)
+- [x] Voice: a renewal uses the new token, heartbeat failures are handled, renewal is never after expiry, stop then start is safe, tab switching does not spam (R pr-67) Built: a connection that drops joins again with the newest token. What a provider does when a token runs out mid-connection is not tried (UNKNOWN).
+- [x] Voice drivers: two RealtimeKit rooms at once, a room lost during join, Daily error events, "Turn on voice" redraws and clears, and has a test (R pr-76, R pr-83, R pr-85) Built: a RealtimeKit room is left before the next one is joined; Daily `error` events end the call ([docs](https://docs.daily.co/reference/daily-js/events/error-events), read 2026-12-22).
 - [ ] Daily's library sends no tracking from a listener's browser, or Daily cannot be enabled (R pr-85, ADR1.2)
 - [ ] Schedule screens: save and delete time limits, unsaved show protected, failed re-read not shown as saved, "Add date" only for real airing dates, phone month view can add on empty days, "On now" does not wrap, a list cut by the public limit is said (R pr-schedule-screens)
 - [ ] Finished one-off shows do not count toward the show limit, or this is shown; audit entry names a new show (R pr-schedule-engine)

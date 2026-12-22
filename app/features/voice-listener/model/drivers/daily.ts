@@ -42,7 +42,10 @@ export function createDailyDriver(
         if (event.track.kind === "audio") audio.add(event.track);
       }));
       next.on("track-stopped", ((event: TrackEvent) => audio.remove(event.track.id)));
+      let ended = false;
       const closed = (): void => {
+        // Before the join is done the failure is reported by rejecting, below.
+        ended = true;
         if (wanted && call === next) onClosed();
       };
       next.on("left-meeting", closed);
@@ -50,6 +53,8 @@ export function createDailyDriver(
       wanted = true;
       try {
         await next.join({ url: join.roomRef, token: join.token, startAudioOff: true, startVideoOff: true });
+        // The call can end while the join is still running: that is a failed join, not a live one.
+        if (ended) throw new Error("ended");
       } catch (error) {
         wanted = false;
         await Promise.resolve(next.destroy()).catch(() => undefined);
