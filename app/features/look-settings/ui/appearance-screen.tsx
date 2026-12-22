@@ -35,7 +35,7 @@ function Form({ initial, saving, result, onSave, onEdit }: { initial: Appearance
     if (readable) onSave(draft);
   };
   return (
-    <form onSubmit={submit} className="flex max-w-dialog min-w-0 flex-col gap-4" aria-label="Appearance">
+    <form onSubmit={submit} className="flex max-w-180 min-w-0 flex-col gap-4" aria-label="Appearance">
       <Slider label="Accent colour (hue)" min={0} max={360} step={1} value={draft.accentHue} onValueChange={(v) => change({ accentHue: roundTo(v, 1) })} valueText={(v) => `${v} degrees`} />
       <Slider label="Accent strength" min={0} max={MAX_CHROMA} step={0.005} value={draft.accentChroma} onValueChange={(v) => change({ accentChroma: roundTo(v, 0.005) })} valueText={(v) => `${Math.round((v / MAX_CHROMA) * 100)} percent`} />
       <Preview hue={draft.accentHue} chroma={draft.accentChroma} />

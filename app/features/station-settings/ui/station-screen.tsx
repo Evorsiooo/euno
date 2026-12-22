@@ -40,7 +40,7 @@ function Form({ initial, saving, result, onSave }: { initial: StationForm; savin
   };
   const set = (key: keyof StationForm) => (event: { target: { value: string } }) => setForm({ ...form, [key]: event.target.value });
   return (
-    <form onSubmit={submit} className="flex max-w-dialog min-w-0 flex-col gap-4" aria-label="Station details">
+    <form onSubmit={submit} className="flex max-w-180 min-w-0 flex-col gap-4" aria-label="Station details">
       <TextField label="Station name" name="station-name" required maxLength={80} value={form.name} onChange={set("name")} />
       <TextField label="Tagline" name="station-tagline" maxLength={160} value={form.tagline} onChange={set("tagline")} hint="A short line under the name. Optional." />
       <TextField label="Time zone" name="station-time-zone" list={ZONES_LIST} autoCapitalize="none" spellCheck={false} value={form.timeZone} onChange={set("timeZone")} hint="For example Europe/Paris. Used for schedules and times." />
@@ -64,9 +64,9 @@ export function StationScreen() {
   return (
     <>
       <TopBar title="Station" />
-      <div className="min-w-0 p-4 tablet:p-6">
+      <div className="min-w-0 p-3 tablet:p-6">
         {load.status === "loading" ? (
-          <div role="status" aria-label="Loading the station details" className="flex max-w-dialog flex-col gap-2">
+          <div role="status" aria-label="Loading the station details" className="flex max-w-180 flex-col gap-2">
             <Skeleton className="h-touch" />
             <Skeleton className="h-touch" />
             <Skeleton className="h-touch" />

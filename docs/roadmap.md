@@ -7,6 +7,7 @@ This roadmap sequences work from our locked foundation ([`docs/decisions/`](deci
 - **Real CI is part of every exit gate.** The checks in `AGENTS.md` run in CI (`.github/workflows/`) and pass. Phases 0 and 1 were marked complete before CI existed.
 - **Independent adversarial review records are stored in the repository.** One file per PR in [`docs/reviews/`](reviews/).
 - **"Phase N complete" is claimed only after verification:** checks run after the final edit, plus a stored review. Docs state no unverified numbers; code that exists but is not wired is described as "not wired".
+- **A step or phase is complete only when every checklist box under it has been verified in code by the independent reviewer.** Tick a box only then. A new promise (a doc, a review warning, a handoff note, a request in chat) gets a box in the same change. A box is moved or dropped only when the owner says so. Phases 0 to 3 passed their exit gates before this rule existed: an unticked box under them is still open work, done in Phase 4. Ticked boxes were verified by reading the code in [pr-91](reviews/pr-91-roadmap-checklist.md); real accounts and phones are not covered by a tick. Source tags: F = [features.md](features.md) section; UX = [ux-spec.md](ux-spec.md) section; ADR1.6 = ADR 0001 decision 6; DG = [design-guide.md](design-guide.md) section; R = the file in [reviews](reviews/); H = a handoff note in the project's shared files; RM = text in this file (P2 = Phase 2).
 
 ## Cross-Cutting Decisions
 
@@ -78,9 +79,55 @@ Short summary; each decision's full text is in one ADR:
 - **Progress (2026-12-12):** *Part 1 built:* React, Tailwind v4 and Base UI are installed; `app/` has its folders; `index.html` is the real entry; `app/styles/` has the tokens, the station file and the stylesheet entry; `app/shared/ui/` has the shared blocks (list and choices in [design guide section 11](design-guide.md); includes the flat shell blocks nav item, top bar, section, table and segmented tabs, restyled after a station admin panel used as the visual reference with a green accent); `tests/app/tokens.test.ts` checks colour contrast. *Part 2 built (2026-12-12):* the closed navigation and slot registry, the embed frame, the three empty page frames (Public, Studio, Admin: side menu, phone Drawer menu, top bar, empty slots for the Player and Studio session controllers) and the test-only showcase page; details and choices in [design guide section 11](design-guide.md#11-tokens-and-shared-blocks-built-in-phase-3). Page width equals window width at 320, 375, 768 and 1280 px (measured in Chromium). *Part 3 built (2026-12-12):* the geometry and keyboard Playwright specs, `e2e/phase3-layout.spec.ts` and `e2e/phase3-keyboard.spec.ts` (helpers in `e2e/uiHelpers.ts`), 164 tests per browser, run in Chromium and WebKit in CI. Layout: at 320, 375, 768 and 1280 px, light and dark, on the showcase, the three shells (including a second-level Admin page), the embed frame and an unknown address; the empty frames are checked as built and again with every label replaced by 3 characters and by 60 unbroken characters. Checks: no sideways scroll, the page as wide as the window (from tablet width the 15 px strip of a classic scrollbar is reserved on purpose), no text cut off, no overlapping siblings, grid columns aligned, side menu and header geometry, empty slots take no space, every control at least 44 px, also in dark and with 60-character labels (a slider is measured on its whole control row), the 48 px main-action size, looping animations stop and slide time is zero under reduced motion, and dark really differs from light (`light-dark()` works in the Playwright WebKit build; real Safari and iPhones not run, UNKNOWN). Keyboard: Tab reaches every control once, in page order, with a visible focus ring, on every page at all four widths in both themes (no trap, no skipped control); the skip link; dialogs, confirm dialogs and drawers trap focus both ways, close on Escape and give focus back; the phone menu closes when an entry is chosen (keyboard and touch) and keeps the page behind it unreachable; theme tabs, slider, tooltip, checkbox and switch by keyboard. Colour contrast stays in the unit test `tests/app/tokens.test.ts`. **Real defects the specs found and this change fixed:** the reduced-motion override lost to the plain duration values (now next to them in `tokens.css`), segmented tab buttons were 34 px high (now 44), and a table that scrolls sideways was not reachable by keyboard in WebKit (the wrapper now takes focus and has a name; `Table` needs a `label`). Mutation checks (VERIFIED, by the author): a 600 px wide page block, a drawer that stays open after a choice, a skip link to nowhere and a removed focus ring each fail the specs. Not covered: spacing of 8 px between neighbouring controls, a real screen reader, a real phone, Firefox. The independent review is stored in [phase-3-final](reviews/phase-3-final.md).
 - **Exit gate:** The design showcase (one test-only page in `app/` that shows every token and every shared UI block, each with 3-character and 60-character text; it is not a user screen) and the empty shells pass Playwright Chromium + WebKit geometry checks (`scrollWidth <= clientWidth`, `boundingBox()` alignment/zero-overlap across `320px/375px/768px/1280px` under 3–60 char stress text), keyboard navigation, and isolated adversarial review.
 
+### Checklist: Phases 0 to 3 promises
+
+These phases are complete (their exit gates passed). The boxes are every promise the documents make about work done in them, so each can be checked in code. An unticked box here is open work, done in Phase 4. Source tags are explained in "Rules for Every Phase".
+
+**Scaffold and guardrails**
+- [x] One deployable layout with `core/`, `platform/`, `modules/`, `app/`, `@euno/client`, `modules/_template/`, one-click Cloudflare deploy config (RM P1)
+- [x] Lint firewall: `core/` imports nothing outward, vendor SDKs only in adapters, no feature-to-feature imports, no raw API or DB calls in `features/*/ui`, no concrete module imports (ADR5.5)
+- [x] `defineRoute` is the only way to add a route; auth, authorization, rate limit and input schema are required by type; raw Hono calls fail lint (ADR5.5)
+- [x] File length and complexity caps; strict TypeScript; no `any` or `@ts-ignore` (ADR5.5)
+- [x] CI runs typecheck, lint, styles, tests, mutation, build, no-modules build, deploy dry-run, e2e Chromium and WebKit; mutation runs weekly, on demand and on pushes to `main`, not on pull requests (ADR5.6)
+
+**Engine (`core/`)**
+- [ ] Server clock with RTT-filtered monotonic offset; resync on tab wake and network recovery (F1)
+- [x] Gapless dual-deck playback with cue-aligned fades from `Prepare` data; no listener-side analysis or full decoding to plan mixes (F1, ADR1.3)
+- [x] Loudness leveling to a station target (F1, ADR1.6)
+- [ ] Drift servo with WebKit seek guard and Firefox coarse nudging; audio unlock only inside a user gesture (F1)
+- [x] Stall watchdog, jittered backoff, `failed` after the retry limit; system pause treated as listener pause; suspend detection (ADR1.6)
+- [ ] Preload lead, generation ids, late fade becomes a clean cut, jingles hard cut, minimal tier caps the fade (ADR1.6)
+- [x] Tempo matching: `preservesPitch`, `ramp_deck_rate`, tempo hold, servo quiet during the plan, off where pitch cannot be kept (ADR1.9)
+- [ ] Device tier ladder with cooldown and hysteresis, hidden-tab samples ignored, step-down only at safe boundaries (F1, ADR1.3)
+- [ ] One playing tab through Web Locks with a handoff crossfade; plays on its own without it (ADR1.7)
+- [ ] Studio command log with snapshots, target apply time and limits; talk detector, voice leveller, EQ, crossfader, headphone cue routing (ADR1.8, architecture)
+- [ ] Track selector with repeat windows and harmonic, BPM and energy flow; pluggable strategy (F3, ADR1.2)
+- [ ] All timelines, schedules and leases keyed by channel (F1, ADR4.1)
+
+**Platform, server and security**
+- [x] `Database` contract with one atomic batch and a configured cap; D1, local file and libSQL adapters (ADR3.3)
+- [ ] `ObjectStorage` over any S3-compatible provider: presigned write-once PUT, HEAD, ranged read, delete; overflow pooling by soft cap (ADR3.3)
+- [x] `Coordinator` on the app database plus the Durable Object, one shared contract suite (ADR3.3)
+- [x] Migrations applied by the app; secrets generated if unset; weak secret fails at start; no cron; lazy cleanup with admin settings (ADR3.4, 3.6)
+- [x] One thin entry per host; config checked once at start (ADR3.2)
+- [x] Roles and permission scopes checked with one helper; sessions re-checked on every signed-in route (ADR4.4)
+- [x] Sign-in, sign-out, first admin by setup code, one-time reset codes, last-admin guard; no email anywhere (ADR4.4)
+- [x] Cross-site signed token sign-in with `sso:` principals (ADR4.4, F2)
+- [x] CORS allow-list, body cap, anonymous rate limit by daily-rotating salted hash, no raw address stored (ADR4.5)
+- [x] Every error answer is generic; unknown user and wrong password look the same (ADR4.6)
+- [x] Usage metrics, batched counters, limits with soft and hard levels, master off switches, dated presets never applied silently, limits ship empty (ADR3.5)
+- [ ] Every tuning number is an admin setting (ADR3.5)
+- [x] Voice contract and router with Cloudflare, Daily and LiveKit adapters; prepare, switch, never switch back in a show; DJ never cut; "live voice paused" (ADR3.7)
+- [ ] Clock route does no database work; public reads cached by declared parameters only (ADR4 notes)
+
+**UI base (Phase 3)**
+- [x] Token files with palette, blur and breakpoints emptied; lint bans raw colours, arbitrary sizes, `transition: all`, layout animation (ADR5.2)
+- [x] Closed navigation and slot registry with caps; tests fail on orphan routes (ADR5.5)
+- [x] Three frames with persistent slots, embed frame, test-only showcase, geometry and keyboard specs at 320, 375, 768, 1280 px (ADR5.3, 5.5)
+
 ## Phase 4 — Base Azuracast Workflows
 - Studio control commands use polling; the Admin screen for voice provider priority and auto-switch (the settings and API come from Phase 2 step 3); voice runs on the multi-provider layer with usage-based switching (ADR 0003, ADR 0001); the Admin usage dashboard shows host-independent usage with admin-configurable limits that can be turned off (ADR 0003).
-1. **Step 1 is built in parts. Part A (sign-in, reset-code and first-admin screens) is built, reviewed ([pr-55-auth-screens](reviews/pr-55-auth-screens.md)) and merged with PR 55 ([ux-spec 3.6](ux-spec.md)).** Part A: `app/features/auth/` (`model/` sends the form and maps every answer to one of five outcomes, `ui/` has the three screens in one plain layout), three routes in the registry that are in no menu (`/sign-in`, `/sign-in/reset`, `/setup`), and a "Sign in" link in the Public footer. Tests: `tests/app/authRequest.test.ts` (answers, roles, no leaky wording) and `e2e/phase4-auth-screens.spec.ts` (flows, double press, network failure, texts, layout at four widths in both themes, keyboard; the auth routes are answered by the test, the server side stays covered by `tests/worker/accountRoutes.test.ts`). Chosen while building: the reset screen has no username field (the code already names the account); the sign-in request has no timeout number of its own, because no client timeout setting is public before sign-in (this became the public `station` group, part F1). **Part B built (2026-12-16; review: [pr-56-account-menu](reviews/pr-56-account-menu.md)):** three routes in `worker/routes/accounts.ts`: `GET /api/auth/session` (who is signed in; 401 if nobody), `POST /api/auth/change-password` (checks the current password with the same work whether or not it is right, then the new one's length; other sessions are not ended, see ux-spec 3.6) and `GET /api/auth/rules` (public, cached with the admin's `server` cache time; only the four length rules). New admin rate limits `auth.session` and `auth.changePassword`. Screens: `app/features/account/` (session store, change-password dialog, account menu), `app/entities/session/` (role to shell mapping), `app/widgets/account-menu/` (so the shells can place it). Tests: new cases in `tests/worker/accountRoutes.test.ts`, `tests/app/authRequest.test.ts`, `e2e/phase4-account-menu.spec.ts`. **Part C built (2026-12-16; review: [pr-57-users-screen](reviews/pr-57-users-screen.md)):** the Admin "DJs and users" screen ([ux-spec 5.5](ux-spec.md)) on four routes in `worker/routes/userAdmin.ts` (`GET /api/admin/users` with role filter and keyset paging, `POST /api/admin/users`, `/role`, `/delete`; reset codes use the existing route). Site-wide admin only; rate limits `admin.users.read` and `admin.users.write`; new admin setting `accounts.listPageSize` (seed 50). The store changes the role or deletes in one conditional statement that never leaves the station without an admin, and the service refuses a change to the actor's own account. Screen: `app/features/users/`; shared pieces added: `SelectField`, a controlled `Dialog`. A defect found while building: an absolutely positioned screen-reader-only cell inside the table escaped the table's sideways scroll area and widened the page on phones (the shared `Table` wrapper is now `relative`). Tests: `tests/worker/userAdminRoutes.test.ts`, new cases in `tests/platform/accountService.test.ts`, `e2e/phase4-users.spec.ts`. **Part D built (2026-12-16; review: [pr-58-audit-log](reviews/pr-58-audit-log.md), written with the review):** the audit log ([ux-spec 6.10](ux-spec.md)). Table `audit_log` (migration 0007), recorded by one optional `audit` line on the route definition (`worker/http/defineRoute.ts`): it writes an entry only when the route answered below 400 and someone was signed in, never throws, and keeps the action and its target only (a username, a settings group name, a preset id), never a value or a password. Recorded: account create, role change, delete, reset code made, own password change, settings save, usage save and preset, cleanup save. Old entries are removed when the next one is written, after the admin setting `audit.retentionDays` (seed 180). `GET /api/admin/audit` (site-wide admin, `admin.audit.read` limit, page size `audit.listPageSize` seed 50, newest first, continue marker, from/to/person filters, never cached). Screen: `app/features/audit/` at `/admin/settings/audit-log`. The "by AI" badge is wired but nothing writes AI entries before Phase 5 (MCP). Entries for someone signed in from another site show a neutral name. The entry is written after the change and awaited; if the write fails the change stands and only a server log line remains. Sign-in, setup, reset redemption and sign-out are not recorded. Tests: `tests/worker/auditRoutes.test.ts`, `tests/worker/auditRuntime.test.ts`, `tests/app/auditApi.test.ts`, `e2e/phase4-audit.spec.ts`. **Part E built (2026-12-16; review: [pr-59-setup-checklist](reviews/pr-59-setup-checklist.md)):** the setup checklist frame on the Admin Overview ([ux-spec 5](ux-spec.md)). `GET /api/admin/setup` (site-wide admin, rate limit `admin.setup.read`, never cached) returns each item's done flag, re-checked from real data on every read; the list of checks is `SETUP_ITEMS` in `worker/routes/setup.ts`, the labels and links are `SETUP_STEPS` in `app/features/setup/model/items.ts`. Items today: Create admin and Choose limits. Steps 2 to 4 and part F add their own (Name your station, Set up storage, Upload and prepare tracks, Set a fallback playlist, Test broadcast). Screen: `app/features/setup/` mounted at `/admin`. Tests: `tests/worker/setupRoutes.test.ts`, `tests/app/setupItems.test.ts`, `e2e/phase4-setup.spec.ts`. **Part F1 built (2026-12-16; review: [pr-60-station-settings](reviews/pr-60-station-settings.md)):** the public setting group `station` (name, tagline, time zone, request time limit; seed values in `core/station/defaults.ts`, one home for the server and the browser fallback), the Station settings page at `/admin/settings/station` (`app/features/station-settings/`), the shared read in `app/entities/station/` (one cached public read per page load; the name replaces the old `STATION_NAME` constant in the shells, tab title and sign-in screens), the sign-in, reset and setup requests now give up after the station's request time limit (the "public client-settings read" left open in part A: it is `GET /api/station-settings`), and the "Name your station" item of the setup checklist. Until the read answers, the screens show the seed name "Your station" (a short flash on a renamed station; accepted). The read has the station's own time limit and, after a save, bypasses the browser's stored answer. UNKNOWN: whether the Workers runtime knows every time zone name the browser lists, and whether a station that keeps "Your station" on purpose should tick its checklist item (today it does not). The logo is not built: it needs uploads, so it comes with the Library step (step 2). **Part F2 built (2026-12-16; review: [pr-61-appearance-homepage](reviews/pr-61-appearance-homepage.md)):** the public groups `appearance` (accent hue and strength, default theme) and `homepage` (blocks and custom links) with their two pages (`app/features/look-settings/`), the contrast maths in `core/color/oklch.ts` (the server refuses an accent whose button label is under 4.5 to 1; the page shows the measured number), the accent and theme applied on every page (`applyAppearance` in `app/entities/station/`; the design showcase keeps its own theme switch), and tests (`tests/core/oklch.test.ts`, `tests/worker/lookSettings.test.ts`, `tests/app/lookSettings.test.ts`, `e2e/phase4-look.spec.ts`). Dragging blocks, the whole-Home preview and the logo are left to later steps. Also open for all settings pages together: "Save disabled until changed", unsaved-change protection and "Reset to defaults" (ux-spec section 6), and the colour flash before the public read answers. UNKNOWN: how a browser maps an out-of-range colour (blue hues at the highest strength), settled by a real-browser pixel check. **Part F3 built (2026-12-16; review: [pr-62-cross-origin-sign-in](reviews/pr-62-cross-origin-sign-in.md)):** the server side of cross-origin sign-in already existed from Phase 2 (a signed token from another site, checked with `CROSS_ORIGIN_SSO_SECRET`; see [ADR 0004](decisions/0004-control-plane-concurrency-and-auth.md) decision 4). F3 adds the end-to-end checks through the real app (`tests/worker/crossOriginSignIn.test.ts`): a good token passes by its role (admin on admin routes, DJ and listener on the session read), expired, not-yet-valid, wrong issuer or audience, wrong secret and a missing secret are all refused with 401, a DJ or listener token and a channel-limited admin are refused on site-wide admin routes, and someone signed in this way can save settings (the audit log shows a neutral name) but has no local password to change. **Step 1 is complete.** Original text of the step:
+1. **Step 1 is built in parts. Part A (sign-in, reset-code and first-admin screens) is built, reviewed ([pr-55-auth-screens](reviews/pr-55-auth-screens.md)) and merged with PR 55 ([ux-spec 3.6](ux-spec.md)).** Part A: `app/features/auth/` (`model/` sends the form and maps every answer to one of five outcomes, `ui/` has the three screens in one plain layout), three routes in the registry that are in no menu (`/sign-in`, `/sign-in/reset`, `/setup`), and a "Sign in" link in the Public footer. Tests: `tests/app/authRequest.test.ts` (answers, roles, no leaky wording) and `e2e/phase4-auth-screens.spec.ts` (flows, double press, network failure, texts, layout at four widths in both themes, keyboard; the auth routes are answered by the test, the server side stays covered by `tests/worker/accountRoutes.test.ts`). Chosen while building: the reset screen has no username field (the code already names the account); the sign-in request has no timeout number of its own, because no client timeout setting is public before sign-in (this became the public `station` group, part F1). **Part B built (2026-12-16; review: [pr-56-account-menu](reviews/pr-56-account-menu.md)):** three routes in `worker/routes/accounts.ts`: `GET /api/auth/session` (who is signed in; 401 if nobody), `POST /api/auth/change-password` (checks the current password with the same work whether or not it is right, then the new one's length; other sessions are not ended, see ux-spec 3.6) and `GET /api/auth/rules` (public, cached with the admin's `server` cache time; only the four length rules). New admin rate limits `auth.session` and `auth.changePassword`. Screens: `app/features/account/` (session store, change-password dialog, account menu), `app/entities/session/` (role to shell mapping), `app/widgets/account-menu/` (so the shells can place it). Tests: new cases in `tests/worker/accountRoutes.test.ts`, `tests/app/authRequest.test.ts`, `e2e/phase4-account-menu.spec.ts`. **Part C built (2026-12-16; review: [pr-57-users-screen](reviews/pr-57-users-screen.md)):** the Admin "DJs and users" screen ([ux-spec 5.5](ux-spec.md)) on four routes in `worker/routes/userAdmin.ts` (`GET /api/admin/users` with role filter and keyset paging, `POST /api/admin/users`, `/role`, `/delete`; reset codes use the existing route). Site-wide admin only; rate limits `admin.users.read` and `admin.users.write`; new admin setting `accounts.listPageSize` (seed 50). The store changes the role or deletes in one conditional statement that never leaves the station without an admin, and the service refuses a change to the actor's own account. Screen: `app/features/users/`; shared pieces added: `SelectField`, a controlled `Dialog`. A defect found while building: an absolutely positioned screen-reader-only cell inside the table escaped the table's sideways scroll area and widened the page on phones (the shared `Table` wrapper is now `relative`). Tests: `tests/worker/userAdminRoutes.test.ts`, new cases in `tests/platform/accountService.test.ts`, `e2e/phase4-users.spec.ts`. **Part D built (2026-12-16; review: [pr-58-audit-log](reviews/pr-58-audit-log.md), written with the review):** the audit log ([ux-spec 6.10](ux-spec.md)). Table `audit_log` (migration 0007), recorded by one optional `audit` line on the route definition (`worker/http/defineRoute.ts`): it writes an entry only when the route answered below 400 and someone was signed in, never throws, and keeps the action and its target only (a username, a settings group name, a preset id), never a value or a password. Recorded: account create, role change, delete, reset code made, own password change, settings save, usage save and preset, cleanup save. Old entries are removed when the next one is written, after the admin setting `audit.retentionDays` (seed 180). `GET /api/admin/audit` (site-wide admin, `admin.audit.read` limit, page size `audit.listPageSize` seed 50, newest first, continue marker, from/to/person filters, never cached). Screen: `app/features/audit/` at `/admin/settings/audit-log`. The "by AI" badge is wired but nothing writes AI entries before Phase 5 (MCP). Entries for someone signed in from another site show a neutral name. The entry is written after the change and awaited; if the write fails the change stands and only a server log line remains. Sign-in, setup, reset redemption and sign-out are not recorded. Tests: `tests/worker/auditRoutes.test.ts`, `tests/worker/auditRuntime.test.ts`, `tests/app/auditApi.test.ts`, `e2e/phase4-audit.spec.ts`. **Part E built (2026-12-16; review: [pr-59-setup-checklist](reviews/pr-59-setup-checklist.md)):** the setup checklist frame on the Admin Overview ([ux-spec 5](ux-spec.md)). `GET /api/admin/setup` (site-wide admin, rate limit `admin.setup.read`, never cached) returns each item's done flag, re-checked from real data on every read; the list of checks is `SETUP_ITEMS` in `worker/routes/setup.ts`, the labels and links are `SETUP_STEPS` in `app/features/setup/model/items.ts`. Items today: Create admin and Choose limits. Steps 2 to 4 and part F add their own (Name your station, Set up storage, Upload and prepare tracks, Set a fallback playlist, Test broadcast). Screen: `app/features/setup/` mounted at `/admin`. Tests: `tests/worker/setupRoutes.test.ts`, `tests/app/setupItems.test.ts`, `e2e/phase4-setup.spec.ts`. **Part F1 built (2026-12-16; review: [pr-60-station-settings](reviews/pr-60-station-settings.md)):** the public setting group `station` (name, tagline, time zone, request time limit; seed values in `core/station/defaults.ts`, one home for the server and the browser fallback), the Station settings page at `/admin/settings/station` (`app/features/station-settings/`), the shared read in `app/entities/station/` (one cached public read per page load; the name replaces the old `STATION_NAME` constant in the shells, tab title and sign-in screens), the sign-in, reset and setup requests now give up after the station's request time limit (the "public client-settings read" left open in part A: it is `GET /api/station-settings`), and the "Name your station" item of the setup checklist. Until the read answers, the screens show the seed name "Your station" (a short flash on a renamed station; accepted). The read has the station's own time limit and, after a save, bypasses the browser's stored answer. UNKNOWN: whether the Workers runtime knows every time zone name the browser lists, and whether a station that keeps "Your station" on purpose should tick its checklist item (today it does not). The logo is not built: it needs uploads, so it comes with the Library step (step 2). **Part F2 built (2026-12-16; review: [pr-61-appearance-homepage](reviews/pr-61-appearance-homepage.md)):** the public groups `appearance` (accent hue and strength, default theme) and `homepage` (blocks and custom links) with their two pages (`app/features/look-settings/`), the contrast maths in `core/color/oklch.ts` (the server refuses an accent whose button label is under 4.5 to 1; the page shows the measured number), the accent and theme applied on every page (`applyAppearance` in `app/entities/station/`; the design showcase keeps its own theme switch), and tests (`tests/core/oklch.test.ts`, `tests/worker/lookSettings.test.ts`, `tests/app/lookSettings.test.ts`, `e2e/phase4-look.spec.ts`). Dragging blocks, the whole-Home preview and the logo are left to later steps. Also open for all settings pages together: "Save disabled until changed", unsaved-change protection and "Reset to defaults" (ux-spec section 6), and the colour flash before the public read answers. UNKNOWN: how a browser maps an out-of-range colour (blue hues at the highest strength), settled by a real-browser pixel check. **Part F3 built (2026-12-16; review: [pr-62-cross-origin-sign-in](reviews/pr-62-cross-origin-sign-in.md)):** the server side of cross-origin sign-in already existed from Phase 2 (a signed token from another site, checked with `CROSS_ORIGIN_SSO_SECRET`; see [ADR 0004](decisions/0004-control-plane-concurrency-and-auth.md) decision 4). F3 adds the end-to-end checks through the real app (`tests/worker/crossOriginSignIn.test.ts`): a good token passes by its role (admin on admin routes, DJ and listener on the session read), expired, not-yet-valid, wrong issuer or audience, wrong secret and a missing secret are all refused with 401, a DJ or listener token and a channel-limited admin are refused on site-wide admin routes, and someone signed in this way can save settings (the audit log shows a neutral name) but has no local password to change. **Step 1's parts are built; it is not complete until its boxes in the checklist below are verified.** Original text of the step:
    Sign-in and first-admin screens on top of the auth routes of Phase 2 step 6 (plus a small new route and screen for changing your own password, decided 2026-12-12) (a split of one task that was named in both places, not a new decision; username + password, no email; [ADR 0004](decisions/0004-control-plane-concurrency-and-auth.md)) + role and account management screens (including admin-issued reset codes) + the audit log table and its viewer + the guided onboarding checklist frame (create admin, storage, branding, the "free plan, paid plan or custom" limits question of [ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md) decision 5; steps 2 to 4 each add their own checklist item) + cross-origin auth/role sync + channel/branding/layout customization. (Zero-IP-logging is already the behaviour; its test is in Phase 2 step 12.)
 2. Media Library + parallel Web-Worker `Prepare` + `.m3u`/`.pls` playlist folder import + Jingle Mode + playlist modes (weighted general rotation, *Once per X Songs / Minutes*, sequential, fallback pool) + base repeat-avoidance windows for track, artist and album (the engine exists in `core/automix/`; this step adds the settings and screen; Phase 5 compliance adds legal minimum caps on top) + write-once two-phase presigned S3-compatible upload and `finalize` (the cleanup sweep for expired uploads already exists, Phase 2 step 7) + use of the limits check in uploads and `Prepare` (shed or refuse before the host's free limit; checklist item: upload and prepare tracks, fallback playlist). **Step 2 is built in parts: A tracks table, Library routes and settings; B upload start and `finalize` routes; C Library screen; D Add tracks flow and the `Prepare` workers; E Playlists (modes, Jingle Mode, fallback, repeat windows) and their screen; F `.m3u`/`.pls` import; G checklist items.** **Part A built (2026-12-16; review: [pr-63-library-routes](reviews/pr-63-library-routes.md), written with the review):** table `tracks` (migration 0008; a row exists only once the audio is stored and checked, so the Preparing and Failed states live in the Add tracks panel, not in the table), `platform/contracts/library.ts` with `SqlLibraryStore` (`platform/adapters/library/`), the admin setting group `library` (page size 50, longest tag 200, most tracks per bulk change 50 and at most 90, longest search 100), three routes in `worker/routes/library.ts` (`GET /api/admin/library` newest first with search over title, artist and album, a jingle filter and a continue marker; `POST /api/admin/library/edit`; `POST /api/admin/library/delete`; all need `library:write`, never cached), audit actions `library.track_edit` and `library.track_delete` (target: the track id, or the count), and `AppServices.storage` (both hosts pass the storage they already built). Delete removes the audio from its bucket only when no other track uses the same stored object; if the bucket refuses, the track is gone and the stored-object row stays (so the bytes are still counted), until a later sweep finds it. UNKNOWN: that later sweep of stored objects with no track is not built; a track added at the same moment its last twin is deleted could lose its audio (the window is the delete call; `finalize`, part B, must re-check). Search folds case for plain letters only (SQLite lower-cases ASCII, so "é" does not find "É"; UNKNOWN whether that matters in practice). A bulk delete is audited by count, not by track. Sorting by anything but newest and the playlist column wait for parts C and E.
    - Step 2, part F wired into the Add tracks panel (2026-12-17; review: [pr-81-playlist-import-wiring](reviews/pr-81-playlist-import-wiring.md), written with the review): a `.m3u`, `.m3u8` or `.pls` file chosen or dropped with audio files is read (up to `library.maxImportFileBytes`), waits until the audio files of the same batch are finished, then makes one playlist from the entries that match those files by file name (`importPlaylist`) and shows a short report in the panel. Files that were "Already in the Library." cannot be matched (the server does not say which track that is: listed as skipped). The limits are read once with the other upload settings from `library` and `playlists`; the built-in fallbacks equal their seeds (a test keeps them equal). Entries whose file was already in the Library, or failed, are listed apart ("whose file was already in the Library or could not be added"). Open: a file retried after the import ran is not added to the playlist; a playlist file alone (no audio) reports "no tracks matched"; Clear during an import can hide a report that arrives later; the playlist requests have no time limit of their own (UNKNOWN effect); no unit test of the batch waiting logic beyond one browser test.
@@ -108,10 +155,260 @@ Short summary; each decision's full text is in one ADR:
 5. Admin "update available" notice (per [ADR 0004](decisions/0004-control-plane-concurrency-and-auth.md)): cached, unauthenticated public GitHub Releases check against the built-in deployed version, shown only in Admin with sanitized release notes, graceful failure, opt-out, and a link to a documented **"sync your repo"** guide (sync with upstream, re-check `app/custom/`, apply migrations if the host needs it, redeploy). It never updates the site itself.
 - **Exit gate:** Automated `401`/`403` AuthZ matrix across all non-public routes, 1,000-track batch quota check, live broadcast navigation survival, full Playwright E2E + chaos checks across Chromium + WebKit, voice tests (threshold crossing, automatic switching off, switch in the middle of a broadcast), and update-notice failure/opt-out/sanitization paths, and isolated adversarial review.
 
+### Phase 4 checklist
+
+Every promise for this phase. A box marked **(no phase named)** had no phase in the documents, or was promised for a finished phase and not built; it is placed here until the owner says otherwise.
+
+#### Step 1: accounts, settings, setup, audit
+- [x] Sign-in, reset-code and first-admin screens with the listed texts, lands on the role's home (UX3.6)
+- [x] Change password dialog and account menu; footer asks who is signed in only when a sign-in is remembered (UX3.6)
+- [x] DJs and users screen: create, filter by role, paged, change role, reset code shown once with Copy, delete with confirm, own account protected (UX5.5)
+- [x] Audit log screen with date and person filters, "by AI" mark, retention setting (UX6.10)
+- [x] Station page: name, tagline, time zone, request time limit (UX6.1)
+- [ ] Station logo upload, shown in the top bar (UX6.1, F2, H library-rest)
+- [x] Appearance page: hue, strength, default theme, measured contrast, refused if unreadable (UX6.2)
+- [ ] Appearance: preview of the whole Public Home (UX6.2)
+- [ ] Typography presets in Appearance (F5, ADR5.4) (no phase named)
+- [x] Homepage page: block switch and order, custom links (at most 12, http or https) (UX6.3)
+- [ ] Homepage: drag blocks as well as the buttons (RM step 1)
+- [ ] Settings pages: Save disabled until changed, unsaved changes protected on leave (including side menu and Back), "Reset to defaults", hint with the allowed range, check on leaving a field, sticky Save (UX6, DG3)
+- [ ] No flash of the wrong colour, theme or station name before the public read answers (RM step 1, R pr-60, R pr-61; the station-name flash was recorded as accepted in step 1 part F1)
+- [ ] Cross-site signed-in person: passes by role, no local password menu (UX3.6)
+- [ ] Custom sign-in providers: an external OAuth or OIDC provider can be plugged in behind `AuthProvider` and chosen by configuration (ADR4.4, F5) (no phase named)
+- [ ] Screens of Euno itself accept a cross-site token sign-in (today the token works on the API only) (F2, ADR4.4) (no phase named)
+- [ ] Bot check (`BotGuard`, Turnstile) can be switched on for public write routes; off by default (ADR3.3, ADR4.5) (no phase named)
+- [ ] Forms: errors linked to their field (`aria-invalid`), empty forms send nothing, skip link on the plain layout, station name in the display font (R pr-55)
+- [ ] A shared "session ended" prompt on admin screens (R pr-57)
+- [ ] Focus goes somewhere sensible after a row or account is removed (R pr-57)
+- [ ] Account dialog opened from the phone drawer returns focus correctly (R pr-56)
+- [ ] Screen, open record and filters are in the address on every screen, so Back and links work (UX1)
+- [ ] Settings pages: a value outside its range is refused with the range named; "Saved" is announced politely (UX6)
+- [ ] A field error added late is announced to screen readers (R pr-50)
+- [ ] Focus is never hidden behind sticky bars; text works at 200% size (DG5)
+- [ ] Every request a screen makes has a time limit and an abort path, including playlists, library and users (CONTRIBUTING)
+
+#### Admin Overview and setup checklist
+- [x] Checklist item: create admin (UX5.1)
+- [ ] Checklist item: choose limits, "free plan, paid plan or custom", completable on screen (UX5.1, ADR3.5)
+- [ ] Checklist item: set up storage (UX5.1, F5)
+- [x] Checklist item: name your station (UX5.1)
+- [ ] Checklist item: upload and prepare tracks (UX5.1, H library-rest)
+- [ ] Checklist item: set a fallback playlist (UX5.1, H library-rest)
+- [ ] Checklist item: test broadcast, a real short public broadcast (UX5.1, UX4.3)
+- [ ] One next step highlighted; a failed check shows on its own line; "Setup is complete." announced; "Show setup checklist" in the page menu (UX5.1, R pr-59)
+- [ ] Overview: on air now (mode, DJ, track) (UX5.1) (no phase named)
+- [ ] Overview: warnings (limit near cap, voice paused, storage nearly full) (UX5.1) (no phase named)
+- [ ] Overview: quick links (Upload tracks, Go to Studio) (UX5.1) (no phase named)
+
+#### Admin pages with no step until now
+- [ ] Limits and usage page: storage, database, requests, voice against limits, "estimated by Euno", edit and switch off, plan presets with source and date (UX6.7, ADR3.5)
+- [ ] Counters written at real call sites for storage, Durable Object, Turso and others; features are actually shed or refused at limits, never playback, login or health (ADR3.5, multi-host 5, R pr-16)
+- [ ] Storage page: targets, used, soft cap, "Test connection", empty state (UX6.4) (no phase named)
+- [ ] Several storage targets can be configured and pooled from settings (F5, ADR3.3) (no phase named)
+- [ ] Studio defaults page: disconnect grace time, dead-air (on, time, level), pad count (UX6.6) (no phase named)
+- [ ] Advanced page: every remaining settings group, including idle prompt, give-up time, embed theme, replay jumping (UX6.9) (no phase named)
+- [ ] History screen: time, title, artist, source; "Show jingles"; date range; "Show more" (UX5.6) (no phase named)
+- [ ] Play history is recorded, jingles left out, no listener addresses (UX5.6, F2, F6) (no phase named)
+- [ ] Settings "Modules" page (UX7)
+
+#### Step 2: library, prepare, playlists
+- [ ] Library table: title, artist, album, length, jingle, playlists column; search, jingle filter, paging, newest first (UX5.2)
+- [ ] Search, filter and open record are in the address (UX1)
+- [ ] Add tracks by button, file drop and folder drop (UX5.2, F5)
+- [ ] Progress panel: per-file state, Retry, plain reasons, time estimate, Cancel, "Leave anyway?" also for moves inside the app (UX5.2, R pr-78)
+- [x] Skip files already stored, by content hash, so a re-dropped folder resumes (ADR2.3)
+- [ ] Convert wav, flac, ogg, opus, webm to m4a in the browser; mp3 passes through; bitrate is a setting (ADR2.1, F5, H library-rest) (no phase named)
+- [ ] Container and codec probing before upload (ADR2.2)
+- [x] Prepare in a worker pool: duration, loudness, BPM, cue points (ADR2.2)
+- [ ] Prepare measures the beatgrid (F5, ADR1.3) (no phase named)
+- [ ] Prepare measures energy and Camelot key, so harmonic and energy flow work (ADR1.2, ADR2) (no phase named)
+- [ ] Cover art is extracted, resized and compressed (size is a setting), stripped from the audio, stored and shown with a fallback (ADR2.1, F5, UX3.1, DG7) (no phase named)
+- [ ] Tag cleanup and public catalog metadata lookup (ADR2.2, F5) (no phase named)
+- [ ] Write-once upload links; `finalize` checks size, first bytes and bounds; batched commit; expired uploads swept (ADR2.3)
+- [x] Upload asks the usage limits first; "Storage is full" text (UX5.2)
+- [x] Edit a track: tags, four cue points, jingle, loop mix (UX5.2)
+- [ ] "Preview" plays a track in the Library (UX5.2, H library-rest)
+- [ ] Bulk "Add to playlist" and "Delete" with count; "in use by a scheduled show" note (UX5.2, F5)
+- [ ] Deleting removes stored audio and artwork only when nothing else uses it; stored objects with no track are swept; delete cannot race a same-hash add (ADR2.3, R pr-63)
+- [x] `.m3u`, `.m3u8`, `.pls` import with a report; web addresses never fetched (UX5.2, F5, ADR2.4)
+- [x] Playlists: table, editor, general (weighted), once per X songs, once per X minutes, sequential, one fallback that cannot be off (UX5.3, F3)
+- [ ] Jingle Mode per track or playlist: hidden from Now playing, history, webhooks, play logs (F3)
+- [ ] "When it plays": hour windows, days, date range (UX5.3, F3, H library-rest)
+- [ ] Unsaved playlist details protected on every way out (UX5.3, R pr-66)
+- [x] Rotation page: repeat windows for track, artist, album (UX6.8)
+- [x] Voice page: providers, usage, allowance, switch point, prepare point, auto switch, pause behaviour, reorder (UX6.5)
+- [ ] Voice page: period word follows the limit's window; empty state says what to do (R pr-69)
+
+Open review findings for step 2:
+- [ ] Search finds non-ASCII letters regardless of case (R pr-63)
+- [ ] File type judged on more than the first bytes; a wrong content hash is caught or ruled harmless (R pr-64)
+- [x] Two finishes of one hash are tested (R pr-64)
+- [ ] Prepare: length cap before decode where possible, cancelled decode frees memory, worker message errors end at once, more than two channels handled, true peak accuracy (R pr-70)
+- [ ] Library screen: reload keeps pages and selection, failed reload is shown, edit dialog not stale, client checks tag length and bulk limit, half-selected state (R pr-73)
+- [ ] Library and playlist tests for abort, stale answers, "Show more" with selection, double press, rate limit (R pr-73, R pr-66)
+- [ ] ID3 extended header and unsynchronised tags are read; tags are not cut inside a character (R pr-78)
+- [ ] Single-row upload failures are announced to screen readers (R pr-78)
+- [ ] Import: retried files are added, Clear does not hide the report, playlist requests have a time limit, batch waiting is unit tested (R pr-81)
+- [ ] Import: names in other Unicode forms match; unusual playlist dialects (R pr-playlist-import)
+- [ ] Rotation page error names the allowed range (R pr-rotation-page, UX6)
+- [ ] The bucket CORS rule also allows the browser's upload `PUT`, and the setup steps say so (R pr-78, RM step 2)
+
+#### Step 3: schedule, Auto-DJ, public player, embed
+- [x] Weekly, biweekly, one-off shows with skip dates and last date, correct across clock changes (F3)
+- [x] Overlaps refused with the clashing show named (UX5.4)
+- [ ] Show form: title, description, artwork, DJs, start, length, repeat, playlist when nobody is live (UX5.4, F3)
+- [ ] Admin Day, Week, Month views with an hour grid; pick an empty slot; current time marked (UX5.4)
+- [ ] "Not filled with music" warning (UX5.4, DG10)
+- [x] Delete "only this one" or "this and all later" (UX5.4)
+- [x] Public Schedule in the visitor's time zone, grid on desktop, day list with week strip on phones, "On now", time zone shown (UX3.3)
+- [ ] Time-based playlist overrides apply in Auto-DJ (F3)
+- [x] Server-side idempotent advance; listeners never pick tracks; repeat windows, modes, show playlist, fallback so there is no dead air (F3, ADR4.2)
+- [ ] Zero-listener "virtual on air" position with no writes (F1, ADR4.2)
+- [ ] Auto-DJ never replaces a live show's now-playing row (conditional write) (R pr-auto-dj-advance)
+- [ ] A deleted track leaves the timeline (architecture, Auto-DJ)
+- [ ] Changing the station time zone re-checks saved shows (R pr-schedule-engine)
+- [x] Public now-playing and schedule or up-next route, cached, readable by any site (F2)
+- [ ] Player bar never unmounts across public screens: cover with fallback, title, artist, mode (Live, Auto-DJ, Reconnecting, Offline), 48 px Play or Pause, never autoplays with sound (UX3.1, F2)
+- [ ] Now playing: album, elapsed and remaining, volume, one polite announcement per track change; Back closes it (UX3.1)
+- [ ] Audio quality choice Auto, Full, Lite, and automatic step-down really applied to playback (F1, F2, ADR1.3)
+- [x] "Are you still listening?" prompt, off by default, admin times (F2, ADR1.2)
+- [ ] States: connecting, "not on air yet", "Press Play to listen", reconnecting with "Try again" after the give-up time, offline; "Finish setup" link for admins (UX3.1)
+- [ ] Listener error states for every player failure, safe area padding, volume slider only in Now playing (UX3.1)
+- [x] Player reads server clock and timeline; resyncs on wake and network return; stops requests when paused (ADR1.6)
+- [x] Track audio from another address plays through the audio graph; the bucket CORS rule is in the setup steps (R pr-89)
+- [ ] Browser applies the admin playback, drift, tier, transition, clock and tab settings (RM P2 step 11)
+- [x] Tempo matching wired: timeline carries `tempoRatio`, `tempoHoldMs`, `tempoReturnMs` and the station range (ADR1.9, RM P2 step 10)
+- [ ] Tab ownership wired in the player, with `fade_done` (ADR1.7)
+- [ ] Media Session metadata, artwork and controls; `audioSession` where present (F1, DG7)
+- [ ] Headphone unplug and interruptions handled (DG7, AGENTS)
+- [ ] Home blocks: Live show banner, Now playing hero, Up next, Recent plays, custom links shown as plain text with checked addresses; each block fails alone; branding in the top bar (UX3.2, UX6.3, F2) (no step named)
+- [ ] Embed: one row with cover, title, artist, mode, Play, "Open station", station accent, theme setting, four states (UX3.5, F2)
+- [ ] `INTEGRATING.md` has the snippet, the now-playing data and the schedule and up-next data (F2)
+- [ ] Listener voice: join, renew, switch with crossfade, heartbeat about once a minute, only while playing and while the station is live (ADR3.7, RM P2 step 13)
+- [x] "Live voice paused. Music continues." and "Turn on voice" (UX3.1, ADR3.7)
+- [ ] `CUSTOMIZING.md` and the `app/custom/` zone work without editing `core/` or `platform/` (F5, ADR5.4)
+
+Open review findings for step 3:
+- [ ] Idle pause does not override a manual pause in the status; retry count resets only after a healthy run (R pr-11 F7, F8; that review left both unfixed on purpose)
+- [ ] A late preload that starts a ramp in the past is tested (R pr-35)
+- [ ] Voice: a renewal uses the new token, heartbeat failures are handled, renewal is never after expiry, stop then start is safe, tab switching does not spam (R pr-67)
+- [ ] Voice drivers: two RealtimeKit rooms at once, a room lost during join, Daily error events, "Turn on voice" redraws and clears, and has a test (R pr-76, R pr-83, R pr-85)
+- [ ] Daily's library sends no tracking from a listener's browser, or Daily cannot be enabled (R pr-85, ADR1.2)
+- [ ] Schedule screens: save and delete time limits, unsaved show protected, failed re-read not shown as saved, "Add date" only for real airing dates, phone month view can add on empty days, "On now" does not wrap, a list cut by the public limit is said (R pr-schedule-screens)
+- [ ] Finished one-off shows do not count toward the show limit, or this is shown; audit entry names a new show (R pr-schedule-engine)
+- [ ] Auto-DJ refill cost: concurrent refills and rows read bounded (R pr-auto-dj-advance)
+- [ ] Embed theme does not flash; embed poll count and framing by other sites checked (R pr-embed-widget)
+- [ ] The tempo end-to-end test and the tempo property test are not flaky (R pr-embed-widget, R phase-2-final)
+- [ ] Voice runs only while the station is live, so idle listeners make no voice requests (RM step 3, R pr-85)
+- [ ] Off-air re-checks keep open pages inside the free plan: about 35 idle tabs at 30 s would use 100,000 requests a day (RM step 3, R pr-89)
+- [ ] Public Schedule shows each show's title, hosts and description (F2, UX3.3)
+- [ ] Admin schedule form says times are in the station time zone (UX5.4)
+- [ ] Home says "Nothing has played yet." on a first run; the Live show banner shows only while a DJ is live (UX3.2)
+- [ ] Player mute as well as volume (F2)
+- [ ] Seeking in Replays from the player (RM step 3)
+- [ ] The timeline read sends cover pictures (RM step 3)
+- [ ] Up next in the embed, from the schedule route (H embed-now-playing, RM step 3)
+- [ ] Node host pages: security headers decided (`/embed` stays frameable) and an ETag or equal outside `assets/` (RM step 3, R pr-90)
+
+#### Step 4: live studio and replays
+- [ ] Simple Mode: state strip, mic button, End broadcast far from the mic, phone order (UX4.3, F4)
+- [ ] Go live and End broadcast dialogs; one show per channel; admin "Take over" (UX4.3, ADR4.3)
+- [ ] Persistent studio controller: navigation, closing a tab or moving to Admin does not end the show; lease ends it after the grace time (F4, ADR4.3)
+- [ ] On air bar on every shell with time, mic state, Return to Studio, connection-lost countdown (UX4.1)
+- [ ] Queue: now playing with time left and intro or outro marker, skip, pause, resume, add track, play next, up and down as well as drag (UX4.3)
+- [ ] Jingle pads chosen by the DJ, admin pad count, "Playing" with progress; settle whether a pad ducks the music (UX4.3, F4)
+- [ ] Automatic ducking under the voice (F4)
+- [ ] Co-host room management; guest invitations (F4, RM P2 step 3)
+- [ ] DJ voice client: join, renew, pre-warm and crossfade on a switch, "Reconnecting voice", "Live voice is paused" (ADR3.7, UX4.3)
+- [ ] Voice ends when the studio lease ends (R pr-studio-server)
+- [ ] Shortcuts off by default, listed, remappable (UX4.3, DG5)
+- [ ] Audio check: permission, input choice, level meter with number and words, Speech or Music toggle, leveller and compressor (UX4.2, F4)
+- [ ] DJ Desk Mode: two decks, crossfader with button alternative, three-band EQ, headphone cue, pads; phone note (UX4.4, F4); first to cut
+- [ ] Dead-air protection with admin time, level and switch (F4, UX4.3)
+- [ ] Studio commands sent and applied by browsers; listeners mix locally and poll only when a show is live, at the server's pace (ADR1.8)
+- [ ] A loaded track is checked to exist (RM step 4)
+- [ ] Separated replay recording: voice tracks plus command log, stored (F4)
+- [ ] Studio Replays: edit, publish, unpublish, delete; DJ sees own, admin all (UX4.5)
+- [ ] Public Replays: list, replay page, play through the Player bar, "Back to live", track jumps and the switch to turn them off (UX3.4, F2)
+- [ ] Shared blocks still missing: menus, level meter, pad, time display, toast or equal (UX2, DG11)
+- [ ] Studio patterns checked with a real DJ before building (UX8, DG9)
+- [ ] "Getting ready" keeps Go live disabled until voice is ready; empty queue and no-jingles texts with their next step; "Music resumed after silence. Unmute to go back on air." (UX4.3)
+- [ ] Meters and clocks stop animating under reduced motion (DG7)
+- [ ] Public studio sync has a limit against made-up channel ids (R pr-studio-server)
+- [ ] Decide in the studio route whether `applyAtUtcMs` may go backwards (R pr-30)
+- [ ] A tab re-claimed during a fade cancels the fade (R pr-30)
+
+#### Step 5: update notice
+- [ ] Admin only notice from the public GitHub Releases API, cached, no token or station data, off switch (zero calls), fails silently (ADR4.7, F5)
+- [ ] Sanitized release notes, https links only, length cap (ADR4.7)
+- [ ] Behind a `platform/` seam, never on listener or hot paths (ADR4.7)
+- [ ] Updates page and a "sync your repo" guide (UX6.11)
+- [ ] The release check works on the Workers runtime, tested with the real fetch options (R pr-update-notice, PR 92)
+- [ ] No release yet counts as no newer release, not a failed check (R pr-update-notice, PR 92)
+- [ ] The sync guide merges the release tag, not `main` (R pr-update-notice, PR 92)
+- [ ] Overview shows the "Update available" notice (UX5.1)
+
+#### Whole phase and carried items
+- [ ] Every data screen has loading, empty (first run and no match), filled and error states with the listed timings (UX1, DG3)
+- [ ] Studio, upload, Admin code is loaded only when needed, so listeners never download it (ADR3.1) (no phase named)
+- [ ] A test scans UI strings for forbidden words, not only server messages (ADR4.6)
+- [ ] A request id in server logs that a signed-out person can quote; one logger (ADR4.6, DG4, RM P2 step 12) (no phase named)
+- [ ] Digits of equal width for timers, BPM and meters (UX2, DG6)
+- [ ] `light-dark()` works or has a fallback on the oldest supported browsers (DG11)
+- [ ] Font licence text ships with the build (DG11) (no phase named)
+- [ ] Focus ring contrast, 8 px spacing and dark overlays covered by tests; lint catches raw values in inline `style` (R phase-3-final)
+- [ ] A screen-reader pass on new screens (DG1, DG8)
+- [ ] Every new screen has screenshots at 320, 375, 768 and 1280 px and a keyboard-only run (DG8)
+- [ ] Player clock uses several round-trip-filtered samples and a monotonic offset, not one reading (F1, RM P2) (no phase named)
+- [ ] The player passes the browser engine profile, so the WebKit seek guard and Firefox coarse nudging run (F1) (no phase named)
+- [ ] Shows and the schedule are keyed by channel (F1, ADR4.1) (no phase named)
+- [ ] Remaining hardcoded tuning numbers become admin settings, such as the reseek threshold and calendar tick (ADR3.5) (no phase named)
+- [ ] `/api/clock` does no database work, including the cross-site policy read (ADR4 notes) (no phase named)
+- [ ] Long text and reduced motion on new blocks: added to the showcase (DG11)
+- [ ] Node host: serves the built pages, compresses text or says the proxy must, Dockerfile mentions `CLIENT_ADDRESS_HEADER` (RM P2 step 8, R pr-90, R phase-2-final)
+- [ ] `/api/clock` request volume limited or reduced (RM P2 step 12)
+- [ ] Coordinator contract separates leases and rate limits; cacheable routes and key derivation failures handled; duplicate helpers removed; adapter batch cap below 100 works (RM P2 step 12)
+- [ ] Unverified limits settled or labelled: presigned `maxBytes`, Durable Object rows written, D1 batch size (RM P2 step 12)
+- [ ] A workerd test project; chaos spec without self-sent wake events; a diagnostics event and a last slow retry after the fifth failure (RM P2 step 12)
+- [ ] Webhook retry, geo-blocking header and transcoding choices recorded when their work starts (RM P2 step 12)
+- [ ] `@euno/client` full headless toolkit (F2, ADR3.1) (no phase named)
+- [ ] `INTEGRATING.md` guide for building a custom player over the API (F2) (no phase named)
+- [ ] A setup script or page per host that prints the manual steps left: Cloudflare part (ADR3.4) (other hosts are under Host Tests)
+- [ ] CLA text and bot before the first outside pull request (ADR1.1) (no phase named)
+- [ ] README, AGENTS.md and CONTRIBUTING.md status matches the code (AGENTS)
+
+#### Phase 4 exit gate
+- [ ] 401 and 403 matrix over every non-public route (ADR5.5)
+- [ ] 1,000-track batch within quota, resumable, no per-item write explosion (ADR2)
+- [ ] A live broadcast survives navigation (ADR4)
+- [ ] End-to-end and chaos tests on Chromium and WebKit (ADR5.5)
+- [ ] Voice tests: threshold crossing, switching off, switch mid-broadcast (ADR3)
+- [ ] Update notice tests: stale, current, newer, prerelease and draft, cache, errors, opt-out, hostile notes (ADR4)
+- [ ] No WebSocket or SSE needed anywhere (ADR1.5)
+- [ ] Removing every optional module still builds (ADR5.5)
+- [ ] Independent review that verified each box above in code
+
 ## Phase 5 — Built-in Optional Modules
 - Chat uses polling ([ADR 0001](decisions/0001-core-broadcast-architecture.md)).
 - Implement, in this order where one needs another: `modules/lyrics`, `modules/reactions`, `modules/requests` (per-playlist toggles & cooldowns), `modules/reports`, `modules/analytics` (privacy-safe listener/timezone/ATH aggregates), `modules/adaptive-autodj` (needs reactions and analytics), `modules/call-ins`, `modules/chat`, `modules/webhooks` (Discord, etc.), `modules/mcp` (needs the audit log from Phase 4 step 1; stateless Streamable HTTP + OAuth 2.1, partitioned scopes, Zod validation, `Coordinator` rate limits, `via: "ai"` audit log, `check_radio` diagnostics, `ask_for_image` handoff), `modules/compliance` (legal minimum artist/album separation caps on top of the base rule of Phase 4 step 2; needs analytics for ATH; SoundExchange/PRO/PPL/SACEM play-log + ATH CSV exports, optional geo-blocking, cookie-consent hook, DMCA agent/takedown workflow), and `modules/importers` (the Bulk Ingest API contract and the AzuraCast migration adapter; the Phase 6 Companion calls this API) via versioned `ModuleManifest` contracts.
 - **Exit gate:** Disabling or removing all optional modules leaves `core/` and Phases 1–4 building and passing cleanly, plus isolated adversarial review.
+
+### Phase 5 checklist
+- [ ] `ModuleManifest` (id, version, permissions, schema, routes, UI slots) and one registry (ADR5.4)
+- [ ] `lyrics`: uploaded LRC and TTML, LRCLIB, `LyricsProvider`; shown in the full tier (F6, ADR1.4)
+- [ ] `reactions`: like and dislike per track and replay, rate limited (F6)
+- [ ] `requests`: searchable list, per-playlist toggle, cooldowns, repeat checks (F6)
+- [ ] `reports`: listener reports, admin triage, sender muting (F6)
+- [ ] `analytics`: live count, peak, hours, coarse regions, no raw addresses (F6)
+- [ ] `adaptive-autodj`: rotation weighted by reactions and timezone peaks (F6)
+- [ ] `call-ins`: queue, approval, host mute and drop, rate limited (F6)
+- [ ] `chat`: polled, moderation, muting, rate limited (F6)
+- [ ] `webhooks`: the five events, Discord preset, bounded retries, jingles left out (F6, F3)
+- [ ] `mcp`: Streamable HTTP, OAuth 2.1 with PKCE, DCR and CIMD, scopes, validation, rate limits, `via: "ai"` audit, `check_radio`, `ask_for_image`, single-use codes, SSRF block and byte cap (F6, ADR4.4)
+- [ ] `compliance`: separation caps, SoundExchange, PRO, PPL, SACEM and ATH exports, geo-blocking, cookie-consent hook, DMCA takedown and counter-notice (F6)
+- [ ] `importers`: Bulk Ingest API with its own tokens, AzuraCast migration with a report of what is not supported (F6, ADR2.4)
+- [ ] Module screens are written in the screen plan before they are built (UX, ADR5.1)
+- [ ] With every module off or removed, the base app builds and passes; independent review verified each box (ADR5.5)
 
 ## Host Tests & Deploy Buttons (after Phase 5, when the whole site is built)
 Cloudflare is the main test target for the whole site; other hosts are tested only after the whole site is built ([ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md)).
@@ -123,10 +420,38 @@ Cloudflare is the main test target for the whole site; other hosts are tested on
   - How `performance.now()` behaves while a page is suspended on iOS and in in-app WebViews, the WebKit seek-guard values (carried over unverified), whether Web Locks exists in the in-app browsers you care about ([ADR 0001](decisions/0001-core-broadcast-architecture.md) decision 7), and a recorded run of the playback e2e specs on real WebKit.
 - **Exit gate:** a host is labelled "tested on" only with a recorded run; every other host stays "should work".
 
+### Host tests checklist
+- [ ] Recorded runs: Cloudflare (main target), then Docker, Fly, Cloud Run, Vercel, Netlify (ADR3.2)
+- [ ] Deploy buttons and setup steps for hosts that pass (ADR3.4)
+- [ ] Listener bundles contain no Admin or Studio code (ADR3)
+- [ ] A local-disk storage adapter for always-on hosts (ADR3.3, multi-host 3) (no phase named)
+- [ ] Node host keeps a shared answer cache or says it does not (RM P2 step 13)
+- [ ] Non-R2 providers' ranged reads and conditional writes, R2 card and public-access automation, D1 DDL and `RETURNING`, Turso over HTTP, deploy-button migration, a multi-instance race (ADR3, multi-host, R pr-20)
+- [ ] RealtimeKit on a real account: no log request leaves a listener's browser and no mic prompt appears (R pr-85, ADR1.2)
+- [ ] Public player and embed on real phones: volume, autoplay, lock screen, in-app browsers (RM step 3)
+- [ ] Layout and playback checked on Firefox and real Safari (R phase-3-final)
+- [ ] A real station with real tracks and a real R2 or S3 bucket; a Docker build (RM step 3)
+- [ ] "Still here" and dropped-connection handling per voice provider on real accounts (RM step 3)
+- [ ] A load test with many voice listeners (R voice-leftovers)
+- [ ] Upgrading an existing Durable Object that lacks the lease epoch column (R pr-studio-server)
+- [ ] Deleting a missing object on R2 and S3 is harmless (R pr-20)
+- [ ] First deploy: password hashing fits the CPU limit, `cf-connecting-ip` is sent, `caches.default` works, request counts, command rate limit, schedule save CPU, refill CPU, time zone names (RM P2, P4)
+- [ ] Voice, tempo, suspend, WebKit position, Web Locks, iframe audio and Media Session checks listed above, on real accounts and phones; blocked audio and token expiry per provider (ADR1.9, ADR3.7)
+
 ## Phase 6 — Deferred Companion & Post-V1 Targets
 - Optional zero-VPS local PC Companion (YouTube `yt-dlp` ingest, calling the Bulk Ingest API of Phase 5 `modules/importers`) and, separately, the Mixxx/BUTT DJ audio bridge as its own bridge module.
 - Option 2 `.m3u8` external stream module (Auto-DJ + Live, station-configurable transition sync mode, CDN caching, session timeout), OBS WHIP bridge module, Public Module Registry UI, and hosted SaaS control plane.
 
+### Phase 6 checklist
+- [ ] Local companion (`yt-dlp` import through the Bulk Ingest API) (F7, ADR2.4)
+- [ ] Mixxx and BUTT audio bridge module (F7)
+- [ ] `.m3u8` stream module: CDN cached, idle costs nothing, session timeout and tokens, sync mode setting (F7, ADR1.4)
+- [ ] OBS WHIP bridge (F7)
+- [ ] Public Module Registry and install screen (F7, ADR5.4)
+- [ ] Hosted SaaS control plane (F7)
+
 ## Future (not scheduled, written down so it is not forgotten)
-- **Per-listener voice cap, or opt-in voice,** per show, to protect the free voice allowance. Not built; first measure real voice usage ([ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md)). (The earlier concern that anonymous joins could drain the allowance is fixed in Phase 2, step 13.)
-- **Multi-station switcher UI** (decided 2026-12-04: not scheduled). The backend schemas already key by `stationId` and `channelId`; no UI or phase is planned yet. Listed in [features.md](features.md) as out of V1.
+- [ ] **Per-listener voice cap, or opt-in voice,** per show, to protect the free voice allowance. Not built; first measure real voice usage ([ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md)). (The earlier concern that anonymous joins could drain the allowance is fixed in Phase 2, step 13.)
+- [ ] **Multi-station switcher UI** (decided 2026-12-04: not scheduled). The backend schemas already key by `stationId` and `channelId`; no UI or phase is planned yet. Listed in [features.md](features.md) as out of V1.
+- [ ] Voice tracking (pre-recorded links): out of V1 (F7)
+- [ ] Per-channel accounts (UX5.5)
