@@ -35,6 +35,28 @@ test("a DJ publishes, renames and deletes a replay; a running show has no action
   ]);
 });
 
+test("older replays: a failure keeps the list, and emptying the screen reads the first page again", async ({ page }) => {
+  let older = 0;
+  let firstPage = [show("a", "Friday Night", 1_700_003_600_000)];
+  await replays(page, [], []);
+  await page.route("**/api/studio/replays?**", (route) => {
+    if (route.request().url().includes("before=")) {
+      older += 1;
+      return json(route, 503, { ok: false });
+    }
+    return json(route, 200, { ok: true, replays: firstPage, next: 1_700_000_000_000 });
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Older replays" }).click();
+  await expect(page.getByText("Could not load older replays.")).toBeVisible();
+  await expect(page.getByText("Friday Night")).toBeVisible();
+  expect(older).toBe(1);
+  firstPage = [show("z", "Earlier", 1_700_003_600_000)];
+  await page.getByRole("button", { name: "Delete Friday Night" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("Earlier")).toBeVisible();
+});
+
 test("says when there is nothing, and when the list cannot be read", async ({ page }) => {
   await replays(page, [], []);
   await expect(page.getByRole("heading", { name: "No replays yet." })).toBeVisible();

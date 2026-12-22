@@ -3,12 +3,11 @@ import { Button, IconButton } from "../../../shared/ui/button";
 import { ConfirmDialog, Dialog } from "../../../shared/ui/dialog";
 import { TextField } from "../../../shared/ui/field";
 import { Skeleton } from "../../../shared/ui/loading";
-import { Box } from "../../../shared/ui/media";
 import { Notice } from "../../../shared/ui/notice";
 import { EmptyState, ErrorState } from "../../../shared/ui/states";
 import { Switch } from "../../../shared/ui/toggle";
 import { TopBar } from "../../../shared/ui/top-bar";
-import { useReplayList, type ReplayEdit, type ReplayRow } from "../model/replays";
+import { useReplayList, type ReplayEdit, type ReplayLimits, type ReplayRow } from "../model/replays";
 
 const day = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -16,12 +15,12 @@ const nameOf = (replay: ReplayRow): string => (replay.title === "" ? "Untitled s
 
 function facts(replay: ReplayRow): string {
   const minutes = replay.endedAtUtcMs === null ? null : Math.max(1, Math.round((replay.endedAtUtcMs - replay.startedAtUtcMs) / 60_000));
-  const state = minutes === null ? "On air" : replay.published ? "Published" : "Not published";
+  const state = minutes === null ? "On air" : replay.published ? "Published" : "Draft";
   return [day.format(replay.startedAtUtcMs), ...(minutes === null ? [] : [`${minutes} min`]), replay.hostName, state].filter((part) => part !== "").join(" · ");
 }
 
 /** Title, description and jumping, in the side panel. The typed text stays when saving fails. */
-function EditReplay({ replay, save }: { replay: ReplayRow; save: (edit: ReplayEdit) => Promise<boolean> }) {
+function EditReplay({ replay, limits, save }: { replay: ReplayRow; limits: ReplayLimits; save: (edit: ReplayEdit) => Promise<boolean> }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState({ title: replay.title, description: replay.description, allowJumping: replay.allowJumping });
   const [failed, setFailed] = useState(false);
@@ -49,19 +48,18 @@ function EditReplay({ replay, save }: { replay: ReplayRow; save: (edit: ReplayEd
       }
     >
       {failed ? <Notice tone="error">Could not save. Try again.</Notice> : null}
-      <TextField label="Title" name="title" value={draft.title} onChange={(event) => change({ title: event.target.value })} autoComplete="off" />
-      <TextField label="Description" name="description" value={draft.description} onChange={(event) => change({ description: event.target.value })} autoComplete="off" />
+      <TextField label="Title" name="title" value={draft.title} onChange={(event) => change({ title: event.target.value })} autoComplete="off" maxLength={limits.title} />
+      <TextField label="Description" name="description" lines={6} maxLength={limits.description} value={draft.description} onChange={(event) => change({ description: event.target.value })} autoComplete="off" />
       <Switch label="Listeners can jump between tracks" checked={draft.allowJumping} onCheckedChange={(allowJumping) => change({ allowJumping })} />
     </Dialog>
   );
 }
 
-function Row({ replay, edit, remove }: { replay: ReplayRow; edit: (change: ReplayEdit) => Promise<boolean>; remove: () => void }) {
+function Row({ replay, limits, edit, remove }: { replay: ReplayRow; limits: ReplayLimits; edit: (change: ReplayEdit) => Promise<boolean>; remove: () => void }) {
   const running = replay.endedAtUtcMs === null;
   const name = nameOf(replay);
   return (
-    <li className="min-w-0">
-      <Box className="flex-wrap">
+    <li className="flex min-w-0 flex-wrap items-center gap-3 p-3">
         <div className="flex min-w-0 flex-1 basis-48 flex-col">
           <span className="font-semibold break-anywhere">{name}</span>
           <span className="text-caption break-anywhere text-fg-muted tabular-nums">{facts(replay)}</span>
@@ -71,7 +69,7 @@ function Row({ replay, edit, remove }: { replay: ReplayRow; edit: (change: Repla
             <Button variant={replay.published ? "secondary" : "strong"} aria-label={`${replay.published ? "Unpublish" : "Publish"} ${name}`} onClick={() => void edit({ published: !replay.published })}>
               {replay.published ? "Unpublish" : "Publish"}
             </Button>
-            <EditReplay replay={replay} save={edit} />
+            <EditReplay replay={replay} limits={limits} save={edit} />
             <ConfirmDialog
               trigger={<IconButton icon="trash" label={`Delete ${name}`} />}
               title={`Delete '${name}'?`}
@@ -82,7 +80,6 @@ function Row({ replay, edit, remove }: { replay: ReplayRow; edit: (change: Repla
             />
           </div>
         )}
-      </Box>
     </li>
   );
 }
@@ -107,15 +104,24 @@ export function ReplaysScreen() {
         ) : page.replays.length === 0 ? (
           <EmptyState title="No replays yet.">Live broadcasts are recorded here.</EmptyState>
         ) : (
-          <ul aria-label="Replays" className="flex min-w-0 flex-col gap-2">
-            {page.replays.map((replay) => (
-              <Row key={replay.id} replay={replay} edit={(change) => list.edit(replay.id, change)} remove={() => void list.remove(replay.id)} />
-            ))}
-          </ul>
+          <section aria-label="Past shows" className="flex min-w-0 flex-col gap-2">
+            <h2 className="flex items-baseline gap-2 text-body font-semibold">
+              Past shows
+              <span className="text-caption font-normal text-fg-muted tabular-nums">{page.next === null ? page.replays.length : `${page.replays.length}+`}</span>
+            </h2>
+            <ul aria-label="Replays" className="flex min-w-0 flex-col divide-y divide-line rounded-surface border border-line bg-surface">
+              {page.replays.map((replay) => (
+                <Row key={replay.id} replay={replay} limits={page.limits} edit={(change) => list.edit(replay.id, change)} remove={() => void list.remove(replay.id)} />
+              ))}
+            </ul>
+          </section>
         )}
         {page === null || page.next === null ? null : (
-          <div>
-            <Button onClick={list.older}>Older replays</Button>
+          <div className="flex flex-col items-start gap-2">
+            {list.olderFailed ? <Notice tone="error">Could not load older replays. Try again.</Notice> : null}
+            <Button disabled={list.loadingOlder} focusableWhenDisabled onClick={list.older}>
+              Older replays
+            </Button>
           </div>
         )}
       </div>

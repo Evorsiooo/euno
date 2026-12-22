@@ -77,6 +77,7 @@ function Forms() {
           <TextField key={text} label={text} hint={text} defaultValue={text} />
         ))}
         <TextField label={SHORT} defaultValue={LONG_UNBROKEN} error={LONG} />
+        <TextField label="Several lines" lines={4} defaultValue={LONG} />
         <TextField label={LONG_UNBROKEN} defaultValue="" hint={LONG_UNBROKEN} />
       </Pair>
       <Pair>

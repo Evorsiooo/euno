@@ -404,7 +404,7 @@ Checked screen by screen on 2026-12-22 against the [layout rules](design-guide.m
 - [x] **Studio, Live** (counterpart: the live studio): desk of three columns, state and actions in the page bar, library beside the queue, cover art, DJ card with level bars.
 - [ ] **Studio, Live, off air** (the live studio before going on air): does not show which scheduled show is starting, or past shows.
 - [ ] **Studio, Audio check** (no counterpart; settings shape): plain form, no live level bars like the desk's.
-- [ ] **Studio, Replays** (the replay list in the live studio): not built.
+- [x] **Studio, Replays** (the replay list in the live studio): one titled list of rows with a count; editing in the side panel.
 - [ ] **Overview** (the "today" page): only the setup list. Missing the short titled lists of what is on air, what is next and what needs attention, with pictures.
 - [ ] **Library** (the song library): table and edit column match; no cover art in the rows or the edit column.
 - [ ] **Playlists** (list with detail): built as a table with an Edit button and a separate page. Should be the list beside the open playlist, with cover art.
