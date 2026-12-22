@@ -77,7 +77,7 @@ export interface LibraryStore {
    * removal, so no new track can point at it and the clean-up sweep retries if its bytes cannot be removed now. Returns
    * that audio. Unknown ids are ignored.
    */
-  remove(ids: readonly string[], nowUtcMs: number): Promise<readonly UnusedObject[]>;
+  remove(ids: readonly string[], nowUtcMs: number, retryAtUtcMs: number): Promise<readonly UnusedObject[]>;
   /** Drops the notes once the bytes are gone from the bucket. */
   forgetObjects(storedObjectIds: readonly string[]): Promise<void>;
   /** Which of these tracks are in a playlist that a show from `fromDate` (`YYYY-MM-DD`) on plays. */

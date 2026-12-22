@@ -98,7 +98,7 @@ export function useTrackList(search: string, jingle: JingleFilter): { readonly s
  * The open track: the row in the list, or, for an address that names a track the list does not show, one read for it.
  * Keeps the last known row, so a new search does not close the track being edited.
  */
-export function useOpenTrack(id: string | null, shown: readonly TrackRow[]): TrackRow | null {
+export function useOpenTrack(id: string | null, shown: readonly TrackRow[]): { readonly track: TrackRow | null; readonly forget: () => void } {
   const [kept, setKept] = useState<TrackRow | null>(null);
   const found = id === null ? undefined : shown.find((t) => t.id === id);
   useEffect(() => {
@@ -113,8 +113,10 @@ export function useOpenTrack(id: string | null, shown: readonly TrackRow[]): Tra
       .catch(() => undefined);
     return () => controller.abort();
   }, [id, missing]);
-  if (id === null) return null;
-  return found ?? (kept?.id === id ? kept : null);
+  // A deleted track is not brought back by going Back to its address.
+  const forget = () => setKept(null);
+  if (id === null) return { track: null, forget };
+  return { track: found ?? (kept?.id === id ? kept : null), forget };
 }
 
 /** One change at a time: a second press while it runs does nothing, and leaving the screen cancels it. */

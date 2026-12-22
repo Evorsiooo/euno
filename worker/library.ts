@@ -10,7 +10,7 @@ interface LibraryDeps {
   readonly store: LibraryStore;
   /** Null when no object storage is set up: tracks can be edited but their audio cannot be removed. */
   readonly storage: ObjectStorage | null;
-  readonly settings: () => Promise<{ readonly listPageSize: number; readonly maxTagLength: number; readonly maxBulkTracks: number; readonly searchMaxLength: number }>;
+  readonly settings: () => Promise<{ readonly listPageSize: number; readonly maxTagLength: number; readonly maxBulkTracks: number; readonly searchMaxLength: number; readonly uploadLinkSeconds: number }>;
   readonly log: (detail: string) => void;
   /** Takes away the cover pictures of removed tracks. Null when no storage is set up. */
   readonly pictures: Pick<PictureService, "removeMany" | "urls"> | null;
@@ -86,7 +86,9 @@ export function makeLibraryRuntime(deps: LibraryDeps): LibraryRuntime {
       return (await deps.pictures?.urls("track_cover", ids)) ?? new Map();
     },
     async remove(ids: readonly string[]) {
-      const unused = await deps.store.remove(ids, deps.now());
+      // A retry waits until no upload link made before the delete can still write the same file.
+      const now = deps.now();
+      const unused = await deps.store.remove(ids, now, now + (await deps.settings()).uploadLinkSeconds * 1_000);
       const gone: string[] = [];
       for (const object of unused) {
         if (deps.storage === null) continue;

@@ -106,7 +106,6 @@ export function trackInsert(track: NewTrack): SqlStatement {
 
 /** The track library in the app's own database (`tracks` table). */
 /** How long the clean-up sweep leaves a removed object to the request that removed it, before it retries. */
-const REMOVE_RETRY_MS = 5 * 60_000;
 
 /** D1 takes at most 100 bound values in one query. */
 const MAX_VALUES = 90;
@@ -194,13 +193,13 @@ export class SqlLibraryStore implements LibraryStore {
     return result.rowsWritten > 0;
   }
 
-  async remove(ids: readonly string[], nowUtcMs: number): Promise<readonly UnusedObject[]> {
+  async remove(ids: readonly string[], nowUtcMs: number, retryAtUtcMs: number): Promise<readonly UnusedObject[]> {
     const found: UnusedObject[] = [];
-    for (let from = 0; from < ids.length; from += MAX_VALUES) found.push(...(await this.removePart(ids.slice(from, from + MAX_VALUES), nowUtcMs)));
+    for (let from = 0; from < ids.length; from += MAX_VALUES) found.push(...(await this.removePart(ids.slice(from, from + MAX_VALUES), nowUtcMs, retryAtUtcMs)));
     return found;
   }
 
-  private async removePart(ids: readonly string[], nowUtcMs: number): Promise<readonly UnusedObject[]> {
+  private async removePart(ids: readonly string[], nowUtcMs: number, retryAtUtcMs: number): Promise<readonly UnusedObject[]> {
     const marks = placeholders(ids.length);
     const used = await this.db.query<{ stored_object_id: string }>(`SELECT DISTINCT stored_object_id FROM tracks WHERE id IN (${marks})`, ids);
     const objectIds = used.rows.map((row) => row.stored_object_id);
@@ -216,7 +215,7 @@ export class SqlLibraryStore implements LibraryStore {
             {
               sql: `INSERT OR REPLACE INTO pending_uploads (id, target_id, object_key, expected_bytes, content_type, created_by_user_id, expires_at_utc_ms, created_at_utc_ms)
                 SELECT id, target_id, object_key, bytes, content_type, '', ?, ? FROM stored_objects WHERE ${unused}`,
-              params: [Math.trunc(nowUtcMs) + REMOVE_RETRY_MS, Math.trunc(nowUtcMs), ...objectIds],
+              params: [Math.trunc(retryAtUtcMs), Math.trunc(nowUtcMs), ...objectIds],
             },
             { sql: `DELETE FROM stored_objects WHERE ${unused}`, params: objectIds },
           ]),

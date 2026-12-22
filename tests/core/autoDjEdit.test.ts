@@ -199,3 +199,16 @@ describe("dropping deleted tracks", () => {
     expect(ids(edit(paused, { type: "drop", trackIds: [onAir] })!)).not.toContain(onAir);
   });
 });
+
+describe("resume after the paused track was deleted", () => {
+  it("starts the next track straight away, however much of the deleted one was left", () => {
+    const paused = edit(filled(), { type: "pause" })!;
+    const [onAir, next] = ids(paused);
+    const dropped = edit(paused, { type: "drop", trackIds: [onAir!] }, AT + MINUTE)!;
+    const resumedAt = AT + 2 * MINUTE;
+    const resumed = edit(dropped, { type: "resume" }, resumedAt)!;
+    const first = resumed.items[0]!.item;
+    expect(first.trackId).toBe(next);
+    expect(first.startUtcMs).toBe(resumedAt + DELAY);
+  });
+});

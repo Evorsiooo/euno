@@ -118,7 +118,7 @@ export type LibraryScreenProps = {
   reloadRef?: MutableRefObject<(() => void) | null>;
   /** The query part of the address. */
   search: string;
-  onNavigate: (address: string, options?: { readonly keepScroll?: boolean }) => void;
+  onNavigate: (address: string, options?: { readonly keepScroll?: boolean; readonly force?: boolean }) => void;
 };
 
 /**
@@ -142,14 +142,19 @@ export function LibraryScreen({ addTracks, uploads, reloadRef, search, onNavigat
   const shown = state.status === "ready" ? state.tracks : [];
   const { selected, setSelected, toggle, toggleAll } = useSelection(state);
   const picked = shown.filter((t) => selected.has(t.id));
-  const editing = useOpenTrack(view.track, shown);
+  const { track: editing, forget } = useOpenTrack(view.track, shown);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     go({ q: typed.trim() });
   };
   const remove = () =>
     removeTracks(removal, picked, () => {
-      if (view.track !== null && selected.has(view.track)) go({ track: null });
+      if (view.track !== null && selected.has(view.track)) {
+        // The track is gone, so there is nothing to ask about saving.
+        forget();
+        setDirty(false);
+        onNavigate(viewAddress({ ...view, track: null }), { keepScroll: true, force: true });
+      }
       setSelected(new Set());
       reload();
       searchRef.current?.querySelector("input")?.focus();

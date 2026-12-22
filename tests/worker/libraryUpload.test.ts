@@ -224,7 +224,7 @@ describe("delete and finish", () => {
     expect(done?.status).toBe("added");
     const library = new SqlLibraryStore(t.db);
     const known = (await t.db.query<{ id: string }>("SELECT id FROM stored_objects")).rows[0]!.id;
-    await library.remove([done!.trackId!], Date.now());
+    await library.remove([done!.trackId!], Date.now(), Date.now());
     const uploads = new SqlUploadStore(t.db);
     const added = await uploads.commit({
       pendingId: second!.uploadId!,

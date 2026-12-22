@@ -94,3 +94,21 @@ test.describe("playlists and the address", () => {
     await expect(page.getByRole("region", { name: "Edit track" })).toBeVisible();
   });
 });
+
+test.describe("deleting the open track", () => {
+  test("asks nothing about its unsaved typing, and Back does not reopen it", async ({ page }) => {
+    const mock = fresh();
+    await open(page, mock);
+    await page.getByRole("button", { name: "Edit Morning" }).click();
+    await page.getByRole("region", { name: "Edit track" }).getByLabel("Title").fill("Not saved");
+    await page.getByRole("checkbox", { name: "Select Morning" }).click();
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete track" }).click();
+    await expect(page.getByRole("region", { name: "Edit track" })).toHaveCount(0);
+    await expect(page).toHaveURL(/\/admin\/library$/);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.goBack();
+    await expect(page).toHaveURL(/track=/);
+    await expect(page.getByRole("region", { name: "Edit track" })).toHaveCount(0);
+  });
+});

@@ -162,6 +162,14 @@ export function editTimeline(state: AutoDjState, edit: QueueEdit, input: EditInp
   return change(state, edit, when);
 }
 
+/** Takes `gone` off the timeline and lets what came after it start at `atUtcMs`. */
+function closeGap(state: AutoDjState, gone: AutoDjItem, atUtcMs: number, input: EditInput): AutoDjState {
+  const start = gone.item.startUtcMs;
+  const before = state.items.filter(({ item }) => item.startUtcMs < start);
+  const later = state.items.filter(({ item }) => item.startUtcMs > start).map((item): Entry => ({ kind: "kept", item }));
+  return withItems(state, rebuild(before, later, input, atUtcMs), null);
+}
+
 function drop(state: AutoDjState, gone: ReadonlySet<string>, input: EditInput): AutoDjState | null {
   const tail = changeableItems(state, input.nowUtcMs, input.delayMs);
   const locked = state.items.filter((entry) => !tail.includes(entry));
@@ -170,8 +178,8 @@ function drop(state: AutoDjState, gone: ReadonlySet<string>, input: EditInput): 
   const next = trimmed ?? state;
   const current = onAirItem(next, input.nowUtcMs);
   if (current === null || !gone.has(current.item.trackId)) return trimmed;
-  // Paused: the track is simply not there to carry on with. Playing: it is cut like a skip.
-  if (next.pausedAtUtcMs !== undefined) return { ...next, items: next.items.filter((entry) => entry !== current) };
+  // Paused: there is nothing to carry on with, so what follows is timed from the pause. Playing: it is cut like a skip.
+  if (next.pausedAtUtcMs !== undefined) return closeGap(next, current, next.pausedAtUtcMs, input);
   return skip(next, input) ?? trimmed;
 }
 

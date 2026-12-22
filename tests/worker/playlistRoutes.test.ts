@@ -251,7 +251,7 @@ describe("Playlist routes", () => {
     const id = await create(t, admin);
     const a = await t.track(1);
     await t.call("POST", "/api/admin/playlists/tracks/add", admin, { id, trackIds: [a] });
-    await t.library.remove([a], Date.now());
+    await t.library.remove([a], Date.now(), Date.now());
     expect((await t.db.query("SELECT 1 FROM playlist_tracks")).rows).toEqual([]);
   });
 
