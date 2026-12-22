@@ -302,7 +302,7 @@ export const STUDIO_PROTOCOL_GROUP = defineGroup("studioProtocol", "public", {
   /** The same while no show is live. UNVALIDATED. */
   idlePollSeconds: int(60, 5, 3_600),
   /** Most recent commands sent with each sync answer; the snapshot already holds the state they led to. */
-  syncMaxCommands: int(20, 0, 200),
+  syncMaxCommands: int(60, 0, 200),
 });
 
 export const SETTINGS_GROUPS = {

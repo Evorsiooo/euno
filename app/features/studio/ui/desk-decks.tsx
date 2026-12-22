@@ -6,7 +6,7 @@ import { Slider } from "../../../shared/ui/slider";
 import { Panel } from "../../../shared/ui/workspace";
 import type { Fader } from "../model/desk";
 import type { FoundTrack } from "../model/queueApi";
-import { clockText, studioDesk, useStudioDesk } from "../model/show";
+import { clockText, studioDesk, useOthersInRoom, useStudioDesk } from "../model/show";
 import { studioSettings } from "../model/studioSettings";
 import { LoadPanel } from "./add-panel";
 
@@ -55,8 +55,8 @@ function Deck({ id }: { id: StudioDeckId }) {
           Headphones
         </Button>
       </div>
-      <Slider label={`Level, deck ${id}`} value={deck.gainDb} min={GAIN_DB.min} max={GAIN_DB.max} step={1} valueText={db} onValueChange={(value) => studioDesk.fade(id, "gain", value)} />
-      <div className="grid min-w-0 grid-cols-3 gap-3">
+      <div className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-1 desktop:grid-cols-4">
+        <Slider label={`Level, ${id}`} value={deck.gainDb} min={GAIN_DB.min} max={GAIN_DB.max} step={1} valueText={db} onValueChange={(value) => studioDesk.fade(id, "gain", value)} />
         {EQ.map(([band, name]) => (
           <Slider key={band} label={`${name}, ${id}`} value={eq[band]} min={DEFAULT_EQ_MIN_DB} max={DEFAULT_EQ_MAX_DB} step={1} valueText={db} onValueChange={(value) => studioDesk.fade(id, band, value)} />
         ))}
@@ -68,24 +68,30 @@ function Deck({ id }: { id: StudioDeckId }) {
 function Crossfader() {
   const { state } = useStudioDesk();
   const at = Math.round(state.crossfader.position * 100);
+  const end = (label: string, to: number) => (
+    <Button className="min-w-0 whitespace-nowrap" onClick={() => studioDesk.crossfade(to)}>
+      {label}
+    </Button>
+  );
   return (
-    <Panel title="Crossfader">
+    <section aria-label="Crossfader" className="flex min-w-0 flex-col gap-1 border-t border-line p-3 desktop:px-4">
       <Slider label="Crossfader, from deck A to deck B" showLabel={false} value={at} min={-100} max={100} step={5} valueText={(v) => (v === 0 ? "Middle" : `${Math.abs(v)}% to deck ${v < 0 ? "A" : "B"}`)} onValueChange={(v) => studioDesk.crossfade(v / 100)} />
-      <div className="flex min-w-0 justify-between gap-2">
-        <Button onClick={() => studioDesk.crossfade(-1)}>Deck A</Button>
-        <Button onClick={() => studioDesk.crossfade(0)}>Middle</Button>
-        <Button onClick={() => studioDesk.crossfade(1)}>Deck B</Button>
+      <div className="grid min-w-0 grid-cols-3 gap-1">
+        {end("Deck A", -1)}
+        {end("Middle", 0)}
+        {end("Deck B", 1)}
       </div>
-    </Panel>
+    </section>
   );
 }
 
 /** The two decks and the crossfader between them. */
 export function Decks() {
+  const company = useOthersInRoom();
   return (
     <>
       <p className="border-b border-line p-3 text-caption text-fg-muted tablet:hidden">DJ desk works best on a larger screen.</p>
-      <p className="border-b border-line p-3 text-caption text-fg-muted desktop:px-4">Listeners hear the desk, and your voice, a few seconds after you do.</p>
+      <p className="border-b border-line p-3 text-caption text-fg-muted desktop:px-4">{company ? "Listeners hear the desk a few seconds after you do. While others are on with you, your voices are not held back to match." : "Listeners hear the desk, and your voice, a few seconds after you do."}</p>
       <Deck id="A" />
       <Crossfader />
       <Deck id="B" />

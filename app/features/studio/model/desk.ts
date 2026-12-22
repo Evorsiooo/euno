@@ -10,7 +10,7 @@ import type { CommandBody } from "./api";
 
 /** How often the decks are looked at, and the least time between two sends of one fader. Sampling details, not rules. */
 const LOOK_MS = 200;
-export const SEND_EVERY_MS = 250;
+export const SEND_EVERY_MS = 500;
 
 export type DeskView = { readonly on: boolean; /** The decks are stopped and listeners are getting the last of the show. */ readonly ending: boolean; readonly state: StudioSnapshot; readonly tracks: DeskTracks; readonly positions: Readonly<Record<StudioDeckId, number>> };
 

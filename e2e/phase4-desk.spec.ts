@@ -24,6 +24,7 @@ test.describe("DJ desk", () => {
     await deckA.getByRole("button", { name: "Headphones only, deck A" }).click();
     await expect(deckA.getByRole("button", { name: "Headphones only, deck A" })).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("button", { name: "Simple", exact: true }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Stop the decks" }).click();
     await expect(page.getByRole("region", { name: "Add music" })).toBeVisible();
     await expect.poll(() => mock.commands).toEqual(["broadcast.start", "deck.load", "deck.play", "crossfader.set", "deck.pause"]);
     expect(errors).toEqual([]);

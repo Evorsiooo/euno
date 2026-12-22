@@ -72,6 +72,29 @@ const onAirVoice = {
     if (!airMix.setMuted(muted)) studioVoice.setMuted(muted);
   },
 };
+let deskHoldMs = 0;
+let others = 0;
+const otherVoices = new Set<() => void>();
+roomVoices.watch(() => {
+  others += 1;
+  holdForRoom();
+  for (const listener of [...otherVoices]) listener();
+  return () => {
+    others -= 1;
+    holdForRoom();
+    for (const listener of [...otherVoices]) listener();
+  };
+});
+
+/** Whether anyone else's voice is in the show. */
+export function useOthersInRoom(): boolean {
+  return useSyncExternalStore(
+    (listener) => (otherVoices.add(listener), () => void otherVoices.delete(listener)),
+    () => others > 0,
+    () => false,
+  );
+}
+
 /** The DJ desk. Its audio starts at the DJ's first press on it. */
 let deskContext: AudioContext | null = null;
 let deskMix: ReturnType<typeof createDeskMix> | null = null;
@@ -84,21 +107,62 @@ export const studioDesk = createDesk({
     return (deskMix ??= createDeskMix({ context: deskContext, driftMs: () => studioSettings().deskDriftMs }));
   },
   delayMs: () => studioSettings().deskDelaySeconds * 1_000,
-  holdVoice: (ms) => airMix.delay(ms / 1_000),
+  holdVoice: (ms) => {
+    deskHoldMs = ms;
+    holdForRoom();
+  },
 });
+/** With someone else in the room nothing is held back: a conversation a few seconds late does not work. */
+function holdForRoom(): void {
+  airMix.delay(others === 0 ? deskHoldMs / 1_000 : 0);
+}
+
+const DESK_KEY = "euno:desk";
+
+/** Whether this tab had the desk open; `null` when it does not say. */
+function deskWasOpen(): boolean | null {
+  try {
+    const kept = window.sessionStorage.getItem(DESK_KEY);
+    return kept === null ? null : kept === "1";
+  } catch {
+    return null;
+  }
+}
+
+function keepDesk(open: boolean): void {
+  try {
+    window.sessionStorage.setItem(DESK_KEY, open ? "1" : "0");
+  } catch {
+    // Storage blocked: nothing to remember.
+  }
+}
 
 /** After a reload, or a move from another tab: the decks as the show left them. */
 async function restoreDesk(): Promise<void> {
   await readStudioSettings();
   const desk = deskFromAnswer(await api.sync().catch(() => null));
-  if (desk !== null && !studioDesk.view().on) studioDesk.restore(desk.snapshot, desk.tracks);
+  if (desk === null || studioDesk.view().on) return;
+  // A DJ who went back to Simple stays there; in a new tab, only a deck still playing brings the desk up.
+  const { A, B } = desk.snapshot.decks;
+  if (deskWasOpen() ?? (A.playing || B.playing)) studioDesk.restore(desk.snapshot, desk.tracks);
 }
+
+let shownOpen = false;
+studioDesk.subscribe(() => {
+  // Not while a show is ending or gone: the next one starts from Simple by itself.
+  const { on } = studioDesk.view();
+  if (on !== shownOpen && studioShow.state().phase === "live") keepDesk((shownOpen = on));
+});
 
 let wasLive = false;
 studioShow.subscribe(() => {
   const live = studioShow.state().phase === "live";
   if (live && !wasLive) void restoreDesk().catch(() => undefined);
-  if (!live && wasLive) studioDesk.reset();
+  if (!live && wasLive) {
+    shownOpen = false;
+    keepDesk(false);
+    studioDesk.reset();
+  }
   wasLive = live;
 });
 

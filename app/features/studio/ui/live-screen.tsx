@@ -145,14 +145,29 @@ function OnAirPanel({ name, control }: { name: string; control: (element: HTMLEl
 
 /** "Simple" or "DJ desk": what the middle of the live page is for. */
 function ModeSwitch() {
-  const { on } = useStudioDesk();
+  const { on, state } = useStudioDesk();
+  const playing = state.decks.A.playing || state.decks.B.playing;
+  const button = (desk: boolean, onClick?: () => void) => (
+    <Button variant={on === desk ? "strong" : "secondary"} aria-pressed={on === desk} {...(onClick === undefined ? {} : { onClick })}>
+      {desk ? "DJ desk" : "Simple"}
+    </Button>
+  );
   return (
     <div role="group" aria-label="Mode" className="flex shrink-0 gap-1">
-      {([false, true] as const).map((desk) => (
-        <Button key={String(desk)} variant={on === desk ? "strong" : "secondary"} aria-pressed={on === desk} onClick={() => studioDesk.setOn(desk)}>
-          {desk ? "DJ desk" : "Simple"}
-        </Button>
-      ))}
+      {on && playing ? (
+        <ConfirmDialog
+          trigger={button(false)}
+          title="Back to Simple?"
+          description="The decks stop for listeners, and the last few seconds you said may not be heard."
+          confirmLabel="Stop the decks"
+          cancelLabel="Stay on the desk"
+          tone="primary"
+          onConfirm={() => studioDesk.setOn(false)}
+        />
+      ) : (
+        button(false, () => studioDesk.setOn(false))
+      )}
+      {button(true, () => studioDesk.setOn(true))}
     </div>
   );
 }
