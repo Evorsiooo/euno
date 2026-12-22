@@ -50,8 +50,8 @@ export function PadsSection() {
   if (pads?.length === 0) return null;
   const unheard = !airMix.mixed() || voice.status !== "live" || voice.listenersPaused;
   return (
-    <Section title="Jingle pads" description="Listeners hear a jingle through your live voice.">
-      {unheard ? <Notice tone="warn">Listeners cannot hear the pads right now.</Notice> : null}
+    <Section title="Jingle pads" description="Listeners hear a jingle as you press it.">
+      {unheard ? <Notice tone="warn">Without live voice, listeners hear the pads a few seconds late.</Notice> : null}
       {failed ? (
         <ErrorState title="Could not load the jingles" action={<Button onClick={retry}>Try again</Button>}>
           Your microphone still works.

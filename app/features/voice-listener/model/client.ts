@@ -102,6 +102,11 @@ export class ListenerVoiceClient {
     this.current?.driver.setVolume?.(volume);
   }
 
+  /** The voice tracks being played now. */
+  voiceTracks(): readonly MediaStreamTrack[] {
+    return this.current?.driver.voiceTracks?.() ?? [];
+  }
+
   /** Whether the browser is blocking the voice until the listener taps. */
   isAudioBlocked(): boolean {
     return this.current?.driver.isAudioBlocked?.() ?? false;

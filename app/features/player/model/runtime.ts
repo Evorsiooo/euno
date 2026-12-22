@@ -43,6 +43,8 @@ export function configurePlayer(next: { channelId?: string; sources?: PlayerSour
 
 let session: PlaybackSession | null = null;
 let leaveTabs: () => void = () => undefined;
+/** The session's audio context, started by the press that made it. */
+let audio: AudioContext | null = null;
 const listeners = new Set<() => void>();
 const IDLE: PlayerSnapshot = { status: "idle", wantsPlay: false, current: null, next: null, idlePrompt: false };
 
@@ -124,7 +126,7 @@ export function ensureSession(): PlaybackSession | null {
       },
     },
     elements: { A: new Audio(), B: new Audio() },
-    context: new AudioContext(),
+    context: (audio = new AudioContext()),
     timers: {
       setTimeout: (run, ms) => window.setTimeout(run, ms),
       clearTimeout: (id) => window.clearTimeout(id),
@@ -209,7 +211,19 @@ export function usePlayerVolume(): number {
   );
 }
 
+let duckGain = 1;
+
+/** How much of the music is heard under a live voice; 1 is all of it. */
+export function setPlayerDuck(gain: number): void {
+  duckGain = gain;
+  session?.setDuck(gain);
+}
+
+/** What the live voice needs of the player to lower the music under it. */
+export const playerDuck = { onGain: setPlayerDuck, context: (): AudioContext | null => audio };
+
 /** Applies the kept volume to a new session. */
 export function applyKeptVolume(created: PlaybackSession): void {
   created.setVolume(volumePercent / 100);
+  created.setDuck(duckGain);
 }

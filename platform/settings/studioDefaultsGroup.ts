@@ -13,4 +13,12 @@ export const STUDIO_DEFAULTS_GROUP = defineGroup("studioDefaults", "public", {
   /** Audio check calls the input too low when its loudest moments stay under this, and too high when they pass the next. */
   micLowDb: int(-35, -90, -10),
   micHighDb: int(-6, -30, 0),
+  /** Listeners' music gives way to the live voice and jingle pads: how far, at what levels and how fast. */
+  duckingEnabled: flag(true),
+  duckMusicPercent: int(25, 0, 100),
+  duckOpenDb: int(-45, -90, -10),
+  duckCloseDb: int(-55, -90, -10),
+  duckAttackMs: int(60, 0, 5_000),
+  duckHoldMs: int(800, 0, 10_000),
+  duckReleaseMs: int(500, 0, 10_000),
 });

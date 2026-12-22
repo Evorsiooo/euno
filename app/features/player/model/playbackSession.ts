@@ -85,6 +85,10 @@ export class PlaybackSession {
   private closed = false;
   private volume = 1;
   private fade = 1;
+  private voiceDuck = 1;
+  private jingleDuck = 1;
+  /** Pads playing now; the music comes back when the last one ends. */
+  private jingles = 0;
   private clockSeq = 0;
   private timelineSeq = 0;
 
@@ -160,6 +164,33 @@ export class PlaybackSession {
     this.dispatch((now) => ({ type: "user_pause", now }));
   }
 
+  /** Under a voice or a jingle, whichever asks for less music. */
+  setDuck(gain: number): void {
+    this.voiceDuck = gain;
+    this.applyDuck();
+  }
+
+  /** A pad the listener does not hear through the voice. Only while they are listening. */
+  async playJingle(data: ArrayBuffer, musicGain: number): Promise<void> {
+    if (this.closed || !this.listening()) return;
+    this.jingles += 1;
+    this.jingleDuck = musicGain;
+    this.applyDuck();
+    await this.host.playJingle(data);
+    this.jingles -= 1;
+    this.applyDuck();
+  }
+
+  /** Wants sound, was not stopped for being away, and playing has not failed. */
+  private listening(): boolean {
+    const { intent, transport } = this.state;
+    return intent.wantsPlay && !intent.afkPaused && transport.kind !== "failed";
+  }
+
+  private applyDuck(): void {
+    this.host.setDuck(Math.min(this.voiceDuck, this.jingles > 0 ? this.jingleDuck : 1));
+  }
+
   /** Any sign the listener is there (a press, a key). Cheap; call it as often as you like. */
   noteActivity(): void {
     this.runAfk({ type: "activity", nowMonoMs: this.o.monoNow() });
@@ -196,6 +227,7 @@ export class PlaybackSession {
 
   /** Stops everything: timers, requests, page listeners and both decks. The session cannot be used again. */
   close(): void {
+    this.host.stopJingles();
     if (this.closed) return;
     this.dispatch((now) => ({ type: "user_pause", now }));
     this.closed = true;
@@ -318,6 +350,7 @@ export class PlaybackSession {
   }
 
   private publish(): void {
+    if (!this.listening()) this.host.stopJingles();
     const status = derivePlaybackStatus(this.state, monoMs(this.o.monoNow()));
     const { current, next } = this.surroundingItems();
     const wantsPlay = this.state.intent.wantsPlay;
