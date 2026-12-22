@@ -38,6 +38,7 @@ describe("session store", () => {
     await refreshSession();
     expect(getSessionForTests()).toEqual({ status: "signed-out" });
     expect(storage.data.has("euno:signed-in")).toBe(false);
+    expect(storage.data.has("euno:listener")).toBe(false);
   });
 
   it("a network failure is 'unavailable', not signed out", async () => {

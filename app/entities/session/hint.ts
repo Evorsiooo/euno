@@ -1,3 +1,5 @@
+import type { UserRole } from "./roles";
+
 /**
  * A hint that this browser had a signed-in session. The Public pages use it to skip asking the server who is signed in
  * on every listener's page load (a free-tier rule: no extra per-listener calls). It holds no secret and decides nothing:
@@ -36,10 +38,24 @@ export const sessionEnded = {
   dismiss: (): void => setEnded(false),
 };
 
-export function rememberSignedIn(): void {
+/** Set beside the hint when the account is a listener's, so their pages do not load what only DJs and admins use. */
+const LISTENER_KEY = "euno:listener";
+
+/** Signed in before, and not known to be a listener. Without a known role the answer is yes. */
+export function mayUseStudio(): boolean {
+  try {
+    return hasSignedInHint() && window.localStorage.getItem(LISTENER_KEY) !== "1";
+  } catch {
+    return false;
+  }
+}
+
+export function rememberSignedIn(role?: UserRole): void {
   setEnded(false);
   try {
     window.localStorage.setItem(HINT_KEY, "1");
+    if (role === "listener") window.localStorage.setItem(LISTENER_KEY, "1");
+    else window.localStorage.removeItem(LISTENER_KEY);
   } catch {
     // Storage blocked: nothing to remember.
   }
@@ -49,6 +65,7 @@ export function rememberSignedIn(): void {
 export function forgetSignedIn(): void {
   try {
     window.localStorage.removeItem(HINT_KEY);
+    window.localStorage.removeItem(LISTENER_KEY);
   } catch {
     // Storage blocked: nothing to clear.
   }

@@ -43,7 +43,7 @@ async function load(): Promise<void> {
     next = { status: "unavailable" };
   }
   if (startedIn !== generation) return;
-  if (next.status === "signed-in") rememberSignedIn();
+  if (next.status === "signed-in") rememberSignedIn(next.role);
   if (next.status === "signed-out") {
     sessionEnded.report();
     forgetSignedIn();
