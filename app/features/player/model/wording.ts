@@ -1,3 +1,4 @@
+import { clockText } from "../../../shared/ui/time";
 import type { PlaybackStatus } from "../../../../core";
 
 /** What the listener reads for each state. Plain and generic: no reasons, no internals (ADR 0004, decision 6). */
@@ -36,14 +37,7 @@ export function showsPause(status: PlaybackStatus, wantsPlay: boolean): boolean 
 }
 
 /** `m:ss`, or `h:mm:ss` from an hour up. Negative and broken values show as zero. */
-export function formatClock(ms: number): string {
-  const total = Number.isFinite(ms) && ms > 0 ? Math.floor(ms / 1_000) : 0;
-  const h = Math.floor(total / 3_600);
-  const m = Math.floor((total % 3_600) / 60);
-  const s = total % 60;
-  const ss = String(s).padStart(2, "0");
-  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
-}
+export { clockText as formatClock };
 
 /** The states of the live voice, as the voice client reports them. */
 export type VoiceState = "off" | "paused" | "connecting" | "live" | "reconnecting";

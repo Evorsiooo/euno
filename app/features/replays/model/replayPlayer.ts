@@ -151,11 +151,4 @@ export function useReplayPlayer(): ReplayState {
   return useSyncExternalStore(replayPlayer.subscribe, replayPlayer.state, replayPlayer.state);
 }
 
-/** 0:25, 12:04, 1:02:03. */
-export function lengthText(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  const two = (value: number) => String(value).padStart(2, "0");
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.floor(total / 60) % 60;
-  return hours === 0 ? `${minutes}:${two(total % 60)}` : `${hours}:${two(minutes)}:${two(total % 60)}`;
-}
+export { clockText as lengthText } from "../../../shared/ui/time";
