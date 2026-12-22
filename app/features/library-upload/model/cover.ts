@@ -1,4 +1,4 @@
-import { be32, boxes, child, frameSize, latin1, syncsafe } from "./tags";
+import { be32, boxes, child, id3Frames, latin1 } from "./tags";
 
 /** The cover picture a file carries, if any (ADR 0002). The server and the upload check the picture itself later. */
 
@@ -23,18 +23,8 @@ function fromFrame(body: Uint8Array, version: number): Blob | null {
 }
 
 export function coverFromId3(bytes: Uint8Array): Blob | null {
-  if (bytes.length < 10 || latin1(bytes.subarray(0, 3)) !== "ID3") return null;
-  const version = bytes[3] ?? 0;
-  const end = Math.min(bytes.length, 10 + syncsafe(bytes, 6));
-  const idLength = version === 2 ? 3 : 4;
-  const headLength = version === 2 ? 6 : 10;
-  let at = 10;
-  while (at + headLength <= end && (bytes[at] ?? 0) !== 0) {
-    const size = frameSize(bytes, at, version);
-    const bodyAt = at + headLength;
-    if (bodyAt + size > end) break;
-    if (latin1(bytes.subarray(at, at + idLength)) === (version === 2 ? "PIC" : "APIC")) return fromFrame(bytes.subarray(bodyAt, bodyAt + size), version);
-    at = bodyAt + size;
+  for (const frame of id3Frames(bytes)) {
+    if (frame.id === "APIC" || frame.id === "PIC") return fromFrame(frame.body, frame.version);
   }
   return null;
 }

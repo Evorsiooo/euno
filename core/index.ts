@@ -280,19 +280,7 @@ export {
   type HomeLink,
   type ThemeChoice,
 } from "./station/home";
-export {
-  AUDIO_CONTENT_TYPES,
-  AUDIO_HEAD_BYTES,
-  SHA256_HEX,
-  audioKindOf,
-  isConvertibleAudio,
-  audioKindOfContentType,
-  audioObjectKey,
-  hashOfAudioKey,
-  type AudioKind,
-} from "./library/audio";
-export { baseName, isPlaylistFileName, matchEntries, parsePlaylistFile, playlistNameOf } from "./library/playlistFile";
-export type { AddedFile, ImportMatch, ParsedPlaylist, PlaylistEntry } from "./library/playlistFile";
+export * from "./library/sound";
 export {
   analyzeTrack,
   DEFAULT_PREPARE_ANALYSIS_OPTIONS,

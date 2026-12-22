@@ -7,8 +7,10 @@ export const SESSION = "euno-session-secret-0123456789abcdef";
 export const SETUP = "my setup code";
 export const PASSWORD = "a long enough password";
 export const NO_CUES = { startMs: null, introMs: null, outroMs: null, endMs: null };
-export const MP3 = Uint8Array.from([0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3]);
-export const M4A = Uint8Array.from([0, 0, 0, 0x20, 0x66, 0x74, 0x79, 0x70, 0x4d, 0x34, 0x41, 0x20, 9, 9]);
+// An empty ID3 tag, then an MPEG layer III frame header.
+export const MP3 = Uint8Array.from([0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 0, 0xff, 0xfb, 0x90, 0, 1]);
+// A `ftyp` box and an empty `moov` box.
+export const M4A = Uint8Array.from([0, 0, 0, 12, 0x66, 0x74, 0x79, 0x70, 0x4d, 0x34, 0x41, 0x20, 0, 0, 0, 8, 0x6d, 0x6f, 0x6f, 0x76]);
 export const NOT_AUDIO = Uint8Array.from([0x4d, 0x5a, 0x90, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
 export const hashOf = (n: number) => n.toString(16).padStart(64, "0");
 
