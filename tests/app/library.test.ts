@@ -23,7 +23,7 @@ describe("Library list requests and answers", () => {
 
   it("reads a page, and refuses an answer of another shape", () => {
     expect(pageFromAnswer({ ok: true, tracks: [track], next: "9.x" })?.next).toBe("9.x");
-    expect(pageFromAnswer({ ok: true, tracks: [], next: null })).toEqual({ tracks: [], next: null });
+    expect(pageFromAnswer({ ok: true, tracks: [], next: null })).toEqual({ tracks: [], next: null, limits: null });
     expect(pageFromAnswer({ tracks: [{ ...track, durationMs: "long" }], next: null })).toBeNull();
     expect(pageFromAnswer({ tracks: [{ ...track, cues: { ...track.cues, introMs: -1 } }], next: null })).toBeNull();
     expect(pageFromAnswer({ tracks: "no", next: null })).toBeNull();

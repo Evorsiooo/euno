@@ -50,6 +50,16 @@ const AdminOverview = later(() => import("./widgets/admin-overview").then((m) =>
 const LibraryPage = later(() => import("./widgets/library-page").then((m) => m.LibraryPage));
 const LivePage = later(() => import("./widgets/live-page").then((m) => m.LivePage));
 
+/** The Library; the address holds its search, filter and open track. */
+function LibraryRoute() {
+  return <LibraryPage search={useSearch()} onNavigate={navigate} />;
+}
+
+/** The playlists; the address says which one is open. */
+function PlaylistsRoute() {
+  return <PlaylistsScreen search={useSearch()} onNavigate={navigate} />;
+}
+
 /** The public Replays; the address says which show is open. */
 function ReplaysPage() {
   return <Replays search={useSearch()} onNavigate={navigate} />;
@@ -59,7 +69,7 @@ function ReplaysPage() {
 const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/": () => <Home onNavigate={navigate} />,
   "/admin": () => <AdminOverview onNavigate={navigate} />,
-  "/admin/playlists": () => <PlaylistsScreen />,
+  "/admin/playlists": () => <PlaylistsRoute />,
   "/studio": () => <LivePage onNavigate={navigate} />,
   "/studio/replays": () => <ReplaysScreen />,
   "/studio/audio-check": () => <AudioCheckScreen onContinue={() => navigate("/studio")} />,
@@ -68,7 +78,7 @@ const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/replays": () => <ReplaysPage />,
   "/admin/users": () => <UsersScreen />,
   "/admin/history": () => <HistoryScreen />,
-  "/admin/library": () => <LibraryPage />,
+  "/admin/library": () => <LibraryRoute />,
   "/admin/settings/station": () => <StationScreen />,
   "/admin/settings/appearance": () => <AppearanceScreen />,
   "/admin/settings/homepage": () => <HomepageScreen />,

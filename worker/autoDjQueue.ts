@@ -69,7 +69,7 @@ function queueEntry(entry: AutoDjItem, changeable: boolean, coverUrl: string | n
   };
 }
 
-export function djQueue(deps: AutoDjDeps, tick: Tick, tools: QueueTools): Pick<AutoDjRuntime, "change" | "queue"> {
+export function djQueue(deps: AutoDjDeps, tick: Tick, tools: QueueTools): Pick<AutoDjRuntime, "change" | "queue" | "drop"> {
   const { toTrack, mixOf, parseState, playedOf } = tools;
   /** The change a command asks for, with the added track looked up. `null`: the track has gone. */
   const editOf = async (command: QueueCommand): Promise<QueueEdit | null> => {
@@ -116,6 +116,9 @@ export function djQueue(deps: AutoDjDeps, tick: Tick, tools: QueueTools): Pick<A
 
   return {
     change,
+    async drop(trackIds) {
+      for (const channelId of await deps.store.channels()) await apply(channelId, { type: "drop", trackIds }, 0);
+    },
     async queue(channelId, delayMs): Promise<DjQueue> {
       const { state, now: clock } = await tick(channelId);
       // While paused, the list stands still at the pause.

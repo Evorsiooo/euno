@@ -15,6 +15,8 @@ export interface LibraryRuntime {
   audioUrl(id: string): Promise<{ readonly url: string } | "not_found" | "unavailable">;
   /** The same for many tracks at once; one without an address is left out. */
   audioUrls(ids: readonly string[]): Promise<ReadonlyMap<string, string>>;
+  /** The playlists each track is in, and which tracks a scheduled show plays. */
+  usedBy?(ids: readonly string[]): Promise<{ readonly playlists: ReadonlyMap<string, readonly string[]>; readonly scheduled: ReadonlySet<string> }>;
   /** Track pictures, for those that have one. */
   coverUrls?(ids: readonly string[]): Promise<ReadonlyMap<string, string>>;
   /** Removes the tracks and, once nothing refers to them, their audio. */
@@ -31,6 +33,8 @@ const listSchema = z.object({
   search: z.string().max(500).optional(),
   jingle: z.enum(["yes", "no"]).optional(),
   after: cursorSchema.optional(),
+  /** One track only: the one the screen's address names. */
+  id: idSchema.optional(),
 });
 const cueSchema = z.number().int().min(0).nullable();
 const editSchema = z
@@ -60,11 +64,16 @@ export interface TrackRow {
   readonly allowLoopMix: boolean;
   readonly createdAtUtcMs: number;
   readonly coverUrl: string | null;
+  readonly playlists: readonly string[];
+  /** A scheduled show plays a playlist this track is in. */
+  readonly inShow: boolean;
 }
 
-function toRow(track: Track, coverUrl: string | null): TrackRow {
+function toRow(track: Track, coverUrl: string | null, playlists: readonly string[], inShow: boolean): TrackRow {
   return {
     coverUrl,
+    playlists,
+    inShow,
     id: track.id,
     title: track.title,
     artist: track.artist,
@@ -86,6 +95,25 @@ function queryOf(input: z.infer<typeof listSchema>): Omit<TrackQuery, "limit"> {
     ...(input.jingle === undefined ? {} : { jingle: input.jingle === "yes" }),
     ...(input.after === undefined ? {} : { after: { createdAtUtcMs: Number(at), id } }),
   };
+}
+
+async function pageOf(runtime: LibraryRuntime, input: z.infer<typeof listSchema>) {
+  if (input.id === undefined) return runtime.list(queryOf(input));
+  const one = await runtime.track?.(input.id);
+  return { tracks: one ? [one] : [], more: false };
+}
+
+/** One page of the table with what each row shows, and the limits the screen checks against. */
+async function listAnswer(runtime: LibraryRuntime, input: z.infer<typeof listSchema>) {
+  const page = await pageOf(runtime, input);
+  const last = page.tracks.at(-1);
+  const ids = page.tracks.map((t) => t.id);
+  // A missing picture never stops the list.
+  const covers = await runtime.coverUrls?.(ids).catch(() => undefined);
+  const used = await runtime.usedBy?.(ids);
+  const tracks = page.tracks.map((t) => toRow(t, covers?.get(t.id) ?? null, used?.playlists.get(t.id) ?? [], used?.scheduled.has(t.id) ?? false));
+  const { maxTagLength, maxBulkTracks } = await runtime.settings();
+  return { ok: true, tracks, limits: { maxTagLength, maxBulkTracks }, next: page.more && last !== undefined ? `${last.createdAtUtcMs}.${last.id}` : null };
 }
 
 function noStore(response: Response): Response {
@@ -115,13 +143,7 @@ export function createLibraryRoutes<TBindings>(services?: LibraryRouteServices<T
         if (runtime === null) return unavailable();
         const { searchMaxLength } = await runtime.settings();
         if ((input.search?.length ?? 0) > searchMaxLength) return invalid();
-        const page = await runtime.list(queryOf(input));
-        const last = page.tracks.at(-1);
-        // A missing picture never stops the list.
-        const covers = await runtime.coverUrls?.(page.tracks.map((t) => t.id)).catch(() => undefined);
-        return noStore(
-          Response.json({ ok: true, tracks: page.tracks.map((t) => toRow(t, covers?.get(t.id) ?? null)), next: page.more && last !== undefined ? `${last.createdAtUtcMs}.${last.id}` : null }),
-        );
+        return noStore(Response.json(await listAnswer(runtime, input)));
       },
     }),
     defineRoute({

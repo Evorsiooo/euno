@@ -61,7 +61,6 @@ type EditorProps = {
   atLimit: boolean;
   onChanged: () => void;
   onOpen: (id: string) => void;
-  onDirty: (dirty: boolean) => void;
   /** Back to the list, which asks first when something is unsaved. */
   onBack: () => void;
   /** The playlist no longer exists. */
@@ -69,7 +68,7 @@ type EditorProps = {
 };
 
 /** The picked playlist (ux-spec 5.3): its details, then its tracks. A new playlist gets its tracks section once it is saved. */
-export function PlaylistEditor({ playlist, justCreated, limits, atLimit, onChanged, onOpen, onDirty, onBack, onGone }: EditorProps) {
+export function PlaylistEditor({ playlist, justCreated, limits, atLimit, onChanged, onOpen, onBack, onGone }: EditorProps) {
   const saved = playlist === null ? NEW_FORM : formOf(playlist);
   const [form, setForm] = useState<PlaylistForm>(saved);
   const [tried, setTried] = useState(false);
@@ -83,7 +82,6 @@ export function PlaylistEditor({ playlist, justCreated, limits, atLimit, onChang
   const savedKey = JSON.stringify(saved);
   useEffect(() => setForm(JSON.parse(savedKey) as PlaylistForm), [savedKey]);
   useLeaveGuard(dirty, (leave) => setLeaving(() => leave));
-  useEffect(() => onDirty(dirty), [dirty, onDirty]);
 
   const set = <K extends keyof PlaylistForm>(key: K, value: PlaylistForm[K]) => setForm({ ...form, [key]: value });
   const fail = (outcome: Exclude<Outcome, "ok">) => setMessage({ tone: "error", text: failureText(outcome) });
@@ -143,7 +141,12 @@ export function PlaylistEditor({ playlist, justCreated, limits, atLimit, onChang
         )}
       </PaneHead>
       <div className="flex w-full max-w-190 min-w-0 shrink-0 flex-col gap-6 p-3 tablet:p-5">
-        <LeaveDialog open={leaving !== null} onStay={() => setLeaving(null)} onLeave={() => leaving?.()} />
+        <LeaveDialog open={leaving !== null} onStay={() => setLeaving(null)} onLeave={() => {
+          // The editor may stay (a phone goes back to the list beside it), so the typing is dropped here.
+          setForm(saved);
+          setLeaving(null);
+          leaving?.();
+        }} />
         <form id="playlist-details" onSubmit={submit} noValidate className="flex min-w-0 flex-col gap-4" aria-label="Playlist details">
           <DetailFields form={form} limits={limits} problem={problem} onChange={set} />
         </form>
