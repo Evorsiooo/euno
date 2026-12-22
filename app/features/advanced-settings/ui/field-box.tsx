@@ -1,7 +1,8 @@
 import { TextField } from "../../../shared/ui/field";
+import { NumberField } from "../../../shared/ui/number-field";
 import { SelectField } from "../../../shared/ui/select";
 import { Switch } from "../../../shared/ui/toggle";
-import type { Field, Form } from "../model/fields";
+import type { Field, Form } from "../../../entities/settings/fields";
 import { labelOf } from "../model/words";
 
 interface Props {
@@ -12,7 +13,6 @@ interface Props {
   readonly onChange: (name: string, value: string | boolean) => void;
 }
 
-const rangeOf = (f: Field): string => (f.min !== undefined && f.max !== undefined ? `From ${f.min} to ${f.max}.` : f.min !== undefined ? `At least ${f.min}.` : "");
 const badText = (f: Field): string => (f.min !== undefined && f.max !== undefined ? `Enter a number from ${f.min} to ${f.max}.` : "Enter a number.");
 
 /** One setting: a switch, a choice, or one or two text boxes. */
@@ -44,5 +44,6 @@ export function FieldBox({ group, field, form, bad, onChange }: Props) {
     );
   }
   if (field.kind === "words" || field.kind === "numbers") return box(field.name, label, "Separate several with commas.", false);
-  return box(field.name, label, field.kind === "number" ? rangeOf(field) : "", field.kind === "number");
+  if (field.kind !== "number") return box(field.name, label, "", false);
+  return <NumberField label={label} name={`${group}-${field.name}`} range={field} whole={field.whole} checked={bad} value={String(form[field.name] ?? "")} onChange={(event) => onChange(field.name, event.target.value)} />;
 }

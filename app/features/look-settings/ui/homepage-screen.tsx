@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { HomeBlockSetting, HomeLink } from "../../../../core";
+import { useGroupRules } from "../../../entities/settings/useDescribed";
+import { ResetDefaults } from "../../../shared/ui/reset-defaults";
 import { Button } from "../../../shared/ui/button";
 import { TextField } from "../../../shared/ui/field";
 import { Section } from "../../../shared/ui/section";
@@ -38,7 +40,7 @@ function LinkRow({ link, index, onChange, onRemove }: { link: HomeLink; index: n
   );
 }
 
-function Form({ initial, saving, result, onSave, onEdit }: { initial: Homepage; saving: boolean; result: SaveResult; onSave: (value: Homepage) => void; onEdit: () => void }) {
+function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults: Homepage | null; initial: Homepage; saving: boolean; result: SaveResult; onSave: (value: Homepage) => void; onEdit: () => void }) {
   const [draft, setDraft] = useState(initial);
   useEffect(() => setDraft(initial), [initial]);
   const edit = (next: Partial<Homepage>) => {
@@ -96,6 +98,7 @@ function Form({ initial, saving, result, onSave, onEdit }: { initial: Homepage; 
         </Button>
         {valid ? null : <p role="status" className="text-caption break-anywhere text-error">Each link needs a label and a web address that starts with https:// or http://.</p>}
       </Section>
+      {defaults === null ? null : <ResetDefaults className="mt-4" page="homepage" onReset={() => edit(defaults)} />}
       <SaveBar result={result} dirty={saved.dirty(draft)} saving={saving} blocked={!valid} onDiscard={() => edit(saved.baseline)} />
     </form>
   );
@@ -104,9 +107,10 @@ function Form({ initial, saving, result, onSave, onEdit }: { initial: Homepage; 
 /** The Admin "Homepage" settings page (ux-spec 6.3): which blocks the Home shows, in what order, and the custom links. */
 export function HomepageScreen() {
   const { load, reload, saving, result, save, clearResult } = useGroup("homepage", homepageFromSettings);
+  const rules = useGroupRules("homepage");
   return (
     <SettingsPage title="Homepage" load={load} reload={reload}>
-      {(value) => <Form initial={value} saving={saving} result={result} onSave={save} onEdit={clearResult} />}
+      {(value) => <Form initial={value} defaults={homepageFromSettings(rules.defaults)} saving={saving} result={result} onSave={save} onEdit={clearResult} />}
     </SettingsPage>
   );
 }

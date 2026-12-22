@@ -3,19 +3,17 @@ import { Button } from "../../../shared/ui/button";
 import { Skeleton } from "../../../shared/ui/loading";
 import { ErrorState } from "../../../shared/ui/states";
 import { TopBar } from "../../../shared/ui/top-bar";
-import { useDescribed, type Described } from "../model/useDescribed";
+import { useDescribed, type Described } from "../../../entities/settings/useDescribed";
 import { GROUPS, OWN_PAGE, labelOf } from "../model/words";
 import { GroupForm } from "./group-form";
-import { useUnsaved } from "../../../shared/ui/use-unsaved";
 
 const ORDER = Object.keys(GROUPS);
 const place = (key: string): number => (ORDER.includes(key) ? ORDER.indexOf(key) : ORDER.length);
 
 /** One collapsed group. Its values are read when it is first opened and kept after it is closed again. */
-function GroupBlock({ group, onDirty }: { group: Described; onDirty: (key: string, dirty: boolean) => void }) {
+function GroupBlock({ group }: { group: Described }) {
   const [opened, setOpened] = useState(false);
   const [title, about] = GROUPS[group.key] ?? [labelOf(group.key), ""];
-  const [report] = useState(() => (dirty: boolean) => onDirty(group.key, dirty));
   return (
     <details className="min-w-0 border-b border-line" onToggle={(event) => {
         // Read now: the event is gone by the time the state is worked out.
@@ -27,7 +25,7 @@ function GroupBlock({ group, onDirty }: { group: Described; onDirty: (key: strin
       </summary>
       {opened ? (
         <div className="min-w-0 pb-5">
-          <GroupForm group={group} title={title} onDirty={report} />
+          <GroupForm group={group} title={title} />
         </div>
       ) : null}
     </details>
@@ -37,7 +35,6 @@ function GroupBlock({ group, onDirty }: { group: Described; onDirty: (key: strin
 /** The Admin "Advanced" settings page (ux-spec 6.9): every setting group that has no page of its own. */
 export function AdvancedScreen() {
   const { load, reload } = useDescribed();
-  const { setDirty, question } = useUnsaved();
   return (
     <>
       <TopBar title="Advanced" />
@@ -59,12 +56,11 @@ export function AdvancedScreen() {
               .filter((group) => !OWN_PAGE.has(group.key) && group.fields.length > 0)
               .sort((a, b) => place(a.key) - place(b.key))
               .map((group) => (
-                <GroupBlock key={group.key} group={group} onDirty={setDirty} />
+                <GroupBlock key={group.key} group={group} />
               ))}
           </div>
         )}
       </div>
-      {question}
     </>
   );
 }

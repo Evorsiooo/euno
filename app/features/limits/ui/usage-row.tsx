@@ -1,4 +1,4 @@
-import { TextField } from "../../../shared/ui/field";
+import { NumberField } from "../../../shared/ui/number-field";
 import { StatusBadge } from "../../../shared/ui/status-badge";
 import { Switch } from "../../../shared/ui/toggle";
 import { idOf, providerName, type Boxes, type Row } from "../model/limits";
@@ -28,8 +28,8 @@ export function UsageRow({ row, boxes, problem, onChange }: Props) {
         {number.format(row.used)} {row.unit} used {row.window === "day" ? "today" : "this month"}, estimated by Euno.
       </p>
       <div className="grid min-w-0 grid-cols-1 gap-3 tablet:grid-cols-2">
-        <TextField label={row.metric.startsWith("voice.") ? "Move to backup at" : "Warn at"} name={`${idOf(row)}-soft`} inputMode="numeric" value={boxes.soft} onChange={(e) => onChange({ ...boxes, soft: e.target.value })} />
-        <TextField label="Stop at" name={`${idOf(row)}-hard`} inputMode="numeric" value={boxes.hard} onChange={(e) => onChange({ ...boxes, hard: e.target.value })} {...(problem === undefined ? {} : { error: problem })} />
+        <NumberField range={{ min: 0 }} optional label={row.metric.startsWith("voice.") ? "Move to backup at" : "Warn at"} name={`${idOf(row)}-soft`} inputMode="numeric" value={boxes.soft} onChange={(e) => onChange({ ...boxes, soft: e.target.value })} />
+        <NumberField range={{ min: 0 }} optional label="Stop at" name={`${idOf(row)}-hard`} inputMode="numeric" value={boxes.hard} onChange={(e) => onChange({ ...boxes, hard: e.target.value })} problem={problem} />
       </div>
       <Switch label="Use this limit" checked={boxes.on} onCheckedChange={(on) => onChange({ ...boxes, on })} />
     </fieldset>

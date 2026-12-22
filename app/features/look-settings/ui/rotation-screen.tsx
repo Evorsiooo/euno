@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { TextField } from "../../../shared/ui/field";
+import { NumberField } from "../../../shared/ui/number-field";
+import { ResetDefaults } from "../../../shared/ui/reset-defaults";
+import { useGroupRules, type GroupRules } from "../../../entities/settings/useDescribed";
 import { Section } from "../../../shared/ui/section";
 import { useGroup } from "../../../entities/settings/useGroup";
 import type { ResultNotice } from "../../../shared/ui/result-notice";
@@ -7,7 +9,7 @@ import { SaveBar } from "../../../shared/ui/save-bar";
 import { SettingsPage } from "../../../shared/ui/settings-page";
 import { badFields, FIELDS, rotationBody, rotationFromSettings, sameRotation, type RotationForm } from "../model/rotation";
 
-function Form({ initial, onSave, onEdit, saving, result }: { initial: RotationForm; onSave: (body: unknown) => void; onEdit: () => void; saving: boolean; result: Parameters<typeof ResultNotice>[0]["result"] }) {
+function Form({ initial, rules, onSave, onEdit, saving, result }: { rules: GroupRules; initial: RotationForm; onSave: (body: unknown) => void; onEdit: () => void; saving: boolean; result: Parameters<typeof ResultNotice>[0]["result"] }) {
   const [form, setForm] = useState(initial);
   const [tried, setTried] = useState(false);
   // What is saved: the loaded values, then whatever was last saved, so "unsaved" ends after a successful save.
@@ -20,19 +22,9 @@ function Form({ initial, onSave, onEdit, saving, result }: { initial: RotationFo
   useEffect(() => {
     if (result === "saved") setBaseline(sent.current);
   }, [result]);
-  const bad = tried ? badFields(form) : [];
   // "Saved" ends "unsaved" in the same render; the baseline catches up in a later effect.
   const dirty = result !== "saved" && !sameRotation(form, baseline);
-  // Read at the moment the page closes, so the answer never lags a render behind.
-  const dirtyNow = useRef(dirty);
-  dirtyNow.current = dirty;
-  useEffect(() => {
-    const guard = (event: BeforeUnloadEvent) => {
-      if (dirtyNow.current) event.preventDefault();
-    };
-    window.addEventListener("beforeunload", guard);
-    return () => window.removeEventListener("beforeunload", guard);
-  }, []);
+  const defaults = rotationFromSettings(rules.defaults);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
@@ -44,21 +36,31 @@ function Form({ initial, onSave, onEdit, saving, result }: { initial: RotationFo
     <form onSubmit={submit} noValidate className="flex max-w-180 min-w-0 flex-col" aria-label="Rotation">
       <Section title="Repeat avoidance" description="How long Auto-DJ waits before it plays the same track, artist or album again. If every choice is blocked, it relaxes the rules rather than going silent.">
         {FIELDS.map((f) => (
-          <TextField
+          <NumberField
             key={f.key}
             label={f.label}
             name={`rotation-${f.key}`}
-            inputMode="numeric"
             hint={f.hint}
+            range={rules.range(f.setting) ?? {}}
+            checked={tried}
             value={form[f.key]}
             onChange={(e) => {
               onEdit();
               setForm({ ...form, [f.key]: e.target.value });
             }}
-            {...(bad.includes(f.key) ? { error: "Enter a whole number of minutes." } : {})}
           />
         ))}
       </Section>
+      {defaults === null ? null : (
+        <ResetDefaults
+          className="mt-4"
+          page="rotation"
+          onReset={() => {
+            onEdit();
+            setForm(defaults);
+          }}
+        />
+      )}
       <SaveBar result={result} dirty={dirty} saving={saving} onDiscard={() => { onEdit(); setTried(false); setForm(baseline); }} />
     </form>
   );
@@ -67,9 +69,10 @@ function Form({ initial, onSave, onEdit, saving, result }: { initial: RotationFo
 /** The Admin "Rotation" settings page (ux-spec 6.8): the repeat-avoidance windows for track, artist and album. */
 export function RotationScreen() {
   const { load, reload, saving, result, save, clearResult } = useGroup("rotation", rotationFromSettings);
+  const rules = useGroupRules("rotation");
   return (
     <SettingsPage title="Rotation" load={load} reload={reload}>
-      {(value) => <Form initial={value} onSave={save} onEdit={clearResult} saving={saving} result={result} />}
+      {(value) => <Form initial={value} rules={rules} onSave={save} onEdit={clearResult} saving={saving} result={result} />}
     </SettingsPage>
   );
 }

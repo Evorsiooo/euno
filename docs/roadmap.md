@@ -180,8 +180,8 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [ ] Typography presets in Appearance (F5, ADR5.4) (no phase named)
 - [x] Homepage page: block switch and order, custom links (at most 12, http or https) (UX6.3)
 - [ ] Homepage: drag blocks as well as the buttons (RM step 1)
-- [ ] Settings pages: Save disabled until changed, unsaved changes protected on leave (including side menu and Back), "Reset to defaults", hint with the allowed range, check on leaving a field, sticky Save (UX6, DG3) (Leaving: `useLeaveGuard` in `app/shared/ui/` does it; Library and the playlist editor use it, Rotation, Voice, Updates and the other settings pages do not yet.)
-- [ ] After Back and "Leave without saving", the next Back does not return to the screen just left (R pr-97)
+- [ ] Settings pages: Save disabled until changed, unsaved changes protected on leave (including side menu and Back), "Reset to defaults", hint with the allowed range, check on leaving a field, sticky Save (UX6, DG3) Built: every form with a save bar asks before it is left (`app/shared/ui/unsaved.tsx`), number boxes show and check their range, and each page but Limits can be reset.
+- [ ] After Back and "Leave without saving", the next Back does not return to the screen just left (R pr-97) Built: history entries are numbered, so a refused Back is undone without adding entries.
 - [ ] No flash of the wrong colour, theme or station name before the public read answers (RM step 1, R pr-60, R pr-61; the station-name flash was recorded as accepted in step 1 part F1)
 - [x] Cross-site signed-in person: passes by role, no local password menu (UX3.6)
 - [x] Custom sign-in providers: an external OAuth or OIDC provider can be plugged in behind `AuthProvider` and chosen by configuration (ADR4.4, F5) (no phase named) Tried with a stand-in provider only, not a real one.
@@ -192,8 +192,8 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [x] Focus goes somewhere sensible after a row or account is removed (R pr-57)
 - [x] Account dialog opened from the phone drawer returns focus correctly (R pr-56)
 - [ ] Screen, open record and filters are in the address on every screen, so Back and links work (UX1)
-- [ ] Settings pages: a value outside its range is refused with the range named; "Saved" is announced politely (UX6)
-- [ ] A field error added late is announced to screen readers (R pr-50)
+- [ ] Settings pages: a value outside its range is refused with the range named; "Saved" is announced politely (UX6) Built. The usage limit rows and check timings on Limits have no range to show.
+- [ ] A field error added late is announced to screen readers (R pr-50) Built: the text field keeps a polite live region. Not tried with a screen reader.
 - [ ] Focus is never hidden behind sticky bars; text works at 200% size (DG5)
 - [ ] Every request a screen makes has a time limit and an abort path, including playlists, library and users (CONTRIBUTING)
 

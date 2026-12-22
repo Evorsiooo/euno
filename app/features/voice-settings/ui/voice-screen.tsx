@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "../../../shared/ui/button";
 import { SaveBar } from "../../../shared/ui/save-bar";
-import { TextField } from "../../../shared/ui/field";
 import { Section } from "../../../shared/ui/section";
 import { Switch } from "../../../shared/ui/toggle";
 import { EmptyState } from "../../../shared/ui/states";
@@ -14,8 +13,8 @@ import {
   draftsFrom,
   limitsBody,
   moveItem,
+  voiceGroupFromSettings,
   orderProviders,
-  percentProblem,
   providerName,
   providerNote,
   voiceBody,
@@ -23,6 +22,9 @@ import {
   type ProviderUsage,
   type VoiceGroup,
 } from "../model/voice";
+import { useGroupRules, type GroupRules } from "../../../entities/settings/useDescribed";
+import { NumberField, numberProblem } from "../../../shared/ui/number-field";
+import { ResetDefaults } from "../../../shared/ui/reset-defaults";
 import { useVoiceSettings } from "../model/useVoiceSettings";
 
 const number = new Intl.NumberFormat("en");
@@ -80,20 +82,22 @@ function ProviderRow({
         </span>
       </div>
       <div className="grid min-w-0 gap-3 tablet:grid-cols-2">
-        <TextField
+        <NumberField
           label={`${name} allowance (minutes)`}
-          inputMode="numeric"
+          range={{ min: 0 }}
+          optional
           value={draft.allowance}
           onChange={(e) => onChange({ ...draft, allowance: e.target.value })}
           hint="Minutes a month. Leave empty for no limit."
         />
-        <TextField
+        <NumberField
           label={`${name} switch point (minutes)`}
-          inputMode="numeric"
+          range={{ min: 0 }}
+          optional
           value={draft.switchAt}
           onChange={(e) => onChange({ ...draft, switchAt: e.target.value })}
           hint="Switch to the next provider at this many minutes. Leave empty to never switch early."
-          error={problem ?? undefined}
+          problem={problem ?? undefined}
         />
       </div>
     </li>
@@ -101,6 +105,7 @@ function ProviderRow({
 }
 
 function Form({
+  rules,
   group,
   providers,
   saving,
@@ -108,6 +113,7 @@ function Form({
   onEdit,
   onSave,
 }: {
+  rules: GroupRules;
   group: VoiceGroup;
   providers: readonly ProviderUsage[];
   saving: boolean;
@@ -132,19 +138,11 @@ function Form({
   // Unsaved changes: the page asks before the tab is closed or reloaded. "Saved" ends it at once; the page then reads the saved values again.
   const baseline = JSON.stringify([orderProviders(group.priority, draftsFrom(providers)), group.autoSwitch, group.pauseListenersWhenExhausted, String(group.prepareAtPercent)]);
   const dirty = result !== "saved" && JSON.stringify([order, autoSwitch, pause, percent]) !== baseline;
-  const dirtyNow = useRef(dirty);
-  dirtyNow.current = dirty;
-  useEffect(() => {
-    const guard = (event: BeforeUnloadEvent) => {
-      if (dirtyNow.current) event.preventDefault();
-    };
-    window.addEventListener("beforeunload", guard);
-    return () => window.removeEventListener("beforeunload", guard);
-  }, []);
 
-  const percentError = percentProblem(percent);
+  const range = rules.range("prepareAtPercent") ?? { min: 1, max: 100 };
+  const percentError = numberProblem(percent, range, true);
   const valid =
-    percentError === null && order.every((d) => draftProblem(d) === null);
+    percentError === undefined && order.every((d) => draftProblem(d) === null);
   const edit =
     <T,>(set: (value: T) => void) =>
     (value: T) => {
@@ -210,13 +208,13 @@ function Form({
           checked={autoSwitch}
           onCheckedChange={edit(setAutoSwitch)}
         />
-        <TextField
+        <NumberField
           label="Prepare backup at (percent)"
-          inputMode="numeric"
+          range={range}
+          checked
           value={percent}
           onChange={(e) => edit(setPercent)(e.target.value)}
-          hint="Get the next provider ready when this share of the allowance is used. A number from 1 to 100."
-          error={percentError ?? undefined}
+          hint="Get the next provider ready when this share of the allowance is used."
         />
         <Switch
           label="Pause live voice for listeners when the allowance is used up"
@@ -228,6 +226,22 @@ function Form({
           cut off.
         </p>
       </Section>
+      {rules.defaults === undefined ? null : (
+        <ResetDefaults
+          className="mt-4"
+          page="voice"
+          onReset={() => {
+            const shipped = voiceGroupFromSettings(rules.defaults);
+            if (shipped === null) return;
+            onEdit();
+            setOrder(orderProviders(shipped.priority, draftsFrom(providers)));
+            setAutoSwitch(shipped.autoSwitch);
+            setPause(shipped.pauseListenersWhenExhausted);
+            setPercent(String(shipped.prepareAtPercent));
+          }}
+        />
+      )}
+      {rules.defaults === undefined ? null : <p className="pt-2 text-caption text-fg-muted">Allowances and switch points stay as they are.</p>}
       <SaveBar result={result}
         dirty={dirty}
         saving={saving}
@@ -248,6 +262,7 @@ function Form({
 export function VoiceScreen() {
   const { load, reload, saving, result, save, clearResult } =
     useVoiceSettings();
+  const rules = useGroupRules("voice");
   return (
     <SettingsPage
       title="Voice"
@@ -256,6 +271,7 @@ export function VoiceScreen() {
     >
       {(value) => (
         <Form
+          rules={rules}
           group={value.group}
           providers={value.providers}
           saving={saving}

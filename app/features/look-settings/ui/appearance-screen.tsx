@@ -1,4 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { useGroupRules } from "../../../entities/settings/useDescribed";
+import { ResetDefaults } from "../../../shared/ui/reset-defaults";
 import { SelectField } from "../../../shared/ui/select";
 import { Slider } from "../../../shared/ui/slider";
 import { ACCENT_FILL_LIGHTNESS, ACCENT_LABEL, THEME_CHOICES, type ThemeChoice } from "../../../../core";
@@ -21,7 +23,7 @@ function Preview({ hue, chroma }: { hue: number; chroma: number }) {
   );
 }
 
-function Form({ initial, saving, result, onSave, onEdit }: { initial: Appearance; saving: boolean; result: SaveResult; onSave: (value: Appearance) => void; onEdit: () => void }) {
+function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults: Appearance | null; initial: Appearance; saving: boolean; result: SaveResult; onSave: (value: Appearance) => void; onEdit: () => void }) {
   const [draft, setDraft] = useState(initial);
   useEffect(() => setDraft(initial), [initial]);
   const { ratio, readable } = labelContrast(draft);
@@ -55,6 +57,7 @@ function Form({ initial, saving, result, onSave, onEdit }: { initial: Appearance
         options={THEME_CHOICES.map((value) => ({ value, label: THEME_LABELS[value] }))}
         hint="What visitors see until they choose for themselves."
       />
+      {defaults === null ? null : <ResetDefaults page="appearance" onReset={() => change(defaults)} />}
       <SaveBar result={result} dirty={saved.dirty(draft)} saving={saving} blocked={!readable} {...(readable ? {} : { describedBy: "accent-verdict" })} onDiscard={() => change(saved.baseline)} />
     </form>
   );
@@ -63,9 +66,10 @@ function Form({ initial, saving, result, onSave, onEdit }: { initial: Appearance
 /** The Admin "Appearance" settings page (ux-spec 6.2): the accent colour with its contrast check, and the default theme. */
 export function AppearanceScreen() {
   const { load, reload, saving, result, save, clearResult } = useGroup("appearance", appearanceFromSettings);
+  const rules = useGroupRules("appearance");
   return (
     <SettingsPage title="Appearance" load={load} reload={reload}>
-      {(value) => <Form initial={value} saving={saving} result={result} onSave={save} onEdit={clearResult} />}
+      {(value) => <Form initial={value} defaults={appearanceFromSettings(rules.defaults)} saving={saving} result={result} onSave={save} onEdit={clearResult} />}
     </SettingsPage>
   );
 }

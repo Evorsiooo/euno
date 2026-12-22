@@ -1,8 +1,9 @@
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { Button } from "../../../shared/ui/button";
 import { Dialog } from "../../../shared/ui/dialog";
 import { Notice } from "../../../shared/ui/notice";
 import { PictureField, type PictureChoice } from "../../../shared/ui/picture-field";
+import { useUnsavedForm } from "../../../shared/ui/unsaved";
 import { bodyOf, failureText, formOf, formProblem, newForm, notFilled, type Choice, type Person, type Show, type ShowForm } from "../model/scheduleApi";
 import { useChange } from "../model/useSchedule";
 import { savedMessage } from "../model/artwork";
@@ -25,15 +26,6 @@ type Props = {
 function choicesFor(show: Show | null, people: readonly Person[]): readonly Person[] {
   const missing = (show?.djs ?? []).filter((dj) => people.every((p) => p.id !== dj.id));
   return [...people, ...missing];
-}
-
-function useLeaveGuard(dirty: boolean): void {
-  useEffect(() => {
-    if (!dirty) return undefined;
-    const guard = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", guard);
-    return () => window.removeEventListener("beforeunload", guard);
-  }, [dirty]);
 }
 
 type FooterProps = { readonly message: string | null; readonly show: Show | null; readonly date: string; readonly onDelete: (scope: DeleteScope) => void; readonly formId: string; readonly busy: boolean };
@@ -65,7 +57,7 @@ export function ShowEditor({ target, timeZone, people, playlists, onDone }: Prop
   const busy = pending || sending;
   const dirty = picture !== null || JSON.stringify(form) !== JSON.stringify(saved);
   const problem = tried ? formProblem(form) : null;
-  useLeaveGuard(dirty);
+  useUnsavedForm(dirty);
   const warning = notFilled(form.playlistId, Number(form.length), playlists);
 
   const set: SetField = (key, value) => setForm((now) => ({ ...now, [key]: value }));

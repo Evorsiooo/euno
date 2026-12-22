@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { send } from "../../../entities/http/send";
-import { field } from "../../../entities/session/json";
+import { send } from "../http/send";
+import { field } from "../session/json";
 import { parseFields, type Field } from "./fields";
 
 export type Described = { readonly key: string; readonly fields: readonly Field[]; readonly defaults: unknown };
@@ -31,4 +31,18 @@ export function useDescribed(): { readonly load: DescribedLoad; readonly reload:
     return () => controller.abort();
   }, [round]);
   return { load, reload: useCallback(() => setRound((n) => n + 1), []) };
+}
+
+export type GroupRules = {
+  /** The allowed range of a number setting, undefined until known. */
+  readonly range: (name: string) => { readonly min?: number; readonly max?: number } | undefined;
+  /** The values the app ships with, undefined until known. */
+  readonly defaults: unknown;
+};
+
+/** The ranges and shipped values of one group, for a settings page that draws its own form. */
+export function useGroupRules(key: string): GroupRules {
+  const { load } = useDescribed();
+  const group = load.status === "ready" ? load.value.find((candidate) => candidate.key === key) : undefined;
+  return { range: (name) => group?.fields.find((f) => f.name === name), defaults: group?.defaults };
 }
