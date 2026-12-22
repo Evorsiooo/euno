@@ -81,6 +81,10 @@ function valueOf(f: Field, form: Form): unknown {
 /** The whole group to save: the saved values with what was typed over them. `bad` names the boxes that cannot be read. */
 export function toBody(fields: readonly Field[], form: Form, saved: unknown): { readonly body: Readonly<Record<string, unknown>>; readonly bad: readonly string[] } {
   const typed = fields.map((f) => [f.name, valueOf(f, form)] as const);
-  const bad = typed.filter(([, value]) => value === undefined).map(([name]) => name);
+  const outside = (name: string, value: unknown): boolean => {
+    const f = fields.find((candidate) => candidate.name === name);
+    return typeof value === "number" && ((f?.min !== undefined && value < f.min) || (f?.max !== undefined && value > f.max));
+  };
+  const bad = typed.filter(([name, value]) => value === undefined || outside(name, value)).map(([name]) => name);
   return { body: { ...(saved as Readonly<Record<string, unknown>>), ...Object.fromEntries(typed) }, bad };
 }

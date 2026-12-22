@@ -1,20 +1,35 @@
 import { useCallback } from "react";
 import { Button } from "../../../shared/ui/button";
 import { Skeleton } from "../../../shared/ui/loading";
+import { Section } from "../../../shared/ui/section";
 import { ErrorState } from "../../../shared/ui/states";
 import { TopBar } from "../../../shared/ui/top-bar";
-import { useDescribed } from "../model/useDescribed";
+import { useDescribed, type Described } from "../model/useDescribed";
 import { GroupForm } from "./group-form";
 import { useUnsaved } from "./use-unsaved";
 
-const KEY = "studioDefaults";
+/** The two parts of the page. The reconnect time is the studio's lease lifetime, so it is saved in that group. */
+const PARTS = [
+  { key: "studioLease", title: "Reconnecting", only: ["defaultTtlSeconds"], about: "How long the studio is held for a DJ whose connection drops." },
+  { key: "studioDefaults", title: "Dead air and jingle pads", only: null, about: "These are saved now. The studio does not use them yet." },
+] as const;
 
-/** The Admin "Studio defaults" settings page (ux-spec 6.6): disconnect grace time, dead air and the pad count. */
+function Part({ part, group, setDirty }: { part: (typeof PARTS)[number]; group: Described; setDirty: (key: string, dirty: boolean) => void }) {
+  const report = useCallback((dirty: boolean) => setDirty(part.key, dirty), [part.key, setDirty]);
+  const only: readonly string[] | null = part.only;
+  const shown = only === null ? group : { ...group, fields: group.fields.filter((f) => only.includes(f.name)) };
+  return (
+    <Section title={part.title} description={part.about}>
+      <GroupForm group={shown} title={part.title} onDirty={report} />
+    </Section>
+  );
+}
+
+/** The Admin "Studio defaults" settings page (ux-spec 6.6): reconnect time, dead air and the pad count. */
 export function StudioDefaultsScreen() {
   const { load, reload } = useDescribed();
   const { setDirty, question } = useUnsaved();
-  const report = useCallback((dirty: boolean) => setDirty(KEY, dirty), [setDirty]);
-  const group = load.status === "ready" ? load.value.find((candidate) => candidate.key === KEY) : undefined;
+  const found = load.status === "ready" ? PARTS.flatMap((part) => load.value.filter((group) => group.key === part.key).map((group) => ({ part, group }))) : [];
   return (
     <>
       <TopBar title="Studio defaults" />
@@ -24,12 +39,16 @@ export function StudioDefaultsScreen() {
             <Skeleton className="h-touch" />
             <Skeleton className="h-touch" />
           </div>
-        ) : group === undefined ? (
+        ) : found.length < PARTS.length ? (
           <ErrorState title="Could not load these settings" action={<Button onClick={reload}>Try again</Button>}>
             Check your connection and try again.
           </ErrorState>
         ) : (
-          <GroupForm group={group} title="Studio defaults" onDirty={report} />
+          <div className="flex max-w-180 min-w-0 flex-col">
+            {found.map(({ part, group }) => (
+              <Part key={part.key} part={part} group={group} setDirty={setDirty} />
+            ))}
+          </div>
         )}
       </div>
       {question}

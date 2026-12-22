@@ -66,6 +66,13 @@ function createGroupRoutes<TBindings>(
  * Studio defaults pages can draw their forms without knowing any number themselves. It carries no saved values.
  */
 function createFormRoute<TBindings>(): RegisteredRoute<TBindings> {
+  // The groups are fixed at build time, so they are described once: it costs too much CPU to redo on each request.
+  let described: unknown = null;
+  const describe = () =>
+    SETTINGS_GROUP_KEYS.map((key) => {
+      const schema = z.toJSONSchema(SETTINGS_GROUPS[key].schema as z.ZodType<unknown>, { unrepresentable: "any" });
+      return { key, fields: schema.properties ?? {}, defaults: SETTINGS_GROUPS[key].defaults };
+    });
   return defineRoute({
     method: "GET",
     path: "/api/admin/settings-form",
@@ -74,11 +81,8 @@ function createFormRoute<TBindings>(): RegisteredRoute<TBindings> {
     rateLimit: routeRateLimit("admin.settings.read"),
     inputSchema: z.object({}),
     handler: () => {
-      const groups = SETTINGS_GROUP_KEYS.map((key) => {
-        const described = z.toJSONSchema(SETTINGS_GROUPS[key].schema as z.ZodType<unknown>, { unrepresentable: "any" });
-        return { key, fields: described.properties ?? {}, defaults: SETTINGS_GROUPS[key].defaults };
-      });
-      return Promise.resolve(Response.json({ ok: true, groups }));
+      described ??= describe();
+      return Promise.resolve(Response.json({ ok: true, groups: described }));
     },
   });
 }

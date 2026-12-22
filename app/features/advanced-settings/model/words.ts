@@ -34,7 +34,7 @@ export const GROUPS: Readonly<Record<string, readonly [title: string, about: str
 export const OWN_PAGE: ReadonlySet<string> = new Set(["station", "appearance", "homepage", "rotation", "updates", "studioDefaults"]);
 
 const LABELS: Readonly<Record<string, string>> = {
-  disconnectGraceSeconds: "Time a DJ has to reconnect (seconds)",
+  defaultTtlSeconds: "Time a DJ has to reconnect (seconds)",
   deadAirEnabled: "Watch for dead air",
   deadAirSeconds: "Silence that counts as dead air (seconds)",
   deadAirLevelDb: "Level that counts as silence (dB)",

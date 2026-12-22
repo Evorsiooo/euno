@@ -13,7 +13,7 @@ interface Props {
 }
 
 const rangeOf = (f: Field): string => (f.min !== undefined && f.max !== undefined ? `From ${f.min} to ${f.max}.` : f.min !== undefined ? `At least ${f.min}.` : "");
-const BAD = "Enter a number.";
+const badText = (f: Field): string => (f.min !== undefined && f.max !== undefined ? `Enter a number from ${f.min} to ${f.max}.` : "Enter a number.");
 
 /** One setting: a switch, a choice, or one or two text boxes. */
 export function FieldBox({ group, field, form, bad, onChange }: Props) {
@@ -27,7 +27,7 @@ export function FieldBox({ group, field, form, bad, onChange }: Props) {
       value={String(form[name] ?? "")}
       onChange={(event) => onChange(name, event.target.value)}
       {...(hint === "" ? {} : { hint })}
-      {...(bad ? { error: BAD } : {})}
+      {...(bad ? { error: badText(field) } : {})}
     />
   );
   if (field.kind === "flag") return <Switch label={label} checked={form[field.name] === true} onCheckedChange={(on) => onChange(field.name, on)} />;

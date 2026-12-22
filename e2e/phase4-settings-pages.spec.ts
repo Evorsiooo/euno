@@ -30,7 +30,8 @@ async function mock(page: Page): Promise<unknown[]> {
 test("Studio defaults saves what was typed, and only when something changed", async ({ page }) => {
   const saved = await mock(page);
   await openPage(page, "/admin/settings/studio-defaults", { width: 1280 }, "light");
-  const save = page.getByRole("button", { name: "Save changes" });
+  const part = page.getByRole("form", { name: "Dead air and jingle pads" });
+  const save = part.getByRole("button", { name: "Save changes" });
   await expect(save).toHaveAttribute("aria-disabled", "true");
   await page.getByLabel("Number of jingle pads").fill("12");
   await save.click();
@@ -45,7 +46,7 @@ test("Advanced opens a group, refuses a word for a number, and asks before unsav
   const fade = page.getByLabel("Crossfade (ms)", { exact: true });
   await fade.fill("soon");
   await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByText("Enter a number.")).toBeVisible();
+  await expect(page.getByText("Enter a number from 0 to 120000.")).toBeVisible();
   expect(saved).toEqual([]);
   await page.getByRole("navigation", { name: "Main" }).first().getByRole("link", { name: "Overview" }).click();
   await expect(page.getByRole("dialog", { name: "Leave without saving?" })).toBeVisible();
