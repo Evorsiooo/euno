@@ -1,21 +1,18 @@
-# PR 144: History and Audit log filters in the page bar, Open Studio
+# PR 144: filters in the page bar, Open Studio, mic button
 
-Head 24ecc72. Independent read-only review, 2026-12-22.
+Head 1ec04dd. Independent read-only review, 2026-12-22. Replaces the BLOCK given at 24ecc72.
 
-**Verdict: BLOCK.** The "Pick a day on or after the start." message breaks both filter bars.
+**Verdict: PASS.** Merge once the WebKit E2E run is green; it was still running when this was written.
 
-## Blocking (VERIFIED in Chromium, set "To" before "From")
-1. Audit log at 1280: the filters wrap inside the 56 px bar, so the date and Person fields are cut off above the top of the window. Let the bar grow, or keep the row from wrapping and put the message below.
-2. History and Audit log at 320: the "To" field shrinks to about 55 px and the date can't be read. At 375 the year is cut. Put the message on its own line.
+## Fixed since the BLOCK (VERIFIED in Chromium)
+- The date message has its own line. History and Audit log at 320, 375, 812x375, 1024 and 1280: the dates stay readable, nothing is cut off, no sideways scroll. The bar grows to fit it.
+- The filter bar now stays on screen only from 1280 wide; below that it scrolls away with the page.
 
-Please add a browser test with the message showing at 320 and 1280.
-
-## Warning
-- From 768 wide the bar stays on screen while scrolling and is about 200 px tall with two or three rows (more than half of a 375 px tall landscape phone). Before this PR the filters scrolled away.
+## New: mic button (VERIFIED in Chromium)
+- On the On air card the mute control is a mic button on the same row as the name (320 dark, 375 light, 1280 light). Muted shows a filled mic-off and "Muted"; it still moves to the page bar when the card scrolls away. It keeps its spoken label (Mute, Unmute, Turn microphone on).
 
 ## Works
-- Without the message: both pages at 1280 and 1440 keep a one-line bar, matching the reference log page (filters in the bar on desktop, own rows below on narrow screens). Builder's screenshots looked at (History 375 and 1280, Schedule 375).
-- Open Studio shows on the admin Schedule when a hosted show is on or next. (From the code and the screenshot.)
+- Open Studio on the admin Schedule, as before. The reference log page's layout (filters in the bar on desktop, own rows below on narrow screens) still matches.
 
 ## Checked
-Typecheck, lint, stylelint clean. History, audit, schedule, settings, layout and keyboard browser tests (Chromium) 240 passed. Merges cleanly. No session links or reference-site name. Unit tests passed in CI; E2E still running. Not tried on a real phone or Safari (UNKNOWN).
+Typecheck, lint, stylelint clean. All Phase 3 and 4 screen tests (Chromium) 671 passed. Merges cleanly. No session links or reference-site name. CI: unit tests and Chromium E2E passed. Not tried on a real phone or Safari (UNKNOWN).

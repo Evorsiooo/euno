@@ -12,6 +12,8 @@ async function open(page: Page, mock: Mock, width = 1280, theme: "light" | "dark
   await page.route("**/api/now-playing", (route) => json(route, 200, { ok: true, nowPlaying: { mode: "auto_dj", track: { title: "Night Drive", artist: "The Lanterns" }, voiceLive: false } }));
   await page.route("**/api/schedule", (route) => json(route, 200, { ok: true, shows: [] }));
   await page.route("**/api/history/recent", (route) => json(route, 200, { ok: true, entries: [] }));
+  await page.route("**/api/admin/usage", (route) => json(route, 200, { ok: true, overview: { rows: [], settings: {} }, limits: [], presets: [] }));
+  await page.route("**/api/admin/storage", (route) => json(route, 200, { ok: true, targets: [] }));
   await openPage(page, "/admin", { width, height: 800 }, theme);
 }
 
