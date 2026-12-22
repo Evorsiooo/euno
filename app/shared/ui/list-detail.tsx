@@ -35,5 +35,5 @@ export function ListItem({ lead, title, meta, selected = false, onClick }: { lea
 
 /** The top of the picked thing: what it is and what can be done with it. It stays while the rest scrolls. */
 export function PaneHead({ children }: { children: ReactNode }) {
-  return <div className="z-1 flex min-h-bar min-w-0 shrink-0 flex-wrap items-center gap-2 border-b border-line bg-canvas px-3 py-1 tablet:sticky tablet:top-0 tablet:px-5">{children}</div>;
+  return <div className="z-1 flex min-h-bar min-w-0 shrink-0 flex-wrap items-center gap-2 border-b border-line bg-canvas px-3 py-1 sticky top-under-onair tablet:top-0 tablet:px-5">{children}</div>;
 }

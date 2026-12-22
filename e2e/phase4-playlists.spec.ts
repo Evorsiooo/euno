@@ -70,7 +70,7 @@ async function mockRoutes(page: Page, mock: Mock): Promise<void> {
         const tracks = (target?.tracks ?? []).map((t, position) => ({ ...(SONGS.find((s) => s.id === t) as Song), album: "", position }));
         return json(route, 200, { ok: true, tracks, next: null });
       }
-      return json(route, 200, { ok: true, playlists: mock.items.map(rowOf), limits: LIMITS });
+      return json(route, 200, { ok: true, playlists: [...mock.items].sort((a, b) => a.name.localeCompare(b.name)).map(rowOf), limits: LIMITS });
     }
     const body = JSON.parse(req.postData() ?? "{}") as Record<string, unknown>;
     mock.posts.push({ path: url.pathname.replace("/api/admin/playlists", ""), body });
@@ -190,15 +190,25 @@ test.describe("editor", () => {
   });
 
   test("on a wide screen the list stays, the first playlist shows, and picking another asks about unsaved changes", async ({ page }) => {
-    await open(page, fresh([item(), item({ id: uuid(51), name: "Evening" })]));
+    await open(page, fresh([item(), item({ id: uuid(51), name: "Week nights" })]));
     await expect(page.getByLabel("Name")).toHaveValue("Morning mix");
     await page.getByLabel("Name").fill("Changed");
-    await row(page, "Evening").click();
+    await row(page, "Week nights").click();
     await page.getByRole("button", { name: "Keep editing" }).click();
     await expect(page.getByLabel("Name")).toHaveValue("Changed");
-    await row(page, "Evening").click();
+    await row(page, "Week nights").click();
     await page.getByRole("button", { name: "Leave without saving" }).click();
-    await expect(page.getByLabel("Name")).toHaveValue("Evening");
+    await expect(page.getByLabel("Name")).toHaveValue("Week nights");
+  });
+
+  test("renaming the playlist that opened by itself keeps it on screen and says Saved", async ({ page }) => {
+    await open(page, fresh([item({ name: "Alpha" }), item({ id: uuid(51), name: "Evening" })]));
+    await expect(page.getByLabel("Name")).toHaveValue("Alpha");
+    await page.getByLabel("Name").fill("Zulu");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Saved.", { exact: true })).toBeInViewport();
+    await expect(row(page, "Zulu")).toHaveAttribute("aria-current", "true");
+    await expect(page.getByLabel("Name")).toHaveValue("Zulu");
   });
 
   test("adding a track does not throw away unsaved details", async ({ page }) => {

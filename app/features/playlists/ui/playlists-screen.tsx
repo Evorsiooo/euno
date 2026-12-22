@@ -43,9 +43,14 @@ export function PlaylistsScreen() {
   const [dirty, setDirty] = useState(false);
   // Where the admin wanted to go while details were unsaved.
   const [asked, setAsked] = useState<{ readonly to: string | null } | null>(null);
+  // The playlist that opened by itself stays put when a rename moves it down the list.
+  const [held, setHeld] = useState<string | null>(null);
+  // The one just created, so its "Saved." survives the editor being rebuilt for it.
+  const [fresh, setFresh] = useState<string | null>(null);
   useEffect(() => {
     if (created !== null && state.status === "ready" && state.playlists.some((p) => p.id === created)) {
       setOpen(created);
+      setFresh(created);
       setCreated(null);
     }
   }, [created, state]);
@@ -53,11 +58,16 @@ export function PlaylistsScreen() {
   const go = (to: string | null) => {
     setAsked(null);
     setDirty(false);
+    setFresh(null);
     setOpen(to);
   };
   const pick = (to: string | null) => (dirty && to !== shown ? setAsked({ to }) : go(to));
 
-  const shown = open ?? (state.status === "ready" ? (state.playlists[0]?.id ?? null) : null);
+  const playlists = state.status === "ready" ? state.playlists : [];
+  const shown = open ?? (playlists.some((p) => p.id === held) ? held : (playlists[0]?.id ?? null));
+  useEffect(() => {
+    if (shown !== null && shown !== "new") setHeld(shown);
+  }, [shown]);
   const picked = state.status === "ready" ? (state.playlists.find((p) => p.id === shown) ?? null) : null;
 
   return (
@@ -79,6 +89,7 @@ export function PlaylistsScreen() {
             <PlaylistEditor
               key={shown}
               playlist={picked}
+              justCreated={shown === fresh}
               limits={state.limits}
               atLimit={state.playlists.length >= state.limits.maxPlaylists}
               onChanged={reload}

@@ -55,6 +55,8 @@ function DetailFields({ form, limits, problem, onChange: set }: { form: Playlist
 
 type EditorProps = {
   playlist: PlaylistRow | null;
+  /** This playlist was saved for the first time a moment ago. */
+  justCreated: boolean;
   limits: Limits;
   atLimit: boolean;
   onChanged: () => void;
@@ -67,11 +69,11 @@ type EditorProps = {
 };
 
 /** The picked playlist (ux-spec 5.3): its details, then its tracks. A new playlist gets its tracks section once it is saved. */
-export function PlaylistEditor({ playlist, limits, atLimit, onChanged, onOpen, onDirty, onBack, onGone }: EditorProps) {
+export function PlaylistEditor({ playlist, justCreated, limits, atLimit, onChanged, onOpen, onDirty, onBack, onGone }: EditorProps) {
   const saved = playlist === null ? NEW_FORM : formOf(playlist);
   const [form, setForm] = useState<PlaylistForm>(saved);
   const [tried, setTried] = useState(false);
-  const [message, setMessage] = useState<Message>(null);
+  const [message, setMessage] = useState<Message>(justCreated ? { tone: "synced", text: "Saved." } : null);
   const [leaving, setLeaving] = useState<(() => void) | null>(null);
   const { pending, run } = useChange();
   const dirty = !sameForm(form, saved);
@@ -121,7 +123,7 @@ export function PlaylistEditor({ playlist, limits, atLimit, onChanged, onOpen, o
         <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
           {playlist === null ? null : (
             <ConfirmDialog
-              trigger={<Button variant="end">Delete playlist</Button>}
+              trigger={<Button variant="end" aria-label="Delete playlist">Delete</Button>}
               title={`Delete "${playlist.name}"?`}
               description="Tracks stay in the Library."
               confirmLabel="Delete playlist"
@@ -133,11 +135,16 @@ export function PlaylistEditor({ playlist, limits, atLimit, onChanged, onOpen, o
             {pending ? "Saving" : "Save changes"}
           </Button>
         </span>
+        {/* Beside the buttons that cause it, so it is seen however far the page is scrolled. */}
+        {message === null ? null : (
+          <Notice tone={message.tone} className="basis-full">
+            {message.text}
+          </Notice>
+        )}
       </PaneHead>
       <div className="flex w-full max-w-190 min-w-0 shrink-0 flex-col gap-6 p-3 tablet:p-5">
         <LeaveDialog open={leaving !== null} onStay={() => setLeaving(null)} onLeave={() => leaving?.()} />
         <form id="playlist-details" onSubmit={submit} noValidate className="flex min-w-0 flex-col gap-4" aria-label="Playlist details">
-          {message === null ? null : <Notice tone={message.tone}>{message.text}</Notice>}
           <DetailFields form={form} limits={limits} problem={problem} onChange={set} />
         </form>
         {playlist === null ? null : <PlaylistTracks playlist={playlist} limits={limits} onChanged={onChanged} />}
