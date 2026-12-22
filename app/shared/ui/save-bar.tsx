@@ -25,7 +25,7 @@ export function SaveBar({ dirty, saving, result, blocked = false, describedBy, o
         <ResultNotice result={said} />
       </div>
       {open ? (
-        <div role="group" aria-label="Unsaved changes" className="flex w-full min-w-0 items-center justify-end gap-2 rounded-surface bg-ink py-1.5 pr-1.5 pl-1.5 text-ink-fg shadow-overlay tablet:w-auto tablet:pl-4">
+        <div role="group" aria-label="Unsaved changes" className="**:focus-visible:outline-ink-fg flex w-full min-w-0 items-center justify-end gap-2 rounded-surface bg-ink py-1.5 pr-1.5 pl-1.5 text-ink-fg shadow-overlay tablet:w-auto tablet:pl-4">
           {/* A phone has no room for the words beside the two buttons; they are still read out. */}
           <span className="sr-only min-w-0 truncate font-medium tablet:not-sr-only tablet:mr-3">Unsaved changes</span>
           <Button variant="quiet" className="mr-auto shrink-0 whitespace-nowrap text-ink-fg hover:bg-transparent hover:text-ink-fg hover:underline tablet:mr-0" onClick={onDiscard} disabled={saving} focusableWhenDisabled>

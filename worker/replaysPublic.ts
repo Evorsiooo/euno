@@ -38,8 +38,9 @@ export function createPublicReplays(services: AppServices): PublicReplayRuntime 
     const tracks = events.flatMap((event) => {
       const id = event.payload["trackId"];
       const file = typeof id === "string" ? audio.get(id) : undefined;
-      const url = file === undefined ? null : addressOf(file.targetId, file.objectKey);
-      if (event.track === undefined || typeof id !== "string" || url === null) return [];
+      if (event.track === undefined || typeof id !== "string") return [];
+      // A track gone from the Library keeps its place and its name, and is silent.
+      const url = (file === undefined ? null : addressOf(file.targetId, file.objectKey)) ?? "";
       const { title, artist, durationMs, integratedLufs } = event.track;
       return [[id, { url, title, artist, durationMs, gainDb: computeLoudnessAdjustment({ ...loudness, integratedLufs }).gainDb }] as const];
     });

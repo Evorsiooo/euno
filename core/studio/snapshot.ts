@@ -6,6 +6,7 @@
  * Pure and deterministic. The reducer applies one validated command to a
  * snapshot; the command log keeps its snapshot current (see `protocol.ts`).
  */
+import { computeCrossfaderGains } from "./mixerGraph";
 import type {
   StudioBroadcastMode,
   StudioCommand,
@@ -24,6 +25,8 @@ export interface StudioDeckSnapshot {
   readonly gainDb: number;
   readonly eq: { readonly lowDb: number; readonly midDb: number; readonly highDb: number };
   readonly pfl: boolean;
+  /** The loaded track's length, as the server read it. A deck past it is silent. */
+  readonly durationMs?: number;
 }
 
 /** Full studio state after command `seq`. Serializable. */
@@ -42,6 +45,10 @@ export interface StudioSnapshot {
   readonly autodj: { readonly ducked: boolean; readonly targetGainLinear: number };
   /** Number of the latest command that changed the queue: listeners read the timeline again when it moves. */
   readonly queueSeq: number;
+  /** Since when listeners have heard the desk. Silences shorter than the dead-air time do not restart it. */
+  readonly deskSinceUtcMs?: number;
+  /** When the desk last went silent; absent while a deck sounds. A track that ran out is not seen here. */
+  readonly deskQuietAtUtcMs?: number;
 }
 
 /**
@@ -172,6 +179,14 @@ export function isQueueCommand(command: StudioCommand): command is QueueCommand 
   return (QUEUE_TYPES as readonly string[]).includes(command.type);
 }
 
+/** What the server knows about the desk that a command does not say. */
+export interface StudioDeskFacts {
+  /** The dead-air time, after which a silent desk hands back to Auto-DJ. */
+  readonly holdMs?: number;
+  /** The length of the track a `deck.load` names. */
+  readonly loadedMs?: number;
+}
+
 /**
  * Applies one command to a snapshot. The command takes effect at
  * {@link studioCommandEffectiveAtUtcMs}; the snapshot's `asOfUtcMs` never
@@ -179,8 +194,56 @@ export function isQueueCommand(command: StudioCommand): command is QueueCommand 
  * rewind it.
  */
 export function applyStudioCommand(snapshot: StudioSnapshot, command: StudioCommand): StudioSnapshot {
+  return applyServerCommand(snapshot, command, {});
+}
+
+/** {@link applyStudioCommand}, with what only the server knows about the desk. */
+export function applyServerCommand(snapshot: StudioSnapshot, command: StudioCommand, desk: StudioDeskFacts): StudioSnapshot {
   const at = studioCommandEffectiveAtUtcMs(command);
   const next = applyToState(snapshot, command, at);
   const queueSeq = isQueueCommand(command) ? command.seq : next.queueSeq;
-  return { ...next, queueSeq, seq: command.seq, asOfUtcMs: Math.max(snapshot.asOfUtcMs, at) };
+  const applied = { ...next, queueSeq, seq: command.seq, asOfUtcMs: Math.max(snapshot.asOfUtcMs, at) };
+  return trackDesk(snapshot, command.type === "deck.load" ? withLength(applied, command.payload.deckId, desk.loadedMs) : applied, at, desk.holdMs ?? 0);
+}
+
+function without<T extends object, K extends keyof T>(value: T, key: K): Omit<T, K> & Partial<Pick<T, K>> {
+  const copy: Partial<T> = { ...value };
+  delete copy[key];
+  return copy as Omit<T, K> & Partial<Pick<T, K>>;
+}
+
+function withLength(snap: StudioSnapshot, id: StudioDeckId, durationMs: number | undefined): StudioSnapshot {
+  return withDeck(snap, id, (d) => (durationMs === undefined ? without(d, "durationMs") : { ...d, durationMs }));
+}
+
+/** When each deck the crossfader lets through runs out, or ran out: `Infinity` when its length is not known. */
+function deckEnds({ decks, crossfader }: StudioSnapshot, fromUtcMs: number): number[] {
+  const fader = computeCrossfaderGains(crossfader.position, crossfader.curve);
+  return ([[decks.A, fader.deckAGain], [decks.B, fader.deckBGain]] as const).flatMap(([deck, share]) => {
+    if (!deck.playing || share < 0.001) return [];
+    const endsAt = deck.durationMs === undefined ? Infinity : deck.positionAtUtcMs + deck.durationMs - deck.positionMs;
+    // Over before the time asked about: it was not sounding then.
+    return endsAt > fromUtcMs ? [endsAt] : [];
+  });
+}
+
+const deskSounds = (snap: StudioSnapshot, atUtcMs: number): boolean => deckEnds(snap, atUtcMs).length > 0;
+
+/** When a desk that is silent at `at` fell silent: at the last command that silenced it, or when the last track ran out. */
+function quietSince(before: StudioSnapshot, at: number): number | undefined {
+  const ranOut = deckEnds(before, before.asOfUtcMs);
+  return ranOut.length > 0 ? Math.min(at, Math.max(...ranOut)) : before.deskQuietAtUtcMs;
+}
+
+/** Keeps `deskSinceUtcMs` and `deskQuietAtUtcMs` true across a command. */
+function trackDesk(before: StudioSnapshot, after: StudioSnapshot, at: number, holdMs: number): StudioSnapshot {
+  const sounded = deskSounds(before, at);
+  const quietAt = sounded ? undefined : quietSince(before, at);
+  const rest = without(after, "deskQuietAtUtcMs");
+  if (!deskSounds(after, at)) {
+    const silentFrom = sounded ? at : quietAt;
+    return silentFrom === undefined ? rest : { ...rest, deskQuietAtUtcMs: silentFrom };
+  }
+  const resumed = sounded || (quietAt !== undefined && at - quietAt <= holdMs);
+  return resumed && before.deskSinceUtcMs !== undefined ? rest : { ...rest, deskSinceUtcMs: at };
 }

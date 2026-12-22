@@ -1,3 +1,4 @@
+import { lengthText } from "../../../shared/ui/time";
 import type { Cues } from "./libraryApi";
 
 /** The four cue points in the order they play. */
@@ -44,11 +45,4 @@ export function cuesFromTexts(texts: Readonly<Record<CueKey, string>>): Cues {
   return { startMs: get("startMs"), introMs: get("introMs"), outroMs: get("outroMs"), endMs: get("endMs") };
 }
 
-/** Track length as m:ss, or h:mm:ss for an hour or more. */
-export function lengthText(durationMs: number): string {
-  const total = Math.max(0, Math.round(durationMs / 1000));
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = String(total % 60).padStart(2, "0");
-  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
-}
+export { lengthText };

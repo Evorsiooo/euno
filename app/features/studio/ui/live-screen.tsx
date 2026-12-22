@@ -200,7 +200,7 @@ function LiveActions({ show }: { show: Extract<StudioState, { phase: "live" }> }
 }
 
 /** The live desk: who is on and the pads, beside the music and the Library to add from. */
-function Desk({ show, name, control }: { show: Extract<StudioState, { phase: "live" }>; name: string; control: (element: HTMLElement | null) => void }) {
+function Desk({ show, name, isAdmin, control }: { show: Extract<StudioState, { phase: "live" }>; name: string; isAdmin: boolean; control: (element: HTMLElement | null) => void }) {
   const queue = useQueue();
   const { on } = useStudioDesk();
   return (
@@ -209,7 +209,7 @@ function Desk({ show, name, control }: { show: Extract<StudioState, { phase: "li
       <Workspace>
         <Column className="tablet:w-70 tablet:shrink-0 tablet:overflow-y-auto tablet:border-r tablet:border-b-0 desktop:w-pane">
           <OnAirPanel name={name} control={control} />
-          <PadsSection />
+          <PadsSection isAdmin={isAdmin} />
           <ShortcutsSection />
         </Column>
         <ColumnGroup>
@@ -245,7 +245,7 @@ export function LiveScreen({ isAdmin, name, schedule }: { isAdmin: boolean; name
         }
         {...(show.phase === "live" ? { beside: micInSight ? null : <MicButton />, end: <LiveActions show={show} /> } : {})}
       />
-      {show.phase === "live" ? <Desk show={show} name={name} control={setMicControl} /> : cohosting ? <CohostDesk name={name} /> : show.phase === "off" ? <OffAir show={show} isAdmin={isAdmin} schedule={schedule} /> : null}
+      {show.phase === "live" ? <Desk show={show} name={name} isAdmin={isAdmin} control={setMicControl} /> : cohosting ? <CohostDesk name={name} /> : show.phase === "off" ? <OffAir show={show} isAdmin={isAdmin} schedule={schedule} /> : null}
     </div>
   );
 }

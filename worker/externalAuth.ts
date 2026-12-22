@@ -1,3 +1,4 @@
+import { logError } from "./http/log";
 import { OAuthSignIn, type WebCryptoAuthProvider } from "../platform/adapters/auth";
 import { SECURITY_GROUP } from "../platform/settings";
 import type { AppServices } from "./app";
@@ -25,7 +26,7 @@ export function createExternalAuthRuntime(services: AppServices, config: AppConf
             settings,
             fetch: (url, init) => fetch(url, init),
             timeoutSeconds: async () => (await security()).externalSignInTimeoutSeconds,
-            log: (detail) => console.error(JSON.stringify({ event: "account_event", detail })),
+            log: (detail) => logError("account_event", detail),
           }),
     redirectUri: settings?.redirectUri ?? null,
     attemptSeconds: async () => (await security()).externalSignInAttemptSeconds,

@@ -538,6 +538,7 @@ export default tseslint.config(
     ],
     rules: {
       "euno/no-forbidden-classname": "error",
+      "euno/no-raw-style-value": "error",
     },
   },
   {
