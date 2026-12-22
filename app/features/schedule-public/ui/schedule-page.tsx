@@ -39,6 +39,7 @@ function ShowRow({ show, nowMs, timeZone }: { show: PublicShow; nowMs: number; t
         {show.hosts.length === 0 ? null : <span className="text-caption break-anywhere text-fg-muted">With {show.hosts.join(", ")}</span>}
         {show.description === "" ? null : <span className="text-caption break-anywhere">{show.description}</span>}
       </span>
+      {show.artworkUrl === null ? null : <img src={show.artworkUrl} alt="" loading="lazy" className="size-12 shrink-0 rounded-control object-cover" />}
     </li>
   );
 }
@@ -91,6 +92,7 @@ function WideWeek({ days, shows, nowMs, timeZone }: { days: readonly Day[]; show
     <>
       <Timetable label="Week by hour" columns={columns} nowMin={minuteOfDay(nowMs, today, timeZone)} />
       <Dialog open={open !== null} onOpenChange={(next) => (next ? undefined : setOpen(null))} title={open?.title ?? ""} {...(open === null ? {} : { description: timeText(open, timeZone) })} closeLabel="Close">
+        {open === null || open.artworkUrl === null ? null : <img src={open.artworkUrl} alt="" className="max-w-full self-start rounded-control" />}
         {open === null || open.hosts.length === 0 ? null : <p className="break-anywhere">With {open.hosts.join(", ")}</p>}
         {open === null || open.description === "" ? null : <p className="break-anywhere">{open.description}</p>}
       </Dialog>

@@ -252,3 +252,44 @@ test.describe("widths and themes", () => {
     }
   }
 });
+
+test.describe("show artwork", () => {
+  // A 1x1 png.
+  const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+
+  async function mockPictures(page: Page, calls: string[]) {
+    await page.route("**/api/station-settings", (route) => json(route, 200, { ok: true, settings: { images: { maxUploadBytes: 1_000_000, maxDimensionPx: 1024, qualityPercent: 85 } } }));
+    await page.route("**/api/admin/images/**", (route) => {
+      const step = new URL(route.request().url()).pathname.split("/").pop() ?? "";
+      calls.push(step);
+      return json(route, 200, step === "start" ? { ok: true, status: "upload", uploadId: uuid(70), uploadUrl: "https://media.test/put", contentType: "image/png" } : { ok: true, url: null });
+    });
+    await page.route("https://media.test/put", (route) => {
+      calls.push("put");
+      return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "PUT" } });
+    });
+  }
+
+  test("a chosen picture is uploaded after the show is saved", async ({ page }) => {
+    const calls: string[] = [];
+    const mock: Mock = { shows: [show()], posts: [] };
+    await openAdmin(page, mock);
+    await mockPictures(page, calls);
+    await page.getByRole("button", { name: /^Edit Morning Show/ }).click();
+    await page.getByLabel("Artwork (optional)").setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: PNG });
+    await page.getByRole("button", { name: "Save show" }).click();
+    await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+    expect(calls).toEqual(["start", "put", "attach"]);
+  });
+
+  test("a file that is not a picture leaves the show saved and says so", async ({ page }) => {
+    const calls: string[] = [];
+    await openAdmin(page, { shows: [show()], posts: [] });
+    await mockPictures(page, calls);
+    await page.getByRole("button", { name: /^Edit Morning Show/ }).click();
+    await page.getByLabel("Artwork (optional)").setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: Buffer.from("not a picture") });
+    await page.getByRole("button", { name: "Save show" }).click();
+    await expect(page.getByText("Saved, but that file cannot be used as a picture.")).toBeVisible();
+    expect(calls).toEqual([]);
+  });
+});

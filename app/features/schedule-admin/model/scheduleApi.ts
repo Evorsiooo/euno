@@ -3,7 +3,7 @@ import type { Reply } from "../../../entities/http/send";
 import { field } from "../../../entities/session/json";
 
 /** One show as the admin read gives it. */
-export type Show = ShowRule & { readonly djs: readonly Person[]; readonly playlistId: string | null };
+export type Show = ShowRule & { readonly djs: readonly Person[]; readonly playlistId: string | null; readonly artworkUrl: string | null };
 export type Person = { readonly id: string; readonly username: string };
 export type Choice = { readonly id: string; readonly name: string; readonly totalDurationMs: number };
 
@@ -116,7 +116,7 @@ function showFrom(item: unknown): Show | null {
     skipDates: strings(field(item, "skipDates")),
   };
   if (djs === null || Object.values(show).some((v) => v === null)) return null;
-  return { ...(show as { [K in keyof typeof show]: NonNullable<(typeof show)[K]> }), djs, djIds: djs.map((d) => d.id), untilDate: read("untilDate"), playlistId: read("playlistId") };
+  return { ...(show as { [K in keyof typeof show]: NonNullable<(typeof show)[K]> }), djs, djIds: djs.map((d) => d.id), untilDate: read("untilDate"), playlistId: read("playlistId"), artworkUrl: read("artworkUrl") };
 }
 
 /** Reads the admin schedule answer. Null when it does not have the expected shape. */

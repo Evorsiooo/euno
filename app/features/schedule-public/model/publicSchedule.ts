@@ -8,6 +8,7 @@ export type PublicShow = {
   readonly title: string;
   readonly description: string;
   readonly hosts: readonly string[];
+  readonly artworkUrl: string | null;
   readonly startUtcMs: number;
   readonly endUtcMs: number;
 };
@@ -24,7 +25,8 @@ function showFrom(item: unknown): PublicShow | null {
   const [showId, title, description, hosts, startUtcMs, endUtcMs] = ["showId", "title", "description", "hosts", "startUtcMs", "endUtcMs"].map((key) => field(item, key));
   if (typeof showId !== "string" || typeof title !== "string" || typeof description !== "string") return null;
   if (!Array.isArray(hosts) || !hosts.every((h) => typeof h === "string") || typeof startUtcMs !== "number" || typeof endUtcMs !== "number") return null;
-  return { showId, title, description, hosts: hosts, startUtcMs, endUtcMs };
+  const artwork = field(item, "artworkUrl");
+  return { showId, title, description, hosts: hosts, artworkUrl: typeof artwork === "string" ? artwork : null, startUtcMs, endUtcMs };
 }
 
 /** Reads the public schedule answer. Null when it does not have the expected shape. A cached answer keeps the device's clock. */
@@ -71,7 +73,7 @@ export function usePublicSchedule(): { readonly state: State; readonly reload: (
 
 export type Day = { readonly day: number; readonly shows: readonly PublicShow[] };
 
-/** The week from today in the visitor's time zone, cut to the days the answer covers. A show that is on now but began yesterday is listed today. */
+/** The week from today in the visitor's time zone, cut to the days the answer covers. A show that runs past midnight is listed on both days. */
 export function weekFrom(shows: readonly PublicShow[], nowMs: number, timeZone: string, toUtcMs: number): readonly Day[] {
   const today = dayNumberAt(nowMs, timeZone);
   // A show that runs past midnight is listed on both of its days.
