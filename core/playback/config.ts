@@ -3,6 +3,7 @@
  * a tuning choice, not a product rule, so a station or host may override it.
  */
 import { DEFAULT_TARGET_LUFS } from "../automix/loudness";
+import { MINIMAL_TIER_MAX_CROSSFADE_MS } from "../automix/transitionPlanner";
 import { type DriftServoConfig } from "./driftServo";
 
 /** Optional overrides for {@link resolvePlaybackConfig}. All times are integer ms. */
@@ -47,6 +48,8 @@ export interface PlaybackMachineConfig {
   readonly maxReconnectAttempts?: number;
   /** A track must play this long without trouble before earlier retries are forgotten (default 5000). */
   readonly healthyRunMs?: number;
+  /** Longest crossfade on a device in the lightest tier (default: the planner's). */
+  readonly minimalMaxCrossfadeMs?: number;
   /** Drift servo tuning. */
   readonly driftServo?: DriftServoConfig;
 }
@@ -76,6 +79,7 @@ export const DEFAULT_PLAYBACK_CONFIG: ResolvedPlaybackConfig = {
   reconnectJitterRatio: 0.25,
   maxReconnectAttempts: 5,
   healthyRunMs: 5_000,
+  minimalMaxCrossfadeMs: MINIMAL_TIER_MAX_CROSSFADE_MS,
   driftServo: undefined,
 };
 
@@ -99,6 +103,7 @@ const NON_NEGATIVE: readonly (keyof ResolvedPlaybackConfig)[] = [
   "refreshJitterMaxMs",
   "maxReconnectAttempts",
   "healthyRunMs",
+  "minimalMaxCrossfadeMs",
 ];
 
 function numberOf(config: ResolvedPlaybackConfig, key: keyof ResolvedPlaybackConfig): number {

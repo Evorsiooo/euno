@@ -31,7 +31,7 @@ describe("stored settings feed the core without changing its seeds", () => {
     expect(resolvePlaybackConfig({ ...SETTINGS_GROUPS.playback.defaults })).toMatchObject(SETTINGS_GROUPS.playback.defaults);
     expect(resolvePlaybackConfig({ ...SETTINGS_GROUPS.playback.defaults, preloadLeadMs: 5_000 }).preloadLeadMs).toBe(5_000);
     expect(SETTINGS_GROUPS.driftServo.defaults).toEqual(DEFAULT_DRIFT_SERVO_CONFIG);
-    expect(SETTINGS_GROUPS.deviceTiers.defaults).toEqual(DEFAULT_TIER_LADDER_CONFIG);
+    expect(SETTINGS_GROUPS.deviceTiers.defaults).toMatchObject(DEFAULT_TIER_LADDER_CONFIG);
     expect(resolvePlaybackConfig({}).preloadLeadMs).toBe(DEFAULT_PLAYBACK_CONFIG.preloadLeadMs);
   });
 

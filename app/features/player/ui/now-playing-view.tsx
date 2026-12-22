@@ -1,6 +1,8 @@
 import type { PlaybackStatus } from "../../../../core";
 import { Button } from "../../../shared/ui/button";
+import { SelectField } from "../../../shared/ui/select";
 import { Slider } from "../../../shared/ui/slider";
+import { QUALITY_CHOICES, type QualityChoice } from "../model/quality";
 import { formatClock, showsPause, statusWords } from "../model/wording";
 import { VoiceLine, type VoiceControls } from "./voice-line";
 
@@ -26,10 +28,12 @@ type Props = {
   readonly onVolume: (percent: number) => void;
   readonly onMute: () => void;
   readonly onToggle: () => void;
+  readonly quality: QualityChoice;
+  readonly onQuality: (choice: QualityChoice) => void;
 };
 
 /** The larger view: cover, text, the long status line, times, volume, and the main button. */
-export function NowPlayingView({ view, voice, volume, onVolume, onMute, onToggle }: Props) {
+export function NowPlayingView({ view, voice, volume, onVolume, onMute, onToggle, quality, onQuality }: Props) {
   const words = statusWords(view.status);
   const pause = showsPause(view.status, view.wantsPlay);
   return (
@@ -60,6 +64,7 @@ export function NowPlayingView({ view, voice, volume, onVolume, onMute, onToggle
       <Button variant="secondary" aria-pressed={volume === 0} onClick={onMute} className="self-start">
         Mute
       </Button>
+      <SelectField label="Audio quality" name="audio-quality" options={QUALITY_CHOICES} value={quality} onChange={(event) => onQuality(event.target.value as QualityChoice)} />
     </div>
   );
 }

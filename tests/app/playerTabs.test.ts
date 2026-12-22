@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { syncServerClock, type ClockReading } from "../../app/features/player/model/clockSync";
+import { equalPower } from "../../app/features/player/model/fadeCurve";
 import { browserEngine } from "../../app/features/player/model/engine";
+import { droppedShare, watchHealth } from "../../app/features/player/model/health";
 import { playerSettingsFromAnswer } from "../../app/features/player/model/playerSettings";
+import { QualityControl, storedQuality } from "../../app/features/player/model/quality";
 import { keepOneTabPlaying, tabLockName, type OwnedPlayer } from "../../app/features/player/model/tabs";
-import type { LockManagerLike } from "../../core";
+import type { DeviceHealthSample, LockManagerLike, TierCapabilities } from "../../core";
 
 /** `navigator.locks` with stealing, enough for the tab rule. */
 function fakeLocks(): LockManagerLike {
@@ -147,5 +150,62 @@ describe("the player's settings", () => {
     });
     expect(read.machine.driftServo).toEqual({ deadbandMs: 90 });
     expect([read.clockSamples, read.clockMaxRttMs, read.handoffFadeMs]).toEqual([5, 700, 0]);
+  });
+});
+
+describe("audio quality", () => {
+  const strained: DeviceHealthSample = { frameDropRatio: 0.9, audioGlitchCount: 2, eventLoopLagMs: 500 };
+  const control = (choice: "auto" | "full" | "lite") => {
+    const applied: TierCapabilities[] = [];
+    let now = 0;
+    const made = new QualityControl({ choice, config: { stepDownSampleCount: 1, stepDownCooldownMs: 0 }, monoNow: () => (now += 1_000), fading: () => false, apply: (tier) => applied.push(tier) });
+    return { made, applied };
+  };
+
+  it("lightens the mix on a struggling device only when the listener chose Auto", () => {
+    const auto = control("auto");
+    auto.made.sample(strained);
+    auto.made.sample(strained);
+    expect(auto.applied.at(-1)?.allowTempoMatch).toBe(false);
+    const full = control("full");
+    full.made.sample(strained);
+    full.made.sample(strained);
+    expect(full.applied).toHaveLength(1);
+    expect(control("lite").applied[0]?.crossfadeMode).toBe("linear");
+  });
+
+  it("remembers the choice and survives a browser that keeps nothing", () => {
+    expect(storedQuality({ getItem: () => "lite" })).toBe("lite");
+    expect(storedQuality({ getItem: () => "other" })).toBe("auto");
+    expect(
+      storedQuality({
+        getItem: () => {
+          throw new Error("no");
+        },
+      }),
+    ).toBe("auto");
+  });
+
+  it("counts missed frames and late timers, and leaves a hidden page alone", () => {
+    expect(droppedShare([0, 16, 32, 48])).toBe(0);
+    expect(droppedShare([0, 16, 64])).toBeCloseTo(0.5);
+    expect(droppedShare([0, 16, 32, 36, 52, 68, 84])).toBe(0);
+    const seen: DeviceHealthSample[] = [];
+    let run: () => void = () => undefined;
+    let now = 0;
+    let hidden = false;
+    watchHealth({ setTimeout: (next) => ((run = next), 1), clearTimeout: () => undefined, requestFrame: undefined, monoNow: () => now, hidden: () => hidden }, () => 1_000, () => 3, (sample) => seen.push(sample));
+    now = 1_200;
+    run();
+    hidden = true;
+    run();
+    expect(seen[0]).toMatchObject({ eventLoopLagMs: 200, audioGlitchCount: 3 });
+    expect(seen[1]?.tabHidden).toBe(true);
+  });
+
+  it("fades two tracks so that together they stay as loud as one", () => {
+    const up = equalPower(0, 1);
+    const down = equalPower(1, 0);
+    for (let i = 0; i < up.length; i += 1) expect((up[i] ?? 0) ** 2 + (down[i] ?? 0) ** 2).toBeCloseTo(1);
   });
 });

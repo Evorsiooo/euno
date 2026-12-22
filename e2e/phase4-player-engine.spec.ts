@@ -59,7 +59,7 @@ async function startPlayer(page: Page, scenario: "two-tracks" | "broken-file"): 
         idleCheckIntervalMs: 15_000, deckPreRollMs: 400, rateRampStepMs: 50,
       clockSamples: 1,
       clockMaxRttMs: 2_000,
-      handoffFadeMs: 300, requestTimeoutSeconds: undefined,
+      handoffFadeMs: 300, tiers: {}, healthSampleMs: 5_000, requestTimeoutSeconds: undefined,
       },
     });
     window.__player = session;

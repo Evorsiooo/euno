@@ -151,6 +151,8 @@ export const DEVICE_TIERS_GROUP = defineGroup(
   "deviceTiers",
   "public",
   {
+    /** How often the player looks at how well the device is keeping up. */
+    sampleIntervalMs: int(5_000, 1_000, 600_000),
     stepDownCooldownMs: int(T.stepDownCooldownMs, 0, MS_DAY),
     stepUpCooldownMs: int(T.stepUpCooldownMs, 0, MS_DAY),
     stepDownSampleCount: int(T.stepDownSampleCount, 1, 1_000),
