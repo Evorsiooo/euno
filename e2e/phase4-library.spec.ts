@@ -257,6 +257,26 @@ test.describe("layout and keyboard", () => {
     await expect(panel.getByLabel("Title")).toHaveValue("Night");
   });
 
+  test("the menu, Back and Close ask before dropping typed changes", async ({ page }) => {
+    await open(page, fresh(), 1280, "light");
+    const menu = page.getByRole("navigation", { name: "Main" }).first();
+    const panel = page.getByRole("region", { name: "Edit track" });
+    // One step of history inside the app, so that Back has somewhere to go.
+    await menu.getByRole("link", { name: "Playlists" }).click();
+    await menu.getByRole("link", { name: "Library" }).click();
+    await page.getByRole("button", { name: "Edit Morning" }).click();
+    await panel.getByLabel("Title").fill("Morning, typed");
+    for (const leave of [() => menu.getByRole("link", { name: "Playlists" }).click(), () => page.goBack(), () => panel.getByRole("button", { name: "Close" }).click()]) {
+      await leave();
+      await page.getByRole("button", { name: "Keep editing" }).click();
+      await expect(page).toHaveURL(/\/admin\/library$/);
+      await expect(panel.getByLabel("Title")).toHaveValue("Morning, typed");
+    }
+    await menu.getByRole("link", { name: "Playlists" }).click();
+    await page.getByRole("button", { name: "Leave without saving" }).click();
+    await expect(page).toHaveURL(/\/admin\/playlists$/);
+  });
+
   test("the delete confirmation keeps Tab inside, Escape closes it and focus returns to Delete", async ({ page }) => {
     await open(page, fresh(), 375, "dark");
     await page.getByRole("checkbox", { name: "Select Morning" }).click();
