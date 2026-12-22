@@ -203,7 +203,10 @@ describe("microphone and show", () => {
       notify();
     };
     const live = () => move({ phase: "live", sinceMs: 1, reconnectUntilMs: null, ending: false, commandFailed: false });
-    return { mic: createMicControl(show, voice, open), voice, move, live };
+    const silent: (() => void)[] = [];
+    const unwatch = vi.fn();
+    const watch = (_track: MediaStreamTrack, onSilent: () => void) => (silent.push(onSilent), unwatch);
+    return { mic: createMicControl(show, voice, open, watch), voice, move, live, silent, unwatch };
   }
 
   it("does not go live without a microphone", async () => {
@@ -227,6 +230,18 @@ describe("microphone and show", () => {
     expect(mic.stopped).toBe(true);
     expect(t.voice.stop).toHaveBeenCalled();
     expect(t.mic.state()).toBe("none");
+  });
+
+  it("mutes on dead air, says so, and stops watching when the show ends", async () => {
+    const t = control(async () => track());
+    await t.mic.goLive(async () => t.live());
+    t.silent[0]!();
+    expect(t.mic.state()).toBe("silenced");
+    expect(t.voice.setMuted).toHaveBeenLastCalledWith(true);
+    t.mic.toggleMute();
+    expect(t.mic.state()).toBe("live");
+    t.move({ phase: "off", problem: null });
+    expect(t.unwatch).toHaveBeenCalled();
   });
 
   it("lets go of the microphone when the show does not start", async () => {

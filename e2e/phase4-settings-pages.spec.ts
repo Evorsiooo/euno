@@ -30,7 +30,7 @@ async function mock(page: Page): Promise<unknown[]> {
 test("Studio defaults saves what was typed, and only when something changed", async ({ page }) => {
   const saved = await mock(page);
   await openPage(page, "/admin/settings/studio-defaults", { width: 1280 }, "light");
-  const part = page.getByRole("form", { name: "Dead air and jingle pads" });
+  const part = page.getByRole("form", { name: "Microphone and jingle pads" });
   const save = part.getByRole("button", { name: "Save changes" });
   await expect(save).toHaveAttribute("aria-disabled", "true");
   await page.getByLabel("Number of jingle pads").fill("12");

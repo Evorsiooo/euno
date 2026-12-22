@@ -57,13 +57,14 @@ function Mic() {
   return (
     <Section title="Microphone">
       {mic === "refused" ? <Notice tone="error">{MIC_REFUSED}</Notice> : null}
+      {mic === "silenced" ? <Notice tone="warn">Music resumed after silence. Unmute to go back on air.</Notice> : null}
       {voice.listenersPaused ? <Notice tone="warn">Live voice is paused. Listeners hear music.</Notice> : null}
       {voice.status === "reconnecting" ? <Notice tone="warn">Reconnecting voice</Notice> : null}
       {voice.status === "unavailable" ? <Notice tone="warn">Live voice is not available. Listeners hear music.</Notice> : null}
       <div>
-        {mic === "live" || mic === "muted" ? (
+        {mic === "live" || mic === "muted" || mic === "silenced" ? (
           <Button variant="primary" onClick={() => studioMic.toggleMute()}>
-            {mic === "muted" ? "Unmute" : "Mute"}
+            {mic === "live" ? "Mute" : "Unmute"}
           </Button>
         ) : (
           <Button variant="primary" disabled={mic === "asking"} onClick={() => void studioMic.turnOn()}>

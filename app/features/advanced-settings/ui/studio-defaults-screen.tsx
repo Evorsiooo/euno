@@ -11,7 +11,7 @@ import { useUnsaved } from "./use-unsaved";
 /** The two parts of the page. The reconnect time is the studio's lease lifetime, so it is saved in that group. */
 const PARTS = [
   { key: "studioLease", title: "Reconnecting", only: ["defaultTtlSeconds"], about: "How long the studio is held for a DJ whose connection drops." },
-  { key: "studioDefaults", title: "Dead air and jingle pads", only: null, about: "These are saved now. The studio does not use them yet." },
+  { key: "studioDefaults", title: "Microphone and jingle pads", only: null, about: "The jingle pads are not in the Studio yet, so their number has no effect." },
 ] as const;
 
 function Part({ part, group, setDirty }: { part: (typeof PARTS)[number]; group: Described; setDirty: (key: string, dirty: boolean) => void }) {
