@@ -86,3 +86,18 @@ test("Up next is read again when the listener comes back to the page", async ({ 
   await show("visible");
   await expect.poll(() => asked).toBeGreaterThan(before);
 });
+
+for (const width of [375, 1280]) {
+  test(`dividers run the full width of the page and the player stays on screen, at ${width}px`, async ({ page }) => {
+    await stub(page);
+    await openPage(page, "/", { width }, "light");
+    await page.setViewportSize({ width, height: 700 });
+    await expect(main(page)).toContainText("Early Light");
+    const short = await main(page).evaluate((node) => {
+      const room = node.getBoundingClientRect().width;
+      return [...node.querySelectorAll("section")].filter((block) => block.getBoundingClientRect().width < room - 64).length;
+    });
+    expect(short).toBe(0);
+    await expect(page.getByRole("region", { name: "Player" })).toBeInViewport({ ratio: 1 });
+  });
+}

@@ -114,9 +114,11 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
             </footer>
           ) : null}
           {shell === "public" ? (
-            <Slot id="player.bar">
-              <PlayerBar />
-            </Slot>
+            <div className="sticky bottom-0 z-3">
+              <Slot id="player.bar">
+                <PlayerBar />
+              </Slot>
+            </div>
           ) : null}
         </div>
       </div>
