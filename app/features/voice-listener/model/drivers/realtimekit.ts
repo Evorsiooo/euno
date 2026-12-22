@@ -110,6 +110,7 @@ export function createRealtimeKitDriver(
       sync(next);
     },
     isAudioBlocked: () => audio.isBlocked(),
+    voiceTracks: () => audio.tracks(),
     resumeAudio: () => audio.resume(),
     setVolume: (volume: number) => audio.setVolume(volume),
     async disconnect(): Promise<void> {

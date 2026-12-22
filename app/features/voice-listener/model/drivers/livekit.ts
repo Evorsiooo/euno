@@ -15,6 +15,7 @@ export interface LiveKitRoomLike {
   startAudio(): Promise<void>;
 }
 export interface LiveKitTrackLike {
+  readonly mediaStreamTrack?: MediaStreamTrack;
   readonly kind: string;
   attach(): HTMLMediaElement;
   detach(): unknown;
@@ -71,6 +72,7 @@ export function createLiveKitDriver(lib: LiveKitModuleLike, host: { append(eleme
       }
       room = next;
     },
+    voiceTracks: () => [...attached.keys()].flatMap((track) => (track.mediaStreamTrack === undefined ? [] : [track.mediaStreamTrack])),
     isAudioBlocked: () => room !== null && !room.canPlaybackAudio,
     async resumeAudio(): Promise<void> {
       if (room !== null && !room.canPlaybackAudio) await room.startAudio().catch(() => undefined);

@@ -191,7 +191,16 @@ export function usePlayerVolume(): number {
   );
 }
 
+let duckGain = 1;
+
+/** How much of the music is heard under a live voice; 1 is all of it. */
+export function setPlayerDuck(gain: number): void {
+  duckGain = gain;
+  session?.setDuck(gain);
+}
+
 /** Applies the kept volume to a new session. */
 export function applyKeptVolume(created: PlaybackSession): void {
   created.setVolume(volumePercent / 100);
+  created.setDuck(duckGain);
 }

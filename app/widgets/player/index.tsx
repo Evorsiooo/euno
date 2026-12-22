@@ -5,7 +5,7 @@
  */
 import { useSession } from "../../features/account/model/sessionStore";
 import { useStationPlayer } from "../../features/player/model/controls";
-import { playerChannelId, usePlayerSnapshot, usePlayerVolume } from "../../features/player/model/runtime";
+import { setPlayerDuck, playerChannelId, usePlayerSnapshot, usePlayerVolume } from "../../features/player/model/runtime";
 import { useShowFollow } from "../../features/player/model/showFollow";
 import { PlayerBar as Bar } from "../../features/player/ui/player-bar";
 import { loadListenerDriver } from "../../features/voice-listener/model/drivers";
@@ -16,7 +16,7 @@ export function PlayerBar() {
   const { wantsPlay } = usePlayerSnapshot();
   const volume = usePlayerVolume();
   // Voice runs only while the listener is playing, so a paused listener uses none of the voice allowance.
-  const voice = useListenerVoice(playerChannelId(), wantsPlay, loadListenerDriver, volume / 100);
+  const voice = useListenerVoice(playerChannelId(), wantsPlay, loadListenerDriver, volume / 100, setPlayerDuck);
   // While a DJ is live their skips and queue changes reach this player within seconds.
   useShowFollow(voice.showLive, playerChannelId());
   // Asked only of a browser that signed in before, so a visitor's page makes no extra request.

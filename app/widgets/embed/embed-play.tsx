@@ -1,5 +1,5 @@
 import { togglePlayback, useListenerActivity, useStationPlayer } from "../../features/player/model/controls";
-import { currentSession, playerChannelId, usePlayerAvailable, usePlayerSnapshot, usePlayerVolume } from "../../features/player/model/runtime";
+import { setPlayerDuck, currentSession, playerChannelId, usePlayerAvailable, usePlayerSnapshot, usePlayerVolume } from "../../features/player/model/runtime";
 import { showsPause } from "../../features/player/model/wording";
 import { VoiceLine } from "../../features/player/ui/player-bar";
 import { loadListenerDriver } from "../../features/voice-listener/model/drivers";
@@ -16,7 +16,7 @@ export function EmbedPlay() {
   const snap = usePlayerSnapshot();
   const available = usePlayerAvailable();
   const volume = usePlayerVolume();
-  const voice = useListenerVoice(playerChannelId(), snap.wantsPlay, loadListenerDriver, volume / 100);
+  const voice = useListenerVoice(playerChannelId(), snap.wantsPlay, loadListenerDriver, volume / 100, setPlayerDuck);
   const pause = showsPause(snap.status, snap.wantsPlay);
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">

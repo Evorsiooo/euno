@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useStation } from "../../../entities/station/station";
 import { ListenerVoiceClient, type ListenerVoiceStatus } from "./client";
 import type { DriverLoader } from "./driver";
+import { startVoiceDucker } from "./duck";
+import { DUCK_FALLBACK, duckSettingsFromAnswer, type DuckSettings } from "../../../entities/voice/duck";
 import { LISTENER_VOICE_FALLBACK, listenerVoiceFromAnswer, type ListenerVoiceSettings } from "../../../entities/voice/settings";
 
 export type ListenerVoice = {
@@ -20,13 +22,14 @@ export type ListenerVoice = {
  * a hidden tab asks again. `volume` is `0` to `1`. `loadDriver` decides which provider libraries exist in this build; pass a
  * function that does not change between renders (a changed function restarts the client).
  */
-export function useListenerVoice(channelId: string, enabled: boolean, loadDriver: DriverLoader, volume: number): ListenerVoice {
+export function useListenerVoice(channelId: string, enabled: boolean, loadDriver: DriverLoader, volume: number, onDuck?: (gain: number) => void): ListenerVoice {
   const [status, setStatus] = useState<ListenerVoiceStatus>("off");
   const [showLive, setShowLive] = useState(false);
   const station = useStation();
   const timeoutRef = useRef(station.requestTimeoutSeconds);
   timeoutRef.current = station.requestTimeoutSeconds;
   const settingsRef = useRef<ListenerVoiceSettings>(LISTENER_VOICE_FALLBACK);
+  const duckRef = useRef<DuckSettings>(DUCK_FALLBACK);
   const clientRef = useRef<ListenerVoiceClient | null>(null);
   const volumeRef = useRef(volume);
   volumeRef.current = volume;
@@ -43,9 +46,11 @@ export function useListenerVoice(channelId: string, enabled: boolean, loadDriver
     if (!everWanted) return;
     const controller = new AbortController();
     fetch("/api/station-settings", { credentials: "same-origin", signal: controller.signal })
-      .then(async (response) => (response.status === 200 ? listenerVoiceFromAnswer(await response.json().catch(() => null)) : null))
-      .then((next) => {
-        if (next !== null) settingsRef.current = next;
+      .then(async (response) => {
+        if (response.status !== 200) return;
+        const body: unknown = await response.json().catch(() => null);
+        settingsRef.current = listenerVoiceFromAnswer(body);
+        duckRef.current = duckSettingsFromAnswer(body);
       })
       .catch(() => undefined);
     return () => controller.abort();
@@ -89,6 +94,12 @@ export function useListenerVoice(channelId: string, enabled: boolean, loadDriver
       setShowLive(false);
     };
   }, [channelId, enabled, loadDriver]);
+
+  const live = enabled && status === "live";
+  useEffect(() => {
+    if (!live || onDuck === undefined) return;
+    return startVoiceDucker({ tracks: () => clientRef.current?.voiceTracks() ?? [], settings: () => duckRef.current, onGain: onDuck });
+  }, [live, onDuck]);
 
   const isBlocked = useCallback(() => clientRef.current?.isAudioBlocked() ?? false, []);
   const resume = useCallback(() => void clientRef.current?.resumeAudio().catch(() => undefined), []);

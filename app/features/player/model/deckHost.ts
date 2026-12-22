@@ -74,6 +74,8 @@ export class DeckHost {
   private readonly o: DeckHostOptions;
   private readonly gains: Record<DeckId, { readonly gain: GainLike }>;
   private readonly master: { readonly gain: GainLike; connect(next: unknown): unknown };
+  /** After the volume: lowers the music under a live voice. */
+  private readonly duck: { readonly gain: GainLike; connect(next: unknown): unknown };
   private readonly generation: Record<DeckId, number> = { A: 0, B: 0 };
   private readonly expectedPause: Record<DeckId, boolean> = { A: false, B: false };
   private readonly rampTimer: Partial<Record<DeckId, number>> = {};
@@ -86,13 +88,15 @@ export class DeckHost {
     const { context, elements } = options;
     // Each deck has its own gain (fades run on the audio clock); both go through one master gain (the volume).
     this.master = context.createGain();
-    this.master.connect(context.destination);
     const makeGain = (deck: DeckId): { readonly gain: GainLike } => {
       const node = context.createGain();
       context.createMediaElementSource(elements[deck]).connect(node).connect(this.master);
       return node;
     };
     this.gains = { A: makeGain("A"), B: makeGain("B") };
+    this.duck = context.createGain();
+    this.duck.connect(context.destination);
+    this.master.connect(this.duck);
     for (const deck of ["A", "B"] as const) this.listen(deck);
     context.addEventListener("statechange", () => {
       if (context.state !== "running") this.o.send((now) => ({ type: "audio_interrupted", now }));
@@ -102,6 +106,14 @@ export class DeckHost {
   /** The listener's volume, `0` to `1`. It applies to both decks. */
   setVolume(volume: number): void {
     this.master.gain.value = Math.min(1, Math.max(0, volume));
+  }
+
+  setDuck(gain: number): void {
+    const target = Math.min(1, Math.max(0, gain));
+    // Eased where the browser can, so the step down is not a click.
+    const param = this.duck.gain as GainLike & { setTargetAtTime?: (value: number, at: number, constant: number) => unknown };
+    if (param.setTargetAtTime === undefined) param.value = target;
+    else param.setTargetAtTime(target, this.o.context.currentTime, 0.05);
   }
 
   /** Whether this device can change speed without changing pitch (tempo matching needs it). */

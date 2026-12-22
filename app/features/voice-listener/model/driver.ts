@@ -19,6 +19,8 @@ export interface ListenerVoiceDriver {
   isAudioBlocked?(): boolean;
   /** The listener's volume, `0` to `1`, for the voice. */
   setVolume?(volume: number): void;
+  /** The voice tracks being played now, for lowering the music under them. */
+  voiceTracks?(): readonly MediaStreamTrack[];
   /** Leaves. Safe to call twice and when never connected. */
   disconnect(): Promise<void>;
 }

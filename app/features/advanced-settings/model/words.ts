@@ -42,6 +42,13 @@ const LABELS: Readonly<Record<string, string>> = {
   padCount: "Number of jingle pads",
   micLowDb: "Audio check: too low under (dB)",
   micHighDb: "Audio check: too high over (dB)",
+  duckingEnabled: "Lower the music under the live voice",
+  duckMusicPercent: "Music level under the voice (percent)",
+  duckOpenDb: "Voice that lowers the music (dB)",
+  duckCloseDb: "Quiet that lets the music back (dB)",
+  duckAttackMs: "Time before the music lowers (ms)",
+  duckHoldMs: "Pause in talking the music waits out (ms)",
+  duckReleaseMs: "Time for the music to come back (ms)",
 };
 
 const UNITS: Readonly<Record<string, string>> = { ms: "ms", seconds: "seconds", minutes: "minutes", days: "days", bytes: "bytes", percent: "percent", db: "dB", lufs: "LUFS", px: "pixels" };

@@ -145,6 +145,10 @@ export class PlaybackSession {
     this.host.setVolume(volume);
   }
 
+  setDuck(gain: number): void {
+    this.host.setDuck(gain);
+  }
+
   /** Any sign the listener is there (a press, a key). Cheap; call it as often as you like. */
   noteActivity(): void {
     this.runAfk({ type: "activity", nowMonoMs: this.o.monoNow() });
