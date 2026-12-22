@@ -3,6 +3,7 @@ import { useGroup } from "../../../entities/settings/useGroup";
 import { Button } from "../../../shared/ui/button";
 import { Skeleton } from "../../../shared/ui/loading";
 import { ResultNotice } from "../../../shared/ui/result-notice";
+import { SaveBar } from "../../../shared/ui/save-bar";
 import { ErrorState } from "../../../shared/ui/states";
 import { toBody, toForm, type Form } from "../model/fields";
 import type { Described } from "../model/useDescribed";
@@ -49,9 +50,6 @@ function Fields({ group, title, initial, saver, onDirty }: FieldsProps) {
       ))}
       <ResultNotice result={saver.result} />
       <div className="flex min-w-0 flex-wrap gap-2">
-        <Button type="submit" variant="primary" disabled={saver.saving || !dirty} focusableWhenDisabled>
-          {saver.saving ? "Saving" : "Save changes"}
-        </Button>
         <Button
           type="button"
           onClick={() => {
@@ -64,6 +62,7 @@ function Fields({ group, title, initial, saver, onDirty }: FieldsProps) {
           {title.endsWith("defaults") ? "Reset to defaults" : `Reset ${title.replace(/^[A-Z](?=[a-z ])/, (first) => first.toLowerCase())} to defaults`}
         </Button>
       </div>
+      <SaveBar dirty={dirty} saving={saver.saving} onDiscard={() => { saver.clearResult(); setBad([]); setForm(baseline); }} />
     </form>
   );
 }

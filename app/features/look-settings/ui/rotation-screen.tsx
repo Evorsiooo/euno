@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Button } from "../../../shared/ui/button";
 import { TextField } from "../../../shared/ui/field";
 import { Section } from "../../../shared/ui/section";
 import { useGroup } from "../../../entities/settings/useGroup";
 import { ResultNotice } from "../../../shared/ui/result-notice";
+import { SaveBar } from "../../../shared/ui/save-bar";
 import { SettingsPage } from "../../../shared/ui/settings-page";
 import { badFields, FIELDS, rotationBody, rotationFromSettings, sameRotation, type RotationForm } from "../model/rotation";
 
@@ -60,9 +60,7 @@ function Form({ initial, onSave, onEdit, saving, result }: { initial: RotationFo
         ))}
       </Section>
       <ResultNotice result={result} />
-      <Button type="submit" variant="primary" disabled={saving} focusableWhenDisabled className="mt-4 self-start">
-        {saving ? "Saving" : "Save changes"}
-      </Button>
+      <SaveBar dirty={dirty} saving={saving} onDiscard={() => { onEdit(); setTried(false); setForm(baseline); }} />
     </form>
   );
 }

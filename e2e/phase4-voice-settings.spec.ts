@@ -129,7 +129,7 @@ test.describe("Voice settings page", () => {
 
   test("Enter in a field saves", async ({ page }) => {
     await open(page, fresh());
-    await page.getByLabel("Prepare backup at (percent)").focus();
+    await page.getByLabel("Prepare backup at (percent)").fill("65");
     await page.keyboard.press("Enter");
     await saved(page);
   });

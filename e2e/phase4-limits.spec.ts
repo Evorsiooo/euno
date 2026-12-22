@@ -62,6 +62,7 @@ for (const theme of THEMES) {
     test(`fits without sideways scrolling at ${width}px, ${theme}`, async ({ page }) => {
       await mock(page);
       await openPage(page, "/admin/settings/limits", { width }, theme);
+      await page.getByLabel("Check usage again after (seconds)").fill("61");
       await expect(page.getByRole("button", { name: "Save changes" })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     });

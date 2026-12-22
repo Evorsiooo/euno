@@ -32,7 +32,7 @@ test("Studio defaults saves what was typed, and only when something changed", as
   await openPage(page, "/admin/settings/studio-defaults", { width: 1280 }, "light");
   const part = page.getByRole("form", { name: "Microphone and jingle pads" });
   const save = part.getByRole("button", { name: "Save changes" });
-  await expect(save).toHaveAttribute("aria-disabled", "true");
+  await expect(save).toHaveCount(0);
   await page.getByLabel("Number of jingle pads").fill("12");
   await save.click();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();

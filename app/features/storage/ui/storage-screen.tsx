@@ -7,6 +7,7 @@ import { Skeleton } from "../../../shared/ui/loading";
 import { Notice } from "../../../shared/ui/notice";
 import { ProgressBar } from "../../../shared/ui/progress";
 import { ResultNotice } from "../../../shared/ui/result-notice";
+import { SaveBar } from "../../../shared/ui/save-bar";
 import { Section } from "../../../shared/ui/section";
 import { EmptyState, ErrorState } from "../../../shared/ui/states";
 import { Switch } from "../../../shared/ui/toggle";
@@ -87,9 +88,17 @@ function CapForm({ initial, saver, onDirty }: { initial: Saved; saver: ReturnTyp
       />
       <TextField label="Most storages that can be added" name="storage-most" inputMode="numeric" value={most} onChange={(e) => (edit(), setMost(e.target.value))} />
       <ResultNotice result={saver.result} />
-      <Button type="submit" variant="primary" disabled={saver.saving || !dirty} focusableWhenDisabled className="self-start">
-        {saver.saving ? "Saving" : "Save changes"}
-      </Button>
+      <SaveBar
+        dirty={dirty}
+        saving={saver.saving}
+        onDiscard={() => {
+          edit();
+          setBad(false);
+          setOn(saved.primaryEnabled);
+          setCap(gbText(saved.primarySoftCapBytes));
+          setMost(String(saved.maxAddedTargets));
+        }}
+      />
     </form>
   );
 }

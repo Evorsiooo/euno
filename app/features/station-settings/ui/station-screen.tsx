@@ -3,6 +3,7 @@ import { Button } from "../../../shared/ui/button";
 import { TextField } from "../../../shared/ui/field";
 import { Skeleton } from "../../../shared/ui/loading";
 import { Notice } from "../../../shared/ui/notice";
+import { SaveBar, useBaseline } from "../../../shared/ui/save-bar";
 import { ErrorState } from "../../../shared/ui/states";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { LogoForm } from "./logo-form";
@@ -35,8 +36,10 @@ function Form({ initial, saving, result, onSave }: { initial: StationForm; savin
   const [form, setForm] = useState(initial);
   // A fresh read (after Try again) replaces the values; typing never does.
   useEffect(() => setForm(initial), [initial]);
+  const saved = useBaseline(initial, result);
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    saved.sending(form);
     onSave(form);
   };
   const set = (key: keyof StationForm) => (event: { target: { value: string } }) => setForm({ ...form, [key]: event.target.value });
@@ -52,9 +55,7 @@ function Form({ initial, saving, result, onSave }: { initial: StationForm; savin
       </datalist>
       <TextField label="Request time limit (seconds)" name="station-timeout" inputMode="numeric" value={form.timeoutSeconds} onChange={set("timeoutSeconds")} hint="How long the sign-in screens wait for an answer before they give up." />
       <ResultNotice result={result} />
-      <Button type="submit" variant="primary" disabled={saving} focusableWhenDisabled className="self-start">
-        {saving ? "Saving" : "Save changes"}
-      </Button>
+      <SaveBar dirty={saved.dirty(form)} saving={saving} onDiscard={() => setForm(saved.baseline)} />
     </form>
   );
 }

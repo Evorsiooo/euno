@@ -413,7 +413,7 @@ Checked screen by screen on 2026-12-22 against the [layout rules](design-guide.m
 - [ ] **Schedule** (the schedule calendar): the grid matches; shows carry no picture or DJ, and a show has no way into the Studio.
 - [ ] **DJs and users** (the people table): no initials in rows; a Manage button where the reference opens the row.
 - [ ] **History** (a table page): filters sit in their own block instead of the page bar; no cover art.
-- [ ] **Settings pages** (settings with a save bar): each form has its own Save button in place; the floating save bar is missing.
+- [x] **Settings pages** (settings with a save bar): one floating bar with Discard and Save appears once something has changed.
 - [ ] **Audit log** (a table page): filters in their own block instead of the page bar.
 
 The reference's song ratings and reports pages have no Euno screen: they belong to later modules.
