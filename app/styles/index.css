@@ -175,3 +175,10 @@
 :root[data-lighter] :is(.motion-spin, .motion-pulse) {
   animation: none;
 }
+
+/* DM Sans digits keep no equal width, so clocks and number columns use the display font's, which do. */
+@layer components {
+  .tabular-nums {
+    font-family: var(--font-display);
+  }
+}

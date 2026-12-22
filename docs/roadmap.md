@@ -363,11 +363,11 @@ Open review findings for step 3:
 #### Whole phase and carried items
 - [ ] Every data screen has loading, empty (first run and no match), filled and error states with the listed timings (UX1, DG3)
 - [x] Studio, upload, Admin code is loaded only when needed, so listeners never download it (ADR3.1) (no phase named) Built: those screens are fetched when opened. An account known to be a listener's does not fetch the Studio's On air bar either (it may once, right after signing in) (R pr-155).
-- [ ] A test scans UI strings for forbidden words, not only server messages (ADR4.6)
+- [x] A test scans UI strings for forbidden words, not only server messages (ADR4.6) Built for the screens a visitor, listener or signed-out person sees.
 - [ ] A request id in server logs that a signed-out person can quote; one logger (ADR4.6, DG4, RM P2 step 12) (no phase named)
-- [ ] Digits of equal width for timers, BPM and meters (UX2, DG6)
+- [x] Digits of equal width for timers, BPM and meters (UX2, DG6)
 - [ ] `light-dark()` works or has a fallback on the oldest supported browsers (DG11)
-- [ ] Font licence text ships with the build (DG11) (no phase named)
+- [x] Font licence text ships with the build (DG11) (no phase named)
 - [ ] Focus ring contrast, 8 px spacing and dark overlays covered by tests; lint catches raw values in inline `style` (R phase-3-final)
 - [ ] A screen-reader pass on new screens (DG1, DG8)
 - [ ] Every new screen has screenshots at 320, 375, 768 and 1280 px and a keyboard-only run (DG8)
