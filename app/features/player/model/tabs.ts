@@ -19,6 +19,8 @@ export type TabsOptions = {
   readonly handoffFadeMs: number;
   readonly timers: { setInterval(run: () => void, ms: number): number; clearInterval(id: number): void };
   readonly monoNow: () => number;
+  /** Whether a tab of this station holds the lock already: a tab that has just been opened has heard no claim. */
+  readonly heldElsewhere?: () => Promise<boolean>;
 };
 
 export const tabLockName = (channelId: string): string => `euno-playback:${channelId}`;
@@ -72,7 +74,16 @@ export function keepOneTabPlaying(player: OwnedPlayer, o: TabsOptions): () => vo
     wanted = next;
     // A claim in the middle of a fade-out calls the fade off.
     if (next) stopFade();
-    driver.send({ type: next ? "claim" : "release" });
+    if (!next) return driver.send({ type: "release" });
+    void claim();
+  };
+  const claim = async (): Promise<void> => {
+    const held = o.heldElsewhere === undefined ? false : await o.heldElsewhere().catch(() => false);
+    // Pause may have been pressed while the browser was asked.
+    if (!wanted) return;
+    // Only the fact that there is another owner matters: it makes this tab fade in.
+    if (held) driver.send({ type: "peer_claim", peerTabId: "another" });
+    driver.send({ type: "claim" });
   };
   const unsubscribe = player.subscribe(follow);
   follow();

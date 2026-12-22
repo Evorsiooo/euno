@@ -79,6 +79,18 @@ describe("one playing tab", () => {
     expect(first.shares.at(-1)).toBe(1);
   });
 
+  it("fades a newly opened tab in when another one was playing", async () => {
+    const time = clock();
+    const p = fakePlayer();
+    keepOneTabPlaying(p.player, { tabId: "b", channelId: "default", locks: fakeLocks(), channel: undefined, handoffFadeMs: 300, timers: time.timers, monoNow: time.monoNow, heldElsewhere: () => Promise.resolve(true) });
+    p.set(true);
+    await flush();
+    await flush();
+    time.pass(330);
+    expect(p.shares).toContain(0);
+    expect(p.shares.at(-1)).toBe(1);
+  });
+
   it("plays on its own where the browser has no locks", () => {
     const time = clock();
     const p = fakePlayer();

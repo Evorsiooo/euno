@@ -147,6 +147,7 @@ export function ensureSession(): PlaybackSession | null {
     handoffFadeMs: config.settings.handoffFadeMs,
     timers: { setInterval: (run, ms) => window.setInterval(run, ms), clearInterval: (id) => window.clearInterval(id) },
     monoNow: () => performance.now(),
+    ...("locks" in navigator ? { heldElsewhere: async () => (await navigator.locks.query()).held?.some((lock) => lock.name === channelName) === true } : {}),
   });
   return session;
 }
