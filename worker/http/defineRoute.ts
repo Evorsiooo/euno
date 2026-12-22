@@ -1,3 +1,4 @@
+import { throughGates, type BotCheck } from "./botCheck";
 import type { Context, Hono } from "hono";
 import type { z } from "zod";
 import type {
@@ -96,6 +97,11 @@ export interface RouteDefinition<
   readonly authorize: (ctx: RouteAuthContext<TInput>) => boolean | Promise<boolean>;
   readonly rateLimit: RateLimitPolicy<TMethod, TAuth>;
   readonly inputSchema: z.ZodType<TInput>;
+  /**
+   * A public write that asks for the bot check when the admin has switched it on. A function answers whether this request
+   * needs one at all; it sees the body before it is validated and is only called while the check is on.
+   */
+  readonly botCheck?: true | ((ctx: { readonly bindings: TBindings; readonly body: unknown }) => Promise<boolean>);
   readonly handler: (ctx: RouteHandlerContext<TBindings, TInput>) => Response | Promise<Response>;
   /**
    * Names the audit entry for this route (ADR 0004). Used only when the route answered below 400
@@ -161,6 +167,8 @@ export interface RouteRuntimeDeps<TBindings> {
    * after the response where the host allows it, must not throw, and never delays the answer.
    */
   readonly afterRoute?: (event: { readonly path: string; readonly status: number }) => Promise<void>;
+  /** The bot check as it applies right now, or null when it is off. Must not throw. */
+  readonly botCheck?: () => Promise<BotCheck | null>;
   /** Optional audit sink. Best effort: it must not throw, and a failure never changes the answer. */
   readonly recordAudit?: (principal: SessionPrincipal, audit: RouteAudit) => Promise<void>;
 }
@@ -198,15 +206,15 @@ export function defineRoute<
           return jsonError(401, "UNAUTHORIZED", "Authentication required");
         }
 
-        const rateLimited = await enforceRateLimit(
-          definition.rateLimit,
+        const turnedAway = await throughGates(
           request,
-          principal,
-          bindings,
-          deps,
+          definition.botCheck === undefined ? undefined : deps.botCheck,
+          () => enforceRateLimit(definition.rateLimit, request, principal, bindings, deps),
+          () => deps.deriveActorKey(request, principal, bindings),
+          botCheckNeeded(definition.botCheck, bindings, request, policy.maxBodyBytes),
         );
-        if (rateLimited !== null) {
-          return rateLimited;
+        if (turnedAway !== null) {
+          return turnedAway;
         }
 
         const rawInput = await parseRawInput(definition.method, request, policy.maxBodyBytes);
@@ -254,6 +262,20 @@ export function defineRoute<
         return jsonError(500, "INTERNAL_ERROR", "An unexpected error occurred");
       }
     },
+  };
+}
+
+/** Reads a copy of the body, under the same size cap, for a route that decides from it whether a check is needed. */
+function botCheckNeeded<TBindings>(
+  rule: RouteDefinition<TBindings, HttpMethod, AuthPolicy, unknown>["botCheck"],
+  bindings: TBindings,
+  request: Request,
+  maxBodyBytes: number,
+): (() => Promise<boolean>) | undefined {
+  if (typeof rule !== "function") return undefined;
+  return async () => {
+    const raw = await parseRawInput("POST", request.clone() as Request, maxBodyBytes);
+    return rule({ bindings, body: raw.ok ? raw.data : undefined });
   };
 }
 

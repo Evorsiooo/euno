@@ -61,9 +61,19 @@ async function startPlayer(page: Page, scenario: "two-tracks" | "broken-file"): 
     });
     window.__player = session;
     // Play is pressed like a listener presses it: WebKit may never let the audio context start outside a click.
-    window.addEventListener("click", () => session.play(), { capture: true, once: true });
+    window.addEventListener("click", () => session.play(), { capture: true });
   }, { kind: scenario, url: SESSION_URL });
   await page.mouse.click(10, 10);
+}
+
+/**
+ * The status, pressing Play again while the browser has not answered the audio request, as a listener would: WebKit now
+ * and then never answers the first one, and the player asks again on every press.
+ */
+async function statusAsListener(page: Page): Promise<string | undefined> {
+  const status = await page.evaluate(() => window.__player?.getSnapshot().status);
+  if (status === "unlocking") await page.mouse.click(10, 10);
+  return status;
 }
 
 test("the player session plays a real file and hands over to the next track", async ({ page }) => {
@@ -71,7 +81,7 @@ test("the player session plays a real file and hands over to the next track", as
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
   await startPlayer(page, "two-tracks");
-  await expect.poll(() => page.evaluate(() => window.__player?.getSnapshot().status), { timeout: 10_000 }).toBe("playing");
+  await expect.poll(() => statusAsListener(page), { timeout: 10_000 }).toBe("playing");
   await expect.poll(() => page.evaluate(() => window.__player?.getSnapshot().current?.itemId)).toBe("a");
   await expect.poll(() => page.evaluate(() => window.__player?.getSnapshot().current?.itemId), { timeout: 10_000 }).toBe("b");
   expect(await page.evaluate(() => window.__player?.getSnapshot().status)).toBe("playing");
@@ -84,7 +94,7 @@ test("a missing file gives a generic recovering status, never an error on the pa
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
   await startPlayer(page, "broken-file");
-  await expect.poll(() => page.evaluate(() => window.__player?.getSnapshot().status), { timeout: 10_000 }).toBe("recovering");
+  await expect.poll(() => statusAsListener(page), { timeout: 10_000 }).toBe("recovering");
   await page.evaluate(() => window.__player?.close());
   expect(errors).toEqual([]);
 });

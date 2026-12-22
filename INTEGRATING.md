@@ -45,6 +45,8 @@ It answers with JSON: `timeZone`, `serverTimeUtcMs`, and `shows`, the shows from
 - Whether your host lets other sites frame `/embed`. This repository sets no frame-blocking header; a host or proxy in front of the station may add one.
 - How phones treat audio that starts inside a frame.
 
+If the station has its bot check switched on, a player of your own on another website cannot join live voice (the music is unaffected). The iframe player is not affected.
+
 ## Sign your site's users in to the station
 
 If you run the station and another website, people signed in there can be signed in to the station without a second password.

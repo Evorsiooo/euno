@@ -12,6 +12,7 @@ import { defineGroup, flag, int } from "./fields";
  * - `rateRampStepMs`: how often a tempo-matching speed ease-back is updated.
  * - `offAirRecheckMs`: while the station has nothing to play, how soon an open page looks again the first time.
  * - `offAirRecheckMaxMs`: each look that finds nothing doubles the wait, up to this.
+ * - `homeRefreshMs`: how often an open Home asks what is playing (doubled like the above while off air).
  */
 export const PLAYER_GROUP = defineGroup("player", "public", {
   idlePromptEnabled: flag(false),
@@ -22,6 +23,7 @@ export const PLAYER_GROUP = defineGroup("player", "public", {
   rateRampStepMs: int(50, 10, 5_000),
   offAirRecheckMs: int(30_000, 5_000, 600_000),
   offAirRecheckMaxMs: int(600_000, 5_000, 3_600_000),
+  homeRefreshMs: int(30_000, 10_000, 600_000),
 });
 
 /** Tab ownership: how playback moves between browser tabs of one station. */
