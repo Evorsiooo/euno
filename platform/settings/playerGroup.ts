@@ -13,6 +13,8 @@ import { defineGroup, flag, int } from "./fields";
  * - `offAirRecheckMs`: while the station has nothing to play, how soon an open page looks again the first time.
  * - `offAirRecheckMaxMs`: each look that finds nothing doubles the wait, up to this.
  * - `homeRefreshMs`: how often an open Home asks what is playing (doubled like the above while off air).
+ * - `replayPreloadMs`: how long before its time a replay fetches a file.
+ * - `replayDriftMs`: how far a replay's sound may be from where it should be before it jumps there.
  */
 export const PLAYER_GROUP = defineGroup("player", "public", {
   idlePromptEnabled: flag(false),
@@ -24,6 +26,8 @@ export const PLAYER_GROUP = defineGroup("player", "public", {
   offAirRecheckMs: int(30_000, 5_000, 600_000),
   offAirRecheckMaxMs: int(600_000, 5_000, 3_600_000),
   homeRefreshMs: int(30_000, 10_000, 600_000),
+  replayPreloadMs: int(10_000, 1_000, 120_000),
+  replayDriftMs: int(350, 50, 5_000),
 });
 
 /** Tab ownership: how playback moves between browser tabs of one station. */

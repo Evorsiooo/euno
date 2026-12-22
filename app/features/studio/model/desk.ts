@@ -15,6 +15,8 @@ export const SEND_EVERY_MS = 500;
 export type DeskView = { readonly on: boolean; /** The decks are stopped and listeners are getting the last of the show. */ readonly ending: boolean; readonly state: StudioSnapshot; readonly tracks: DeskTracks; readonly positions: Readonly<Record<StudioDeckId, number>> };
 
 export type DeskDeps = {
+  /** The station's pace for a moving fader, in ms. */
+  readonly sendEveryMs?: () => number;
   /** Sends one command of the live show. */
   readonly send: (command: CommandBody) => Promise<boolean>;
   /** Made at the DJ's first press on the desk, which is when a browser lets audio start. */
@@ -92,7 +94,7 @@ export function createDesk(deps: DeskDeps) {
     apply(command);
     const held = waiting.get(key);
     if (held !== undefined) held.command = command;
-    else waiting.set(key, { command, timer: setTimeout(() => flush(key), SEND_EVERY_MS) });
+    else waiting.set(key, { command, timer: setTimeout(() => flush(key), deps.sendEveryMs?.() ?? SEND_EVERY_MS) });
   };
 
   const run = (on: boolean): void => {

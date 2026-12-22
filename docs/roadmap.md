@@ -116,7 +116,7 @@ These phases are complete (their exit gates passed). The boxes are every promise
 - [x] CORS allow-list, body cap, anonymous rate limit by daily-rotating salted hash, no raw address stored (ADR4.5)
 - [x] Every error answer is generic; unknown user and wrong password look the same (ADR4.6)
 - [x] Usage metrics, batched counters, limits with soft and hard levels, master off switches, dated presets never applied silently, limits ship empty (ADR3.5)
-- [ ] Every tuning number is an admin setting (ADR3.5) Open: some browser-side timings are still fixed in code (player re-check while off air, live-show and desk polling, replay preload and drift, schedule screen tick).
+- [ ] Every tuning number is an admin setting (ADR3.5) Open: a few browser-side steps are still fixed in code (how often the desk, the replay player and the voice ducking look at their own state, the fallback wait of the live-show check, the tab fade step, the search typing pause, the schedule screen's clock redraw).
 - [x] Voice contract and router with Cloudflare, Daily and LiveKit adapters; prepare, switch, never switch back in a show; DJ never cut; "live voice paused" (ADR3.7)
 - [x] Clock route does no database work; public reads cached by declared parameters only (ADR4 notes)
 

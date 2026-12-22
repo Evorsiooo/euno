@@ -19,6 +19,7 @@ export type StudioSettings = {
   /** How far behind the DJ desk listeners run, in seconds. */
   readonly deskDelaySeconds: number;
   readonly deskDriftMs: number;
+  readonly deskSendEveryMs: number;
   /** How tracks are evened out, so the DJ hears the desk as listeners do. */
   readonly loudness: { readonly targetLufs?: number; readonly maxBoostDb?: number; readonly maxCutDb?: number };
   /** How many jingle pads the Live page shows. */
@@ -38,6 +39,7 @@ export const STUDIO_FALLBACK: StudioSettings = {
   livePollSeconds: 5,
   deskDelaySeconds: 8,
   deskDriftMs: 400,
+  deskSendEveryMs: 500,
   loudness: {},
   padCount: 8,
 };
@@ -86,6 +88,7 @@ export function studioSettingsFromAnswer(body: unknown): StudioSettings {
     voice: listenerVoiceFromAnswer(body),
     deskDelaySeconds: deskDelaySeconds({ deskDelaySeconds: protocol("deskDelaySeconds", 8), livePollSeconds: protocol("livePollSeconds", 5), syncCacheSeconds: protocol("syncCacheSeconds", 2) }),
     deskDriftMs: protocol("deskDriftMs", STUDIO_FALLBACK.deskDriftMs),
+    deskSendEveryMs: protocol("deskSendEveryMs", STUDIO_FALLBACK.deskSendEveryMs),
     loudness: loudnessFrom(body),
     deadAirEnabled: field(group, "deadAirEnabled") !== false,
     deadAirSeconds: numberAt("deadAirSeconds"),
