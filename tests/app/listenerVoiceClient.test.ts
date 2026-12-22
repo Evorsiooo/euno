@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { ListenerVoiceClient, listenAnswer, type ListenerVoiceStatus } from "../../app/features/voice-listener/model/client";
 import type { ListenerJoin, ListenerVoiceDriver } from "../../app/features/voice-listener/model/driver";
-import { LISTENER_VOICE_FALLBACK, listenerVoiceFromAnswer } from "../../app/features/voice-listener/model/settings";
+import { LISTENER_VOICE_FALLBACK, listenerVoiceFromAnswer } from "../../app/entities/voice/settings";
 
 const join = (provider: string, room: string, expires: number): ListenerJoin => ({
   providerId: provider,

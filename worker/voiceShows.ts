@@ -199,6 +199,21 @@ export class VoiceShowService {
     }
   }
 
+  /**
+   * What the live DJ's browser asks between joins: which provider the show is on, what is planned next, and whether
+   * listeners are paused. A listener's join can move the show, and the DJ has to follow. Issues no join, counts no use.
+   */
+  djState(channelId: string, participantId: string): Promise<{ readonly activeProviderId: string | null; readonly plan: DjJoinOutcome["plan"]; readonly listenersPaused: boolean }> {
+    return this.logged("dj state", async () => {
+      await this.djLease(channelId, participantId);
+      const { sessionIdleSeconds } = await this.voiceSettings();
+      const stored = await this.liveShow(channelId, sessionIdleSeconds);
+      if (stored === null) return { activeProviderId: null, plan: "start" as const, listenersPaused: false };
+      const plan = await this.options.router.plan(stored.state);
+      return { activeProviderId: stored.state.activeProviderId, plan: plan.action, listenersPaused: plan.listenersPaused };
+    });
+  }
+
   /** Gives a listener a join if a show is live and its provider has room; otherwise says why not. */
   joinAsListener(channelId: string, participantId: string): Promise<ListenerOutcome> {
     return this.logged("listener join", () => this.runListenerJoin(channelId, participantId));

@@ -1,16 +1,11 @@
+import type { VoiceJoin } from "../../../entities/voice/join";
+
 /**
  * What the listener client needs from one voice provider's browser library. A driver is loaded only when a join of its
  * `clientKind` arrives, so a station that never uses a provider never downloads it. Drivers hold no policy: when to join,
  * renew or leave is the client's job.
  */
-export type ListenerJoin = {
-  readonly providerId: string;
-  readonly clientKind: string;
-  readonly endpoint: string | null;
-  readonly token: string;
-  readonly expiresAtUtcMs: number;
-  readonly roomRef: string;
-};
+export type ListenerJoin = VoiceJoin;
 
 export interface ListenerVoiceDriver {
   /** Connects and starts playing the room's audio. Rejects when it cannot. Calls `onClosed` once if the connection later ends by itself. */

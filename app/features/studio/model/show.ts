@@ -1,5 +1,10 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { listenerVoiceFromAnswer, LISTENER_VOICE_FALLBACK } from "../../../entities/voice/settings";
 import { studioApi } from "./api";
+import { createMicControl, openMic, type MicState } from "./mic";
+import { loadPublisher } from "./publish";
+import { createDjVoice, type DjVoice } from "./voice";
+import { voiceApi } from "./voiceApi";
 import { createStudioSession, type Remembered, type StudioState } from "./session";
 
 /** One station, one channel: the same id the public player listens on. */
@@ -28,6 +33,36 @@ const remembered: Remembered = {
 
 /** The tab's one live show. It lives here, outside every screen, so moving between pages does not end it. */
 export const studioShow = createStudioSession({ api: studioApi(CHANNEL_ID), remembered });
+
+let timings = LISTENER_VOICE_FALLBACK;
+let timingsRead = false;
+
+/** The admin's voice timings, read once, the first time a show goes on. The seeds apply until it answers. */
+function readTimings(): void {
+  if (timingsRead) return;
+  timingsRead = true;
+  void fetch("/api/station-settings", { credentials: "same-origin" })
+    .then(async (response) => {
+      if (response.status === 200) timings = listenerVoiceFromAnswer(await response.json().catch(() => null));
+    })
+    .catch(() => {
+      timingsRead = false;
+    });
+}
+
+export const studioVoice = createDjVoice({ api: voiceApi(CHANNEL_ID), loadPublisher, settings: () => timings });
+export const studioMic = createMicControl(studioShow, studioVoice, openMic);
+studioShow.subscribe(() => {
+  if (studioShow.state().phase === "live") readTimings();
+});
+
+export function useStudioMic(): MicState {
+  return useSyncExternalStore(studioMic.subscribe, studioMic.state, studioMic.state);
+}
+
+export function useDjVoice(): DjVoice {
+  return useSyncExternalStore(studioVoice.subscribe, studioVoice.state, studioVoice.state);
+}
 
 /** The show's state. Mounting it picks up a show this tab had before a reload; a tab that was not live asks nothing. */
 export function useStudioShow(): StudioState {

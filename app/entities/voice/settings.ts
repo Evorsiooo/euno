@@ -6,8 +6,8 @@ import {
   DEFAULT_LISTENER_VOICE_RETRY_JITTER,
   DEFAULT_LISTENER_VOICE_RETRY_MAX_MS,
   LISTENER_VOICE_BOUNDS as B,
-} from "../../../../core";
-import { field } from "../../../entities/session/json";
+} from "../../../core";
+import { field } from "../session/json";
 
 export type ListenerVoiceSettings = {
   readonly heartbeatIntervalMs: number;
