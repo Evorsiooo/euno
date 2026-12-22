@@ -7,9 +7,9 @@ import { openPage, THEMES, WIDTHS } from "./uiHelpers";
 type RuntimeModule = typeof RuntimeNs;
 const RUNTIME_URL = "/app/features/player/model/runtime.ts";
 
-async function configure(page: Page, withTrackText: boolean): Promise<void> {
+async function configure(page: Page, withTrackText: boolean, title = "Slow Morning"): Promise<void> {
   await page.evaluate(
-    async ({ url, withText }) => {
+    async ({ url, withText, title }) => {
       const mod = (await import(/* @vite-ignore */ url)) as RuntimeModule;
       const wav = (seconds: number): string => {
         const rate = 8_000;
@@ -28,10 +28,10 @@ async function configure(page: Page, withTrackText: boolean): Promise<void> {
       const items = [{ channelId: "default", itemId: "a", trackId: "a", mediaUrl: url1, startUtcMs: t0 - 5_000, durationMs: 55_000, cueInMs: 0, integratedLufs: null, truePeakDb: null, isJingle: false }];
       mod.configurePlayer({
         sources: { fetchServerTime: () => Promise.resolve(Date.now()), fetchTimeline: () => Promise.resolve(items) },
-        ...(withText ? { trackInfo: () => ({ title: "Slow Morning", artist: "The Quiet Hours", album: "Late Sessions", coverUrl: null }) } : {}),
+        ...(withText ? { trackInfo: () => ({ title, artist: withText && title !== "Slow Morning" ? title : "The Quiet Hours", album: "Late Sessions", coverUrl: null }) } : {}),
       });
     },
-    { url: RUNTIME_URL, withText: withTrackText },
+    { url: RUNTIME_URL, withText: withTrackText, title },
   );
 }
 
@@ -89,7 +89,7 @@ for (const theme of THEMES) {
       await openPage(page, "/", { width }, theme);
       await configure(page, true);
       await page.evaluate(() => {
-        for (const el of document.querySelectorAll('section[aria-label="Player"] span.break-anywhere')) {
+        for (const el of document.querySelectorAll('section[aria-label="Player"] span.truncate')) {
           if (el.children.length === 0 && el.textContent !== null && el.textContent.includes("Slow")) el.textContent = "Averyveryverylongfilenamewithoutanyspacesatalltoseewrappingg";
         }
       });
@@ -269,4 +269,15 @@ test("pressing Play in a second tab stops the first one", async ({ page, context
   await play(second);
   await expect(bar(page).getByRole("button", { name: "Play", exact: true })).toBeVisible();
   await expect(bar(second).getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+});
+
+test("a long song title leaves the pinned player within the space kept free for it", async ({ page }) => {
+  await openPage(page, "/", { width: 320 }, "light");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await configure(page, true, "A very long song title that goes on and on ".repeat(6));
+  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+  await expect(bar(page)).toContainText("A very long song title");
+  await expect(bar(page)).toContainText("Auto-DJ");
+  const kept = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom));
+  expect((await bar(page).boundingBox())?.height ?? Infinity).toBeLessThanOrEqual(kept);
 });

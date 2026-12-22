@@ -27,10 +27,24 @@ function Cover({ url }: { url: string | null }) {
 
 const barTitle = (view: PlayerView): string => (view.available ? view.title : "This station is not on air yet.");
 
-function barLine(view: PlayerView, mode: string): string {
-  if (view.checking) return "Connecting";
-  if (!view.available) return "";
-  return `${view.artist === "" ? "" : `${view.artist} · `}${mode}`;
+function barLine(view: PlayerView, mode: string): { artist: string; mode: string } {
+  if (view.checking) return { artist: "", mode: "Connecting" };
+  if (!view.available) return { artist: "", mode: "" };
+  return { artist: view.artist, mode };
+}
+
+/** A song's name keeps to one line in the bar, so the bar never grows over the page; Now playing shows it in full. */
+function BarWords({ view, mode }: { view: PlayerView; mode: string }) {
+  const line = barLine(view, mode);
+  return (
+    <span className="flex min-w-0 flex-1 flex-col">
+      <span className={`min-w-0 text-body font-semibold ${view.available ? "truncate" : "break-anywhere"}`}>{barTitle(view)}</span>
+      <span className="flex min-w-0 text-caption text-fg-muted">
+        {line.artist === "" ? null : <span className="truncate">{line.artist}</span>}
+        <span className="shrink-0 whitespace-pre">{line.artist === "" ? line.mode : ` · ${line.mode}`}</span>
+      </span>
+    </span>
+  );
 }
 
 /** The bar at the bottom of every Public screen. Pure: it shows what it is given. */
@@ -42,10 +56,7 @@ export function PlayerBarView({ view, voice, isAdmin = false, onToggle, onOpen }
       <div className="flex min-w-0 items-center gap-3">
         <Button variant="quiet" onClick={onOpen} className="!justify-start !text-fg min-w-0 flex-1 gap-3 !px-0 text-left" aria-label="Open now playing">
           <Cover url={view.coverUrl} />
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="min-w-0 text-body font-semibold break-anywhere">{barTitle(view)}</span>
-            <span className="min-w-0 text-caption text-fg-muted break-anywhere">{barLine(view, words.mode)}</span>
-          </span>
+          <BarWords view={view} mode={words.mode} />
         </Button>
         {view.status === "failed" ? (
           <Button variant="primary" onClick={onToggle}>

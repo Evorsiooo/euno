@@ -182,6 +182,25 @@ test.describe("Live layout", () => {
 });
 
 test.describe("Queue", () => {
+  test("offers Mute in the page bar as soon as the card's own is under the column's head", async ({ page }) => {
+    await open(page, fresh());
+    await page.setViewportSize({ width: 1280, height: 500 });
+    await goLive(page);
+    const column = page.getByRole("region", { name: "On air" });
+    const bar = page.locator("main header").getByRole("button", { name: "Mute" });
+    await expect(bar).toHaveCount(0);
+    await column.hover();
+    // Just far enough for the head to cover the card's button, then to the bottom of the column.
+    const head = (await column.getByRole("heading", { name: "On air" }).boundingBox())!;
+    const card = (await column.getByRole("button", { name: "Mute" }).boundingBox())!;
+    for (const distance of [card.y + card.height - (head.y + head.height), 2000]) {
+      await page.mouse.wheel(0, distance);
+      await expect(bar).toBeInViewport();
+    }
+    await page.mouse.wheel(0, -4000);
+    await expect(bar).toHaveCount(0);
+  });
+
   test("keeps Mute on the DJ's card, and in the page bar once the card is scrolled away", async ({ page }) => {
     await open(page, fresh(), 375);
     await goLive(page);
