@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SqlLibraryStore } from "../../platform/adapters/library";
 import { SqlStudioSessionStore } from "../../platform/adapters/studio";
 import { makePrincipal, type SessionPrincipal } from "../../platform/contracts";
 import { createStudioCommandLog } from "../../core/studio/commandLog";
@@ -36,6 +37,15 @@ interface Sync {
 function build() {
   const services = makeServices();
   const studioSessions = createStudioSessionService(services.coordinator, services.usage, () => {});
+  const library = new SqlLibraryStore(services.usage.database);
+  const addTrack = async (id: string, isJingle = false) => {
+    await services.usage.database.execute(
+      "INSERT INTO stored_objects (id, target_id, object_key, content_hash_sha256, bytes, content_type, ref_count, created_at_utc_ms) VALUES (?, 'main', ?, ?, 10, 'audio/mpeg', 1, 1)",
+      [`obj-${id}`, `audio/${id}`, `hash-${id}`],
+    );
+    const cues = { startMs: null, introMs: null, outroMs: null, endMs: null };
+    await library.add({ id, storedObjectId: `obj-${id}`, title: id, artist: "A", album: "B", durationMs: 1000, bpm: null, energy: null, camelotKey: null, integratedLufs: null, cues, isJingle, allowLoopMix: false, createdAtUtcMs: isJingle ? 2 : 1 });
+  };
   const appFor = (principal: SessionPrincipal | null) => {
     const app = new Hono<{ Bindings: Record<string, never> }>();
     const deps = {
@@ -45,7 +55,13 @@ function build() {
       checkRateLimit: () => Promise.resolve({ allowed: true, remaining: 1, resetAtUtcMs: T0 }),
       deriveActorKey: () => Promise.resolve("actor"),
     };
-    const routes = createApiRoutes<Record<string, never>>({ resolveStudioSessions: () => studioSessions, resolveSettings: () => services.settings });
+    const resolveLibrary = () => ({
+      settings: () => services.settings.get("library"),
+      list: async (query: Parameters<typeof library.list>[0] extends infer Q ? Omit<Q, "limit"> : never) => ({ tracks: await library.list({ ...query, limit: 10 }), more: false }),
+      edit: () => Promise.resolve("done" as const),
+      remove: () => Promise.resolve(),
+    });
+    const routes = createApiRoutes<Record<string, never>>({ resolveStudioSessions: () => studioSessions, resolveSettings: () => services.settings, resolveLibrary });
     registerRoutes(app, routes, deps);
     return app;
   };
@@ -57,7 +73,8 @@ function build() {
     const res = await appFor(null).request("/api/studio/sync?channelId=main");
     return { res, body: await res.json<Sync>() };
   };
-  return { services, studioSessions, lease, send, sync };
+  const tracks = (principal: SessionPrincipal | null, query: string) => appFor(principal).request(`/api/studio/tracks?${query}`);
+  return { services, studioSessions, lease, send, sync, addTrack, tracks };
 }
 
 const dj = who("dj-a", "dj");
@@ -68,6 +85,7 @@ const duck = (ducked: boolean) => ({ type: "autodj.duck", payload: { ducked, tar
 /** A live show under dj-a. */
 async function live() {
   const t = build();
+  await t.addTrack("track-1");
   const epoch = await t.lease("dj-a");
   const res = await t.send(dj, { channelId: "main", epoch, command: start });
   expect(res.status).toBe(200);
@@ -154,6 +172,30 @@ describe("studio command and sync routes", () => {
     expect((await s.command(start)).status).toBe(409);
     expect((await s.command({ type: "deck.gain", payload: { deckId: "A", gainDb: 500 } })).status).toBe(400);
     expect((await s.command({ type: "nothing", payload: {} })).status).toBe(400);
+  });
+
+  it("refuses a command naming a track that is not in the library", async () => {
+    const t = await live();
+    for (const command of [
+      { type: "deck.load", payload: { deckId: "A", trackId: "gone" } },
+      { type: "autodj.queue", payload: { trackId: "gone", position: "next" } },
+      { type: "soundboard.trigger", payload: { padId: "1", clipTrackId: "gone" } },
+    ]) {
+      expect((await t.command(command)).status).toBe(400);
+    }
+    expect((await t.command({ type: "autodj.queue", payload: { trackId: "track-1", position: "next" } })).status).toBe(200);
+  });
+
+  it("lets a DJ of the channel look up tracks and jingles, and no one else", async () => {
+    const t = build();
+    await t.addTrack("song");
+    await t.addTrack("sting", true);
+    expect((await t.tracks(null, "channelId=main")).status).toBe(401);
+    expect((await t.tracks(who("x", "listener"), "channelId=main")).status).toBe(403);
+    expect((await t.tracks(who("dj-c", "dj", ["other"]), "channelId=main")).status).toBe(403);
+    const res = await t.tracks(dj, "channelId=main&jingle=yes");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(await res.json()).toEqual({ ok: true, next: null, tracks: [{ id: "sting", title: "sting", artist: "A", durationMs: 1000, cues: { startMs: null, introMs: null, outroMs: null, endMs: null }, isJingle: true }] });
   });
 
   it("ends the show when its lease ends: released, expired or taken over", async () => {
