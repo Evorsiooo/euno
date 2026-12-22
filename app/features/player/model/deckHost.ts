@@ -1,53 +1,8 @@
 import { mediaMs, type DeckId, type MonoMs, type PlaybackCommand, type PlaybackEvent } from "../../../../core";
+import type { AudioContextLike, DeckElement, DeckTimers, GainLike, SoundSource } from "./audioParts";
+import { equalPower } from "./fadeCurve";
 
-/** The part of an audio element the player uses. A real `HTMLAudioElement` fits; tests pass a fake. */
-export interface DeckElement {
-  src: string;
-  crossOrigin?: string | null;
-  preload: string;
-  currentTime: number;
-  playbackRate: number;
-  preservesPitch: boolean;
-  readonly duration: number;
-  readonly ended: boolean;
-  play(): Promise<void>;
-  pause(): void;
-  load(): void;
-  removeAttribute(name: string): void;
-  addEventListener(type: string, listener: () => void, options?: { once?: boolean }): void;
-}
-
-export interface GainLike {
-  cancelScheduledValues(time: number): unknown;
-  setValueAtTime(value: number, time: number): unknown;
-  linearRampToValueAtTime(value: number, time: number): unknown;
-  value: number;
-}
-
-/** A one-off sound source, as far as a jingle needs it. */
-type SoundSource = { buffer: unknown; onended: unknown; connect(next: unknown): unknown; start(): void; stop(): void };
-
-/** The part of the Web Audio context the player uses. */
-export interface AudioContextLike {
-  readonly currentTime: number;
-  readonly state: string;
-  resume(): Promise<void>;
-  createGain(): { readonly gain: GainLike; connect(next: unknown): unknown };
-  createMediaElementSource(element: DeckElement): { connect(next: unknown): { connect(next: unknown): unknown } };
-  readonly destination: unknown;
-  addEventListener(type: "statechange", listener: () => void): void;
-  /** For jingle pads; a context without them plays none. */
-  decodeAudioData?(data: ArrayBuffer): Promise<unknown>;
-  createBufferSource?(): unknown;
-}
-
-/** Timers the host uses. Tests replace them. */
-export interface DeckTimers {
-  setTimeout(run: () => void, ms: number): number;
-  clearTimeout(id: number): void;
-  setInterval(run: () => void, ms: number): number;
-  clearInterval(id: number): void;
-}
+export type { AudioContextLike, DeckElement, DeckTimers, GainLike };
 
 export type SendEvent = (build: (now: MonoMs) => PlaybackEvent) => void;
 
@@ -329,8 +284,9 @@ export class DeckHost {
       g.cancelScheduledValues(0);
       g.setValueAtTime(from, context.currentTime);
       g.setValueAtTime(from, when);
-      if (fadeS > 0) g.linearRampToValueAtTime(to, when + fadeS);
-      else g.setValueAtTime(to, when);
+      if (fadeS <= 0) g.setValueAtTime(to, when);
+      else if (cmd.curve === "equal_power" && g.setValueCurveAtTime !== undefined) g.setValueCurveAtTime(equalPower(from, to), when, fadeS);
+      else g.linearRampToValueAtTime(to, when + fadeS);
     };
     this.outgoing[cmd.toDeck] = { deck: cmd.fromDeck, gain: cmd.fromGain };
     ramp(cmd.toDeck, 0, cmd.toGain);

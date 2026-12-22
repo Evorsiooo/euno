@@ -122,7 +122,7 @@ async function configureWith(page: Page, settings: Record<string, unknown>, brok
   );
 }
 
-const SETTINGS = { machine: { reconnectBaseDelayMs: 100, maxReconnectAttempts: 1 }, afk: { enabled: false, idlePromptAfterMs: 7_200_000, autoPauseAfterPromptMs: 300_000 }, idleCheckIntervalMs: 200, deckPreRollMs: 400, rateRampStepMs: 50, requestTimeoutSeconds: undefined, clockSamples: 1, clockMaxRttMs: 2_000, handoffFadeMs: 300 };
+const SETTINGS = { machine: { reconnectBaseDelayMs: 100, maxReconnectAttempts: 1 }, afk: { enabled: false, idlePromptAfterMs: 7_200_000, autoPauseAfterPromptMs: 300_000 }, idleCheckIntervalMs: 200, deckPreRollMs: 400, rateRampStepMs: 50, requestTimeoutSeconds: undefined, clockSamples: 1, clockMaxRttMs: 2_000, handoffFadeMs: 300, tiers: {}, healthSampleMs: 5_000 };
 
 test("the idle question appears, Keep listening clears it, silence pauses the sound", async ({ page }) => {
   // The player applies the station's settings whenever they arrive; a late answer would replace the ones set below.

@@ -20,7 +20,7 @@ These come before everything below. Euno's Studio and Admin follow a station adm
 
 | Shape | Use it for | How it is built |
 |---|---|---|
-| Live desk | running a show | page bar with state and actions; three columns, each with its own head and scroll: who is on and the pads, the music, what to add; on a tablet two columns, with what to add under the music so what is playing stays on screen (`Workspace`, `Column`, `Panel`) |
+| Live desk | running a show | page bar with state and actions; three columns, each with its own head and scroll: who is on (with the controls for that person on their card) and the pads, the music, what to add; on a tablet two columns, with what to add under the music so what is playing stays on screen (`Workspace`, `Column`, `Panel`) |
 | List with detail | one thing picked from many, read or edited at length | list column, the thing beside it; on a narrow window the thing replaces the list |
 | Table | many rows to scan, filter and act on | edge-to-edge table under the page bar; filters in the bar; a strip for selected rows; editing in the column or the side panel |
 | Calendar | anything placed in time | the grid fills the screen |

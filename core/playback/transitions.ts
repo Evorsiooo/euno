@@ -49,6 +49,7 @@ function scheduleFade(run: Run, from: DeckId, to: DeckId, current: TimelineItem,
     outgoingIsJingle: current.isJingle,
     incomingIsJingle: next.isJingle,
     tierCapabilities: run.state.tier,
+    minimalMaxCrossfadeMs: run.cfg.minimalMaxCrossfadeMs,
   });
   const late = serverNow - next.startUtcMs > run.cfg.lateFadeToleranceMs;
   const startsAt = late ? serverNow : next.startUtcMs;
