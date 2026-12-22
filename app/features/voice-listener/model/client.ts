@@ -1,7 +1,8 @@
 import { field } from "../../../entities/session/json";
+import { readJoin } from "../../../entities/voice/join";
 import { requestLimit } from "../../../entities/session/requestLimit";
 import type { DriverLoader, ListenerJoin, ListenerVoiceDriver } from "./driver";
-import type { ListenerVoiceSettings } from "./settings";
+import type { ListenerVoiceSettings } from "../../../entities/voice/settings";
 
 /**
  * What the listener sees: `off` no live voice; `paused` voice allowance used up (music goes on); `connecting` asking or
@@ -24,19 +25,6 @@ export type ListenerVoiceDeps = {
 };
 
 type Answer = { readonly kind: "off" } | { readonly kind: "paused" } | { readonly kind: "joined"; readonly join: ListenerJoin } | { readonly kind: "failed" };
-
-function readJoin(join: unknown): ListenerJoin | null {
-  const providerId = field(join, "providerId");
-  const clientKind = field(join, "clientKind");
-  const endpoint = field(join, "endpoint");
-  const token = field(join, "token");
-  const expiresAtUtcMs = field(join, "expiresAtUtcMs");
-  const roomRef = field(join, "roomRef");
-  if (typeof providerId !== "string" || typeof clientKind !== "string" || typeof token !== "string") return null;
-  if (typeof roomRef !== "string" || typeof expiresAtUtcMs !== "number") return null;
-  if (endpoint !== null && typeof endpoint !== "string") return null;
-  return { providerId, clientKind, endpoint, token, expiresAtUtcMs, roomRef };
-}
 
 /** Reads the answer of `POST /api/voice/listen`. Anything unexpected is a failure. Exported for tests. */
 export function listenAnswer(status: number, body: unknown): Answer {

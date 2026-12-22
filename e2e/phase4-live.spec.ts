@@ -9,7 +9,24 @@ type Mock = { role: "admin" | "dj"; heldBy: string | null; live: boolean; renewS
 const fresh = (over: Partial<Mock> = {}): Mock => ({ role: "dj", heldBy: null, live: false, renewStatus: 200, commands: [], releases: [], ...over });
 const HELD = { ok: true, lease: { epoch: 1 }, ttlSeconds: 4 };
 
+/** A stand-in microphone: the browsers under test have none. `mic=no` in the address refuses it. */
+async function fakeMicrophone(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const track = () => ({ enabled: true, kind: "audio", stop: () => {}, clone: track, addEventListener: () => {} });
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: () =>
+          window.localStorage.getItem("no-mic") === null ? Promise.resolve({ getAudioTracks: () => [track()] }) : Promise.reject(new Error("NotAllowedError")),
+      },
+    });
+  });
+}
+
 async function mockStudio(page: Page, mock: Mock): Promise<void> {
+  await fakeMicrophone(page);
+  // Voice is left unanswered here, as on a station with no provider: the show goes on without it.
+  await page.route("**/api/studio/voice/**", (route) => json(route, 503, { ok: false }));
   await page.route("**/api/station-settings", (route) => json(route, 200, { ok: true, settings: {} }));
   await page.route("**/api/auth/session", (route) => json(route, 200, { ok: true, user: { username: "sam", role: mock.role } }));
   await page.route("**/api/studio/sync?**", (route) => json(route, 200, mock.live ? { ok: true, live: true, sessionId: "show-1" } : { ok: true, live: false }));
@@ -67,6 +84,27 @@ test.describe("Live page", () => {
     await expect(page.getByText("OFF AIR")).toBeVisible();
     await expect(page.locator("[data-onair]")).toHaveCount(0);
     expect(mock.commands).toEqual(["broadcast.start", "broadcast.end"]);
+  });
+
+  test("mutes and unmutes, and says when voice is not available", async ({ page }) => {
+    await open(page, fresh());
+    await goLive(page);
+    await expect(page.getByText("Live voice is not available. Listeners hear music.")).toBeVisible();
+    await page.getByRole("button", { name: "Mute", exact: true }).click();
+    await expect(page.locator("[data-onair]")).toContainText("Muted");
+    await page.getByRole("button", { name: "Unmute" }).click();
+    await expect(page.locator("[data-onair]")).toContainText("Mic live");
+  });
+
+  test("does not go live when the microphone is refused", async ({ page }) => {
+    const mock = fresh();
+    await open(page, mock);
+    await page.evaluate(() => window.localStorage.setItem("no-mic", "1"));
+    await page.getByRole("button", { name: "Go live" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Go live" }).click();
+    await expect(page.getByText("Microphone access is off. Allow it in your browser, then try again.")).toBeVisible();
+    await expect(page.locator("[data-onair]")).toHaveCount(0);
+    expect(mock.commands).toEqual([]);
   });
 
   test("carries on after a reload", async ({ page }) => {

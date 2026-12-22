@@ -53,6 +53,16 @@ describe("voice routes", () => {
     }
   });
 
+  it("tells the DJ where the show is without issuing a join", async () => {
+    const { post } = routes(principal("admin"));
+    const before = await (await post("/api/studio/voice/state", { channelId: "main" })).json();
+    expect(before).toEqual({ ok: true, activeProviderId: null, plan: "start", listenersPaused: false });
+    await post("/api/studio/voice/join", { channelId: "main" });
+    const during = await (await post("/api/studio/voice/state", { channelId: "main" })).json();
+    expect(during).toEqual({ ok: true, activeProviderId: "a", plan: "stay", listenersPaused: false });
+    expect((await routes(principal("listener")).post("/api/studio/voice/state", { channelId: "main" })).status).toBe(403);
+  });
+
   it("rejects bad input with the generic 400", async () => {
     const { post } = routes(principal("admin"));
     for (const body of [{}, { channelId: "bad id!" }, { channelId: "main", role: "guest" }, { channelId: "main", role: "listener" }]) {

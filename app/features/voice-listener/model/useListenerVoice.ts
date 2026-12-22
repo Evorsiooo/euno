@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useStation } from "../../../entities/station/station";
 import { ListenerVoiceClient, type ListenerVoiceStatus } from "./client";
 import type { DriverLoader } from "./driver";
-import { LISTENER_VOICE_FALLBACK, listenerVoiceFromAnswer, type ListenerVoiceSettings } from "./settings";
+import { LISTENER_VOICE_FALLBACK, listenerVoiceFromAnswer, type ListenerVoiceSettings } from "../../../entities/voice/settings";
 
 export type ListenerVoice = {
   readonly status: ListenerVoiceStatus;
