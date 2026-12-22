@@ -62,7 +62,7 @@ async function open(page: Page, mock: Mock, width = 1280, theme: "light" | "dark
   await openPage(page, "/admin/users", { width, height: 800 }, theme);
 }
 const fresh = (over: Partial<Mock> = {}): Mock => ({ list: people(), pageSize: 50, posts: [], ...over });
-const row = (page: Page, name: string) => page.getByRole("row", { name: new RegExp(`^${name}\\b`) });
+const row = (page: Page, name: string) => page.getByRole("row", { name: new RegExp(`^(Manage )?${name}\\b`) });
 
 test.describe("list and filter", () => {
   test("shows everyone in order, marks the signed-in admin and gives that row no actions", async ({ page }) => {

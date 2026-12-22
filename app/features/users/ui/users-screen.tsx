@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button } from "../../../shared/ui/button";
 import { cx } from "../../../shared/ui/cx";
+import { Avatar } from "../../../shared/ui/media";
 import { Icon } from "../../../shared/ui/icons";
 import { ErrorState, EmptyState } from "../../../shared/ui/states";
 import { Skeleton } from "../../../shared/ui/loading";
@@ -20,6 +21,26 @@ const FILTERS = [
   { id: "admin", label: "Admins" },
 ] as const;
 
+/** Who it is: their initial and name. The name opens what can be done with the account, as a press anywhere on the row does. */
+function Person({ user, onManage }: { user: UserRow; onManage: (user: UserRow) => void }) {
+  const words = (
+    <>
+      <Avatar name={user.username} />
+      <span className="min-w-0 font-semibold break-anywhere">
+        {user.username}
+        {user.you ? <span className="font-normal text-fg-muted"> (you)</span> : null}
+      </span>
+    </>
+  );
+  const box = "flex min-h-touch w-full min-w-0 items-center gap-3 text-left";
+  if (user.you) return <span className={box}>{words}</span>;
+  return (
+    <button type="button" aria-label={`Manage ${user.username}`} className={box} onClick={() => onManage(user)}>
+      {words}
+    </button>
+  );
+}
+
 function Rows({ users, onManage }: { users: readonly UserRow[]; onManage: (user: UserRow) => void }) {
   return (
     <Table label="DJs and users" columns="fixed">
@@ -28,27 +49,16 @@ function Rows({ users, onManage }: { users: readonly UserRow[]; onManage: (user:
           <TableHeaderCell>Username</TableHeaderCell>
           <TableHeaderCell className="w-24">Role</TableHeaderCell>
           <TableHeaderCell className={cx("w-32", PHONE_HIDDEN)}>Created</TableHeaderCell>
-          <TableHeaderCell className="w-32">
-            <span className="sr-only">Actions</span>
-          </TableHeaderCell>
         </TableRow>
       </TableHead>
       <TableBody>
         {users.map((user) => (
           <TableRow key={user.username} {...(user.you ? {} : { className: "cursor-pointer", onClick: (e) => isRowClick(e.target) && onManage(user) })}>
-            <TableCell className="font-semibold">
-              {user.username}
-              {user.you ? <span className="font-normal text-fg-muted"> (you)</span> : null}
+            <TableCell>
+              <Person user={user} onManage={onManage} />
             </TableCell>
             <TableCell truncate>{ROLE_LABEL[user.role]}</TableCell>
             <TableCell className={cx("text-fg-muted", PHONE_HIDDEN)}>{new Date(user.createdAtUtcMs).toLocaleDateString()}</TableCell>
-            <TableCell className="text-right">
-              {user.you ? null : (
-                <Button variant="secondary" aria-label={`Manage ${user.username}`} className="whitespace-nowrap" onClick={() => onManage(user)}>
-                  Manage
-                </Button>
-              )}
-            </TableCell>
           </TableRow>
         ))}
       </TableBody>
