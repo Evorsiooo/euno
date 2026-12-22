@@ -9,6 +9,7 @@ import { createMicControl, openMic, type MicState } from "./mic";
 import { loadPublisher } from "./publish";
 import { queueApi } from "./queueApi";
 import { createDjVoice, type DjVoice } from "./voice";
+import { createVoiceRecording } from "./voiceRecording";
 import { voiceApi } from "./voiceApi";
 import { createStudioSession, type Remembered, type StudioState } from "./session";
 
@@ -41,11 +42,19 @@ export const studioShow = createStudioSession({ api: studioApi(CHANNEL_ID), reme
 
 export const studioQueue = queueApi(CHANNEL_ID);
 export const studioVoice = createDjVoice({ api: voiceApi(CHANNEL_ID), loadPublisher, settings: () => studioSettings().voice });
+/** The voice as it goes out, kept for the replay. */
+const recording = createVoiceRecording({ channelId: CHANNEL_ID });
 /** The microphone and the jingle pads, mixed into what the voice sends. */
 export const airMix = createAirMix();
 const onAirVoice = {
-  start: (mic: MediaStreamTrack) => studioVoice.start(airMix.open(mic, readMicChoice().music ? null : studioSettings().leveller)),
+  start: (mic: MediaStreamTrack) => {
+    const onAir = airMix.open(mic, readMicChoice().music ? null : studioSettings().leveller);
+    void recording.start(onAir);
+    return studioVoice.start(onAir);
+  },
   stop: () => {
+    // Before the mix closes, so the last file is whole.
+    recording.stop();
     studioVoice.stop();
     airMix.close();
   },

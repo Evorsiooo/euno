@@ -3,6 +3,7 @@ import { hasPermission, type Replay, type ReplayEdit, type SessionPrincipal } fr
 import type { SettingsOf } from "../../platform/settings";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
 import { routeRateLimit } from "./rateLimitSeed";
+import type { ReplayVoiceRouteServices, ReplayVoiceRuntime } from "./replayVoice";
 
 export interface ShowStart {
   readonly channelId: string;
@@ -84,8 +85,17 @@ async function applyEdit(replays: ReplayRuntime, replay: Replay, input: z.infer<
   return Response.json({ ok: true }, { headers });
 }
 
+/** Voice files go first, a few per request; `more` asks the Studio to send the same request again. */
+async function removeReplay(replays: ReplayRuntime, voice: ReplayVoiceRuntime | null, replay: Replay): Promise<Response> {
+  // Gone from the public page before any of it is taken apart.
+  if (replay.published) await replays.edit(replay.id, { published: false });
+  if (voice !== null && !(await voice.discard(replay.id))) return Response.json({ ok: true, more: true }, { headers });
+  await replays.remove(replay.id);
+  return Response.json({ ok: true }, { headers });
+}
+
 /** The Studio's replays: list, edit (with publish and unpublish) and delete. */
-export function createReplayRoutes<TBindings>(services?: ReplayRouteServices<TBindings>): readonly RegisteredRoute<TBindings>[] {
+export function createReplayRoutes<TBindings>(services?: ReplayRouteServices<TBindings> & ReplayVoiceRouteServices<TBindings>): readonly RegisteredRoute<TBindings>[] {
   return [
     defineRoute({
       method: "GET",
@@ -134,8 +144,7 @@ export function createReplayRoutes<TBindings>(services?: ReplayRouteServices<TBi
         if (replay === null) return notFound();
         // A show that is still on keeps its record.
         if (replay.endedAtUtcMs === null) return jsonError(409, "STUDIO_STATE", "Studio state changed");
-        await replays.remove(replay.id);
-        return Response.json({ ok: true }, { headers });
+        return removeReplay(replays, services?.resolveReplayVoice?.(bindings) ?? null, replay);
       },
     }),
   ];

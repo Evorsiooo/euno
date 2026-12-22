@@ -2,7 +2,7 @@ import { defineGroup, flag, int } from "./fields";
 
 /**
  * Replays of live shows: whether shows are noted, how many tracks one keeps, and the size of one page and of the words
- * a DJ writes. UNVALIDATED starting values.
+ * a DJ writes, and how the DJ's voice is recorded and uploaded. UNVALIDATED starting values.
  */
 export const REPLAYS_GROUP = defineGroup("replays", "admin", {
   recordShows: flag(true),
@@ -10,4 +10,12 @@ export const REPLAYS_GROUP = defineGroup("replays", "admin", {
   listPageSize: int(20, 1, 200),
   maxTitleLength: int(120, 1, 500),
   maxDescriptionLength: int(2_000, 0, 10_000),
+  recordVoice: flag(true),
+  voiceSegmentSeconds: int(60, 10, 600),
+  voiceBitsPerSecond: int(64_000, 16_000, 256_000),
+  maxVoiceSegmentBytes: int(3_000_000, 100_000, 20_000_000),
+  maxVoiceSegments: int(480, 1, 5_000),
+  voiceUploadLinkSeconds: int(300, 30, 3_600),
+  voiceLateSeconds: int(600, 0, 86_400),
+  voiceDeletesPerRequest: int(40, 1, 500),
 });
