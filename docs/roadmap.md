@@ -182,7 +182,7 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [x] Cross-site signed-in person: passes by role, no local password menu (UX3.6)
 - [x] Custom sign-in providers: an external OAuth or OIDC provider can be plugged in behind `AuthProvider` and chosen by configuration (ADR4.4, F5) (no phase named) Tried with a stand-in provider only, not a real one.
 - [x] Screens of Euno itself accept a cross-site token sign-in (today the token works on the API only) (F2, ADR4.4) (no phase named)
-- [ ] Bot check (`BotGuard`, Turnstile) can be switched on for public write routes; off by default (ADR3.3, ADR4.5) (no phase named)
+- [x] Bot check (`BotGuard`, Turnstile) can be switched on for public write routes; off by default (ADR3.3, ADR4.5) (no phase named)
 - [x] Forms: errors linked to their field (`aria-invalid`), empty forms send nothing, skip link on the plain layout, station name in the display font (R pr-55)
 - [x] A shared "session ended" prompt on admin screens (R pr-57)
 - [x] Focus goes somewhere sensible after a row or account is removed (R pr-57)
