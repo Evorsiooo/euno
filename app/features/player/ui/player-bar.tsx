@@ -10,6 +10,7 @@ import { currentSession, ensureSession, setPlayerVolume, toggleMute, trackInfoFo
 import { showsPause, statusWords } from "../model/wording";
 import { useNowPlayingHistory } from "./use-now-playing-history";
 import { NowPlayingView, type PlayerView } from "./now-playing-view";
+import { useStillScreen } from "../model/look";
 import { useSecondTick, VoiceLine, type VoiceControls } from "./voice-line";
 
 export { NowPlayingView, type PlayerView } from "./now-playing-view";
@@ -78,7 +79,8 @@ export function PlayerBarView({ view, voice, isAdmin = false, onToggle, onOpen }
   );
 }
 
-function progressOf(current: TimelineItem | null): PlayerView["progress"] {
+function progressOf(current: TimelineItem | null, still: boolean): PlayerView["progress"] {
+  if (current !== null && still) return { elapsedMs: null, totalMs: current.durationMs };
   const serverNow = currentSession()?.serverNow() ?? null;
   if (current === null || serverNow === null) return null;
   return { elapsedMs: Math.max(0, serverNow - current.startUtcMs), totalMs: current.durationMs };
@@ -94,7 +96,8 @@ function useView(stationName: string): { view: PlayerView; media: MediaInfo | nu
   const snap = usePlayerSnapshot();
   const available = usePlayerAvailable();
   const checking = usePlayerChecking();
-  useSecondTick(snap.current !== null);
+  const still = useStillScreen();
+  useSecondTick(snap.current !== null && !still);
   const { title, artist, album, cover } = textParts(trackInfoFor(snap.current));
   const view: PlayerView = {
     status: snap.status,
@@ -105,7 +108,7 @@ function useView(stationName: string): { view: PlayerView; media: MediaInfo | nu
     artist: artist ?? "",
     album: album ?? "",
     coverUrl: cover,
-    progress: progressOf(snap.current),
+    progress: progressOf(snap.current, still),
   };
   // Rebuilt only when the text changes, so the system media controls are not redrawn every second.
   const media = useMemo<MediaInfo | null>(

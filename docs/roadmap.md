@@ -281,7 +281,7 @@ Open review findings for step 2:
 - [x] Player bar never unmounts across public screens: cover with fallback, title, artist, mode (Live, Auto-DJ, Reconnecting, Offline), 48 px Play or Pause, never autoplays with sound (UX3.1, F2)
 - [x] Now playing: album, elapsed and remaining, volume, one polite announcement per track change; Back closes it (UX3.1)
 - [x] Audio quality choice Auto, Full, Lite, and automatic step-down really applied to playback (F1, F2, ADR1.3) Built: the choice is in Now playing and kept on the device; Auto lightens the mix when the device struggles.
-- [ ] Lighter levels really look lighter: the lighter screen of "visual trim", the still progress bar of "minimal" (ADR 0001 decision 3), and telling a bad network apart from a weak device, which today both step Auto down (from the PR 123 review)
+- [x] Lighter levels really look lighter: below full quality nothing moves, "minimal" shows the track length instead of running times, and sound breaking off on a device that keeps up (the network) no longer steps Auto down (ADR 0001 decision 3). Not tried on a real weak device or bad network.
 - [x] "Are you still listening?" prompt, off by default, admin times (F2, ADR1.2)
 - [x] States: connecting, "not on air yet", "Press Play to listen", reconnecting with "Try again" after the give-up time, offline; "Finish setup" link for admins (UX3.1)
 - [x] Listener error states for every player failure, safe area padding, volume slider only in Now playing (UX3.1)
@@ -301,7 +301,7 @@ Open review findings for step 2:
 
 Open review findings for step 3:
 - [x] Idle pause does not override a manual pause in the status; retry count resets only after a healthy run (R pr-11 F7, F8; that review left both unfixed on purpose)
-- [ ] A late preload that starts a ramp in the past is tested (R pr-35)
+- [x] A late preload that starts a ramp in the past is tested (R pr-35; `tests/core/playbackTempo.test.ts`)
 - [x] Voice: a renewal uses the new token, heartbeat failures are handled, renewal is never after expiry, stop then start is safe, tab switching does not spam (R pr-67) Built: a connection that drops joins again with the newest token. What a provider does when a token runs out mid-connection is not tried (UNKNOWN).
 - [x] Voice drivers: two RealtimeKit rooms at once, a room lost during join, Daily error events, "Turn on voice" redraws and clears, and has a test (R pr-76, R pr-83, R pr-85) Built: a RealtimeKit room is left before the next one is joined; Daily `error` events end the call ([docs](https://docs.daily.co/reference/daily-js/events/error-events), read 2026-12-22).
 - [ ] Daily's library sends no tracking from a listener's browser, or Daily cannot be enabled (R pr-85, ADR1.2)
@@ -309,7 +309,7 @@ Open review findings for step 3:
 - [x] Finished one-off shows do not count toward the show limit, or this is shown; audit entry names a new show (R pr-schedule-engine) Built: finished shows do not count; a new show is named in the audit log by its title.
 - [ ] Auto-DJ refill cost: concurrent refills and rows read bounded (R pr-auto-dj-advance)
 - [ ] Embed theme does not flash; embed poll count and framing by other sites checked (R pr-embed-widget) The frame now starts from the theme of the last visit; a first visit can still flash. Framing by other sites is not checked. Headers checked on a local Cloudflare run (2026-12-22): `/embed` carries no framing limit.
-- [ ] The tempo end-to-end test and the tempo property test are not flaky (R pr-embed-widget, R phase-2-final)
+- [x] The tempo end-to-end test and the tempo property test are not flaky (R pr-embed-widget, R phase-2-final). The property was wrong at one instant (fixed, R pr-84); the browser test now times commands with the player's own clock (PR 113; that this caused the one failure is INFERRED). 40 repeat runs in Chromium and 300,000 runs per property passed (2026-12-22).
 - [x] Voice runs only while the station is live, so idle listeners make no voice requests (RM step 3, R pr-85) Built: a playing page asks about the show at the server's pace (once a minute off air) and asks for voice only while a DJ is live.
 - [x] Off-air re-checks keep open pages inside the free plan: about 35 idle tabs at 30 s would use 100,000 requests a day (RM step 3, R pr-89) Built: a page and the embed look less and less often off air, also after Play was pressed.
 - [x] Public Schedule shows each show's title, hosts and description (F2, UX3.3) (checked in code 2026-12-22)

@@ -82,12 +82,16 @@ export function createTierLadderState(
   };
 }
 
+/**
+ * Sound that breaks off on a device that keeps up with its screen and timers is the network, which a lighter mix does
+ * not help. It counts as strain only when the device also shows some.
+ */
 function isSamplePressured(sample: DeviceHealthSample, config: TierLadderConfig): boolean {
-  return (
-    sample.frameDropRatio >= config.pressureFrameDropRatio ||
-    sample.audioGlitchCount >= config.pressureAudioGlitchCount ||
-    sample.eventLoopLagMs >= config.pressureEventLoopLagMs
-  );
+  if (sample.frameDropRatio >= config.pressureFrameDropRatio || sample.eventLoopLagMs >= config.pressureEventLoopLagMs) {
+    return true;
+  }
+  const strained = sample.frameDropRatio > config.healthyFrameDropRatio || sample.eventLoopLagMs > config.healthyEventLoopLagMs;
+  return strained && sample.audioGlitchCount >= config.pressureAudioGlitchCount;
 }
 
 function isSampleHealthy(sample: DeviceHealthSample, config: TierLadderConfig): boolean {

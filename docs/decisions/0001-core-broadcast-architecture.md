@@ -32,6 +32,7 @@ Auditing prior versions (the earlier prototypes, including `euno-radio`) surface
      2. *Visual Trim:* Reduce high-frequency UI/meter animation while preserving full audio & Automix.
      3. *Lightweight Crossfade:* Skip tempo matching (decision 9) and full-track PCM RAM decoding; preserve cue-aligned volume crossfades on the same timeline.
      4. *Minimal Mode:* Gapless / simple fade playback with minimal timers and static progress updates to avoid dropping audio under extreme constraints.
+   - On screen, every level below *Full Quality* stops movement; *Minimal* also shows a track's length instead of running times. Sound that breaks off while the screen and timers keep up is taken to be the network and does not step the level down (INFERRED that a weak device shows one of the two).
 
 4. **Pluggable Optional Modules & Deferred External Stream Targets:**
    - **Lyrics (`modules/lyrics`):** Optional module using station-uploaded LRC/TTML files, clean public APIs (e.g., LRCLIB), and a `LyricsProvider` interface so station admins can optionally plug in custom/third-party providers without `euno` shipping JS-bundle scrapers or an open proxy.

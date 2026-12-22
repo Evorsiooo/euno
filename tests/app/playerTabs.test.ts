@@ -4,6 +4,7 @@ import { equalPower } from "../../app/features/player/model/fadeCurve";
 import { browserEngine } from "../../app/features/player/model/engine";
 import { droppedShare, watchHealth } from "../../app/features/player/model/health";
 import { playerSettingsFromAnswer } from "../../app/features/player/model/playerSettings";
+import { setPlayerLook } from "../../app/features/player/model/look";
 import { QualityControl, storedQuality } from "../../app/features/player/model/quality";
 import { keepOneTabPlaying, tabLockName, type OwnedPlayer } from "../../app/features/player/model/tabs";
 import type { DeviceHealthSample, LockManagerLike, TierCapabilities } from "../../core";
@@ -207,5 +208,19 @@ describe("audio quality", () => {
     const up = equalPower(0, 1);
     const down = equalPower(1, 0);
     for (let i = 0; i < up.length; i += 1) expect((up[i] ?? 0) ** 2 + (down[i] ?? 0) ** 2).toBeCloseTo(1);
+  });
+});
+
+describe("lighter look", () => {
+  it("marks the page on every level below full and follows the level at once, also during a fade", () => {
+    const seen: string[] = [];
+    let now = 0;
+    const control = new QualityControl({ choice: "auto", config: { stepDownSampleCount: 1, stepDownCooldownMs: 0 }, monoNow: () => (now += 1_000), fading: () => true, apply: () => undefined, look: (tier) => seen.push(tier) });
+    for (let i = 0; i < 3; i += 1) control.sample({ frameDropRatio: 0.9, audioGlitchCount: 0, eventLoopLagMs: 0 });
+    expect([...new Set(seen)]).toEqual(["full", "visual_trim", "lightweight_crossfade", "minimal"]);
+    const marks: boolean[] = [];
+    const root = { toggleAttribute: (_name: string, on: boolean) => marks.push(on) };
+    for (const tier of ["visual_trim", "minimal", "full"] as const) setPlayerLook(tier, root);
+    expect(marks).toEqual([true, true, false]);
   });
 });

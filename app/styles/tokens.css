@@ -171,3 +171,9 @@
     --motion-duration-base: 0ms;
   }
 }
+
+/* The player's lighter quality levels stop movement the same way. */
+:root[data-lighter] {
+  --motion-duration-fast: 0ms;
+  --motion-duration-base: 0ms;
+}

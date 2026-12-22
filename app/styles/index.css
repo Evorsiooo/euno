@@ -171,3 +171,7 @@
     animation: none;
   }
 }
+
+:root[data-lighter] :is(.motion-spin, .motion-pulse) {
+  animation: none;
+}

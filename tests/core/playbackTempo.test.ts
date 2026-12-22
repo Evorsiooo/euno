@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getTierCapabilities, mediaAdvanceMs, monoMs, type PlaybackCommand, type PlaybackMachineConfig, type DeviceTier } from "../../core";
+import { getTierCapabilities, mediaAdvanceMs, monoMs, parseScheduledTimeline, utcMs, type PlaybackCommand, type PlaybackMachineConfig, type DeviceTier } from "../../core";
 import { makeItem, SERVER_OFFSET_MS, Sim } from "./support/playbackSim";
 import { Rig } from "./support/rig";
 
@@ -67,6 +67,31 @@ describe("playback machine: tempo matching on the incoming deck", () => {
     expect(Math.abs(sim.position("B") - mediaAdvanceMs(tempoShape, 20_000))).toBeLessThanOrEqual(3);
     expect(of(sim.commands, "set_deck_rate")).toHaveLength(1);
     expect(sim.state.decks.B.slot?.item.tempoRatio).toBe(1.05);
+  });
+
+  it("a track that is listed only after its ramp began is loaded with a ramp in the past and still follows the plan", () => {
+    const sim = new Sim({ loadDelayMs: 800 });
+    const current = makeItem("t1", 0, 80_000);
+    // The server's hold is 1 s, so the ramp starts at 61 s. The listener only hears about the track at 63 s.
+    const late = makeItem("t2", 60_000, 60_000, { tempoRatio: 1.05, tempoReturnMs: 10_000, tempoHoldMs: 1_000 });
+    sim.timeline = [current];
+    sim.start();
+    sim.run(63_000);
+    sim.timeline = [current, late];
+    sim.send((now) => ({ type: "timeline_loaded", now, items: parseScheduledTimeline(sim.timeline).items, serverNowUtcMs: utcMs(sim.serverNow()) }));
+    expect(of(sim.commands, "set_deck_rate")).toEqual([{ type: "set_deck_rate", deck: "B", rate: 1.05 }]);
+    expect(of(sim.commands, "ramp_deck_rate")).toMatchObject([{ deck: "B", startsAtUtcMs: SERVER_OFFSET_MS + 61_000, durationMs: 10_000 }]);
+    const plan = { ratio: 1.05, holdMs: 1_000, returnMs: 10_000 };
+    for (const mono of [64_000, 66_000, 70_000, 72_000, 80_000]) {
+      sim.run(mono);
+      expect(Math.abs(sim.position("B") - mediaAdvanceMs(plan, mono - 60_000))).toBeLessThanOrEqual(3);
+    }
+    // Past the end of the ramp the deck moves at rate 1.
+    const at80 = sim.position("B");
+    sim.run(90_000);
+    expect(sim.position("B") - at80).toBe(10_000);
+    expect(of(sim.commands, "seek_deck")).toHaveLength(0);
+    expect(sim.silentMs(4_000, 90_000)).toBe(0);
   });
 
   it("a host without pitch-preserving rate reports the tier as not allowing it, and nothing is sent", () => {
