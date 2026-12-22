@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { send } from "../../entities/http/send";
+import { field } from "../../entities/session/json";
 import { parseTargets } from "../../entities/storage/targets";
 import { useStation } from "../../entities/station/station";
 import { HOME_FALLBACK, homeFromAnswer, nowFromAnswer, recentFromAnswer, upNextFromAnswer, type OnAirNow } from "../../features/home/model/homeModel";
@@ -43,6 +44,32 @@ function Quiet({ children }: { children: ReactNode }) {
   return <li className="min-w-0 px-3.5 py-2.5 break-anywhere text-fg-muted">{children}</li>;
 }
 
+/** Who is on the desk, for a live show: the newest show record that has not ended. Null when it cannot be told. */
+async function liveHost(signal: AbortSignal): Promise<string | null> {
+  const reply = await send("GET", "/api/studio/replays?channelId=default", undefined, signal);
+  const shows = reply?.status === 200 ? field(reply.body, "replays") : null;
+  const newest: unknown = Array.isArray(shows) ? shows[0] : null;
+  const name = field(newest, "hostName");
+  return field(newest, "endedAtUtcMs") === null && typeof name === "string" && name !== "" ? name : null;
+}
+
+function useLiveHost(live: boolean): string | null {
+  const [host, setHost] = useState<string | null>(null);
+  useEffect(() => {
+    if (!live) {
+      setHost(null);
+      return undefined;
+    }
+    const controller = new AbortController();
+    liveHost(controller.signal).then(setHost, () => undefined);
+    return () => controller.abort();
+  }, [live]);
+  return host;
+}
+
+const onAirDetail = (now: OnAirNow, host: string | null): string =>
+  [now.mode === "live" ? (host === null ? "Live" : `Live with ${host}`) : "Auto-DJ", now.artist].filter((part) => part !== "").join(" · ");
+
 function OnAir({ go }: { go: (label: string, path: string) => ReactNode }) {
   const { requestTimeoutSeconds: timeoutSeconds } = useStation();
   // The same admin settings, and the same slowing down off air, as the public Home.
@@ -55,9 +82,10 @@ function OnAir({ go }: { go: (label: string, path: string) => ReactNode }) {
     waitMs: (_, quiet) => Math.min(refreshMs * 2 ** Math.max(0, quiet - 1), Math.max(refreshMs, offAirMaxMs)),
     timeoutSeconds,
   });
+  const host = useLiveHost(read.status === "ready" && read.value.mode === "live");
   return (
     <List title="On air" action={go("Open Studio", "/studio")} read={read} retry={retry}>
-      {(now) => (now.offAir ? <Quiet>Nothing is on air.</Quiet> : <Row lead={<Cover url={now.coverUrl} />} title={now.title ?? "Playing now"} detail={now.artist} />)}
+      {(now) => (now.offAir ? <Quiet>Nothing is on air.</Quiet> : <Row lead={<Cover url={now.coverUrl} />} title={now.title ?? "Playing now"} detail={onAirDetail(now, host)} />)}
     </List>
   );
 }
@@ -96,19 +124,44 @@ function Recent({ go }: { go: (label: string, path: string) => ReactNode }) {
 
 type Need = { readonly id: string; readonly title: string; readonly detail: string; readonly path: string };
 
-/** What the server itself says needs a person: a counted limit that is near or reached, and full storage. No thresholds of our own. */
+type Usage = NonNullable<ReturnType<typeof parseUsage>>;
+type Targets = NonNullable<ReturnType<typeof parseTargets>>;
+
+/** Uploads go to any switched-on store with room, so they are only stopped when every such store is full. */
+function storageNeeds(targets: Targets, warnAt: unknown): readonly Need[] {
+  const open = targets.filter((target) => target.enabled && target.usable);
+  const fuller = (percent: number) => open.length > 0 && open.every((target) => target.usedBytes * 100 >= target.softCapBytes * percent);
+  const path = "/admin/settings/storage";
+  if (fuller(100)) return [{ id: "storage", title: "Storage is full", detail: "New uploads are stopped.", path }];
+  return typeof warnAt === "number" && fuller(warnAt) ? [{ id: "storage-near", title: "Storage is nearly full", detail: "New uploads stop when it is full.", path }] : [];
+}
+
+/** Listeners lose live voice once no provider has any of its allowance left, unless the admin chose not to pause them. */
+function voiceNeeds(usage: Usage, pauses: unknown): readonly Need[] {
+  const voice = usage.rows.filter((row) => row.metric === "voice.minutes");
+  const paused = pauses === true && voice.length > 0 && voice.every((row) => row.state === "hard");
+  return paused ? [{ id: "voice", title: "Live voice is paused for listeners", detail: "The voice allowance is used up. Music continues.", path: "/admin/settings/voice" }] : [];
+}
+
+function limitNeeds(usage: Usage): readonly Need[] {
+  return usage.rows
+    .filter((row) => row.state !== "ok")
+    .map((row) => ({ id: idOf(row), title: `${row.label} (${providerName(row.provider)})`, detail: row.state === "hard" ? "At the limit" : "Near the limit", path: "/admin/settings/limits" }));
+}
+
+/** What the server itself says needs a person. The thresholds are the admin's own settings. */
 async function readNeeds(signal: AbortSignal): Promise<readonly Need[] | null> {
-  const [usageReply, storageReply] = await Promise.all([send("GET", "/api/admin/usage", undefined, signal), send("GET", "/api/admin/storage", undefined, signal)]);
+  const [usageReply, storageReply, warnReply, voiceReply] = await Promise.all(
+    ["/api/admin/usage", "/api/admin/storage", "/api/admin/settings/storage", "/api/admin/settings/voice"].map((path) => send("GET", path, undefined, signal)),
+  );
   const usage = usageReply?.status === 200 ? parseUsage(usageReply.body) : null;
   const targets = storageReply?.status === 200 ? parseTargets(storageReply.body) : null;
   if (usage === null || targets === null) return null;
-  const limits = usage.rows
-    .filter((row) => row.state !== "ok")
-    .map((row) => ({ id: idOf(row), title: `${row.label} (${providerName(row.provider)})`, detail: row.state === "hard" ? "At the limit" : "Near the limit", path: "/admin/settings/limits" }));
-  // Uploads go to any switched-on store with room, so they are only stopped when every such store is full.
-  const open = targets.filter((target) => target.enabled && target.usable);
-  const full = open.length > 0 && open.every((target) => target.usedBytes >= target.softCapBytes) ? [{ id: "storage", title: "Storage is full", detail: "New uploads are stopped.", path: "/admin/settings/storage" }] : [];
-  return [...full, ...limits];
+  return [
+    ...storageNeeds(targets, field(warnReply?.body, "settings", "warnAtPercent")),
+    ...voiceNeeds(usage, field(voiceReply?.body, "settings", "pauseListenersWhenExhausted")),
+    ...limitNeeds(usage),
+  ];
 }
 
 function Attention({ onNavigate }: { onNavigate: (path: string) => void }) {

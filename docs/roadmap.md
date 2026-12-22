@@ -199,15 +199,15 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 #### Admin Overview and setup checklist
 - [x] Checklist item: create admin (UX5.1)
 - [x] Checklist item: choose limits, "free plan, paid plan or custom", completable on screen (UX5.1, ADR3.5)
-- [ ] Checklist item: set up storage (UX5.1, F5)
+- [ ] Checklist item: set up storage (UX5.1, F5) Built.
 - [x] Checklist item: name your station (UX5.1)
 - [x] Checklist item: upload and prepare tracks (UX5.1, H library-rest)
 - [x] Checklist item: set a fallback playlist (UX5.1, H library-rest)
-- [ ] Checklist item: test broadcast, a real short public broadcast (UX5.1, UX4.3)
-- [ ] One next step highlighted; a failed check shows on its own line; "Setup is complete." announced; "Show setup checklist" in the page menu (UX5.1, R pr-59)
-- [ ] Overview: on air now (mode, DJ, track) (UX5.1) (no phase named)
-- [ ] Overview: warnings (limit near cap, voice paused, storage nearly full) (UX5.1) (no phase named)
-- [ ] Overview: quick links (Upload tracks, Go to Studio) (UX5.1) (no phase named)
+- [ ] Checklist item: test broadcast, a real short public broadcast (UX5.1, UX4.3) Built: ticked once any live show has been noted.
+- [ ] One next step highlighted; a failed check shows on its own line; "Setup is complete." announced; "Show setup checklist" in the page menu (UX5.1, R pr-59) Built.
+- [ ] Overview: on air now (mode, DJ, track) (UX5.1) (no phase named) Built.
+- [ ] Overview: warnings (limit near cap, voice paused, storage nearly full) (UX5.1) (no phase named) Built; "nearly full" is the Storage page setting (starting value 90 percent).
+- [ ] Overview: quick links (Upload tracks, Go to Studio) (UX5.1) (no phase named) Built.
 
 #### Admin pages with no step until now
 - [x] Limits and usage page: storage, database, requests, voice against limits, "estimated by Euno", edit and switch off, plan presets with source and date (UX6.7, ADR3.5)

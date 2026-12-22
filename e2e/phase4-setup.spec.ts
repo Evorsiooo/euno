@@ -4,7 +4,7 @@ import { openPage, THEMES, WIDTHS } from "./uiHelpers";
 /** Phase 4 step 1 part E: the setup checklist on the Admin Overview. The route is answered by the test. */
 
 const json = (route: Route, status: number, body: unknown) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
-type Mock = { items: { id: string; done: boolean }[]; fail: boolean };
+type Mock = { items: { id: string; done: boolean | null }[]; fail: boolean };
 const fresh = (over: Partial<Mock> = {}): Mock => ({ items: [{ id: "admin", done: true }, { id: "limits", done: false }, { id: "from-the-future", done: false }], fail: false, ...over });
 
 async function open(page: Page, mock: Mock, width = 1280, theme: "light" | "dark" = "light") {
@@ -27,6 +27,13 @@ test.describe("setup checklist", () => {
     await expect(steps.nth(0).getByRole("link")).toContainText("done");
     await expect(steps.nth(1).getByRole("link")).toContainText("next step");
     await expect(steps.nth(1)).toContainText("Free plan, paid plan or custom.");
+  });
+
+  test("a step that could not be checked says so on its own line", async ({ page }) => {
+    await open(page, fresh({ items: [{ id: "admin", done: true }, { id: "storage", done: null }, { id: "limits", done: false }] }));
+    const steps = page.getByRole("list", { name: "Setup steps" }).getByRole("listitem");
+    await expect(steps.nth(1)).toContainText("Could not check this step.");
+    await expect(steps.nth(2).getByRole("link")).toContainText("next step");
   });
 
   test("a step is a link to its screen and works from the keyboard", async ({ page }) => {
