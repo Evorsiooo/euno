@@ -41,10 +41,12 @@ export async function filesOfEntries(entries: readonly DroppedEntry[]): Promise<
 
 /**
  * Every file of a drop, folders included. The entries must be taken from the event before anything is awaited: the browser
- * empties the list after the handler. Where it gives no entries, the plain file list is used.
+ * empties the list after the handler. Entries are walked only when a folder is among them; otherwise the plain file list is
+ * used (WebKit can give an entry that cannot be read for a file it lists fine).
  */
 export function droppedFiles(data: Pick<DataTransfer, "items" | "files">): Promise<File[]> {
   const entries = [...data.items].map((item) => item.webkitGetAsEntry?.() as DroppedEntry | null | undefined);
   const plain = [...data.files];
-  return entries.length > 0 && entries.every((entry) => entry != null) ? filesOfEntries(entries.filter((entry) => entry != null)) : Promise.resolve(plain);
+  const given = entries.filter((entry) => entry != null);
+  return given.length === entries.length && given.some((entry) => entry.isDirectory) ? filesOfEntries(given) : Promise.resolve(plain);
 }
