@@ -77,7 +77,7 @@ function Checking({ onContinue }: { onContinue: () => void }) {
             value={choice.music ? "music" : "speech"}
             onChange={(event) => choose({ music: event.target.value === "music" })}
             options={[{ value: "speech", label: "Speech" }, { value: "music", label: "Music or line-in" }]}
-            hint="Music or line-in turns off echo cancelling and automatic level."
+            hint="Speech evens out your voice. Music or line-in is sent as it is."
           />
           <div>
             <Button variant="primary" disabled={check.status !== "ready"} onClick={onContinue}>

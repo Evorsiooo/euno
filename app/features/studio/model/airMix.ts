@@ -5,6 +5,26 @@
  */
 export type PadSound = { readonly durationMs: number; readonly ended: Promise<void>; stop(): void };
 
+/** How speech is evened out before it goes on air. The browser adds the gain back itself (Web Audio, "makeup gain"). */
+export type Leveller = { readonly thresholdDb: number; readonly kneeDb: number; readonly ratio: number; readonly attackMs: number; readonly releaseMs: number };
+
+/** `from`, followed by the compressor when there is one. A browser that will not make it sends the voice as it is. */
+function levelled(context: AudioContext, from: AudioNode, leveller: Leveller | null): AudioNode {
+  if (leveller === null) return from;
+  try {
+    const node = context.createDynamicsCompressor();
+    node.threshold.value = leveller.thresholdDb;
+    node.knee.value = leveller.kneeDb;
+    node.ratio.value = leveller.ratio;
+    node.attack.value = leveller.attackMs / 1_000;
+    node.release.value = leveller.releaseMs / 1_000;
+    from.connect(node);
+    return node;
+  } catch {
+    return from;
+  }
+}
+
 /** The longest the microphone waits for the browser to start audio. */
 const RESUME_WAIT_MS = 500;
 
@@ -47,14 +67,14 @@ export function createAirMix(makeContext: () => AudioContext = () => new AudioCo
     /** Whether pads go out with the voice. */
     mixed: (): boolean => air !== null,
     /** The track to send for this microphone. */
-    open(track: MediaStreamTrack): MediaStreamTrack {
+    open(track: MediaStreamTrack, leveller: Leveller | null = null): MediaStreamTrack {
       close();
       if (context?.state !== "running") return track;
       try {
         const source = context.createMediaStreamSource(new MediaStream([track]));
         const mic = context.createGain();
         const out = context.createMediaStreamDestination();
-        source.connect(mic).connect(out);
+        levelled(context, source, leveller).connect(mic).connect(out);
         air = { mic, source, out };
         return out.stream.getAudioTracks()[0] ?? track;
       } catch {

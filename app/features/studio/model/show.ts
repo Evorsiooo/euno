@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createAirMix } from "./airMix";
+import { readMicChoice } from "./micChoice";
 import { studioApi } from "./api";
 import { createDeadAirWatch } from "./deadAir";
 import { readLevel } from "./level";
@@ -43,7 +44,7 @@ export const studioVoice = createDjVoice({ api: voiceApi(CHANNEL_ID), loadPublis
 /** The microphone and the jingle pads, mixed into what the voice sends. */
 export const airMix = createAirMix();
 const onAirVoice = {
-  start: (mic: MediaStreamTrack) => studioVoice.start(airMix.open(mic)),
+  start: (mic: MediaStreamTrack) => studioVoice.start(airMix.open(mic, readMicChoice().music ? null : studioSettings().leveller)),
   stop: () => {
     studioVoice.stop();
     airMix.close();
@@ -56,13 +57,16 @@ const onAirVoice = {
 // Asked again once the microphone is open: after a reload there was no press, and capturing lets the browser start it.
 const openOnPress: typeof openMic = async () => {
   void airMix.prime();
+  // The admin's values are needed before the voice starts: the first show may be the first thing this tab does.
+  const settings = readStudioSettings();
   const track = await openMic();
+  await settings;
   await airMix.prime();
   return track;
 };
 export const studioMic = createMicControl(studioShow, onAirVoice, openOnPress, createDeadAirWatch({ rules: studioSettings, read: readLevel }));
 studioShow.subscribe(() => {
-  if (studioShow.state().phase === "live") readStudioSettings();
+  if (studioShow.state().phase === "live") void readStudioSettings();
 });
 
 export function useStudioMic(): MicState {

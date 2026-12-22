@@ -3,12 +3,10 @@ import {
   BaseTrackSelector,
   computeVoiceLevellerParams,
   createStudioCommandLog,
-  createTalkDetectorState,
   DEFAULT_DRIFT_SERVO_CONFIG,
   DEFAULT_PLAYBACK_CONFIG,
   DEFAULT_TIER_LADDER_CONFIG,
   evaluatePlaybackDrift,
-  evaluateTalkDetector,
   mediaMs,
   parseStudioCommand,
   planAutomixTransition,
@@ -61,14 +59,8 @@ describe("stored settings feed the core without changing its seeds", () => {
     expect(capped).toBeCloseTo(10 ** (3 / 20), 10);
   });
 
-  it("voice bed: talk detector thresholds and leveller shape follow the settings", () => {
+  it("voice bed: the leveller shape follows the settings", () => {
     const { voiceBed } = SETTINGS_GROUPS;
-    const level = (cfg: Partial<typeof voiceBed.defaults>) => {
-      const state = createTalkDetectorState({ ...voiceBed.defaults, ...cfg });
-      return evaluateTalkDetector(state, -35, 1_000).phase;
-    };
-    expect(level({})).toBe("idle");
-    expect(level({ openThresholdDb: -40, closeThresholdDb: -50 })).not.toBe("idle");
     const shaped = computeVoiceLevellerParams({ ...voiceBed.defaults, kneeDb: 6, ratio: 2, attackSec: 0.01, releaseSec: 0.3 });
     expect(shaped).toMatchObject({ kneeDb: 6, ratio: 2, attackSec: 0.01, releaseSec: 0.3 });
     expect(computeVoiceLevellerParams({})).toMatchObject({ kneeDb: 12, ratio: 4, attackSec: 0.005, releaseSec: 0.18 });

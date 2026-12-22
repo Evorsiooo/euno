@@ -35,7 +35,6 @@ describe("settings groups", () => {
     expect(lease.schema.safeParse({ ...lease.defaults, defaultTtlSeconds: 400 }).success).toBe(false);
     expect(SETTINGS_GROUPS.driftServo.schema.safeParse({ ...SETTINGS_GROUPS.driftServo.defaults, standardRateMin: 1, standardRateMax: 1 }).success).toBe(true);
     expect(SETTINGS_GROUPS.transitions.schema.safeParse({ ...SETTINGS_GROUPS.transitions.defaults, minTempoRatio: 1, maxTempoRatio: 1 }).success).toBe(true);
-    expect(SETTINGS_GROUPS.voiceBed.schema.safeParse({ ...SETTINGS_GROUPS.voiceBed.defaults, closeThresholdDb: -10, openThresholdDb: -20 }).success).toBe(false);
     expect(SETTINGS_GROUPS.security.schema.safeParse({ pbkdf2Iterations: 200_000, pbkdf2MaxAcceptedIterations: 100_000 }).success).toBe(false);
     expect(VOICE_GROUP.schema.safeParse({ ...VOICE_GROUP.defaults, priority: ["Cloudflare"] }).success).toBe(false);
     expect(VOICE_GROUP.schema.safeParse({ ...VOICE_GROUP.defaults, priority: ["a", "a"] }).success).toBe(false);

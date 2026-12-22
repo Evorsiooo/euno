@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
+import type { Leveller } from "./airMix";
 import { field } from "../../../entities/session/json";
 import { LISTENER_VOICE_FALLBACK, listenerVoiceFromAnswer, type ListenerVoiceSettings } from "../../../entities/voice/settings";
 
@@ -10,11 +11,15 @@ export type StudioSettings = {
   readonly deadAirLevelDb: number;
   readonly micLowDb: number;
   readonly micHighDb: number;
+  /** null when the admin switched it off. */
+  readonly leveller: Leveller | null;
   /** How often the queue is read while live, in seconds. */
   readonly livePollSeconds: number;
   /** How many jingle pads the Live page shows. */
   readonly padCount: number;
 };
+
+const LEVELLER_SEED: Leveller = { thresholdDb: -24, kneeDb: 12, ratio: 4, attackMs: 5, releaseMs: 180 };
 
 export const STUDIO_FALLBACK: StudioSettings = {
   voice: LISTENER_VOICE_FALLBACK,
@@ -23,9 +28,27 @@ export const STUDIO_FALLBACK: StudioSettings = {
   deadAirLevelDb: -50,
   micLowDb: -35,
   micHighDb: -6,
+  leveller: LEVELLER_SEED,
   livePollSeconds: 5,
   padCount: 8,
 };
+
+function levellerFrom(body: unknown): Leveller | null {
+  const group = field(body, "settings", "voiceBed");
+  if (field(group, "levellerEnabled") === false) return null;
+  const at = (name: string, fallback: number) => {
+    const value = field(group, name);
+    return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+  };
+  const seed = LEVELLER_SEED;
+  return {
+    thresholdDb: at("thresholdDb", seed.thresholdDb),
+    kneeDb: at("kneeDb", seed.kneeDb),
+    ratio: at("ratio", seed.ratio),
+    attackMs: at("attackSec", seed.attackMs / 1_000) * 1_000,
+    releaseMs: at("releaseSec", seed.releaseMs / 1_000) * 1_000,
+  };
+}
 
 export function studioSettingsFromAnswer(body: unknown): StudioSettings {
   const group = field(body, "settings", "studioDefaults");
@@ -44,32 +67,33 @@ export function studioSettingsFromAnswer(body: unknown): StudioSettings {
     deadAirLevelDb: numberAt("deadAirLevelDb"),
     micLowDb: numberAt("micLowDb"),
     micHighDb: numberAt("micHighDb"),
+    leveller: levellerFrom(body),
   };
 }
 
 let current = STUDIO_FALLBACK;
-let asked = false;
+let reading: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 
 export const studioSettings = () => current;
 
-/** Reads the settings once, the first time the Studio needs them. A failed read is tried again the next time. */
-export function readStudioSettings(): void {
-  if (asked) return;
-  asked = true;
-  void fetch("/api/station-settings", { credentials: "same-origin" })
+/** Reads the settings once, the first time the Studio needs them. A failed read is tried again the next time. Never rejects. */
+export function readStudioSettings(): Promise<void> {
+  // The time limit keeps a slow answer from holding up going on air.
+  reading ??= fetch("/api/station-settings", { credentials: "same-origin", signal: AbortSignal.timeout(5_000) })
     .then(async (response) => {
       if (response.status !== 200) throw new Error("unavailable");
       current = studioSettingsFromAnswer(await response.json());
       listeners.forEach((listener) => listener());
     })
     .catch(() => {
-      asked = false;
+      reading = null;
     });
+  return reading;
 }
 
 export function useStudioSettings(): StudioSettings {
-  useEffect(readStudioSettings, []);
+  useEffect(() => void readStudioSettings(), []);
   return useSyncExternalStore(
     (listener) => {
       listeners.add(listener);
