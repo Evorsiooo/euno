@@ -1,4 +1,5 @@
 import { field } from "../../../entities/session/json";
+import { sessionFetch } from "../../../entities/session/sessionFetch";
 
 /** One track as the Library list gives it (the screen needs nothing more). */
 export type TrackRow = {
@@ -30,7 +31,7 @@ export type LibraryOutcome =
 /** Sends one request. Gives null when the network failed; a cancelled request rejects so the caller can ignore it. */
 export async function send(method: "GET" | "POST", path: string, body: unknown, signal: AbortSignal): Promise<Reply | null> {
   try {
-    const response = await fetch(path, {
+    const response = await sessionFetch(path, {
       method,
       headers: body === undefined ? {} : { "content-type": "application/json" },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),

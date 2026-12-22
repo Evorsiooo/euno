@@ -13,7 +13,7 @@ export type AuthOutcome =
   | { readonly kind: "rate_limited" }
   | { readonly kind: "unavailable" };
 
-export type AuthEndpoint = "/api/auth/sign-in" | "/api/auth/reset" | "/api/auth/setup";
+export type AuthEndpoint = "/api/auth/sign-in" | "/api/auth/reset" | "/api/auth/setup" | "/api/auth/sso";
 
 /** Written as a full record so a new role in `UserRole` fails typecheck here until it is listed. */
 const ROLE_NAMES: Record<UserRole, true> = { admin: true, dj: true, listener: true };

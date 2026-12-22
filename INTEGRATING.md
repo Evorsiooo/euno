@@ -37,3 +37,22 @@ It answers with JSON: `mode` (`live`, `auto_dj` or `offline`), `voiceLive`, and 
 - Whether your host lets other sites frame `/embed`. This repository sets no frame-blocking header; a host or proxy in front of the station may add one.
 - How phones treat audio that starts inside a frame.
 - The Play button inside the frame arrives with the schedule route (Phase 4 step 3); until then the frame shows what is on air with an "Open station" link.
+
+## Sign your site's users in to the station
+
+If you run the station and another website, people signed in there can be signed in to the station without a second password.
+
+1. Set `CROSS_ORIGIN_SSO_SECRET` on the station's host (32 characters or more) and give your website's server the same value. Never put it in a web page.
+2. Your server makes a JSON Web Token signed with HS256 and that secret:
+
+| Claim | Value |
+|---|---|
+| `iss`, `aud` | `euno`, `euno-api` (or your `CROSS_ORIGIN_SSO_ISSUER` and `_AUDIENCE`) |
+| `sub` | your own id for the person |
+| `role` | `admin`, `dj` or `listener` |
+| `channels` | `"all"` |
+| `iat`, `exp` | now, and when the sign-in should end (seconds) |
+
+3. Send the person to `https://<station>/sign-in/sso#token=<the token>`. They press "Continue".
+
+Their session ends at `exp` at the latest (and at the station's session lifetime). Make `exp` as short as suits you: until it passes, the same token works again.

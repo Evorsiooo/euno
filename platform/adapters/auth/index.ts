@@ -4,6 +4,7 @@ export {
   type SessionCookieIssueInput,
   type WebCryptoAuthProviderOptions,
 } from "./WebCryptoAuthProvider";
+export { OAuthSignIn, type OAuthSettings, type OAuthEndpoints } from "./OAuthSignIn";
 export { SqlUserStore } from "./SqlUserStore";
 export { SqlResetCodeStore } from "./SqlResetCodeStore";
 export {

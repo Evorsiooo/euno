@@ -24,7 +24,7 @@ import { UsersScreen } from "./features/users/ui/users-screen";
 import { LibraryScreen } from "./features/library/ui/library-screen";
 import { useUploadQueue } from "./features/library-upload/model/useUploadQueue";
 import { AddTracksButton, DropArea, UploadPanel } from "./features/library-upload/ui/upload-panel";
-import { AuthScreens } from "./features/auth/ui/auth-screens";
+import { AuthPage } from "./widgets/auth-page";
 import { navigate, usePathname } from "./navigation/location";
 import { findRoute } from "./navigation/registry";
 import { EmbedShell } from "./shells/embed-shell";
@@ -126,7 +126,7 @@ export function App() {
     return <EmbedShell />;
   }
   if (route?.kind === "auth") {
-    return <AuthScreens screen={route.screen} stationName={stationName} onNavigate={navigate} />;
+    return <AuthPage key={route.screen} isScreen={(path) => findRoute(path)?.kind === "page"} screen={route.screen} stationName={stationName} onNavigate={navigate} />;
   }
   return (
     <TooltipProvider>

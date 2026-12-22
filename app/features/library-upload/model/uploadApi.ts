@@ -1,12 +1,13 @@
 import { field } from "../../../entities/session/json";
 import { requestLimit } from "../../../entities/session/requestLimit";
 import type { FinishAnswer, FinishBody, PutBytes, StartAnswer, StartFileBody, UploadApi } from "./types";
+import { sessionFetch } from "../../../entities/session/sessionFetch";
 
 async function post(path: string, body: unknown, outer: AbortSignal, timeoutSeconds: number): Promise<unknown> {
   // A request that takes longer than the admin's limit counts as failed; a cancel still rejects so the caller can tell the difference.
   const limit = requestLimit(outer, timeoutSeconds);
   try {
-    const response = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin", signal: limit.signal });
+    const response = await sessionFetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin", signal: limit.signal });
     return response.ok ? await response.json().catch(() => null) : null;
   } catch (error) {
     if (outer.aborted) throw error;

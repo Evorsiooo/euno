@@ -41,6 +41,11 @@ Adding a host means writing one entry file and, at most, one new adapter for a s
 | `SESSION_SECRET` | Signs sessions. At least 32 characters; a weaker value fails at start. Unset: the app makes a random one on first start and keeps it in its database (`secret.session`); setting this replaces it and is never stored | generated |
 | `SESSION_COOKIE_NAME`, `SESSION_TTL_SECONDS`, `SESSION_COOKIE_SECURE` | Session cookie name, lifetime (whole seconds, 1 to 31,536,000, a safety bound) and the `Secure` flag (`true` or `false`) | `euno_session`, 86400, `true` |
 | `CROSS_ORIGIN_SSO_SECRET`, `_ISSUER`, `_AUDIENCE` | Signed hand-off from an external site. Secret at least 32 characters | off; issuer `euno`, audience `euno-api` |
+| `OAUTH_CLIENT_ID`, `_CLIENT_SECRET` | Sign-in at an outside OAuth or OpenID Connect provider. Register `https://<your site>/api/auth/external/callback` there as the return address. The secret is left out for a public client | off |
+| `OAUTH_ISSUER`, or `OAUTH_AUTHORIZE_URL`, `_TOKEN_URL`, `_USERINFO_URL` | The provider's addresses: its OpenID Connect issuer, or the three for a plain OAuth provider. https only | required with the client id |
+| `OAUTH_ADMIN_VALUES`, `OAUTH_DJ_VALUES` | Who is an admin or DJ: comma-separated values compared with the role field. Everyone else is a listener | empty |
+| `OAUTH_ROLE_CLAIM`, `OAUTH_ID_CLAIM` | The user-info fields for the role and for the person's id | the id field; `sub` |
+| `OAUTH_SCOPES`, `OAUTH_LABEL`, `OAUTH_REDIRECT_URL` | Scopes asked for; the name on the button; the return address when a proxy hides the real one | `openid profile`; `another account`; worked out from the request |
 | `SETUP_CODE` | The one-time code that creates the first admin (any string you choose, kept private). Works only while no admin exists, so it is ignored once one does. Unset: first-admin setup is off and the setup route answers its generic failure. To recover when the only admin is locked out, see [ADR 0004](../decisions/0004-control-plane-concurrency-and-auth.md), decision 4 | unset |
 | `IP_HASH_SALT` | Salt for hashed anonymous rate-limit keys. Unset: generated once and kept in the database (`secret.ipHash`) | generated |
 | `R2_PUBLIC_URL` | Cloudflare host only. The R2 bucket's public address (custom domain or `r2.dev`). Switches R2 storage and lazy cleanup on | no storage |

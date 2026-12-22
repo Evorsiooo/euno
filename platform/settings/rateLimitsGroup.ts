@@ -24,6 +24,8 @@ export const RATE_LIMITS_GROUP = defineGroup("rateLimits", "admin", {
   "auth.resetRedeem": rate(10, 300),
   "auth.session": rate(60, 60),
   "auth.changePassword": rate(10, 300),
+  "auth.sso": rate(10, 60),
+  "auth.external": rate(20, 300),
   "admin.users.read": rate(60, 60),
   "admin.users.write": rate(30, 60),
   "admin.audit.read": rate(60, 60),
