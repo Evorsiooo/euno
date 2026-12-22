@@ -11,15 +11,16 @@ import { useUnsaved } from "../../../shared/ui/use-unsaved";
 import { bodyOf, idOf, sameDraft, type Draft, type Problems, type Switches, type Usage } from "../model/limits";
 import { useLimits } from "../model/useLimits";
 import { PlanSection } from "./plan-section";
+import { StorageSection } from "./storage-section";
 import { UsageRow } from "./usage-row";
 
 type Limits = ReturnType<typeof useLimits>;
 
 function MasterSwitches({ switches, problem, onChange }: { switches: Switches; problem: string | undefined; onChange: (next: Switches) => void }) {
   return (
-    <Section title="How limits work" description="Uploads and live voice stop at their limit. The other numbers only warn for now. The music, signing in and health checks are never stopped.">
+    <Section title="How limits work" description="Uploads and live voice stop at their limit. Live voice can also move to a backup provider before that. The other numbers only warn for now. The music, signing in and health checks are never stopped.">
       <Switch label="Use limits" checked={switches.limitsEnabled} onCheckedChange={(limitsEnabled) => onChange({ ...switches, limitsEnabled })} />
-      <Switch label="Skip extra work when usage is high" checked={switches.protectionEnabled} onCheckedChange={(protectionEnabled) => onChange({ ...switches, protectionEnabled })} />
+      <Switch label="Skip extra work and use backup voice when usage is high" checked={switches.protectionEnabled} onCheckedChange={(protectionEnabled) => onChange({ ...switches, protectionEnabled })} />
       <TextField label="Check usage again after (seconds)" name="usage-cache" inputMode="numeric" value={switches.cacheSeconds} onChange={(e) => onChange({ ...switches, cacheSeconds: e.target.value })} />
       <TextField label="Write counts every (seconds)" name="usage-flush" inputMode="numeric" value={switches.flushIntervalSeconds} onChange={(e) => onChange({ ...switches, flushIntervalSeconds: e.target.value })} {...(problem === undefined ? {} : { error: problem })} />
     </Section>
@@ -46,7 +47,7 @@ function Form({ usage, limits, onDirty }: { usage: Usage; limits: Limits; onDirt
   };
   return (
     <form onSubmit={(event) => void submit(event)} noValidate aria-label="Limits and usage" className="flex min-w-0 flex-col">
-      <Section title="Usage" description="Counted by Euno, so your provider's own figures may differ. An empty box means no limit.">
+      <Section title="Usage" description="Counted by Euno, so your provider's own figures may differ. Use whole numbers. An empty box means no limit.">
         {usage.rows.length === 0 ? <p className="text-fg-muted">Nothing is counted on this setup.</p> : null}
         {usage.rows.map((row) => {
           const id = idOf(row);
@@ -86,6 +87,7 @@ export function LimitsScreen() {
         ) : (
           <div className="flex max-w-180 min-w-0 flex-col">
             <PlanSection presets={load.value.presets} busy={limits.busy} onApply={(id) => void limits.applyPreset(id)} />
+            <StorageSection />
             {/* A fresh read (after a plan is applied) starts the form again from the new numbers. */}
             <Form key={load.round} usage={load.value} limits={limits} onDirty={report} />
           </div>

@@ -17,6 +17,7 @@ const usage = {
 
 async function mock(page: Page): Promise<unknown[]> {
   const sent: unknown[] = [];
+  await page.route("**/api/admin/storage", (route) => json(route, { ok: true, targets: [{ id: "primary", provider: "r2", enabled: true, usedBytes: 2_500_000_000, softCapBytes: 10_000_000_000 }] }));
   await page.route("**/api/admin/usage", (route) => {
     if (route.request().method() !== "PUT") return json(route, usage);
     sent.push(route.request().postDataJSON());
@@ -34,11 +35,12 @@ test("shows what is used and saves only the limits that changed", async ({ page 
   await openPage(page, "/admin/settings/limits", { width: 1280 }, "light");
   await expect(page.getByText("81,250 requests used today, estimated by Euno.")).toBeVisible();
   await expect(page.getByText("Near the limit")).toBeVisible();
+  await expect(page.getByText("2.5 GB used of 10 GB, estimated by Euno.")).toBeVisible();
   const rows = page.getByRole("group", { name: "Database rows written (Cloudflare D1)" });
   await rows.getByLabel("Stop at").fill("10");
   await rows.getByLabel("Warn at").fill("20");
   await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(rows.getByText("The warning number must not be higher than the stop number.")).toBeVisible();
+  await expect(rows.getByText("The first number must not be higher than the stop number.")).toBeVisible();
   expect(sent).toEqual([]);
   await rows.getByLabel("Warn at").fill("5");
   await page.getByRole("button", { name: "Save changes" }).click();

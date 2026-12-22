@@ -85,7 +85,7 @@ export type Problems = Readonly<Record<string, string>>;
 function limitsOf(boxes: Boxes): { readonly softLimit: number | null; readonly hardLimit: number | null } | string {
   const [softLimit, hardLimit] = [whole(boxes.soft), whole(boxes.hard)];
   if (softLimit === undefined || hardLimit === undefined) return "Enter whole numbers, or leave a box empty for no limit.";
-  if (softLimit !== null && hardLimit !== null && softLimit > hardLimit) return "The warning number must not be higher than the stop number.";
+  if (softLimit !== null && hardLimit !== null && softLimit > hardLimit) return "The first number must not be higher than the stop number.";
   return { softLimit, hardLimit };
 }
 

@@ -12,8 +12,9 @@ import { EmptyState, ErrorState } from "../../../shared/ui/states";
 import { Switch } from "../../../shared/ui/toggle";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { useUnsaved } from "../../../shared/ui/use-unsaved";
-import { bytesFromGb, gbText, sizeText } from "../model/size";
-import { useStorage, type Target, type TestState } from "../model/useStorage";
+import { bytesFromGb, gbText, sizeText } from "../../../entities/storage/size";
+import type { Target } from "../../../entities/storage/targets";
+import { useStorage, type TestState } from "../model/useStorage";
 
 type Saved = { readonly primaryEnabled: boolean; readonly primaryPriority: number; readonly primarySoftCapBytes: number };
 

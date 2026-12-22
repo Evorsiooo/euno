@@ -28,7 +28,7 @@ export function UsageRow({ row, boxes, problem, onChange }: Props) {
         {number.format(row.used)} {row.unit} used {row.window === "day" ? "today" : "this month"}, estimated by Euno.
       </p>
       <div className="grid min-w-0 grid-cols-1 gap-3 tablet:grid-cols-2">
-        <TextField label="Warn at" name={`${idOf(row)}-soft`} inputMode="numeric" value={boxes.soft} onChange={(e) => onChange({ ...boxes, soft: e.target.value })} />
+        <TextField label={row.metric.startsWith("voice.") ? "Move to backup at" : "Warn at"} name={`${idOf(row)}-soft`} inputMode="numeric" value={boxes.soft} onChange={(e) => onChange({ ...boxes, soft: e.target.value })} />
         <TextField label="Stop at" name={`${idOf(row)}-hard`} inputMode="numeric" value={boxes.hard} onChange={(e) => onChange({ ...boxes, hard: e.target.value })} {...(problem === undefined ? {} : { error: problem })} />
       </div>
       <Switch label="Use this limit" checked={boxes.on} onCheckedChange={(on) => onChange({ ...boxes, on })} />

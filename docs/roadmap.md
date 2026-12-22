@@ -212,7 +212,7 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [x] Studio defaults page: disconnect grace time, dead-air (on, time, level), pad count (UX6.6) (no phase named) The reconnect time works today (studio lease lifetime); dead air and pad count are saved and the studio does not read them yet.
 - [ ] Advanced page: every remaining settings group, including idle prompt, give-up time, embed theme, replay jumping (UX6.9) (no phase named) Built: every group without its own page. Open: there is no replay-jumping setting until replays exist.
 - [x] History screen: time, title, artist, source; "Show jingles"; date range; "Show more" (UX5.6) (no phase named) The source is Auto-DJ until the studio records live plays.
-- [x] Play history is recorded, jingles left out, no listener addresses (UX5.6, F2, F6) (no phase named)
+- [x] Play history is recorded, jingles left out, no listener addresses (UX5.6, F2, F6) (no phase named) Auto-DJ plays only; live DJ plays are not recorded yet.
 - [x] Settings "Modules" page (UX7) (says there are none until a module ships)
 
 #### Step 2: library, prepare, playlists

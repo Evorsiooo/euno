@@ -1,21 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { send } from "../../../entities/http/send";
 import { field } from "../../../entities/session/json";
+import { parseTargets, type Target } from "../../../entities/storage/targets";
 
-export type Target = { readonly id: string; readonly provider: string; readonly enabled: boolean; readonly usedBytes: number; readonly softCapBytes: number };
 export type StorageLoad = { readonly status: "loading" } | { readonly status: "error" } | { readonly status: "ready"; readonly targets: readonly Target[] };
 export type TestState = "testing" | "ok" | "failed";
-
-/** Reads `GET /api/admin/storage`; null when the answer has another shape. */
-export function parseTargets(body: unknown): readonly Target[] | null {
-  const targets = field(body, "targets");
-  if (!Array.isArray(targets)) return null;
-  return targets.flatMap((item: unknown): Target[] => {
-    const [id, provider, usedBytes, softCapBytes] = [field(item, "id"), field(item, "provider"), field(item, "usedBytes"), field(item, "softCapBytes")];
-    if (typeof id !== "string" || typeof provider !== "string" || typeof usedBytes !== "number" || typeof softCapBytes !== "number") return [];
-    return [{ id, provider, usedBytes, softCapBytes, enabled: field(item, "enabled") === true }];
-  });
-}
 
 /** The storage list, and the connection test for one target at a time. */
 export function useStorage() {

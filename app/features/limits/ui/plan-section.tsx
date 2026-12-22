@@ -22,7 +22,7 @@ export function PlanSection({ presets, busy, onApply }: { presets: readonly Pres
             <ConfirmDialog
               trigger={<Button disabled={busy}>Use these limits</Button>}
               title={`Use the limits of ${preset.name}?`}
-              description="The numbers for this plan replace the ones you have for the same things. You can change them afterwards."
+              description="The numbers for this plan replace the ones you have for the same things. Changes you have not saved are lost. You can change the numbers afterwards."
               confirmLabel="Use these limits"
               cancelLabel="Keep my numbers"
               tone="primary"
