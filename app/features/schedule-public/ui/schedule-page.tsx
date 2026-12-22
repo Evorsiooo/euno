@@ -31,15 +31,15 @@ function ShowRow({ show, nowMs, timeZone }: { show: PublicShow; nowMs: number; t
   const onNow = show.startUtcMs <= nowMs && nowMs < show.endUtcMs;
   return (
     <li className="flex min-w-0 items-center gap-3 border-b border-line bg-surface px-3 py-2.5">
-      <span className="w-27 shrink-0 text-caption font-semibold tabular-nums">{timeText(show, timeZone)}</span>
+      <span className="w-14 shrink-0 text-caption font-semibold tabular-nums">{timeText(show, timeZone)}</span>
       <span aria-hidden="true" className="w-0.75 shrink-0 self-stretch rounded-pill bg-accent" />
       <span className="flex min-w-0 flex-1 flex-col items-start">
         <span className="font-semibold break-anywhere">{show.title}</span>
+        {onNow ? <StatusBadge signal="synced">On now</StatusBadge> : null}
         {show.hosts.length === 0 ? null : <span className="text-caption break-anywhere text-fg-muted">With {show.hosts.join(", ")}</span>}
         {show.description === "" ? null : <span className="text-caption break-anywhere">{show.description}</span>}
       </span>
-      {onNow ? <StatusBadge signal="synced">On now</StatusBadge> : null}
-      {show.artworkUrl === null ? null : <img src={show.artworkUrl} alt="" loading="lazy" className="size-12 shrink-0 rounded-control object-cover" />}
+      {show.artworkUrl === null ? null : <img src={show.artworkUrl} alt="" loading="lazy" className="size-10 shrink-0 rounded-control object-cover" />}
     </li>
   );
 }
@@ -47,7 +47,7 @@ function ShowRow({ show, nowMs, timeZone }: { show: PublicShow; nowMs: number; t
 function DayShows({ day, today, nowMs, timeZone }: { day: Day; today: boolean; nowMs: number; timeZone: string }) {
   return (
     <section aria-label={label(day.day, "long")} className="flex min-w-0 flex-col">
-      <h2 className="min-w-0 border-b border-line bg-surface-muted px-3 py-1.5 text-caption font-semibold break-anywhere text-fg-muted">
+      <h2 className="sticky top-under-onair z-1 min-w-0 border-b border-line bg-surface-muted px-3 py-1.5 text-caption font-semibold break-anywhere text-fg-muted">
         {today ? "Today · " : ""}
         {label(day.day, "long")}
       </h2>

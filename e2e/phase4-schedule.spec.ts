@@ -225,6 +225,20 @@ test.describe("public schedule", () => {
     }
   });
 
+  test("the show on now keeps its words whole on the narrowest phone, and the day stays in sight", async ({ page }) => {
+    const long = Array.from({ length: 6 }, (_, i) => ({ showId: uuid(40 + i), title: "Morning Show", description: "Coffee and new music", hosts: ["sam"], artworkUrl: "/cover.png", startUtcMs: Date.parse("2026-12-21T08:30:00Z") + i * 3_600_000, endUtcMs: Date.parse("2026-12-21T09:30:00Z") + i * 3_600_000 }));
+    await openPublic(page, long, 320);
+    const first = page.getByRole("region", { name: "Monday 21 December" });
+    await expect(first.getByText("On now")).toBeVisible();
+    // Two words at most on two lines, never a word broken in pieces.
+    const title = (await first.getByText("Morning Show").first().boundingBox())!;
+    expect(title.height).toBeLessThanOrEqual(52);
+    expect(title.width).toBeGreaterThanOrEqual(100);
+    await page.mouse.wheel(0, 300);
+    await expect(first.getByRole("heading")).toBeInViewport();
+    await expectFits(page);
+  });
+
   test("says when nothing is scheduled, and when it cannot load", async ({ page }) => {
     await openPublic(page, []);
     await expect(page.getByText("No shows are scheduled.")).toBeVisible();
