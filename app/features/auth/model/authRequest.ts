@@ -12,7 +12,8 @@ export type AuthOutcome =
   | { readonly kind: "refused" }
   | { readonly kind: "invalid" }
   | { readonly kind: "rate_limited" }
-  | { readonly kind: "unavailable" };
+  /** `ref`: the number the server's log knows this failure by, when it gave one. */
+  | { readonly kind: "unavailable"; readonly ref?: string };
 
 export type AuthEndpoint = "/api/auth/sign-in" | "/api/auth/reset" | "/api/auth/setup" | "/api/auth/sso";
 
@@ -46,7 +47,8 @@ export async function outcomeOf(response: Response): Promise<AuthOutcome> {
   if (response.ok) return { kind: "ok", role: roleOf(body) };
   if (response.status === 400 && errorCodeOf(body) === "INVALID_INPUT") return { kind: "invalid" };
   if (response.status === 400 || response.status === 401) return { kind: "refused" };
-  return { kind: "unavailable" };
+  const ref = response.headers.get("x-request-id");
+  return ref !== null && /^[0-9a-f]{8}$/.test(ref) ? { kind: "unavailable", ref } : { kind: "unavailable" };
 }
 
 /**

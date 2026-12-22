@@ -100,12 +100,14 @@ export class SqlReplayStore {
     );
   }
 
-  /** Keeps one desk event, while the show has fewer than `max`. A second copy of the same command changes nothing. */
+  /**
+   * Keeps one desk event, from the show's first `max` commands, so no row is read to count them. Past that, one last
+   * entry stops the decks, so the replay does not leave one playing. A second copy of a command changes nothing.
+   */
   async addDesk(id: string, seq: number, event: ReplayDeskEvent, max: number): Promise<void> {
-    await this.db.execute(
-      "INSERT OR IGNORE INTO replay_desk (replay_id, seq, at_ms, event_json) SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM replay_desk WHERE replay_id = ?) < ?",
-      [id, seq, event.atMs, JSON.stringify(event), id, max],
-    );
+    if (max <= 0) return;
+    const kept: ReplayDeskEvent = seq <= max ? event : { atMs: event.atMs, type: "broadcast.end", payload: {} };
+    await this.db.execute("INSERT OR IGNORE INTO replay_desk (replay_id, seq, at_ms, event_json) VALUES (?, ?, ?, ?)", [id, Math.min(seq, max + 1), event.atMs, JSON.stringify(kept)]);
   }
 
   /** The desk events in the order they were made. A damaged one is left out. */

@@ -218,8 +218,8 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [ ] Added storage: looking up a file address does not read the database and open every key each time (10 ms free-plan limit); redirects and private network addresses are not followed or accepted; the number allowed can be changed with no main storage (from the PR 125 review)
 - [x] Studio defaults page: disconnect grace time, dead-air (on, time, level), pad count (UX6.6) (no phase named) The studio uses the reconnect time (studio lease lifetime) and dead air; the pad count is used by the pads.
 - [x] Advanced page: every remaining settings group, including idle prompt, give-up time, embed theme, replay jumping (UX6.9) (no phase named) Built: every group without its own page. Replay jumping is in the Replays group.
-- [x] History screen: time, title, artist, source; "Show jingles"; date range; "Show more" (UX5.6) (no phase named) The source is Auto-DJ until the studio records live plays.
-- [x] Play history is recorded, jingles left out, no listener addresses (UX5.6, F2, F6) (no phase named) Auto-DJ plays only; live DJ plays are not recorded yet.
+- [x] History screen: time, title, artist, source; "Show jingles"; date range; "Show more" (UX5.6) (no phase named) Desk tracks of a live show are listed under the DJ's name.
+- [x] Play history is recorded, jingles left out, no listener addresses (UX5.6, F2, F6) (no phase named) Auto-DJ and desk plays; Auto-DJ songs covered by the desk are left out.
 - [x] Settings "Modules" page (UX7) (says there are none until a module ships)
 
 #### Step 2: library, prepare, playlists
@@ -336,7 +336,7 @@ Open review findings for step 3:
 - [x] Voice ends when the studio lease ends (R pr-studio-server)
 - [x] Shortcuts off by default, listed, remappable (UX4.3, DG5)
 - [x] Audio check: permission, input choice, level meter with number and words, Speech or Music toggle, leveller and compressor (UX4.2, F4) Built; the starting values of the compressor are not tuned on a real voice.
-- [ ] DJ Desk Mode: two decks, crossfader with button alternative, three-band EQ, headphone cue, pads; phone note (UX4.4, F4); first to cut
+- [x] DJ Desk Mode: two decks, crossfader with button alternative, three-band EQ, headphone cue, pads; phone note (UX4.4, F4); first to cut. Not tried on real devices (R pr-159).
 - [x] Dead-air protection with admin time, level and switch (F4, UX4.3)
 - [x] Studio commands sent and applied by browsers; listeners mix locally; listeners who are playing ask at the server's pace, often while a show is live and rarely otherwise (ADR1.8, R pr-153)
 - [x] A loaded track is checked to exist (RM step 4)
@@ -364,11 +364,11 @@ Open review findings for step 3:
 #### Whole phase and carried items
 - [ ] Every data screen has loading, empty (first run and no match), filled and error states with the listed timings (UX1, DG3)
 - [x] Studio, upload, Admin code is loaded only when needed, so listeners never download it (ADR3.1) (no phase named) Built: those screens are fetched when opened. An account known to be a listener's does not fetch the Studio's On air bar either (it may once, right after signing in) (R pr-155).
-- [ ] A test scans UI strings for forbidden words, not only server messages (ADR4.6)
-- [ ] A request id in server logs that a signed-out person can quote; one logger (ADR4.6, DG4, RM P2 step 12) (no phase named)
-- [ ] Digits of equal width for timers, BPM and meters (UX2, DG6)
+- [x] A test scans UI strings for forbidden words, not only server messages (ADR4.6) Built for the screens a visitor, listener or signed-out person sees.
+- [x] A request id in server logs that a signed-out person can quote; one logger (ADR4.6, DG4, RM P2 step 12) (no phase named) The sign-in, setup and reset screens show it when the server fails.
+- [x] Digits of equal width for timers, BPM and meters (UX2, DG6)
 - [ ] `light-dark()` works or has a fallback on the oldest supported browsers (DG11) Checked 2026-12-23: the built CSS still uses `light-dark()` as written, with no fallback.
-- [ ] Font licence text ships with the build (DG11) (no phase named)
+- [x] Font licence text ships with the build (DG11) (no phase named)
 - [ ] Focus ring contrast, 8 px spacing and dark overlays covered by tests; lint catches raw values in inline `style` (R phase-3-final) Built: focus-ring contrast on every fill around a control (the ink save bar has its own ring colour), the dialog backdrop in both themes, and lint for hand-written colours and sizes in `style`. Open: the 8 px spacing check.
 - [ ] A screen-reader pass on new screens (DG1, DG8)
 - [ ] Every new screen has screenshots at 320, 375, 768 and 1280 px and a keyboard-only run (DG8)
@@ -376,19 +376,19 @@ Open review findings for step 3:
 - [x] The player passes the browser engine profile, so the WebKit seek guard and Firefox coarse nudging run (F1) (no phase named)
 - [x] Shows and the schedule are keyed by channel (F1, ADR4.1) (no phase named)
 - [ ] Remaining hardcoded tuning numbers become admin settings, such as the reseek threshold and calendar tick (ADR3.5) (no phase named)
-- [x] `/api/clock` does no database work, including the cross-site policy read (ADR4 notes) (no phase named)
+- [x] `/api/clock` does no database work, including the cross-site policy read (ADR4 notes) (no phase named) Public reads no longer read the `http` setting at all.
 - [ ] Long text and reduced motion on new blocks: added to the showcase (DG11)
-- [ ] Node host: serves the built pages, compresses text or says the proxy must, Dockerfile mentions `CLIENT_ADDRESS_HEADER` (RM P2 step 8, R pr-90, R phase-2-final)
+- [x] Node host: serves the built pages, compresses text or says the proxy must, Dockerfile mentions `CLIENT_ADDRESS_HEADER` (RM P2 step 8, R pr-90, R phase-2-final)
 - [ ] `/api/clock` request volume limited or reduced (RM P2 step 12) Reduced by two admin settings already: how many readings one sync takes (seed 3) and how old a reading may get (seed 5 minutes), so a playing listener asks about 3 times in 5 minutes, plus after a wake. No per-visitor limit: counting it would be a database write per call.
 - [ ] Coordinator contract separates leases and rate limits; cacheable routes and key derivation failures handled; duplicate helpers removed; adapter batch cap below 100 works (RM P2 step 12)
 - [ ] Unverified limits settled or labelled: presigned `maxBytes`, Durable Object rows written, D1 batch size (RM P2 step 12)
 - [ ] A workerd test project; chaos spec without self-sent wake events; a diagnostics event and a last slow retry after the fifth failure (RM P2 step 12)
 - [ ] Webhook retry, geo-blocking header and transcoding choices recorded when their work starts (RM P2 step 12)
 - [ ] `@euno/client` full headless toolkit (F2, ADR3.1) (no phase named)
-- [ ] `INTEGRATING.md` guide for building a custom player over the API (F2) (no phase named)
+- [x] `INTEGRATING.md` guide for building a custom player over the API (F2) (no phase named) The voice needs the provider's library and is left to the iframe player until the toolkit above exists.
 - [ ] A setup script or page per host that prints the manual steps left: Cloudflare part (ADR3.4) (other hosts are under Host Tests)
 - [ ] CLA text and bot before the first outside pull request (ADR1.1) (no phase named)
-- [ ] README, AGENTS.md and CONTRIBUTING.md status matches the code (AGENTS)
+- [x] README, AGENTS.md and CONTRIBUTING.md status matches the code (AGENTS)
 
 #### Phase 4 exit gate
 - [ ] 401 and 403 matrix over every non-public route (ADR5.5)

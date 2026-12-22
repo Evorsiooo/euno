@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, resolve, sep } from "node:path";
+import { promisify } from "node:util";
+import { gzip } from "node:zlib";
 
 /**
  * Serves the built web pages (`dist/client`) beside the API, the way the Cloudflare host's static assets do: a file
@@ -50,17 +52,47 @@ function securityHeaders(pathname: string): Record<string, string> {
   };
 }
 
+/** Text that shrinks well. Pictures and fonts are compressed already. */
+const COMPRESSIBLE = new Set([".html", ".js", ".css", ".json", ".svg", ".txt", ".wasm", ".webmanifest"]);
+const squeeze = promisify(gzip);
+
+/** Each file is compressed once per version, not once per visitor. */
+const compressed = new Map<string, { readonly from: Buffer; readonly to: Buffer }>();
+
+async function gzipped(path: string, body: Buffer): Promise<Buffer> {
+  const kept = compressed.get(path);
+  if (kept?.from.equals(body) === true) return kept.to;
+  const to = await squeeze(body);
+  compressed.set(path, { from: body, to });
+  return to;
+}
+
+function acceptsGzip(request: Request): boolean {
+  return (request.headers.get("accept-encoding") ?? "").split(",").some((entry) => {
+    const [name, ...params] = entry.split(";").map((part) => part.trim().toLowerCase());
+    return name === "gzip" && !params.some((param) => /^q=0(\.0*)?$/.test(param));
+  });
+}
+
+/** The bytes to send this browser, and the headers that say what they are. */
+async function encoded(path: string, body: Buffer, request: Request): Promise<{ readonly bytes: Buffer; readonly headers: Record<string, string> }> {
+  if (!COMPRESSIBLE.has(extname(path).toLowerCase())) return { bytes: body, headers: {} };
+  const vary = { vary: "Accept-Encoding" };
+  return acceptsGzip(request) ? { bytes: await gzipped(path, body), headers: { ...vary, "content-encoding": "gzip" } } : { bytes: body, headers: vary };
+}
+
 async function send(path: string, cache: string, request: Request): Promise<Response> {
   const body = await readFile(path);
-  const headers: Record<string, string> = { ...securityHeaders(new URL(request.url).pathname), "cache-control": cache };
+  const { bytes, headers: encoding } = await encoded(path, body, request);
+  const headers: Record<string, string> = { ...securityHeaders(new URL(request.url).pathname), ...encoding, "cache-control": cache };
   // Files whose address does not change with their content are checked again by the browser, and not sent twice.
   if (cache === "no-cache") {
-    headers.etag = `"${createHash("sha256").update(body).digest("base64url")}"`;
+    headers.etag = `"${createHash("sha256").update(bytes).digest("base64url")}"`;
     if (request.headers.get("if-none-match") === headers.etag) return new Response(null, { status: 304, headers });
   }
   headers["content-type"] = TYPES[extname(path).toLowerCase()] ?? "application/octet-stream";
-  headers["content-length"] = String(body.byteLength);
-  return new Response(request.method === "HEAD" ? null : new Uint8Array(body), { headers });
+  headers["content-length"] = String(bytes.byteLength);
+  return new Response(request.method === "HEAD" ? null : new Uint8Array(bytes), { headers });
 }
 
 export function withPages(webRoot: string, api: Api): Api {

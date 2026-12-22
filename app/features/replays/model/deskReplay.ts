@@ -54,6 +54,27 @@ export function deskSpans(desk: ReplayDesk, showMs: number): readonly Span[] {
   return spans;
 }
 
+/** Each track of the desk that listeners heard, at the moment they first did. One cued in headphones only is not one. */
+export function deskHeard(desk: ReplayDesk): readonly { readonly atMs: number; readonly track: DeskTrack }[] {
+  const seen = new Set<string>();
+  const heard: { readonly atMs: number; readonly track: DeskTrack }[] = [];
+  let state = createStudioSnapshot();
+  for (const event of desk.events) {
+    state = step(state, event);
+    const fader = computeCrossfaderGains(state.crossfader.position, state.crossfader.curve);
+    for (const [id, share] of [["A", fader.deckAGain], ["B", fader.deckBGain]] as const) {
+      const deck = state.decks[id];
+      const track = deck.trackId === null ? undefined : desk.tracks[deck.trackId];
+      if (deck.trackId === null || track === undefined || !deck.playing || share < SILENT_SHARE || seen.has(deck.trackId)) continue;
+      // Run out before the crossfader let it through.
+      if (deck.positionMs + Math.max(0, event.atMs - deck.positionAtUtcMs) >= track.durationMs) continue;
+      seen.add(deck.trackId);
+      heard.push({ atMs: event.atMs, track });
+    }
+  }
+  return heard;
+}
+
 /** The track mostly heard from the desk at `positionMs`, or null. */
 export function deskTrackAt(desk: ReplayDesk, positionMs: number): DeskTrack | null {
   const state = deskAt(desk, positionMs);

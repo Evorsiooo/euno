@@ -1,3 +1,4 @@
+import { logError } from "./http/log";
 import { AUDIO_CONTENT_TYPES, AUDIO_HEAD_BYTES, SHA256_HEX, audioKindOf, audioKindOfContentType, audioObjectKey, hashOfAudioKey } from "../core";
 import { SqlUploadStore } from "../platform/adapters/library";
 import type { MetricRegistry } from "../platform/adapters/usage/registry";
@@ -214,7 +215,7 @@ export function makeUploadRuntime(deps: UploadDeps): UploadRuntime {
 }
 
 /** Wires uploads to the app's own database, settings, usage limits and object storage. Null when no storage is set up. */
-export function createUploadRuntime(services: AppServices, log: (detail: string) => void = (detail) => console.error(`euno: ${detail}`)): UploadRuntime | null {
+export function createUploadRuntime(services: AppServices, log: (detail: string) => void = (detail) => logError("upload_error", detail)): UploadRuntime | null {
   const storage = services.storage ?? null;
   if (storage === null) return null;
   const registry: MetricRegistry = services.usage.registry;

@@ -4,7 +4,9 @@ import { SqlLibraryStore } from "../../platform/adapters/library";
 import { SqlStudioSessionStore } from "../../platform/adapters/studio";
 import { makePrincipal, type SessionPrincipal } from "../../platform/contracts";
 import { createStudioCommandLog } from "../../core/studio/commandLog";
-import { createRuntimeDeps } from "../../worker/app";
+import { createRuntimeDeps, type AppServices } from "../../worker/app";
+import { createDeskAir } from "../../worker/deskAir";
+import { createPlayHistory } from "../../worker/history";
 import { parseAppConfig } from "../../worker/config";
 import { registerRoutes } from "../../worker/http/defineRoute";
 import { createApiRoutes } from "../../worker/routes";
@@ -64,7 +66,9 @@ function build() {
       track: (id: string) => library.get(id),
       audioUrls: (ids: readonly string[]) => Promise.resolve(new Map(ids.map((id) => [id, `https://cdn.test/${id}`]))),
     });
-    const routes = createApiRoutes<Record<string, never>>({ resolveStudioSessions: () => studioSessions, resolveSettings: () => services.settings, resolveLibrary });
+    const history = createPlayHistory(services);
+    const desk = createDeskAir({ studioSessions } as unknown as AppServices, resolveLibrary(), history, () => Promise.resolve("Sam"));
+    const routes = createApiRoutes<Record<string, never>>({ resolveStudioSessions: () => studioSessions, resolveSettings: () => services.settings, resolveLibrary, resolveDeskAir: () => desk });
     registerRoutes(app, routes, deps);
     return app;
   };
@@ -78,7 +82,8 @@ function build() {
   };
   const tracks = (principal: SessionPrincipal | null, query: string) => appFor(principal).request(`/api/studio/tracks?${query}`);
   const queue = (principal: SessionPrincipal | null) => appFor(principal).request("/api/studio/queue?channelId=main");
-  return { services, studioSessions, lease, send, sync, addTrack, tracks, queue };
+  const played = () => createPlayHistory(services).list({ channelId: "main", includeJingles: false, toUtcMs: undefined, fromUtcMs: undefined });
+  return { services, studioSessions, lease, send, sync, addTrack, tracks, queue, played };
 }
 
 const dj = who("dj-a", "dj");
@@ -149,6 +154,9 @@ describe("studio command and sync routes", () => {
     expect(play.applyAtUtcMs).toBe(play.sentAtUtcMs + 8_000);
     expect(body).toMatchObject({ deskTracks: { "track-1": { url: "https://cdn.test/track-1", title: "track-1", artist: "A", durationMs: 1000 } } });
     expect(body.snapshot).toMatchObject({ decks: { A: { trackId: "track-1", playing: true, positionAtUtcMs: play.sentAtUtcMs + 8_000 } } });
+    // The history lists it from when listeners hear it.
+    vi.setSystemTime(play.sentAtUtcMs + 8_000);
+    expect((await t.played()).tracks).toMatchObject([{ trackId: "track-1", djName: "Sam", startedAtUtcMs: play.sentAtUtcMs + 8_000 }]);
   });
 
   it("answers none before any show, and takes the cache and poll times from the admin settings", async () => {

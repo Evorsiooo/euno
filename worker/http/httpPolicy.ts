@@ -23,8 +23,11 @@ const ALLOWED_REQUEST_HEADERS = "authorization, content-type";
 /** Response headers a cross-origin caller may read (the rate-limit wait). */
 const EXPOSED_RESPONSE_HEADERS = "retry-after";
 
+/** Stands in where the answer does not depend on the admin's values, so they are not read (`/api/clock` stays free of database work). */
+export const NO_STORED_POLICY: HttpPolicy = { allowedOrigins: [], maxBodyBytes: 0, preflightMaxAgeSeconds: 0 };
+
 /** Public read routes answer every site. Everything else answers only the allow-list. */
-function answersEverySite(route: CorsRouteInfo): boolean {
+export function answersEverySite(route: CorsRouteInfo): boolean {
   return route.method === "GET" && route.auth.mode === "public";
 }
 

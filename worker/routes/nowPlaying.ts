@@ -10,6 +10,8 @@ export interface NowPlayingRuntime {
   readonly server: () => Promise<ServerSettings>;
   /** Lets the Auto-DJ bring the row up to date before it is read. Never throws. */
   readonly refresh?: (channelId: string) => Promise<void>;
+  /** The track a live DJ's desk plays, which takes the row's place. Never throws. */
+  readonly desk?: (channelId: string) => ReturnType<NowPlayingStore["read"]>;
 }
 
 export interface NowPlayingRouteServices<TBindings> {
@@ -29,7 +31,7 @@ const inputSchema = z.object({
 /**
  * `GET /api/now-playing`: what the station is playing, for the player and for any website. Public and cached
  * (only `channelId` is part of the cache key, so extra query strings get the cached answer); it reads one row (after
- * letting the Auto-DJ top up its timeline when that runs low), does no coordinator work, and holds no private data. A station that never wrote a row answers as offline.
+ * letting the Auto-DJ top up its timeline when that runs low), and during a live show the decks and the lease, and holds no private data. A station that never wrote a row answers as offline.
  */
 export function createNowPlayingRoute<TBindings>(services?: NowPlayingRouteServices<TBindings>): RegisteredRoute<TBindings> {
   return defineRoute({
@@ -43,7 +45,8 @@ export function createNowPlayingRoute<TBindings>(services?: NowPlayingRouteServi
       const runtime = services?.resolveNowPlaying?.(bindings) ?? null;
       if (runtime === null) return jsonError(503, "SERVICE_UNAVAILABLE", "Service unavailable");
       await runtime.refresh?.(input.channelId);
-      const [stored, server] = await Promise.all([runtime.store.read(input.channelId), runtime.server()]);
+      const [desk, server] = await Promise.all([runtime.desk?.(input.channelId) ?? null, runtime.server()]);
+      const stored = desk ?? (await runtime.store.read(input.channelId));
       const body = stored === null
         ? { ok: true, nowPlaying: { mode: "offline", track: null, voiceLive: false, updatedAtUtcMs: null } }
         : { ok: true, nowPlaying: { ...stored.snapshot, updatedAtUtcMs: stored.updatedAtUtcMs } };

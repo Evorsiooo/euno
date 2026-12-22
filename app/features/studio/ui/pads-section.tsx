@@ -3,7 +3,7 @@ import { Button } from "../../../shared/ui/button";
 import { Dialog } from "../../../shared/ui/dialog";
 import { Skeleton } from "../../../shared/ui/loading";
 import { Notice } from "../../../shared/ui/notice";
-import { ProgressBar } from "../../../shared/ui/progress";
+import { Pad } from "../../../shared/ui/pad";
 import { SelectField } from "../../../shared/ui/select";
 import { EmptyState, ErrorState } from "../../../shared/ui/states";
 import { Panel } from "../../../shared/ui/workspace";
@@ -12,17 +12,11 @@ import { airMix, useDjVoice, useNow, useStudioMic } from "../model/show";
 import { usePads, type PlayingPad } from "../model/usePads";
 import { keyHint, useShortcut } from "../model/shortcuts";
 
-function Pad({ pad, jingle, playing, press }: { pad: number; jingle: Jingle | null; playing: PlayingPad | undefined; press: () => void }) {
+function JinglePad({ pad, jingle, playing, press }: { pad: number; jingle: Jingle | null; playing: PlayingPad | undefined; press: () => void }) {
   const now = useNow(playing !== undefined);
   const key = useShortcut(`pad-${pad + 1}`, press);
-  return (
-    <li className="flex min-w-0 flex-col gap-1">
-      <Button className="min-h-16 w-full flex-1" disabled={jingle === null} {...keyHint(key)} onClick={press}>
-        {jingle?.title ?? "Empty"}
-      </Button>
-      {playing === undefined ? null : <ProgressBar label="Playing" value={Math.min(100, Math.max(0, ((now - playing.startedMs) / playing.durationMs) * 100))} />}
-    </li>
-  );
+  const progress = playing === undefined ? null : ((now - playing.startedMs) / playing.durationMs) * 100;
+  return <Pad label={jingle?.title ?? "Empty"} empty={jingle === null} keyShortcut={keyHint(key)} progress={progress} onPress={press} />;
 }
 
 type ChangeProps = { pads: readonly (Jingle | null)[]; jingles: readonly Jingle[]; assign: (pad: number, id: string) => void };
@@ -43,8 +37,22 @@ function ChangePads({ pads, jingles, assign }: ChangeProps) {
   );
 }
 
+function NoJingles({ isAdmin }: { isAdmin: boolean }) {
+  // A new tab, so the show and the microphone stay as they are.
+  const action = (
+    <a href="/admin/library" target="_blank" rel="noopener" className="font-semibold underline">
+      Open the Library
+    </a>
+  );
+  return (
+    <EmptyState title="No jingles yet." {...(isAdmin ? { action } : {})}>
+      {isAdmin ? "Mark tracks as jingles in the Library." : "Mark tracks as jingles in the Library. Ask an admin."}
+    </EmptyState>
+  );
+}
+
 /** The jingle pads of a live show. */
-export function PadsSection() {
+export function PadsSection({ isAdmin }: { isAdmin: boolean }) {
   const { pads, jingles, failed, refused, playing, retry, press, assign } = usePads();
   const voice = useDjVoice();
   // Read so the notice follows the microphone: there is no mix without one.
@@ -68,12 +76,12 @@ export function PadsSection() {
           </div>
         )
       ) : jingles.length === 0 ? (
-        <EmptyState title="No jingles yet.">Mark tracks as jingles in the Library, or ask an admin.</EmptyState>
+        <NoJingles isAdmin={isAdmin} />
       ) : (
         <>
           <ul aria-label="Jingle pads" className="grid min-w-0 grid-cols-2 gap-2">
             {pads.map((jingle, pad) => (
-              <Pad key={pad} pad={pad} jingle={jingle} playing={playing.find((entry) => entry.pad === pad)} press={() => jingle !== null && void press(pad, jingle)} />
+              <JinglePad key={pad} pad={pad} jingle={jingle} playing={playing.find((entry) => entry.pad === pad)} press={() => jingle !== null && void press(pad, jingle)} />
             ))}
           </ul>
           <div>
