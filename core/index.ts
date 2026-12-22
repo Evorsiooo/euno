@@ -141,6 +141,7 @@ export {
   type AutoDjTrack,
   type PlaylistMemory,
 } from "./automix/advance";
+export { changeableItems, editTimeline, type EditInput, type QueueEdit } from "./automix/edit";
 export {
   computeVirtualOnAirCursor,
   DEFAULT_CROSSFADE_MS,
@@ -182,6 +183,8 @@ export {
   type AutodjDuckCommand,
   type AutodjQueueCommand,
   type AutodjSkipCommand,
+  type AutodjMoveCommand,
+  type AutodjRemoveCommand,
   type BroadcastEndCommand,
   type BroadcastStartCommand,
   type CrossfaderSetCommand,

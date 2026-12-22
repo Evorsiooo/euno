@@ -17,6 +17,8 @@ export type ListenerVoiceDeps = {
   readonly requestTimeoutSeconds: () => number;
   readonly loadDriver: DriverLoader;
   readonly onStatus: (status: ListenerVoiceStatus) => void;
+  /** Whether a live show is running, with or without voice. */
+  readonly onShow?: (live: boolean) => void;
   readonly fetch?: typeof fetch;
   readonly now?: () => number;
   readonly random?: () => number;
@@ -186,6 +188,7 @@ export class ListenerVoiceClient {
     if (!this.running || generation !== this.generation) return;
     const answer = reply === null ? ({ kind: "failed" } as const) : listenAnswer(reply.status, reply.body);
     const { recheckMs } = this.deps.settings();
+    this.noteShow(answer, reply?.body);
     if (answer.kind === "off" || answer.kind === "paused") {
       this.failures = 0;
       await this.leave();
@@ -199,6 +202,11 @@ export class ListenerVoiceClient {
       return;
     }
     await this.useJoin(answer.join, generation);
+  }
+
+  /** A failed ask says nothing either way. */
+  private noteShow(answer: Answer, body: unknown): void {
+    if (answer.kind !== "failed") this.deps.onShow?.(answer.kind !== "off" || field(body, "show") === true);
   }
 
   private failed(generation: number): void {

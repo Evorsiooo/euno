@@ -329,6 +329,11 @@ export const STUDIO_PROTOCOL_GROUP = defineGroup("studioProtocol", "public", {
   syncCacheSeconds: int(2, 0, 60),
   /** Seconds a listener waits between two sync reads while a show is live. Every read counts as a request. UNVALIDATED. */
   livePollSeconds: int(5, 1, 60),
+  /**
+   * Seconds between a DJ's skip or queue change and the moment listeners hear it, so their players learn of it first.
+   * UNVALIDATED.
+   */
+  queueDelaySeconds: int(6, 1, 60),
   /** The same while no show is live. UNVALIDATED. */
   idlePollSeconds: int(60, 5, 3_600),
   /** Most recent commands sent with each sync answer; the snapshot already holds the state they led to. */

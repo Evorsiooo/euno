@@ -5,6 +5,8 @@ import { SqlNowPlayingStore } from "../../platform/adapters/nowPlaying";
 import { SqlPlaylistStore } from "../../platform/adapters/playlists";
 import type { ObjectStorage } from "../../platform/contracts";
 import { createApp } from "../../worker/app";
+import { createAutoDjRuntime } from "../../worker/autoDj";
+import type { AutoDjRuntime } from "../../worker/routes/timeline";
 import { parseAppConfig } from "../../worker/config";
 import { makeServices } from "./support/services";
 
@@ -158,3 +160,39 @@ describe("GET /api/timeline", () => {
   });
 });
 
+
+describe("a DJ changing the queue", () => {
+  const command = (type: string, payload: unknown) =>
+    ({ version: 1, channelId: "default", sessionId: "s", seq: 1, sentAtUtcMs: NOW, actorId: "dj", type, payload }) as unknown as Parameters<AutoDjRuntime["change"]>[1];
+
+  it("skips the track on air and puts an added one next, for everyone who reads the timeline", async () => {
+    const t = build();
+    await t.addTrack(1);
+    await t.addTrack(2);
+    const jingle = await t.addTrack(3, true);
+    const runtime = createAutoDjRuntime(t.services, null);
+    const before = await (await t.get("/api/timeline")).json<Timeline>();
+    vi.setSystemTime(NOW + 30_000);
+    await runtime.change("default", command("autodj.skip", {}), 6_000);
+    const skipped = await (await t.get("/api/timeline")).json<Timeline>();
+    expect(skipped.items[0]?.itemId).toBe(before.items[0]?.itemId);
+    expect(skipped.items[0]!.durationMs).toBeLessThan(before.items[0]!.durationMs);
+    expect(skipped.items[1]?.startUtcMs).toBe(NOW + 36_000);
+
+    await runtime.change("default", command("autodj.queue", { trackId: jingle, position: "next" }), 6_000);
+    const queued = await (await t.get("/api/timeline")).json<Timeline>();
+    expect(queued.items[1]?.trackId).toBe(jingle);
+    await runtime.change("default", command("autodj.remove", { itemId: queued.items[1]!.itemId }), 6_000);
+    expect((await (await t.get("/api/timeline")).json<Timeline>()).items[1]?.trackId).not.toBe(jingle);
+  });
+
+  it("changes nothing for a track that has gone", async () => {
+    const t = build();
+    await t.addTrack(1);
+    const runtime = createAutoDjRuntime(t.services, null);
+    await t.get("/api/timeline");
+    const stored = await rows(t);
+    await runtime.change("default", command("autodj.queue", { trackId: "missing", position: "next" }), 6_000);
+    expect(await rows(t)).toEqual(stored);
+  });
+});

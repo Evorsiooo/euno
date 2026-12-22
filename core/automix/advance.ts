@@ -105,7 +105,7 @@ function rulesFor(input: AdvanceInput, memory: AutoDjState["playlists"], showPla
   return [rotation, ...rules.filter((rule) => rule !== show && isEveryX(rule))];
 }
 
-interface Placement {
+export interface Placement {
   readonly startUtcMs: number;
   readonly cueInMs: number;
   readonly tempoRatio: number;
@@ -114,7 +114,7 @@ interface Placement {
 }
 
 /** Where the next track starts and how, relative to the item before it. */
-function place(previous: AutoDjItem | null, next: AutoDjTrack, input: AdvanceInput): Placement {
+export function place(previous: AutoDjItem | null, next: Pick<AutoDjTrack, "cue">, input: Pick<AdvanceInput, "nowUtcMs" | "mix">): Placement {
   const fresh = { startUtcMs: input.nowUtcMs, cueInMs: next.cue.cueInMs ?? 0, tempoRatio: 1, tempoHoldMs: 0, tempoReturnMs: 0 };
   if (previous === null) return fresh;
   const end = previous.item.startUtcMs + previous.item.durationMs;
@@ -145,7 +145,10 @@ function place(previous: AutoDjItem | null, next: AutoDjTrack, input: AdvanceInp
   };
 }
 
-function toItem(track: AutoDjTrack, at: Placement, channelId: string): AutoDjItem {
+/** The parts of a track an item is made of. */
+export type ItemSource = Pick<AutoDjTrack, "cue" | "durationMs" | "trackId" | "mediaUrl" | "title" | "artist" | "album" | "isJingle" | "hidden">;
+
+export function toItem(track: ItemSource, at: Placement, channelId: string): AutoDjItem {
   const cueOutMs = Math.min(track.cue.cueOutMs ?? track.durationMs, track.durationMs);
   const shape = { ratio: at.tempoRatio, holdMs: at.tempoHoldMs, returnMs: at.tempoReturnMs };
   const durationMs = Math.max(1, Math.round(wallClockForMediaMs(shape, cueOutMs - at.cueInMs)));

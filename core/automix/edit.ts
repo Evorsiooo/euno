@@ -1,0 +1,119 @@
+/**
+ * A live DJ's changes to the Auto-DJ timeline: skip, add a track, move or remove an upcoming one. Pure.
+ *
+ * Listeners follow by reading the timeline again, so a change takes effect `delayMs` from now: whatever is on air or
+ * starts before then stays as it is, and everything after it is timed again.
+ */
+import { onAirItem, place, toItem, upcomingItems, type AutoDjItem, type AutoDjMix, type AutoDjState, type AutoDjTrack, type ItemSource, type Placement } from "./advance";
+import type { PlayHistoryEntry } from "./trackSelector";
+
+export type QueueEdit =
+  | { readonly type: "skip" }
+  | { readonly type: "add"; readonly track: AutoDjTrack; readonly position: "next" | "end" }
+  | { readonly type: "move"; readonly itemId: string; readonly direction: "up" | "down" }
+  | { readonly type: "remove"; readonly itemId: string };
+
+export interface EditInput {
+  readonly channelId: string;
+  readonly nowUtcMs: number;
+  readonly delayMs: number;
+  readonly mix: AutoDjMix;
+}
+
+/** Items that can still be changed: those that start no sooner than `delayMs` from now. */
+export function changeableItems(state: AutoDjState, nowUtcMs: number, delayMs: number): readonly AutoDjItem[] {
+  return upcomingItems(state, nowUtcMs).filter(({ item }) => item.startUtcMs > nowUtcMs && item.startUtcMs >= nowUtcMs + delayMs);
+}
+
+/** An upcoming item: a track already on the timeline, or one being added. */
+type Entry = { readonly kind: "kept"; readonly item: AutoDjItem } | { readonly kind: "added"; readonly track: AutoDjTrack };
+
+function sourceOf(entry: Entry): ItemSource {
+  if (entry.kind === "added") return entry.track;
+  const { item, cue, title, artist, album, hidden } = entry.item;
+  return { cue, durationMs: cue.durationMs, trackId: item.trackId, mediaUrl: item.mediaUrl, title, artist, album, isJingle: item.isJingle, hidden };
+}
+
+function retime(entry: Entry, at: Placement, channelId: string): AutoDjItem {
+  const made = toItem(sourceOf(entry), at, channelId);
+  // The track is part of the id: a player must not take a different track at the same time for the one it has loaded.
+  return { ...made, item: { ...made.item, itemId: `${channelId}:${at.startUtcMs}:${made.item.trackId}` } };
+}
+
+/** Times `tail` again behind `locked`. `cutAtUtcMs` makes the first of them start then, whatever came before it. */
+function rebuild(locked: readonly AutoDjItem[], tail: readonly Entry[], input: EditInput, cutAtUtcMs: number | null): readonly AutoDjItem[] {
+  const items = [...locked];
+  tail.forEach((entry, index) => {
+    const cue = entry.kind === "added" ? entry.track.cue : entry.item.cue;
+    const placed = place(items.at(-1) ?? null, { cue }, input);
+    const at =
+      index === 0 && cutAtUtcMs !== null ? { startUtcMs: cutAtUtcMs, cueInMs: cue.cueInMs ?? 0, tempoRatio: 1, tempoHoldMs: 0, tempoReturnMs: 0 } : placed;
+    items.push(retime(entry, at, input.channelId));
+  });
+  return items;
+}
+
+const historyKey = (trackId: string, atUtcMs: number): string => `${trackId}@${atUtcMs}`;
+
+/** The same state with the new timeline, and the play history (used to keep repeats apart) following it. */
+function withItems(state: AutoDjState, items: readonly AutoDjItem[], added: AutoDjTrack | null): AutoDjState {
+  const replaced = new Set(state.items.map(({ item }) => historyKey(item.trackId, item.startUtcMs)));
+  const kept = state.history.filter((entry) => !replaced.has(historyKey(entry.trackId, entry.playedAtUtcMs)));
+  const keys = new Map(state.history.map((entry) => [entry.trackId, entry] as const));
+  const entries: PlayHistoryEntry[] = items.map(({ item }) => ({
+    trackId: item.trackId,
+    artistKey: added?.trackId === item.trackId ? added.artistKey : (keys.get(item.trackId)?.artistKey ?? ""),
+    albumKey: added?.trackId === item.trackId ? added.albumKey : (keys.get(item.trackId)?.albumKey ?? ""),
+    playedAtUtcMs: item.startUtcMs,
+    isJingle: item.isJingle,
+  }));
+  const songs = (list: readonly AutoDjItem[]): number => list.filter(({ item }) => !item.isJingle).length;
+  return {
+    ...state,
+    items,
+    history: [...kept, ...entries].sort((a, b) => a.playedAtUtcMs - b.playedAtUtcMs),
+    nonJinglePlayCount: Math.max(0, state.nonJinglePlayCount + songs(items) - songs(state.items)),
+  };
+}
+
+/** Cuts the track on air: it fades out from `delayMs` from now and the next one starts there. */
+function skip(state: AutoDjState, input: EditInput): AutoDjState | null {
+  const current = onAirItem(state, input.nowUtcMs);
+  if (current === null) return null;
+  const cutAt = input.nowUtcMs + input.delayMs;
+  const endsAt = cutAt + input.mix.crossfadeMs;
+  const later = state.items.filter(({ item }) => item.startUtcMs > current.item.startUtcMs);
+  // It is ending by then anyway, or the next one is already about to start.
+  if (current.item.startUtcMs + current.item.durationMs <= endsAt || later.some(({ item }) => item.startUtcMs <= cutAt)) return null;
+  const cut: AutoDjItem = { ...current, item: { ...current.item, durationMs: endsAt - current.item.startUtcMs } };
+  const before = state.items.filter(({ item }) => item.startUtcMs < current.item.startUtcMs);
+  const tail = later.map((item): Entry => ({ kind: "kept", item }));
+  return withItems(state, rebuild([...before, cut], tail, input, cutAt), null);
+}
+
+function reorder(tail: readonly AutoDjItem[], edit: Extract<QueueEdit, { type: "move" | "remove" }>): readonly AutoDjItem[] | null {
+  const index = tail.findIndex(({ item }) => item.itemId === edit.itemId);
+  if (index < 0) return null;
+  if (edit.type === "remove") return tail.filter((_, at) => at !== index);
+  const other = edit.direction === "up" ? index - 1 : index + 1;
+  const moved = tail[index];
+  const swapped = tail[other];
+  if (moved === undefined || swapped === undefined) return null;
+  return tail.map((item, at) => (at === index ? swapped : at === other ? moved : item));
+}
+
+/** The state after the change, or `null` when there is nothing to change (the track is already playing or gone). */
+export function editTimeline(state: AutoDjState, edit: QueueEdit, input: EditInput): AutoDjState | null {
+  if (edit.type === "skip") return skip(state, input);
+  const tail = changeableItems(state, input.nowUtcMs, input.delayMs);
+  const locked = state.items.filter((entry) => !tail.includes(entry));
+  if (edit.type === "add") {
+    const added: Entry = { kind: "added", track: edit.track };
+    const kept = tail.map((item): Entry => ({ kind: "kept", item }));
+    const next = edit.position === "next" ? [added, ...kept] : [...kept, added];
+    return withItems(state, rebuild(locked, next, input, null), edit.track);
+  }
+  const next = reorder(tail, edit);
+  if (next === null) return null;
+  return withItems(state, rebuild(locked, next.map((item): Entry => ({ kind: "kept", item })), input, null), null);
+}

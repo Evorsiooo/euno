@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ScheduledTimelineItem } from "../../core";
+import type { QueueCommand } from "../../core/studio/snapshot";
 import { SERVER_GROUP, publicCacheControl } from "../../platform/settings";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
 import type { SettingsRouteServices } from "./settings";
@@ -17,6 +18,8 @@ export interface AutoDjRuntime {
   timeline(channelId: string): Promise<PublicTimeline>;
   /** Brings the timeline and the now-playing row up to date. */
   refresh(channelId: string): Promise<void>;
+  /** Carries out a DJ's skip or queue change. It takes effect `delayMs` from now. */
+  change(channelId: string, command: QueueCommand, delayMs: number): Promise<void>;
 }
 
 export interface TimelineRouteServices<TBindings> {

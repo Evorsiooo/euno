@@ -124,6 +124,12 @@ export class SqlAutoDjStore implements AutoDjStore {
     return rows;
   }
 
+  async track(id: string): Promise<AutoDjTrackRow | null> {
+    const result = await this.db.query<TrackSqlRow>(`SELECT '' AS playlist_id, 0 AS position, ${TRACK} FROM tracks t ${AUDIO} WHERE t.id = ?`, [id]);
+    const row = result.rows[0];
+    return row === undefined ? null : toRow(row);
+  }
+
   async librarySample(limit: number): Promise<readonly AutoDjTrackRow[]> {
     const result = await this.db.query<TrackSqlRow>(
       `SELECT '' AS playlist_id, 0 AS position, ${TRACK} FROM tracks t ${AUDIO} WHERE t.is_jingle = 0 AND NOT EXISTS (
