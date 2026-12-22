@@ -392,13 +392,13 @@ Open review findings for step 3:
 
 #### Phase 4 exit gate
 - [x] 401 and 403 matrix over every non-public route (ADR5.5) `tests/worker/authzEveryRoute.test.ts` asks every route.
-- [ ] 1,000-track batch within quota, resumable, no per-item write explosion (ADR2)
-- [ ] A live broadcast survives navigation (ADR4)
-- [ ] End-to-end and chaos tests on Chromium and WebKit (ADR5.5)
-- [ ] Voice tests: threshold crossing, switching off, switch mid-broadcast (ADR3)
-- [ ] Update notice tests: stale, current, newer, prerelease and draft, cache, errors, opt-out, hostile notes (ADR4)
-- [ ] No WebSocket or SSE needed anywhere (ADR1.5)
-- [ ] Removing every optional module still builds (ADR5.5)
+- [x] 1,000-track batch within quota, resumable, no per-item write explosion (ADR2) `tests/worker/libraryUploadBatch.test.ts`: about 6 database statements per new track, about 1 read per round of known ones. Not run against a real D1 daily limit.
+- [x] A live broadcast survives navigation (ADR4) `e2e/phase4-live-navigation.spec.ts` and `phase4-live.spec.ts`.
+- [x] End-to-end and chaos tests on Chromium and WebKit (ADR5.5) CI runs the whole suite in both, including the clock, wake and offline specs. No run on a real phone or Safari.
+- [x] Voice tests: threshold crossing, switching off, switch mid-broadcast (ADR3) `tests/platform/voiceRouter.test.ts`, `voiceUsageBinding.test.ts`, `voiceFlow.test.ts`, `tests/worker/voiceShows.test.ts`.
+- [x] Update notice tests: stale, current, newer, prerelease and draft, cache, errors, opt-out, hostile notes (ADR4) `tests/platform/updates.test.ts`, `tests/app/updates.test.ts`.
+- [x] No WebSocket or SSE needed anywhere (ADR1.5) A test scans Euno's own code. The voice providers' libraries use their own connections.
+- [x] Removing every optional module still builds (ADR5.5) CI runs `build:no-modules`. No optional module exists yet.
 - [ ] Independent review that verified each box above in code
 
 ### Screens still to match the reference panel
