@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { SaveResult } from "../../shared/ui/result-notice";
 import { field } from "../session/json";
 import { refreshStation } from "../station/station";
-import { sessionFetch } from "../session/sessionFetch";
+import { stationFetch } from "../station/stationFetch";
 
 export type GroupLoad<T> = { readonly status: "loading" } | { readonly status: "error" } | { readonly status: "ready"; readonly value: T };
 export type { SaveResult };
@@ -32,7 +32,7 @@ export function useGroup<T>(key: string, parse: (settings: unknown) => T | null)
   useEffect(() => {
     const controller = new AbortController();
     setLoad({ status: "loading" });
-    sessionFetch(path, { credentials: "same-origin", signal: controller.signal })
+    stationFetch(path, { credentials: "same-origin", signal: controller.signal })
       .then(async (response) => {
         const body: unknown = response.status === 200 ? await response.json().catch(() => null) : null;
         const settings = field(body, "settings");
@@ -54,7 +54,7 @@ export function useGroup<T>(key: string, parse: (settings: unknown) => T | null)
       running.current = controller;
       setSaving(true);
       setResult(null);
-      sessionFetch(path, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin", signal: controller.signal })
+      stationFetch(path, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin", signal: controller.signal })
         .then((response) => {
           running.current = null;
           setSaving(false);

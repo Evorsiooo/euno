@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { refreshStation } from "../../../entities/station/station";
 import { bodyFromForm, formFromAnswer, type StationForm } from "./stationForm";
-import { sessionFetch } from "../../../entities/session/sessionFetch";
+import { stationFetch } from "../../../entities/station/stationFetch";
 
 export type LoadState = { readonly status: "loading" } | { readonly status: "error" } | { readonly status: "ready"; readonly form: StationForm };
 /** The result of the last save. Only these words are shown, never the server's. */
@@ -26,7 +26,7 @@ export function useStationSettings(): {
   useEffect(() => {
     const controller = new AbortController();
     setLoad({ status: "loading" });
-    sessionFetch(PATH, { credentials: "same-origin", signal: controller.signal })
+    stationFetch(PATH, { credentials: "same-origin", signal: controller.signal })
       .then(async (response) => (response.status === 200 ? formFromAnswer(await response.json().catch(() => null)) : null))
       .then((form) => setLoad(form === null ? { status: "error" } : { status: "ready", form }))
       .catch(() => {
@@ -48,7 +48,7 @@ export function useStationSettings(): {
     running.current = controller;
     setSaving(true);
     setResult(null);
-    sessionFetch(PATH, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin", signal: controller.signal })
+    stationFetch(PATH, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin", signal: controller.signal })
       .then((response) => {
         running.current = null;
         setSaving(false);

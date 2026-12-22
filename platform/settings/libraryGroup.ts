@@ -17,8 +17,12 @@ export const LIBRARY_GROUP = defineGroup("library", "admin", {
   maxUploadBytes: int(100_000_000, 1_000, Number.MAX_SAFE_INTEGER),
   /** How long an upload link works, in seconds. */
   uploadLinkSeconds: int(900, 60, 604_800),
-  /** Files one start or finish request may carry (under 90 for the same reason as the bulk limit). */
-  maxFilesPerRequest: int(50, 1, 90),
+  /**
+   * Files one start or finish request may carry (under 90 for the same reason as the bulk limit). Seed 5: a finish asks the
+   * storage and database several times per file, and Cloudflare's free plan allows 50 outside requests per request. Raise
+   * it where both are the host's own.
+   */
+  maxFilesPerRequest: int(5, 1, 90),
   /** Longest track, in milliseconds (seed 4 hours). */
   maxTrackMs: int(14_400_000, 1_000, 86_400_000),
   /** Longest one start or finish request may take before the file is shown as failed, in seconds. */

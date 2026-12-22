@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { setupItemsFromAnswer, type SetupItem } from "./items";
-import { sessionFetch } from "../../../entities/session/sessionFetch";
+import { stationFetch } from "../../../entities/station/stationFetch";
 
 export type SetupState =
   | { readonly status: "loading" }
@@ -14,7 +14,7 @@ export function useSetup(): { readonly state: SetupState; readonly reload: () =>
   useEffect(() => {
     const controller = new AbortController();
     setState({ status: "loading" });
-    sessionFetch("/api/admin/setup", { credentials: "same-origin", signal: controller.signal })
+    stationFetch("/api/admin/setup", { credentials: "same-origin", signal: controller.signal })
       .then(async (response) => (response.status === 200 ? setupItemsFromAnswer(await response.json().catch(() => null)) : null))
       .then((items) => setState(items === null ? { status: "error" } : { status: "ready", items }))
       .catch(() => {

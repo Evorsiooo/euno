@@ -17,7 +17,7 @@ import { stationFetch } from "../../../entities/station/stationFetch";
 /** Equal to the seeds of the admin groups `prepare` and `library` (a test keeps them equal), so a page that cannot read the settings behaves like a fresh install. */
 export const UPLOAD_FALLBACK: { prepare: PrepareSettings; batch: number; maxTagLength: number; requestSeconds: number; stallSeconds: number; catalogLookup: boolean; importLimits: ImportLimits } = {
   prepare: { ...DEFAULT_PREPARE_ANALYSIS_OPTIONS, parallelJobs: 2, jobTimeoutSeconds: 120, maxTrackSeconds: 900, decodeSampleRate: 44_100, convertBitrateKbps: 192 },
-  batch: 50,
+  batch: 5,
   maxTagLength: 200,
   requestSeconds: 60,
   stallSeconds: 60,
