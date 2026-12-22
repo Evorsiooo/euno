@@ -5,6 +5,7 @@ import { SchedulePage } from "./features/schedule-public/ui/schedule-page";
 import { Replays } from "./widgets/replays";
 import { AuthPage } from "./widgets/auth-page";
 import { navigate, usePathname, useSearch } from "./navigation/location";
+import { CUSTOM_PAGES, type CustomPage } from "./customPages";
 import { findRoute } from "./navigation/registry";
 import { EmbedShell } from "./shells/embed-shell";
 import { FramePage, NotFoundPage } from "./shells/frame-page";
@@ -109,6 +110,12 @@ function titleOf(route: ReturnType<typeof findRoute>): string {
   return route.kind === "auth" ? route.label : route.entry.label;
 }
 
+/** The page inside the frame: one of the app's screens, one of the station's own pages, or "not found". */
+function Content({ route, own }: { route: ReturnType<typeof findRoute>; own: CustomPage | undefined }) {
+  if (route?.kind === "page") return <Screen path={route.entry.path} title={route.entry.label} />;
+  return own === undefined ? <NotFoundPage /> : <own.Page />;
+}
+
 /** The app root: picks the page frame for the address. The pages are empty frames until Phase 4. */
 export function App() {
   const pathname = usePathname();
@@ -121,7 +128,8 @@ export function App() {
     if (pathname !== SHOWCASE_PATH) applyAppearance(station, document.documentElement, findRoute(pathname)?.kind === "embed");
   }, [station, pathname]);
   const route = findRoute(pathname);
-  const pageTitle = titleOf(route);
+  const own = CUSTOM_PAGES.get(pathname);
+  const pageTitle = own?.title ?? titleOf(route);
   useEffect(() => {
     if (known) document.title = `${pageTitle} - ${stationName}`;
   }, [pageTitle, stationName, known]);
@@ -148,7 +156,7 @@ export function App() {
   return (
     <TooltipProvider>
       <ShellFrame shell={route?.shell ?? "public"} pathname={pathname}>
-        {route === undefined ? <NotFoundPage /> : <Screen path={route.entry.path} title={route.entry.label} />}
+        <Content route={route} own={own} />
       </ShellFrame>
     </TooltipProvider>
   );
