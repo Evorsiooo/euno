@@ -81,7 +81,7 @@ export const studioDesk = createDesk({
     if (typeof AudioContext === "undefined") return null;
     deskContext ??= new AudioContext();
     void deskContext.resume().catch(() => undefined);
-    return (deskMix ??= createDeskMix({ context: deskContext }));
+    return (deskMix ??= createDeskMix({ context: deskContext, driftMs: () => studioSettings().deskDriftMs }));
   },
   delayMs: () => studioSettings().deskDelaySeconds * 1_000,
   holdVoice: (ms) => airMix.delay(ms / 1_000),
@@ -101,6 +101,12 @@ studioShow.subscribe(() => {
   if (!live && wasLive) studioDesk.reset();
   wasLive = live;
 });
+
+/** Ends the show. With the desk open, listeners first get the last of it: they run behind. */
+export async function endShow(): Promise<void> {
+  if (!studioDesk.view().on) return studioShow.end();
+  if (await studioDesk.windDown()) await studioShow.end();
+}
 
 export function useStudioDesk(): DeskView {
   return useSyncExternalStore(studioDesk.subscribe, studioDesk.view, studioDesk.view);

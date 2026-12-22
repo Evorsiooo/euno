@@ -141,6 +141,7 @@ describe("studio command and sync routes", () => {
 
   it("holds desk changes back by the admin's delay, and says where the tracks on the decks are", async () => {
     const t = await live();
+    await t.services.settings.save("studioProtocol", { ...(await t.services.settings.get("studioProtocol")), deskDelaySeconds: 1 });
     await t.command({ type: "deck.load", payload: { deckId: "A", trackId: "track-1" } });
     await t.command({ type: "deck.play", payload: { deckId: "A", positionMs: 0 } });
     const { body } = await t.sync();
@@ -248,7 +249,8 @@ describe("studio command and sync routes", () => {
     for (const end of ["release", "expire", "takeover"] as const) {
       vi.setSystemTime(T0);
       const t = await live();
-      await t.command({ type: "deck.load", payload: { deckId: "A", trackId: "track-1" } });
+      await t.services.settings.save("studioProtocol", { ...(await t.services.settings.get("studioProtocol")), deskDelaySeconds: 1 });
+    await t.command({ type: "deck.load", payload: { deckId: "A", trackId: "track-1" } });
       await t.command({ type: "deck.play", payload: { deckId: "A" } });
       expect((await t.sync()).body.snapshot?.decks.A.playing).toBe(true);
       if (end === "release") await t.services.coordinator.releaseLease("main", "dj-a");

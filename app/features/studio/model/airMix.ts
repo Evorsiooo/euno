@@ -47,7 +47,7 @@ const RESUME_WAIT_MS = 500;
 
 export function createAirMix(makeContext: () => AudioContext = () => new AudioContext()) {
   let context: AudioContext | null = null;
-  let air: { late: DelayNode | null; mic: GainNode; source: AudioNode; out: MediaStreamAudioDestinationNode; heard: GainNode; record: MediaStreamAudioDestinationNode } | null = null;
+  let air: { late: readonly (DelayNode | null)[]; pads: AudioNode; mic: GainNode; source: AudioNode; out: MediaStreamAudioDestinationNode; heard: GainNode; record: MediaStreamAudioDestinationNode } | null = null;
   let heard = false;
   /** How long the microphone is held back, in seconds: listeners run that far behind the DJ's desk. */
   let holdSeconds = 0;
@@ -117,7 +117,12 @@ export function createAirMix(makeContext: () => AudioContext = () => new AudioCo
         gate.gain.value = heard ? 1 : 0;
         const record = context.createMediaStreamDestination();
         mic.connect(gate).connect(record);
-        air = { late: late.node, mic, source, out, heard: gate, record };
+        // Pads are held back as the voice is, so they land where the DJ put them for listeners too.
+        const pads = context.createGain();
+        const padsLate = delayed(context, pads, holdSeconds);
+        padsLate.from.connect(out);
+        padsLate.from.connect(record);
+        air = { late: [late.node, padsLate.node], pads, mic, source, out, heard: gate, record };
         for (const track of others.keys()) others.set(track, keep(track));
         return out.stream.getAudioTracks()[0] ?? track;
       } catch {
@@ -127,7 +132,7 @@ export function createAirMix(makeContext: () => AudioContext = () => new AudioCo
     /** Holds the microphone back by this long, so talk reaches listeners in step with the desk. */
     delay(seconds: number): void {
       holdSeconds = Math.min(MAX_HOLD_SECONDS, Math.max(0, seconds));
-      if (air?.late) air.late.delayTime.value = holdSeconds;
+      for (const node of air?.late ?? []) if (node !== null) node.delayTime.value = holdSeconds;
     },
     /** Somebody else in the room, for the replay. Call the answer when they are gone. */
     hear(track: MediaStreamTrack): () => void {
@@ -158,10 +163,7 @@ export function createAirMix(makeContext: () => AudioContext = () => new AudioCo
         const source = context.createBufferSource();
         source.buffer = buffer;
         source.connect(context.destination);
-        if (air !== null) {
-          source.connect(air.out);
-          source.connect(air.record);
-        }
+        if (air !== null) source.connect(air.pads);
         const ended = new Promise<void>((resolve) => {
           source.onended = () => {
             playing.delete(source);

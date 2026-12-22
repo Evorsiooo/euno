@@ -33,6 +33,7 @@ export function createDeskFollower(o: DeskFollowOptions) {
   let lastSeq = 0;
   let tracks: DeskTracks = {};
   let holdMs: number | null = null;
+  let delayMs = 0;
   let lastSoundAt: number | null = null;
   let held = false;
   let shown: DeskTrack | null = null;
@@ -57,7 +58,7 @@ export function createDeskFollower(o: DeskFollowOptions) {
   const mostHeard = (): DeskTrack | null => {
     const fader = computeCrossfaderGains(state.crossfader.position, state.crossfader.curve);
     const { A, B } = state.decks;
-    const first = A.playing && (!B.playing || fader.deckAGain >= fader.deckBGain) ? A : B;
+    const first = A.playing && (!B.playing || fader.deckAGain >= fader.deckBGain) && fader.deckAGain > 0.001 ? A : B;
     return first.trackId === null ? null : (tracks[first.trackId] ?? null);
   };
 
@@ -80,13 +81,16 @@ export function createDeskFollower(o: DeskFollowOptions) {
   const take = (body: unknown, id: string, seq: number): void => {
     const snapshot = field(body, "snapshot") as StudioSnapshot;
     const commands = field(body, "commands");
-    if (id !== session) {
+    const list = Array.isArray(commands) ? (commands as readonly StudioCommand[]) : [];
+    // The newest commands no longer reach back to the last one seen: some were missed, so take the picture as it is.
+    const missed = id === session && seq > lastSeq && (list[0] === undefined || list[0].seq > lastSeq + 1);
+    if (id !== session || missed) {
+      if (id !== session) lastSoundAt = null;
       session = id;
       state = snapshot;
       pending = [];
-      lastSoundAt = null;
-    } else if (Array.isArray(commands)) {
-      const added = (commands as readonly StudioCommand[]).filter((c) => c.seq > lastSeq && DESK_TYPES.has(c.type));
+    } else {
+      const added = list.filter((c) => c.seq > lastSeq && DESK_TYPES.has(c.type));
       pending = [...pending, ...added];
     }
     latest = snapshot;
@@ -95,9 +99,16 @@ export function createDeskFollower(o: DeskFollowOptions) {
     if (typeof found === "object" && found !== null) tracks = { ...tracks, ...(found as DeskTracks) };
     const hold = field(body, "deskHoldMs");
     holdMs = typeof hold === "number" ? hold : null;
+    const delay = field(body, "deskDelayMs");
+    if (typeof delay === "number") delayMs = delay;
   };
 
   return {
+    /** How long something the DJ did at `sentAtUtcMs` has yet to wait here: nothing unless the desk is what is heard. */
+    waitMs(sentAtUtcMs: number): number {
+      const now = o.now();
+      return !held || now === null ? 0 : Math.max(0, sentAtUtcMs + delayMs - now);
+    },
     /** Each answer of the public sync, newest or not. */
     heard(body: unknown): void {
       const id = field(body, "sessionId");

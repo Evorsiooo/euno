@@ -1,3 +1,4 @@
+import { deskDelaySeconds } from "../core/studio/deskDelay";
 import type { Coordinator } from "../platform/contracts";
 import type { SqlStudioSessionStore, StoredStudioSession } from "../platform/adapters/studio";
 import { STUDIO_PROTOCOL_GROUP, type SettingsOf } from "../platform/settings";
@@ -209,7 +210,7 @@ export class StudioSessionService {
     if (command === null) {
       return { status: "invalid" };
     }
-    const appended = appendStudioCommand(base, inOrder(deskDelayed(command, settings.deskDelaySeconds * 1_000), base.snapshot.asOfUtcMs), { requireContiguous: true });
+    const appended = appendStudioCommand(base, inOrder(deskDelayed(command, deskDelaySeconds(settings) * 1_000), base.snapshot.asOfUtcMs), { requireContiguous: true });
     if (!appended.ok) {
       // Cannot happen: the sequence number was just made from the log. Treated as a lost race.
       return null;

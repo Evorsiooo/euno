@@ -40,6 +40,21 @@ describe("the DJ's desk", () => {
     expect(t.sent.slice(1).map((c) => c.type)).toEqual(["deck.eq", "deck.load"]);
   });
 
+  it("ends only after listeners have had the last of the desk", async () => {
+    const t = build();
+    t.desk.setOn(true);
+    t.desk.load("A", "a", track, 0);
+    t.desk.toggle("A");
+    let done = false;
+    const waiting = t.desk.windDown().then((go) => (done = go));
+    expect(t.sent.at(-1)?.type).toBe("deck.pause");
+    await vi.advanceTimersByTimeAsync(7_900);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    await waiting;
+    expect(done).toBe(true);
+  });
+
   it("keeps the headphone cue to this browser, and puts a restored desk back at the DJ's time", () => {
     const t = build();
     t.desk.cueDeck("B");

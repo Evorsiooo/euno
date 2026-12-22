@@ -3,6 +3,7 @@ import { hasPermission } from "../../platform/contracts";
 import { LOUDNESS_GROUP, STUDIO_PROTOCOL_GROUP, type SettingsOf } from "../../platform/settings";
 import { STUDIO_DEFAULTS_GROUP } from "../../platform/settings/studioDefaultsGroup";
 import { computeLoudnessAdjustment } from "../../core/automix/loudness";
+import { deskDelaySeconds } from "../../core/studio/deskDelay";
 import { routeRateLimit } from "./rateLimitSeed";
 import type { TimelineRouteServices } from "./timeline";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
@@ -105,7 +106,7 @@ async function noteShow<TBindings>(services: StudioSessionRouteServices<TBinding
   else if (command.type === "broadcast.end") await replays.ended(channelId);
 }
 
-type SyncAnswer = Extract<StudioSyncOutcome, { readonly status: "ok" }> & { readonly deskTracks?: Readonly<Record<string, DeskTrack>>; readonly deskHoldMs?: number | null };
+type SyncAnswer = Extract<StudioSyncOutcome, { readonly status: "ok" }> & { readonly deskTracks?: Readonly<Record<string, DeskTrack>>; readonly deskHoldMs?: number | null; readonly deskDelayMs?: number; readonly deskDriftMs?: number };
 
 async function accepted<TBindings>(
   services: StudioSessionRouteServices<TBindings> | undefined,
@@ -136,7 +137,7 @@ async function withJingleAddresses(library: LibraryRuntime, outcome: SyncAnswer)
 /** What a listener's player needs of a track on a desk deck, by track id. */
 export type DeskTrack = { readonly url: string; readonly title: string; readonly artist: string; readonly durationMs: number; /** Evens this track out with the rest of the station. */ readonly gainDb: number };
 
-type DeskSettings = { readonly loudness: SettingsOf<"loudness">; readonly holdMs: number | null };
+type DeskSettings = { readonly loudness: SettingsOf<"loudness">; readonly holdMs: number | null; readonly delayMs: number; readonly driftMs: number };
 
 /** The tracks on the decks, and those about to be put there, so listeners can play them themselves. */
 async function withDeskTracks(library: LibraryRuntime, settings: () => Promise<DeskSettings>, outcome: SyncAnswer): Promise<SyncAnswer> {
@@ -150,14 +151,14 @@ async function withDeskTracks(library: LibraryRuntime, settings: () => Promise<D
   if (urls === null) return outcome;
   const lookUp = library.track.bind(library);
   const found = await Promise.all(ids.map((id) => lookUp(id).catch(() => null)));
-  const { loudness, holdMs } = await settings();
+  const { loudness, holdMs, delayMs, driftMs } = await settings();
   const deskTracks = Object.fromEntries(
     found.flatMap((track) => {
       const url = track ? urls.get(track.id) : undefined;
       return track && url !== undefined ? [[track.id, { url, title: track.title, artist: track.artist, durationMs: track.durationMs, gainDb: computeLoudnessAdjustment({ ...loudness, integratedLufs: track.integratedLufs }).gainDb }]] : [];
     }),
   );
-  return { ...outcome, deskTracks, deskHoldMs: holdMs };
+  return { ...outcome, deskTracks, deskHoldMs: holdMs, deskDelayMs: delayMs, deskDriftMs: driftMs };
 }
 
 /** The sync answer with the addresses of the files listeners are asked to play. */
@@ -170,10 +171,11 @@ async function withAddresses<TBindings>(
   if (outcome.status !== "ok" || library === null) return outcome;
   const settings = async (): Promise<DeskSettings> => {
     const stored = services?.resolveSettings?.(bindings);
-    const [loudness, studio] = await Promise.all([stored?.get("loudness"), stored?.get("studioDefaults")]);
+    const [loudness, studio, protocol] = await Promise.all([stored?.get("loudness"), stored?.get("studioDefaults"), stored?.get("studioProtocol")]);
+    const desk = protocol ?? STUDIO_PROTOCOL_GROUP.defaults;
     const air = studio ?? STUDIO_DEFAULTS_GROUP.defaults;
     // Dead-air protection switched off: listeners stay with a silent desk until the DJ does something.
-    return { loudness: loudness ?? LOUDNESS_GROUP.defaults, holdMs: air.deadAirEnabled ? air.deadAirSeconds * 1_000 : null };
+    return { loudness: loudness ?? LOUDNESS_GROUP.defaults, holdMs: air.deadAirEnabled ? air.deadAirSeconds * 1_000 : null, delayMs: deskDelaySeconds(desk) * 1_000, driftMs: desk.deskDriftMs };
   };
   return withDeskTracks(library, settings, await withJingleAddresses(library, outcome));
 }

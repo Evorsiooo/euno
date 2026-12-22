@@ -7,7 +7,7 @@ import { Notice } from "../../../shared/ui/notice";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { Column, ColumnGroup, Panel, Workspace } from "../../../shared/ui/workspace";
 import type { MicState } from "../model/mic";
-import { studioDesk, studioMic, studioShow, useDjVoice, useMicLevel, useStudioDesk, useStudioMic, useStudioShow } from "../model/show";
+import { endShow, studioDesk, studioMic, studioShow, useDjVoice, useMicLevel, useStudioDesk, useStudioMic, useStudioShow } from "../model/show";
 import type { StudioState } from "../model/session";
 import { keyHint, useShortcut, useShortcuts } from "../model/shortcuts";
 import { useQueue } from "../model/useQueue";
@@ -161,6 +161,7 @@ function ModeSwitch() {
 function LiveActions({ show }: { show: Extract<StudioState, { phase: "live" }> }) {
   const mic = useStudioMic();
   // Listened for here, which is on screen for the whole show wherever the button is.
+  const ending = useStudioDesk().ending || show.ending;
   useShortcut("mute", () => {
     if (isOpen(mic)) studioMic.toggleMute();
   });
@@ -168,8 +169,8 @@ function LiveActions({ show }: { show: Extract<StudioState, { phase: "live" }> }
     <>
       <ConfirmDialog
         trigger={
-          <Button variant="end" className="ml-1" disabled={show.ending}>
-            {show.ending ? "Ending" : "End broadcast"}
+          <Button variant="end" className="ml-1" disabled={ending}>
+            {ending ? "Ending" : "End broadcast"}
           </Button>
         }
         title="End your broadcast?"
@@ -177,7 +178,7 @@ function LiveActions({ show }: { show: Extract<StudioState, { phase: "live" }> }
         confirmLabel="End broadcast"
         cancelLabel="Keep broadcasting"
         tone="primary"
-        onConfirm={() => void studioShow.end()}
+        onConfirm={() => void endShow()}
       />
     </>
   );

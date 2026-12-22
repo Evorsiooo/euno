@@ -11,8 +11,10 @@ export type DeskState = Pick<StudioSnapshot, "decks" | "crossfader">;
 export type DeskTrack = { readonly url: string; readonly title: string; readonly artist: string; readonly durationMs: number; readonly gainDb: number };
 export type DeskTracks = Readonly<Record<string, DeskTrack>>;
 
-/** How far a deck may wander from where it should be before it is moved, in seconds. A seek is heard, so it is not exact. */
-const DRIFT_SECONDS = 0.4;
+/** `HTMLMediaElement.HAVE_CURRENT_DATA`: there is sound for the current moment. */
+const HAVE_CURRENT_DATA = 2;
+/** A share of the crossfader below this is not heard at all. */
+const SILENT_SHARE = 0.001;
 /** The corner frequencies of the low and high shelves and the middle of the mid band. */
 const EQ_HZ = { low: 250, mid: 1_000, high: 4_000 } as const;
 const DECKS: readonly StudioDeckId[] = ["A", "B"];
@@ -22,6 +24,8 @@ type Channel = { readonly element: HTMLAudioElement; readonly low: BiquadFilterN
 export type DeskMixOptions = {
   readonly context: AudioContext;
   readonly makeElement?: () => HTMLAudioElement;
+  /** How far a deck may wander before it is moved, in ms (the admin's setting). */
+  readonly driftMs: () => number;
 };
 
 /**
@@ -90,7 +94,7 @@ export function createDeskMix(o: DeskMixOptions) {
     load(channel, deck.trackId, track?.url);
     if (track === undefined) return false;
     const { due, seconds } = aim(deck, track.durationMs, nowUtcMs);
-    if (seconds !== null && Math.abs(element.currentTime - seconds) > DRIFT_SECONDS) element.currentTime = seconds;
+    if (seconds !== null && Math.abs(element.currentTime - seconds) > o.driftMs() / 1_000) element.currentTime = seconds;
     if (!due || seconds === null) {
       if (!element.paused) element.pause();
       return false;
@@ -100,7 +104,8 @@ export function createDeskMix(o: DeskMixOptions) {
       // Refused (no press yet, or the file cannot be had): the deck stays quiet and is tried again.
       void element.play().catch(() => undefined);
     }
-    return !element.paused;
+    // Counts as sound only with something to play: a file that cannot be had must not silence the station.
+    return !element.paused && element.error === null && element.readyState >= HAVE_CURRENT_DATA;
   };
 
   return {
@@ -116,7 +121,8 @@ export function createDeskMix(o: DeskMixOptions) {
         const deck = state.decks[id];
         const track = deck.trackId === null ? undefined : tracks[deck.trackId];
         tune(channels[id], deck, shares[id] * gainDbToLinear(deck.gainDb + (track?.gainDb ?? 0)) * level);
-        sounding = place(channels[id], deck, track, nowUtcMs) || sounding;
+        // A deck with the crossfader fully away (cued in headphones, say) is not what anyone hears.
+        sounding = (place(channels[id], deck, track, nowUtcMs) && shares[id] >= SILENT_SHARE) || sounding;
       }
       return sounding;
     },

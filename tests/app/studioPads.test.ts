@@ -63,11 +63,11 @@ describe("createAirMix", () => {
     const mix = createAirMix(() => context as unknown as AudioContext);
     void mix.prime();
     mix.open({} as MediaStreamTrack, { thresholdDb: -20, kneeDb: 6, ratio: 3, attackMs: 10, releaseMs: 250 });
-    expect(path).toEqual(["mic>compressor", "compressor>gain", "gain>out", "gain>gain", "gain>out"]);
+    expect(path).toEqual(["mic>compressor", "compressor>gain", "gain>out", "gain>gain", "gain>out", "gain>out", "gain>out"]);
     expect([settings.threshold.value, settings.ratio.value, settings.attack.value, settings.release.value]).toEqual([-20, 3, 0.01, 0.25]);
     path.length = 0;
     mix.open({} as MediaStreamTrack, null);
-    expect(path).toEqual(["mic>gain", "gain>out", "gain>gain", "gain>out"]);
+    expect(path).toEqual(["mic>gain", "gain>out", "gain>gain", "gain>out", "gain>out", "gain>out"]);
     vi.unstubAllGlobals();
   });
 
@@ -90,7 +90,7 @@ describe("createAirMix", () => {
     // Heard before the mix is open: joined to it once it is, and into the gate the replay copy is taken from.
     const gone = mix.hear({} as MediaStreamTrack);
     mix.open({} as MediaStreamTrack);
-    expect(path).toEqual(["mic>gain", "gain>out", "gain>gain", "gain>record", "other>gain"]);
+    expect(path).toEqual(["mic>gain", "gain>out", "gain>gain", "gain>record", "gain>out", "gain>record", "other>gain"]);
     path.length = 0;
     gone();
     expect(path).toEqual(["other off"]);

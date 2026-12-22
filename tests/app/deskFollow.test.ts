@@ -70,6 +70,13 @@ describe("following the DJ's decks", () => {
     expect(t.holds).toEqual([true, false, true, false]);
   });
 
+  it("takes the server's picture again when commands were missed", () => {
+    const t = build();
+    t.follower.heard(answer(2, deck({ playing: true, positionAtUtcMs: T0 })));
+    t.follower.heard(answer(30, deck({ trackId: "b" }), [command(29, "deck.gain", { deckId: "A", gainDb: -3 }, T0 + 60_000), command(30, "deck.gain", { deckId: "A", gainDb: -4 }, T0 + 60_000)]));
+    expect(t.last()?.decks.A.trackId).toBe("b");
+  });
+
   it("ignores an older stored answer, and does nothing for a show without tracks", () => {
     const t = build();
     t.follower.heard({ status: "ok", live: true, sessionId: "s", lastSeq: 1, snapshot: createStudioSnapshot(), commands: [] });

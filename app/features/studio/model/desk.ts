@@ -12,7 +12,7 @@ import type { CommandBody } from "./api";
 const LOOK_MS = 200;
 export const SEND_EVERY_MS = 250;
 
-export type DeskView = { readonly on: boolean; readonly state: StudioSnapshot; readonly tracks: DeskTracks; readonly positions: Readonly<Record<StudioDeckId, number>> };
+export type DeskView = { readonly on: boolean; /** The decks are stopped and listeners are getting the last of the show. */ readonly ending: boolean; readonly state: StudioSnapshot; readonly tracks: DeskTracks; readonly positions: Readonly<Record<StudioDeckId, number>> };
 
 export type DeskDeps = {
   /** Sends one command of the live show. */
@@ -40,7 +40,7 @@ export function deskFromAnswer(body: unknown): { readonly snapshot: StudioSnapsh
 export function createDesk(deps: DeskDeps) {
   const now = deps.now ?? (() => Date.now());
   const listeners = new Set<() => void>();
-  let view: DeskView = { on: false, state: createStudioSnapshot(), tracks: {}, positions: { A: 0, B: 0 } };
+  let view: DeskView = { on: false, ending: false, state: createStudioSnapshot(), tracks: {}, positions: { A: 0, B: 0 } };
   let mix: DeskMix | null = null;
   let timer: ReturnType<typeof setInterval> | undefined;
   /** By fader: the send that is waiting its turn. */
@@ -106,6 +106,10 @@ export function createDesk(deps: DeskDeps) {
 
   const position = (deck: StudioDeckId): number => Math.round(positions(view.state, view.tracks)[deck]);
 
+  const stopDecks = (): void => {
+    for (const id of DECKS) if (view.state.decks[id].playing) act({ type: "deck.pause", payload: { deckId: id, positionMs: position(id) } });
+  };
+
   return {
     view: (): DeskView => view,
     subscribe: (listener: () => void) => {
@@ -115,9 +119,19 @@ export function createDesk(deps: DeskDeps) {
     /** Shows the desk. Going back to Simple stops the decks, so listeners go back to Auto-DJ. */
     setOn(on: boolean): void {
       if (on === view.on) return;
-      if (!on) for (const id of DECKS) if (view.state.decks[id].playing) act({ type: "deck.pause", payload: { deckId: id, positionMs: position(id) } });
+      if (!on) stopDecks();
       set({ on });
       run(on);
+    },
+    /** Stops the decks and waits until listeners have got there. False if the show ended meanwhile. */
+    async windDown(): Promise<boolean> {
+      if (view.ending) return false;
+      set({ ending: true });
+      stopDecks();
+      await new Promise<void>((resolve) => setTimeout(resolve, deps.delayMs()));
+      const still = view.ending;
+      if (still) set({ ending: false });
+      return still;
     },
     load(deck: StudioDeckId, id: string, track: DeskTrack, cueInMs: number): void {
       set({ tracks: { ...view.tracks, [id]: track } });
@@ -165,7 +179,7 @@ export function createDesk(deps: DeskDeps) {
       waiting.clear();
       run(false);
       mix?.stop();
-      set({ on: false, state: createStudioSnapshot(), tracks: {}, positions: { A: 0, B: 0 } });
+      set({ on: false, ending: false, state: createStudioSnapshot(), tracks: {}, positions: { A: 0, B: 0 } });
     },
   };
 }
