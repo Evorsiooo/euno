@@ -48,9 +48,14 @@ export const SETUP_ITEMS: readonly { readonly id: string; readonly done: (deps: 
   },
 ];
 
-/** `GET /api/admin/setup`: which first-run steps are done. Site-wide admins only, never cached. */
 type SetupRouteServices<TBindings> = UsageRouteServices<TBindings> & SettingsRouteServices<TBindings> & LibraryRouteServices<TBindings> & PlaylistRouteServices<TBindings>;
 
+function depsOf<TBindings>(services: SetupRouteServices<TBindings>, bindings: TBindings): SetupDeps {
+  const from = <T>(resolve: ((bindings: TBindings) => T | null) | undefined): T | null => resolve?.(bindings) ?? null;
+  return { usage: from(services.resolveUsageAdmin), settings: from(services.resolveSettings), library: from(services.resolveLibrary), playlists: from(services.resolvePlaylists) };
+}
+
+/** `GET /api/admin/setup`: which first-run steps are done. Site-wide admins only, never cached. */
 export function createSetupRoutes<TBindings>(services?: SetupRouteServices<TBindings>): readonly RegisteredRoute<TBindings>[] {
   return [
     defineRoute({
@@ -61,12 +66,7 @@ export function createSetupRoutes<TBindings>(services?: SetupRouteServices<TBind
       rateLimit: routeRateLimit("admin.setup.read"),
       inputSchema: z.object({}),
       handler: async ({ bindings }) => {
-        const deps: SetupDeps = {
-          usage: services?.resolveUsageAdmin?.(bindings) ?? null,
-          settings: services?.resolveSettings?.(bindings) ?? null,
-          library: services?.resolveLibrary?.(bindings) ?? null,
-          playlists: services?.resolvePlaylists?.(bindings) ?? null,
-        };
+        const deps = depsOf(services ?? {}, bindings);
         try {
           const items = await Promise.all(SETUP_ITEMS.map(async (item) => ({ id: item.id, done: await item.done(deps) })));
           return Response.json({ ok: true, items }, { headers: { "cache-control": "no-store" } });

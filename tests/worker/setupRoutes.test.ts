@@ -123,7 +123,7 @@ describe("tracks and fallback items", () => {
     await db.execute("INSERT INTO stored_objects (id, target_id, object_key, content_hash_sha256, bytes, content_type, ref_count, created_at_utc_ms) VALUES ('o', 'main', 'audio/o', 'h', 10, 'audio/mpeg', 1, 1)");
     await db.execute("INSERT INTO playlists (id, name, mode, created_at_utc_ms) VALUES ('p', 'Fallback', 'fallback', 1)");
     expect(await state()).toMatchObject({ tracks: false, fallback: false });
-    await db.execute("INSERT INTO tracks (id, stored_object_id, title, artist, album, duration_ms, is_jingle, allow_loop_mix, created_at_utc_ms) VALUES ('t', 'o', 'Song', '', '', 1000, 0, 0, 1)");
+    await db.execute("INSERT INTO tracks (id, stored_object_id, title, artist, album, artist_key, album_key, duration_ms, is_jingle, allow_loop_mix, created_at_utc_ms) VALUES ('t', 'o', 'Song', '', '', '', '', 1000, 0, 0, 1)");
     expect(await state()).toMatchObject({ tracks: true, fallback: false });
     await db.execute("INSERT INTO playlist_tracks (playlist_id, track_id, position) VALUES ('p', 't', 1)");
     expect(await state()).toMatchObject({ tracks: true, fallback: true });
