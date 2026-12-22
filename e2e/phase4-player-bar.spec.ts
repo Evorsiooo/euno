@@ -165,7 +165,11 @@ test("the system media controls show the track and only offer play and pause", a
 });
 
 
+/** The voice is asked for only while a DJ is live. */
+const liveShow = (page: Page) => page.route("**/api/studio/sync**", (route) => route.fulfill({ json: { ok: true, status: "ok", live: true, sessionId: "show-1", nextPollSeconds: 5 } }));
+
 async function answerVoice(page: Page, status: "off" | "paused"): Promise<string[]> {
+  await liveShow(page);
   const asks: string[] = [];
   await page.route("**/api/voice/listen", (route) => {
     asks.push(route.request().method());
@@ -184,6 +188,19 @@ test("while the voice allowance is used up the bar says so and the music goes on
   await expect(bar(page).getByRole("button", { name: "Pause", exact: true })).toBeVisible();
   await bar(page).getByRole("button", { name: "Pause", exact: true }).click();
   await expect(bar(page)).not.toContainText("Live voice");
+});
+
+test("with no DJ live, Play asks for no voice", async ({ page }) => {
+  const asks: string[] = [];
+  await page.route("**/api/voice/listen", (route) => (asks.push("asked"), route.fulfill({ json: { ok: true, status: "off" } })));
+  await page.route("**/api/studio/sync**", (route) => route.fulfill({ json: { ok: true, status: "none", nextPollSeconds: 60 } }));
+  await openPage(page, "/", { width: 375 }, "light");
+  await configure(page, true);
+  const looked = page.waitForResponse("**/api/studio/sync**");
+  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+  await looked;
+  await page.waitForTimeout(500);
+  expect(asks).toEqual([]);
 });
 
 test("with no live voice the bar says nothing about it", async ({ page }) => {
@@ -207,6 +224,7 @@ export const loadListenerDriver = async () => ({
 
 for (const width of [320, 1280]) {
   test(`a blocked voice shows a button that starts it, at ${width}px`, async ({ page }) => {
+    await liveShow(page);
     await page.route("**/voice-listener/model/drivers/index.ts*", (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: BLOCKED_DRIVER }));
     const join = { providerId: "cloudflare", clientKind: "cloudflare-realtimekit", endpoint: null, token: "t", expiresAtUtcMs: Date.now() + 3_600_000, roomRef: "r" };
     await page.route("**/api/voice/listen", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, status: "joined", join }) }));

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { field } from "../../../entities/session/json";
 import { currentSession } from "./runtime";
 
@@ -11,6 +11,8 @@ export type ShowFollowOptions = {
   readonly refresh: () => void;
   /** A jingle pad the DJ pressed since the last look. */
   readonly onPad?: (pad: PadPress) => void;
+  /** Whether a DJ is live, after each look that was answered. */
+  readonly onLive?: (live: boolean) => void;
   readonly fetch?: typeof fetch;
 };
 
@@ -54,6 +56,11 @@ export function followShow(options: ShowFollowOptions): () => void {
     found.forEach((pad) => options.onPad?.(pad));
   };
 
+  const heardShow = (body: unknown, wait: number): void => {
+    pads(body, wait);
+    if (!stopped.signal.aborted) options.onLive?.(field(body, "live") === true);
+  };
+
   const look = async (): Promise<void> => {
     let wait = FALLBACK_WAIT_MS;
     try {
@@ -61,7 +68,7 @@ export function followShow(options: ShowFollowOptions): () => void {
       const body: unknown = response.status === 200 ? await response.json() : null;
       const seconds = field(body, "nextPollSeconds");
       if (typeof seconds === "number" && seconds >= 1) wait = seconds * 1_000;
-      if (body !== null) pads(body, wait);
+      if (body !== null) heardShow(body, wait);
       const session = field(body, "sessionId");
       const queue = field(body, "snapshot", "queueSeq");
       if (typeof session === "string" && typeof queue === "number" && queue > 0) {
@@ -96,19 +103,27 @@ async function playPad(url: string, musicGain: number): Promise<void> {
 /** What the player knows of the listener's voice. */
 export type HeardVoice = { readonly status: string; readonly isBlocked: () => boolean; readonly musicUnderPad: () => number };
 
-/** `followShow` for the player, while `live`. A listener hearing the voice already has the pads the DJ sent that way. */
-export function useShowFollow(live: boolean, channelId: string, voice: HeardVoice): void {
-  const latest = useRef(voice);
-  latest.current = voice;
+/**
+ * `followShow` for the player, while the listener is `listening`. Says whether a DJ is live, so the live voice is
+ * asked for only then. A listener hearing the voice already has the pads the DJ sent that way.
+ */
+export function useShowFollow(listening: boolean, channelId: string, voice: { readonly current: HeardVoice | null }): boolean {
+  const [live, setLive] = useState(false);
   useEffect(() => {
-    if (!live) return;
-    return followShow({
+    if (!listening) return;
+    const stop = followShow({
       channelId,
+      onLive: setLive,
       refresh: () => currentSession()?.refreshTimeline(),
       onPad: (pad) => {
-        const { status, isBlocked, musicUnderPad } = latest.current;
-        if (!(pad.onVoice && status === "live" && !isBlocked())) void playPad(pad.url, musicUnderPad());
+        const heard = voice.current;
+        if (heard === null || !(pad.onVoice && heard.status === "live" && !heard.isBlocked())) void playPad(pad.url, heard?.musicUnderPad() ?? 1);
       },
     });
-  }, [live, channelId]);
+    return () => {
+      stop();
+      setLive(false);
+    };
+  }, [listening, channelId, voice]);
+  return listening && live;
 }
