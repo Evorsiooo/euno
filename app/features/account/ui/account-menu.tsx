@@ -1,6 +1,7 @@
 import type { MouseEvent } from "react";
 import { shellsFor, type UserRole } from "../../../entities/session/roles";
 import { Button, IconButton } from "../../../shared/ui/button";
+import { askToLeave } from "../../../shared/ui/unsaved";
 import { NavItem } from "../../../shared/ui/nav-item";
 import { Skeleton } from "../../../shared/ui/loading";
 import { signOut, useSession } from "../model/sessionStore";
@@ -38,7 +39,7 @@ export function AccountMenu({ onNavigate, compact = false }: { onNavigate: (path
     );
   }
   const leave = () => {
-    void signOut().then(() => onNavigate("/sign-in"));
+    askToLeave(() => void signOut().then(() => onNavigate("/sign-in")));
   };
   if (compact) {
     return (

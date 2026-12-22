@@ -87,6 +87,7 @@ function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults:
       </Section>
       {defaults === null ? null : (
         <ResetDefaults
+          className="mt-4"
           page="updates"
           onReset={() => {
             onEdit();

@@ -5,6 +5,7 @@ import { Button } from "../../../shared/ui/button";
 import { ConfirmDialog } from "../../../shared/ui/dialog";
 import { TextField } from "../../../shared/ui/field";
 import { Notice } from "../../../shared/ui/notice";
+import { NumberField } from "../../../shared/ui/number-field";
 import { Section } from "../../../shared/ui/section";
 import { Switch } from "../../../shared/ui/toggle";
 import { useUnsavedForm } from "../../../shared/ui/unsaved";
@@ -47,7 +48,7 @@ export function AddedControls({ target, onChanged }: { target: Target; onChanged
   return (
     <form onSubmit={(event) => void submit(event)} noValidate aria-label={`Settings for ${target.name ?? ""}`} className="flex min-w-0 flex-col gap-3">
       <Switch label="Take new uploads" checked={on} onCheckedChange={(next) => (writer.clear(), setOn(next))} />
-      <TextField label="Stop uploading at (GB)" name={`cap-${target.id}`} inputMode="decimal" value={cap} onChange={(e) => (writer.clear(), setCap(e.target.value))} {...(bad ? { error: "Enter a number from 0." } : {})} />
+      <NumberField label="Stop uploading at (GB)" name={`cap-${target.id}`} range={{ min: 0 }} whole={false} checked={bad} value={cap} onChange={(e) => (writer.clear(), setCap(e.target.value))} />
       <TextField label="New access key ID" name={`key-${target.id}`} autoComplete="off" hint="Leave both key fields empty to keep the current key." value={keyId} onChange={(e) => (writer.clear(), setKeyId(e.target.value))} />
       <TextField label="New secret access key" name={`secret-${target.id}`} type="password" autoComplete="new-password" value={secret} onChange={(e) => (writer.clear(), setSecret(e.target.value))} />
       <WriteNotice result={writer.result} />
@@ -118,7 +119,7 @@ export function AddStorage({ onAdded }: { onAdded: () => void }) {
             }}
           />
         ))}
-        <TextField label="Most it may hold (GB)" name="add-cap" inputMode="decimal" value={cap} onChange={(e) => setCap(e.target.value)} />
+        <NumberField label="Most it may hold (GB)" name="add-cap" range={{ min: 0 }} whole={false} checked={missing} value={cap} onChange={(e) => setCap(e.target.value)} />
         {missing ? <Notice tone="error">Fill in every field.</Notice> : null}
         <WriteNotice result={writer.result} />
         <Button type="submit" disabled={writer.busy} focusableWhenDisabled className="self-start">

@@ -26,3 +26,11 @@ export const USAGE_SETTING_BOUNDS = {
   /** Largest soft or hard limit value. */
   limitValueMax: Number.MAX_SAFE_INTEGER,
 } as const;
+
+/** Usage settings before an admin has saved any. Limits themselves ship empty. */
+export const DEFAULT_USAGE_SETTINGS = {
+  limitsEnabled: true,
+  protectionEnabled: true,
+  cacheSeconds: 30,
+  flushIntervalSeconds: 10,
+} as const;

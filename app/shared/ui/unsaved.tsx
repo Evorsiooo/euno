@@ -13,6 +13,14 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+let asker: ((carryOn: () => void) => void) | null = null;
+
+/** For an action that throws unsaved changes away without changing screen first (Sign out): asks, then runs it. */
+export function askToLeave(carryOn: () => void): void {
+  if (forms.size === 0 || asker === null) carryOn();
+  else asker(carryOn);
+}
+
 /** While `dirty`, this form counts as unsaved: `UnsavedPrompt` asks before the screen is left or the tab closed. */
 export function useUnsavedForm(dirty: boolean): void {
   // Also kept as of the latest render, so a tab closed right after "Saved." is not asked about.
@@ -33,6 +41,18 @@ export function useUnsavedForm(dirty: boolean): void {
 export function UnsavedPrompt() {
   const dirty = useSyncExternalStore(subscribe, () => forms.size > 0, () => false);
   const [leave, setLeave] = useState<(() => void) | null>(null);
+  useEffect(() => {
+    asker = (carryOn) =>
+      setLeave(() => () => {
+        // Already answered: the screen change that follows must not ask a second time.
+        forms.clear();
+        changed();
+        carryOn();
+      });
+    return () => {
+      asker = null;
+    };
+  }, []);
   useLeaveGuard(dirty, (carryOn) => setLeave(() => carryOn), () => [...forms].some((form) => form.current));
   return (
     <Dialog open={leave !== null} onOpenChange={(open) => (open ? undefined : setLeave(null))} title="Leave without saving?" description="Your changes have not been saved." closeLabel="Keep editing">

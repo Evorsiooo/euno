@@ -26,12 +26,22 @@ type Props = Omit<TextFieldProps, "value" | "error"> & {
   whole?: boolean;
   /** Show the problem even if the box was never left, such as after a press of Save. */
   checked?: boolean;
+  /** An empty box is allowed (it means "none"). */
+  optional?: boolean;
+  /** A problem the form found itself, such as two boxes that disagree. It is shown first. */
+  problem?: string | undefined;
 };
 
+/** What to show under the box: the form's own problem first, else the box's once it has been left. */
+function errorOf({ value, range, whole, shown, optional }: { value: string; range: Range | undefined; whole: boolean; shown: boolean; optional: boolean }): string | undefined {
+  if (range === undefined || !shown || (optional && value.trim() === "")) return undefined;
+  return numberProblem(value, range, whole);
+}
+
 /** A number box that shows its range and checks it when the box is left (ux-spec 6). */
-export function NumberField({ value, range, whole = true, checked = false, hint, onBlur, ...control }: Props) {
+export function NumberField({ value, range, whole = true, checked = false, optional = false, problem, hint, onBlur, onKeyDown, ...control }: Props) {
   const [left, setLeft] = useState(false);
-  const error = range !== undefined && (left || checked) ? numberProblem(value, range, whole) : undefined;
+  const error = problem ?? errorOf({ value, range, whole, shown: left || checked, optional });
   const said = [hint, range === undefined ? "" : rangeHint(range)].filter((part) => part !== undefined && part !== "").join(" ");
   return (
     <TextField
@@ -43,6 +53,11 @@ export function NumberField({ value, range, whole = true, checked = false, hint,
       onBlur={(event) => {
         setLeft(true);
         onBlur?.(event);
+      }}
+      onKeyDown={(event) => {
+        // Enter sends the form without leaving the box, so the range is named then too.
+        if (event.key === "Enter") setLeft(true);
+        onKeyDown?.(event);
       }}
     />
   );

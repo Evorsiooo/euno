@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "../../../shared/ui/button";
 import { SaveBar } from "../../../shared/ui/save-bar";
-import { TextField } from "../../../shared/ui/field";
 import { Section } from "../../../shared/ui/section";
 import { Switch } from "../../../shared/ui/toggle";
 import { EmptyState } from "../../../shared/ui/states";
@@ -83,20 +82,22 @@ function ProviderRow({
         </span>
       </div>
       <div className="grid min-w-0 gap-3 tablet:grid-cols-2">
-        <TextField
+        <NumberField
           label={`${name} allowance (minutes)`}
-          inputMode="numeric"
+          range={{ min: 0 }}
+          optional
           value={draft.allowance}
           onChange={(e) => onChange({ ...draft, allowance: e.target.value })}
           hint="Minutes a month. Leave empty for no limit."
         />
-        <TextField
+        <NumberField
           label={`${name} switch point (minutes)`}
-          inputMode="numeric"
+          range={{ min: 0 }}
+          optional
           value={draft.switchAt}
           onChange={(e) => onChange({ ...draft, switchAt: e.target.value })}
           hint="Switch to the next provider at this many minutes. Leave empty to never switch early."
-          error={problem ?? undefined}
+          problem={problem ?? undefined}
         />
       </div>
     </li>
@@ -227,6 +228,7 @@ function Form({
       </Section>
       {rules.defaults === undefined ? null : (
         <ResetDefaults
+          className="mt-4"
           page="voice"
           onReset={() => {
             const shipped = voiceGroupFromSettings(rules.defaults);
@@ -239,6 +241,7 @@ function Form({
           }}
         />
       )}
+      {rules.defaults === undefined ? null : <p className="pt-2 text-caption text-fg-muted">Allowances and switch points stay as they are.</p>}
       <SaveBar result={result}
         dirty={dirty}
         saving={saving}

@@ -98,7 +98,7 @@ function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults:
         </Button>
         {valid ? null : <p role="status" className="text-caption break-anywhere text-error">Each link needs a label and a web address that starts with https:// or http://.</p>}
       </Section>
-      {defaults === null ? null : <ResetDefaults page="homepage" onReset={() => edit(defaults)} />}
+      {defaults === null ? null : <ResetDefaults className="mt-4" page="homepage" onReset={() => edit(defaults)} />}
       <SaveBar result={result} dirty={saved.dirty(draft)} saving={saving} blocked={!valid} onDiscard={() => edit(saved.baseline)} />
     </form>
   );

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  DEFAULT_USAGE_SETTINGS,
   SAFE_DATABASE_BATCH_SIZE,
   USAGE_SETTING_BOUNDS,
   hasPermission,
@@ -97,7 +98,7 @@ export function createAdminUsageRoutes<TBindings>(
           return unavailable();
         }
         const [overview, limits] = await Promise.all([admin.evaluator.overview(), admin.settingsStore.listLimits()]);
-        return Response.json({ ok: true, overview, limits, presets: admin.listPresets() });
+        return Response.json({ ok: true, overview, limits, presets: admin.listPresets(), defaults: DEFAULT_USAGE_SETTINGS, ranges: USAGE_SETTING_BOUNDS });
       },
     }),
     defineRoute({
