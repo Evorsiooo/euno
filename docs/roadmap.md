@@ -275,7 +275,7 @@ Open review findings for step 2:
 - [ ] Time-based playlist overrides apply in Auto-DJ (F3)
 - [x] Server-side idempotent advance; listeners never pick tracks; repeat windows, modes, show playlist, fallback so there is no dead air (F3, ADR4.2)
 - [ ] Zero-listener "virtual on air" position with no writes (F1, ADR4.2)
-- [ ] Auto-DJ never replaces a live show's now-playing row (conditional write) (R pr-auto-dj-advance)
+- [x] Auto-DJ never replaces a live show's now-playing row (conditional write) (R pr-auto-dj-advance)
 - [ ] A deleted track leaves the timeline (architecture, Auto-DJ)
 - [ ] Changing the station time zone re-checks saved shows (R pr-schedule-engine)
 - [x] Public now-playing and schedule or up-next route, cached, readable by any site (F2)
@@ -296,7 +296,7 @@ Open review findings for step 2:
 - [x] Home blocks: Live show banner, Now playing hero, Up next, Recent plays, custom links shown as plain text with checked addresses; each block fails alone; branding in the top bar (UX3.2, UX6.3, F2) (no step named)
 - [x] Embed: one row with cover, title, artist, mode, Play, "Open station", station accent, theme setting, four states (UX3.5, F2)
 - [x] `INTEGRATING.md` has the snippet, the now-playing data and the schedule and up-next data (F2)
-- [ ] Listener voice: join, renew, switch with crossfade, heartbeat about once a minute, only while playing and while the station is live (ADR3.7, RM P2 step 13)
+- [x] Listener voice: join, renew, switch with crossfade, heartbeat about once a minute, only while playing and while the station is live (ADR3.7, RM P2 step 13) Built; the fade length is the `listenerVoice` setting `switchFadeMs`. RealtimeKit to RealtimeKit leaves the old room first, so it only fades in. Not tried on real provider accounts.
 - [x] A voice provider switch or pause reaches the DJ and connected listeners within about a minute each, not only when a join runs out (ADR3.7). Not tried on a real voice provider.
 - [x] "Live voice paused. Music continues." and "Turn on voice" (UX3.1, ADR3.7)
 - [ ] `CUSTOMIZING.md` and the `app/custom/` zone work without editing `core/` or `platform/` (F5, ADR5.4)

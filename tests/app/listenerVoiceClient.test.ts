@@ -43,7 +43,7 @@ describe("listener voice client", () => {
     const s = setup([joined(join("a", "r1", 100_000)), joined(join("b", "r2", 900_000))]);
     s.client.start();
     await flush();
-    await s.advance(40_000);
+    await s.advance(41_000);
     expect(s.log.filter((l) => /^(dis)?connect/.test(l))).toEqual(["connect a", "connect b", "disconnect a"]);
     await s.client.stop();
     expect(s.log.at(-1)).toBe("disconnect b");
