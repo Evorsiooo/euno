@@ -1,6 +1,6 @@
+import type { ReactNode } from "react";
 import { Button } from "../../../shared/ui/button";
 import { Meter } from "../../../shared/ui/meter";
-import { Section } from "../../../shared/ui/section";
 import { SelectField } from "../../../shared/ui/select";
 import { ErrorState } from "../../../shared/ui/states";
 import { TopBar } from "../../../shared/ui/top-bar";
@@ -34,6 +34,19 @@ const PROBLEM = {
   busy: { title: "Your microphone could not be opened", text: "Close other programs that use it, then try again." },
 } as const;
 
+/** One titled box in a centred column, the shape the off-air Live page has. */
+function Card({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+  return (
+    <div className="mx-auto flex w-full max-w-180 min-w-0 flex-col px-3 py-6 tablet:px-6">
+      <section aria-label={title} className="flex min-w-0 flex-col gap-3 rounded-surface border border-line bg-surface p-5">
+        <h2 className="text-title font-semibold break-anywhere">{title}</h2>
+        <p className="break-anywhere text-fg-muted">{description}</p>
+        {children}
+      </section>
+    </div>
+  );
+}
+
 /**
  * The Studio's Audio check page: be sure the microphone works before listeners hear it. It is closed while on air:
  * opening the microphone a second time could take it away from the show on some phones.
@@ -44,15 +57,13 @@ export function AudioCheckScreen({ onContinue }: { onContinue: () => void }) {
   return (
     <>
       <TopBar title="Audio check" />
-      <div className="min-w-0 max-w-180 px-3 tablet:px-6">
-        <Section title="You are on air" description="Check your microphone before a show, not during one.">
-          <div>
-            <Button variant="primary" onClick={onContinue}>
-              Return to Studio
-            </Button>
-          </div>
-        </Section>
-      </div>
+      <Card title="You are on air" description="Check your microphone before a show, not during one.">
+        <div>
+          <Button variant="primary" onClick={onContinue}>
+            Return to Studio
+          </Button>
+        </div>
+      </Card>
     </>
   );
 }
@@ -63,29 +74,27 @@ function Checking({ onContinue }: { onContinue: () => void }) {
   return (
     <>
       <TopBar title="Audio check" />
-      <div className="min-w-0 max-w-180 px-3 tablet:px-6">
-        <Section title="Microphone" description="Nothing here is sent to listeners.">
-          {check.status === "looking" ? <p role="status" className="text-fg-muted">Looking for your microphone</p> : null}
-          {check.status === "none" || check.status === "refused" || check.status === "busy" ? (
-            <ErrorState title={PROBLEM[check.status].title} action={<Button onClick={retry}>Try again</Button>}>
-              {PROBLEM[check.status].text}
-            </ErrorState>
-          ) : null}
-          {check.status === "ready" ? <Ready check={check} settings={settings} onDevice={(deviceId) => choose({ deviceId })} /> : null}
-          <SelectField
-            label="What it carries"
-            value={choice.music ? "music" : "speech"}
-            onChange={(event) => choose({ music: event.target.value === "music" })}
-            options={[{ value: "speech", label: "Speech" }, { value: "music", label: "Music or line-in" }]}
-            hint="Speech evens out your voice. Music or line-in is sent as it is."
-          />
-          <div>
-            <Button variant="primary" disabled={check.status !== "ready"} onClick={onContinue}>
-              Looks good, continue
-            </Button>
-          </div>
-        </Section>
-      </div>
+      <Card title="Microphone" description="Nothing here is sent to listeners.">
+        {check.status === "looking" ? <p role="status" className="text-fg-muted">Looking for your microphone</p> : null}
+        {check.status === "none" || check.status === "refused" || check.status === "busy" ? (
+          <ErrorState title={PROBLEM[check.status].title} action={<Button onClick={retry}>Try again</Button>}>
+            {PROBLEM[check.status].text}
+          </ErrorState>
+        ) : null}
+        {check.status === "ready" ? <Ready check={check} settings={settings} onDevice={(deviceId) => choose({ deviceId })} /> : null}
+        <SelectField
+          label="What it carries"
+          value={choice.music ? "music" : "speech"}
+          onChange={(event) => choose({ music: event.target.value === "music" })}
+          options={[{ value: "speech", label: "Speech" }, { value: "music", label: "Music or line-in" }]}
+          hint="Speech evens out your voice. Music or line-in is sent as it is."
+        />
+        <div>
+          <Button variant="primary" disabled={check.status !== "ready"} onClick={onContinue}>
+            Looks good, continue
+          </Button>
+        </div>
+      </Card>
     </>
   );
 }

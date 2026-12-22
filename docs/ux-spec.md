@@ -107,6 +107,7 @@ A fixed bar on every page except Live (whose page bar says the same) while the p
 
 ### 4.2 Audio check (before going live)
 - **Purpose:** be sure the mic works before listeners hear it.
+- **Layout:** one centred column with one box, as the off-air Live page.
 - **Path:** open Audio check, allow the microphone, pick the input, speak and watch the level meter, choose "Speech" or "Music or line-in" (the second turns off echo cancelling and auto gain), press "Looks good, continue" (goes to Live).
 - **Main action:** Continue.
 - **Loading:** "Looking for your microphone". **Empty:** no microphone found: "No microphone found. Plug one in or check your browser settings." **Filled:** device list, a live meter with a number, a text line "Input level is good / too low / too high" (not colour alone). **Error:** permission refused: "Microphone access is off. Allow it in your browser, then try again." Nothing here is sent to listeners.

@@ -405,7 +405,7 @@ Checked screen by screen on 2026-12-22 against the [layout rules](design-guide.m
 
 - [x] **Studio, Live** (counterpart: the live studio): desk of three columns, state and actions in the page bar, library beside the queue, cover art, DJ card with level bars.
 - [x] **Studio, Live, off air** (the live studio before going on air): names the scheduled shows and lists past shows.
-- [ ] **Studio, Audio check** (no counterpart; settings shape): plain form, no live level bars like the desk's.
+- [x] **Studio, Audio check** (no counterpart; the off-air studio's shape): one centred box with a wide live level meter.
 - [x] **Studio, Replays** (the replay list in the live studio): one titled list of rows with a count; editing in the side panel.
 - [ ] **Overview** (the "today" page): has the short titled lists of what is on air, what is next and what played. Still missing: the list of what needs attention.
 - [x] **Library** (the song library): table and edit column match, with cover art in the rows and the edit column.
