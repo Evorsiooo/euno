@@ -40,7 +40,10 @@ export function TextField({ label, hideLabel = false, hint, error, className, li
         />
       </div>
       {hint === undefined ? null : <Field.Description className="text-caption break-anywhere text-fg-muted">{hint}</Field.Description>}
-      {invalid ? <Field.Error match className="text-caption font-semibold break-anywhere text-error">{error}</Field.Error> : null}
+      {/* Always on the page, so that an error added after leaving the box is announced. */}
+      <div aria-live="polite" className="empty:-mt-1">
+        {invalid ? <Field.Error match className="text-caption font-semibold break-anywhere text-error">{error}</Field.Error> : null}
+      </div>
     </Field.Root>
   );
 }

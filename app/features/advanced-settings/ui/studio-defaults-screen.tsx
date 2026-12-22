@@ -1,12 +1,10 @@
-import { useCallback } from "react";
 import { Button } from "../../../shared/ui/button";
 import { Skeleton } from "../../../shared/ui/loading";
 import { Section } from "../../../shared/ui/section";
 import { ErrorState } from "../../../shared/ui/states";
 import { TopBar } from "../../../shared/ui/top-bar";
-import { useDescribed, type Described } from "../model/useDescribed";
+import { useDescribed, type Described } from "../../../entities/settings/useDescribed";
 import { GroupForm } from "./group-form";
-import { useUnsaved } from "../../../shared/ui/use-unsaved";
 
 /** The two parts of the page. The reconnect time is the studio's lease lifetime, so it is saved in that group. */
 const PARTS = [
@@ -14,13 +12,12 @@ const PARTS = [
   { key: "studioDefaults", title: "Microphone and jingle pads", only: null, about: "What counts as silence on the DJ's microphone, the Audio check levels and how many jingle pads the Live page shows, and how listeners' music gives way to the voice." },
 ] as const;
 
-function Part({ part, group, setDirty }: { part: (typeof PARTS)[number]; group: Described; setDirty: (key: string, dirty: boolean) => void }) {
-  const report = useCallback((dirty: boolean) => setDirty(part.key, dirty), [part.key, setDirty]);
+function Part({ part, group }: { part: (typeof PARTS)[number]; group: Described }) {
   const only: readonly string[] | null = part.only;
   const shown = only === null ? group : { ...group, fields: group.fields.filter((f) => only.includes(f.name)) };
   return (
     <Section title={part.title} description={part.about}>
-      <GroupForm group={shown} title={part.title} onDirty={report} />
+      <GroupForm group={shown} title={part.title} />
     </Section>
   );
 }
@@ -28,7 +25,6 @@ function Part({ part, group, setDirty }: { part: (typeof PARTS)[number]; group: 
 /** The Admin "Studio defaults" settings page (ux-spec 6.6): reconnect time, dead air and the pad count. */
 export function StudioDefaultsScreen() {
   const { load, reload } = useDescribed();
-  const { setDirty, question } = useUnsaved();
   const found = load.status === "ready" ? PARTS.flatMap((part) => load.value.filter((group) => group.key === part.key).map((group) => ({ part, group }))) : [];
   return (
     <>
@@ -46,12 +42,11 @@ export function StudioDefaultsScreen() {
         ) : (
           <div className="flex max-w-180 min-w-0 flex-col">
             {found.map(({ part, group }) => (
-              <Part key={part.key} part={part} group={group} setDirty={setDirty} />
+              <Part key={part.key} part={part} group={group} />
             ))}
           </div>
         )}
       </div>
-      {question}
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { field } from "../../../entities/session/json";
+import { field } from "../session/json";
 
 /** One setting as the form draws it. */
 export type Field = {

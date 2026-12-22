@@ -174,14 +174,6 @@ export function draftProblem(draft: ProviderDraft): string | null {
   return null;
 }
 
-export function percentProblem(text: string): string | null {
-  return /^\d{1,3}$/.test(text.trim()) &&
-    Number(text) >= 1 &&
-    Number(text) <= 100
-    ? null
-    : "Enter a number from 1 to 100.";
-}
-
 /** The body for `PUT /api/admin/usage`: one limit for each provider whose numbers changed. */
 export function limitsBody(
   drafts: readonly ProviderDraft[],

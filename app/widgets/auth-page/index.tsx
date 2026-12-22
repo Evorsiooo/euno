@@ -35,7 +35,7 @@ export function AuthPage({ screen, stationName, onNavigate, isScreen }: AuthPage
   const [{ returnTo, failed, done, token }] = useState(() => arrival(isScreen));
   // The token leaves the address bar at once, so it is not kept in history or copied with the link.
   useEffect(() => {
-    if (token !== null) window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    if (token !== null) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
   }, [token]);
   if (done && screen === "sign-in") return <Arrived onNavigate={onNavigate} isScreen={isScreen} />;
   return <AuthScreens screen={screen} stationName={stationName} onNavigate={onNavigate} returnTo={returnTo} externalFailed={failed} handoffToken={token} />;

@@ -1,7 +1,9 @@
 import { useEffect, useRef } from "react";
+import { entryIndex, pushEntry } from "./history-entry";
 
 /** The same name as in `navigation/location.ts`, which sends it before changing screen. */
 const LEAVE = "euno:leave";
+const CHANGE = "euno:navigate";
 
 // The guarding screen's handling of Back and Forward. The one listener below is added when this module loads, so it runs
 // before the screens' own listeners: added later it would run after them, and they would already have left the screen.
@@ -17,9 +19,16 @@ export function useLeaveGuard(dirty: boolean, ask: (leave: () => void) => void):
   latest.current = ask;
   useEffect(() => {
     if (!dirty) return undefined;
-    const shown = window.location.pathname;
+    let shown = window.location.pathname;
+    let shownAt = entryIndex();
+    // The same screen can add entries of its own (an open record in the address).
+    const moved = () => {
+      shown = window.location.pathname;
+      shownAt = entryIndex();
+    };
     const stop = () => {
       window.removeEventListener(LEAVE, hold);
+      window.removeEventListener(CHANGE, moved);
       if (onBack === back) onBack = null;
       window.removeEventListener("beforeunload", warn);
     };
@@ -31,20 +40,33 @@ export function useLeaveGuard(dirty: boolean, ask: (leave: () => void) => void):
         carryOn();
       });
     };
-    // The browser has already moved: put the address back before the screens read it, then ask.
+    // The browser has already moved: go back to this screen's entry before the screens read the address, then ask.
     const back = (event: PopStateEvent) => {
       const target = window.location.pathname;
       if (target === shown) return;
       event.stopImmediatePropagation();
-      window.history.pushState(null, "", shown);
+      const targetAt = entryIndex();
+      if (shownAt !== null && targetAt !== null) {
+        const steps = targetAt - shownAt;
+        window.history.go(-steps);
+        latest.current(() => {
+          stop();
+          window.history.go(steps);
+        });
+        return;
+      }
+      // An entry this app did not number: put the address back by adding an entry.
+      pushEntry(shown);
+      shownAt = entryIndex();
       latest.current(() => {
         stop();
-        window.history.pushState(null, "", target);
+        pushEntry(target);
         window.dispatchEvent(new PopStateEvent("popstate"));
       });
     };
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener(LEAVE, hold);
+    window.addEventListener(CHANGE, moved);
     onBack = back;
     window.addEventListener("beforeunload", warn);
     return stop;

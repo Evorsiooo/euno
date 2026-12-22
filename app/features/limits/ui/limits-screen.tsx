@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Button } from "../../../shared/ui/button";
 import { TextField } from "../../../shared/ui/field";
 import { Skeleton } from "../../../shared/ui/loading";
@@ -7,7 +7,6 @@ import { Section } from "../../../shared/ui/section";
 import { ErrorState } from "../../../shared/ui/states";
 import { Switch } from "../../../shared/ui/toggle";
 import { TopBar } from "../../../shared/ui/top-bar";
-import { useUnsaved } from "../../../shared/ui/use-unsaved";
 import { bodyOf, idOf, sameDraft, type Draft, type Problems, type Switches, type Usage } from "../model/limits";
 import { useLimits } from "../model/useLimits";
 import { PlanSection } from "./plan-section";
@@ -27,12 +26,11 @@ function MasterSwitches({ switches, problem, onChange }: { switches: Switches; p
   );
 }
 
-function Form({ usage, limits, onDirty }: { usage: Usage; limits: Limits; onDirty: (dirty: boolean) => void }) {
+function Form({ usage, limits }: { usage: Usage; limits: Limits }) {
   const [draft, setDraft] = useState<Draft>(usage.draft);
   const [saved, setSaved] = useState<Draft>(usage.draft);
   const [problems, setProblems] = useState<Problems>({});
   const dirty = !sameDraft(draft, saved);
-  useEffect(() => onDirty(dirty), [dirty, onDirty]);
   const change = (next: Draft) => {
     limits.clearResult();
     setDraft(next);
@@ -64,8 +62,6 @@ function Form({ usage, limits, onDirty }: { usage: Usage; limits: Limits; onDirt
 /** The Admin "Limits and usage" settings page (ux-spec 6.7). */
 export function LimitsScreen() {
   const limits = useLimits();
-  const { setDirty, question } = useUnsaved();
-  const report = useCallback((dirty: boolean) => setDirty("limits", dirty), [setDirty]);
   const { load, reload } = limits;
   return (
     <>
@@ -86,11 +82,10 @@ export function LimitsScreen() {
             <PlanSection presets={load.value.presets} busy={limits.busy} onApply={(id) => void limits.applyPreset(id)} />
             <StorageSection />
             {/* A fresh read (after a plan is applied) starts the form again from the new numbers. */}
-            <Form key={load.round} usage={load.value} limits={limits} onDirty={report} />
+            <Form key={load.round} usage={load.value} limits={limits} />
           </div>
         )}
       </div>
-      {question}
     </>
   );
 }

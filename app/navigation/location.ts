@@ -36,8 +36,10 @@ export function navigate(path: string): void {
   if (window.dispatchEvent(new CustomEvent(LEAVE, { cancelable: true, detail: () => move(path) }))) move(path);
 }
 
+/** Entries are numbered so an unsaved screen can undo a Back exactly (the other half is `shared/ui/history-entry.ts`). */
 function move(path: string): void {
-  window.history.pushState(null, "", path);
+  const at: unknown = (window.history.state as { eunoAt?: unknown } | null)?.eunoAt;
+  window.history.pushState({ eunoAt: (typeof at === "number" ? at : 0) + 1 }, "", path);
   window.dispatchEvent(new Event(CHANGE));
   window.scrollTo(0, 0);
 }

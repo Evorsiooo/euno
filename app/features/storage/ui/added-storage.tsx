@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { bytesFromGb, gbText } from "../../../entities/storage/size";
 import type { Target } from "../../../entities/storage/targets";
 import { Button } from "../../../shared/ui/button";
@@ -7,9 +7,8 @@ import { TextField } from "../../../shared/ui/field";
 import { Notice } from "../../../shared/ui/notice";
 import { Section } from "../../../shared/ui/section";
 import { Switch } from "../../../shared/ui/toggle";
+import { useUnsavedForm } from "../../../shared/ui/unsaved";
 import { useStorageWrite, type WriteResult } from "../model/useStorageWrite";
-
-type Dirty = (key: string, dirty: boolean) => void;
 
 const WORDS: Record<Exclude<WriteResult, null>, string> = {
   saved: "Saved.",
@@ -24,7 +23,7 @@ function WriteNotice({ result }: { result: WriteResult }) {
 }
 
 /** The cap, the upload switch, a new key and removal for one added storage. */
-export function AddedControls({ target, onChanged, onDirty }: { target: Target; onChanged: () => void; onDirty: Dirty }) {
+export function AddedControls({ target, onChanged }: { target: Target; onChanged: () => void }) {
   const writer = useStorageWrite(onChanged);
   const [cap, setCap] = useState(() => gbText(target.softCapBytes));
   const [on, setOn] = useState(target.enabled);
@@ -32,8 +31,7 @@ export function AddedControls({ target, onChanged, onDirty }: { target: Target; 
   const [secret, setSecret] = useState("");
   const [bad, setBad] = useState(false);
   const dirty = cap !== gbText(target.softCapBytes) || on !== target.enabled || keyId !== "" || secret !== "";
-  useEffect(() => onDirty(target.id, dirty), [dirty, onDirty, target.id]);
-  useEffect(() => () => onDirty(target.id, false), [onDirty, target.id]);
+  useUnsavedForm(dirty);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -83,13 +81,13 @@ const FIELDS = [
 type FieldKey = (typeof FIELDS)[number]["key"];
 const EMPTY: Record<FieldKey, string> = { name: "", endpointUrl: "", region: "", bucket: "", publicUrl: "", accessKeyId: "", secretAccessKey: "" };
 
-export function AddStorage({ onAdded, onDirty }: { onAdded: () => void; onDirty: Dirty }) {
+export function AddStorage({ onAdded }: { onAdded: () => void }) {
   const writer = useStorageWrite(onAdded);
   const [form, setForm] = useState(EMPTY);
   const [cap, setCap] = useState("10");
   const [missing, setMissing] = useState(false);
   const dirty = Object.values(form).some((value) => value !== "");
-  useEffect(() => onDirty("add", dirty), [dirty, onDirty]);
+  useUnsavedForm(dirty);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();

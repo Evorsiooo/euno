@@ -6,7 +6,6 @@ import {
   minutesFromText,
   moveItem,
   orderProviders,
-  percentProblem,
   providersFromUsage,
   voiceBody,
   voiceGroupFromSettings,
@@ -76,11 +75,6 @@ describe("typed minutes", () => {
     expect(draftProblem({ id: "daily", allowance: "", switchAt: "80" })).toBeNull();
     expect(draftProblem({ id: "daily", allowance: "100", switchAt: "101" })).toMatch(/cannot be above/);
     expect(draftProblem({ id: "daily", allowance: "x", switchAt: "" })).toMatch(/whole number/);
-  });
-
-  it("checks the percent", () => {
-    for (const ok of ["1", "70", "100"]) expect(percentProblem(ok)).toBeNull();
-    for (const bad of ["0", "101", "", "7.5", "abc"]) expect(percentProblem(bad)).not.toBeNull();
   });
 });
 
