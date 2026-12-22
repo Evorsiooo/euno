@@ -81,6 +81,14 @@ export function isForSomethingElse(event: Pick<KeyboardEvent, "ctrlKey" | "metaK
   return target.closest("input, select, textarea, [contenteditable], [role=dialog], [role=alertdialog]") !== null;
 }
 
+/**
+ * Whether this press is the key. A digit also answers to its place on the top row, so a keyboard that needs Shift
+ * for digits (French, for one) does not need it here.
+ */
+export function isKey(event: Pick<KeyboardEvent, "key" | "code" | "shiftKey">, key: string): boolean {
+  return event.key.toLowerCase() === key || (/^[0-9]$/.test(key) && !event.shiftKey && event.code === `Digit${key}`);
+}
+
 /** Runs `run` when the DJ presses the key of `action`. Returns the key while it works, for the control to show. */
 export function useShortcut(action: ShortcutAction, run: () => void): string | null {
   const { on, keys } = useShortcuts();
@@ -90,7 +98,7 @@ export function useShortcut(action: ShortcutAction, run: () => void): string | n
   useEffect(() => {
     if (key === "") return;
     const pressed = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== key || isForSomethingElse(event)) return;
+      if (!isKey(event, key) || isForSomethingElse(event)) return;
       event.preventDefault();
       latest.current();
     };
