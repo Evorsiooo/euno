@@ -252,7 +252,8 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
   const externalAuth = createExternalAuthRuntime(services, config, auth);
   const images = createImageRuntime(services, pictureOwnerExists(services));
   const library = createLibraryRuntime(services, images);
-  const playlists = createPlaylistRuntime(services);
+  // A track has one picture, wherever it is listed.
+  const playlists = { ...createPlaylistRuntime(services), coverUrls: async (ids: readonly string[]) => (await library.coverUrls?.(ids)) ?? new Map<string, string>() };
   const history = createPlayHistory(services);
   const storageAdmin = createStorageAdmin(services, config.session.secret);
   const replays = createReplays(services, async (id) => (await accounts?.service.describeAccount(id))?.username ?? "");

@@ -117,7 +117,7 @@ export function PlaylistEditor({ playlist, justCreated, limits, atLimit, onChang
   return (
     <>
       <PaneHead>
-        <IconButton icon="back" label="Back to playlists" className="tablet:hidden" onClick={onBack} />
+        <IconButton icon="back" label="Back to playlists" className="desktop:hidden" onClick={onBack} />
         <h2 className="min-w-0 text-body font-semibold break-anywhere">{playlist === null ? "New playlist" : playlist.name}</h2>
         <span className="text-caption text-fg-muted">{dirty ? "Unsaved changes" : ""}</span>
         <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">

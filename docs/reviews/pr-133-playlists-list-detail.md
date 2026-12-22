@@ -1,23 +1,19 @@
 # PR 133: admin Playlists as a list with the open playlist beside it
 
-Head dac99db8223c5ca8ad5a2c17102de470c13c2b89. Independent read-only review, 2026-12-22.
+Head f1e6ae3. Independent read-only review, 2026-12-22.
 
-**Verdict: BLOCK.** Saving a rename can throw you onto a different playlist.
+**Verdict: BLOCK.** One row layout fault on tablets. The earlier block (rename jumped to another playlist) is fixed.
 
-## Must fix (VERIFIED in Chromium)
-On a computer, the first playlist opens by itself. Rename it so that it is no longer first in name order and press Save: the screen jumps to another playlist, with no "Saved." message. Cause: with nothing clicked, the screen shows "the first in the list", and the list is sorted by name. Keep hold of the playlist that is shown, and add a browser test for a rename.
+## Must fix (VERIFIED in Chromium at 768)
+Every track row puts its Remove button alone on a second line, so each row is twice as tall with a large gap. The reference screen keeps a row on one line (from its code). It was there at dac99db too: I saw it only at 320 then and called it a warning. It happens whenever the open playlist pane is narrow (768 and 320). A single button should sit beside the title; with Up and Down as well, drop the cover or number to make room.
 
-## Warnings
-1. "Saved." and save errors appear at the top of the form, but Save is pinned above it. Scrolled down, pressing Save seems to do nothing. After creating a playlist, "Saved." no longer shows at all.
-2. On a phone the Delete and Save row scrolls away; on the reference it stays pinned.
-3. At 768 px the two buttons stack and the pinned top of the playlist gets tall.
-4. At 320 px the Up, Down and Remove buttons drop to a second line in each track row.
+## Fixed (VERIFIED)
+- Renaming the playlist that opened by itself keeps it on screen and says "Saved."; a browser test covers it.
+- "Saved." and errors sit under Save and stay in view when scrolled, also after creating a playlist.
+- On phones the top of the playlist stays pinned. At 768 Delete and Save sit side by side.
 
-## Fine
-- The list-beside-detail shape matches the reference Playlists screen.
-- Switching playlist, New playlist and leaving by the menu all ask first when details are unsaved. Create and delete work.
-- No sideways scrolling at 320, 375, 768 or 1280.
-- Typecheck, lint, stylelint clean. Unit tests 1339 passed, 1 skipped. Playlists, layout and keyboard browser tests (Chromium) 204 passed. CI green including WebKit. Merges cleanly. No session links or reference-site name.
+## Checked
+- Typecheck, lint, stylelint clean. Unit tests 1339 passed, 1 skipped. Playlists, layout and keyboard browser tests (Chromium) 205 passed. CI green except WebKit E2E, still running. Merges cleanly. No session links or reference-site name.
 
 ## Looked at
-320, 375, 768 and 1280, light and dark: list, open playlist, search results, long name with unsaved changes, the leave question. Compared with the reference screen's code and styles (not rendered). Not tried on a real phone or Safari (UNKNOWN).
+320, 390 (dark), 768 and 1280: rename and save, 30 tracks scrolled, new playlist with a long name, a failed save. No sideways scrolling. Not tried on a real phone or Safari (UNKNOWN).

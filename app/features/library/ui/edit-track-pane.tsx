@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, IconButton } from "../../../shared/ui/button";
 import { cx } from "../../../shared/ui/cx";
+import { Cover } from "../../../shared/ui/media";
 import { TextField } from "../../../shared/ui/field";
 import { Notice } from "../../../shared/ui/notice";
 import { Switch } from "../../../shared/ui/toggle";
@@ -72,7 +73,7 @@ function Form({ track, onSaved, onDirty }: { track: TrackRow; onSaved: () => voi
 
 /**
  * "Edit track" (ux-spec 5.2) as the list's detail column. It is rebuilt for each track, so nothing typed leaks
- * between tracks. With no track open a wide window keeps the column, with one line saying what it is for.
+ * between tracks. With no track open the list has the whole width.
  */
 export function EditTrackPane({ track, onClose, onSaved, onDirty }: { track: TrackRow | null; onClose: () => void; onSaved: () => void; onDirty: (dirty: boolean) => void }) {
   const head = useRef<HTMLDivElement>(null);
@@ -84,17 +85,23 @@ export function EditTrackPane({ track, onClose, onSaved, onDirty }: { track: Tra
     <section
       aria-label="Edit track"
       onKeyDown={(event) => event.key === "Escape" && track !== null && onClose()}
-      className={cx("min-w-0 flex-col border-l border-line bg-canvas desktop:flex desktop:w-pane desktop:shrink-0", track === null ? "hidden" : "flex flex-1 desktop:flex-none")}
+      className={cx("min-w-0 flex-col border-l border-line bg-canvas desktop:w-pane desktop:shrink-0", track === null ? "hidden" : "flex flex-1 desktop:flex-none")}
     >
-      {track === null ? (
-        <p className="sticky top-below-bar p-6 text-center text-fg-muted">Choose a track to see and edit it.</p>
-      ) : (
+      {track === null ? null : (
         <div className="min-w-0 desktop:sticky desktop:top-below-bar desktop:max-h-dvh desktop:overflow-y-auto desktop:pb-14">
           <div ref={head} tabIndex={-1} className="flex min-h-bar items-center gap-2 border-b border-line pr-3 pl-5 outline-none">
             <h2 className="min-w-0 flex-1 text-title font-semibold">Edit track</h2>
             <IconButton label="Close" icon="close" onClick={onClose} />
           </div>
           <div key={track.id} className="flex min-w-0 flex-col gap-4 p-3 tablet:p-5">
+            <div className="flex min-w-0 items-center gap-3">
+              <Cover url={track.coverUrl} size="hero" />
+              <div className="flex min-w-0 flex-col">
+                <span className="text-title font-semibold break-anywhere">{track.title}</span>
+                <span className="break-anywhere text-fg-muted">{track.artist}</span>
+                <span className="text-caption text-fg-muted tabular-nums">{lengthText(track.durationMs)}</span>
+              </div>
+            </div>
             <Preview trackId={track.id} title={track.title} />
             <Form key={track.id} track={track} onSaved={onSaved} onDirty={onDirty} />
           </div>

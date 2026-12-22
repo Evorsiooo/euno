@@ -11,6 +11,9 @@ export type TrackRow = {
   readonly cues: Cues;
   readonly isJingle: boolean;
   readonly allowLoopMix: boolean;
+  readonly coverUrl: string | null;
+  /** 0 when the server did not say. */
+  readonly createdAtUtcMs: number;
 };
 
 export type Cues = { readonly startMs: number | null; readonly introMs: number | null; readonly outroMs: number | null; readonly endMs: number | null };
@@ -71,6 +74,8 @@ function rowOf(item: unknown): TrackRow | null {
   const introMs = cue(field(item, "cues", "introMs"));
   const outroMs = cue(field(item, "cues", "outroMs"));
   const endMs = cue(field(item, "cues", "endMs"));
+  const coverUrl = field(item, "coverUrl");
+  const createdAt = field(item, "createdAtUtcMs");
   if (typeof id !== "string" || typeof title !== "string" || typeof artist !== "string" || typeof album !== "string") return null;
   if (typeof durationMs !== "number" || startMs === undefined || introMs === undefined || outroMs === undefined || endMs === undefined) return null;
   return {
@@ -82,6 +87,8 @@ function rowOf(item: unknown): TrackRow | null {
     cues: { startMs, introMs, outroMs, endMs },
     isJingle: field(item, "isJingle") === true,
     allowLoopMix: field(item, "allowLoopMix") === true,
+    coverUrl: typeof coverUrl === "string" ? coverUrl : null,
+    createdAtUtcMs: typeof createdAt === "number" ? createdAt : 0,
   };
 }
 

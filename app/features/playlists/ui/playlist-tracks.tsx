@@ -124,11 +124,14 @@ export function PlaylistTracks({ playlist, limits, onChanged }: { playlist: Play
         <div className="flex min-w-0 flex-col rounded-surface border border-line bg-surface">
           <ol aria-label="Tracks in this playlist" className="flex min-w-0 flex-col">
             {state.tracks.map((track, index) => (
-              <li key={track.id} className="flex min-w-0 flex-wrap items-center justify-end gap-x-3 border-b border-line px-3 py-1.5 last:border-b-0">
+              <li key={track.id} className="flex min-w-0 items-center gap-x-3 border-b border-line px-3 py-1.5 last:border-b-0">
                 <span className="w-6 shrink-0 text-right text-caption text-fg-muted tabular-nums">{index + 1}</span>
-                <Cover url={null} />
+                {/* Three buttons leave no room for the picture in a narrow pane, and the title matters more. */}
+                <span className={sequential ? "hidden tablet:flex" : "flex"}>
+                  <Cover url={track.coverUrl} />
+                </span>
                 <SongText row title={track.title} artist={track.artist} meta={clock(track.durationMs)} />
-                <span className="flex gap-0.5">
+                <span className="flex shrink-0 gap-0.5">
                   {sequential ? (
                     <>
                       <IconButton icon="up" label={`Move ${trackLine(track)} up`} disabled={change.pending || index === 0} focusableWhenDisabled onClick={() => act("/api/admin/playlists/tracks/move", { trackId: track.id, direction: "up" }, `Moved "${track.title}" up.`)} />

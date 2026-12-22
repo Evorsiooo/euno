@@ -408,8 +408,8 @@ Checked screen by screen on 2026-12-22 against the [layout rules](design-guide.m
 - [ ] **Studio, Audio check** (no counterpart; settings shape): plain form, no live level bars like the desk's.
 - [x] **Studio, Replays** (the replay list in the live studio): one titled list of rows with a count; editing in the side panel.
 - [ ] **Overview** (the "today" page): only the setup list. Missing the short titled lists of what is on air, what is next and what needs attention, with pictures.
-- [ ] **Library** (the song library): table and edit column match; no cover art in the rows or the edit column.
-- [ ] **Playlists** (list with detail): built as a table with an Edit button and a separate page. Should be the list beside the open playlist, with cover art.
+- [x] **Library** (the song library): table and edit column match, with cover art in the rows and the edit column.
+- [x] **Playlists** (list with detail): the list beside the open playlist, tracks searched in place, with cover art.
 - [ ] **Schedule** (the schedule calendar): the grid matches; shows carry no picture or DJ, and a show has no way into the Studio.
 - [ ] **DJs and users** (the people table): no initials in rows; a Manage button where the reference opens the row.
 - [ ] **History** (a table page): filters sit in their own block instead of the page bar; no cover art.

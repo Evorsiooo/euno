@@ -211,6 +211,16 @@ test.describe("editor", () => {
     await expect(page.getByLabel("Name")).toHaveValue("Zulu");
   });
 
+  for (const width of [320, 768, 1280]) {
+    test(`a sequential playlist's track keeps its buttons on the title's line at ${width}px`, async ({ page }) => {
+      await open(page, fresh([item({ mode: "sequential", tracks: [uuid(1), uuid(2)] })]), width);
+      if (width < 1024) await row(page, "Morning mix").click();
+      const track = page.getByRole("list", { name: "Tracks in this playlist" }).getByRole("listitem").first();
+      await expect(track).toBeVisible();
+      expect((await track.boundingBox())?.height).toBeLessThan(80);
+    });
+  }
+
   test("adding a track does not throw away unsaved details", async ({ page }) => {
     await open(page, fresh([item()]));
     await row(page, "Morning mix").click();

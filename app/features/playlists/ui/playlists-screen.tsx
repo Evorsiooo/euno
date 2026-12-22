@@ -36,7 +36,7 @@ function List({ playlists, selected, onPick }: ListProps) {
 /** The Admin "Playlists" screen (ux-spec 5.3): the playlists on the left, the one picked beside them. */
 export function PlaylistsScreen() {
   const { state, reload } = usePlaylistList();
-  // `null` is nothing picked: a phone shows the list, a wider window the first playlist. "new" is an empty editor.
+  // `null` is nothing picked: a narrow window shows the list, a wide one the first playlist. "new" is an empty editor.
   const [open, setOpen] = useState<string | null>(null);
   // A playlist just created opens once the list has read it back, so the editor never flashes another one in between.
   const [created, setCreated] = useState<string | null>(null);
@@ -71,7 +71,7 @@ export function PlaylistsScreen() {
   const picked = state.status === "ready" ? (state.playlists.find((p) => p.id === shown) ?? null) : null;
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col tablet:h-under-onair tablet:flex-none">
+    <div className="flex min-w-0 flex-1 flex-col desktop:h-under-onair desktop:flex-none">
       <TopBar title="Playlists" />
       {state.status === "loading" ? (
         <div role="status" aria-label="Loading playlists" className="flex flex-col gap-2 p-3">

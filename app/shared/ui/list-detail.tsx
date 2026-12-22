@@ -2,16 +2,16 @@ import type { ReactNode } from "react";
 import { cx } from "./cx";
 
 /*
- * One thing picked from many: the list on the left, the thing picked beside it, each scrolling on its own. On a phone
- * only one of the two shows. The screen around it is one window high from tablet width.
+ * One thing picked from many: the list on the left, the thing picked beside it, each scrolling on its own. Below desktop
+ * width only one of the two shows: beside the side menu a tablet is too narrow for both. The screen around it is one window high from desktop width.
  */
 export function ListDetail({ label, list, detailOpen, children }: { label: string; list: ReactNode; detailOpen: boolean; children: ReactNode }) {
   return (
-    <div data-workspace className="flex min-w-0 flex-col tablet:min-h-0 tablet:flex-1 tablet:flex-row">
-      <section aria-label={label} className={cx("min-w-0 flex-col bg-surface tablet:flex tablet:w-70 tablet:shrink-0 tablet:overflow-y-auto tablet:border-r tablet:border-line desktop:w-pane", detailOpen ? "hidden" : "flex")}>
+    <div data-workspace className="flex min-w-0 flex-col desktop:min-h-0 desktop:flex-1 desktop:flex-row">
+      <section aria-label={label} className={cx("min-w-0 flex-col bg-surface desktop:flex desktop:w-pane desktop:shrink-0 desktop:overflow-y-auto desktop:border-r desktop:border-line", detailOpen ? "hidden" : "flex")}>
         {list}
       </section>
-      <div className={cx("min-w-0 flex-col tablet:flex tablet:flex-1 tablet:overflow-y-auto", detailOpen ? "flex" : "hidden")}>{children}</div>
+      <div className={cx("min-w-0 flex-col desktop:flex desktop:flex-1 desktop:overflow-y-auto", detailOpen ? "flex" : "hidden")}>{children}</div>
     </div>
   );
 }
@@ -35,5 +35,5 @@ export function ListItem({ lead, title, meta, selected = false, onClick }: { lea
 
 /** The top of the picked thing: what it is and what can be done with it. It stays while the rest scrolls. */
 export function PaneHead({ children }: { children: ReactNode }) {
-  return <div className="z-1 flex min-h-bar min-w-0 shrink-0 flex-wrap items-center gap-2 border-b border-line bg-canvas px-3 py-1 sticky top-under-onair tablet:top-0 tablet:px-5">{children}</div>;
+  return <div className="z-1 flex min-h-bar min-w-0 shrink-0 flex-wrap items-center gap-2 border-b border-line bg-canvas px-3 py-1 sticky top-under-onair tablet:top-below-bar tablet:px-5 desktop:top-0">{children}</div>;
 }

@@ -57,10 +57,12 @@ export interface TrackRow {
   readonly isJingle: boolean;
   readonly allowLoopMix: boolean;
   readonly createdAtUtcMs: number;
+  readonly coverUrl: string | null;
 }
 
-function toRow(track: Track): TrackRow {
+function toRow(track: Track, coverUrl: string | null): TrackRow {
   return {
+    coverUrl,
     id: track.id,
     title: track.title,
     artist: track.artist,
@@ -113,8 +115,10 @@ export function createLibraryRoutes<TBindings>(services?: LibraryRouteServices<T
         if ((input.search?.length ?? 0) > searchMaxLength) return invalid();
         const page = await runtime.list(queryOf(input));
         const last = page.tracks.at(-1);
+        // A missing picture never stops the list.
+        const covers = await runtime.coverUrls?.(page.tracks.map((t) => t.id)).catch(() => undefined);
         return noStore(
-          Response.json({ ok: true, tracks: page.tracks.map(toRow), next: page.more && last !== undefined ? `${last.createdAtUtcMs}.${last.id}` : null }),
+          Response.json({ ok: true, tracks: page.tracks.map((t) => toRow(t, covers?.get(t.id) ?? null)), next: page.more && last !== undefined ? `${last.createdAtUtcMs}.${last.id}` : null }),
         );
       },
     }),

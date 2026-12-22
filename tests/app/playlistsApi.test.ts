@@ -51,7 +51,7 @@ describe("answers", () => {
     expect(listFromAnswer(null)).toBeNull();
   });
   it("reads tracks and the continue marker", () => {
-    const track = { id: "t", title: "T", artist: "A", durationMs: 1000, isJingle: true };
+    const track = { id: "t", title: "T", artist: "A", durationMs: 1000, isJingle: true, coverUrl: "https://x/c.png" };
     expect(tracksFromAnswer({ tracks: [track], next: "1.x" })).toEqual({ tracks: [track], next: "1.x" });
     expect(tracksFromAnswer({ tracks: [], next: null })?.next).toBeNull();
     expect(tracksFromAnswer({ tracks: [{ ...track, durationMs: "1" }], next: null })).toBeNull();
