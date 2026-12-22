@@ -206,12 +206,21 @@ export class VoiceShowService {
   djState(channelId: string, participantId: string): Promise<{ readonly activeProviderId: string | null; readonly plan: DjJoinOutcome["plan"]; readonly listenersPaused: boolean }> {
     return this.logged("dj state", async () => {
       await this.djLease(channelId, participantId);
+      return this.readState(channelId);
+    });
+  }
+
+  /** The same, for a co-host, who holds no lease: the caller has checked that they are in the show. */
+  cohostState(channelId: string): Promise<{ readonly activeProviderId: string | null; readonly plan: DjJoinOutcome["plan"]; readonly listenersPaused: boolean }> {
+    return this.logged("co-host state", () => this.readState(channelId));
+  }
+
+  private async readState(channelId: string): Promise<{ readonly activeProviderId: string | null; readonly plan: DjJoinOutcome["plan"]; readonly listenersPaused: boolean }> {
       const { sessionIdleSeconds } = await this.voiceSettings();
       const stored = await this.liveShow(channelId, sessionIdleSeconds);
       if (stored === null) return { activeProviderId: null, plan: "start" as const, listenersPaused: false };
       const plan = await this.options.router.plan(stored.state);
       return { activeProviderId: stored.state.activeProviderId, plan: plan.action, listenersPaused: plan.listenersPaused };
-    });
   }
 
   /** Whether `joinAsListener` would hand out a join now. Writes nothing for a live show and counts no use. */

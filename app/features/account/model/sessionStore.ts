@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { field } from "../../../entities/session/json";
-import { forgetSignedIn, hasSignedInHint, rememberSignedIn, sessionEnded } from "../../../entities/session/hint";
+import { forgetSignedIn, hasSignedInHint, rememberSignedIn, sessionEnded, signingOut } from "../../../entities/session/hint";
 import type { UserRole } from "../../../entities/session/roles";
 
 /** Who is signed in, as far as this page knows. One store, so every place that shows it agrees. */
@@ -62,6 +62,8 @@ export function refreshSession(): Promise<void> {
 /** Ends the session on the server and forgets it here. The page is signed out even if the request fails to arrive. */
 export async function signOut(): Promise<void> {
   generation += 1;
+  // First: what listens may still tell the server while the cookie holds.
+  signingOut.report();
   forgetSignedIn();
   sessionEnded.dismiss();
   set({ status: "signed-out" });

@@ -53,3 +53,16 @@ export function forgetSignedIn(): void {
     // Storage blocked: nothing to clear.
   }
 }
+
+const signOutListeners = new Set<() => void>();
+
+/** The person pressed sign out in this tab: whatever is sending their microphone stops. */
+export const signingOut = {
+  subscribe: (onSignOut: () => void): (() => void) => {
+    signOutListeners.add(onSignOut);
+    return () => signOutListeners.delete(onSignOut);
+  },
+  report: (): void => {
+    for (const listener of [...signOutListeners]) listener();
+  },
+};

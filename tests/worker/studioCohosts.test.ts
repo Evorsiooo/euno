@@ -25,7 +25,17 @@ describe("studio co-hosts", () => {
     expect(events.slice(before).map((event) => event.amount)).toEqual([VOICE_GROUP.defaults.joinTtlSeconds / 60]);
     expect(await cohosts.list("main", "host")).toEqual([{ userId: "bo", username: null }]);
     expect(await cohosts.list("main", "bo")).toBeNull();
-    expect(await cohosts.join("main", "host")).toEqual({ status: "off" });
+    expect(await cohosts.join("main", "host")).toEqual({ status: "ended" });
+  });
+
+  it("tells a co-host where the voice is, and keeps their place when a renewal gets no join", async () => {
+    const { cohosts, voiceShows } = show();
+    await voiceShows.joinAsDj("main", "host", "host");
+    await cohosts.join("main", "bo");
+    expect(await cohosts.state("main", "bo")).toEqual({ in: true, activeProviderId: "a", plan: "stay", listenersPaused: false });
+    await voiceShows.end("main");
+    expect(await cohosts.join("main", "bo")).toEqual({ status: "off" });
+    expect(await cohosts.list("main", "host")).toHaveLength(1);
   });
 
   it("keeps a removed co-host out of that show but not the next, and only the DJ removes", async () => {
@@ -34,7 +44,7 @@ describe("studio co-hosts", () => {
     await cohosts.join("main", "bo");
     expect(await cohosts.remove("main", "bo", "bo")).toBe(false);
     expect(await cohosts.remove("main", "host", "bo")).toBe(true);
-    expect(await cohosts.stillIn("main", "bo")).toBe(false);
+    expect(await cohosts.state("main", "bo")).toEqual({ in: false });
     expect(await cohosts.join("main", "bo")).toEqual({ status: "refused" });
     await cohosts.leave("main", "bo");
     expect(await cohosts.join("main", "bo")).toEqual({ status: "refused" });
@@ -61,7 +71,7 @@ describe("studio co-hosts", () => {
     await cohosts.join("main", "quiet");
     clock.now += (VOICE_GROUP.defaults.cohostGoneSeconds + 1) * 1_000;
     for (let i = 0; i < VOICE_GROUP.defaults.maxCohosts; i += 1) await cohosts.join("main", `dj${i}`);
-    expect(await cohosts.stillIn("main", "quiet")).toBe(false);
+    expect(await cohosts.state("main", "quiet")).toEqual({ in: false });
     expect(await cohosts.join("main", "quiet")).toEqual({ status: "refused" });
     expect(await cohosts.list("main", "host")).toHaveLength(VOICE_GROUP.defaults.maxCohosts);
   });

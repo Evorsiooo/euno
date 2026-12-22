@@ -1,5 +1,5 @@
 import type { ListenerJoin, ListenerVoiceDriver } from "../driver";
-import { createTrackAudio } from "./trackAudio";
+import { createTrackAudio } from "../../../../entities/voice/trackAudio";
 
 /**
  * The pieces of `@daily-co/daily-js` this driver uses. Written from Daily's reference (VERIFIED by reading, 2026-12-17):

@@ -15,22 +15,30 @@ export function createStudioCohosts(services: AppServices, now: () => number = D
       const show = await lease(channelId);
       const voice = services.voiceShows ?? null;
       // The show's own DJ is its host, not a co-host.
-      if (show === null || show.holderId === userId || voice === null) return { status: "off" };
+      if (show === null || show.holderId === userId) return { status: "ended" };
+      if (voice === null) return { status: "off" };
       const at = { channelId, userId, leaseEpoch: show.epoch, nowUtcMs: now(), goneBeforeUtcMs: await goneBefore() };
+      // The place is taken first, so the cap holds, and given back when a newcomer gets no join. One already in the show
+      // keeps their place when a renewal fails.
+      const already = await store.seen(channelId, userId, show.epoch, at.nowUtcMs, at.goneBeforeUtcMs);
       if (!(await store.enter(at, (await settings()).maxCohosts))) return { status: "refused" };
-      // The place is taken first, so the cap holds, and given back when no join comes of it.
       let joined = false;
       try {
         const outcome = await voice.joinAsCohost(channelId, userId);
         joined = outcome.status === "joined";
         return outcome;
       } finally {
-        if (!joined) await store.leave(channelId, userId);
+        if (!joined && !already) await store.leave(channelId, userId);
       }
     },
-    async stillIn(channelId, userId) {
+    async state(channelId, userId) {
       const show = await lease(channelId);
-      return show !== null && store.seen(channelId, userId, show.epoch, now(), await goneBefore());
+      const voice = services.voiceShows ?? null;
+      if (show === null || voice === null || !(await store.seen(channelId, userId, show.epoch, now(), await goneBefore()))) return { in: false };
+      // Where the voice is now, so the co-host's browser follows a provider switch.
+      const { activeProviderId, listenersPaused } = await voice.cohostState(channelId);
+      // A co-host never prepares the next provider: only the DJ's join does.
+      return { in: true, activeProviderId, plan: "stay", listenersPaused };
     },
     leave: (channelId, userId) => store.leave(channelId, userId),
     async list(channelId, holderId) {

@@ -11,7 +11,9 @@ import { studioMic, studioShow, useDjVoice, useMicLevel, useStudioMic, useStudio
 import type { StudioState } from "../model/session";
 import { keyHint, useShortcut, useShortcuts } from "../model/shortcuts";
 import { useQueue } from "../model/useQueue";
+import { useCohost } from "../model/cohostShow";
 import { AddPanel } from "./add-panel";
+import { CohostDesk, CohostList, CohostOffer } from "./cohost-panel";
 import { LiveStatus } from "./on-air-bar";
 import { PadsSection } from "./pads-section";
 import { QueueSection } from "./queue-section";
@@ -35,6 +37,7 @@ function OffAir({ show, isAdmin, schedule }: { show: Extract<StudioState, { phas
   return (
     <div className="mx-auto flex w-full max-w-180 min-w-0 flex-col gap-3 px-3 py-6 tablet:px-6">
       {mic === "refused" ? <Notice tone="error">{MIC_REFUSED}</Notice> : null}
+      <CohostOffer />
       {show.problem === null ? null : <Notice tone={show.problem === "lost" ? "warn" : "error"}>{PROBLEM[show.problem]}</Notice>}
       <div className="flex min-w-0 flex-col gap-3 rounded-surface border border-line bg-surface p-5">
         <h2 className="text-title font-semibold break-anywhere">Ready when you are</h2>
@@ -134,6 +137,7 @@ function OnAirPanel({ name, control }: { name: string; control: (element: HTMLEl
           <MicButton />
         </span>
       </Box>
+      <CohostList />
     </Panel>
   );
 }
@@ -195,6 +199,7 @@ export function LiveScreen({ isAdmin, name, schedule }: { isAdmin: boolean; name
   const show = useStudioShow();
   const [micControl, setMicControl] = useState<HTMLElement | null>(null);
   const micInSight = useInSight(micControl);
+  const cohosting = useCohost().phase === "in" && show.phase === "off";
   return (
     <div className={show.phase === "live" ? "flex min-w-0 flex-1 flex-col tablet:h-under-onair tablet:flex-none" : "flex min-w-0 flex-1 flex-col"}>
       <TopBar
@@ -204,12 +209,12 @@ export function LiveScreen({ isAdmin, name, schedule }: { isAdmin: boolean; name
           show.phase === "live" ? (
             <LiveStatus show={show} />
           ) : (
-            <span className="max-w-full min-w-0 rounded-pill bg-surface-muted px-3 py-1 text-caption font-semibold break-anywhere text-fg-muted">{show.phase === "starting" ? "Getting ready" : "OFF AIR"}</span>
+            <span className="max-w-full min-w-0 rounded-pill bg-surface-muted px-3 py-1 text-caption font-semibold break-anywhere text-fg-muted">{show.phase === "starting" ? "Getting ready" : cohosting ? "CO-HOSTING" : "OFF AIR"}</span>
           )
         }
         {...(show.phase === "live" ? { end: <LiveActions show={show} micInSight={micInSight} /> } : {})}
       />
-      {show.phase === "live" ? <Desk show={show} name={name} control={setMicControl} /> : show.phase === "off" ? <OffAir show={show} isAdmin={isAdmin} schedule={schedule} /> : null}
+      {show.phase === "live" ? <Desk show={show} name={name} control={setMicControl} /> : cohosting ? <CohostDesk name={name} /> : show.phase === "off" ? <OffAir show={show} isAdmin={isAdmin} schedule={schedule} /> : null}
     </div>
   );
 }

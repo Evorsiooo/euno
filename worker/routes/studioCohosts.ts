@@ -3,16 +3,19 @@ import { hasPermission, type JoinDescriptor } from "../../platform/contracts";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
 import { routeRateLimit } from "./rateLimitSeed";
 
-/** `refused`: removed from this show, or it has its number of co-hosts. */
+/** `ended`: there is no show of somebody else to be in. `refused`: removed from this show, or it has its number of co-hosts. */
 export type CohostJoinOutcome =
+  | { readonly status: "ended" }
   | { readonly status: "off" }
   | { readonly status: "paused" }
   | { readonly status: "refused" }
   | { readonly status: "joined"; readonly join: JoinDescriptor };
 
+export type CohostState = { readonly in: false } | { readonly in: true; readonly activeProviderId: string | null; readonly plan: "stay"; readonly listenersPaused: boolean };
+
 export interface StudioCohostRuntime {
   join(channelId: string, userId: string): Promise<CohostJoinOutcome>;
-  stillIn(channelId: string, userId: string): Promise<boolean>;
+  state(channelId: string, userId: string): Promise<CohostState>;
   leave(channelId: string, userId: string): Promise<void>;
   /** Null when this person is not running the show. */
   list(channelId: string, holderId: string): Promise<readonly { readonly userId: string; readonly username: string | null }[] | null>;
@@ -59,7 +62,7 @@ export function createStudioCohostRoutes<TBindings>(services?: StudioCohostRoute
 
   return [
     route("join", channelSchema, async (cohosts, userId, input) => Response.json({ ok: true, ...(await cohosts.join(input.channelId, userId)) }), "studio.cohosts.join"),
-    route("state", channelSchema, async (cohosts, userId, input) => Response.json({ ok: true, in: await cohosts.stillIn(input.channelId, userId) })),
+    route("state", channelSchema, async (cohosts, userId, input) => Response.json({ ok: true, ...(await cohosts.state(input.channelId, userId)) })),
     route("leave", channelSchema, async (cohosts, userId, input) => {
       await cohosts.leave(input.channelId, userId);
       return Response.json({ ok: true });
