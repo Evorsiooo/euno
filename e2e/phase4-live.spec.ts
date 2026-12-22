@@ -207,6 +207,13 @@ test.describe("Queue", () => {
     const mute = page.getByRole("button", { name: "Mute", exact: true });
     await expect(page.getByRole("region", { name: "On air" }).getByRole("button", { name: "Mute" })).toBeVisible();
     await expect(mute).toHaveCount(1);
+    // A mic button beside the name, not a line of its own under it.
+    const card = page.getByRole("region", { name: "On air" });
+    const button = (await mute.boundingBox())!;
+    const name = (await card.getByText("You · ").boundingBox())!;
+    expect(button.x).toBeGreaterThan(name.x);
+    expect(button.y).toBeLessThan(name.y + name.height);
+    expect(button.width).toBeLessThanOrEqual(60);
     await page.mouse.wheel(0, 2000);
     await expect(page.locator("main header").getByRole("button", { name: "Mute" })).toBeInViewport();
     await page.mouse.wheel(0, -4000);

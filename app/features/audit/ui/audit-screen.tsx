@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Button } from "../../../shared/ui/button";
-import { TextField } from "../../../shared/ui/field";
+import { FilterField } from "../../../shared/ui/filter-field";
 import { Skeleton } from "../../../shared/ui/loading";
 import { EmptyState, ErrorState } from "../../../shared/ui/states";
 import { StatusBadge } from "../../../shared/ui/status-badge";
@@ -89,16 +89,16 @@ function Filters({ applied, onApply }: { applied: AuditFilter; onApply: (filter:
     onApply(NO_FILTER);
   };
   return (
-    <form onSubmit={submit} className="flex flex-wrap items-end gap-2 border-b border-line px-3 py-2 tablet:px-5" aria-label="Filter the audit log">
-      <TextField label="From" type="date" value={draft.fromDay} onChange={(e) => setDraft({ ...draft, fromDay: e.target.value })} />
-      <TextField
+    <form onSubmit={submit} className="flex min-w-0 flex-1 flex-wrap items-center gap-2" aria-label="Filter the audit log">
+      <FilterField label="From" type="date" value={draft.fromDay} onChange={(e) => setDraft({ ...draft, fromDay: e.target.value })} />
+      <FilterField
         label="To"
         type="date"
         value={draft.toDay}
         onChange={(e) => setDraft({ ...draft, toDay: e.target.value })}
         {...(backwards ? { error: "Pick a day on or after the start." } : {})}
       />
-      <TextField label="Person's username" value={draft.person} onChange={(e) => setDraft({ ...draft, person: e.target.value })} />
+      <FilterField label="Person" aria-label="Person's username" value={draft.person} onChange={(e) => setDraft({ ...draft, person: e.target.value })} />
       <Button type="submit" variant="primary" disabled={backwards} focusableWhenDisabled>
         Show
       </Button>
@@ -116,9 +116,8 @@ export function AuditScreen() {
   const filtered = filter.fromDay !== "" || filter.toDay !== "" || filter.person.trim() !== "";
   return (
     <>
-      <TopBar title="Audit log" />
+      <TopBar title="Audit log" loose tools={<Filters applied={filter} onApply={setFilter} />} />
       <div className="flex min-w-0 flex-1 flex-col bg-surface">
-        <Filters applied={filter} onApply={setFilter} />
         <Body state={state} filtered={filtered} reload={reload} more={more} />
       </div>
     </>

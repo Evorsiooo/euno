@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Button } from "../../../shared/ui/button";
-import { TextField } from "../../../shared/ui/field";
+import { FilterField } from "../../../shared/ui/filter-field";
 import { Skeleton } from "../../../shared/ui/loading";
 import { EmptyState, ErrorState } from "../../../shared/ui/states";
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "../../../shared/ui/table";
@@ -100,19 +100,24 @@ export function HistoryScreen() {
   };
   return (
     <>
-      <TopBar title="History" />
+      <TopBar
+        title="History"
+        loose
+        tools={
+          <form onSubmit={submit} className="flex min-w-0 flex-1 flex-wrap items-center gap-2" aria-label="Filter the history">
+            <FilterField label="From" type="date" value={draft.fromDay} onChange={(e) => setDraft({ ...draft, fromDay: e.target.value })} />
+            <FilterField label="To" type="date" value={draft.toDay} onChange={(e) => setDraft({ ...draft, toDay: e.target.value })} {...(backwards ? { error: "Pick a day on or after the start." } : {})} />
+            <Button type="submit" variant="primary" disabled={backwards} focusableWhenDisabled>
+              Show
+            </Button>
+            <Button type="button" onClick={() => show(NO_FILTER)}>
+              Clear
+            </Button>
+            <Switch label="Show jingles" checked={draft.jingles} onCheckedChange={(jingles) => show({ ...draft, jingles })} />
+          </form>
+        }
+      />
       <div className="flex min-w-0 flex-1 flex-col bg-surface">
-        <form onSubmit={submit} className="flex flex-wrap items-end gap-2 border-b border-line px-3 py-2 tablet:px-5" aria-label="Filter the history">
-          <TextField label="From" type="date" value={draft.fromDay} onChange={(e) => setDraft({ ...draft, fromDay: e.target.value })} />
-          <TextField label="To" type="date" value={draft.toDay} onChange={(e) => setDraft({ ...draft, toDay: e.target.value })} {...(backwards ? { error: "Pick a day on or after the start." } : {})} />
-          <Button type="submit" variant="primary" disabled={backwards} focusableWhenDisabled>
-            Show
-          </Button>
-          <Button type="button" onClick={() => show(NO_FILTER)}>
-            Clear
-          </Button>
-          <Switch label="Show jingles" checked={draft.jingles} onCheckedChange={(jingles) => show({ ...draft, jingles })} />
-        </form>
         <Body state={state} filtered={filter.fromDay !== "" || filter.toDay !== ""} reload={reload} more={more} clear={() => show(NO_FILTER)} />
       </div>
     </>
