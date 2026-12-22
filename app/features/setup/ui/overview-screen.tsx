@@ -2,7 +2,6 @@ import { useState, type MouseEvent, type ReactNode } from "react";
 import { Button } from "../../../shared/ui/button";
 import { Icon } from "../../../shared/ui/icons";
 import { Skeleton } from "../../../shared/ui/loading";
-import { Notice } from "../../../shared/ui/notice";
 import { Section } from "../../../shared/ui/section";
 import { ErrorState } from "../../../shared/ui/states";
 import { TopBar } from "../../../shared/ui/top-bar";
@@ -64,12 +63,12 @@ function Body({ state, reload, showDone, onNavigate }: { state: SetupState; relo
     );
   }
   const finished = state.items.every((item) => item.done);
-  if (finished && !showDone) return <Notice tone="synced">Setup is complete.</Notice>;
+  if (finished && !showDone) return <p className="min-w-0 text-fg-muted">Setup is complete.</p>;
   return <Checklist items={state.items} onNavigate={onNavigate} />;
 }
 
-/** The Admin Overview (ux-spec 5). For now it holds the setup checklist; later steps add the station status blocks above it. */
-export function OverviewScreen({ onNavigate, notice }: { onNavigate: (path: string) => void; notice?: ReactNode }) {
+/** The Admin Overview (ux-spec 5): the setup checklist while it is unfinished, then what the station is doing. */
+export function OverviewScreen({ onNavigate, notice, station }: { onNavigate: (path: string) => void; notice?: ReactNode; station?: ReactNode }) {
   const { state, reload } = useSetup();
   const [showDone, setShowDone] = useState(false);
   const finished = state.status === "ready" && state.items.every((item) => item.done);
@@ -85,9 +84,12 @@ export function OverviewScreen({ onNavigate, notice }: { onNavigate: (path: stri
           ) : undefined
         }
       />
-      <div className="flex min-w-0 flex-col gap-4 p-4 tablet:p-6">
-        <Body state={state} reload={reload} showDone={showDone} onNavigate={onNavigate} />
-        {notice}
+      <div className="min-w-0 px-3 py-6 tablet:px-5">
+        <div className="mx-auto flex w-full max-w-190 min-w-0 flex-col gap-7">
+          <Body state={state} reload={reload} showDone={showDone} onNavigate={onNavigate} />
+          {notice}
+          {station}
+        </div>
       </div>
     </>
   );
