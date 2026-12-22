@@ -1,7 +1,7 @@
 import type { CommandBody, Lease, StudioApi } from "./api";
 
 /** Why the last action did not work, or why the show ended. The screen chooses the words. */
-export type StudioProblem = "other_dj" | "failed" | "lost" | null;
+export type StudioProblem = "other_dj" | "live_elsewhere" | "failed" | "lost" | null;
 
 export type StudioState =
   | { readonly phase: "off"; readonly problem: StudioProblem }
@@ -70,7 +70,8 @@ export function createStudioSession(options: StudioSessionOptions) {
   };
   const renew = async (show: Running): Promise<void> => {
     const askedAt = now();
-    const answer = await api.renew();
+    // Give up well before the lease runs out, so a silent server still shows the countdown and then "lost".
+    const answer = await api.renew(Math.max(1_000, (show.expiresAtMs - askedAt) / 4));
     if (running !== show) return;
     if (answer.status === "held" && answer.lease.epoch === show.epoch) {
       show.expiresAtMs = askedAt + answer.lease.ttlSeconds * 1000;
@@ -92,22 +93,30 @@ export function createStudioSession(options: StudioSessionOptions) {
     schedule(running);
   };
 
-  const goLive = async (mode: "voice_over_autodj" | "dj_desk"): Promise<void> => {
-    if (state.phase !== "off") return;
-    set({ phase: "starting" });
+  /** The show could not start. A show already live under this lease belongs to another tab: its lease stays. */
+  const notStarted = async (refusedAsLive: boolean) => {
+    const elsewhere = refusedAsLive || typeof (await api.liveSessionId()) === "string";
+    if (!elsewhere) await api.release();
+    set({ phase: "off", problem: elsewhere ? "live_elsewhere" : "failed" });
+  };
+
+  const start = async (mode: "voice_over_autodj" | "dj_desk"): Promise<void> => {
     const askedAt = now();
     const answer = await api.acquire();
     if (answer.status !== "held") {
       set({ phase: "off", problem: answer.status === "taken" ? "other_dj" : "failed" });
       return;
     }
-    const started = await api.command(answer.lease.epoch, null, { type: "broadcast.start", payload: { mode } });
-    if (started.status !== "ok") {
-      await api.release();
-      set({ phase: "off", problem: "failed" });
-      return;
-    }
+    const command = { type: "broadcast.start", payload: { mode } };
+    const started = await api.command(answer.lease.epoch, null, command, answer.lease.ttlSeconds * 500);
+    if (started.status !== "ok") return notStarted(started.status === "state");
     begin(answer.lease, started.sessionId, askedAt, now());
+  };
+
+  const goLive = async (mode: "voice_over_autodj" | "dj_desk"): Promise<void> => {
+    if (state.phase !== "off") return;
+    set({ phase: "starting" });
+    await start(mode);
   };
 
   /** Sends one command after those before it. True when the server applied it. */
@@ -115,9 +124,9 @@ export function createStudioSession(options: StudioSessionOptions) {
     const show = running;
     const next = queue.then(async () => {
       if (show === null || running !== show) return false;
-      const answer = await api.command(show.epoch, show.sessionId, command);
+      const answer = await api.command(show.epoch, show.sessionId, command, Math.max(1_000, (show.expiresAtMs - now()) / 2));
       if (running !== show) return false;
-      if (answer.status === "lost") finish("lost");
+      if (answer.status === "lost" || answer.status === "state") finish("lost");
       else patch({ commandFailed: answer.status !== "ok" });
       return answer.status === "ok";
     });
@@ -148,7 +157,8 @@ export function createStudioSession(options: StudioSessionOptions) {
     /** An admin ends the other DJ's show, then goes live. */
     async takeOver(mode: "voice_over_autodj" | "dj_desk"): Promise<void> {
       if (state.phase !== "off") return;
-      if (await api.release(true)) await goLive(mode);
+      set({ phase: "starting" });
+      if (await api.release(true)) await start(mode);
       else set({ phase: "off", problem: "failed" });
     },
     /** After a reload: carries on if this tab was live and the show is still ours. */
@@ -158,8 +168,10 @@ export function createStudioSession(options: StudioSessionOptions) {
       set({ phase: "starting" });
       const sessionId = await api.liveSessionId();
       const askedAt = now();
-      const answer = sessionId === null ? null : await api.acquire();
-      if (sessionId !== null && answer?.status === "held") begin(answer.lease, sessionId, askedAt, sinceMs);
+      const answer = typeof sessionId === "string" ? await api.acquire() : null;
+      if (typeof sessionId === "string" && answer?.status === "held") begin(answer.lease, sessionId, askedAt, sinceMs);
+      // No answer: keep the memory of the show, so the next try can still pick it up.
+      else if (sessionId === undefined || answer?.status === "offline") set({ phase: "off", problem: "failed" });
       else finish("lost");
     },
   };

@@ -73,6 +73,7 @@ describe("going live", () => {
   it("gives the lease back when the show cannot start", async () => {
     const t = setup();
     t.override("/api/studio/command", { status: 503, body: null });
+    t.override("/api/studio/sync", { status: 200, body: { status: "none" } });
     await t.session.goLive("voice_over_autodj");
     expect(t.session.state()).toEqual({ phase: "off", problem: "failed" });
     expect(paths(t.calls).at(-1)).toBe("lease/release");
@@ -141,6 +142,38 @@ describe("while live", () => {
     expect(t.session.state()).toEqual({ phase: "off", problem: null });
     expect(paths(t.calls).at(-1)).toBe("lease/release");
     expect(t.remembered.read()).toBeNull();
+  });
+});
+
+describe("what must not drop a running show", () => {
+  const refused = { status: 409, body: { ok: false, error: { code: "STUDIO_STATE" } } };
+
+  it("leaves the lease alone when the show is already live in another tab", async () => {
+    const t = setup();
+    t.override("/api/studio/command", refused);
+    await t.session.goLive("voice_over_autodj");
+    expect(t.session.state()).toEqual({ phase: "off", problem: "live_elsewhere" });
+    expect(paths(t.calls)).not.toContain("lease/release");
+    t.override("/api/studio/command", { status: 503, body: null });
+    await t.session.goLive("voice_over_autodj");
+    expect(t.session.state()).toEqual({ phase: "off", problem: "live_elsewhere" });
+    expect(paths(t.calls)).not.toContain("lease/release");
+  });
+
+  it("keeps the memory of the show when a reload happens without network", async () => {
+    const t = setup();
+    t.remembered.write(5);
+    t.override("/api/studio/sync", null);
+    await t.session.resume();
+    expect(t.remembered.read()).toBe(5);
+    await t.session.resume();
+    expect(t.session.state()).toMatchObject({ phase: "live" });
+  });
+
+  it("sends one forced release when take over is pressed twice", async () => {
+    const t = setup();
+    await Promise.all([t.session.takeOver("voice_over_autodj"), t.session.takeOver("voice_over_autodj")]);
+    expect(paths(t.calls).filter((p) => p === "lease/release")).toHaveLength(1);
   });
 });
 

@@ -164,16 +164,32 @@ describe("VoiceShowService: DJ", () => {
 describe("VoiceShowService: the studio lease", () => {
   it("refuses a DJ without one, and ends the voice when it ends", async () => {
     const { router, store } = rig();
-    let held = false;
-    const coordinator = { getLease: () => Promise.resolve(held ? { holderId: "dj", expiresAtUtcMs: NOW + 30_000, epoch: 1 } : null) };
+    let lease: { holderId: string; expiresAtUtcMs: number; epoch: number } | null = null;
+    const coordinator = { getLease: () => Promise.resolve(lease) };
     const service = new VoiceShowService({ router, store, coordinator, log: () => undefined, nowFn: () => NOW });
     await expect(service.joinAsDj("c", "dj", "host")).rejects.toMatchObject({ name: "VoiceUnavailableError" });
-    held = true;
+    lease = { holderId: "dj", expiresAtUtcMs: NOW + 30_000, epoch: 1 };
     await service.joinAsDj("c", "dj", "host");
     expect((await service.joinAsListener("c", "l")).status).toBe("joined");
-    held = false;
+    lease = null;
     expect(await service.joinAsListener("c", "l")).toEqual({ status: "off" });
     expect(await store.load("c")).toBeNull();
+  });
+});
+
+describe("VoiceShowService: a takeover", () => {
+  it("closes the old show, starts a new one for the new DJ and refuses the replaced DJ", async () => {
+    const { router, store } = rig();
+    let lease = { holderId: "dj-a", expiresAtUtcMs: NOW + 30_000, epoch: 1 };
+    const service = new VoiceShowService({ router, store, coordinator: { getLease: () => Promise.resolve(lease) }, log: () => undefined, nowFn: () => NOW });
+    await service.joinAsDj("c", "dj-a", "host");
+    const first = (await store.load("c"))?.state.sessionId;
+    lease = { holderId: "dj-b", expiresAtUtcMs: NOW + 30_000, epoch: 2 };
+    expect(await service.joinAsListener("c", "l")).toEqual({ status: "off" });
+    await expect(service.joinAsDj("c", "dj-a", "cohost")).rejects.toMatchObject({ name: "VoiceUnavailableError" });
+    await service.joinAsDj("c", "dj-b", "host");
+    expect((await store.load("c"))?.state).toMatchObject({ leaseEpoch: 2 });
+    expect((await store.load("c"))?.state.sessionId).not.toBe(first);
   });
 });
 
