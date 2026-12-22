@@ -8,6 +8,8 @@ import type { SettingsRouteServices } from "./settings";
 /** What a listener's player needs: the items on air or coming up, and what it may show about each track. */
 export interface PublicTimeline {
   readonly serverTimeUtcMs: number;
+  /** A live DJ paused the music: an empty list then does not mean the station is off air. */
+  readonly paused?: boolean;
   readonly items: readonly ScheduledTimelineItem[];
   /** By track id. Jingles hidden by Jingle Mode are left out. */
   readonly tracks: Readonly<Record<string, { readonly title: string; readonly artist: string; readonly album: string; readonly coverUrl: string | null }>>;
@@ -29,6 +31,9 @@ export interface QueueEntry {
 
 export interface DjQueue {
   readonly serverTimeUtcMs: number;
+  readonly paused: boolean;
+  /** The pause is on its way: listeners still hear the music. */
+  readonly pausing?: boolean;
   /** The track on air first, when there is one. */
   readonly items: readonly QueueEntry[];
 }

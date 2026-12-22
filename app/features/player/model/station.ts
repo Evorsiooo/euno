@@ -63,7 +63,8 @@ export function connectStationPlayer(reads: StationReads): () => void {
       if (!Array.isArray(items)) throw new Error("unavailable");
       older = newer;
       newer = tracksFromAnswer(body);
-      empty = items.length === 0;
+      // Paused by a live DJ: nothing to play for now, but the station is on air.
+      empty = items.length === 0 && field(body, "paused") !== true;
       setPlayerOnAir(!empty, sources);
       if (empty) lookAgain();
       // The player checks every item itself and drops a bad one.

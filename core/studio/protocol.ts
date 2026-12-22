@@ -18,6 +18,8 @@ import {
   type AutodjSkipCommand,
   type AutodjMoveCommand,
   type AutodjRemoveCommand,
+  type AutodjPauseCommand,
+  type AutodjResumeCommand,
   type BroadcastEndCommand,
   type BroadcastStartCommand,
   type CrossfaderSetCommand,
@@ -55,6 +57,8 @@ export {
   type AutodjSkipCommand,
   type AutodjMoveCommand,
   type AutodjRemoveCommand,
+  type AutodjPauseCommand,
+  type AutodjResumeCommand,
   type BroadcastEndCommand,
   type BroadcastStartCommand,
   type CrossfaderSetCommand,
@@ -228,6 +232,8 @@ const PAYLOAD_VALIDATORS: Record<StudioCommandType, PayloadValidator> = {
     const itemId = asNonEmptyStr(p["itemId"], limits.id);
     return itemId ? { itemId } : null;
   },
+  "autodj.pause": () => ({}),
+  "autodj.resume": () => ({}),
   "replay.marker": (p, limits) => {
     const label = asNonEmptyStr(p["label"], limits.text);
     const offsetMs = asNonNegInt(p["offsetMs"]);
