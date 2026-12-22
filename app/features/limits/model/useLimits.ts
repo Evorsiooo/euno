@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { send } from "../../../entities/http/send";
 import type { SaveResult } from "../../../shared/ui/result-notice";
 import { parseUsage, type Usage } from "./limits";
+import { sessionFetch } from "../../../entities/session/sessionFetch";
 
 export type LimitsLoad = { readonly status: "loading" } | { readonly status: "error" } | { readonly status: "ready"; readonly value: Usage; readonly round: number };
 
@@ -12,7 +13,7 @@ async function read(signal: AbortSignal): Promise<Usage | null> {
 
 async function put(body: unknown, signal: AbortSignal): Promise<SaveResult> {
   try {
-    const response = await fetch("/api/admin/usage", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin", signal });
+    const response = await sessionFetch("/api/admin/usage", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin", signal });
     return response.ok ? "saved" : response.status === 400 ? "invalid" : "failed";
   } catch {
     return "failed";

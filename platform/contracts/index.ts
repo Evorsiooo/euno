@@ -26,6 +26,8 @@ export type {
   SetupResult,
   SignInResult,
   AuthProvider,
+  ExternalIdentity,
+  ExternalSignInProvider,
   AuthVerificationResult,
   ChannelScope,
   ChannelScopeWire,

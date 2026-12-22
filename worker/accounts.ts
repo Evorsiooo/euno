@@ -34,6 +34,7 @@ export function createAccountRuntime(
     }
   };
   return {
+    externalLabel: config.externalSignIn?.label ?? null,
     service: new AccountService({
       users: new SqlUserStore(database),
       resetCodes: new SqlResetCodeStore(database),

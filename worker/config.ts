@@ -7,15 +7,11 @@
  * the first listener request. Messages go to server logs only.
  */
 
-/** Settings as plain strings. A missing or blank value counts as not set. */
-export type ConfigSource = Readonly<Record<string, string | undefined>>;
+import type { OAuthSettings } from "../platform/adapters/auth";
+import { parseExternalSignIn } from "./externalSignInConfig";
+import { ConfigError, read, type ConfigSource } from "./configSource";
 
-export class ConfigError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "ConfigError";
-  }
-}
+export { ConfigError, type ConfigSource };
 
 export interface SessionConfig {
   /** Null keeps public routes open and every protected route closed (401). */
@@ -65,6 +61,8 @@ export interface VoiceConfig {
 export interface AppConfig {
   readonly session: SessionConfig;
   readonly crossOriginSso: CrossOriginSsoSettings | null;
+  /** Null when no outside sign-in provider is set up. */
+  readonly externalSignIn: OAuthSettings | null;
   /** Salt for anonymous rate-limit keys. Null makes the app use a random one per start. */
   readonly ipHashSalt: string | null;
   /**
@@ -87,11 +85,6 @@ const DEFAULT_SESSION_COOKIE_NAME = "euno_session";
 const DEFAULT_SESSION_TTL_SECONDS = 86_400;
 /** A safety bound on the setting (one year), so a typo cannot create sessions that never expire. */
 const MAX_SESSION_TTL_SECONDS = 31_536_000;
-
-function read(source: ConfigSource, key: string): string | null {
-  const value = source[key]?.trim();
-  return value === undefined || value.length === 0 ? null : value;
-}
 
 function readPositiveInt(source: ConfigSource, key: string): number | null {
   const value = read(source, key);
@@ -210,6 +203,7 @@ export function parseAppConfig(source: ConfigSource): AppConfig {
       secure: readBoolean(source, "SESSION_COOKIE_SECURE", true),
     },
     crossOriginSso: parseSso(source),
+    externalSignIn: parseExternalSignIn(source),
     ipHashSalt: read(source, "IP_HASH_SALT"),
     setupCode: read(source, "SETUP_CODE"),
     databaseMaxBatchSize: readPositiveInt(source, "DB_MAX_BATCH_SIZE"),

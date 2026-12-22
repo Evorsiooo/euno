@@ -101,6 +101,24 @@ export interface AuthProvider {
   verifyCrossOriginToken?(token: string): Promise<CrossOriginSsoClaim | null>;
 }
 
+/** Who an external sign-in provider says is signing in, with the role this station gives them. */
+export interface ExternalIdentity {
+  /** The provider's own stable id for the person. */
+  readonly subject: string;
+  readonly role: UserRole;
+}
+
+/**
+ * An outside provider a person signs in at (ADR 0004 decision 4): send them there, then turn the code they come back with
+ * into an identity. Both answer null when the provider cannot be used; the detail goes to the log only.
+ */
+export interface ExternalSignInProvider {
+  /** What the sign-in button calls the provider. */
+  readonly label: string;
+  begin(request: { readonly redirectUri: string; readonly state: string; readonly codeChallenge: string }): Promise<string | null>;
+  finish(request: { readonly redirectUri: string; readonly code: string; readonly codeVerifier: string }): Promise<ExternalIdentity | null>;
+}
+
 /** A stored station account. There is no email: sign-in is username and password only (ADR 0004). */
 export interface UserRecord {
   readonly id: string;

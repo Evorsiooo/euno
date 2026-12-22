@@ -77,6 +77,7 @@ export const AUTH_SCREENS = [
   { screen: "sign-in", label: "Sign in", path: "/sign-in" },
   { screen: "reset", label: "Use a reset code", path: "/sign-in/reset" },
   { screen: "setup", label: "Set up", path: "/setup" },
+  { screen: "sso", label: "Sign in", path: "/sign-in/sso" },
 ] as const;
 
 export type AuthScreenId = (typeof AUTH_SCREENS)[number]["screen"];

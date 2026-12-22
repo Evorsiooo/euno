@@ -1,4 +1,5 @@
 import type { RegisteredRoute } from "../http/defineRoute";
+import { createExternalAuthRoutes, type ExternalAuthRouteServices } from "./externalAuth";
 import { createAuditRoutes, type AuditRouteServices } from "./audit";
 import { createHistoryRoutes, type HistoryRouteServices } from "./history";
 import { createStorageRoutes, type StorageRouteServices } from "./storage";
@@ -33,6 +34,7 @@ export type { AuditRouteServices, AuditRuntime } from "./audit";
 export type { HistoryRouteServices, HistoryRuntime } from "./history";
 export type { StorageRouteServices, StorageAdminRuntime } from "./storage";
 export type { AccountRouteServices, AccountRuntime } from "./accounts";
+export type { ExternalAuthRouteServices, ExternalAuthRuntime } from "./externalAuth";
 export type { CleanupAdminServices, CleanupRouteServices } from "./cleanup";
 export type { SettingsRouteServices, SettingsRuntime } from "./settings";
 export type { StudioLeaseRouteServices } from "./studioLease";
@@ -52,6 +54,7 @@ export interface WorkerRouteServices<TBindings>
     CleanupRouteServices<TBindings>,
     SettingsRouteServices<TBindings>,
     AccountRouteServices<TBindings>,
+    ExternalAuthRouteServices<TBindings>,
     AuditRouteServices<TBindings>,
     HistoryRouteServices<TBindings>,
     StorageRouteServices<TBindings>,
@@ -79,6 +82,7 @@ export function createApiRoutes<TBindings>(
     ...createSettingsRoutes<TBindings>(services),
     ...createStudioLeaseRoutes<TBindings>(services),
     ...createAccountRoutes<TBindings>(services),
+    ...createExternalAuthRoutes<TBindings>(services),
     ...createUserAdminRoutes<TBindings>(services),
     ...createAuditRoutes<TBindings>(services),
     ...createHistoryRoutes<TBindings>(services),
