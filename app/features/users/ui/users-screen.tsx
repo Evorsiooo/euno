@@ -28,7 +28,7 @@ function Rows({ users, onManage }: { users: readonly UserRow[]; onManage: (user:
           <TableHeaderCell>Username</TableHeaderCell>
           <TableHeaderCell className="w-24">Role</TableHeaderCell>
           <TableHeaderCell className={cx("w-32", PHONE_HIDDEN)}>Created</TableHeaderCell>
-          <TableHeaderCell className="w-28">
+          <TableHeaderCell className="w-32">
             <span className="sr-only">Actions</span>
           </TableHeaderCell>
         </TableRow>
@@ -44,7 +44,7 @@ function Rows({ users, onManage }: { users: readonly UserRow[]; onManage: (user:
             <TableCell className={cx("text-fg-muted", PHONE_HIDDEN)}>{new Date(user.createdAtUtcMs).toLocaleDateString()}</TableCell>
             <TableCell className="text-right">
               {user.you ? null : (
-                <Button variant="secondary" aria-label={`Manage ${user.username}`} onClick={() => onManage(user)}>
+                <Button variant="secondary" aria-label={`Manage ${user.username}`} className="whitespace-nowrap" onClick={() => onManage(user)}>
                   Manage
                 </Button>
               )}

@@ -317,6 +317,9 @@ test.describe("touch screen at tablet width", () => {
       expect(await page.getByRole("tablist", { name: "Filter by role" }).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
       const tab = await page.getByRole("tab", { name: "Everyone" }).boundingBox();
       expect(tab?.height ?? 0).toBeGreaterThanOrEqual(44);
+      // A row button stays on one line.
+      const manage = await page.getByRole("button", { name: /^Manage / }).first().boundingBox();
+      expect(manage?.height ?? 99).toBeLessThanOrEqual(48);
     });
   }
 });

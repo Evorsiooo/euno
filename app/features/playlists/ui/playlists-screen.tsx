@@ -41,7 +41,7 @@ function Rows({ playlists, onOpen }: { playlists: readonly PlaylistRow[]; onOpen
             <TableCell numeric className="text-fg-muted">{playlist.trackCount}</TableCell>
             <TableCell className="hidden text-fg-muted desktop:table-cell">{playlist.enabled ? "On" : "Off"}</TableCell>
             <TableCell className="text-right">
-              <Button variant="secondary" aria-label={`Edit ${playlist.name}`} onClick={() => onOpen(playlist.id)}>
+              <Button variant="secondary" aria-label={`Edit ${playlist.name}`} className="whitespace-nowrap" onClick={() => onOpen(playlist.id)}>
                 Edit
               </Button>
             </TableCell>
