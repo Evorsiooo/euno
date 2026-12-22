@@ -10,12 +10,14 @@ import { Panel } from "../../../shared/ui/workspace";
 import type { Jingle } from "../model/pads";
 import { airMix, useDjVoice, useNow, useStudioMic } from "../model/show";
 import { usePads, type PlayingPad } from "../model/usePads";
+import { keyHint, useShortcut } from "../model/shortcuts";
 
-function Pad({ jingle, playing, press }: { jingle: Jingle | null; playing: PlayingPad | undefined; press: () => void }) {
+function Pad({ pad, jingle, playing, press }: { pad: number; jingle: Jingle | null; playing: PlayingPad | undefined; press: () => void }) {
   const now = useNow(playing !== undefined);
+  const key = useShortcut(`pad-${pad + 1}`, press);
   return (
     <li className="flex min-w-0 flex-col gap-1">
-      <Button className="min-h-16 w-full flex-1" disabled={jingle === null} onClick={press}>
+      <Button className="min-h-16 w-full flex-1" disabled={jingle === null} {...keyHint(key)} onClick={press}>
         {jingle?.title ?? "Empty"}
       </Button>
       {playing === undefined ? null : <ProgressBar label="Playing" value={Math.min(100, Math.max(0, ((now - playing.startedMs) / playing.durationMs) * 100))} />}
@@ -71,7 +73,7 @@ export function PadsSection() {
         <>
           <ul aria-label="Jingle pads" className="grid min-w-0 grid-cols-2 gap-2">
             {pads.map((jingle, pad) => (
-              <Pad key={pad} jingle={jingle} playing={playing.find((entry) => entry.pad === pad)} press={() => jingle !== null && void press(pad, jingle)} />
+              <Pad key={pad} pad={pad} jingle={jingle} playing={playing.find((entry) => entry.pad === pad)} press={() => jingle !== null && void press(pad, jingle)} />
             ))}
           </ul>
           <div>

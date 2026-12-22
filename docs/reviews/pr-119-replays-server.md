@@ -26,6 +26,6 @@ The only visible change is a new "Replays" group on Admin, Advanced. Rendered at
 
 Not checked: WebKit, real deployment.
 
-## After the review
+## Re-check at `472f4d7`: PASS
 
-Replay changes and deletes are written to the audit log, only the show's own DJ keeps it marked as running, and a running show cannot be deleted.
+VERIFIED (read the commit): change and delete write an audit entry only when they succeed, only the show's own DJ keeps it marked as running, and a running show cannot be deleted (409); a lapsed one is closed first, so it still can. `tsc`, `eslint`, `db:bundle:check` clean, unit tests pass, merges cleanly with `main`. CI E2E still running. No layout change (two new audit log sentences, not rendered). Merge when CI is green.
