@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { TextField } from "../../../shared/ui/field";
 import { Section } from "../../../shared/ui/section";
 import { useGroup } from "../../../entities/settings/useGroup";
-import { ResultNotice } from "../../../shared/ui/result-notice";
+import type { ResultNotice } from "../../../shared/ui/result-notice";
 import { SaveBar } from "../../../shared/ui/save-bar";
 import { SettingsPage } from "../../../shared/ui/settings-page";
 import { badFields, FIELDS, rotationBody, rotationFromSettings, sameRotation, type RotationForm } from "../model/rotation";
@@ -59,8 +59,7 @@ function Form({ initial, onSave, onEdit, saving, result }: { initial: RotationFo
           />
         ))}
       </Section>
-      <ResultNotice result={result} />
-      <SaveBar dirty={dirty} saving={saving} onDiscard={() => { onEdit(); setTried(false); setForm(baseline); }} />
+      <SaveBar result={result} dirty={dirty} saving={saving} onDiscard={() => { onEdit(); setTried(false); setForm(baseline); }} />
     </form>
   );
 }

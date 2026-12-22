@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Button } from "../../../shared/ui/button";
 import { TextField } from "../../../shared/ui/field";
 import { Skeleton } from "../../../shared/ui/loading";
-import { ResultNotice } from "../../../shared/ui/result-notice";
 import { SaveBar } from "../../../shared/ui/save-bar";
 import { Section } from "../../../shared/ui/section";
 import { ErrorState } from "../../../shared/ui/states";
@@ -57,8 +56,7 @@ function Form({ usage, limits, onDirty }: { usage: Usage; limits: Limits; onDirt
         })}
       </Section>
       <MasterSwitches switches={draft.switches} problem={problems["switches"]} onChange={(switches) => change({ ...draft, switches })} />
-      <ResultNotice result={limits.result} />
-      <SaveBar dirty={dirty} saving={limits.busy} onDiscard={() => { limits.clearResult(); setProblems({}); setDraft(saved); }} />
+      <SaveBar result={limits.result} dirty={dirty} saving={limits.busy} onDiscard={() => { limits.clearResult(); setProblems({}); setDraft(saved); }} />
     </form>
   );
 }

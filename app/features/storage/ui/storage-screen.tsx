@@ -6,7 +6,6 @@ import { TextField } from "../../../shared/ui/field";
 import { Skeleton } from "../../../shared/ui/loading";
 import { Notice } from "../../../shared/ui/notice";
 import { ProgressBar } from "../../../shared/ui/progress";
-import { ResultNotice } from "../../../shared/ui/result-notice";
 import { SaveBar } from "../../../shared/ui/save-bar";
 import { Section } from "../../../shared/ui/section";
 import { EmptyState, ErrorState } from "../../../shared/ui/states";
@@ -87,8 +86,7 @@ function CapForm({ initial, saver, onDirty }: { initial: Saved; saver: ReturnTyp
         {...(bad ? { error: "Enter a number from 0." } : {})}
       />
       <TextField label="Most storages that can be added" name="storage-most" inputMode="numeric" value={most} onChange={(e) => (edit(), setMost(e.target.value))} />
-      <ResultNotice result={saver.result} />
-      <SaveBar
+      <SaveBar result={saver.result}
         dirty={dirty}
         saving={saver.saving}
         onDiscard={() => {

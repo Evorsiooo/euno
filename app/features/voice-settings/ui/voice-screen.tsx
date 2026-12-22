@@ -6,7 +6,6 @@ import { Section } from "../../../shared/ui/section";
 import { Switch } from "../../../shared/ui/toggle";
 import { EmptyState } from "../../../shared/ui/states";
 import {
-  ResultNotice,
   type SaveResult,
 } from "../../../shared/ui/result-notice";
 import { SettingsPage } from "../../../shared/ui/settings-page";
@@ -226,8 +225,7 @@ function Form({
           cut off.
         </p>
       </Section>
-      <ResultNotice result={result} />
-      <SaveBar
+      <SaveBar result={result}
         dirty={dirty}
         saving={saving}
         blocked={!valid}

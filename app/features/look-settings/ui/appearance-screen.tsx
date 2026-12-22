@@ -4,7 +4,6 @@ import { Slider } from "../../../shared/ui/slider";
 import { ACCENT_FILL_LIGHTNESS, ACCENT_LABEL, THEME_CHOICES, type ThemeChoice } from "../../../../core";
 import { MAX_CHROMA, THEME_LABELS, appearanceFromSettings, labelContrast, roundTo, type Appearance } from "../model/appearance";
 import { useGroup, type SaveResult } from "../../../entities/settings/useGroup";
-import { ResultNotice } from "../../../shared/ui/result-notice";
 import { SaveBar, useBaseline } from "../../../shared/ui/save-bar";
 import { SettingsPage } from "../../../shared/ui/settings-page";
 
@@ -56,8 +55,7 @@ function Form({ initial, saving, result, onSave, onEdit }: { initial: Appearance
         options={THEME_CHOICES.map((value) => ({ value, label: THEME_LABELS[value] }))}
         hint="What visitors see until they choose for themselves."
       />
-      <ResultNotice result={result} />
-      <SaveBar dirty={saved.dirty(draft)} saving={saving} blocked={!readable} {...(readable ? {} : { describedBy: "accent-verdict" })} onDiscard={() => change(saved.baseline)} />
+      <SaveBar result={result} dirty={saved.dirty(draft)} saving={saving} blocked={!readable} {...(readable ? {} : { describedBy: "accent-verdict" })} onDiscard={() => change(saved.baseline)} />
     </form>
   );
 }

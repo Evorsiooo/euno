@@ -102,6 +102,14 @@ test("Discard puts the saved values back and takes the bar away", async ({ page 
   await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(0);
 });
 
+test("at 320px the bar keeps each button on one line, and a failed save is said in view", async ({ page }) => {
+  await open(page, fresh({ putStatus: 503 }), "/admin/settings/station", 320);
+  await page.getByLabel("Station name").fill("Radio Two");
+  for (const name of ["Discard", "Save changes"]) expect((await page.getByRole("button", { name }).boundingBox())?.height).toBeLessThan(50);
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("alert")).toBeInViewport({ ratio: 1 });
+});
+
 test.describe("Station settings layout", () => {
   for (const width of WIDTHS) {
     for (const theme of THEMES) {

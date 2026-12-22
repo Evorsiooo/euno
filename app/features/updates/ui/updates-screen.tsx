@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Skeleton } from "../../../shared/ui/loading";
 import { Notice } from "../../../shared/ui/notice";
-import { ResultNotice, type SaveResult } from "../../../shared/ui/result-notice";
+import { type SaveResult } from "../../../shared/ui/result-notice";
 import { SaveBar } from "../../../shared/ui/save-bar";
 import { Section } from "../../../shared/ui/section";
 import { SettingsPage } from "../../../shared/ui/settings-page";
@@ -92,8 +92,7 @@ function Form({ initial, saving, result, onSave, onEdit }: { initial: UpdatesGro
           }}
         />
       </Section>
-      <ResultNotice result={result} />
-      <SaveBar dirty={result !== "saved" && enabled !== baseline} saving={saving} onDiscard={() => { onEdit(); setEnabled(baseline); }} />
+      <SaveBar result={result} dirty={result !== "saved" && enabled !== baseline} saving={saving} onDiscard={() => { onEdit(); setEnabled(baseline); }} />
     </form>
   );
 }

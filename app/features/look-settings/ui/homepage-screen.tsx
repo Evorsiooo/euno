@@ -6,7 +6,6 @@ import { Section } from "../../../shared/ui/section";
 import { Switch } from "../../../shared/ui/toggle";
 import { BLOCK_LABELS, MAX_HOME_LINKS, MAX_LINK_LABEL, MAX_LINK_URL, homepageFromSettings, linksForSave, linksLookValid, moveBlock, type Homepage } from "../model/homepage";
 import { useGroup, type SaveResult } from "../../../entities/settings/useGroup";
-import { ResultNotice } from "../../../shared/ui/result-notice";
 import { SaveBar, useBaseline } from "../../../shared/ui/save-bar";
 import { SettingsPage } from "../../../shared/ui/settings-page";
 
@@ -97,8 +96,7 @@ function Form({ initial, saving, result, onSave, onEdit }: { initial: Homepage; 
         </Button>
         {valid ? null : <p role="status" className="text-caption break-anywhere text-error">Each link needs a label and a web address that starts with https:// or http://.</p>}
       </Section>
-      <ResultNotice result={result} />
-      <SaveBar dirty={saved.dirty(draft)} saving={saving} blocked={!valid} onDiscard={() => edit(saved.baseline)} />
+      <SaveBar result={result} dirty={saved.dirty(draft)} saving={saving} blocked={!valid} onDiscard={() => edit(saved.baseline)} />
     </form>
   );
 }
