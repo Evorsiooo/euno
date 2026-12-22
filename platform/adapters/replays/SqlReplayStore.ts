@@ -72,6 +72,26 @@ export class SqlReplayStore {
     return result.rows.map(toReplay);
   }
 
+  /** What listeners may see: finished and published shows, newest first. */
+  async listPublished(channelId: string, limit: number, beforeUtcMs: number): Promise<readonly Replay[]> {
+    const result = await this.db.query<Row>(
+      `SELECT ${COLUMNS} FROM replays WHERE channel_id = ? AND published = 1 AND ended_at_utc_ms IS NOT NULL AND started_at_utc_ms < ? ORDER BY started_at_utc_ms DESC LIMIT ?`,
+      [channelId, beforeUtcMs, limit],
+    );
+    return result.rows.map(toReplay);
+  }
+
+  /** The tracks noted when the show ended. A damaged record reads as none. */
+  async tracks(id: string): Promise<readonly ReplayTrack[]> {
+    const result = await this.db.query<{ tracks_json: string } & Record<string, unknown>>("SELECT tracks_json FROM replays WHERE id = ?", [id]);
+    try {
+      const parsed: unknown = JSON.parse(result.rows[0]?.tracks_json ?? "[]");
+      return Array.isArray(parsed) ? (parsed as ReplayTrack[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
   async edit(id: string, edit: ReplayEdit): Promise<void> {
     const flag = (value: boolean | undefined): number | null => (value === undefined ? null : Number(value));
     await this.db.execute(
