@@ -1,5 +1,5 @@
 import type { ListenerJoin, ListenerVoiceDriver } from "../driver";
-import { createTrackAudio } from "./trackAudio";
+import { createTrackAudio } from "../../../../entities/voice/trackAudio";
 
 /**
  * The pieces of `@cloudflare/realtimekit` this driver uses. Written from Cloudflare's Core SDK docs and the 2.2.0 type

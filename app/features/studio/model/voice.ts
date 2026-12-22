@@ -245,6 +245,10 @@ export function createDjVoice(deps: DjVoiceDeps) {
     setMuted(muted: boolean): void {
       for (const track of [mic, ...[...rooms.values()].map((room) => room.track)]) if (track !== null) track.enabled = !muted;
     },
+    /** Starts the other DJs' voices if the browser blocked them; call from a press. */
+    resumeAudio(): void {
+      for (const room of rooms.values()) void room.publisher.resumeAudio?.().catch(() => undefined);
+    },
     stop,
   };
 }

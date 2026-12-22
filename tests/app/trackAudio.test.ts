@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createTrackAudio } from "../../app/features/voice-listener/model/drivers/trackAudio";
+import { createTrackAudio } from "../../app/entities/voice/trackAudio";
 
 class FakeStream {
   constructor(public tracks: unknown[]) {}

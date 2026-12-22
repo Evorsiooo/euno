@@ -329,7 +329,7 @@ Open review findings for step 3:
 - [x] Queue: now playing with time left and intro or outro marker, skip, pause, resume, add track, play next, up and down as well as drag (UX4.3)
 - [x] Jingle pads chosen by the DJ, admin pad count, "Playing" with progress; settle whether a pad ducks the music (UX4.3, F4)
 - [x] Automatic ducking under the voice (F4)
-- [ ] Co-host room management: DJ accounts only (F4, RM P2 step 3). Server built. Open: the screens, hearing each other, co-host voices in replays. No guest invitations (decided 2026-12-22): a guest gets an account, or calls in through the `call-ins` module (Phase 5).
+- [ ] Co-host room management: DJ accounts only (F4, RM P2 step 3). Built: a DJ joins the show from the Live page, both hear each other, the host removes them. Open: co-host voices in replays; not tried on a real voice provider. No guest invitations (decided 2026-12-22): a guest gets an account, or calls in through the `call-ins` module (Phase 5).
 - [x] DJ voice client: join, renew, pre-warm and crossfade on a switch, "Reconnecting voice", "Live voice is paused" (ADR3.7, UX4.3) (not tried on real provider accounts)
 - [x] Voice ends when the studio lease ends (R pr-studio-server)
 - [x] Shortcuts off by default, listed, remappable (UX4.3, DG5)
