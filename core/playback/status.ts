@@ -11,11 +11,12 @@ export function derivePlaybackStatus(state: PlaybackState, now: MonoMs): Playbac
   if (state.source === "live") {
     return "live";
   }
-  if (state.intent.afkPaused) {
-    return "paused_idle";
-  }
+  // A pause the listener chose stays theirs, even if the idle guard fired too.
   if (!state.intent.wantsPlay) {
     return "idle";
+  }
+  if (state.intent.afkPaused) {
+    return "paused_idle";
   }
   if (state.audio !== "ready") {
     return "unlocking";

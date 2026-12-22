@@ -91,7 +91,7 @@ These phases are complete (their exit gates passed). The boxes are every promise
 - [x] CI runs typecheck, lint, styles, tests, mutation, build, no-modules build, deploy dry-run, e2e Chromium and WebKit; mutation runs weekly, on demand and on pushes to `main`, not on pull requests (ADR5.6)
 
 **Engine (`core/`)**
-- [ ] Server clock with RTT-filtered monotonic offset; resync on tab wake and network recovery (F1)
+- [x] Server clock with RTT-filtered monotonic offset; resync on tab wake and network recovery (F1)
 - [x] Gapless dual-deck playback with cue-aligned fades from `Prepare` data; no listener-side analysis or full decoding to plan mixes (F1, ADR1.3)
 - [x] Loudness leveling to a station target (F1, ADR1.6)
 - [ ] Drift servo with WebKit seek guard and Firefox coarse nudging; audio unlock only inside a user gesture (F1)
@@ -99,7 +99,7 @@ These phases are complete (their exit gates passed). The boxes are every promise
 - [ ] Preload lead, generation ids, late fade becomes a clean cut, jingles hard cut, minimal tier caps the fade (ADR1.6)
 - [x] Tempo matching: `preservesPitch`, `ramp_deck_rate`, tempo hold, servo quiet during the plan, off where pitch cannot be kept (ADR1.9)
 - [ ] Device tier ladder with cooldown and hysteresis, hidden-tab samples ignored, step-down only at safe boundaries (F1, ADR1.3)
-- [ ] One playing tab through Web Locks with a handoff crossfade; plays on its own without it (ADR1.7)
+- [x] One playing tab through Web Locks with a handoff crossfade; plays on its own without it (ADR1.7) Built: the old tab fades out while the new one fades in.
 - [ ] Studio command log with snapshots, target apply time and limits; talk detector, voice leveller, EQ, crossfader, headphone cue routing (ADR1.8, architecture)
 - [ ] Track selector with repeat windows and harmonic, BPM and energy flow; pluggable strategy (F3, ADR1.2)
 - [ ] All timelines, schedules and leases keyed by channel (F1, ADR4.1)
@@ -284,11 +284,11 @@ Open review findings for step 2:
 - [x] Listener error states for every player failure, safe area padding, volume slider only in Now playing (UX3.1)
 - [x] Player reads server clock and timeline; resyncs on wake and network return; stops requests when paused (ADR1.6)
 - [x] Track audio from another address plays through the audio graph; the bucket CORS rule is in the setup steps (R pr-89)
-- [ ] Browser applies the admin playback, drift, tier, transition, clock and tab settings (RM P2 step 11)
+- [ ] Browser applies the admin playback, drift, tier, transition, clock and tab settings (RM P2 step 11) Built: playback, drift, clock and tab settings. Open: device tiers and the transition settings that depend on them.
 - [x] Tempo matching wired: timeline carries `tempoRatio`, `tempoHoldMs`, `tempoReturnMs` and the station range (ADR1.9, RM P2 step 10)
-- [ ] Tab ownership wired in the player, with `fade_done` (ADR1.7)
-- [ ] Media Session metadata, artwork and controls; `audioSession` where present (F1, DG7)
-- [ ] Headphone unplug and interruptions handled (DG7, AGENTS)
+- [x] Tab ownership wired in the player, with `fade_done` (ADR1.7)
+- [x] Media Session metadata, artwork and controls; `audioSession` where present (F1, DG7)
+- [x] Headphone unplug and interruptions handled (DG7, AGENTS) Built: a pause from the system stays a pause, and audio that returns by itself picks up again. Real phones are unchecked (see the real-device list).
 - [x] Home blocks: Live show banner, Now playing hero, Up next, Recent plays, custom links shown as plain text with checked addresses; each block fails alone; branding in the top bar (UX3.2, UX6.3, F2) (no step named)
 - [x] Embed: one row with cover, title, artist, mode, Play, "Open station", station accent, theme setting, four states (UX3.5, F2)
 - [x] `INTEGRATING.md` has the snippet, the now-playing data and the schedule and up-next data (F2)
@@ -297,7 +297,7 @@ Open review findings for step 2:
 - [ ] `CUSTOMIZING.md` and the `app/custom/` zone work without editing `core/` or `platform/` (F5, ADR5.4)
 
 Open review findings for step 3:
-- [ ] Idle pause does not override a manual pause in the status; retry count resets only after a healthy run (R pr-11 F7, F8; that review left both unfixed on purpose)
+- [x] Idle pause does not override a manual pause in the status; retry count resets only after a healthy run (R pr-11 F7, F8; that review left both unfixed on purpose)
 - [ ] A late preload that starts a ramp in the past is tested (R pr-35)
 - [ ] Voice: a renewal uses the new token, heartbeat failures are handled, renewal is never after expiry, stop then start is safe, tab switching does not spam (R pr-67)
 - [ ] Voice drivers: two RealtimeKit rooms at once, a room lost during join, Daily error events, "Turn on voice" redraws and clears, and has a test (R pr-76, R pr-83, R pr-85)
@@ -344,7 +344,7 @@ Open review findings for step 3:
 - [ ] Meters and clocks stop animating under reduced motion (DG7)
 - [ ] Public studio sync has a limit against made-up channel ids (R pr-studio-server)
 - [x] Decide in the studio route whether `applyAtUtcMs` may go backwards (R pr-30)
-- [ ] A tab re-claimed during a fade cancels the fade (R pr-30)
+- [x] A tab re-claimed during a fade cancels the fade (R pr-30)
 
 #### Step 5: update notice
 - [x] Admin only notice from the public GitHub Releases API, cached, no token or station data, off switch (zero calls), fails silently (ADR4.7, F5)
@@ -367,8 +367,8 @@ Open review findings for step 3:
 - [ ] Focus ring contrast, 8 px spacing and dark overlays covered by tests; lint catches raw values in inline `style` (R phase-3-final)
 - [ ] A screen-reader pass on new screens (DG1, DG8)
 - [ ] Every new screen has screenshots at 320, 375, 768 and 1280 px and a keyboard-only run (DG8)
-- [ ] Player clock uses several round-trip-filtered samples and a monotonic offset, not one reading (F1, RM P2) (no phase named)
-- [ ] The player passes the browser engine profile, so the WebKit seek guard and Firefox coarse nudging run (F1) (no phase named)
+- [x] Player clock uses several round-trip-filtered samples and a monotonic offset, not one reading (F1, RM P2) (no phase named)
+- [x] The player passes the browser engine profile, so the WebKit seek guard and Firefox coarse nudging run (F1) (no phase named)
 - [ ] Shows and the schedule are keyed by channel (F1, ADR4.1) (no phase named)
 - [ ] Remaining hardcoded tuning numbers become admin settings, such as the reseek threshold and calendar tick (ADR3.5) (no phase named)
 - [ ] `/api/clock` does no database work, including the cross-site policy read (ADR4 notes) (no phase named)

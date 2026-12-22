@@ -105,6 +105,8 @@ export interface DeckState {
   readonly position: PositionObservation | null;
   /** Last time the reported position changed (in any direction). */
   readonly lastAdvanceAtMono: MonoMs | null;
+  /** When the position first moved since the deck was told to play; `null` before that. */
+  readonly runningSinceMono: MonoMs | null;
   /** The last seek command, for the WebKit seek guard. */
   readonly lastSeekAtMono: MonoMs | null;
   readonly commandedPlaying: boolean;

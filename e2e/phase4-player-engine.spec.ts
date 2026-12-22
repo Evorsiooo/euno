@@ -56,7 +56,10 @@ async function startPlayer(page: Page, scenario: "two-tracks" | "broken-file"): 
       settings: {
         machine: { reconnectBaseDelayMs: 300 },
         afk: { enabled: false, idlePromptAfterMs: 7_200_000, autoPauseAfterPromptMs: 300_000 },
-        idleCheckIntervalMs: 15_000, deckPreRollMs: 400, rateRampStepMs: 50, requestTimeoutSeconds: undefined,
+        idleCheckIntervalMs: 15_000, deckPreRollMs: 400, rateRampStepMs: 50,
+      clockSamples: 1,
+      clockMaxRttMs: 2_000,
+      handoffFadeMs: 300, requestTimeoutSeconds: undefined,
       },
     });
     window.__player = session;

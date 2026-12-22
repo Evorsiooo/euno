@@ -124,6 +124,7 @@ export const PLAYBACK_GROUP = defineGroup("playback", "public", {
   reconnectMaxDelayMs: int(P.reconnectMaxDelayMs, 1, MS_DAY),
   reconnectJitterRatio: num(P.reconnectJitterRatio, 0, 0.5),
   maxReconnectAttempts: int(P.maxReconnectAttempts, 0, 1_000),
+  healthyRunMs: int(P.healthyRunMs, 0, MS_DAY),
 });
 
 /** Drift servo (group 8): how a deck that drifts from the schedule is corrected. */

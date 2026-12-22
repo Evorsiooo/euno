@@ -6,6 +6,7 @@ import { emit, isActive, patch, stopAll, type Run } from "./run";
 import { isCurrentGeneration, withDeck } from "./decks";
 import { outgoingDeckFailed, recover } from "./recovery";
 import { handleStandbyFailure } from "./transitions";
+import { type MonoMs } from "../clock/time";
 import { type DeckId, type PlaybackEvent } from "./types";
 
 type Of<T extends PlaybackEvent["type"]> = Extract<PlaybackEvent, { readonly type: T }>;
@@ -62,6 +63,13 @@ export function onDeckReady(run: Run, event: Of<"deck_ready">): void {
   }
 }
 
+/** One tick is not enough: a track that moves once and then stops must still use up its retries. */
+function forgetRetries(run: Run, since: MonoMs | null, now: MonoMs): void {
+  if (since !== null && now - since >= run.cfg.healthyRunMs && run.state.retryStreak > 0) {
+    patch(run, { retryStreak: 0 });
+  }
+}
+
 /** A position report. Any change counts as progress, so a seek landing slightly early is not a stall. */
 export function onDeckProgress(run: Run, event: Of<"deck_progress">): void {
   if (!isCurrentGeneration(run.state, event.deck, event.generation)) {
@@ -69,13 +77,15 @@ export function onDeckProgress(run: Run, event: Of<"deck_progress">): void {
   }
   const state = run.state.decks[event.deck];
   const moved = state.position === null || state.position.mediaMs !== event.mediaMs;
+  // The first report only says where the track is; a run starts when the position has moved from there.
+  const since = state.runningSinceMono ?? (moved && state.position !== null ? event.now : null);
   run.state = withDeck(run.state, event.deck, {
+    runningSinceMono: since,
     position: { mediaMs: event.mediaMs, atMono: event.now },
     lastAdvanceAtMono: moved ? event.now : state.lastAdvanceAtMono,
   });
-  const healthy = moved && activeDeckOf(run) === event.deck && state.commandedPlaying;
-  if (healthy && run.state.retryStreak > 0) {
-    patch(run, { retryStreak: 0 });
+  if (moved && activeDeckOf(run) === event.deck && state.commandedPlaying) {
+    forgetRetries(run, since, event.now);
   }
 }
 

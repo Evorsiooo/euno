@@ -83,7 +83,12 @@ describe("handlers record intent and observations", () => {
     rig.ready("A", 3_100);
     expect(rig.state.retryStreak).toBe(1);
     const g = gen(rig, "A");
-    rig.send({ type: "deck_progress", now: t(3_200), deck: "A", generation: g, mediaMs: mediaMs(10) });
+    const at = (now: number, media: number): void => void rig.send({ type: "deck_progress", now: t(now), deck: "A", generation: g, mediaMs: mediaMs(media) });
+    at(3_200, 10);
+    at(3_450, 260);
+    // One tick of movement is not a recovery.
+    expect(rig.state.retryStreak).toBe(1);
+    for (let ms = 4_000; ms <= 9_000; ms += 1_000) at(ms, ms);
     expect(rig.state.retryStreak).toBe(0);
   });
 
