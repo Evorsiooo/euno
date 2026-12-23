@@ -1,3 +1,4 @@
+import { timedFetch } from "./timedFetch";
 import { useEffect, useState } from "react";
 import { field } from "./json";
 
@@ -23,7 +24,7 @@ export function useAccountRules(): AccountRulesView | null {
   const [rules, setRules] = useState<AccountRulesView | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/auth/rules", { credentials: "same-origin", signal: controller.signal })
+    timedFetch("/api/auth/rules", { credentials: "same-origin", signal: controller.signal })
       .then((response) => (response.ok ? response.json() : null))
       .then((body: unknown) => setRules(rulesFromAnswer(body)))
       .catch(() => undefined);

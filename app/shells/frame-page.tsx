@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { TopBar } from "../shared/ui/top-bar";
 import { EmptyState } from "../shared/ui/states";
 
@@ -12,6 +13,16 @@ export function FramePage({ title }: { title: string }) {
       <div className="min-w-0 p-4 tablet:p-6">
         <EmptyState title="Coming soon">This page is not available yet.</EmptyState>
       </div>
+    </>
+  );
+}
+
+/** A station's own page (CUSTOMIZING.md): the page bar with its title, and its content with the usual space around it. */
+export function CustomFrame({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <>
+      <TopBar title={title} />
+      <div className="min-w-0 p-4 break-anywhere tablet:p-6">{children}</div>
     </>
   );
 }

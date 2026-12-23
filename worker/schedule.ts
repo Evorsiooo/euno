@@ -210,8 +210,11 @@ export function makeScheduleRuntime(deps: ScheduleDeps): ScheduleRuntime {
       const [settings, timeZone, snapshot] = await Promise.all([deps.settings(), deps.timeZone(), deps.store.read()]);
       const now = deps.now();
       const fromUtcMs = startOfLocalDay(now, timeZone);
-      const toUtcMs = wallClockToUtc(dayNumberAt(now, timeZone) + settings.publicWindowDays, 0, timeZone);
-      const list = occurrencesBetween(snapshot.shows, timeZone, fromUtcMs, toUtcMs, settings.maxDurationMinutes).slice(0, settings.publicMaxShows);
+      const windowEnd = wallClockToUtc(dayNumberAt(now, timeZone) + settings.publicWindowDays, 0, timeZone);
+      const all = occurrencesBetween(snapshot.shows, timeZone, fromUtcMs, windowEnd, settings.maxDurationMinutes);
+      const list = all.slice(0, settings.publicMaxShows);
+      const firstLeftOut = all[settings.publicMaxShows];
+      const toUtcMs = firstLeftOut?.startUtcMs ?? windowEnd;
       const byId = new Map(snapshot.shows.map((show) => [show.id, show]));
       const people = await names(list.flatMap((o) => byId.get(o.showId)?.djIds ?? []));
       const artwork = await artworkOf(deps.pictures, list.map((o) => o.showId));
@@ -224,7 +227,7 @@ export function makeScheduleRuntime(deps: ScheduleDeps): ScheduleRuntime {
         });
         return [{ showId: show.id, title: show.title, description: show.description, hosts, artworkUrl: artwork.get(show.id) ?? null, startUtcMs: o.startUtcMs, endUtcMs: o.endUtcMs }];
       });
-      return { serverTimeUtcMs: now, timeZone, fromUtcMs, toUtcMs, shows };
+      return { serverTimeUtcMs: now, timeZone, fromUtcMs, toUtcMs, cut: firstLeftOut !== undefined, shows };
     },
   };
 }

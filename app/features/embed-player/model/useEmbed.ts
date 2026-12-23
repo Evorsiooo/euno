@@ -13,12 +13,14 @@ export type EmbedState =
  * (a hidden frame asks nothing, and asks again as soon as it shows). One request at a time; leaving cancels it. After a failed
  * ask the last good answer stays; with no good answer yet the frame shows the error state until "Try again".
  */
-export function useEmbed(): { readonly state: EmbedState; readonly settings: EmbedSettings; readonly settled: boolean; readonly retry: () => void } {
+export function useEmbed(): { readonly state: EmbedState; readonly settings: EmbedSettings; readonly settled: boolean; readonly answered: boolean; readonly retry: () => void } {
   const station = useStation();
   const [settings, setSettings] = useState<EmbedSettings>(EMBED_FALLBACK);
   const [state, setState] = useState<EmbedState>({ status: "loading" });
   const [round, setRound] = useState(0);
   const [settled, setSettled] = useState(false);
+  // The settings read is over, whether or not it worked.
+  const [answered, setAnswered] = useState(false);
   const timeout = useRef(station.requestTimeoutSeconds);
   timeout.current = station.requestTimeoutSeconds;
 
@@ -33,7 +35,10 @@ export function useEmbed(): { readonly state: EmbedState; readonly settings: Emb
         setSettled(true);
       })
       .catch(() => undefined)
-      .finally(limit.done);
+      .finally(() => {
+        limit.done();
+        if (!controller.signal.aborted) setAnswered(true);
+      });
     return () => controller.abort();
   }, []);
 
@@ -96,5 +101,5 @@ export function useEmbed(): { readonly state: EmbedState; readonly settings: Emb
     setState({ status: "loading" });
     setRound((n) => n + 1);
   }, []);
-  return { state, settings, settled, retry };
+  return { state, settings, settled, answered, retry };
 }

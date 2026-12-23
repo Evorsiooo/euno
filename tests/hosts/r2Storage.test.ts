@@ -82,13 +82,13 @@ describe("createR2Storage", () => {
     const { db, settings, bucket } = await setup();
     const storage = createR2Storage({ secret: null, bucket, config: { publicUrl: "https://m.example.com", s3: null }, database: db, settings });
     expect((await storage.selectWritableTarget(1)).softCapBytes).toBe(SETTINGS_GROUPS.storage.defaults.primarySoftCapBytes);
-    await settings.save("storage", { primaryEnabled: true, primaryPriority: 0, primarySoftCapBytes: 100, maxAddedTargets: 5 });
+    await settings.save("storage", { primaryEnabled: true, primaryPriority: 0, primarySoftCapBytes: 100, maxAddedTargets: 5, warnAtPercent: 90 });
     await db.execute("INSERT INTO stored_objects (id, target_id, object_key, content_hash_sha256, bytes, content_type, ref_count, created_at_utc_ms) VALUES ('1', ?, 'a', 'h', 60, 'audio/ogg', 1, 0)", [R2_PRIMARY_TARGET_ID]);
     await db.execute("INSERT INTO pending_uploads (id, target_id, object_key, expected_bytes, content_type, created_by_user_id, expires_at_utc_ms, created_at_utc_ms) VALUES ('2', ?, 'b', 30, 'audio/ogg', 'u', 9, 0)", [R2_PRIMARY_TARGET_ID]);
     expect(await createTargetUsedBytes(db)(R2_PRIMARY_TARGET_ID)).toBe(90);
     expect((await storage.selectWritableTarget(10)).targetId).toBe(R2_PRIMARY_TARGET_ID);
     await expect(storage.selectWritableTarget(11)).rejects.toThrow(/No enabled writable/);
-    await settings.save("storage", { primaryEnabled: false, primaryPriority: 0, primarySoftCapBytes: 100, maxAddedTargets: 5 });
+    await settings.save("storage", { primaryEnabled: false, primaryPriority: 0, primarySoftCapBytes: 100, maxAddedTargets: 5, warnAtPercent: 90 });
     await expect(storage.selectWritableTarget(1)).rejects.toThrow(/No enabled writable/);
     await expect(storage.createPresignedPut({ targetId: R2_PRIMARY_TARGET_ID, key: "k", contentType: "a/b", maxBytes: 1, expiresInSeconds: 1, ifNoneMatchStar: false })).rejects.toThrow(/disabled/);
   });

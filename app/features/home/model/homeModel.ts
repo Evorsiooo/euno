@@ -45,14 +45,14 @@ export function homeFromAnswer(body: unknown): HomeSettings {
   };
 }
 
-export type OnAirNow = { readonly offAir: boolean; readonly title: string | null; readonly artist: string; readonly coverUrl: string | null };
+export type OnAirNow = { readonly mode: "live" | "auto_dj" | "offline"; readonly offAir: boolean; readonly title: string | null; readonly artist: string; readonly coverUrl: string | null };
 
 export function nowFromAnswer(body: unknown): OnAirNow | null {
   const mode = field(body, "nowPlaying", "mode");
   if (mode !== "live" && mode !== "auto_dj" && mode !== "offline") return null;
   const title = text(field(body, "nowPlaying", "track", "title"));
   const cover = field(body, "nowPlaying", "track", "coverUrl");
-  return { offAir: mode === "offline", title: title.trim() === "" ? null : title, artist: text(field(body, "nowPlaying", "track", "artist")), coverUrl: typeof cover === "string" ? cover : null };
+  return { mode, offAir: mode === "offline", title: title.trim() === "" ? null : title, artist: text(field(body, "nowPlaying", "track", "artist")), coverUrl: typeof cover === "string" ? cover : null };
 }
 
 export type Played = { readonly startedAtUtcMs: number; readonly title: string; readonly artist: string };

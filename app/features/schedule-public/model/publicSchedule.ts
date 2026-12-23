@@ -18,6 +18,8 @@ export type PublicSchedule = {
   readonly clockOffsetMs: number;
   /** The answer holds nothing from this moment on. */
   readonly toUtcMs: number;
+  /** The server left later shows out because the list is too long. */
+  readonly cut: boolean;
   readonly shows: readonly PublicShow[];
 };
 
@@ -38,7 +40,7 @@ export function scheduleFromAnswer(body: unknown, nowMs: number): PublicSchedule
   const shows = (items as unknown[]).map(showFrom);
   if (shows.some((s) => s === null)) return null;
   // The answer may come from a cache, so its time can be old; only a server clock ahead of this device is believed.
-  return { clockOffsetMs: Math.max(0, server - nowMs), toUtcMs, shows: (shows as PublicShow[]).sort((a, b) => a.startUtcMs - b.startUtcMs) };
+  return { clockOffsetMs: Math.max(0, server - nowMs), toUtcMs, cut: field(body, "cut") === true, shows: (shows as PublicShow[]).sort((a, b) => a.startUtcMs - b.startUtcMs) };
 }
 
 export type State = { readonly status: "loading" } | { readonly status: "error" } | ({ readonly status: "ready" } & PublicSchedule);

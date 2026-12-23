@@ -132,6 +132,14 @@ export class StudioSessionService {
     this.newId = options.newId ?? (() => crypto.randomUUID());
   }
 
+  /** Whether this channel has ever gone on air, and whether the latest show is still marked live. */
+  async broadcast(channelId: string): Promise<"never" | "ended" | "live"> {
+    return this.logged("broadcast check", async () => {
+      const stored = await this.options.store.load(channelId);
+      return stored === null ? "never" : stored.state.snapshot.live ? "live" : "ended";
+    });
+  }
+
   /** The channels with a saved session, read at most once per idle poll. */
   private channels: { readonly ids: Set<string>; readonly until: number } | null = null;
 

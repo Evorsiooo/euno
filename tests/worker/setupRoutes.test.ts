@@ -6,6 +6,7 @@ import { createApiRoutes, type UsageAdminServices } from "../../worker/routes";
 import { TEST_HTTP_POLICY } from "./support/httpPolicy";
 import { createApp } from "../../worker/app";
 import { parseAppConfig } from "../../worker/config";
+import { createStudioSessionService } from "../../worker/services";
 import { makeServices } from "./support/services";
 
 const SESSION = "euno-session-secret-0123456789abcdef";
@@ -13,7 +14,8 @@ const SETUP = "my setup code";
 const PASSWORD = "a long enough password";
 
 function build() {
-  const services = makeServices();
+  const base = makeServices();
+  const services = { ...base, studioSessions: createStudioSessionService(base.coordinator, base.usage, () => {}) };
   const app = createApp(services, parseAppConfig({ SESSION_SECRET: SESSION, SETUP_CODE: SETUP }));
   const call = (method: string, path: string, cookie: string | undefined, body?: unknown) =>
     app.request(`https://euno.test${path}`, {
@@ -24,14 +26,14 @@ function build() {
   return { services, call };
 }
 const cookieOf = (res: Response): string => (res.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
-type Items = { items: { id: string; done: boolean }[] };
+type Items = { items: { id: string; done: boolean | null }[] };
 
 describe("setup checklist route", () => {
   it("lists the steps in order and re-checks them from real data", async () => {
     const t = build();
     const admin = cookieOf(await t.call("POST", "/api/auth/setup", undefined, { setupCode: SETUP, username: "admin", password: PASSWORD }));
     const first = await (await t.call("GET", "/api/admin/setup", admin)).json<Items>();
-    expect(first.items).toEqual([{ id: "admin", done: true }, { id: "limits", done: false }, { id: "branding", done: false }, { id: "tracks", done: false }, { id: "fallback", done: false }]);
+    expect(first.items).toEqual([{ id: "admin", done: true }, { id: "limits", done: false }, { id: "storage", done: false }, { id: "branding", done: false }, { id: "tracks", done: false }, { id: "fallback", done: false }, { id: "broadcast", done: false }]);
     const preset = (await (await t.call("GET", "/api/admin/usage", admin)).json<{ presets: { id: string }[] }>()).presets[0];
     expect((await t.call("POST", "/api/admin/usage/preset", admin, { presetId: preset?.id })).status).toBe(200);
     const after = await (await t.call("GET", "/api/admin/setup", admin)).json<Items>();
@@ -65,6 +67,20 @@ describe("setup checklist route", () => {
     expect(await done()).toBe(false);
   });
 
+  it("ticks the test broadcast once a show has gone live, and names the DJ while it lasts", async () => {
+    const t = build();
+    const admin = cookieOf(await t.call("POST", "/api/auth/setup", undefined, { setupCode: SETUP, username: "admin", password: PASSWORD }));
+    const done = async () => (await (await t.call("GET", "/api/admin/setup", admin)).json<Items>()).items.find((i) => i.id === "broadcast")?.done;
+    const host = async () => (await (await t.call("GET", "/api/admin/on-air", admin)).json<{ hostName: string | null }>()).hostName;
+    expect(await done()).toBe(false);
+    expect(await host()).toBeNull();
+    const { lease } = await (await t.call("POST", "/api/studio/lease/acquire", admin, { channelId: "default" })).json<{ lease: { epoch: number } }>();
+    const command = { type: "broadcast.start", payload: { mode: "voice_over_autodj", title: "Night" } };
+    expect((await t.call("POST", "/api/studio/command", admin, { channelId: "default", epoch: lease.epoch, command })).status).toBe(200);
+    expect(await done()).toBe(true);
+    expect(await host()).toBe("admin");
+  });
+
   it("is for site-wide admins only and never cached", async () => {
     const t = build();
     const admin = cookieOf(await t.call("POST", "/api/auth/setup", undefined, { setupCode: SETUP, username: "admin", password: PASSWORD }));
@@ -72,6 +88,7 @@ describe("setup checklist route", () => {
     const dj = cookieOf(await t.call("POST", "/api/auth/sign-in", undefined, { username: "anna", password: PASSWORD }));
     expect((await t.call("GET", "/api/admin/setup", undefined)).status).toBe(401);
     expect((await t.call("GET", "/api/admin/setup", dj)).status).toBe(403);
+    expect((await t.call("GET", "/api/admin/on-air", dj)).status).toBe(403);
     expect((await t.call("GET", "/api/admin/setup", admin)).headers.get("cache-control")).toBe("no-store");
   });
 });
@@ -97,16 +114,20 @@ describe("setup checklist route, edge cases", () => {
   it("counts limits as not chosen when there is no usage service", async () => {
     const res = await bare(null);
     expect(res.status).toBe(200);
-    expect((await res.json<Items>()).items).toEqual([{ id: "admin", done: true }, { id: "limits", done: false }, { id: "branding", done: false }, { id: "tracks", done: false }, { id: "fallback", done: false }]);
+    expect((await res.json<Items>()).items).toEqual([{ id: "admin", done: true }, { id: "limits", done: false }, { id: "storage", done: false }, { id: "branding", done: false }, { id: "tracks", done: false }, { id: "fallback", done: false }, { id: "broadcast", done: false }]);
   });
 
-  it("answers a plain 503 that is not cached when a check fails", async () => {
+  it("leaves only the failed step unknown, without saying why", async () => {
     const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const res = await bare(store(() => Promise.reject(new Error("database down"))));
     quiet.mockRestore();
-    expect(res.status).toBe(503);
+    expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(await res.text()).not.toContain("database down");
+    const text = await res.text();
+    expect(text).not.toContain("database down");
+    const items = (JSON.parse(text) as Items).items;
+    expect(items.find((i) => i.id === "limits")?.done).toBeNull();
+    expect(items.find((i) => i.id === "admin")?.done).toBe(true);
   });
 
   it("is rate limited", async () => {

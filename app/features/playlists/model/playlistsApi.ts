@@ -2,7 +2,7 @@ import { lengthText } from "../../../shared/ui/time";
 import type { PlayHours } from "../../../../core";
 import { field } from "../../../entities/session/json";
 import { hoursFormOf, hoursFromAnswer, hoursOfForm, hoursProblem, type HoursForm } from "./hours";
-import { stationFetch } from "../../../entities/station/stationFetch";
+import { sessionFetch } from "../../../entities/session/sessionFetch";
 
 export type PlaylistMode = "general" | "once_per_x_songs" | "once_per_x_minutes" | "sequential" | "fallback";
 
@@ -177,7 +177,7 @@ export type Reply = { readonly status: number; readonly body: unknown };
 /** Sends one request. Gives null when the network failed; a cancelled request rejects so the caller can ignore it. */
 export async function send(method: "GET" | "POST", path: string, body: unknown, signal: AbortSignal): Promise<Reply | null> {
   try {
-    const response = await stationFetch(path, {
+    const response = await sessionFetch(path, {
       method,
       headers: body === undefined ? {} : { "content-type": "application/json" },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),

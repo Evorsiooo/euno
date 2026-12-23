@@ -18,13 +18,14 @@ import { ResetDefaults } from "../../../shared/ui/reset-defaults";
 import { useStorage, type TestState } from "../model/useStorage";
 import { AddStorage, AddedControls } from "./added-storage";
 
-type Saved = { readonly primaryEnabled: boolean; readonly primaryPriority: number; readonly primarySoftCapBytes: number; readonly maxAddedTargets: number };
+type Saved = { readonly primaryEnabled: boolean; readonly primaryPriority: number; readonly primarySoftCapBytes: number; readonly maxAddedTargets: number; readonly warnAtPercent: number };
 
 function parseSettings(settings: unknown): Saved | null {
   const [primaryEnabled, primaryPriority, primarySoftCapBytes] = [field(settings, "primaryEnabled"), field(settings, "primaryPriority"), field(settings, "primarySoftCapBytes")];
   const maxAddedTargets = field(settings, "maxAddedTargets");
-  return typeof primaryEnabled === "boolean" && typeof primaryPriority === "number" && typeof primarySoftCapBytes === "number" && typeof maxAddedTargets === "number"
-    ? { primaryEnabled, primaryPriority, primarySoftCapBytes, maxAddedTargets }
+  const warnAtPercent = field(settings, "warnAtPercent");
+  return typeof primaryEnabled === "boolean" && typeof primaryPriority === "number" && typeof primarySoftCapBytes === "number" && typeof maxAddedTargets === "number" && typeof warnAtPercent === "number"
+    ? { primaryEnabled, primaryPriority, primarySoftCapBytes, maxAddedTargets, warnAtPercent }
     : null;
 }
 
@@ -57,19 +58,20 @@ function CapForm({ initial, rules, saver }: { rules: GroupRules; initial: Saved;
   const [on, setOn] = useState(initial.primaryEnabled);
   const [cap, setCap] = useState(() => gbText(initial.primarySoftCapBytes));
   const [most, setMost] = useState(() => String(initial.maxAddedTargets));
+  const [warnAt, setWarnAt] = useState(() => String(initial.warnAtPercent));
   const [bad, setBad] = useState(false);
   const sent = useRef(initial);
   useEffect(() => {
     if (saver.result === "saved") setSaved(sent.current);
   }, [saver.result]);
-  const dirty = on !== saved.primaryEnabled || cap !== gbText(saved.primarySoftCapBytes) || most !== String(saved.maxAddedTargets);
+  const dirty = on !== saved.primaryEnabled || cap !== gbText(saved.primarySoftCapBytes) || most !== String(saved.maxAddedTargets) || warnAt !== String(saved.warnAtPercent);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const bytes = bytesFromGb(cap);
     setBad(bytes === null);
     if (bytes === null) return;
     // The server holds the range; a value outside it comes back as "check the details".
-    sent.current = { ...saved, primaryEnabled: on, primarySoftCapBytes: bytes, maxAddedTargets: Number(most.trim() === "" ? Number.NaN : most) };
+    sent.current = { ...saved, primaryEnabled: on, primarySoftCapBytes: bytes, maxAddedTargets: Number(most.trim() === "" ? Number.NaN : most), warnAtPercent: Number(warnAt.trim() === "" ? Number.NaN : warnAt) };
     saver.save(sent.current);
   };
   const edit = () => saver.clearResult();
@@ -88,6 +90,7 @@ function CapForm({ initial, rules, saver }: { rules: GroupRules; initial: Saved;
         onChange={(e) => (edit(), setCap(e.target.value))}
       />
       <NumberField label="Most storages that can be added" name="storage-most" range={rules.range("maxAddedTargets")} value={most} onChange={(e) => (edit(), setMost(e.target.value))} />
+      <NumberField label="Say storage is nearly full at (percent)" name="storage-warn" range={rules.range("warnAtPercent")} value={warnAt} onChange={(e) => (edit(), setWarnAt(e.target.value))} />
       {defaults === null ? null : (
         <ResetDefaults
           page="storage"
@@ -97,6 +100,7 @@ function CapForm({ initial, rules, saver }: { rules: GroupRules; initial: Saved;
             setOn(defaults.primaryEnabled);
             setCap(gbText(defaults.primarySoftCapBytes));
             setMost(String(defaults.maxAddedTargets));
+            setWarnAt(String(defaults.warnAtPercent));
           }}
         />
       )}
@@ -109,6 +113,7 @@ function CapForm({ initial, rules, saver }: { rules: GroupRules; initial: Saved;
           setOn(saved.primaryEnabled);
           setCap(gbText(saved.primarySoftCapBytes));
           setMost(String(saved.maxAddedTargets));
+          setWarnAt(String(saved.warnAtPercent));
         }}
       />
     </form>

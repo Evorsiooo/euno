@@ -186,6 +186,30 @@ test.describe("admin schedule", () => {
     await expect(page.getByRole("button", { name: /^Edit Morning Show/ })).toHaveCount(1);
   });
 
+  test("only an airing date can be skipped, and a failed second read is said", async ({ page }) => {
+    const mock: Mock = { shows: [show()], posts: [] };
+    await openAdmin(page, mock);
+    await page.getByRole("button", { name: /Morning Show/ }).first().click();
+    await page.getByLabel("Date to skip").fill("2026-12-22");
+    await page.getByRole("button", { name: "Add date" }).click();
+    await expect(page.getByText("The show does not air on that date.")).toBeVisible();
+    await page.getByLabel("Date to skip").fill("2026-12-28");
+    await page.getByRole("button", { name: "Add date" }).click();
+    mock.fail = true;
+    await page.getByRole("button", { name: "Save show" }).click();
+    await expect(page.getByText("The calendar below could not be updated.")).toBeVisible();
+    mock.fail = false;
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByText("The calendar below could not be updated.")).toHaveCount(0);
+  });
+
+  test("a phone month can add a show on an empty day", async ({ page }) => {
+    await openAdmin(page, { shows: [show()], posts: [] }, 375);
+    await page.getByRole("tab", { name: "Month" }).click();
+    await page.getByRole("button", { name: "New show on Thursday 24 December" }).click();
+    await expect(page.getByLabel("Date", { exact: true })).toHaveValue("2026-12-24");
+  });
+
   test("a failed read offers Try again", async ({ page }) => {
     const mock: Mock = { shows: [], posts: [], fail: true };
     await openAdmin(page, mock);

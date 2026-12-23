@@ -48,11 +48,11 @@ export interface AutoDjCursor {
 }
 
 export interface AutoDjStore {
+  /** Every channel that has a timeline. */
+  channels(): Promise<readonly string[]>;
   read(channelId: string): Promise<{ readonly revision: number; readonly stateJson: string | null }>;
   /** False when somebody else wrote since `expectedRevision` was read; nothing is written then. */
   save(channelId: string, stateJson: string, expectedRevision: number, nowUtcMs: number): Promise<boolean>;
-  /** Channels that have a timeline. */
-  channels(): Promise<readonly string[]>;
   channelExists(channelId: string): Promise<boolean>;
   /** Enabled playlists that hold at least one track. */
   playlists(limit: number): Promise<readonly AutoDjPlaylist[]>;

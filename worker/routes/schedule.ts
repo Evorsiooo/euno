@@ -42,6 +42,8 @@ export interface PublicSchedule {
   readonly timeZone: string;
   readonly fromUtcMs: number;
   readonly toUtcMs: number;
+  /** Later shows were left out because of the admin's list limit; `toUtcMs` is then the first one left out. */
+  readonly cut: boolean;
   readonly shows: readonly {
     readonly showId: string;
     readonly title: string;

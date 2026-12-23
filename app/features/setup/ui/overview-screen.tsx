@@ -25,9 +25,10 @@ function Step({ item, next, onNavigate }: { item: SetupItem; next: boolean; onNa
       <div className="flex min-w-0 flex-col">
         <a href={item.path} onClick={go(item.path, onNavigate)} className="min-h-touch content-center font-semibold break-anywhere text-fg underline-offset-4 hover:underline">
           {item.label}
-          <span className="sr-only">{item.done ? ", done" : next ? ", next step" : ", not done"}</span>
+          <span className="sr-only">{item.done === null ? "" : item.done ? ", done" : next ? ", next step" : ", not done"}</span>
         </a>
         <span className="text-caption break-anywhere text-fg-muted">{item.hint}</span>
+        {item.done === null ? <span className="text-caption font-semibold text-error">Could not check this step.</span> : null}
       </div>
     </li>
   );
@@ -63,7 +64,7 @@ function Body({ state, reload, showDone, onNavigate }: { state: SetupState; relo
     );
   }
   const finished = state.items.every((item) => item.done);
-  if (finished && !showDone) return <p className="min-w-0 text-fg-muted">Setup is complete.</p>;
+  if (finished && !showDone) return <p role="status" className="min-w-0 text-fg-muted">Setup is complete.</p>;
   return <Checklist items={state.items} onNavigate={onNavigate} />;
 }
 
@@ -77,11 +78,16 @@ export function OverviewScreen({ onNavigate, notice, station }: { onNavigate: (p
       <TopBar
         title="Overview"
         end={
-          finished ? (
-            <Button variant="secondary" onClick={() => setShowDone((v) => !v)}>
-              {showDone ? "Hide setup checklist" : "Show setup checklist"}
+          <>
+            {finished ? (
+              <Button variant="secondary" onClick={() => setShowDone((v) => !v)}>
+                {showDone ? "Hide setup checklist" : "Show setup checklist"}
+              </Button>
+            ) : null}
+            <Button variant="secondary" onClick={() => onNavigate("/admin/library")}>
+              Upload tracks
             </Button>
-          ) : undefined
+          </>
         }
       />
       <div className="min-w-0 px-3 py-6 tablet:px-5">

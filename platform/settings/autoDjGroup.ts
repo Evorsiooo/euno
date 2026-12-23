@@ -12,6 +12,8 @@ export const AUTO_DJ_GROUP = defineGroup(
     refillSeconds: int(300, 30, 3_600),
     lookaheadSeconds: int(900, 60, 7_200),
     maxNewItems: int(20, 1, 100),
+    /** After one refill, others wait this long unless the timeline has run out. 0 lets every request refill. */
+    refillGapSeconds: int(10, 0, 300),
     /** Most tracks read from the database to choose from, shared between the playlists. */
     maxCandidates: int(600, 20, 5_000),
     /** Most past plays remembered for repeat avoidance. */

@@ -128,6 +128,16 @@ describe("GET /api/timeline", () => {
     expect((await t.nowPlaying.read("default"))?.snapshot.mode).toBe("live");
   });
 
+  it("never writes over a live show's row, even one written just before", async () => {
+    const t = build();
+    const idle = { mode: "auto_dj", track: null, voiceLive: false } as const;
+    await t.nowPlaying.writeUnlessLive("default", idle, 1);
+    expect((await t.nowPlaying.read("default"))?.snapshot.mode).toBe("auto_dj");
+    await t.nowPlaying.write("default", { mode: "live", track: null, voiceLive: true }, 2);
+    await t.nowPlaying.writeUnlessLive("default", idle, 3);
+    expect((await t.nowPlaying.read("default"))?.snapshot.mode).toBe("live");
+  });
+
   it("plays the library between station IDs when the only playlist is an every-X one", async () => {
     const t = build();
     const id = await t.addTrack(1);
@@ -202,6 +212,21 @@ describe("a DJ changing the queue", () => {
     expect((await noted()).map((row) => [row.started_at_utc_ms, row.track_id])).toEqual(queued.items.map((item) => [item.startUtcMs, item.trackId]));
     await runtime.change("default", command("autodj.remove", { itemId: queued.items[1]!.itemId }), 6_000);
     expect((await (await t.get("/api/timeline")).json<Timeline>()).items[1]?.trackId).not.toBe(jingle);
+  });
+
+  it("drops a deleted track from what is still to come, and closes the gap", async () => {
+    const t = build();
+    await t.addTrack(1);
+    await t.addTrack(2);
+    await t.addTrack(3);
+    const runtime = createAutoDjRuntime(t.services, null, createPlayHistory(t.services));
+    const before = await (await t.get("/api/timeline")).json<Timeline>();
+    const gone = before.items[1]!.trackId;
+    await runtime.drop!([gone]);
+    const after = await (await t.get("/api/timeline")).json<Timeline>();
+    // What is already playing is left to the player; nothing later is that track.
+    expect(after.items[0]?.itemId).toBe(before.items[0]?.itemId);
+    expect(after.items.slice(1).map((item) => item.trackId)).not.toContain(gone);
   });
 
   it("keeps a track of a Jingle Mode playlist unnamed when a DJ queues it", async () => {

@@ -1,14 +1,15 @@
 // First: its Back listener must be added before anything that listens for Back, and screens now load later.
 import "./shared/ui/use-leave-guard";
-import { lazy, Suspense, useEffect, type ComponentType, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, type ComponentType, type ReactNode } from "react";
 import { SchedulePage } from "./features/schedule-public/ui/schedule-page";
 import { Replays } from "./widgets/replays";
 import { AuthPage } from "./widgets/auth-page";
 import { navigate, usePathname, useSearch } from "./navigation/location";
+import { CUSTOM_PAGES, type CustomPage } from "./customPages";
 import { findRoute } from "./navigation/registry";
 import { EmbedShell } from "./shells/embed-shell";
-import { FramePage, NotFoundPage } from "./shells/frame-page";
-import { applyAppearance, useStation } from "./entities/station/station";
+import { CustomFrame, FramePage, NotFoundPage } from "./shells/frame-page";
+import { applyAppearance, useStation, useStationKnown } from "./entities/station/station";
 import { Home } from "./widgets/home";
 import { LaterPage } from "./shells/later-page";
 import { ShellFrame } from "./shells/shell-frame";
@@ -109,20 +110,34 @@ function titleOf(route: ReturnType<typeof findRoute>): string {
   return route.kind === "auth" ? route.label : route.entry.label;
 }
 
+/** The page inside the frame: one of the app's screens, one of the station's own pages, or "not found". */
+function Content({ route, own }: { route: ReturnType<typeof findRoute>; own: CustomPage | undefined }) {
+  if (route?.kind === "page") return <Screen path={route.entry.path} title={route.entry.label} />;
+  if (own === undefined) return <NotFoundPage />;
+  return (
+    <CustomFrame title={own.title}>
+      <own.Page />
+    </CustomFrame>
+  );
+}
+
 /** The app root: picks the page frame for the address. The pages are empty frames until Phase 4. */
 export function App() {
   const pathname = usePathname();
   const station = useStation();
   const stationName = station.name;
+  const known = useStationKnown();
   // The design showcase sets its own theme to show both, so the station's default is left alone there.
-  useEffect(() => {
+  // Before the first paint, so the colours of the last visit never show wrong for a frame.
+  useLayoutEffect(() => {
     if (pathname !== SHOWCASE_PATH) applyAppearance(station, document.documentElement, findRoute(pathname)?.kind === "embed");
   }, [station, pathname]);
   const route = findRoute(pathname);
-  const pageTitle = titleOf(route);
+  const own = CUSTOM_PAGES.get(pathname);
+  const pageTitle = own?.title ?? titleOf(route);
   useEffect(() => {
-    document.title = `${pageTitle} - ${stationName}`;
-  }, [pageTitle, stationName]);
+    if (known) document.title = `${pageTitle} - ${stationName}`;
+  }, [pageTitle, stationName, known]);
 
   if (Showcase !== null && pathname === SHOWCASE_PATH) {
     return (
@@ -134,6 +149,9 @@ export function App() {
     );
   }
 
+  // A first visit shows nothing for a moment rather than another name and colours.
+  if (!known) return null;
+
   if (route?.kind === "embed") {
     return <EmbedShell />;
   }
@@ -143,7 +161,7 @@ export function App() {
   return (
     <TooltipProvider>
       <ShellFrame shell={route?.shell ?? "public"} pathname={pathname}>
-        {route === undefined ? <NotFoundPage /> : <Screen path={route.entry.path} title={route.entry.label} />}
+        <Content route={route} own={own} />
       </ShellFrame>
     </TooltipProvider>
   );

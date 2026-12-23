@@ -15,6 +15,7 @@ import {
 } from "../../../core";
 import { field } from "../session/json";
 import { requestLimit } from "../session/requestLimit";
+import { keepAnswer, keptAnswer } from "./kept";
 import { applyScreenTimings } from "./timings";
 
 /** The station's public look and the browser's request time limit, from the public settings read. */
@@ -78,10 +79,23 @@ function readAnswer(body: unknown): StationSettings {
   return stationFromAnswer(body);
 }
 
-let current: StationSettings = STATION_FALLBACK;
+/** The longest a first visit is held back for the station's name and colours, so they do not flash. */
+const FIRST_VISIT_HOLD_MS = 1_500;
+
+const last = keptAnswer();
+let current: StationSettings = last === null ? STATION_FALLBACK : readAnswer(last);
+/** False only on a first visit, until the read answered, failed or took too long. */
+let known = last !== null;
 let started = false;
 let running: AbortController | null = null;
 const listeners = new Set<() => void>();
+const tell = () => listeners.forEach((listener) => listener());
+
+function markKnown(): void {
+  if (known) return;
+  known = true;
+  tell();
+}
 
 /**
  * Reads the public settings. A newer read cancels an older one still running, so an old answer can never replace a new one.
@@ -94,16 +108,20 @@ function load(fresh: boolean): void {
   running = controller;
   const limit = requestLimit(controller.signal, current.requestTimeoutSeconds);
   fetch("/api/station-settings", { credentials: "same-origin", signal: limit.signal, ...(fresh ? { cache: "reload" as const } : {}) })
-    .then(async (response) => (response.status === 200 ? readAnswer(await response.json().catch(() => null)) : null))
-    .then((next) => {
-      if (next === null || controller.signal.aborted) return;
-      current = next;
-      for (const listener of listeners) listener();
+    .then(async (response): Promise<unknown> => (response.status === 200 ? response.json().catch(() => null) : null))
+    .then((body) => {
+      if (body === null || controller.signal.aborted) return;
+      keepAnswer(body);
+      current = readAnswer(body);
+      known = true;
+      tell();
     })
     .catch(() => undefined)
     .finally(() => {
       limit.done();
-      if (running === controller) running = null;
+      if (running !== controller) return;
+      running = null;
+      markKnown();
     });
 }
 
@@ -112,6 +130,7 @@ export function subscribeStation(listener: () => void): () => void {
   listeners.add(listener);
   if (!started) {
     started = true;
+    if (!known) setTimeout(markKnown, FIRST_VISIT_HOLD_MS);
     load(false);
   }
   return () => listeners.delete(listener);
@@ -125,6 +144,11 @@ export function currentStation(): StationSettings {
 /** The station's name, tagline, time zone and request time limit. One shared read per page load. */
 export function useStation(): StationSettings {
   return useSyncExternalStore(subscribeStation, currentStation, () => STATION_FALLBACK);
+}
+
+/** Whether the name and colours are this station's own (or it is time to stop waiting for them). */
+export function useStationKnown(): boolean {
+  return useSyncExternalStore(subscribeStation, () => known, () => true);
 }
 
 /** Reads the public settings again, past the browser's stored answer (after the admin saved the Station page). */

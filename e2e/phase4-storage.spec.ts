@@ -5,7 +5,7 @@ import { openPage, THEMES, WIDTHS } from "./uiHelpers";
 
 const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 const main = { id: "primary", name: null as string | null, usable: true, provider: "s3", enabled: true, usedBytes: 2_340_000_000, softCapBytes: 10_000_000_000 };
-const settings = { primaryEnabled: true, primaryPriority: 0, primarySoftCapBytes: 10_000_000_000, maxAddedTargets: 5 };
+const settings = { primaryEnabled: true, primaryPriority: 0, primarySoftCapBytes: 10_000_000_000, maxAddedTargets: 5, warnAtPercent: 90 };
 
 async function mock(page: Page, targets = [main]): Promise<unknown[]> {
   const sent: unknown[] = [];

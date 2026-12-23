@@ -41,6 +41,8 @@ export interface AutoDjDeps {
   /** Notes the tracks just put on the timeline. */
   /** What now comes after a DJ's change, replacing what was noted for that time. */
   readonly requeued?: (channelId: string, afterUtcMs: number, tracks: readonly PlayedTrack[]) => Promise<void>;
+  /** False while another request has just refilled, so that many listeners do not all compute the same refill. */
+  readonly mayRefill?: (channelId: string, gapSeconds: number) => Promise<boolean>;
   /** Whether a live show is on. Without it, a pause stays until a DJ ends it. */
   readonly live?: (channelId: string) => Promise<boolean>;
   readonly played?: (channelId: string, tracks: readonly PlayedTrack[]) => Promise<void>;
@@ -222,6 +224,19 @@ function addedSince(before: AutoDjState, after: AutoDjState): readonly PlayedTra
   return after.items.filter((entry) => entry.item.startUtcMs > lastStart).map(playedOf);
 }
 
+/**
+ * Whether this request computes a refill: the timeline is low, nobody paused it, the channel exists (a visitor's made-up
+ * name must never create a row) and nobody else has just refilled. A station with nothing left to play never waits.
+ */
+async function turnToRefill(deps: AutoDjDeps, channelId: string, state: AutoDjState, now: number): Promise<boolean> {
+  const { refillSeconds, refillGapSeconds } = await deps.settings("autoDj");
+  const last = state.items.at(-1);
+  if (state.pausedAtUtcMs !== undefined || (last !== undefined && last.item.startUtcMs >= now + refillSeconds * 1_000)) return false;
+  if (channelId !== "default" && !(await deps.store.channelExists(channelId))) return false;
+  if (refillGapSeconds === 0 || last === undefined || last.item.startUtcMs + last.item.durationMs <= now) return true;
+  return (await deps.mayRefill?.(channelId, refillGapSeconds)) !== false;
+}
+
 export function makeAutoDjRuntime(deps: AutoDjDeps): AutoDjRuntime {
   /** Brings the channel's timeline up to date and returns it. Writes only when something changed. */
   const tick = async (channelId: string): Promise<{ state: AutoDjState; now: number }> => {
@@ -234,12 +249,8 @@ export function makeAutoDjRuntime(deps: AutoDjDeps): AutoDjRuntime {
       state = parseState(resumed.stateJson);
       revision = resumed.revision;
     }
-    const { refillSeconds } = await deps.settings("autoDj");
-    const last = state.items.at(-1);
-    const low = last === undefined || last.item.startUtcMs < now + refillSeconds * 1_000;
-    // An unknown channel name from a visitor must never create a row.
     try {
-      if (low && state.pausedAtUtcMs === undefined && (channelId === "default" || (await deps.store.channelExists(channelId)))) {
+      if (await turnToRefill(deps, channelId, state, now)) {
         const next = await extend(deps, channelId, state, now);
         if (next.added > 0) {
           const saved = await deps.store.save(channelId, JSON.stringify(next.state), revision, now);
@@ -298,6 +309,8 @@ export function createAutoDjRuntime(services: AppServices, pictures: PictureServ
         return null;
       }
     },
+    mayRefill: async (channelId, gapSeconds) =>
+      (await services.coordinator.checkAndIncrementRateLimit({ key: `autodj-refill:${channelId}`, maxRequests: 1, windowSeconds: gapSeconds })).allowed,
     played: (channelId, tracks) => history.record(channelId, tracks),
     requeued: (channelId, afterUtcMs, tracks) => history.replaceAfter(channelId, afterUtcMs, tracks),
     live: async (channelId) => {
