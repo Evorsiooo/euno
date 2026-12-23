@@ -7,11 +7,12 @@ import { Notice } from "../../../shared/ui/notice";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { Column, ColumnGroup, Panel, Workspace } from "../../../shared/ui/workspace";
 import type { MicState } from "../model/mic";
-import { endShow, studioDesk, studioMic, studioShow, useDjVoice, useMicLevel, useStudioDesk, useStudioMic, useStudioShow } from "../model/show";
+import { endShow, studioDesk, studioMic, studioShow, useDjVoice, useMicLevel, useStudioDesk, useStudioMic, useStudioShow, CHANNEL_ID } from "../model/show";
 import type { StudioState } from "../model/session";
 import { keyHint, useShortcut, useShortcuts } from "../model/shortcuts";
 import { useQueue } from "../model/useQueue";
 import { useCohost } from "../model/cohostShow";
+import { noLiveVoice } from "../model/voiceApi";
 import { AddPanel } from "./add-panel";
 import { CohostDesk, CohostList, CohostOffer } from "./cohost-panel";
 import { Decks, DeskLibrary } from "./desk-decks";
@@ -35,6 +36,16 @@ const PROBLEM = {
 
 function OffAir({ show, isAdmin, schedule }: { show: Extract<StudioState, { phase: "off" }>; isAdmin: boolean; schedule: ReactNode }) {
   const mic = useStudioMic();
+  const [noVoice, setNoVoice] = useState(false);
+  useEffect(() => {
+    let gone = false;
+    void noLiveVoice(CHANNEL_ID).then((none) => {
+      if (!gone) setNoVoice(none);
+    });
+    return () => {
+      gone = true;
+    };
+  }, []);
   return (
     <div className="mx-auto flex w-full max-w-180 min-w-0 flex-col gap-3 px-3 py-6 tablet:px-6">
       {mic === "refused" ? <Notice tone="error">{MIC_REFUSED}</Notice> : null}
@@ -42,7 +53,11 @@ function OffAir({ show, isAdmin, schedule }: { show: Extract<StudioState, { phas
       {show.problem === null ? null : <Notice tone={show.problem === "lost" ? "warn" : "error"}>{PROBLEM[show.problem]}</Notice>}
       <div className="flex min-w-0 flex-col gap-3 rounded-surface border border-line bg-surface p-5">
         <h2 className="text-title font-semibold break-anywhere">Ready when you are</h2>
-        <p className="break-anywhere text-fg-muted">Your microphone goes on air as soon as you press the button. Use headphones so the music does not echo into it. Until then, Auto-DJ plays.</p>
+        {noVoice ? (
+          <Notice tone="warn">Live voice is not available. You can still run a show, but listeners hear music only.</Notice>
+        ) : (
+          <p className="break-anywhere text-fg-muted">Your microphone goes on air as soon as you press the button. Use headphones so the music does not echo into it. Until then, Auto-DJ plays.</p>
+        )}
         <div className="flex flex-wrap items-center gap-3">
           <ConfirmDialog
             trigger={
@@ -52,7 +67,7 @@ function OffAir({ show, isAdmin, schedule }: { show: Extract<StudioState, { phas
               </Button>
             }
             title="Go live?"
-            description="Listeners will hear you."
+            description={noVoice ? "Listeners will not hear you. They hear music." : "Listeners will hear you."}
             confirmLabel="Go live"
             cancelLabel="Cancel"
             tone="primary"

@@ -8,7 +8,6 @@ import { TopBar } from "../../../shared/ui/top-bar";
 import { LogoForm } from "./logo-form";
 import { formFromAnswer, type StationForm } from "../model/stationForm";
 import { useGroupRules, type GroupRules } from "../../../entities/settings/useDescribed";
-import { NumberField } from "../../../shared/ui/number-field";
 import { ResetDefaults } from "../../../shared/ui/reset-defaults";
 import { useStationSettings, type SaveResult } from "../model/useStationSettings";
 
@@ -49,8 +48,7 @@ function Form({ initial, rules, saving, result, onSave }: { rules: GroupRules; i
           <option key={name} value={name} />
         ))}
       </datalist>
-      <NumberField label="Request time limit (seconds)" name="station-timeout" range={rules.range("requestTimeoutSeconds")} value={form.timeoutSeconds} onChange={set("timeoutSeconds")} hint="How long a screen waits for an answer before it gives up." />
-      {defaults === null ? null : <ResetDefaults page="station" onReset={() => setForm(defaults)} />}
+      {defaults === null ? null : <ResetDefaults page="station" onReset={() => setForm({ ...defaults, timeoutSeconds: form.timeoutSeconds })} />}
       <SaveBar result={result} dirty={saved.dirty(form)} saving={saving} onDiscard={() => setForm(saved.baseline)} />
     </form>
   );

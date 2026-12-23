@@ -29,6 +29,7 @@ export const GROUPS: Readonly<Record<string, readonly [title: string, about: str
   history: ["Play history", "How long the list of played tracks is kept."],
   replays: ["Replays", "Whether live shows are saved for replay, and the limits of what is kept."],
   server: ["Server", "Caching and time limits."],
+  station: ["Waiting for an answer", "How long a screen waits before it gives up."],
   http: ["Requests", "Which websites may call the station and how big a request may be."],
   rateLimits: ["Request limits", "How many times one visitor may do something in a set time."],
 };
@@ -57,6 +58,7 @@ const MODULE_LABELS: Readonly<Record<string, string>> = {
 };
 
 const LABELS: Readonly<Record<string, string>> = {
+  requestTimeoutSeconds: "Request time limit (seconds)",
   defaultTtlSeconds: "Time a DJ has to reconnect (seconds)",
   deadAirEnabled: "Watch for dead air",
   deadAirSeconds: "Silence that counts as dead air (seconds)",

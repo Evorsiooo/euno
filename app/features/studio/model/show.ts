@@ -19,7 +19,7 @@ import { voiceApi } from "./voiceApi";
 import { createStudioSession, type Remembered, type StudioState } from "./session";
 
 /** One station, one channel: the same id the public player listens on. */
-const CHANNEL_ID = "default";
+export const CHANNEL_ID = "default";
 const KEY = "euno:live-since";
 
 /** Per tab, so a reload carries on the show. Storage can be blocked; then a reload simply does not. */

@@ -138,6 +138,8 @@ describe("voice routes", () => {
       expect(res.status).toBe(503);
       expect(await res.json()).toEqual({ ok: false, error: { code: "SERVICE_UNAVAILABLE", message: "Voice unavailable" } });
     }
+    // The studio asks before Go live, so it can say there is no live voice.
+    expect(await (await none.post("/api/studio/voice/state", { channelId: "main" })).json()).toEqual({ ok: true, available: false });
     expect(await (await none.post("/api/voice/listen", { channelId: "main" })).json()).toEqual({ ok: true, status: "off" });
 
     const failing = new VoiceShowService({ router: rig().router, store: { load: () => Promise.reject(new Error("db-secret")) } as unknown as SqlVoiceSessionStore, log: () => undefined });
