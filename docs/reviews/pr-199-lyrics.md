@@ -22,3 +22,8 @@ Head `2725ef6`. Verdict: **BLOCK** (two small fixes).
 
 ## Screens
 Looked at the builder's screenshots (phone 375 and desktop 1280): words under Now playing with the current line marked, and the lyrics block on a Library track. Long words wrap, nothing overflows, same layout as the other module blocks. I did not render my own, and there is no screenshot of the Modules page settings.
+
+## Re-check at e5023a8
+**PASS**, with two things before merging: merge main (PR 196 landed; `modules/client.ts` and `modules/server.ts` conflict) and get CI green, which had not run on this head.
+- Author is Evorsiooo. Empty answers are no-store (tested by the new unit test). Words are shown and asked for at full quality only, and the module description names lrclib.net.
+- Typecheck, lint, 1636 unit tests and 61 related chromium specs pass.

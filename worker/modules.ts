@@ -61,6 +61,18 @@ const NO_COVERS: ModuleContext["coverUrls"] = () => Promise.resolve(new Map());
 export function moduleContext(services: AppServices, modules: readonly ServerModule[], senderKey = noSender, queue = NO_QUEUE, coverUrls = NO_COVERS): ModuleContext {
   const context: ModuleContext = {
     senderKey,
+    describeTracks: async (ids) => {
+      if (ids.length === 0) return new Map();
+      const { rows } = await services.usage.database.query<{ id: string; title: string; artist: string }>(
+        `SELECT id, title, artist FROM tracks WHERE id IN (${ids.map(() => "?").join(", ")})`,
+        ids,
+      );
+      return new Map(rows.map((row) => [row.id, { title: row.title, artist: row.artist }]));
+    },
+    describeReplay: async (id) => {
+      const { rows } = await services.usage.database.query<{ title: string }>("SELECT title FROM replays WHERE id = ?", [id]);
+      return rows[0]?.title ?? null;
+    },
     queue,
     coverUrls,
     database: services.usage.database,
