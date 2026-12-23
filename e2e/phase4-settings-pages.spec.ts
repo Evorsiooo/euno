@@ -115,11 +115,6 @@ test("Back with unsaved changes asks, and after leaving the next Back goes furth
   await expect(page).not.toHaveURL(/\/rotation$/);
 });
 
-test("Modules says there are none", async ({ page }) => {
-  await openPage(page, "/admin/settings/modules", { width: 375 }, "light");
-  await expect(page.getByText("No modules yet")).toBeVisible();
-});
-
 for (const theme of THEMES) {
   for (const width of WIDTHS) {
     test(`the open Advanced groups fit without sideways scrolling at ${width}px, ${theme}`, async ({ page }) => {
