@@ -25,6 +25,8 @@ export type AuditAction =
   | "replay.delete"
   | "playlist.tracks_change"
   | "library.upload_finish"
+  | "ingest.key_create"
+  | "ingest.key_delete"
   | "schedule.show_save"
   | "schedule.show_delete"
   | "picture.set"

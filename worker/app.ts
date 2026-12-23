@@ -44,6 +44,7 @@ import { createApiRoutes } from "./routes";
 import { SERVER_MODULES } from "../modules/server";
 import type { ServerModule } from "../modules/serverTypes";
 import { createModuleRoutes, moduleLimit } from "./modules";
+import { createModuleIngest } from "./moduleIngest";
 import { createModuleQueue } from "./moduleQueue";
 import type { UsageRuntime } from "./services";
 import type { StudioSessionService } from "./studioSessions";
@@ -316,6 +317,6 @@ export function createApp(
     resolveCleanupAdmin: () =>
       cleanup === null ? null : { settingsStore: cleanup.settingsStore, invalidate: cleanup.invalidate },
   });
-  registerRoutes(app, [...routes, ...createModuleRoutes<AppBindings>(services, modules, createSenderKey(services, config), createModuleQueue(services, autoDj), async (ids) => (await library.coverUrls?.(ids)) ?? new Map<string, string>())], createRuntimeDeps(services, config, auth, modules));
+  registerRoutes(app, [...routes, ...createModuleRoutes<AppBindings>(services, modules, createSenderKey(services, config), { queue: createModuleQueue(services, autoDj), coverUrls: async (ids) => (await library.coverUrls?.(ids)) ?? new Map<string, string>(), ingest: createModuleIngest(services, upload, playlists) })], createRuntimeDeps(services, config, auth, modules));
   return app;
 }

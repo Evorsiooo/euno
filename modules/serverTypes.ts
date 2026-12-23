@@ -1,4 +1,4 @@
-import type { Coordinator, Database, ObjectStorage } from "../platform/contracts";
+import type { Coordinator, Database, FinishItem, FinishResult, ObjectStorage, PlaylistDraft, StartFile, StartResult } from "../platform/contracts";
 import type { RateLimitValue, SettingsGroup } from "../platform/settings/fields";
 import type { CoordinatorRateLimitPolicy, RegisteredRoute } from "../worker/http/defineRoute";
 import type { ModuleManifest } from "./types";
@@ -11,6 +11,21 @@ export interface ModuleQueue {
   append(channelId: string, trackId: string): Promise<boolean>;
   /** The DJ on air puts a song next. `not_yours`: somebody else holds the show. `desk`: the decks are on. */
   playNext(channelId: string, trackId: string, userId: string): Promise<"ok" | "not_yours" | "desk" | "unavailable">;
+}
+
+/** Adding music the way the Library's upload screen does, for a module that brings it in from elsewhere. */
+export interface ModuleIngest {
+  /** Whether a locally stored account may still add music: it exists and is an administrator. */
+  isAdmin(userId: string): Promise<boolean>;
+  /** Whether the account is stored here at all (a sign-in from another site is not). */
+  isLocalAccount(userId: string): Promise<boolean>;
+  limits(): Promise<{ readonly maxFilesPerRequest: number; readonly maxUploadBytes: number; readonly maxTrackMs: number; readonly maxTagLength: number; readonly maxTracksPerChange: number }>;
+  /** Null when the host has no object storage. */
+  start(userId: string, files: readonly StartFile[]): Promise<readonly StartResult[] | null>;
+  finish(userId: string, items: readonly FinishItem[]): Promise<readonly FinishResult[] | null>;
+  playlists(): Promise<readonly { readonly id: string; readonly name: string }[]>;
+  createPlaylist(draft: PlaylistDraft): Promise<{ readonly result: "done"; readonly id: string } | { readonly result: "invalid" | "limit" | "fallback_taken" | "not_found" }>;
+  addTracks(playlistId: string, trackIds: readonly string[]): Promise<{ readonly result: "done"; readonly added: number } | { readonly result: "invalid" | "limit" | "not_found" }>;
 }
 
 /** What the app hands a module's routes. A module reaches nothing else. */
@@ -32,6 +47,7 @@ export interface ModuleContext {
   /** The saved values of one of the module's own settings groups, or its defaults. */
   readonly readSettings: <T>(group: SettingsGroup<T>) => Promise<T>;
   readonly queue: ModuleQueue;
+  readonly ingest: ModuleIngest;
   /** The cover pictures of Library tracks. A track without one is left out. */
   readonly coverUrls: (ids: readonly string[]) => Promise<ReadonlyMap<string, string>>;
   /** True when optional writes of this size should be skipped: the database is near a usage limit. */

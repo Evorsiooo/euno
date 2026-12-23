@@ -51,6 +51,8 @@ const SENTENCES: Readonly<Record<AuditAction, (target: string | null) => string>
   "replay.edit": () => "Changed a replay",
   "replay.delete": () => "Deleted a replay",
   "playlist.tracks_change": () => "Changed the tracks of a playlist",
+  "ingest.key_create": (t) => `Made the upload key ${t ?? ""}`.trim(),
+  "ingest.key_delete": () => "Removed an upload key",
   "library.upload_finish": (t) => `Finished uploading ${t ?? "some"} ${t === "1" ? "file" : "files"}`,
   "schedule.show_save": () => "Saved a show",
   "schedule.show_delete": () => "Removed a show",

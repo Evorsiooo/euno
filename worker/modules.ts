@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ServerModule, ModuleContext, ModuleQueue, ModuleSignals } from "../modules/serverTypes";
+import type { ServerModule, ModuleContext, ModuleIngest, ModuleQueue, ModuleSignals } from "../modules/serverTypes";
 import { activeModules } from "../modules/registry";
 import type { Migration } from "../platform/db/migrator";
 import { hasPermission } from "../platform/contracts";
@@ -58,7 +58,18 @@ const NO_QUEUE: ModuleQueue = { show: () => Promise.resolve(null), append: () =>
 
 const NO_COVERS: ModuleContext["coverUrls"] = () => Promise.resolve(new Map());
 
-export function moduleContext(services: AppServices, modules: readonly ServerModule[], senderKey = noSender, queue = NO_QUEUE, coverUrls = NO_COVERS): ModuleContext {
+const unwired = () => Promise.reject(new Error("this host wires no way to add music"));
+const NO_INGEST: ModuleIngest = { isAdmin: unwired, isLocalAccount: unwired, limits: unwired, start: unwired, finish: unwired, playlists: unwired, createPlaylist: unwired, addTracks: unwired };
+
+/** What the app wires to a module's routes beyond its own services. */
+export interface ModuleHost {
+  readonly queue?: ModuleQueue;
+  readonly coverUrls?: ModuleContext["coverUrls"];
+  readonly ingest?: ModuleIngest;
+}
+
+export function moduleContext(services: AppServices, modules: readonly ServerModule[], senderKey = noSender, host: ModuleHost = {}): ModuleContext {
+  const { queue = NO_QUEUE, coverUrls = NO_COVERS, ingest = NO_INGEST } = host;
   const context: ModuleContext = {
     senderKey,
     describeTracks: async (ids) => {
@@ -75,6 +86,7 @@ export function moduleContext(services: AppServices, modules: readonly ServerMod
     },
     queue,
     coverUrls,
+    ingest,
     database: services.usage.database,
     coordinator: services.coordinator,
     storage: services.storage ?? null,
@@ -129,9 +141,9 @@ function settingsRoutes<TBindings>(services: AppServices, id: string, group: Set
 }
 
 /** The module's own routes, each behind the switch. A path outside the module's prefix stops the start. */
-function ownRoutes<TBindings>(services: AppServices, modules: readonly ServerModule[], module: ServerModule, senderKey: ModuleContext["senderKey"], queue: ModuleQueue, coverUrls: ModuleContext["coverUrls"]): readonly RegisteredRoute<TBindings>[] {
+function ownRoutes<TBindings>(services: AppServices, modules: readonly ServerModule[], module: ServerModule, senderKey: ModuleContext["senderKey"], host: ModuleHost): readonly RegisteredRoute<TBindings>[] {
   const { id, apiPrefix } = module.manifest;
-  return (module.routes?.<TBindings>(moduleContext(services, modules, senderKey, queue, coverUrls)) ?? []).map((route) => {
+  return (module.routes?.<TBindings>(moduleContext(services, modules, senderKey, host)) ?? []).map((route) => {
     if (!route.path.startsWith(`${apiPrefix}/`)) throw new Error(`Module ${id} has a route outside ${apiPrefix}: ${route.path}`);
     return {
       ...route,
@@ -142,9 +154,9 @@ function ownRoutes<TBindings>(services: AppServices, modules: readonly ServerMod
 }
 
 /** Every route the modules add to the app. */
-export function createModuleRoutes<TBindings>(services: AppServices, modules: readonly ServerModule[], senderKey: ModuleContext["senderKey"], queue: ModuleQueue = NO_QUEUE, coverUrls: ModuleContext["coverUrls"] = NO_COVERS): readonly RegisteredRoute<TBindings>[] {
+export function createModuleRoutes<TBindings>(services: AppServices, modules: readonly ServerModule[], senderKey: ModuleContext["senderKey"], host: ModuleHost = {}): readonly RegisteredRoute<TBindings>[] {
   return modules.flatMap((module) => [
     ...(module.settings === undefined ? [] : settingsRoutes<TBindings>(services, module.manifest.id, module.settings)),
-    ...ownRoutes<TBindings>(services, modules, module, senderKey, queue, coverUrls),
+    ...ownRoutes<TBindings>(services, modules, module, senderKey, host),
   ]);
 }

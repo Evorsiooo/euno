@@ -33,7 +33,7 @@ Removing `euno-radio` eliminates any mandatory VPS for downloading, probing, or 
 
 4. **Playlist Imports, AzuraCast Migration & Optional Companion (`modules/importers`):**
    - Core `euno` handles browser file/folder uploads (zero VPS), including importing **`.m3u` / `.pls` playlists** alongside audio folders so switchers keep existing playlist groupings.
-   - Expose an authenticated **Bulk Ingest API contract** (`modules/importers`) supporting:
+   - Expose an authenticated **Bulk Ingest API contract** (`modules/importers`). **As built** (decided 2026-12-23): under `/api/modules/importers/v1`, with `Authorization: Bearer <key>`: `GET limits`, `POST upload/start`, `POST upload/finish`, `GET playlists`, `POST playlists`, `POST playlists/tracks`. Upload start and finish take the same bodies and follow the same checks as the Library screen. An admin makes and removes keys on the Modules page; only a key's SHA-256 is stored. A key made by an account stored here stops working when that account is no longer an administrator; one made by someone signed in from another site lasts until removed. The API supports:
      - An **AzuraCast migration adapter** (backup/read-only API export mapping playlists, rotation rules, schedules/timezones, metadata, cues, LRC lyrics, and DJ accounts, flagging any unsupported VPS-only items clearly).
      - An optional zero-VPS **local companion CLI/app** (running on the admin/DJ's own machine for YouTube video/playlist `yt-dlp` imports + `Prepare`, large CORS-locked migrations, and local Mixxx/BUTT DJ audio bridging) or an optional self-hosted importer.
 
