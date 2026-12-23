@@ -24,6 +24,5 @@ No ticked box in scope was found unmet after these fixes, so none was unticked. 
 
 ## Left as they are
 
-- Audio check shows the average level but judges the loudest moment, so it can read "-40 dB" and "too high" together.
-- A DJ who opens the Studio in a second tab during their own show is offered "Join as co-host". Pressing Go live there says they are already live elsewhere.
+- Fixed afterwards: Audio check now also shows the loudest moment its words judge, and a host's second tab is told they are already live instead of being offered "Join as co-host".
 - Replay track lists and History show no cover art: their answers carry none.

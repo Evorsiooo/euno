@@ -6,7 +6,6 @@ for (let copy = 0; copy < 6; copy += 1) {
   test(`diag dialog focus ${copy}`, async ({ page, browserName }) => {
     test.skip(browserName !== "webkit");
     test.setTimeout(240_000);
-    await openPage(page, SHOWCASE_PATH, { width: 375, height: 800 }, "light");
     const state = () =>
       page.evaluate(() => {
         const a = document.activeElement;
@@ -16,7 +15,8 @@ for (let copy = 0; copy < 6; copy += 1) {
     const frame = () =>
       page.evaluate(() => Promise.race([new Promise((r) => requestAnimationFrame(() => r("frame"))), new Promise((r) => setTimeout(() => r("no frame in 1s"), 1000))]));
     let stuck = 0;
-    for (let round = 0; round < 20 && stuck < 3; round += 1) {
+    for (let round = 0; round < 25 && stuck < 3; round += 1) {
+      await openPage(page, SHOWCASE_PATH, { width: 375, height: 800 }, "light");
       const trigger = page.getByRole("button", { name: "Dialog 3", exact: true });
       await trigger.focus();
       await page.keyboard.press("Enter");

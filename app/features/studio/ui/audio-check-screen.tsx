@@ -16,6 +16,13 @@ export function levelWords(peakDb: number | null, { micLowDb, micHighDb }: Pick<
   return peakDb < micLowDb ? "Input level is too low" : "Input level is good";
 }
 
+/** The level now, and the loudest moment of the last seconds, which is what the words below judge. */
+export function levelNumbers(rmsDb: number | null, peakDb: number | null): string {
+  if (rmsDb === null) return "No reading yet";
+  const now = `${Math.round(rmsDb)} dB`;
+  return peakDb === null ? now : `${now} · loudest ${Math.round(peakDb)} dB`;
+}
+
 /** The meter shows the top 60 dB under full scale. */
 const onMeter = (db: number) => Math.min(100, Math.max(0, Math.round(((db + 60) / 60) * 100)));
 
@@ -23,7 +30,7 @@ function Ready({ check, settings, onDevice }: { check: Extract<Check, { status: 
   return (
     <>
       <SelectField label="Input" value={check.inputId} onChange={(event) => onDevice(event.target.value)} options={check.inputs.map((i) => ({ value: i.id, label: i.name }))} />
-      <Meter label="Level" value={check.rmsDb === null ? 0 : onMeter(check.rmsDb)} text={check.rmsDb === null ? "No reading yet" : `${Math.round(check.rmsDb)} dB`} />
+      <Meter label="Level" value={check.rmsDb === null ? 0 : onMeter(check.rmsDb)} text={levelNumbers(check.rmsDb, check.peakDb)} />
       <p className="text-fg">{levelWords(check.peakDb, settings)}</p>
     </>
   );

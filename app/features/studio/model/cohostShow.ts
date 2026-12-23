@@ -88,6 +88,26 @@ export function useShowIsLive(): boolean {
   return live;
 }
 
+/**
+ * While a show is on, whether it is this account's own (the person is live in another tab or on another device). Only the
+ * host is given the list of co-hosts, so asking for it tells. "unknown" until the answer arrives.
+ */
+export function useLiveShowOwner(live: boolean): "mine" | "other" | "unknown" {
+  const [owner, setOwner] = useState<"mine" | "other" | "unknown">("unknown");
+  useEffect(() => {
+    if (!live) return;
+    let stopped = false;
+    void post("/api/studio/cohosts/list", { channelId: CHANNEL_ID }).then((body) => {
+      if (!stopped) setOwner(body === null ? "other" : "mine");
+    });
+    return () => {
+      stopped = true;
+      setOwner("unknown");
+    };
+  }, [live]);
+  return owner;
+}
+
 export type ListedCohost = { readonly userId: string; readonly name: string };
 
 /** The co-hosts of this DJ's show, asked for as often as the voice is checked, and the way to take one out. */
