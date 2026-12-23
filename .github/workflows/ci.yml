@@ -106,6 +106,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # The oldest browsers Euno serves do not know light-dark(); the build must have rewritten it.
+      - run: "! grep -rq 'light-dark(' dist/client/assets --include='*.css'"
       - run: npm run build:no-modules
       # The Node host bundle (the container's entry point); it needs no account either.
       - run: npm run build:node
