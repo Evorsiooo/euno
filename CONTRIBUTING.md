@@ -61,7 +61,7 @@ How to apply these rules (checklist, wording, accessibility numbers, density per
 GitHub Actions (`.github/workflows/`) runs these checks on every pull request and every push to `main`; a pull request should not merge while one fails:
 
 - `ci.yml`: `typecheck`, `lint`, `lint:styles`, `test`, `build`, `build:no-modules`, `deploy:dry-run`, and `test:e2e` on Chromium and WebKit (each browser is its own job). No job needs a secret. `deploy:dry-run` only packages the Cloudflare Worker and never contacts Cloudflare.
-- `mutation.yml`: `test:mutation` (StrykerJS, break threshold 70). It is the slowest check, so it runs weekly, on demand, and on pushes to `main` that touch `core/`, `worker/http/defineRoute.ts`, or `tests/`, not on every pull request. Run `npm run test:mutation` locally before a change to `core/` and fix any drop below the threshold.
+- `mutation.yml`: `test:mutation` (StrykerJS, break threshold 70). It is the slowest check, so it runs weekly, on demand, and on pushes to `main` that touch `core/`, `worker/http/defineRoute.ts`, or `tests/`, not on every pull request. CI runs it in six parts and applies the pass mark to their sum; a run that has started is not cancelled by a newer merge. Run `npm run test:mutation` locally before a change to `core/` and fix any drop below the threshold.
 
 Do not weaken a check, skip a test, or raise a threshold to turn CI green; fix the cause.
 

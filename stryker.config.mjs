@@ -1,5 +1,7 @@
+import { globSync } from "node:fs";
+
 /** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
-export default {
+const config = {
   packageManager: "npm",
   testRunner: "vitest",
   plugins: ["@stryker-mutator/vitest-runner"],
@@ -83,3 +85,19 @@ export default {
     break: 70,
   },
 };
+
+// CI splits the run into parts that each finish in time: MUTATION_SHARD="2/6" takes every sixth file, starting at the
+// second. A part never fails on its score; `scripts/mutation-score.mjs` adds the parts up and applies the pass mark.
+const shard = process.env.MUTATION_SHARD;
+if (shard) {
+  const [part, parts] = shard.split("/").map(Number);
+  const excluded = new Set(config.mutate.filter((p) => p.startsWith("!")).map((p) => p.slice(1)));
+  // A set: some files are named twice (by name and by a pattern), and must be counted once.
+  const matched = config.mutate.filter((p) => !p.startsWith("!")).flatMap((p) => globSync(p));
+  const files = [...new Set(matched.map((file) => file.replaceAll("\\", "/")))].filter((file) => !excluded.has(file)).sort();
+  config.mutate = files.filter((_, index) => index % parts === part - 1);
+  config.reporters = [...config.reporters, "json"];
+  config.thresholds = { ...config.thresholds, break: 0 };
+}
+
+export default config;
