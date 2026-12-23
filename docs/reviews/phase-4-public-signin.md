@@ -25,7 +25,7 @@ An independent review blocked the first version (before Play, the named track co
 
 ## Boxes
 
-No ticked box in scope was found unmet after these fixes, so none was unticked. Still open in scope: no flash of the default look before the public read answers, and the embed's plain backdrop on a first visit.
+No ticked box in scope was found unmet after these fixes, so none was unticked. Still open in scope: no flash of the default look before the public read answers; the embed theme box (plain backdrop on a first visit); the address and 200% text boxes (PR 187); Jingle Mode for webhooks and play logs, which are not built.
 
 ## Left as they are
 
