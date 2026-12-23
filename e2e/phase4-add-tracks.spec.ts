@@ -151,6 +151,17 @@ test("the screen says where to drop while files are held over it", async ({ page
   await expect(page.getByTestId("drop-overlay")).toContainText("Drop to add tracks");
   await heading.dispatchEvent("dragleave", { dataTransfer: files });
   await expect(page.getByTestId("drop-overlay")).toHaveCount(0);
+  // Over the menu too: dropping anywhere in the window adds, so the browser never opens the file instead.
+  const menu = page.getByRole("link", { name: "Playlists" });
+  await menu.dispatchEvent("dragover", { dataTransfer: files });
+  await expect(page.getByTestId("drop-overlay")).toBeVisible();
+  await menu.dispatchEvent("dragleave", { dataTransfer: files });
+  await expect(page.getByTestId("drop-overlay")).toHaveCount(0);
+  // Something dragged from the page itself (a picture) is not an upload.
+  await heading.dispatchEvent("dragstart", { dataTransfer: files });
+  await heading.dispatchEvent("dragover", { dataTransfer: files });
+  await expect(page.getByTestId("drop-overlay")).toHaveCount(0);
+  await heading.dispatchEvent("dragend", { dataTransfer: files });
   // Dragged text is not a file: nothing is offered.
   const text = await page.evaluateHandle(() => {
     const transfer = new DataTransfer();

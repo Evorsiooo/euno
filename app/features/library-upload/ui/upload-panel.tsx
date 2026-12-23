@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { droppedFiles } from "../model/droppedFiles";
 import { overallProgress, timeLeft } from "../model/progress";
 import { Button } from "../../../shared/ui/button";
@@ -38,31 +38,53 @@ export function AddTracksButton({ onChoose }: { onChoose: (files: readonly File[
 }
 
 /**
- * Lets files and folders be dropped anywhere on the screen, and says so while files are held over it. A drop that holds
- * no files does nothing.
+ * Lets files and folders be dropped anywhere in the window while this screen is open, and says so while files are held
+ * over it. A drop that holds no files does nothing, and neither does dragging something that is already on the page
+ * (a picture, say).
  */
-export function DropArea({ onChoose, children }: { onChoose: (files: readonly File[]) => void; children: ReactNode }) {
+function useFileDrop(onChoose: (files: readonly File[]) => void): boolean {
   const [over, setOver] = useState(false);
-  const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes("Files");
-  return (
-    <div
-      className="relative flex min-w-0 flex-1 flex-col"
-      onDragOver={(event) => {
+  const choose = useRef(onChoose);
+  choose.current = onChoose;
+  useEffect(() => {
+    let fromPage = false;
+    const hasFiles = (event: DragEvent) => !fromPage && event.dataTransfer?.types.includes("Files") === true;
+    const handlers = {
+      dragstart: () => {
+        fromPage = true;
+      },
+      dragend: () => {
+        fromPage = false;
+      },
+      dragover: (event: DragEvent) => {
         if (!hasFiles(event)) return;
         event.preventDefault();
         setOver(true);
-      }}
-      onDragLeave={(event) => {
-        // Moving between the things inside the area leaves one and enters another: that is still over the area.
-        if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setOver(false);
-      }}
-      onDrop={(event) => {
+      },
+      dragleave: (event: DragEvent) => {
+        // Nothing entered: the pointer left the window. Moving between things on the page names the one entered.
+        if (event.relatedTarget === null) setOver(false);
+      },
+      drop: (event: DragEvent) => {
         setOver(false);
-        if (!hasFiles(event)) return;
+        if (!hasFiles(event) || event.dataTransfer === null) return;
         event.preventDefault();
-        void droppedFiles(event.dataTransfer).then((files) => (files.length > 0 ? onChoose(files) : undefined));
-      }}
-    >
+        void droppedFiles(event.dataTransfer).then((files) => (files.length > 0 ? choose.current(files) : undefined));
+      },
+    } as const;
+    const all = Object.entries(handlers) as [keyof typeof handlers, (event: DragEvent) => void][];
+    for (const [type, run] of all) window.addEventListener(type, run);
+    return () => {
+      for (const [type, run] of all) window.removeEventListener(type, run);
+    };
+  }, []);
+  return over;
+}
+
+export function DropArea({ onChoose, children }: { onChoose: (files: readonly File[]) => void; children: ReactNode }) {
+  const over = useFileDrop(onChoose);
+  return (
+    <div className="flex min-w-0 flex-1 flex-col">
       {children}
       {over ? (
         // Only a picture of what will happen: the Add tracks button does the same for a keyboard or a screen reader.
