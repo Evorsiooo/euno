@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { withQuery, type Addressed } from "../../../shared/ui/address";
 import { Button } from "../../../shared/ui/button";
 import { cx } from "../../../shared/ui/cx";
 import { Avatar } from "../../../shared/ui/media";
@@ -100,21 +101,24 @@ function Body({ state, filter, reload, more, onManage }: { state: UserListState;
 }
 
 /** The Admin "DJs and users" screen (ux-spec 5.5): who can do what. */
-export function UsersScreen() {
-  const [filter, setFilter] = useState<RoleFilter>("all");
+export function UsersScreen({ search, onNavigate }: Addressed) {
+  const query = new URLSearchParams(search);
+  const filter = FILTERS.find((item) => item.id === query.get("role"))?.id ?? "all";
+  const name = query.get("user");
+  const go = (role: string, user: string | null) => onNavigate(withQuery("/admin/users", { role: role === "all" ? null : role, user }), { keepScroll: true });
   const { state, reload, more } = useUserList(filter);
   const [creating, setCreating] = useState(false);
   const [opened, setOpened] = useState<UserRow | null>(null);
   // The row as last loaded. If a change makes it leave the filtered list, the dialog stays open on the row as it was
   // opened, so the person still reads "Role saved." instead of the dialog vanishing.
-  const managing = (state.status === "ready" ? state.users.find((u) => u.username === opened?.username) : undefined) ?? opened;
+  const managing = name === null ? null : ((state.status === "ready" ? state.users.find((u) => u.username === name) : undefined) ?? (opened?.username === name ? opened : null));
   return (
     <>
       <TopBar
         title="DJs and users"
         tools={
           <div className="min-w-0 basis-full *:w-full tablet:basis-auto">
-            <Tabs variant="segmented" label="Filter by role" items={FILTERS} onValueChange={(id) => setFilter(id as RoleFilter)} />
+            <Tabs variant="segmented" label="Filter by role" items={FILTERS} value={filter} onValueChange={(id) => go(id, null)} />
           </div>
         }
         end={
@@ -125,10 +129,13 @@ export function UsersScreen() {
         }
       />
       <div className="min-w-0 flex-1 bg-surface">
-        <Body state={state} filter={filter} reload={reload} more={more} onManage={setOpened} />
+        <Body state={state} filter={filter} reload={reload} more={more} onManage={(row) => {
+          setOpened(row);
+          go(filter, row.username);
+        }} />
       </div>
       <CreateUserDialog open={creating} onOpenChange={setCreating} onCreated={reload} />
-      <ManageUserDialog user={managing} onClose={() => setOpened(null)} onChanged={reload} />
+      <ManageUserDialog user={managing} onClose={() => go(filter, null)} onChanged={reload} />
     </>
   );
 }

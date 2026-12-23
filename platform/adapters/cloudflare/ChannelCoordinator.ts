@@ -1,3 +1,4 @@
+import { DURABLE_OBJECTS_PROVIDER } from "../usage/hostSources";
 import { DurableObject } from "cloudflare:workers";
 import type { LeaseAcquireResult, LeaseRequest, LeaseState, RateLimitRequest, RateLimitResult, UsageIncrement, UsageReading } from "../../contracts";
 import { validateLeaseRequest, validateRateLimitRequest } from "../coordinator/validate";
@@ -30,6 +31,9 @@ interface UsageCounterRow extends Record<string, SqlStorageValue> {
  * strongly consistent without consuming Workers KV's 1,000 writes/day limit.
  */
 export class ChannelCoordinator extends DurableObject<Env> {
+  /** Rows this object wrote since they were last added to the counters. Lost if the object is evicted first. */
+  private rowsWritten = 0;
+
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     // Schema initialization runs once inside blockConcurrencyWhile before any RPC method executes.
@@ -87,13 +91,12 @@ export class ChannelCoordinator extends DurableObject<Env> {
         if (existing.holder_id !== request.holderId) {
           return { acquired: false, currentHolderId: existing.holder_id, expiresAtUtcMs: existing.expires_at_utc_ms, epoch: existing.epoch };
         }
-        this.ctx.storage.sql.exec("UPDATE channel_leases SET expires_at_utc_ms = ? WHERE channel_id = ?", nextExpiryUtcMs, request.channelId);
+        this.write("UPDATE channel_leases SET expires_at_utc_ms = ? WHERE channel_id = ?", nextExpiryUtcMs, request.channelId);
         return { acquired: true, currentHolderId: request.holderId, expiresAtUtcMs: nextExpiryUtcMs, epoch: existing.epoch };
       }
 
       const epoch = Math.max((existing?.epoch ?? 0) + 1, nowUtcMs);
-      this.ctx.storage.sql.exec(
-        `INSERT INTO channel_leases (channel_id, holder_id, expires_at_utc_ms, epoch)
+      this.write(`INSERT INTO channel_leases (channel_id, holder_id, expires_at_utc_ms, epoch)
          VALUES (?, ?, ?, ?)
          ON CONFLICT(channel_id) DO UPDATE SET holder_id = excluded.holder_id, expires_at_utc_ms = excluded.expires_at_utc_ms, epoch = excluded.epoch`,
         request.channelId,
@@ -122,8 +125,7 @@ export class ChannelCoordinator extends DurableObject<Env> {
       if (existing.holder_id !== request.holderId) {
         return { acquired: false, currentHolderId: existing.holder_id, expiresAtUtcMs: existing.expires_at_utc_ms, epoch: existing.epoch };
       }
-      this.ctx.storage.sql.exec(
-        "UPDATE channel_leases SET expires_at_utc_ms = ? WHERE channel_id = ? AND holder_id = ?",
+      this.write("UPDATE channel_leases SET expires_at_utc_ms = ? WHERE channel_id = ? AND holder_id = ?",
         nextExpiryUtcMs,
         request.channelId,
         request.holderId,
@@ -155,7 +157,7 @@ export class ChannelCoordinator extends DurableObject<Env> {
       if (existing === undefined || existing.expires_at_utc_ms <= nowUtcMs || existing.holder_id !== holderId) {
         return false;
       }
-      this.ctx.storage.sql.exec("UPDATE channel_leases SET expires_at_utc_ms = 0 WHERE channel_id = ? AND holder_id = ?", channelId, holderId);
+      this.write("UPDATE channel_leases SET expires_at_utc_ms = 0 WHERE channel_id = ? AND holder_id = ?", channelId, holderId);
       return true;
     });
   }
@@ -172,7 +174,7 @@ export class ChannelCoordinator extends DurableObject<Env> {
       if (existing === undefined) {
         return false;
       }
-      this.ctx.storage.sql.exec("UPDATE channel_leases SET expires_at_utc_ms = 0 WHERE channel_id = ?", channelId);
+      this.write("UPDATE channel_leases SET expires_at_utc_ms = 0 WHERE channel_id = ?", channelId);
       return existing.expires_at_utc_ms > nowUtcMs;
     });
   }
@@ -184,7 +186,7 @@ export class ChannelCoordinator extends DurableObject<Env> {
     const nextResetUtcMs = nowUtcMs + windowMs;
 
     return this.ctx.storage.transactionSync(() => {
-      this.ctx.storage.sql.exec("DELETE FROM rate_limits WHERE reset_at_utc_ms <= ?", nowUtcMs);
+      this.write("DELETE FROM rate_limits WHERE reset_at_utc_ms <= ?", nowUtcMs);
       const existing = this.ctx.storage.sql
         .exec<RateLimitRow>(
           "SELECT count, reset_at_utc_ms FROM rate_limits WHERE bucket_key = ?",
@@ -193,8 +195,7 @@ export class ChannelCoordinator extends DurableObject<Env> {
         .toArray()[0];
 
       if (existing === undefined) {
-        this.ctx.storage.sql.exec(
-          "INSERT INTO rate_limits (bucket_key, count, reset_at_utc_ms) VALUES (?, 1, ?)",
+        this.write("INSERT INTO rate_limits (bucket_key, count, reset_at_utc_ms) VALUES (?, 1, ?)",
           request.key,
           nextResetUtcMs,
         );
@@ -214,8 +215,7 @@ export class ChannelCoordinator extends DurableObject<Env> {
       }
 
       const updatedCount = existing.count + 1;
-      this.ctx.storage.sql.exec(
-        "UPDATE rate_limits SET count = ? WHERE bucket_key = ?",
+      this.write("UPDATE rate_limits SET count = ? WHERE bucket_key = ?",
         updatedCount,
         request.key,
       );
@@ -234,10 +234,12 @@ export class ChannelCoordinator extends DurableObject<Env> {
   async addUsage(increments: readonly UsageIncrement[], nowUtcMs: number): Promise<void> {
     assertValidIncrements(increments);
     const timestampUtcMs = Math.trunc(nowUtcMs);
+    const own = this.rowsWritten;
+    this.rowsWritten = 0;
+    const all: readonly UsageIncrement[] = own > 0 ? [...increments, { provider: DURABLE_OBJECTS_PROVIDER, metric: "db.rows_written", window: "day", amount: own }] : increments;
     this.ctx.storage.transactionSync(() => {
-      for (const item of increments) {
-        this.ctx.storage.sql.exec(
-          `INSERT INTO usage_counters (provider, metric, window_kind, window_key, used, updated_at_utc_ms)
+      for (const item of all) {
+        this.write(`INSERT INTO usage_counters (provider, metric, window_kind, window_key, used, updated_at_utc_ms)
            VALUES (?, ?, ?, ?, ?, ?)
            ON CONFLICT(provider, metric, window_kind, window_key) DO UPDATE SET
              used = used + excluded.used,
@@ -271,6 +273,10 @@ export class ChannelCoordinator extends DurableObject<Env> {
       }
     }
     return readings;
+  }
+
+  private write(query: string, ...bindings: (string | number)[]): void {
+    this.rowsWritten += this.ctx.storage.sql.exec(query, ...bindings).rowsWritten;
   }
 
   private readLeaseRow(channelId: string): LeaseRow | undefined {

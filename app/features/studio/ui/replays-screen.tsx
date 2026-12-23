@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { withQuery, type Addressed } from "../../../shared/ui/address";
 import { Button, IconButton } from "../../../shared/ui/button";
 import { ConfirmDialog, Dialog } from "../../../shared/ui/dialog";
 import { TextField } from "../../../shared/ui/field";
@@ -20,8 +21,7 @@ function facts(replay: ReplayRow): string {
 }
 
 /** Title, description and jumping, in the side panel. The typed text stays when saving fails. */
-function EditReplay({ replay, limits, save }: { replay: ReplayRow; limits: ReplayLimits; save: (edit: ReplayEdit) => Promise<boolean> }) {
-  const [open, setOpen] = useState(false);
+function EditReplay({ replay, limits, save, open, setOpen }: { replay: ReplayRow; limits: ReplayLimits; save: (edit: ReplayEdit) => Promise<boolean>; open: boolean; setOpen: (open: boolean) => void }) {
   const [draft, setDraft] = useState({ title: replay.title, description: replay.description, allowJumping: replay.allowJumping });
   const [failed, setFailed] = useState(false);
   const change = (part: Partial<typeof draft>) => setDraft((held) => ({ ...held, ...part }));
@@ -55,7 +55,7 @@ function EditReplay({ replay, limits, save }: { replay: ReplayRow; limits: Repla
   );
 }
 
-function Row({ replay, limits, edit, remove }: { replay: ReplayRow; limits: ReplayLimits; edit: (change: ReplayEdit) => Promise<boolean>; remove: () => void }) {
+function Row({ replay, limits, edit, remove, open, setOpen }: { replay: ReplayRow; limits: ReplayLimits; edit: (change: ReplayEdit) => Promise<boolean>; remove: () => void; open: boolean; setOpen: (open: boolean) => void }) {
   const running = replay.endedAtUtcMs === null;
   const name = nameOf(replay);
   return (
@@ -69,7 +69,7 @@ function Row({ replay, limits, edit, remove }: { replay: ReplayRow; limits: Repl
             <Button variant={replay.published ? "secondary" : "strong"} aria-label={`${replay.published ? "Unpublish" : "Publish"} ${name}`} onClick={() => void edit({ published: !replay.published })}>
               {replay.published ? "Unpublish" : "Publish"}
             </Button>
-            <EditReplay replay={replay} limits={limits} save={edit} />
+            <EditReplay replay={replay} limits={limits} save={edit} open={open} setOpen={setOpen} />
             <ConfirmDialog
               trigger={<IconButton icon="trash" label={`Delete ${name}`} />}
               title={`Delete '${name}'?`}
@@ -85,7 +85,8 @@ function Row({ replay, limits, edit, remove }: { replay: ReplayRow; limits: Repl
 }
 
 /** The recordings of live shows, newest first, each with its own actions. */
-export function PastShows() {
+export function PastShows({ path, search, onNavigate }: Addressed & { path: string }) {
+  const asked = new URLSearchParams(search).get("replay");
   const list = useReplayList();
   const { page } = list;
   return (
@@ -109,7 +110,15 @@ export function PastShows() {
           </h2>
           <ul aria-label="Replays" className="flex min-w-0 flex-col divide-y divide-line rounded-surface border border-line bg-surface">
             {page.replays.map((replay) => (
-              <Row key={replay.id} replay={replay} limits={page.limits} edit={(change) => list.edit(replay.id, change)} remove={() => void list.remove(replay.id)} />
+              <Row
+                key={replay.id}
+                replay={replay}
+                limits={page.limits}
+                edit={(change) => list.edit(replay.id, change)}
+                remove={() => void list.remove(replay.id)}
+                open={asked === replay.id}
+                setOpen={(open) => onNavigate(withQuery(path, { replay: open ? replay.id : null }), { keepScroll: true })}
+              />
             ))}
           </ul>
         </section>
@@ -127,12 +136,12 @@ export function PastShows() {
 }
 
 /** The Studio's Replays page: publish, edit or remove the recordings of live shows. */
-export function ReplaysScreen() {
+export function ReplaysScreen(address: Addressed) {
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <TopBar title="Replays" />
       <div className="mx-auto flex w-full max-w-180 min-w-0 flex-col gap-3 px-3 py-6 tablet:px-6">
-        <PastShows />
+        <PastShows path="/studio/replays" {...address} />
       </div>
     </div>
   );

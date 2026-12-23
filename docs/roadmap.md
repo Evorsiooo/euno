@@ -180,8 +180,8 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [ ] Typography presets in Appearance (F5, ADR5.4) (no phase named) Built: Standard, Plain and Device lettering.
 - [x] Homepage page: block switch and order, custom links (at most 12, http or https) (UX6.3)
 - [ ] Homepage: drag blocks as well as the buttons (RM step 1) Built.
-- [ ] Settings pages: Save disabled until changed, unsaved changes protected on leave (including side menu and Back), "Reset to defaults", hint with the allowed range, check on leaving a field, sticky Save (UX6, DG3) Built: every form with a save bar asks before it is left (`app/shared/ui/unsaved.tsx`), number boxes show and check their range, and each page but Limits can be reset.
-- [ ] After Back and "Leave without saving", the next Back does not return to the screen just left (R pr-97) Built: history entries are numbered, so a refused Back is undone without adding entries.
+- [x] Settings pages: Save disabled until changed, unsaved changes protected on leave (including side menu and Back), "Reset to defaults", hint with the allowed range, check on leaving a field, sticky Save (UX6, DG3) Built: every form with a save bar asks before it is left (`app/shared/ui/unsaved.tsx`), number boxes show and check their range, and each page but Limits can be reset.
+- [x] After Back and "Leave without saving", the next Back does not return to the screen just left (R pr-97) Built: history entries are numbered, so a refused Back is undone without adding entries.
 - [ ] No flash of the wrong colour, theme or station name before the public read answers (RM step 1, R pr-60, R pr-61; the station-name flash was recorded as accepted in step 1 part F1)
 - [x] Cross-site signed-in person: passes by role, no local password menu (UX3.6)
 - [x] Custom sign-in providers: an external OAuth or OIDC provider can be plugged in behind `AuthProvider` and chosen by configuration (ADR4.4, F5) (no phase named) Tried with a stand-in provider only, not a real one.
@@ -192,8 +192,8 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [x] Focus goes somewhere sensible after a row or account is removed (R pr-57)
 - [x] Account dialog opened from the phone drawer returns focus correctly (R pr-56)
 - [ ] Screen, open record and filters are in the address on every screen, so Back and links work (UX1)
-- [ ] Settings pages: a value outside its range is refused with the range named; "Saved" is announced politely (UX6) Built. The usage limit rows and check timings on Limits have no range to show.
-- [ ] A field error added late is announced to screen readers (R pr-50) Built: the text field keeps a polite live region. Not tried with a screen reader.
+- [x] Settings pages: a value outside its range is refused with the range named; "Saved" is announced politely (UX6) Built. The usage limit rows and check timings on Limits have no range to show.
+- [x] A field error added late is announced to screen readers (R pr-50) Built: the text field keeps a polite live region. Not tried with a screen reader.
 - [ ] Focus is never hidden behind sticky bars; text works at 200% size (DG5)
 - [x] Every request a screen makes has a time limit and an abort path, including playlists, library and users (CONTRIBUTING) Built: requests go through `timedFetch` (`app/entities/session/timedFetch.ts`) with the station's request time limit, and uploads with their own.
 
@@ -212,7 +212,7 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 
 #### Admin pages with no step until now
 - [x] Limits and usage page: storage, database, requests, voice against limits, "estimated by Euno", edit and switch off, plan presets with source and date (UX6.7, ADR3.5)
-- [ ] Counters written at real call sites for storage, Durable Object, Turso and others; features are actually shed or refused at limits, never playback, login or health (ADR3.5, multi-host 5, R pr-16)
+- [x] Counters written at real call sites for storage, Durable Object, Turso and others; features are actually shed or refused at limits, never playback, login or health (ADR3.5, multi-host 5, R pr-16) Built: see [multi-host.md](architecture/multi-host.md) section 5 for what is counted and what is left out.
 - [x] Storage page: targets, used, soft cap, "Test connection", empty state (UX6.4) (no phase named)
 - [x] Several storage targets can be configured and pooled from settings (F5, ADR3.3) (no phase named) Built: added, changed and removed on the Storage page; keys are stored sealed. A real second provider is unchecked (see the real-account list).
 - [x] Added storage: looking up a file address does not read the database and open every key each time (10 ms free-plan limit); redirects and private network addresses are not followed or accepted; the number allowed can be changed with no main storage (from the PR 125 review) Built. Only what an address says is checked: a public name that points at a private machine is accepted, and storages saved earlier are not checked again.
@@ -310,7 +310,7 @@ Open review findings for step 3:
 - [x] Schedule screens: save and delete time limits, unsaved show protected, failed re-read not shown as saved, "Add date" only for real airing dates, phone month view can add on empty days, "On now" does not wrap, a list cut by the public limit is said (R pr-schedule-screens) Built: every request has the station time limit; a failed re-read is said above the calendar; a skip date must be an airing; a phone month lists every day with "Add show"; a public list cut by the limit says so.
 - [x] Finished one-off shows do not count toward the show limit, or this is shown; audit entry names a new show (R pr-schedule-engine) Built: finished shows do not count; a new show is named in the audit log by its title.
 - [ ] Auto-DJ refill cost: concurrent refills and rows read bounded (R pr-auto-dj-advance) Built: one refill per `autoDj.refillGapSeconds` while something is still playing. Rows read per refill still grow with the library.
-- [ ] Embed theme does not flash; embed poll count and framing by other sites checked (R pr-embed-widget) The frame now starts from the theme of the last visit; a first visit can still flash. Framing by other sites is not checked. Headers checked on a local Cloudflare run (2026-12-22): `/embed` carries no framing limit.
+- [ ] Embed theme does not flash; embed poll count and framing by other sites checked (R pr-embed-widget) Poll count and framing are checked (a browser test counts one question per wait on air and doubling waits off air; only `/embed` may be framed). The player stays hidden until its theme is known. Open: on a first visit the browser can still paint a plain backdrop in the device theme behind the frame (dark device, light host page).
 - [x] The tempo end-to-end test and the tempo property test are not flaky (R pr-embed-widget, R phase-2-final). The property was wrong at one instant (fixed, R pr-84); the browser test now times commands with the player's own clock (PR 113; that this caused the one failure is INFERRED). 40 repeat runs in Chromium and 300,000 runs per property passed (2026-12-22).
 - [x] Voice runs only while the station is live, so idle listeners make no voice requests (RM step 3, R pr-85) Built: a playing page asks about the show at the server's pace (once a minute off air) and asks for voice only while a DJ is live.
 - [x] Off-air re-checks keep open pages inside the free plan: about 35 idle tabs at 30 s would use 100,000 requests a day (RM step 3, R pr-89) Built: a page and the embed look less and less often off air, also after Play was pressed.

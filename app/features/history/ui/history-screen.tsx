@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { withQuery, type Addressed } from "../../../shared/ui/address";
 import { Button } from "../../../shared/ui/button";
 import { FilterField } from "../../../shared/ui/filter-field";
 import { Skeleton } from "../../../shared/ui/loading";
@@ -6,7 +7,7 @@ import { EmptyState, ErrorState } from "../../../shared/ui/states";
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "../../../shared/ui/table";
 import { Switch } from "../../../shared/ui/toggle";
 import { TopBar } from "../../../shared/ui/top-bar";
-import { NO_FILTER, rangeIsBackwards, type HistoryFilter, type Play } from "../model/history";
+import { NO_FILTER, readFilter, rangeIsBackwards, type HistoryFilter, type Play } from "../model/history";
 import { useHistory, type HistoryState } from "../model/useHistory";
 
 const sourceOf = (play: Play): string => play.djName ?? "Auto-DJ";
@@ -85,18 +86,20 @@ function Body({ state, filtered, reload, more, clear }: { state: HistoryState; f
 }
 
 /** The Admin "History" screen (ux-spec 5.6): what was played. Reading only. */
-export function HistoryScreen() {
-  const [filter, setFilter] = useState<HistoryFilter>(NO_FILTER);
-  const [draft, setDraft] = useState<HistoryFilter>(NO_FILTER);
+export function HistoryScreen({ search, onNavigate }: Addressed) {
+  const filter = useMemo(() => readFilter(search), [search]);
+  const [draft, setDraft] = useState<HistoryFilter>(filter);
+  // Back and links change the address: the boxes follow it.
+  useEffect(() => setDraft(filter), [filter]);
   const { state, reload, more } = useHistory(filter);
   const backwards = rangeIsBackwards(draft);
   const show = (next: HistoryFilter) => {
     setDraft(next);
-    setFilter(next);
+    onNavigate(withQuery("/admin/history", { from: next.fromDay, to: next.toDay, jingles: next.jingles ? "1" : null }), { keepScroll: true });
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!backwards) setFilter(draft);
+    if (!backwards) show(draft);
   };
   return (
     <>

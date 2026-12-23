@@ -7,7 +7,7 @@ import { SqlCoordinator } from "../../platform/adapters/coordinator";
 // Single files, not the Cloudflare barrel: the barrel pulls in the Durable Object, which only exists on Workers.
 import { CLOUDFLARE_USAGE_PRESETS } from "../../platform/adapters/cloudflare/usagePresets";
 import { declareCloudflareUsage } from "../../platform/adapters/cloudflare/usageSources";
-import { MetricRegistry } from "../../platform/adapters/usage";
+import { declareUsage, LIBSQL_PROVIDER, LIBSQL_USAGE_SOURCES, MetricRegistry, NODE_USAGE_SOURCES, STORAGE_USAGE_SOURCES } from "../../platform/adapters/usage";
 import { BUNDLED_MIGRATIONS } from "../../platform/db/bundledMigrations";
 import { prepareConfig } from "../../worker/bootstrap";
 import { createApp, type AppBindings, type AppServices } from "../../worker/app";
@@ -58,7 +58,10 @@ export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntim
   const parsedConfig = parseAppConfig(source);
   const storageTarget = parseS3Target(source);
   const client = createClient(readDatabase(source));
+  // The recorder is made just below; rows read while it is being made are not counted.
+  let countRows: (read: number, written: number) => void = () => undefined;
   const database = new LibsqlDatabase(client, {
+    onRows: (read, written) => countRows(read, written),
     ...(parsedConfig.databaseMaxBatchSize === null ? {} : { maxBatchSize: parsedConfig.databaseMaxBatchSize }),
   });
   // The coordinator lives in the app's own database (ADR 0003, decision 4). One process, or Turso for several.
@@ -67,12 +70,19 @@ export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntim
   declareCloudflareUsage(registry);
   declareDailyUsage(registry);
   declareLiveKitUsage(registry);
+  declareUsage(registry, [...STORAGE_USAGE_SOURCES, ...LIBSQL_USAGE_SOURCES, ...NODE_USAGE_SOURCES]);
   const usage = createUsageRuntime({
     registry,
     store: coordinator,
     presets: [...CLOUDFLARE_USAGE_PRESETS, ...DAILY_USAGE_PRESETS, ...LIVEKIT_USAGE_PRESETS],
     log,
-    openDatabase: () => database,
+    openDatabase: (recorder) => {
+      countRows = (read, written) => {
+        recorder.recordUsage("db.rows_read", LIBSQL_PROVIDER, read);
+        recorder.recordUsage("db.rows_written", LIBSQL_PROVIDER, written);
+      };
+      return database;
+    },
   });
   // First start: bring the schema up to date and make the secrets the owner did not set (shared code).
   const config = await prepareConfig({ database, config: parsedConfig, migrations: BUNDLED_MIGRATIONS, log });
