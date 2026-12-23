@@ -59,7 +59,9 @@ describe("DeckHost.playJingle", () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(made.at(-1)?.gain.value).toBe(0.6);
-    expect(links.at(-1)).toBe(context.destination);
+    // Into the player's own output, which is what goes to the speakers (and what the level meter reads).
+    expect(links.at(-1)).toBe(host.output);
+    expect(links[0]).toBe(context.destination);
     host.setVolume(0);
     expect(made.at(-1)?.gain.value).toBe(0);
     expect(done).toBe(false);

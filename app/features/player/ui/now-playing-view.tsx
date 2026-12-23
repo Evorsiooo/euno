@@ -1,5 +1,7 @@
 import type { PlaybackStatus } from "../../../../core";
+import { OutputField } from "../../../entities/output/output-field";
 import { Button } from "../../../shared/ui/button";
+import { LevelMeter } from "./level-meter";
 import { SelectField } from "../../../shared/ui/select";
 import { Slider } from "../../../shared/ui/slider";
 import { QUALITY_CHOICES, type QualityChoice } from "../model/quality";
@@ -65,6 +67,7 @@ export function NowPlayingView({ view, voice, volume, onVolume, onMute, onToggle
       {words.note === null ? null : <p className="text-body text-fg-muted">{words.note}</p>}
       <VoiceLine voice={voice} className="" />
       <Times progress={view.progress} />
+      <LevelMeter />
       <Button variant="primary" size="primary" onClick={onToggle}>
         {pause ? "Pause" : view.status === "failed" ? "Try again" : "Play"}
       </Button>
@@ -72,6 +75,7 @@ export function NowPlayingView({ view, voice, volume, onVolume, onMute, onToggle
       <Button variant="secondary" aria-pressed={volume === 0} onClick={onMute} className="self-start">
         Mute
       </Button>
+      <OutputField />
       <SelectField label="Audio quality" name="audio-quality" options={QUALITY_CHOICES} value={quality} onChange={(event) => onQuality(event.target.value as QualityChoice)} />
     </div>
   );

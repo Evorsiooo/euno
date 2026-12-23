@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { browserEngine } from "./engine";
+import { levelFrom } from "./level";
+import { followPlayerOutput } from "./outputs";
 import { watchHealth } from "./health";
 import { setPlayerLook } from "./look";
 import { PlaybackSession, type PlayerSnapshot, type PlayerSources } from "./playbackSession";
@@ -49,9 +51,11 @@ export function configurePlayer(next: { channelId?: string; sources?: PlayerSour
 
 let session: PlaybackSession | null = null;
 let leaveTabs: () => void = () => undefined;
+let leaveOutput: () => void = () => undefined;
 /** The session's audio context, started by the press that made it. */
 let audio: AudioContext | null = null;
 let quality: QualityControl | null = null;
+
 let stopHealth: () => void = () => undefined;
 let choice: QualityChoice | null = null;
 const choiceListeners = new Set<() => void>();
@@ -231,6 +235,8 @@ export function usePlayerPreview(): TrackInfo | null {
   );
 }
 
+export const playerLevel = (): number | null => levelFrom(session?.sound.meter ?? null);
+
 /** Creates the session on the first press: the audio context needs a press to start, so nothing is made earlier. */
 export function ensureSession(): PlaybackSession | null {
   if (session !== null) return session;
@@ -270,6 +276,7 @@ export function ensureSession(): PlaybackSession | null {
   applyKeptVolume(session);
   watchQuality(session);
   leaveTabs = shareTabs(session);
+  leaveOutput = followPlayerOutput(audio, session);
   return session;
 }
 
@@ -307,10 +314,10 @@ export function currentSession(): PlaybackSession | null {
   return session;
 }
 
-/** For tests: forget the session and the settings. */
 export function resetPlayerForTests(): void {
   leaveTabs();
   leaveTabs = () => undefined;
+  leaveOutput();
   stopHealth();
   stopHealth = () => undefined;
   quality = null;

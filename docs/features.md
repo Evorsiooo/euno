@@ -32,7 +32,7 @@ Anything not listed here for V1 is **out of V1 scope** until it is approved and 
   - Progress/stall watchdogs and jittered exponential-backoff recovery on drops.
 - **Gradual Adaptive Device Tiering:**
   - Runtime health ladder with cooldown/hysteresis (stepping down cleanly at safe boundaries; samples from a hidden or throttled tab are ignored) plus manual listener override (`Auto / Full / Lite`):
-    1. *Full Quality*: beatmatched, tempo-aligned Automix. Live EQ/FX and full meters for listeners are **not built yet** (see roadmap).
+    1. *Full Quality*: beatmatched, tempo-aligned Automix. Now playing shows a level meter. Listener effects beyond the DJ Desk's EQ are **not built** (see roadmap).
     2. *Visual Trim* (reduced high-frequency meter/UI animations; full audio untouched).
     3. *Lightweight Crossfade* (drops tempo matching and PCM RAM decoding; preserves cue-aligned fades).
     4. *Minimal Mode* (clean gapless/simple fades, minimal timers).

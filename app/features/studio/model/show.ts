@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { roomVoices } from "../../../entities/voice/roomVoices";
 import { clockText } from "../../../shared/ui/time";
 import { createDeskMix } from "../../../entities/desk/deskMix";
+import { followOutput } from "../../../entities/output/output";
 import { createAirMix } from "./airMix";
 import { createDesk, deskFromAnswer, type DeskView } from "./desk";
 import { readMicChoice } from "./micChoice";
@@ -104,7 +105,11 @@ export const studioDesk = createDesk({
   send: (command) => studioShow.run(command),
   mix: () => {
     if (typeof AudioContext === "undefined") return null;
-    deskContext ??= new AudioContext();
+    if (deskContext === null) {
+      deskContext = new AudioContext();
+      // What the DJ hears of the decks follows the chosen output, like everything else they hear.
+      followOutput(deskContext);
+    }
     void deskContext.resume().catch(() => undefined);
     return (deskMix ??= createDeskMix({ context: deskContext, driftMs: () => studioSettings().deskDriftMs }));
   },

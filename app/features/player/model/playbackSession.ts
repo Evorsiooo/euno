@@ -126,6 +126,9 @@ export class PlaybackSession {
 
   getSnapshot = (): PlayerSnapshot => this.snapshot;
 
+  /** The player's output (where the DJ's decks go too) and what reads its loudness. */
+  get sound(): Pick<DeckHost, "output" | "meter"> { return this.host; }
+
   /** The server's time now, or `null` before the first clock reading. */
   serverNow(): number | null {
     return this.clock === null ? null : this.clock.utc + (this.o.monoNow() - this.clock.atMono);
