@@ -195,20 +195,20 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [ ] Settings pages: a value outside its range is refused with the range named; "Saved" is announced politely (UX6) Built. The usage limit rows and check timings on Limits have no range to show.
 - [ ] A field error added late is announced to screen readers (R pr-50) Built: the text field keeps a polite live region. Not tried with a screen reader.
 - [ ] Focus is never hidden behind sticky bars; text works at 200% size (DG5)
-- [ ] Every request a screen makes has a time limit and an abort path, including playlists, library and users (CONTRIBUTING) Built: requests go through `timedFetch` (`app/entities/session/timedFetch.ts`) with the station's request time limit, and uploads with their own.
+- [x] Every request a screen makes has a time limit and an abort path, including playlists, library and users (CONTRIBUTING) Built: requests go through `timedFetch` (`app/entities/session/timedFetch.ts`) with the station's request time limit, and uploads with their own.
 
 #### Admin Overview and setup checklist
 - [x] Checklist item: create admin (UX5.1)
 - [x] Checklist item: choose limits, "free plan, paid plan or custom", completable on screen (UX5.1, ADR3.5)
-- [ ] Checklist item: set up storage (UX5.1, F5) Built.
+- [x] Checklist item: set up storage (UX5.1, F5) Built.
 - [x] Checklist item: name your station (UX5.1)
 - [x] Checklist item: upload and prepare tracks (UX5.1, H library-rest)
 - [x] Checklist item: set a fallback playlist (UX5.1, H library-rest)
-- [ ] Checklist item: test broadcast, a real short public broadcast (UX5.1, UX4.3) Built: ticked once any live show has been noted.
-- [ ] One next step highlighted; a failed check shows on its own line; "Setup is complete." announced; "Show setup checklist" in the page menu (UX5.1, R pr-59) Built.
-- [ ] Overview: on air now (mode, DJ, track) (UX5.1) (no phase named) Built.
-- [ ] Overview: warnings (limit near cap, voice paused, storage nearly full) (UX5.1) (no phase named) Built; "nearly full" is the Storage page setting (starting value 90 percent).
-- [ ] Overview: quick links (Upload tracks, Go to Studio) (UX5.1) (no phase named) Built.
+- [x] Checklist item: test broadcast, a real short public broadcast (UX5.1, UX4.3) Built: ticked once a show has gone live, whether or not shows are recorded.
+- [x] One next step highlighted; a failed check shows on its own line; "Setup is complete." announced; "Show setup checklist" in the page menu (UX5.1, R pr-59) Built.
+- [x] Overview: on air now (mode, DJ, track) (UX5.1) (no phase named) Built.
+- [x] Overview: warnings (limit near cap, voice paused, storage nearly full) (UX5.1) (no phase named) Built; "nearly full" is the Storage page setting (starting value 90 percent).
+- [x] Overview: quick links (Upload tracks, Go to Studio) (UX5.1) (no phase named) Built.
 
 #### Admin pages with no step until now
 - [x] Limits and usage page: storage, database, requests, voice against limits, "estimated by Euno", edit and switch off, plan presets with source and date (UX6.7, ADR3.5)
@@ -272,12 +272,12 @@ Open review findings for step 2:
 - [x] "Not filled with music" warning (UX5.4, DG10)
 - [x] Delete "only this one" or "this and all later" (UX5.4)
 - [x] Public Schedule in the visitor's time zone, grid on desktop, day list with week strip on phones, "On now", time zone shown (UX3.3)
-- [ ] Time-based playlist overrides apply in Auto-DJ (F3) Built with the playlist "When it plays" windows.
+- [x] Time-based playlist overrides apply in Auto-DJ (F3) Built with the playlist "When it plays" windows.
 - [x] Server-side idempotent advance; listeners never pick tracks; repeat windows, modes, show playlist, fallback so there is no dead air (F3, ADR4.2)
-- [ ] Zero-listener "virtual on air" position with no writes (F1, ADR4.2) Built.
+- [x] Zero-listener "virtual on air" position with no writes (F1, ADR4.2) Built.
 - [x] Auto-DJ never replaces a live show's now-playing row (conditional write) (R pr-auto-dj-advance)
-- [ ] A deleted track leaves the timeline (architecture, Auto-DJ) Built.
-- [ ] Changing the station time zone re-checks saved shows (R pr-schedule-engine) Built: the Overview says when shows in the coming days would overlap.
+- [x] A deleted track leaves the timeline (architecture, Auto-DJ) Built.
+- [x] Changing the station time zone re-checks saved shows (R pr-schedule-engine) Built: the Overview says when shows in the coming days would overlap.
 - [x] Public now-playing and schedule or up-next route, cached, readable by any site (F2)
 - [x] Player bar never unmounts across public screens: cover with fallback, title, artist, mode (Live, Auto-DJ, Reconnecting, Offline), 48 px Play or Pause, never autoplays with sound (UX3.1, F2)
 - [x] Now playing: album, elapsed and remaining, volume, one polite announcement per track change; Back closes it (UX3.1)
@@ -299,7 +299,7 @@ Open review findings for step 2:
 - [x] Listener voice: join, renew, switch with crossfade, heartbeat about once a minute, only while playing and while the station is live (ADR3.7, RM P2 step 13) Built; the fade length is the `listenerVoice` setting `switchFadeMs`. RealtimeKit to RealtimeKit leaves the old room first, so it only fades in. Where the browser does not let a page set the volume (iPhone), it switches at once. Not tried on real provider accounts.
 - [x] A voice provider switch or pause reaches the DJ and connected listeners within about a minute each, not only when a join runs out (ADR3.7). Not tried on a real voice provider.
 - [x] "Live voice paused. Music continues." and "Turn on voice" (UX3.1, ADR3.7)
-- [ ] `CUSTOMIZING.md` and the `app/custom/` zone work without editing `core/` or `platform/` (F5, ADR5.4) Built: own pages at `/p/<name>` and own styles (`app/customPages.ts`).
+- [x] `CUSTOMIZING.md` and the `app/custom/` zone work without editing `core/` or `platform/` (F5, ADR5.4) Built: own pages at `/p/<name>` and own styles (`app/customPages.ts`).
 
 Open review findings for step 3:
 - [x] Idle pause does not override a manual pause in the status; retry count resets only after a healthy run (R pr-11 F7, F8; that review left both unfixed on purpose)
@@ -307,7 +307,7 @@ Open review findings for step 3:
 - [x] Voice: a renewal uses the new token, heartbeat failures are handled, renewal is never after expiry, stop then start is safe, tab switching does not spam (R pr-67) Built: a connection that drops joins again with the newest token. What a provider does when a token runs out mid-connection is not tried (UNKNOWN).
 - [x] Voice drivers: two RealtimeKit rooms at once, a room lost during join, Daily error events, "Turn on voice" redraws and clears, and has a test (R pr-76, R pr-83, R pr-85) Built: a RealtimeKit room is left before the next one is joined; Daily `error` events end the call ([docs](https://docs.daily.co/reference/daily-js/events/error-events), read 2026-12-22).
 - [x] Daily stays usable although its library sends fatal call errors, with browser details, to Daily's error service from a listener's browser (VERIFIED in the package code; what its remotely loaded call code sends is UNKNOWN). Decided by the owner 2026-12-22: keep Daily and warn the admin on the Voice settings page (R pr-85, ADR1.2).
-- [ ] Schedule screens: save and delete time limits, unsaved show protected, failed re-read not shown as saved, "Add date" only for real airing dates, phone month view can add on empty days, "On now" does not wrap, a list cut by the public limit is said (R pr-schedule-screens) Built: every request has the station time limit; a failed re-read is said above the calendar; a skip date must be an airing; a phone month lists every day with "Add show"; a public list cut by the limit says so.
+- [x] Schedule screens: save and delete time limits, unsaved show protected, failed re-read not shown as saved, "Add date" only for real airing dates, phone month view can add on empty days, "On now" does not wrap, a list cut by the public limit is said (R pr-schedule-screens) Built: every request has the station time limit; a failed re-read is said above the calendar; a skip date must be an airing; a phone month lists every day with "Add show"; a public list cut by the limit says so.
 - [x] Finished one-off shows do not count toward the show limit, or this is shown; audit entry names a new show (R pr-schedule-engine) Built: finished shows do not count; a new show is named in the audit log by its title.
 - [ ] Auto-DJ refill cost: concurrent refills and rows read bounded (R pr-auto-dj-advance) Built: one refill per `autoDj.refillGapSeconds` while something is still playing. Rows read per refill still grow with the library.
 - [ ] Embed theme does not flash; embed poll count and framing by other sites checked (R pr-embed-widget) The frame now starts from the theme of the last visit; a first visit can still flash. Framing by other sites is not checked. Headers checked on a local Cloudflare run (2026-12-22): `/embed` carries no framing limit.

@@ -10,7 +10,7 @@ import { putBytes, uploadApi } from "./uploadApi";
 import type { ImportLimits } from "./playlistImport";
 import { ImportBook } from "./importBook";
 import { DEFAULT_PREPARE_ANALYSIS_OPTIONS } from "../../../../core";
-import { stationFetch } from "../../../entities/station/stationFetch";
+import { sessionFetch } from "../../../entities/session/sessionFetch";
 
 /** The admin numbers this flow reads. Until they arrive (or if they cannot be read) these cautious values are used. */
 /** Equal to the seeds of the admin groups `prepare` and `library` (a test keeps them equal), so a page that cannot read the settings behaves like a fresh install. */
@@ -27,7 +27,7 @@ const num = (value: unknown): number | undefined => (typeof value === "number" &
 
 async function readGroup(key: string): Promise<unknown> {
   try {
-    const response = await stationFetch(`/api/admin/settings/${key}`, { credentials: "same-origin" });
+    const response = await sessionFetch(`/api/admin/settings/${key}`, { credentials: "same-origin" });
     return response.ok ? field(await response.json().catch(() => null), "settings") : undefined;
   } catch {
     return undefined;
@@ -161,7 +161,7 @@ export function useUploadQueue(onAdded: () => void): {
 
 async function send(path: string, body: unknown): Promise<{ status: number; body: unknown } | null> {
   try {
-    const response = await stationFetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin" });
+    const response = await sessionFetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin" });
     return { status: response.status, body: await response.json().catch(() => null) };
   } catch {
     return null;
