@@ -17,3 +17,4 @@ Rules:
 - Delete data you keep for a limited time when you write (as the audit log does); there is no timer.
 - A slot is told the track (`trackId`) or replay (`replayId`) it sits on, where the screen knows it. A route tells senders apart with `context.senderKey(request)`, which changes every day.
 - A module that needs to hear about something in the app (a track starting, a show ending) adds that to `ModuleContext` in `modules/serverTypes.ts`.
+- To put a song on air a module uses `context.queue` (`requests` does): it never touches the Auto-DJ itself.

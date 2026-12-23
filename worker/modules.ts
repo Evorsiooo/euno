@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { AutoDjAdjustment, ServerModule, ModuleContext, ModuleSignals } from "../modules/serverTypes";
+import type { AutoDjAdjustment, ServerModule, ModuleContext, ModuleQueue, ModuleSignals } from "../modules/serverTypes";
 import { activeModules } from "../modules/registry";
 import { SqlPlayHistoryStore } from "../platform/adapters/history";
 import { SqlLibraryStore } from "../platform/adapters/library/SqlLibraryStore";
@@ -78,16 +78,25 @@ export async function moduleAdjustments(services: AppServices, modules: readonly
 /** A context asked for outside a request has no sender to name. */
 const noSender: ModuleContext["senderKey"] = () => Promise.reject(new Error("no request to take a sender from"));
 
+/** A host that wires no running order: nothing is live and nothing can be added. */
+const NO_QUEUE: ModuleQueue = { show: () => Promise.resolve(null), append: () => Promise.resolve(false), playNext: () => Promise.resolve("unavailable") };
+
+const NO_COVERS: ModuleContext["coverUrls"] = () => Promise.resolve(new Map());
+
 export function moduleContext(
   services: AppServices,
   modules: readonly ServerModule[],
   senderKey = noSender,
+  queue = NO_QUEUE,
+  coverUrls = NO_COVERS,
   hooks: ModuleHooks = {},
 ): ModuleContext {
   const library = new SqlLibraryStore(services.usage.database);
   const history = new SqlPlayHistoryStore(services.usage.database);
   const context: ModuleContext = {
     senderKey,
+    queue,
+    coverUrls,
     library: {
       tracks: (ids) => library.brief(ids),
       setBlocked: async (id, blocked) => {
@@ -160,10 +169,12 @@ function ownRoutes<TBindings>(
   modules: readonly ServerModule[],
   module: ServerModule,
   senderKey: ModuleContext["senderKey"],
+  queue: ModuleQueue,
+  coverUrls: ModuleContext["coverUrls"],
   hooks: ModuleHooks,
 ): readonly RegisteredRoute<TBindings>[] {
   const { id, apiPrefix } = module.manifest;
-  return (module.routes?.<TBindings>(moduleContext(services, modules, senderKey, hooks)) ?? []).map((route) => {
+  return (module.routes?.<TBindings>(moduleContext(services, modules, senderKey, queue, coverUrls, hooks)) ?? []).map((route) => {
     if (!route.path.startsWith(`${apiPrefix}/`)) throw new Error(`Module ${id} has a route outside ${apiPrefix}: ${route.path}`);
     return {
       ...route,
@@ -178,10 +189,12 @@ export function createModuleRoutes<TBindings>(
   services: AppServices,
   modules: readonly ServerModule[],
   senderKey: ModuleContext["senderKey"],
+  queue: ModuleQueue = NO_QUEUE,
+  coverUrls: ModuleContext["coverUrls"] = NO_COVERS,
   hooks: ModuleHooks = {},
 ): readonly RegisteredRoute<TBindings>[] {
   return modules.flatMap((module) => [
     ...(module.settings === undefined ? [] : settingsRoutes<TBindings>(services, module.manifest.id, module.settings)),
-    ...ownRoutes<TBindings>(services, modules, module, senderKey, hooks),
+    ...ownRoutes<TBindings>(services, modules, module, senderKey, queue, coverUrls, hooks),
   ]);
 }

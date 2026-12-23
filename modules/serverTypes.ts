@@ -4,6 +4,16 @@ import type { RateLimitValue, SettingsGroup } from "../platform/settings/fields"
 import type { CoordinatorRateLimitPolicy, RegisteredRoute } from "../worker/http/defineRoute";
 import type { ModuleManifest } from "./types";
 
+/** The station's running order, for a module that puts songs on it. */
+export interface ModuleQueue {
+  /** The DJ's show live on the channel: `desk` when they mix on the decks, which no queue reaches. Null off air. */
+  show(channelId: string): Promise<null | "voice" | "desk">;
+  /** Adds a library song after the music already planned, so nothing a listener has heard of moves. False when it could not. */
+  append(channelId: string, trackId: string): Promise<boolean>;
+  /** The DJ on air puts a song next. `not_yours`: somebody else holds the show. `desk`: the decks are on. */
+  playNext(channelId: string, trackId: string, userId: string): Promise<"ok" | "not_yours" | "desk" | "unavailable">;
+}
+
 /** What the app hands a module's routes. A module reaches nothing else. */
 export interface ModuleContext {
   readonly database: Database;
@@ -18,6 +28,9 @@ export interface ModuleContext {
   readonly senderKey: (request: Request) => Promise<string>;
   /** The saved values of one of the module's own settings groups, or its defaults. */
   readonly readSettings: <T>(group: SettingsGroup<T>) => Promise<T>;
+  readonly queue: ModuleQueue;
+  /** The cover pictures of Library tracks. A track without one is left out. */
+  readonly coverUrls: (ids: readonly string[]) => Promise<ReadonlyMap<string, string>>;
   /** True when optional writes of this size should be skipped: the database is near a usage limit. */
   readonly busy: (costs: Readonly<Record<string, number>>) => Promise<boolean>;
   /** What the switched-on modules offer each other. Ask when needed, not at start: the switches can change. */
@@ -67,6 +80,8 @@ export interface ModuleSignals {
     /** Stretches that start in `[fromUtcMs, toUtcMs)`, oldest first; a stretch nobody listened in is absent. */
     points(channelId: string, fromUtcMs: number, toUtcMs: number): Promise<readonly AudiencePoint[]>;
   };
+  /** Likes and dislikes of those of these tracks that have any. */
+  readonly trackScores?: (trackIds: readonly string[]) => Promise<ReadonlyMap<string, { readonly likes: number; readonly dislikes: number }>>;
 }
 
 export interface ModuleMigration {
