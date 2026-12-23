@@ -31,5 +31,5 @@ No ticked box in scope was found unmet after these fixes, so none was unticked. 
 
 - Before Play, on pages other than Home, a change made in the middle of a track shows when that track ends.
 - After a session ends on an Admin page, another Admin page can still be opened in that tab. It shows load errors, and the server refuses every request.
-- A signed-in person who opens `/sign-in` still sees the form.
+- A signed-in person who opened `/sign-in` still saw the form. Changed afterwards: the owner chose to send them to their home page.
 - A track marked as a jingle after it was scheduled is still named until the schedule read ahead has passed.

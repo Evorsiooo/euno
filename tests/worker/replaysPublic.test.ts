@@ -80,6 +80,29 @@ describe("public replays", () => {
     expect(await store.desk("desk")).toEqual([]);
   });
 
+  it("sends each song's cover art, and none for a jingle", async () => {
+    const services = makeServices();
+    const store = new SqlReplayStore(services.usage.database);
+    await store.add({ id: "c", channelId: "default", hostUserId: "u", hostName: "Sam", title: "c", startedAtUtcMs: T0 });
+    await store.close("c", T0 + 60_000, [
+      { atMs: 0, trackId: "song", title: "Song", artist: "Band", durationMs: 30_000, isJingle: false },
+      { atMs: 30_000, trackId: "ident", title: "Ident", artist: "Station", durationMs: 5_000, isJingle: true },
+    ]);
+    await store.addDesk("c", 1, { atMs: 1_000, type: "deck.load", payload: { deckId: "A", trackId: "song" }, track: { title: "Song", artist: "Band", durationMs: 30_000, integratedLufs: null } }, 4);
+    await store.edit("c", { published: true });
+    const runtime = createPublicReplays(services, (ids) => Promise.resolve(new Map(ids.map((id) => [id, `/covers/${id}`]))));
+    const show = await runtime.show("default", "c");
+    expect(show?.tracks.map((track) => track.coverUrl)).toEqual(["/covers/song", null]);
+    expect(show?.desk?.tracks["song"]?.coverUrl).toBe("/covers/song");
+  });
+
+  it("plays without pictures when they cannot be read", async () => {
+    const t = build();
+    await t.show("open", 0, true);
+    const runtime = createPublicReplays(t.services, () => Promise.reject(new Error("down")));
+    expect((await runtime.show("default", "open"))?.tracks.map((track) => track.coverUrl)).toEqual([null]);
+  });
+
   it("does not name jingles", async () => {
     const t = build();
     const store = new SqlReplayStore(t.services.usage.database);

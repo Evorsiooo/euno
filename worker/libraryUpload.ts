@@ -79,7 +79,7 @@ export function makeUploadRuntime(deps: UploadDeps): UploadRuntime {
     async start(userId: string, files: readonly StartFile[]): Promise<readonly StartResult[]> {
       const settings = await deps.settings();
       try {
-        const known = new Set((await deps.store.findByHash([...new Set(files.map((file) => file.hash))])).map((object) => object.hash));
+        const known = new Map((await deps.store.findByHash([...new Set(files.map((file) => file.hash))])).map((object) => [object.hash, object.trackId ?? null]));
         const seen = new Set<string>();
         const verdicts = files.map((file): StartResult | null => {
           const refuse = (reason: Extract<StartResult, { status: "refused" }>["reason"]): StartResult => ({ hash: file.hash, status: "refused", reason });
@@ -87,7 +87,9 @@ export function makeUploadRuntime(deps: UploadDeps): UploadRuntime {
           seen.add(file.hash);
           if (!SHA256_HEX.test(file.hash) || !Number.isInteger(file.bytes) || file.bytes < 1) return refuse("invalid");
           if (file.bytes > settings.maxUploadBytes) return refuse("too_big");
-          return known.has(file.hash) ? { hash: file.hash, status: "exists" } : null;
+          const trackId = known.get(file.hash);
+          if (trackId === undefined) return null;
+          return { hash: file.hash, status: "exists", ...(trackId === null ? {} : { trackId }) };
         });
         const fresh = verdicts.filter((verdict) => verdict === null).length;
         const stop = await busy(fresh, settings);

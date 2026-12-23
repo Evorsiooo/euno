@@ -43,12 +43,16 @@ export type NavigateOptions = {
   readonly keepScroll?: boolean;
   /** Do not ask the screen first: for a move that follows a save. */
   readonly force?: boolean;
+  /** Take this entry's place, so Back does not return to a screen that only sends the person on again. */
+  readonly replace?: boolean;
 };
 
 /** Entries are numbered so an unsaved screen can undo a Back exactly (the other half is `shared/ui/history-entry.ts`). */
 function move(path: string, options: NavigateOptions): void {
   const at: unknown = (window.history.state as { eunoAt?: unknown } | null)?.eunoAt;
-  window.history.pushState({ eunoAt: (typeof at === "number" ? at : 0) + 1 }, "", path);
+  const here = typeof at === "number" ? at : 0;
+  if (options.replace === true) window.history.replaceState({ eunoAt: here }, "", path);
+  else window.history.pushState({ eunoAt: here + 1 }, "", path);
   window.dispatchEvent(new Event(CHANGE));
   if (options.keepScroll !== true) window.scrollTo(0, 0);
 }
