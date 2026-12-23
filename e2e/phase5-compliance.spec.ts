@@ -100,3 +100,47 @@ for (const width of [1280, 1440]) {
     expect(spill).toBeLessThanOrEqual(0);
   });
 }
+
+async function complaints(page: Page, width: number, theme: "light" | "dark"): Promise<unknown[]> {
+  await signedIn(page);
+  const saved: unknown[] = [];
+  const claim = { id: "11111111-1111-4111-8111-111111111111", receivedDay: "2026-12-01", claimant: "Example Records", about: "Morning by Anna", counterDay: "2026-12-04", closed: false };
+  await page.route("**/api/station-settings", (route) => json(route, 200, ON));
+  await page.route("**/api/modules/analytics/**", (route) => json(route, 404, { ok: false }));
+  await page.route(`${API}/claims`, (route) => json(route, 200, { ok: true, claims: [claim] }));
+  await page.route(`${API}/claims/save`, (route) => {
+    saved.push(route.request().postDataJSON());
+    return json(route, 200, { ok: true });
+  });
+  await openPage(page, "/admin/listeners", { width }, theme);
+  await expect(page.getByText("Example Records")).toBeVisible();
+  return saved;
+}
+
+for (const width of WIDTHS) {
+  for (const theme of THEMES) {
+    test(`complaints fit at ${width}px, ${theme}`, async ({ page }) => {
+      await complaints(page, width, theme);
+      await fits(page);
+    });
+  }
+}
+
+test("a complaint is recorded in its panel", async ({ page }) => {
+  const saved = await complaints(page, 1280, "light");
+  await page.getByRole("button", { name: "Record a complaint" }).click();
+  const panel = page.getByRole("dialog");
+  await panel.getByLabel("From").fill("A. Writer");
+  await panel.getByLabel("What it is about").fill("A song");
+  await panel.getByRole("button", { name: "Save complaint" }).click();
+  await expect(panel).toHaveCount(0);
+  expect(saved).toEqual([expect.objectContaining({ claimant: "A. Writer", about: "A song", counterDay: "", closed: false })]);
+});
+
+test("the home page names the copyright contact when there is one", async ({ page }) => {
+  await page.route("**/api/station-settings", (route) => json(route, 200, ON));
+  await page.route(`${API}/public-info`, (route) => json(route, 200, { ok: true, contact: "legal@example.org" }));
+  await openPage(page, "/", { width: 375 }, "light");
+  await expect(page.getByText("legal@example.org")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Copyright" })).toBeVisible();
+});

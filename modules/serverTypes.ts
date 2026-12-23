@@ -191,6 +191,8 @@ export interface ServerModule {
   };
   /** What this module offers to other modules while it is on. */
   signals?(context: ModuleContext): ModuleSignals;
+  /** Whether this request may listen; asked on the public listening routes while the module is on. */
+  mayListen?(context: ModuleContext, request: Request): Promise<boolean>;
   /** Changes how the Auto-DJ picks while this module is on; null for no change. */
   autoDj?(context: ModuleContext, nowUtcMs: number): Promise<AutoDjAdjustment | null>;
 }

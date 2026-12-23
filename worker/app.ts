@@ -43,7 +43,7 @@ export type { ResponseCache };
 import { createApiRoutes } from "./routes";
 import { SERVER_MODULES } from "../modules/server";
 import type { ServerModule } from "../modules/serverTypes";
-import { createModuleRoutes, moduleAdjustments, moduleBackground, moduleLimit, vaultOf } from "./modules";
+import { createModuleRoutes, listeningGated, moduleAdjustments, moduleBackground, moduleLimit, vaultOf } from "./modules";
 import { createModuleApi } from "./moduleApi";
 import { createModuleIngest } from "./moduleIngest";
 import { createModuleQueue } from "./moduleQueue";
@@ -326,6 +326,6 @@ export function createApp(
   const moduleApi = createModuleApi(() => all, deps, audit === null ? null : (principal, entry) => audit.record(principal, entry, "ai"), deps.recordAudit ?? null);
   const coverUrls = async (ids: readonly string[]) => (await library.coverUrls?.(ids)) ?? new Map<string, string>();
   all.push(...createModuleRoutes<AppBindings>(services, modules, createSenderKey(services, config), { ...host, coverUrls, ingest: createModuleIngest(services, upload, playlists, audit), app: moduleApi, dropFromTimeline: async (ids) => autoDj.drop?.(ids) }));
-  registerRoutes(app, all, deps);
+  registerRoutes(app, listeningGated(services, modules, all), deps);
   return app;
 }

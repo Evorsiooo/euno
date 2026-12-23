@@ -2,12 +2,14 @@
  * Where optional modules appear on a screen (ux-spec 9). A slot with nothing switched on draws nothing.
  * A module's code is fetched only when its slot is on screen.
  */
-import { Component, Fragment, lazy, Suspense, useEffect, useRef, type ComponentType, type LazyExoticComponent, type ReactNode } from "react";
+import { Component, Fragment, lazy, Suspense, useEffect, useRef, useState, type ComponentType, type LazyExoticComponent, type ReactNode } from "react";
 import { CLIENT_MODULES } from "../../../modules/client";
 import type { ClientModule, ModuleSlotProps } from "../../../modules/clientTypes";
 import { activeModules, slotItems } from "../../../modules/registry";
 import type { UiSlotId } from "../../../modules/types";
+import { answerOf, saveAnswer } from "../../entities/consent/consent";
 import { useStation } from "../../entities/station/station";
+import { Button } from "../../shared/ui/button";
 import { Skeleton } from "../../shared/ui/loading";
 import { Section } from "../../shared/ui/section";
 
@@ -71,6 +73,30 @@ export function useModuleListening(wantsSound: boolean, heard: boolean): void {
       stops.forEach((stop) => stop());
     };
   }, [wantsSound, ids]);
+}
+
+/** The switched-on modules whose question the visitor has not answered yet. */
+export function unanswered(modules: readonly ClientModule[], answered: (id: string) => boolean): readonly { readonly id: string; readonly text: string }[] {
+  return modules.flatMap((module) => (module.consent === undefined || answered(module.manifest.id) ? [] : [{ id: module.manifest.id, text: module.consent }]));
+}
+
+/** Asks before a module keeps something on the visitor's device. Draws nothing when no module needs to. */
+export function ConsentQuestion() {
+  const { modules } = useStation();
+  const [, setAnswers] = useState(0);
+  const [next] = unanswered(activeModules(CLIENT_MODULES, modules), (id) => answerOf(id) !== null);
+  if (next === undefined) return null;
+  const answer = (value: "yes" | "no") => {
+    saveAnswer(next.id, value);
+    setAnswers((n) => n + 1);
+  };
+  return (
+    <section aria-label="Your choice" className="flex min-w-0 flex-wrap items-center gap-2 border-t border-line bg-surface p-3">
+      <p className="min-w-0 flex-1 basis-48 break-anywhere">{next.text}</p>
+      <Button onClick={() => answer("no")}>No thanks</Button>
+      <Button onClick={() => answer("yes")}>Allow</Button>
+    </section>
+  );
 }
 
 type Props = ModuleSlotProps & {

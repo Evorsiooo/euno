@@ -31,6 +31,11 @@ export interface ClientModule {
    */
   readonly components: Readonly<Record<string, () => Promise<ComponentType<ModuleSlotProps>>>>;
   /**
+   * For a module that would keep something on the visitor's device that needs their yes: what it is and why, in one
+   * sentence. The app then asks, and the module keeps nothing until `consentGiven` says so (`app/entities/consent`).
+   */
+  readonly consent?: string;
+  /**
    * For a module that needs to know someone is listening. Loaded and started when a player on this page wants sound
    * while the module is on; the returned function stops it. `heard` says whether sound is coming out right now.
    */

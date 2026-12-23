@@ -70,6 +70,42 @@ function voiceFor(services: AppServices): ModuleContext["voice"] {
   };
 }
 
+/** The routes a listener needs to hear the station or a replay, a caller's way into the voice room included. */
+const LISTENING_PATHS = ["/api/timeline", "/api/now-playing", "/api/replays", "/api/replays/show", "/api/studio/sync", "/api/voice/listen", "/api/voice/heartbeat", "/api/modules/call-ins/ask", "/api/modules/call-ins/join"];
+
+/** Puts the modules' say in front of the listening routes: a refusal comes before the route, its cache included. */
+export function listeningGated<TBindings>(
+  services: AppServices,
+  modules: readonly ServerModule[],
+  routes: readonly RegisteredRoute<TBindings>[],
+): readonly RegisteredRoute<TBindings>[] {
+  return routes.map((route) =>
+    !LISTENING_PATHS.includes(route.path)
+      ? route
+      : {
+          ...route,
+          dispatch: async (bindings, request, deps, ref) =>
+            (await mayListen(services, modules, request)) ? route.dispatch(bindings, request, deps, ref) : jsonError(403, "FORBIDDEN", "Not available"),
+        },
+  );
+}
+
+/** Whether every switched-on module lets this request listen. A module that fails refuses nobody. */
+async function mayListen(services: AppServices, modules: readonly ServerModule[], request: Request): Promise<boolean> {
+  const context = moduleContext(services, modules);
+  const answers = await Promise.all(
+    (await onNow(services, modules)).map(async (module) => {
+      try {
+        return (await module.mayListen?.(context, request)) ?? true;
+      } catch (error) {
+        logError("module_listen_error", error);
+        return true;
+      }
+    }),
+  );
+  return answers.every(Boolean);
+}
+
 /** How the switched-on modules change the Auto-DJ's picking. A module that fails changes nothing: the music goes on. */
 export async function moduleAdjustments(services: AppServices, modules: readonly ServerModule[], nowUtcMs: number): Promise<readonly AutoDjAdjustment[]> {
   const context = moduleContext(services, modules);

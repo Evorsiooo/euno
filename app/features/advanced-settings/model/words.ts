@@ -46,6 +46,10 @@ const MODULE_LABELS: Readonly<Record<string, string>> = {
   waitingHours: "Drop a request after (hours)",
   studioCheckSeconds: "Studio checks for requests every (seconds)",
   votesPerAddress: "Most votes on one song from one address a day",
+  blockedCountryCodes: "Blocked countries (two-letter codes, such as FR, DE)",
+  countryHeaderName: "Country header set by your proxy (leave empty on Cloudflare)",
+  copyrightContact: "Copyright contact shown on the home page",
+  claimsListed: "Most complaints listed",
 };
 
 const LABELS: Readonly<Record<string, string>> = {

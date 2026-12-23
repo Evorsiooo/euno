@@ -48,6 +48,7 @@ const SENTENCES: Readonly<Record<AuditAction, (target: string | null) => string>
   "library.track_edit": () => "Edited a track",
   "library.track_takedown": () => "Took a track off the air",
   "library.track_restore": () => "Put a track back on the air",
+  "legal.claim_save": () => "Saved a copyright complaint",
   "playlist.save": (t) => `Saved the playlist ${t ?? ""}`.trim(),
   "playlist.delete": () => "Deleted a playlist",
   "replay.edit": () => "Changed a replay",
