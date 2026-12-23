@@ -65,6 +65,11 @@ export class DeckHost {
   constructor(options: DeckHostOptions) {
     this.o = options;
     const { context, elements } = options;
+    // Each deck has its own gain (fades run on the audio clock); both go through one master gain (the volume).
+    this.master = context.createGain();
+    const gains = { A: context.createGain(), B: context.createGain() };
+    this.gains = gains;
+    // Everything heard goes through `output`, which the meter reads.
     const output = context.createGain();
     output.connect(context.destination);
     this.output = output;
@@ -72,15 +77,7 @@ export class DeckHost {
       this.meter = context.createAnalyser();
       output.connect(this.meter);
     }
-    // Each deck has its own gain (fades run on the audio clock); both go through one master gain (the volume).
-    this.master = context.createGain();
-    const makeGain = (): { readonly gain: GainLike; connect(next: unknown): unknown } => {
-      const node = context.createGain();
-      node.connect(this.master);
-      return node;
-    };
-    const gains = { A: makeGain(), B: makeGain() };
-    this.gains = gains;
+    for (const deck of ["A", "B"] as const) gains[deck].connect(this.master);
     const sources = { A: context.createMediaElementSource(elements.A), B: context.createMediaElementSource(elements.B) };
     this.duck = context.createGain();
     this.duck.connect(output);

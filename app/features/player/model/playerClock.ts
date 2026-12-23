@@ -17,6 +17,7 @@ export class PlayerClock {
   private tracker: ServerClockTracker;
   private settings: ClockSettings;
   private held: ClockSyncSnapshot | null = null;
+  private woken = false;
   /** The newest sync's number, and that of the one still reading (0 for none). */
   private newest = 0;
   private syncing = 0;
@@ -60,9 +61,10 @@ export class PlayerClock {
     });
   }
 
-  /** After a sleep or an outage: the next good reading replaces everything from before. */
+  /** After a sleep or an outage: the next reading replaces everything from before, even a slow one. */
   wake(): void {
     this.tracker.markWakeOrNetworkRecovery();
+    this.woken = true;
   }
 
   /** New numbers from the station. The clock in use stays; the new tracker starts collecting. */
@@ -77,15 +79,16 @@ export class PlayerClock {
   }
 
   /**
-   * Takes in one answer. `false` when it changes nothing: too slow while a clock is held (it never replaces one,
-   * but a listener with none can still play by it), or a time no clock can hold.
+   * Takes in one answer. `false` when it changes nothing: too slow while a clock is held (it replaces one only
+   * after a wake, and a listener with none can still play by it), or a time no clock can hold.
    */
   private take(reading: ClockReading): boolean {
     const sample = { clientSendMonoMs: reading.sentAtMono, clientReceiveMonoMs: reading.receivedAtMono, serverTimeUtcMs: reading.utc };
     try {
       if (this.tracker.recordSample(sample) !== null) this.held = this.tracker.getSnapshot();
-      else if (this.held === null) this.held = computeClockSnapshot(sample);
+      else if (this.held === null || this.woken) this.held = computeClockSnapshot(sample);
       else return false;
+      this.woken = false;
       return true;
     } catch {
       return false;

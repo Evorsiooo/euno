@@ -281,6 +281,15 @@ describe("PlaybackSession server clock", () => {
     t.made.close();
   });
 
+  it("after a wake even a too-slow reading replaces the clock, once", async () => {
+    const t = session({ ...limits, clockStaleAfterMs: 1_000_000 });
+    await t.read(20, 1_000_000);
+    t.wake();
+    await t.read(900, 2_000_000);
+    expect(t.offset()).toBe(2_000_000);
+    t.made.close();
+  });
+
   it("new settings keep the clock in use and apply their limit", async () => {
     const t = session(limits);
     await t.read(50, 1_000_000);

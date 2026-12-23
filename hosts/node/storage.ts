@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createMediaHandler, DiskObjectStore, MEDIA_PATH } from "../../platform/adapters/disk";
@@ -25,6 +25,8 @@ export function databaseFile(url: string): string | null {
   const file = address.startsWith("file://") ? fileURLToPath(address) : address.slice("file:".length);
   return file === "" || file === ":memory:" ? null : file;
 }
+
+const holdsFiles = (folder: string): boolean => existsSync(folder) && readdirSync(folder, { recursive: true, withFileTypes: true }).some((entry) => entry.isFile());
 
 function readInstanceCount(source: ConfigSource): number {
   const value = source.INSTANCE_COUNT?.trim() || "1";
@@ -59,7 +61,7 @@ export function readPlacement(source: ConfigSource, databaseUrl: string, s3: S3T
   // Beside the database, so one volume holds everything.
   const mediaDir = path.resolve(source.MEDIA_DIR?.trim() || path.join(database === null ? "data" : path.dirname(database), "media"));
   // Files stored before the S3 settings stay readable from this disk only.
-  if (readInstanceCount(source) > 1 && existsSync(path.join(mediaDir, "objects"))) {
+  if (readInstanceCount(source) > 1 && holdsFiles(path.join(mediaDir, "objects"))) {
     throw new ConfigError(`INSTANCE_COUNT is above 1: ${mediaDir} still holds files that only one instance can serve`);
   }
   return {
