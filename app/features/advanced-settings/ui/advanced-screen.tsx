@@ -53,7 +53,9 @@ export function AdvancedScreen() {
           <div className="flex max-w-180 min-w-0 flex-col">
             <p className="pb-3 break-anywhere text-fg-muted">For owners who know what they are changing. The usual settings have their own pages.</p>
             {load.value
-              .filter((group) => !OWN_PAGE.has(group.key) && group.fields.length > 0)
+              // The station's name and zone are on its own page; its time limit is for owners who know what it does.
+              .map((group) => (group.key === "station" ? { ...group, fields: group.fields.filter((f) => f.name === "requestTimeoutSeconds") } : group))
+              .filter((group) => (group.key === "station" || !OWN_PAGE.has(group.key)) && group.fields.length > 0)
               .sort((a, b) => place(a.key) - place(b.key))
               .map((group) => (
                 <GroupBlock key={group.key} group={group} />

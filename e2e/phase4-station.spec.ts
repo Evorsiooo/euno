@@ -46,10 +46,10 @@ test.describe("Station settings page", () => {
     await expect(page.getByLabel("Station name")).toHaveValue("Radio Test");
     await expect(page.getByLabel("Time zone")).toHaveValue("Europe/Paris");
     await page.getByLabel("Station name").fill("Night Radio");
-    await page.getByLabel("Request time limit (seconds)").fill("30");
+    await expect(page.getByLabel("Request time limit (seconds)")).toHaveCount(0);
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
-    expect(mock.puts).toEqual([{ name: "Night Radio", tagline: "Music all day", timeZone: "Europe/Paris", requestTimeoutSeconds: 30 }]);
+    expect(mock.puts).toEqual([{ name: "Night Radio", tagline: "Music all day", timeZone: "Europe/Paris", requestTimeoutSeconds: 15 }]);
     await expect(page).toHaveTitle(/Night Radio/);
   });
 
@@ -62,16 +62,13 @@ test.describe("Station settings page", () => {
     await expect(page.getByLabel("Time zone")).toHaveValue("Mars/Olympus");
   });
 
-  test("a failed save and a time limit that is not a number each say so, and Save can be pressed again", async ({ page }) => {
+  test("a failed save says so, and Save can be pressed again", async ({ page }) => {
     const mock = fresh({ putStatus: 503 });
     await open(page, mock);
     await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(0);
     await page.getByLabel("Station name").fill("Radio Two");
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByRole("alert")).toContainText("Could not save. Try again.");
-    await page.getByLabel("Request time limit (seconds)").fill("abc");
-    await page.getByRole("button", { name: "Save changes" }).click();
-    await expect(page.getByRole("alert")).toContainText("Check the details and try again.");
     expect(mock.puts).toHaveLength(1);
   });
 

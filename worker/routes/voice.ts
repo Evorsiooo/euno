@@ -115,7 +115,9 @@ export function createVoiceRoutes<TBindings>(
       inputSchema: channelSchema,
       handler: ({ bindings, principal, input }) => {
         const voice = services?.resolveVoice?.(bindings) ?? null;
-        if (voice === null || principal === null) return Promise.resolve(unavailable());
+        // No voice service set up: the studio says so before the DJ goes live.
+        if (voice === null) return Promise.resolve(Response.json({ ok: true, available: false }));
+        if (principal === null) return Promise.resolve(unavailable());
         return guarded(async () => Response.json({ ok: true, ...(await voice.djState(input.channelId, principal.userId)) }));
       },
     }),

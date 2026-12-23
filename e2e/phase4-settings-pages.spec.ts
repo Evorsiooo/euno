@@ -61,12 +61,13 @@ test("Advanced opens a group, refuses a word for a number, and asks before unsav
 
 test("a settings page names a number's range on leaving the box, and can go back to the shipped values", async ({ page }) => {
   const saved = await mock(page);
-  await openPage(page, "/admin/settings/station", { width: 1280 }, "light");
+  await openPage(page, "/admin/settings/advanced", { width: 1280 }, "light");
+  await page.getByText("Waiting for an answer", { exact: true }).click();
   const limit = page.getByLabel("Request time limit (seconds)");
   await limit.fill("500");
-  await page.getByLabel("Tagline").focus();
+  await limit.blur();
   await expect(page.getByText("Enter a number from 1 to 120.")).toBeVisible();
-  await page.getByRole("button", { name: "Reset station to defaults" }).click();
+  await page.getByRole("button", { name: "Reset waiting for an answer to defaults" }).click();
   await expect(limit).toHaveValue(String(SETTINGS_GROUPS.station.defaults.requestTimeoutSeconds));
   expect(saved).toEqual([]);
 });
@@ -79,13 +80,14 @@ test("Enter names the range, and Sign out asks before unsaved changes are lost",
     signedOut += 1;
     return json(route, { success: true });
   });
-  await openPage(page, "/admin/settings/station", { width: 1280 }, "light");
+  await openPage(page, "/admin/settings/advanced", { width: 1280 }, "light");
+  await page.getByText("Waiting for an answer", { exact: true }).click();
   const limit = page.getByLabel("Request time limit (seconds)");
   await limit.fill("500");
   await limit.press("Enter");
   await expect(page.getByText("Enter a number from 1 to 120.")).toBeVisible();
   // The mock takes the save, so type something new to have an unsaved change again.
-  await page.getByLabel("Tagline").fill("Not saved yet");
+  await limit.fill("40");
   await page.getByRole("button", { name: "Sign out" }).first().click();
   const question = page.getByRole("dialog", { name: "Leave without saving?" });
   await expect(question).toBeVisible();

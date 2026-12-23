@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SqlPlayHistoryStore } from "../../platform/adapters/history";
+import { SqlScheduleStore } from "../../platform/adapters/schedule";
 import { makePrincipal, type SessionPrincipal } from "../../platform/contracts";
 import { createRuntimeDeps } from "../../worker/app";
 import { parseAppConfig } from "../../worker/config";
@@ -47,6 +48,18 @@ const otherDj = who("dj-b", "dj");
 const admin = who("boss", "admin");
 
 describe("replays of live shows", () => {
+  it("names a show with no name of its own after the scheduled show on at that moment", async () => {
+    const t = build();
+    const start = new Date(T0 - 600_000).toISOString();
+    await new SqlScheduleStore(t.services.usage.database).save({ id: "s", title: "Morning Tide", description: "", djIds: [], startDate: start.slice(0, 10), startTime: start.slice(11, 16), durationMinutes: 60, repeat: "none", untilDate: null, skipDates: [], playlistId: null, createdAtUtcMs: T0 }, 0, "main");
+    const zone = await t.services.settings?.get("station");
+    expect(zone?.timeZone ?? "UTC").toBe("UTC");
+    await t.replays.started({ channelId: "main", userId: "dj-a", title: "" });
+    vi.setSystemTime(T0 + 7_200_000);
+    await t.replays.started({ channelId: "main", userId: "dj-a", title: "" });
+    expect((await t.list(dj)).map((r) => r.title).sort()).toEqual(["", "Morning Tide"]);
+  });
+
   it("keeps the tracks played during a show, the one already playing included", async () => {
     const t = build();
     const history = new SqlPlayHistoryStore(t.services.usage.database);

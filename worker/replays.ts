@@ -1,6 +1,8 @@
+import { occurrencesBetween } from "../core/schedule";
 import { logError } from "./http/log";
 import { SqlPlayHistoryStore } from "../platform/adapters/history";
 import { SqlReplayStore } from "../platform/adapters/replays";
+import { SqlScheduleStore } from "../platform/adapters/schedule";
 import type { PlayHistoryStore, Replay, ReplayTrack } from "../platform/contracts";
 import { SETTINGS_GROUPS, STUDIO_LEASE_GROUP, type SettingsOf } from "../platform/settings";
 import type { AppServices } from "./app";
@@ -18,6 +20,8 @@ interface ReplayDeps {
   readonly name: (userId: string) => Promise<string>;
   readonly now: () => number;
   readonly newId: () => string;
+  /** The title of the scheduled show on at that moment, or "". */
+  readonly scheduledTitle?: (channelId: string, atUtcMs: number) => Promise<string>;
 }
 
 /** A show's record must never stop the show: every step of keeping it only logs its failure. */
@@ -30,6 +34,9 @@ async function quietly(work: () => Promise<void>): Promise<void> {
 }
 
 export function makeReplays(deps: ReplayDeps): ReplayRuntime {
+  /** The name of the show the schedule has on now, or nothing. A schedule that cannot be read never stops a recording. */
+  const scheduled = async (channelId: string): Promise<string> => (await deps.scheduledTitle?.(channelId, deps.now()).catch(() => "")) ?? "";
+
   async function tracksOf(replay: Replay, endedAtUtcMs: number): Promise<readonly ReplayTrack[]> {
     const { maxTracks } = await deps.settings();
     const rows = await deps.history.list({
@@ -62,7 +69,7 @@ export function makeReplays(deps: ReplayDeps): ReplayRuntime {
       await ended(show.channelId);
       await quietly(async () => {
         if (!(await deps.settings()).recordShows) return;
-        await deps.store.add({ id: deps.newId(), channelId: show.channelId, hostUserId: show.userId, hostName: await deps.name(show.userId), title: show.title, startedAtUtcMs: deps.now() });
+        await deps.store.add({ id: deps.newId(), channelId: show.channelId, hostUserId: show.userId, hostName: await deps.name(show.userId), title: show.title || (await scheduled(show.channelId)), startedAtUtcMs: deps.now() });
       });
     },
     ended,
@@ -89,6 +96,13 @@ export function createReplays(services: AppServices, name: (userId: string) => P
   return makeReplays({
     store: new SqlReplayStore(services.usage.database),
     history: new SqlPlayHistoryStore(services.usage.database),
+    scheduledTitle: async (channelId, atUtcMs) => {
+      const timeZone = (await services.settings?.get("station"))?.timeZone ?? SETTINGS_GROUPS.station.defaults.timeZone;
+      const { maxDurationMinutes } = (await services.settings?.get("schedule")) ?? SETTINGS_GROUPS.schedule.defaults;
+      const { shows } = await new SqlScheduleStore(services.usage.database).read(channelId);
+      const [onAir] = occurrencesBetween(shows, timeZone, atUtcMs, atUtcMs + 1, maxDurationMinutes);
+      return shows.find((show) => show.id === onAir?.showId)?.title ?? "";
+    },
     settings: async () => (await services.settings?.get("replays")) ?? SETTINGS_GROUPS.replays.defaults,
     leaseSeconds: async () => ((await services.settings?.get("studioLease")) ?? STUDIO_LEASE_GROUP.defaults).defaultTtlSeconds,
     name,

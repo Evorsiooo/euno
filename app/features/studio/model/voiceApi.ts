@@ -1,4 +1,5 @@
 import { send as sendRequest } from "../../../entities/http/send";
+import { currentStation } from "../../../entities/station/station";
 import { field } from "../../../entities/session/json";
 import { readJoin, type VoiceJoin } from "../../../entities/voice/join";
 import type { Send } from "./api";
@@ -10,6 +11,12 @@ export type VoiceApi = {
   join(timeoutMs: number): Promise<{ readonly join: VoiceJoin; readonly backup: VoiceJoin | null } | null>;
   state(timeoutMs: number): Promise<VoiceState | null>;
 };
+
+/** True only when the station says it has no live voice service at all. */
+export async function noLiveVoice(channelId: string, send: Send = sendRequest): Promise<boolean> {
+  const reply = await send("POST", "/api/studio/voice/state", { channelId }, AbortSignal.timeout(currentStation().requestTimeoutSeconds * 1_000)).catch(() => null);
+  return reply?.status === 200 && field(reply.body, "available") === false;
+}
 
 export function voiceApi(channelId: string, send: Send = sendRequest): VoiceApi {
   const post = async (path: string, timeoutMs: number) => {
