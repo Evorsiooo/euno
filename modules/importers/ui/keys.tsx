@@ -1,6 +1,7 @@
 import { dateText } from "../../../app/shared/ui/time";
 import { useEffect, useState, type FormEvent } from "react";
 import { field } from "../../../app/entities/session/json";
+import { useStation } from "../../../app/entities/station/station";
 import { sessionFetch } from "../../../app/entities/session/sessionFetch";
 import { Button } from "../../../app/shared/ui/button";
 import { ConfirmDialog } from "../../../app/shared/ui/dialog";
@@ -105,6 +106,8 @@ export function AccessKeys() {
   const [round, setRound] = useState(0);
   const [failed, setFailed] = useState(false);
   const reload = () => setRound((n) => n + 1);
+  // Read again when the switch is saved with this open.
+  const on = useStation().modules.includes("importers");
   useEffect(() => {
     const controller = new AbortController();
     sessionFetch(PATH, { credentials: "same-origin", signal: controller.signal })
@@ -118,7 +121,7 @@ export function AccessKeys() {
         if (!controller.signal.aborted) setList("error");
       });
     return () => controller.abort();
-  }, [round]);
+  }, [round, on]);
   const remove = (id: string) => {
     setFailed(false);
     post(`${PATH}/delete`, { id })

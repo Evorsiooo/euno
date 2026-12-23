@@ -235,18 +235,18 @@ function addedSince(before: AutoDjState, after: AutoDjState): readonly PlayedTra
  * Whether this request computes a refill: the timeline is low, nobody paused it, the channel exists (a visitor's made-up
  * name must never create a row) and nobody else has just refilled. A station with nothing left to play never waits.
  */
-async function turnToRefill(deps: AutoDjDeps, channelId: string, state: AutoDjState, now: number): Promise<boolean> {
+async function turnToRefill(deps: AutoDjDeps, channelId: string, state: AutoDjState, now: number, atOnce: boolean): Promise<boolean> {
   const { refillSeconds, refillGapSeconds } = await deps.settings("autoDj");
   const last = state.items.at(-1);
-  if (state.pausedAtUtcMs !== undefined || (last !== undefined && last.item.startUtcMs >= now + refillSeconds * 1_000)) return false;
+  if (state.pausedAtUtcMs !== undefined || (!atOnce && last !== undefined && last.item.startUtcMs >= now + refillSeconds * 1_000)) return false;
   if (channelId !== "default" && !(await deps.store.channelExists(channelId))) return false;
-  if (refillGapSeconds === 0 || last === undefined || last.item.startUtcMs + last.item.durationMs <= now) return true;
+  if (atOnce || refillGapSeconds === 0 || last === undefined || last.item.startUtcMs + last.item.durationMs <= now) return true;
   return (await deps.mayRefill?.(channelId, refillGapSeconds)) !== false;
 }
 
 export function makeAutoDjRuntime(deps: AutoDjDeps): AutoDjRuntime {
   /** Brings the channel's timeline up to date and returns it. Writes only when something changed. */
-  const tick = async (channelId: string): Promise<{ state: AutoDjState; now: number }> => {
+  const tick = async (channelId: string, atOnce = false): Promise<{ state: AutoDjState; now: number }> => {
     const now = deps.now();
     const stored = await deps.store.read(channelId);
     let state = parseState(stored.stateJson);
@@ -257,7 +257,7 @@ export function makeAutoDjRuntime(deps: AutoDjDeps): AutoDjRuntime {
       revision = resumed.revision;
     }
     try {
-      if (await turnToRefill(deps, channelId, state, now)) {
+      if (await turnToRefill(deps, channelId, state, now, atOnce)) {
         const next = await extend(deps, channelId, state, now);
         if (next.added > 0) {
           const saved = await deps.store.save(channelId, JSON.stringify(next.state), revision, now);

@@ -212,3 +212,38 @@ describe("resume after the paused track was deleted", () => {
     expect(first.startUtcMs).toBe(resumedAt + DELAY);
   });
 });
+
+describe("re-picking after playlists or the schedule change", () => {
+  const all = (state: AutoDjState) => edit(state, { type: "repick" });
+
+  it("drops what was lined up and keeps the one on air", () => {
+    const before = filled();
+    const after = all(before)!;
+    expect(after.items).toEqual([before.items[0]]);
+    expect(after.history.map((entry) => entry.playedAtUtcMs)).toEqual(starts(after));
+    expect(after.nonJinglePlayCount).toBe(1);
+    expect(all(after)).toBeNull();
+    expect(all(EMPTY_AUTO_DJ_STATE)).toBeNull();
+  });
+
+  it("keeps the songs a DJ queued or moved, in their order, right behind what is on air", () => {
+    const added = edit(filled(), { type: "add", track: track("z"), position: "end" })!;
+    const moved = added.items[3]!.item;
+    const arranged = edit(added, { type: "move", itemId: moved.itemId, direction: "up" })!;
+    const after = all(arranged)!;
+    expect(ids(after).slice(1)).toEqual([moved.trackId, "z"]);
+    expect(starts(after)[1]).toBeLessThanOrEqual(NOW + 3 * MINUTE);
+    // Retimed again, they are still the DJ's.
+    expect(after.items.slice(1).every((entry) => entry.queued === true)).toBe(true);
+    expect(all(after)).toBeNull();
+  });
+
+  it("gives an ordered playlist its place back", () => {
+    const tracks = ["a", "b", "c", "d", "e", "f", "g", "h"].map((id, orderIndex) => ({ ...track(id), orderIndex }));
+    const ordered = input({ tracks, playlists: [{ playlistId: "main", mode: "sequential", priority: 0, weight: 1 }] });
+    const before = advanceTimeline(EMPTY_AUTO_DJ_STATE, ordered).state;
+    const after = editTimeline(before, { type: "repick" }, { channelId: "default", nowUtcMs: AT, delayMs: DELAY, mix: ordered.mix })!;
+    const again = advanceTimeline(after, { ...ordered, nowUtcMs: AT }).state;
+    expect(ids(again).slice(0, before.items.length)).toEqual(ids(before));
+  });
+});
