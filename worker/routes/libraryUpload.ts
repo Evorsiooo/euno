@@ -35,6 +35,7 @@ export interface FinishItem {
   readonly bpm: number | null;
   readonly energy: number | null;
   readonly camelotKey: string | null;
+  readonly beatOffsetMs: number | null;
   readonly integratedLufs: number | null;
   readonly cues: {
     readonly startMs: number | null;
@@ -111,6 +112,7 @@ const finishSchema = z
             bpm: z.number().nullable(),
             energy: z.number().nullable(),
             camelotKey: z.string().max(8).nullable(),
+            beatOffsetMs: z.number().int().nullable(),
             integratedLufs: z.number().nullable(),
             cues: z
               .object({

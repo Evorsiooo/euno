@@ -1,4 +1,4 @@
-import { probeAudio, withoutArt, type AudioKind } from "../../../../core";
+import { cleanTags, probeAudio, withoutArt, type AudioKind } from "../../../../core";
 import { readId3, readMp4, titleFromName } from "./tags";
 import { coverFromId3, coverFromMp4 } from "./cover";
 import { PrepareError, type PreparePool } from "./prepare";
@@ -22,6 +22,9 @@ function ownMetadata(kind: AudioKind | null, bytes: Uint8Array) {
   return kind === "mp3" ? { tags: readId3(bytes), cover: coverFromId3(bytes) } : { tags: readMp4(bytes), cover: coverFromMp4(bytes) };
 }
 
+/** The album a public catalog gives for a title and artist, or null. */
+export type AlbumLookup = (title: string, artist: string, signal: AbortSignal) => Promise<string | null>;
+
 /** A file uploaded as it is, minus its embedded artwork (the cover is kept separately). */
 function storedBytes(file: Blob, bytes: Uint8Array): { body: Blob; stored: BufferSource } {
   const stored = withoutArt(bytes) as Uint8Array<ArrayBuffer>;
@@ -30,11 +33,10 @@ function storedBytes(file: Blob, bytes: Uint8Array): { body: Blob; stored: Buffe
 
 /**
  * Turns one chosen file into what the queue uploads. mp3 and m4a go as they are (never re-encoded); WAV, FLAC, Ogg and
- * WebM are converted to m4a here in the browser (ADR 0002). The type is judged from the first bytes; anything else is
- * refused. The tags come from the file, the title from the file name when the file has none. Energy and key are not
- * measured (null).
+ * WebM are converted to m4a here in the browser (ADR 0002). The type is judged from the content; anything else is
+ * refused. The tags come from the file, the title from the file name when the file has none.
  */
-export function makePrepare(pool: PreparePool, maxTagLength: () => number, convert: Convert): PrepareFile {
+export function makePrepare(pool: PreparePool, maxTagLength: () => number, convert: Convert, albumOf?: AlbumLookup): PrepareFile {
   return async (file, signal) => {
     const bytes = await file.arrayBuffer();
     if (signal.aborted) throw new PrepareError("cancelled");
@@ -48,18 +50,22 @@ export function makePrepare(pool: PreparePool, maxTagLength: () => number, conve
     const { body, stored } = converted === null ? storedBytes(file, new Uint8Array(bytes)) : { body: converted.body, stored: await converted.body.arrayBuffer() };
     const hash = hex(await crypto.subtle.digest("SHA-256", stored));
     const fit = fitter(maxTagLength());
+    const named = cleanTags(tags, titleFromName(file.name));
+    // Only a missing album is looked up, and what the file says is never replaced.
+    const album = named.album !== "" || named.artist === "" ? named.album : ((await albumOf?.(named.title, named.artist, signal)) ?? "");
     return {
       kind: own ?? "m4a",
       body,
       hash,
       durationMs: analysis.durationMs,
-      title: fit(tags.title || titleFromName(file.name) || "Untitled"),
-      artist: fit(tags.artist),
-      album: fit(tags.album),
+      title: fit(named.title || "Untitled"),
+      artist: fit(named.artist),
+      album: fit(album),
       cover,
       bpm: analysis.bpm,
-      energy: null,
-      camelotKey: null,
+      energy: analysis.energy,
+      camelotKey: analysis.camelotKey,
+      beatOffsetMs: analysis.beatOffsetMs,
       integratedLufs: analysis.integratedLufs,
       cues: analysis.cues,
     };

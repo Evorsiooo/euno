@@ -29,7 +29,7 @@ function build() {
     );
     await library.add({
       id, storedObjectId: `obj-${n}`, title: `Song ${n}`, artist: `Artist ${n}`, album: `Album ${n}`, durationMs: 180_000,
-      bpm: null, energy: null, camelotKey: null, integratedLufs: null, cues: NO_CUES, isJingle, allowLoopMix: false, createdAtUtcMs: n,
+      bpm: null, energy: null, camelotKey: null, beatOffsetMs: null, integratedLufs: null, cues: NO_CUES, isJingle, allowLoopMix: false, createdAtUtcMs: n,
     });
     return id;
   };
@@ -104,6 +104,20 @@ describe("GET /api/timeline", () => {
     expect(body.items.length).toBeGreaterThan(0);
     expect(body.tracks).toEqual({});
     expect((await t.nowPlaying.read("default"))?.snapshot.track).toBeNull();
+  });
+
+  it("plays a playlist limited to certain days only on those days", async () => {
+    const t = build();
+    const usual = await t.addTrack(1);
+    const special = await t.addTrack(2);
+    const list = { mode: "general" as const, interval: null, weight: 1, jingleMode: false, enabled: true };
+    await t.playlists.create("00000000-0000-0000-0000-0000000000b1", { name: "Usual", ...list }, NOW);
+    await t.playlists.addTracks("00000000-0000-0000-0000-0000000000b1", [usual]);
+    // NOW is a Monday; this one plays on Saturdays.
+    await t.playlists.create("00000000-0000-0000-0000-0000000000b2", { name: "Weekend", ...list, hours: { days: [6], windows: [], fromDate: null, toDate: null } }, NOW);
+    await t.playlists.addTracks("00000000-0000-0000-0000-0000000000b2", [special]);
+    const body = await (await t.get("/api/timeline")).json<Timeline>();
+    expect(new Set(body.items.map((item) => item.trackId))).toEqual(new Set([usual]));
   });
 
   it("leaves a live show's now-playing row alone", async () => {

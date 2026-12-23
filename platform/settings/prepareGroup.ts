@@ -28,6 +28,7 @@ export const PREPARE_GROUP = defineGroup(
     tempoAnalysisSeconds: int(D.tempoAnalysisSeconds, 10, 600),
     minTempoConfidence: num(D.minTempoConfidence, 0, 1),
     minBeatContrast: num(D.minBeatContrast, 0, 5),
+    minKeyCorrelation: num(D.minKeyCorrelation, 0, 1),
   },
   (v) => v.minBpm <= v.maxBpm,
 );

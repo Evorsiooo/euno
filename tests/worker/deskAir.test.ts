@@ -18,11 +18,11 @@ const play = [2_000, { type: "deck.play", payload: { deckId: "A", positionMs: 0 
 const fader = [3_000, { type: "crossfader.set", payload: { position: -0.5, curve: "linear" } }] as const;
 const pause = [50_000, { type: "deck.pause", payload: { deckId: "A", positionMs: 48_000 } }] as const;
 
-function setup(now = 10_000, snapshot = desk(load, play)) {
+function setup(now = 10_000, snapshot = desk(load, play), hidden = false) {
   const history = { heard: vi.fn(async () => undefined), dropUnheard: vi.fn(async () => undefined) };
   const track = async (id: string) => (id === "a" ? { id, title: "Desk song", artist: "Someone", durationMs: 60_000 } : null);
   const deps = {
-    library: { track, coverUrls: async () => new Map([["a", "/cover.png"]]) },
+    library: { track, hidden: async () => hidden, coverUrls: async () => new Map([["a", "/cover.png"]]) },
     history,
     sync: async () => ({ status: "ok", live: true, snapshot }),
     name: async () => "Sam",
@@ -41,6 +41,13 @@ describe("what the desk puts on air", () => {
     expect(t.history.heard).toHaveBeenCalledWith("default", { startedAtUtcMs: 2_000, trackId: "a", title: "Desk song", artist: "Someone", durationMs: 60_000, isJingle: false, djName: "Sam" });
     await t.air.changed(change(desk(load, play), desk(load, play, fader)));
     expect(t.history.heard).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not name a track that Jingle Mode hides", async () => {
+    const t = setup(10_000, desk(load, play), true);
+    await t.air.changed(change(desk(load), desk(load, play)));
+    expect(t.history.heard).toHaveBeenCalledWith("default", expect.objectContaining({ isJingle: true }));
+    expect((await t.air.nowPlaying("default"))?.snapshot.track).toBeNull();
   });
 
   it("forgets the Auto-DJ songs of the time the desk was heard", async () => {

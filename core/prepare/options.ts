@@ -19,6 +19,8 @@ export interface PrepareAnalysisOptions {
   readonly minTempoConfidence: number;
   /** How much the level must move (compared with its average) before any tempo is reported; steady tones and plain noise stay below it. */
   readonly minBeatContrast: number;
+  /** How well (0 to 1) a track's notes must fit a key before a key is reported. */
+  readonly minKeyCorrelation: number;
 }
 
 export const DEFAULT_PREPARE_ANALYSIS_OPTIONS: PrepareAnalysisOptions = {
@@ -30,6 +32,7 @@ export const DEFAULT_PREPARE_ANALYSIS_OPTIONS: PrepareAnalysisOptions = {
   tempoAnalysisSeconds: 90,
   minTempoConfidence: 0.15,
   minBeatContrast: 0.1,
+  minKeyCorrelation: 0.6,
 };
 
 /** Decoded audio as the analysis sees it: one `Float32Array` per channel, all the same length. */
@@ -52,6 +55,12 @@ export interface PrepareAnalysis {
   readonly bpm: number | null;
   /** 0 to 1; how sure the tempo is. 0 when there is no tempo. */
   readonly bpmConfidence: number;
+  /** A beat's place, in ms from the start (ADR 0001, decision 9); null without a tempo. */
+  readonly beatOffsetMs: number | null;
+  /** 0 to 1; null for silence. */
+  readonly energy: number | null;
+  /** Camelot code such as "8A"; null when no key fits well. */
+  readonly camelotKey: string | null;
   /** EBU R128 integrated loudness (gated); null for silence or audio shorter than 400 ms. */
   readonly integratedLufs: number | null;
   /** Highest true peak in dBTP (4x oversampled); null for digital silence. */

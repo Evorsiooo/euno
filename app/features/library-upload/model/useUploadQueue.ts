@@ -9,17 +9,19 @@ import type { FileRow, UploadLimits } from "./types";
 import { putBytes, uploadApi } from "./uploadApi";
 import type { ImportLimits } from "./playlistImport";
 import { ImportBook } from "./importBook";
+import { albumLookup } from "./catalog";
 import { DEFAULT_PREPARE_ANALYSIS_OPTIONS } from "../../../../core";
 import { stationFetch } from "../../../entities/station/stationFetch";
 
 /** The admin numbers this flow reads. Until they arrive (or if they cannot be read) these cautious values are used. */
 /** Equal to the seeds of the admin groups `prepare` and `library` (a test keeps them equal), so a page that cannot read the settings behaves like a fresh install. */
-export const UPLOAD_FALLBACK: { prepare: PrepareSettings; batch: number; maxTagLength: number; requestSeconds: number; stallSeconds: number; importLimits: ImportLimits } = {
+export const UPLOAD_FALLBACK: { prepare: PrepareSettings; batch: number; maxTagLength: number; requestSeconds: number; stallSeconds: number; catalogLookup: boolean; importLimits: ImportLimits } = {
   prepare: { ...DEFAULT_PREPARE_ANALYSIS_OPTIONS, parallelJobs: 2, jobTimeoutSeconds: 120, maxTrackSeconds: 900, decodeSampleRate: 44_100, convertBitrateKbps: 192 },
-  batch: 50,
+  batch: 5,
   maxTagLength: 200,
   requestSeconds: 60,
   stallSeconds: 60,
+  catalogLookup: false,
   importLimits: { maxFileBytes: 1_000_000, maxEntries: 2_000, maxTracksPerChange: 50, maxNameLength: 100 },
 };
 
@@ -60,6 +62,7 @@ async function readSettings(): Promise<typeof UPLOAD_FALLBACK> {
     maxTagLength: num(field(library, "maxTagLength")) ?? UPLOAD_FALLBACK.maxTagLength,
     requestSeconds: num(field(library, "uploadRequestSeconds")) ?? UPLOAD_FALLBACK.requestSeconds,
     stallSeconds: num(field(library, "uploadStallSeconds")) ?? UPLOAD_FALLBACK.stallSeconds,
+    catalogLookup: field(library, "catalogLookup") === true,
     importLimits: importLimitsOf(library, playlists),
   };
 }
@@ -90,7 +93,12 @@ export function useUploadQueue(onAdded: () => void): {
   const queue = useMemo(() => {
     const pool = createBrowserPreparePool(() => settings.current.prepare);
     const created = new UploadQueue({
-      prepare: makePrepare(pool, () => settings.current.maxTagLength, (file) => convertToM4a(file, settings.current.prepare)),
+      prepare: makePrepare(
+        pool,
+        () => settings.current.maxTagLength,
+        (file) => convertToM4a(file, settings.current.prepare),
+        albumLookup(() => settings.current.catalogLookup),
+      ),
       api: uploadApi,
       put: putBytes,
       limits: (): UploadLimits => ({ batch: settings.current.batch, parallel: settings.current.prepare.parallelJobs, requestSeconds: settings.current.requestSeconds, stallSeconds: settings.current.stallSeconds }),

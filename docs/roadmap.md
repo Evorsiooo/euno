@@ -223,44 +223,44 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [x] Settings "Modules" page (UX7) (says there are none until a module ships)
 
 #### Step 2: library, prepare, playlists
-- [ ] Library table: title, artist, album, length, jingle, playlists column; search, jingle filter, paging, newest first (UX5.2)
-- [ ] Search, filter and open record are in the address (UX1)
-- [ ] Add tracks by button, file drop and folder drop (UX5.2, F5)
-- [ ] Progress panel: per-file state, Retry, plain reasons, time estimate, Cancel, "Leave anyway?" also for moves inside the app (UX5.2, R pr-78)
+- [x] Library table: title, artist, album, length, jingle, playlists column; search, jingle filter, paging, newest first (UX5.2)
+- [x] Search, filter and open record are in the address (UX1)
+- [x] Add tracks by button, file drop and folder drop (UX5.2, F5)
+- [x] Progress panel: per-file state, Retry, plain reasons, time estimate, Cancel, "Leave anyway?" also for moves inside the app (UX5.2, R pr-78)
 - [x] Skip files already stored, by content hash, so a re-dropped folder resumes (ADR2.3)
 - [x] Convert wav, flac, ogg, opus, webm to m4a in the browser; mp3 passes through; bitrate is a setting (ADR2.1, F5, H library-rest) (no phase named)
-- [ ] Container and codec probing before upload (ADR2.2)
+- [x] Container and codec probing before upload (ADR2.2)
 - [x] Prepare in a worker pool: duration, loudness, BPM, cue points (ADR2.2)
-- [ ] Prepare measures the beatgrid (F5, ADR1.3) (no phase named)
-- [ ] Prepare measures energy and Camelot key, so harmonic and energy flow work (ADR1.2, ADR2) (no phase named)
-- [ ] Cover art is extracted, resized and compressed (size is a setting), stripped from the audio, stored and shown with a fallback (ADR2.1, F5, UX3.1, DG7) (no phase named) Built: read from mp3 and m4a tags on upload, shrunk, stored, shown in the player with a fallback. Open: the picture is not stripped from the audio file.
-- [ ] Tag cleanup and public catalog metadata lookup (ADR2.2, F5) (no phase named)
-- [ ] Write-once upload links; `finalize` checks size, first bytes and bounds; batched commit; expired uploads swept (ADR2.3)
+- [x] Prepare measures the beatgrid (F5, ADR1.3) (no phase named)
+- [x] Prepare measures energy and Camelot key, so harmonic and energy flow work (ADR1.2, ADR2) (no phase named)
+- [x] Cover art is extracted, resized and compressed (size is a setting), stripped from the audio, stored and shown with a fallback (ADR2.1, F5, UX3.1, DG7) (no phase named) Built: read from mp3 and m4a tags on upload, shrunk, stored, shown in the player with a fallback. The picture is taken out of the stored audio.
+- [x] Tag cleanup and public catalog metadata lookup (ADR2.2, F5) (no phase named) The lookup is off until an admin turns it on (ADR 0002).
+- [x] Write-once upload links; `finalize` checks size, first bytes and bounds; batched commit; expired uploads swept (ADR2.3)
 - [x] Upload asks the usage limits first; "Storage is full" text (UX5.2)
 - [x] Edit a track: tags, four cue points, jingle, loop mix (UX5.2)
 - [x] "Preview" plays a track in the Library (UX5.2, H library-rest)
-- [ ] Bulk "Add to playlist" and "Delete" with count; "in use by a scheduled show" note (UX5.2, F5)
-- [ ] Deleting removes stored audio and artwork only when nothing else uses it; stored objects with no track are swept; delete cannot race a same-hash add (ADR2.3, R pr-63)
+- [x] Bulk "Add to playlist" and "Delete" with count; "in use by a scheduled show" note (UX5.2, F5)
+- [x] Deleting removes stored audio and artwork only when nothing else uses it; stored objects with no track are swept; delete cannot race a same-hash add (ADR2.3, R pr-63)
 - [x] `.m3u`, `.m3u8`, `.pls` import with a report; web addresses never fetched (UX5.2, F5, ADR2.4)
 - [x] Playlists: table, editor, general (weighted), once per X songs, once per X minutes, sequential, one fallback that cannot be off (UX5.3, F3)
-- [ ] Jingle Mode per track or playlist: hidden from Now playing, history, webhooks, play logs (F3)
+- [ ] Jingle Mode per track or playlist: hidden from Now playing, history, webhooks, play logs (F3) Now playing, History and replays hide it, for Auto-DJ and desk plays; webhooks and play logs are not built yet.
 - [x] "When it plays": hour windows, days, date range (UX5.3, F3, H library-rest)
 - [ ] Unsaved playlist details protected on every way out (UX5.3, R pr-66)
 - [x] Rotation page: repeat windows for track, artist, album (UX6.8)
 - [x] Voice page: providers, usage, allowance, switch point, prepare point, auto switch, pause behaviour, reorder (UX6.5)
-- [ ] Voice page: period word follows the limit's window; empty state says what to do (R pr-69)
+- [x] Voice page: period word follows the limit's window; empty state says what to do (R pr-69)
 
 Open review findings for step 2:
-- [ ] Search finds non-ASCII letters regardless of case (R pr-63)
-- [ ] File type judged on more than the first bytes; a wrong content hash is caught or ruled harmless (R pr-64)
+- [x] Search finds non-ASCII letters regardless of case (R pr-63)
+- [x] File type judged on more than the first bytes; a wrong content hash is caught or ruled harmless (R pr-64)
 - [x] Two finishes of one hash are tested (R pr-64)
-- [ ] Prepare: length cap before decode where possible, cancelled decode frees memory, worker message errors end at once, more than two channels handled, true peak accuracy (R pr-70)
-- [ ] Library screen: reload keeps pages and selection, failed reload is shown, edit dialog not stale, client checks tag length and bulk limit, half-selected state (R pr-73)
-- [ ] Library and playlist tests for abort, stale answers, "Show more" with selection, double press, rate limit (R pr-73, R pr-66)
-- [ ] ID3 extended header and unsynchronised tags are read; tags are not cut inside a character (R pr-78)
-- [ ] Single-row upload failures are announced to screen readers (R pr-78)
-- [ ] Import: retried files are added, Clear does not hide the report, playlist requests have a time limit, batch waiting is unit tested (R pr-81)
-- [ ] Import: names in other Unicode forms match; unusual playlist dialects (R pr-playlist-import)
+- [x] Prepare: length cap before decode where possible, cancelled decode frees memory, worker message errors end at once, more than two channels handled, true peak accuracy (R pr-70)
+- [x] Library screen: reload keeps pages and selection, failed reload is shown, edit dialog not stale, client checks tag length and bulk limit, half-selected state (R pr-73)
+- [x] Library and playlist tests for abort, stale answers, "Show more" with selection, double press, rate limit (R pr-73, R pr-66)
+- [x] ID3 extended header and unsynchronised tags are read; tags are not cut inside a character (R pr-78)
+- [x] Single-row upload failures are announced to screen readers (R pr-78)
+- [x] Import: retried files are added, Clear does not hide the report, playlist requests have a time limit, batch waiting is unit tested (R pr-81)
+- [x] Import: names in other Unicode forms match; unusual playlist dialects (R pr-playlist-import)
 - [ ] Rotation page error names the allowed range (R pr-rotation-page, UX6)
 - [ ] The bucket CORS rule also allows the browser's upload `PUT`, and the setup steps say so (R pr-78, RM step 2) The Cloudflare setup steps say so (`npm run setup:cloudflare`); not tried on a real bucket.
 
@@ -272,11 +272,11 @@ Open review findings for step 2:
 - [x] "Not filled with music" warning (UX5.4, DG10)
 - [x] Delete "only this one" or "this and all later" (UX5.4)
 - [x] Public Schedule in the visitor's time zone, grid on desktop, day list with week strip on phones, "On now", time zone shown (UX3.3)
-- [ ] Time-based playlist overrides apply in Auto-DJ (F3)
+- [x] Time-based playlist overrides apply in Auto-DJ (F3)
 - [x] Server-side idempotent advance; listeners never pick tracks; repeat windows, modes, show playlist, fallback so there is no dead air (F3, ADR4.2)
 - [ ] Zero-listener "virtual on air" position with no writes (F1, ADR4.2)
 - [x] Auto-DJ never replaces a live show's now-playing row (conditional write) (R pr-auto-dj-advance)
-- [ ] A deleted track leaves the timeline (architecture, Auto-DJ)
+- [x] A deleted track leaves the timeline (architecture, Auto-DJ)
 - [ ] Changing the station time zone re-checks saved shows (R pr-schedule-engine)
 - [x] Public now-playing and schedule or up-next route, cached, readable by any site (F2)
 - [x] Player bar never unmounts across public screens: cover with fallback, title, artist, mode (Live, Auto-DJ, Reconnecting, Offline), 48 px Play or Pause, never autoplays with sound (UX3.1, F2)
@@ -392,7 +392,7 @@ Open review findings for step 3:
 
 #### Phase 4 exit gate
 - [x] 401 and 403 matrix over every non-public route (ADR5.5) `tests/worker/authzEveryRoute.test.ts` asks every route.
-- [x] 1,000-track batch within quota, resumable, no per-item write explosion (ADR2) `tests/worker/libraryUploadBatch.test.ts`: about 6 database statements per new track, about 1 read per round of known ones. Not run against a real D1 daily limit.
+- [x] 1,000-track batch within quota, resumable, no per-item write explosion (ADR2) `tests/worker/libraryUploadBatch.test.ts`: about 7 database statements per new track at five files a request, about 1 read per round of known ones. Not run against a real D1 daily limit.
 - [x] A live broadcast survives navigation (ADR4) `e2e/phase4-live-navigation.spec.ts` and `phase4-live.spec.ts`.
 - [x] End-to-end and chaos tests on Chromium and WebKit (ADR5.5) CI runs the whole suite in both, including the clock, wake and offline specs. No run on a real phone or Safari.
 - [x] Voice tests: threshold crossing, switching off, switch mid-broadcast (ADR3) `tests/platform/voiceRouter.test.ts`, `voiceUsageBinding.test.ts`, `voiceFlow.test.ts`, `tests/worker/voiceShows.test.ts`.

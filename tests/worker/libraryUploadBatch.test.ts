@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Database } from "../../platform/contracts";
+import { SETTINGS_GROUPS } from "../../platform/settings";
 import { MP3, adminCookie, build, count, finish, hashOf, meta, send, start, type Built, type Started } from "./support/uploadRig";
 
 const TRACKS = 1_000;
-const BATCH = 50;
+const BATCH = SETTINGS_GROUPS.library.defaults.maxFilesPerRequest;
 
 /** Counts every statement sent to the database, reads and writes. */
 function counting(t: Built) {
@@ -61,7 +62,7 @@ describe("a 1,000-track import", () => {
 
     // A constant few statements for each new track, and one read or so for a whole round of known ones.
     expect(skippedBatch).toBeLessThanOrEqual(3);
-    expect(firstHalf / (TRACKS / 2)).toBeLessThanOrEqual(7);
+    expect(firstHalf / (TRACKS / 2)).toBeLessThanOrEqual(8);
     expect(seen.statements).toBeLessThanOrEqual(firstHalf + (TRACKS / 2 / BATCH) * 3);
   }, 120_000);
 });

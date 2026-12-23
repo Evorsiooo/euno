@@ -47,6 +47,7 @@ function ProviderRow({
   const name = providerName(draft.id);
   const problem = draftProblem(draft);
   const note = providerNote(draft.id);
+  const daily = provider?.window === "day";
   return (
     <li className="flex min-w-0 flex-col gap-3 border-b border-line py-3 last:border-b-0">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
@@ -55,7 +56,7 @@ function ProviderRow({
             {index + 1}. {name}
           </span>
           <span className="text-caption text-fg-muted">
-            Used this month: {number.format(provider?.used ?? 0)} minutes
+            Used {daily ? "today" : "this month"}: {number.format(provider?.used ?? 0)} minutes
             (estimated by Euno)
           </span>
           {note === null ? null : <span className="text-caption text-fg-muted break-anywhere">{note}</span>}
@@ -88,7 +89,7 @@ function ProviderRow({
           optional
           value={draft.allowance}
           onChange={(e) => onChange({ ...draft, allowance: e.target.value })}
-          hint="Minutes a month. Leave empty for no limit."
+          hint={`Minutes a ${daily ? "day" : "month"}. Leave empty for no limit.`}
         />
         <NumberField
           label={`${name} switch point (minutes)`}
@@ -175,7 +176,7 @@ function Form({
       >
         {order.length === 0 ? (
           <EmptyState title="No voice provider yet">
-            Add a voice provider to let DJs talk live.
+            DJs can talk live once a voice provider is set up. Add its keys where the station is hosted, then reload this page.
           </EmptyState>
         ) : (
           <ul aria-label="Voice providers" className="flex min-w-0 flex-col">

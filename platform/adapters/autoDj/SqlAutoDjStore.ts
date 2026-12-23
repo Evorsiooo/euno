@@ -16,6 +16,7 @@ interface TrackSqlRow extends Record<string, unknown> {
   readonly bpm: number | null;
   readonly energy: number | null;
   readonly camelot_key: string | null;
+  readonly beat_offset_ms: number | null;
   readonly integrated_lufs: number | null;
   readonly cue_start_ms: number | null;
   readonly cue_intro_ms: number | null;
@@ -26,7 +27,7 @@ interface TrackSqlRow extends Record<string, unknown> {
 }
 
 const TRACK =
-  "t.id, o.target_id, o.object_key, t.title, t.artist, t.album, t.artist_key, t.album_key, t.duration_ms, t.bpm, t.energy, t.camelot_key, t.integrated_lufs, t.cue_start_ms, t.cue_intro_ms, t.cue_outro_ms, t.cue_end_ms, t.is_jingle, t.allow_loop_mix";
+  "t.id, o.target_id, o.object_key, t.title, t.artist, t.album, t.artist_key, t.album_key, t.duration_ms, t.bpm, t.energy, t.camelot_key, t.integrated_lufs, t.cue_start_ms, t.cue_intro_ms, t.cue_outro_ms, t.cue_end_ms, t.is_jingle, t.allow_loop_mix, t.beat_offset_ms";
 const AUDIO = "JOIN stored_objects o ON o.id = t.stored_object_id";
 /** Below the bound-value limit of a single query. */
 const CHUNK = 90;
@@ -49,6 +50,7 @@ function toRow(row: TrackSqlRow): AutoDjTrackRow {
     bpm: row.bpm,
     energy: row.energy,
     camelotKey: row.camelot_key,
+    beatOffsetMs: row.beat_offset_ms,
     integratedLufs: row.integrated_lufs,
     cues: { startMs: row.cue_start_ms, introMs: row.cue_intro_ms, outroMs: row.cue_outro_ms, endMs: row.cue_end_ms },
     isJingle: row.is_jingle === 1,

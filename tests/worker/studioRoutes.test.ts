@@ -46,7 +46,7 @@ function build() {
       [`obj-${id}`, `audio/${id}`, `hash-${id}`],
     );
     const cues = { startMs: null, introMs: null, outroMs: null, endMs: null };
-    await library.add({ id, storedObjectId: `obj-${id}`, title: id, artist: "A", album: "B", durationMs: 1000, bpm: null, energy: null, camelotKey: null, integratedLufs: null, cues, isJingle, allowLoopMix: false, createdAtUtcMs: isJingle ? 2 : 1 });
+    await library.add({ id, storedObjectId: `obj-${id}`, title: id, artist: "A", album: "B", durationMs: 1000, bpm: null, energy: null, camelotKey: null, beatOffsetMs: null, integratedLufs: null, cues, isJingle, allowLoopMix: false, createdAtUtcMs: isJingle ? 2 : 1 });
   };
   const appFor = (principal: SessionPrincipal | null) => {
     const app = new Hono<{ Bindings: Record<string, never> }>();

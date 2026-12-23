@@ -92,7 +92,7 @@ describe("title from the file name", () => {
 /** A tag followed by the start of an MPEG layer III frame. */
 const withSound = (tagged: Uint8Array) => bytes([...tagged], [0xff, 0xfb, 0x90, 0]);
 
-const ANALYSIS = { durationMs: 1234, bpm: 120, bpmConfidence: 0.9, integratedLufs: -14, truePeakDb: -1, cues: { startMs: 0, introMs: 100, outroMs: 1000, endMs: 1234 } };
+const ANALYSIS = { beatOffsetMs: 40, energy: 0.5, camelotKey: "8A", durationMs: 1234, bpm: 120, bpmConfidence: 0.9, integratedLufs: -14, truePeakDb: -1, cues: { startMs: 0, introMs: 100, outroMs: 1000, endMs: 1234 } };
 const pool: PreparePool = { analyze: async () => ANALYSIS, dispose: () => undefined };
 const fileOf = (name: string, data: Uint8Array) => new File([data as BlobPart], name);
 const never = new AbortController().signal;
@@ -104,7 +104,7 @@ describe("prepare one file", () => {
   it("hashes the bytes, reads the tags and keeps the analysis", async () => {
     const file = fileOf("x.mp3", withSound(id3([id3Frame("TIT2", 0, enc("Night Drive"))])));
     const result = await makePrepare(pool, () => 200, noConvert)(file, never);
-    expect(result).toMatchObject({ kind: "mp3", title: "Night Drive", artist: "", durationMs: 1234, bpm: 120, energy: null, camelotKey: null, integratedLufs: -14 });
+    expect(result).toMatchObject({ kind: "mp3", title: "Night Drive", artist: "", durationMs: 1234, bpm: 120, energy: 0.5, camelotKey: "8A", beatOffsetMs: 40, integratedLufs: -14 });
     expect(result.hash).toMatch(/^[0-9a-f]{64}$/);
     expect(result.body).toBe(file);
   });

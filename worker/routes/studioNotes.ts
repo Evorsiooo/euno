@@ -29,7 +29,10 @@ type Accepted = Extract<StudioSubmitOutcome, { readonly status: "ok" }>;
 /** The tags are kept with a load, so the replay names the track even after it left the Library. */
 async function noteDesk(replays: ReplayRuntime, library: LibraryRuntime | null, channelId: string, command: StudioCommand): Promise<void> {
   const track = command.type === "deck.load" ? await library?.track?.(command.payload.trackId).catch(() => null) : null;
-  const tags = track ? { track: { title: track.title, artist: track.artist, durationMs: track.durationMs, integratedLufs: track.integratedLufs } } : {};
+  // A hidden track keeps its place in the replay without its name.
+  const hidden = track ? ((await library?.hidden?.(track).catch(() => true)) ?? track.isJingle) : false;
+  const names = track && !hidden ? { title: track.title, artist: track.artist } : { title: "", artist: "" };
+  const tags = track ? { track: { ...names, durationMs: track.durationMs, integratedLufs: track.integratedLufs } } : {};
   await replays.desk(channelId, command.seq, studioCommandEffectiveAtUtcMs(command), { type: command.type, payload: { ...command.payload }, ...tags });
 }
 

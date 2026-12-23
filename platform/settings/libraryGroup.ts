@@ -1,4 +1,4 @@
-import { defineGroup, int } from "./fields";
+import { defineGroup, flag, int, text } from "./fields";
 
 /**
  * The Library (ux-spec 5.2): page size of the track table, the longest tag text, how many tracks one bulk change may
@@ -17,8 +17,12 @@ export const LIBRARY_GROUP = defineGroup("library", "admin", {
   maxUploadBytes: int(100_000_000, 1_000, Number.MAX_SAFE_INTEGER),
   /** How long an upload link works, in seconds. */
   uploadLinkSeconds: int(900, 60, 604_800),
-  /** Files one start or finish request may carry (under 90 for the same reason as the bulk limit). */
-  maxFilesPerRequest: int(50, 1, 90),
+  /**
+   * Files one start or finish request may carry (under 90 for the same reason as the bulk limit). Seed 5: a finish asks the
+   * storage and database several times per file, and Cloudflare's free plan allows 50 outside requests per request. Raise
+   * it where both are the host's own.
+   */
+  maxFilesPerRequest: int(5, 1, 90),
   /** Longest track, in milliseconds (seed 4 hours). */
   maxTrackMs: int(14_400_000, 1_000, 86_400_000),
   /** Longest one start or finish request may take before the file is shown as failed, in seconds. */
@@ -29,4 +33,13 @@ export const LIBRARY_GROUP = defineGroup("library", "admin", {
   rowsPerUpload: int(4, 1, 100),
   /** Requests one upload start and finish are counted as when the usage limits are checked. */
   requestsPerUpload: int(2, 1, 100),
+  /**
+   * Fill a missing album from MusicBrainz when a track is added. Off until turned on: it sends the title and artist to
+   * that service, needs a contact address (its rule), and is free for non-commercial stations only.
+   */
+  catalogLookup: flag(false),
+  catalogContact: text("", 0, 200),
+  /** How sure the catalog's match must be, out of 100. */
+  catalogMinScore: int(95, 50, 100),
+  catalogTimeoutSeconds: int(5, 1, 60),
 });

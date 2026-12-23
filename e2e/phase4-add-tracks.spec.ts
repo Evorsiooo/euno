@@ -88,7 +88,8 @@ test.describe("add tracks", () => {
     expect(bucket.received).toEqual([{ method: "PUT", url: `/${file?.hash}`, type: "audio/mpeg", size: MP3.length }]);
     bucket.server.close();
     const item = seen.finishes[0]?.items[0] ?? {};
-    expect(item).toMatchObject({ title: "Night Drive", artist: "Aya", album: "Roads", isJingle: false, allowLoopMix: false, energy: null, camelotKey: null });
+    expect(item).toMatchObject({ title: "Night Drive", artist: "Aya", album: "Roads", isJingle: false, allowLoopMix: false, camelotKey: "8A" });
+    expect(item.energy as number).toBeGreaterThan(0);
     expect(item.durationMs as number).toBeGreaterThan(5_500);
     expect(item.durationMs as number).toBeLessThan(6_500);
     expect(Number.isInteger(item.durationMs)).toBe(true);

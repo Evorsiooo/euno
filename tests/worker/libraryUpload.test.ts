@@ -229,7 +229,7 @@ describe("delete and finish", () => {
     const added = await uploads.commit({
       pendingId: second!.uploadId!,
       object: null,
-      track: { id: "t", storedObjectId: known, title: "x", artist: "", album: "", durationMs: 1, bpm: null, energy: null, camelotKey: null, integratedLufs: null, cues: NO_CUES, isJingle: false, allowLoopMix: false, createdAtUtcMs: 1 },
+      track: { id: "t", storedObjectId: known, title: "x", artist: "", album: "", durationMs: 1, bpm: null, energy: null, camelotKey: null, beatOffsetMs: null, integratedLufs: null, cues: NO_CUES, isJingle: false, allowLoopMix: false, createdAtUtcMs: 1 },
     });
     expect(added).toBe(false);
     expect((await t.db.query("SELECT id FROM tracks")).rows).toEqual([]);

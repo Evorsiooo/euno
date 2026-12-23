@@ -28,7 +28,7 @@ function build() {
   const track = async (n: number) => {
     const id = `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
     await db.execute("INSERT INTO stored_objects (id, target_id, object_key, content_hash_sha256, bytes, content_type, ref_count, created_at_utc_ms) VALUES (?, 'main', ?, ?, 10, 'audio/mpeg', 1, 1)", [`obj-${n}`, `audio/${n}`, `hash-${n}`]);
-    await library.add({ id, storedObjectId: `obj-${n}`, title: `Song ${n}`, artist: "Artist", album: "Album", durationMs: 200_000, bpm: null, energy: null, camelotKey: null, integratedLufs: null, cues: NO_CUES, isJingle: n === 9, allowLoopMix: false, createdAtUtcMs: 1_000 + n });
+    await library.add({ id, storedObjectId: `obj-${n}`, title: `Song ${n}`, artist: "Artist", album: "Album", durationMs: 200_000, bpm: null, energy: null, camelotKey: null, beatOffsetMs: null, integratedLufs: null, cues: NO_CUES, isJingle: n === 9, allowLoopMix: false, createdAtUtcMs: 1_000 + n });
     return id;
   };
   return { services, call, store, library, track, db };
@@ -219,6 +219,17 @@ describe("Playlist routes", () => {
     expect(names.get(one)).toEqual(["Alpha", "Beta"]);
     expect(names.has(two)).toBe(false);
     expect((await t.store.namesForTracks([])).size).toBe(0);
+  });
+
+  it("knows whether a track is in a playlist with Jingle Mode on", async () => {
+    const t = build();
+    const admin = await adminCookie(t);
+    const quiet = await create(t, admin, { name: "Idents", jingleMode: true });
+    const plain = await create(t, admin, { name: "Songs" });
+    const [one, two] = [await t.track(1), await t.track(2)] as [string, string];
+    await t.call("POST", "/api/admin/playlists/tracks/add", admin, { id: quiet, trackIds: [one] });
+    await t.call("POST", "/api/admin/playlists/tracks/add", admin, { id: plain, trackIds: [one, two] });
+    expect([await t.store.inJingleMode(one), await t.store.inJingleMode(two)]).toEqual([true, false]);
   });
 
   it("looks up names for more tracks than one query may carry", async () => {

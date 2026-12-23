@@ -19,6 +19,7 @@ export interface PrepareResult {
   readonly bpm: number | null;
   readonly energy: number | null;
   readonly camelotKey: string | null;
+  readonly beatOffsetMs: number | null;
   readonly integratedLufs: number | null;
   readonly cues: { readonly startMs: number | null; readonly introMs: number | null; readonly outroMs: number | null; readonly endMs: number | null };
 }

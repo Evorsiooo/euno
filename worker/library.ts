@@ -4,6 +4,7 @@ import { SqlPlaylistStore } from "../platform/adapters/playlists";
 import { type LibraryStore, type ObjectStorage, type PlaylistStore, type Track, type TrackCues, type TrackEdit } from "../platform/contracts";
 import { SETTINGS_GROUPS } from "../platform/settings";
 import type { AppServices } from "./app";
+import { lookUpAlbum } from "./catalogLookup";
 import type { PictureService } from "./images";
 import type { LibraryRuntime } from "./routes/library";
 
@@ -16,7 +17,7 @@ interface LibraryDeps {
   /** Takes away the cover pictures of removed tracks. Null when no storage is set up. */
   readonly pictures: Pick<PictureService, "removeMany" | "urls"> | null;
   /** For the Playlists column. */
-  readonly playlists: Pick<PlaylistStore, "namesForTracks">;
+  readonly playlists: Pick<PlaylistStore, "namesForTracks" | "inJingleMode">;
   readonly now: () => number;
 }
 
@@ -64,6 +65,7 @@ export function makeLibraryRuntime(deps: LibraryDeps): LibraryRuntime {
       }
     },
     track: (id: string) => deps.store.get(id),
+    hidden: async (track: Track) => track.isJingle || (await deps.playlists.inJingleMode(track.id)),
     async audioUrls(ids: readonly string[]) {
       const urls = new Map<string, string>();
       if (deps.storage === null) return urls;
@@ -109,19 +111,21 @@ export function makeLibraryRuntime(deps: LibraryDeps): LibraryRuntime {
 
 /** Wires the Library to the app's own database, settings and object storage. */
 export function createLibraryRuntime(services: AppServices, pictures: LibraryDeps["pictures"], log: (detail: string) => void = (detail) => logError("library_error", detail)): LibraryRuntime {
-  return makeLibraryRuntime({
+  const settings = async () => {
+    try {
+      return (await services.settings?.get("library")) ?? SETTINGS_GROUPS.library.defaults;
+    } catch {
+      return SETTINGS_GROUPS.library.defaults;
+    }
+  };
+  const runtime = makeLibraryRuntime({
     store: new SqlLibraryStore(services.usage.database),
     playlists: new SqlPlaylistStore(services.usage.database),
     now: () => Date.now(),
     storage: services.storage ?? null,
     pictures,
-    settings: async () => {
-      try {
-        return (await services.settings?.get("library")) ?? SETTINGS_GROUPS.library.defaults;
-      } catch {
-        return SETTINGS_GROUPS.library.defaults;
-      }
-    },
+    settings,
     log,
   });
+  return { ...runtime, lookUpAlbum: (title, artist) => lookUpAlbum({ settings, log, fetch: (url, init) => fetch(url, init) }, title, artist) };
 }

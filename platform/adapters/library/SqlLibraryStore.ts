@@ -25,6 +25,7 @@ interface TrackRow extends Record<string, unknown> {
   readonly bpm: number | null;
   readonly energy: number | null;
   readonly camelot_key: string | null;
+  readonly beat_offset_ms: number | null;
   readonly integrated_lufs: number | null;
   readonly cue_start_ms: number | null;
   readonly cue_intro_ms: number | null;
@@ -36,7 +37,7 @@ interface TrackRow extends Record<string, unknown> {
 }
 
 const COLUMNS =
-  "id, stored_object_id, title, artist, album, artist_key, album_key, duration_ms, bpm, energy, camelot_key, integrated_lufs, cue_start_ms, cue_intro_ms, cue_outro_ms, cue_end_ms, is_jingle, allow_loop_mix, created_at_utc_ms";
+  "id, stored_object_id, title, artist, album, artist_key, album_key, duration_ms, bpm, energy, camelot_key, integrated_lufs, cue_start_ms, cue_intro_ms, cue_outro_ms, cue_end_ms, is_jingle, allow_loop_mix, created_at_utc_ms, beat_offset_ms";
 
 function toTrack(row: TrackRow): Track {
   return {
@@ -51,6 +52,7 @@ function toTrack(row: TrackRow): Track {
     bpm: row.bpm,
     energy: row.energy,
     camelotKey: row.camelot_key,
+    beatOffsetMs: row.beat_offset_ms,
     integratedLufs: row.integrated_lufs,
     cues: {
       startMs: row.cue_start_ms,
@@ -77,7 +79,7 @@ const placeholders = (count: number): string => Array.from({ length: count }, ()
  */
 export function trackInsert(track: NewTrack): SqlStatement {
   return {
-    sql: `INSERT INTO tracks (${COLUMNS}, search_text) SELECT ${placeholders(20)} WHERE EXISTS (SELECT 1 FROM stored_objects WHERE id = ?)`,
+    sql: `INSERT INTO tracks (${COLUMNS}, search_text) SELECT ${placeholders(21)} WHERE EXISTS (SELECT 1 FROM stored_objects WHERE id = ?)`,
     params: [
       track.id,
       track.storedObjectId,
@@ -98,6 +100,7 @@ export function trackInsert(track: NewTrack): SqlStatement {
       track.isJingle ? 1 : 0,
       track.allowLoopMix ? 1 : 0,
       Math.trunc(track.createdAtUtcMs),
+      track.beatOffsetMs,
       searchText(track.title, track.artist, track.album),
       track.storedObjectId,
     ],
@@ -105,8 +108,6 @@ export function trackInsert(track: NewTrack): SqlStatement {
 }
 
 /** The track library in the app's own database (`tracks` table). */
-/** How long the clean-up sweep leaves a removed object to the request that removed it, before it retries. */
-
 /** D1 takes at most 100 bound values in one query. */
 const MAX_VALUES = 90;
 
