@@ -17,6 +17,27 @@ export interface ModuleContext {
   readonly senderKey: (request: Request) => Promise<string>;
   /** The saved values of one of the module's own settings groups, or its defaults. */
   readonly readSettings: <T>(group: SettingsGroup<T>) => Promise<T>;
+  /** True when optional writes of this size should be skipped: the database is near a usage limit. */
+  readonly busy: (costs: Readonly<Record<string, number>>) => Promise<boolean>;
+  /** What the switched-on modules offer each other. Ask when needed, not at start: the switches can change. */
+  readonly signals: () => Promise<ModuleSignals>;
+}
+
+/** How many were listening during one stretch of time. */
+export interface AudiencePoint {
+  readonly startUtcMs: number;
+  readonly seconds: number;
+  readonly listeners: number;
+}
+
+/**
+ * Data one module gives another. Modules may not import each other, so this is the whole contract between them.
+ */
+export interface ModuleSignals {
+  readonly audience?: {
+    /** Stretches that start in `[fromUtcMs, toUtcMs)`, oldest first; a stretch nobody listened in is absent. */
+    points(channelId: string, fromUtcMs: number, toUtcMs: number): Promise<readonly AudiencePoint[]>;
+  };
 }
 
 export interface ModuleMigration {
@@ -43,6 +64,8 @@ export interface ServerModule {
    * while the module is off.
    */
   routes?<TBindings>(context: ModuleContext): readonly RegisteredRoute<TBindings>[];
+  /** What this module offers to other modules while it is on. */
+  signals?(context: ModuleContext): ModuleSignals;
 }
 
 /**
