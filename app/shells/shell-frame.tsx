@@ -7,6 +7,7 @@ import { navigate } from "../navigation/location";
 import { AccountMenu } from "../widgets/account-menu";
 import { SessionEnded } from "../widgets/session-ended";
 import { useFocusAfterRemoval } from "../shared/ui/use-focus-after-removal";
+import { useFocusInSight } from "../shared/ui/use-focus-in-sight";
 import { UnsavedPrompt } from "../shared/ui/unsaved";
 import { OnAirBar } from "../widgets/on-air";
 import { PlayerBar } from "../widgets/player";
@@ -64,6 +65,7 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
   const { name: stationName, logoUrl } = useStation();
   const [menuOpen, setMenuOpen] = useState(false);
   useFocusAfterRemoval();
+  useFocusInSight();
   const section = NAVIGATION[shell].find((entry) => entry.children !== undefined && isInside(pathname, entry));
   return (
     <div data-shell={shell} className="flex min-h-dvh min-w-0 flex-col">

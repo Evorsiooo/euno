@@ -28,6 +28,8 @@ async function hidden(page: Page): Promise<string[]> {
   const found: string[] = [];
   for (let i = 0; i < 60; i += 1) {
     await page.keyboard.press("Tab");
+    // The app brings a hidden control into view on the next frame.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     const covered = await page.evaluate(() => {
       const at = document.activeElement;
       if (!(at instanceof HTMLElement) || at === document.body) return null;
@@ -54,3 +56,19 @@ for (const width of [375, 1280]) {
     });
   }
 }
+
+test("a control focused behind a bar that stays put is brought into view", async ({ page }) => {
+  await enlarged(page, "/replays", 375);
+  const link = page.getByRole("contentinfo").getByRole("link", { name: "Sign in" });
+  await page.keyboard.press("Tab");
+  // As WebKit does: focus moves and the page does not.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await link.evaluate((element: HTMLElement) => element.focus({ preventScroll: true }));
+  await expect
+    .poll(() => link.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return top !== null && element.contains(top);
+    }))
+    .toBe(true);
+});
