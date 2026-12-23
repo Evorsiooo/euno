@@ -88,7 +88,7 @@ test("Up next is read again when the listener comes back to the page", async ({ 
 });
 
 for (const width of [375, 1280]) {
-  test(`the blocks share one centred column and the player stays on screen, at ${width}px`, async ({ page }) => {
+  test(`the blocks share one centred column and Play is on screen once, at ${width}px`, async ({ page }) => {
     await stub(page);
     await openPage(page, "/", { width }, "light");
     await page.setViewportSize({ width, height: 700 });
@@ -99,9 +99,28 @@ for (const width of [375, 1280]) {
       return blocks.filter((block) => Math.abs(block.left - room.left - (room.right - block.right)) > 2 || block.width !== blocks[0]!.width).length;
     });
     expect(uneven).toBe(0);
-    await expect(page.getByRole("region", { name: "Player" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Play", exact: true })).toHaveCount(1);
+    await expect(main(page).getByRole("button", { name: "Play", exact: true })).toBeInViewport({ ratio: 1 });
   });
 }
+
+test("the Player bar takes over once the Now playing card has scrolled away", async ({ page }) => {
+  await stub(page);
+  await openPage(page, "/", { width: 375 }, "light");
+  await page.setViewportSize({ width: 375, height: 420 });
+  const bar = page.getByRole("region", { name: "Player" });
+  await expect(main(page).getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  await expect(bar).toHaveCount(0);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(bar).toBeInViewport({ ratio: 1 });
+});
+
+test("the track on Home's card opens Now playing", async ({ page }) => {
+  await stub(page);
+  await openPage(page, "/", { width: 375 }, "light");
+  await main(page).getByRole("button", { name: "Open now playing" }).click();
+  await expect(page.getByRole("dialog", { name: "Now playing" })).toBeVisible();
+});
 
 test("Full schedule opens the schedule without reloading the page", async ({ page }) => {
   await stub(page);

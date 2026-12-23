@@ -109,6 +109,8 @@ test("starting the station from the page takes the replay out, and the bar's sho
   await expect(bar.getByRole("button", { name: "Pause" })).toBeVisible();
   await page.getByRole("link", { name: "Home", exact: true }).click();
   await page.getByRole("main").getByRole("button", { name: "Play", exact: true }).click();
+  // Home's card stands in for the bar, so the bar is looked at from another screen.
+  await page.getByRole("link", { name: "Schedule", exact: true }).click();
   await expect(bar).not.toContainText("Replay");
   await expect(bar.getByRole("button", { name: "Pause" })).toBeVisible();
 });

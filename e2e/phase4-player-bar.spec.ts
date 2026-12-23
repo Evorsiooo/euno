@@ -39,7 +39,7 @@ const bar = (page: Page) => page.getByRole("region", { name: "Player" });
 
 test("with an empty timeline the bar says the station is not on air and Play is off", async ({ page }) => {
   await page.route("**/api/timeline*", (route) => route.fulfill({ json: { ok: true, serverTimeUtcMs: Date.now(), items: [], tracks: {} } }));
-  await openPage(page, "/", { width: 375 }, "light");
+  await openPage(page, "/schedule", { width: 375 }, "light");
   await expect(bar(page)).toContainText("This station is not on air yet.");
   await expect(bar(page).getByRole("button", { name: "Play", exact: true })).toBeDisabled();
 });
@@ -47,7 +47,7 @@ test("with an empty timeline the bar says the station is not on air and Play is 
 test("Play starts sound, the bar shows the track, Pause stops it", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await openPage(page, "/", { width: 375 }, "light");
+  await openPage(page, "/schedule", { width: 375 }, "light");
   await configure(page, true);
   await expect(bar(page).getByRole("button", { name: "Play", exact: true })).toBeEnabled();
   await bar(page).getByRole("button", { name: "Play", exact: true }).click();
@@ -60,7 +60,7 @@ test("Play starts sound, the bar shows the track, Pause stops it", async ({ page
 });
 
 test("Now playing opens from the bar, shows times and volume, and closes with Escape", async ({ page }) => {
-  await openPage(page, "/", { width: 375 }, "dark");
+  await openPage(page, "/schedule", { width: 375 }, "dark");
   await configure(page, true);
   await bar(page).getByRole("button", { name: "Play", exact: true }).click();
   await expect(bar(page)).toContainText("Auto-DJ");
@@ -74,19 +74,19 @@ test("Now playing opens from the bar, shows times and volume, and closes with Es
 });
 
 test("the player keeps playing when the listener moves between Public screens", async ({ page }) => {
-  await openPage(page, "/", { width: 1280 }, "light");
+  await openPage(page, "/schedule", { width: 1280 }, "light");
   await configure(page, true);
   await bar(page).getByRole("button", { name: "Play", exact: true }).click();
   await expect(bar(page)).toContainText("Auto-DJ");
-  await page.getByRole("navigation", { name: "Main" }).first().getByRole("link", { name: "Schedule" }).click();
-  await expect(page).toHaveURL(/\/schedule$/);
+  await page.getByRole("navigation", { name: "Main" }).first().getByRole("link", { name: "Replays" }).click();
+  await expect(page).toHaveURL(/\/replays$/);
   await expect(bar(page).getByRole("button", { name: "Pause", exact: true })).toBeVisible();
 });
 
 for (const theme of THEMES) {
   for (const width of WIDTHS) {
     test(`the bar and Now playing fit without sideways scrolling at ${width}px, ${theme}`, async ({ page }) => {
-      await openPage(page, "/", { width }, theme);
+      await openPage(page, "/schedule", { width }, theme);
       await configure(page, true);
       await page.evaluate(() => {
         for (const el of document.querySelectorAll('section[aria-label="Player"] span.truncate')) {
@@ -127,7 +127,7 @@ const SETTINGS = { machine: { reconnectBaseDelayMs: 100, maxReconnectAttempts: 1
 test("the idle question appears, Keep listening clears it, silence pauses the sound", async ({ page }) => {
   // The player applies the station's settings whenever they arrive; a late answer would replace the ones set below.
   await page.route("**/api/station-settings", (route) => route.fulfill({ status: 503, json: { ok: false } }));
-  await openPage(page, "/", { width: 375 }, "light");
+  await openPage(page, "/schedule", { width: 375 }, "light");
   await configureWith(page, { ...SETTINGS, afk: { enabled: true, idlePromptAfterMs: 1_000, autoPauseAfterPromptMs: 1_500 } });
   await bar(page).getByRole("button", { name: "Play", exact: true }).click();
   const question = page.getByRole("dialog", { name: "Are you still listening?" });
@@ -141,7 +141,7 @@ test("the idle question appears, Keep listening clears it, silence pauses the so
 });
 
 test("a file that cannot be played never shows a technical message", async ({ page }) => {
-  await openPage(page, "/", { width: 375 }, "light");
+  await openPage(page, "/schedule", { width: 375 }, "light");
   await configureWith(page, SETTINGS, true);
   await bar(page).getByRole("button", { name: "Play", exact: true }).click();
   await bar(page).getByRole("button", { name: "Open now playing" }).click();
@@ -154,7 +154,7 @@ test("a file that cannot be played never shows a technical message", async ({ pa
 });
 
 test("the system media controls show the track and only offer play and pause", async ({ page }) => {
-  await openPage(page, "/", { width: 375 }, "light");
+  await openPage(page, "/schedule", { width: 375 }, "light");
   await configure(page, true);
   await bar(page).getByRole("button", { name: "Play", exact: true }).click();
   await expect(bar(page).getByRole("button", { name: "Pause", exact: true })).toBeVisible();
@@ -180,7 +180,7 @@ async function answerVoice(page: Page, status: "off" | "paused"): Promise<string
 
 test("while the voice allowance is used up the bar says so and the music goes on", async ({ page }) => {
   const asks = await answerVoice(page, "paused");
-  await openPage(page, "/", { width: 375 }, "light");
+  await openPage(page, "/schedule", { width: 375 }, "light");
   await configure(page, true);
   expect(asks).toEqual([]);
   await bar(page).getByRole("button", { name: "Play", exact: true }).click();
@@ -194,7 +194,7 @@ test("with no DJ live, Play asks for no voice", async ({ page }) => {
   const asks: string[] = [];
   await page.route("**/api/voice/listen", (route) => (asks.push("asked"), route.fulfill({ json: { ok: true, status: "off" } })));
   await page.route("**/api/studio/sync**", (route) => route.fulfill({ json: { ok: true, status: "none", nextPollSeconds: 60 } }));
-  await openPage(page, "/", { width: 375 }, "light");
+  await openPage(page, "/schedule", { width: 375 }, "light");
   await configure(page, true);
   const looked = page.waitForResponse("**/api/studio/sync**");
   await bar(page).getByRole("button", { name: "Play", exact: true }).click();
@@ -205,7 +205,7 @@ test("with no DJ live, Play asks for no voice", async ({ page }) => {
 
 test("with no live voice the bar says nothing about it", async ({ page }) => {
   const asks = await answerVoice(page, "off");
-  await openPage(page, "/", { width: 375 }, "light");
+  await openPage(page, "/schedule", { width: 375 }, "light");
   await configure(page, true);
   await bar(page).getByRole("button", { name: "Play", exact: true }).click();
   await expect.poll(() => asks.length).toBeGreaterThan(0);
@@ -229,7 +229,7 @@ for (const width of [320, 1280]) {
     const join = { providerId: "cloudflare", clientKind: "cloudflare-realtimekit", endpoint: null, token: "t", expiresAtUtcMs: Date.now() + 3_600_000, roomRef: "r" };
     await page.route("**/api/voice/listen", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, status: "joined", join }) }));
     await page.route("**/api/voice/heartbeat", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, status: "counted" }) }));
-    await openPage(page, "/", { width }, "light");
+    await openPage(page, "/schedule", { width }, "light");
     await configure(page, true);
     // Play once: the press that starts the music comes before the voice has arrived.
     await bar(page).getByRole("button", { name: "Play", exact: true }).click();
@@ -244,7 +244,7 @@ for (const width of [320, 1280]) {
 }
 
 test("Back closes Now playing and stays on the screen; Mute silences and gives the volume back", async ({ page }) => {
-  await openPage(page, "/", { width: 375 }, "light");
+  await openPage(page, "/schedule", { width: 375 }, "light");
   await configure(page, true);
   await page.getByRole("button", { name: "Open now playing" }).click();
   const dialog = page.getByRole("dialog", { name: "Now playing" });
@@ -256,15 +256,15 @@ test("Back closes Now playing and stays on the screen; Mute silences and gives t
   await expect(dialog.getByRole("slider", { name: "Volume" })).toHaveValue("100");
   await page.goBack();
   await expect(dialog).toBeHidden();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/schedule$/);
   await page.getByRole("button", { name: "Open now playing" }).click();
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/schedule$/);
 });
 
 test("a double click on Close stays on the screen it was opened from", async ({ page }) => {
-  await openPage(page, "/", { width: 1280 }, "light");
+  await openPage(page, "/schedule", { width: 1280 }, "light");
   await page.getByRole("link", { name: "Schedule" }).first().click();
   await configure(page, true);
   await page.getByRole("button", { name: "Open now playing" }).click();
@@ -278,7 +278,7 @@ test("a double click on Close stays on the screen it was opened from", async ({ 
 test("pressing Play in a second tab stops the first one", async ({ page, context }) => {
   const second = await context.newPage();
   const play = async (tab: Page): Promise<void> => {
-    await openPage(tab, "/", { width: 375 }, "light");
+    await openPage(tab, "/schedule", { width: 375 }, "light");
     await configure(tab, true);
     await bar(tab).getByRole("button", { name: "Play", exact: true }).click();
     await expect(bar(tab).getByRole("button", { name: "Pause", exact: true })).toBeVisible();
@@ -290,7 +290,7 @@ test("pressing Play in a second tab stops the first one", async ({ page, context
 });
 
 test("a long song title leaves the pinned player within the space kept free for it", async ({ page }) => {
-  await openPage(page, "/", { width: 320 }, "light");
+  await openPage(page, "/schedule", { width: 320 }, "light");
   await page.setViewportSize({ width: 320, height: 568 });
   await configure(page, true, "A very long song title that goes on and on ".repeat(6));
   await bar(page).getByRole("button", { name: "Play", exact: true }).click();
@@ -306,7 +306,7 @@ test("Home names the track the bar plays, not one read a while ago", async ({ pa
   const hero = page.locator("main");
   await expect(hero).toContainText("Older Song");
   await configure(page, true);
-  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+  await hero.getByRole("button", { name: "Play", exact: true }).click();
   await expect(hero).toContainText("Slow Morning");
   await expect(hero).not.toContainText("Older Song");
 });
@@ -325,5 +325,6 @@ test("before Play the bar names what Home read, and elsewhere reads the schedule
   await page.route("**/api/now-playing**", (route) => route.fulfill({ json: { ok: true, nowPlaying: { mode: "live", voiceLive: false, track: { title: "Desk Song", artist: "A DJ" } } } }));
   await openPage(page, "/", { width: 375 }, "light");
   await expect(page.locator("main")).toContainText("Desk Song");
-  await expect(bar(page)).toContainText("Desk Song");
+  // The card says it, so the bar stays out of the way on Home.
+  await expect(bar(page)).toHaveCount(0);
 });

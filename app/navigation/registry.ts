@@ -79,7 +79,7 @@ export const EMBED_PATH = "/embed";
 
 /**
  * The three plain screens outside the shells (ux-spec 3.6): no menu, only the station name. They are never in a menu;
- * the sign-in page is reached by the footer link and the other two by a link on the sign-in page or a code from an admin.
+ * the sign-in page is reached by the Sign in link in the Public menu and the other two by a link on the sign-in page or a code from an admin.
  */
 export const AUTH_SCREENS = [
   { screen: "sign-in", label: "Sign in", path: "/sign-in" },

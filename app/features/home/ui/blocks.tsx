@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 import type { HomeLink } from "../../../../core";
+import { Button } from "../../../shared/ui/button";
 import { useStation } from "../../../entities/station/station";
 import { Group, Row, Rows } from "../../../shared/ui/group";
 import { Box, Cover } from "../../../shared/ui/media";
 import { StatusBadge } from "../../../shared/ui/status-badge";
+import { VisuallyHidden } from "../../../shared/ui/visually-hidden";
 import { liveFromAnswer, recentFromAnswer, upNextFromAnswer, type OnAirNow } from "../model/homeModel";
 import { useVisibleRead, type Read } from "../model/useVisibleRead";
 import { Block } from "./block";
@@ -30,19 +32,45 @@ export function LiveBanner() {
   );
 }
 
-/** The largest block: what is on air, with the same Play as the bar (handed in, since this feature knows no player). */
-export function NowHero({ read, retry, play }: { read: Read<OnAirNow>; retry: () => void; play: ReactNode }) {
+/** The cover and names of the track on air. */
+function HeroTrack({ now }: { now: OnAirNow }) {
+  return (
+    <>
+      <Cover url={now.coverUrl} size="hero" />
+      <span className="flex min-w-0 flex-1 basis-28 flex-col gap-1">
+        <span className="text-title font-semibold break-anywhere">{now.offAir ? "This station is not on air yet." : (now.title ?? "Playing now")}</span>
+        {now.offAir || now.artist === "" ? null : <span className="font-normal break-anywhere text-fg-muted">{now.artist}</span>}
+      </span>
+    </>
+  );
+}
+
+type NowHeroProps = {
+  read: Read<OnAirNow>;
+  retry: () => void;
+  play: ReactNode;
+  cardRef?: (card: HTMLElement | null) => void | (() => void);
+  onOpen?: () => void;
+};
+
+/** The largest block: what is on air, with Play (handed in, since this feature knows no player). Pressing the track opens the player's view of it. */
+export function NowHero({ read, retry, play, cardRef, onOpen }: NowHeroProps) {
   return (
     <Block title="Now playing" read={read} retry={retry}>
       {(now) => (
-        <Box className="flex-wrap gap-4">
-          <Cover url={now.coverUrl} size="hero" />
-          <div className="flex min-w-0 flex-1 basis-28 flex-col gap-1">
-            <p className="text-title font-semibold break-anywhere">{now.offAir ? "This station is not on air yet." : (now.title ?? "Playing now")}</p>
-            {now.offAir || now.artist === "" ? null : <p className="break-anywhere text-fg-muted">{now.artist}</p>}
-          </div>
-          {now.offAir ? null : play}
-        </Box>
+        <div ref={cardRef} className="min-w-0">
+          <Box className="flex-wrap gap-4">
+            {now.offAir || onOpen === undefined ? (
+              <HeroTrack now={now} />
+            ) : (
+              <Button variant="quiet" onClick={onOpen} className="!h-auto !justify-start !text-fg min-w-0 flex-1 basis-60 flex-wrap gap-4 !px-0 text-left">
+                <HeroTrack now={now} />
+                <VisuallyHidden>. Open now playing</VisuallyHidden>
+              </Button>
+            )}
+            {now.offAir ? null : play}
+          </Box>
+        </div>
       )}
     </Block>
   );

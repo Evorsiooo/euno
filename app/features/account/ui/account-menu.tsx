@@ -24,7 +24,7 @@ function Link({ label, path, onNavigate }: { label: string; path: string; onNavi
 
 /**
  * The account menu (ux-spec section 1): who is signed in, the other shells that role may open, Change password and Sign out.
- * Signed out, it is one "Sign in" link. `compact` is the Public footer: one wrapping row with the other shells and Sign out, plus Change password for a listener. The server checks every request; what shows here is only a convenience.
+ * Signed out, it is one "Sign in" link. `compact` is the foot of the Public side menu: the other shells and Sign out, plus Change password for a listener. The server checks every request; what shows here is only a convenience.
  */
 export function AccountMenu({ onNavigate, compact = false }: { onNavigate: (path: string) => void; compact?: boolean }) {
   const session = useSession({ onlyIfHinted: compact });
@@ -43,7 +43,7 @@ export function AccountMenu({ onNavigate, compact = false }: { onNavigate: (path
   };
   if (compact) {
     return (
-      <nav aria-label="Account" className="flex min-w-0 flex-wrap items-center gap-1">
+      <nav aria-label="Account" className="flex min-w-0 flex-col items-stretch gap-0.5">
         {shellsFor(session.role)
           .filter((shell) => shell.path !== "/")
           .map((shell) => (
@@ -51,7 +51,7 @@ export function AccountMenu({ onNavigate, compact = false }: { onNavigate: (path
           ))}
         {/* A listener has no other menu to change it from. */}
         {session.role === "listener" && session.username !== null ? <ChangePasswordDialog labelled /> : null}
-        <Button variant="quiet" onClick={leave}>
+        <Button variant="quiet" className="!justify-start !px-3" onClick={leave}>
           Sign out
         </Button>
       </nav>
