@@ -1,3 +1,4 @@
+import type { AuditAction } from "../../../../platform/contracts";
 import { field } from "../../../entities/session/json";
 
 /** Every kind of entry the server writes. A kind the screen does not know still shows, with a general sentence. */
@@ -25,7 +26,16 @@ export function readFilter(search: string): AuditFilter {
   return { fromDay: query.get("from") ?? "", toDay: query.get("to") ?? "", person: query.get("person") ?? "" };
 }
 
-const SENTENCES: Readonly<Record<string, (target: string | null) => string>> = {
+/** The picture's kind, from a target written as "kind:id". */
+const pictureOf = (target: string | null): string => PICTURES[target?.split(":")[0] ?? ""] ?? "a picture";
+
+const PICTURES: Readonly<Record<string, string>> = {
+  station_logo: "the station logo",
+  show: "a show's artwork",
+  track_cover: "a track's cover art",
+};
+
+const SENTENCES: Readonly<Record<AuditAction, (target: string | null) => string>> = {
   "account.create": (t) => `Created the account ${t ?? ""}`.trim(),
   "account.role_change": (t) => `Changed the role of ${t ?? "an account"}`,
   "account.delete": (t) => `Deleted the account ${t ?? ""}`.trim(),
@@ -48,11 +58,14 @@ const SENTENCES: Readonly<Record<string, (target: string | null) => string>> = {
   "storage.change": () => "Changed a storage",
   "storage.remove": () => "Removed a storage",
   "library.track_delete": (t) => `Deleted ${t ?? "some"} ${t === "1" ? "track" : "tracks"}`,
+  "picture.set": (t) => `Changed ${pictureOf(t)}`,
+  "picture.remove": (t) => `Removed ${pictureOf(t)}`,
 };
 
 /** One plain sentence for an entry. Unknown kinds get a general one, never the raw code. */
 export function sentenceOf(row: Pick<AuditRow, "action" | "target">): string {
-  return (SENTENCES[row.action] ?? (() => "Changed something"))(row.target);
+  const known: Readonly<Record<string, (target: string | null) => string>> = SENTENCES;
+  return (known[row.action] ?? (() => "Changed something"))(row.target);
 }
 
 /** Start of a local calendar day in UTC milliseconds, or null when the text is not a day. */

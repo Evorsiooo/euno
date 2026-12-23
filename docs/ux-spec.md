@@ -197,7 +197,7 @@ Navigation, in this order (Decided, from design-guide 10.2; 7 top-level items): 
 - **Purpose:** see what was played, and keep a record.
 - **Path:** open History; set a date range; read. **Main action:** none (a reading page).
 - **Table:** time, title, artist, source (Auto-DJ or DJ name). Jingles are left out unless "Show jingles" is switched on (admin only). Date range filter; "Show more".
-- **Built (Phase 4):** `GET /api/admin/history`; a track is noted when Auto-DJ puts it on the timeline and shows once its start time has passed. Entries are kept for the retention time (setting `history`, seed 365 days). Live DJ plays are not noted yet, so the source is always Auto-DJ. The Auto-DJ timeline is only filled while the station is being used, so quiet hours have no entries, and a track is noted up to 15 minutes before it plays.
+- **Built (Phase 4):** `GET /api/admin/history`; a track is noted when Auto-DJ puts it on the timeline and shows once its start time has passed. Entries are kept for the retention time (setting `history`, seed 365 days). A live show's desk tracks are listed under the DJ's name; everything else is Auto-DJ. The Auto-DJ timeline is only filled while the station is being used, so quiet hours have no entries, and a track is noted up to 15 minutes before it plays.
 - **Export:** deliberately not in V1 core; the royalty exports are the `compliance` module (Phase 5).
 - **Loading:** skeleton. **Empty:** first run, "Nothing has played yet."; no match for the dates, "No plays in this range." **Error:** "Could not load history. Try again."
 
