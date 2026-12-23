@@ -1,6 +1,7 @@
 import { sha256Hex } from "../../../platform/contracts";
 import type { ModuleContext } from "../../serverTypes";
 import { mcpSettings } from "./settings";
+import { dropGrant, type Grant } from "./store";
 
 export const noStore = { headers: { "cache-control": "no-store" } };
 
@@ -26,4 +27,11 @@ export async function originOf(context: ModuleContext, request: Request): Promis
     // A mistyped address falls back to the request's own.
   }
   return new URL(request.url).origin;
+}
+
+/** A new password ends what was allowed under the old one. False: the connection was dropped. */
+export async function stillAllowed(context: ModuleContext, grant: Grant): Promise<boolean> {
+  if ((await context.passwordStamp(grant.userId)) === grant.passwordStamp) return true;
+  await dropGrant(context.database, grant.id);
+  return false;
 }

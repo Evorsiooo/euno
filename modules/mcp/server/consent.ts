@@ -7,7 +7,7 @@ import { hasPermission, type SessionPrincipal } from "../../../platform/contract
 import { defineRoute, jsonError, type RegisteredRoute } from "../../../worker/http/defineRoute";
 import { moduleRateLimit, type ModuleContext } from "../../serverTypes";
 import { mcpManifest as manifest } from "../manifest";
-import { SCOPES } from "../scopes";
+import { SCOPE_LABELS, SCOPES } from "../scopes";
 import { knownClient, redirectMatches, type Fetcher } from "./client";
 import { hashOf, noStore, originOf, randomToken } from "./common";
 import type { Approval } from "./oauth";
@@ -54,13 +54,21 @@ function back(input: Asked, origin: string, answer: Readonly<Record<string, stri
   return url.href;
 }
 
+/** What the Allow screen says the person goes back to. Only `https` and this computer are shown as a plain host. */
+export function shownReturn(address: string): string {
+  const url = new URL(address);
+  const plain = url.protocol === "https:" || (url.protocol === "http:" && url.host !== "");
+  if (plain) return url.host;
+  return url.host === "" ? url.protocol : `${url.protocol}//${url.host}`;
+}
+
 /** An admin sees every connection; anyone else their own. */
 async function connections(context: ModuleContext, principal: SessionPrincipal) {
   const all = await store.grants(context.database, Date.now());
   const visible = hasPermission(principal, "admin:danger") ? all : all.filter((grant) => grant.userId === principal.userId);
   const names = new Map<string, string | null>();
   for (const { userId } of visible) if (!names.has(userId)) names.set(userId, await context.describeUser(userId));
-  return visible.map((grant) => ({ id: grant.id, app: grant.clientName, who: names.get(grant.userId) ?? null, scopes: grant.scopes, createdAtUtcMs: grant.createdAtUtcMs }));
+  return visible.map((grant) => ({ id: grant.id, app: grant.clientName, who: names.get(grant.userId) ?? null, mine: grant.userId === principal.userId, scopes: grant.scopes, createdAtUtcMs: grant.createdAtUtcMs }));
 }
 
 export function consentRoutes<TBindings>(context: ModuleContext, fetcher: Fetcher): readonly RegisteredRoute<TBindings>[] {
@@ -75,7 +83,7 @@ export function consentRoutes<TBindings>(context: ModuleContext, fetcher: Fetche
       handler: async ({ input, principal, request: req }) => {
         const found = await checked(context, req, input, fetcher);
         if (found === null) return refused();
-        return Response.json({ ok: true, app: found.client.name, returnsTo: new URL(input.redirect_uri).host || new URL(input.redirect_uri).protocol, scopes: offered(principal!, input.scope) }, noStore);
+        return Response.json({ ok: true, app: found.client.name, returnsTo: shownReturn(input.redirect_uri), scopes: offered(principal!, input.scope) }, noStore);
       },
     }),
     defineRoute({
@@ -88,11 +96,15 @@ export function consentRoutes<TBindings>(context: ModuleContext, fetcher: Fetche
         if (found === null) return refused();
         const scopes = offered(principal!, input.request.scope).filter((scope) => input.scopes.includes(scope));
         if (!input.allow || scopes.length === 0) return Response.json({ ok: true, redirect: back(input.request, found.origin, { error: "access_denied" }) }, noStore);
+        const passwordStamp = await context.passwordStamp(principal!.userId);
+        if (passwordStamp === null) return refused();
         const code = randomToken();
-        const approval: Approval = { clientId: found.client.id, clientName: found.client.name, redirectUri: input.request.redirect_uri, challenge: input.request.code_challenge, scopes };
+        const approval: Approval = { passwordStamp, clientId: found.client.id, clientName: found.client.name, redirectUri: input.request.redirect_uri, challenge: input.request.code_challenge, scopes };
         const { codeSeconds } = await context.readSettings(mcpSettings);
         const now = Date.now();
         await store.addCode(context.database, { hash: await hashOf(code), purpose: "connect", userId: principal!.userId, data: approval, expiresAt: now + codeSeconds * 1_000 }, now);
+        const rights = scopes.map((scope) => SCOPE_LABELS[scope].toLowerCase()).join("; ");
+        await context.app.record({ userId: principal!.userId, scopes }, { action: "ai.app_connected", target: `${found.client.name}, may ${rights}` }, "person");
         return Response.json({ ok: true, redirect: back(input.request, found.origin, { code }) }, noStore);
       },
     }),
@@ -111,11 +123,11 @@ export function consentRoutes<TBindings>(context: ModuleContext, fetcher: Fetche
       method: "POST",
       path: `${manifest.apiPrefix}/disconnect`,
       inputSchema: z.object({ id: z.string().min(1).max(64) }).strict(),
-      audit: () => ({ action: "module.change", target: "mcp: disconnected an app" }),
       handler: async ({ input, principal }) => {
         const grant = (await store.grants(context.database, Date.now())).find((entry) => entry.id === input.id);
         if (grant === undefined || (grant.userId !== principal!.userId && !hasPermission(principal, "admin:danger"))) return jsonError(404, "NOT_FOUND", "Not found");
         await store.dropGrant(context.database, grant.id);
+        await context.app.record({ userId: principal!.userId, scopes: [] }, { action: "ai.app_disconnected", target: grant.clientName }, "person");
         return Response.json({ ok: true }, noStore);
       },
     }),

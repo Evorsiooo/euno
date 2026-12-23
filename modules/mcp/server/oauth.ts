@@ -9,7 +9,7 @@ import { moduleRateLimit, type ModuleContext } from "../../serverTypes";
 import { mcpManifest as manifest } from "../manifest";
 import { SCOPES } from "../scopes";
 import { allowedRedirect } from "./client";
-import { challengeOf, hashOf, noStore, oauthError, originOf, randomToken } from "./common";
+import { challengeOf, hashOf, noStore, oauthError, originOf, randomToken, stillAllowed } from "./common";
 import { mcpSettings } from "./settings";
 import * as store from "./store";
 
@@ -58,6 +58,7 @@ export interface Approval {
   readonly redirectUri: string;
   readonly challenge: string;
   readonly scopes: readonly (typeof SCOPES)[number][];
+  readonly passwordStamp: string;
 }
 
 const tokenRequest = z.object({
@@ -89,7 +90,7 @@ async function fromCode(context: ModuleContext, input: TokenRequest): Promise<Re
   if ((await challengeOf(input.code_verifier)) !== approval.challenge) return oauthError("invalid_grant");
   const { maxConnections } = await context.readSettings(mcpSettings);
   const { hashes, answer, now } = await newTokens(context);
-  const grant = { id: crypto.randomUUID(), userId: code.userId, clientId: approval.clientId, clientName: approval.clientName, scopes: approval.scopes, createdAtUtcMs: now };
+  const grant = { id: crypto.randomUUID(), userId: code.userId, clientId: approval.clientId, clientName: approval.clientName, scopes: approval.scopes, passwordStamp: approval.passwordStamp, createdAtUtcMs: now };
   await store.addGrant(context.database, grant, hashes, maxConnections);
   return answer(approval.scopes);
 }
@@ -98,7 +99,7 @@ async function renew(context: ModuleContext, input: TokenRequest): Promise<Respo
   if (input.refresh_token === undefined) return oauthError("invalid_request");
   const { hashes, answer, now } = await newTokens(context);
   const grant = await store.renewGrant(context.database, input.client_id, await hashOf(input.refresh_token), hashes, now);
-  return grant === null ? oauthError("invalid_grant") : answer(grant.scopes);
+  return grant === null || !(await stillAllowed(context, grant)) ? oauthError("invalid_grant") : answer(grant.scopes);
 }
 
 export function oauthRoutes<TBindings>(context: ModuleContext): readonly RegisteredRoute<TBindings>[] {

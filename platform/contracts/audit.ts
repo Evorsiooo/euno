@@ -29,6 +29,10 @@ export type AuditAction =
   | "schedule.show_delete"
   | "picture.set"
   | "picture.remove"
+  /** Somebody let an AI app act in their name, took that back, or an app put a song on air. */
+  | "ai.app_connected"
+  | "ai.app_disconnected"
+  | "ai.song_queued"
   /** An admin change made through an optional module; the target says which and what. */
   | "module.change";
 

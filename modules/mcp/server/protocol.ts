@@ -8,7 +8,7 @@ import { defineRoute, type RegisteredRoute } from "../../../worker/http/defineRo
 import { moduleRateLimit, type ModuleActor, type ModuleContext } from "../../serverTypes";
 import { mcpManifest as manifest } from "../manifest";
 import { adminTools } from "./adminTools";
-import { hashOf, noStore, originOf } from "./common";
+import { hashOf, noStore, originOf, stillAllowed } from "./common";
 import { libraryTools } from "./libraryTools";
 import { mcpSettings } from "./settings";
 import { stationTools } from "./stationTools";
@@ -125,18 +125,24 @@ const signInFirst = (origin: string, invalid: boolean): Response =>
     headers: { "www-authenticate": `Bearer ${invalid ? 'error="invalid_token", ' : ""}resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`, "cache-control": "no-store" },
   });
 
+/** Whose connection the token is, or why there is none: no token at all, or one that no longer works. */
+async function connectedAs(context: ModuleContext, request: Request): Promise<ModuleActor | "none" | "invalid"> {
+  const token = /^Bearer (\S{1,200})$/i.exec(request.headers.get("authorization") ?? "")?.[1];
+  if (token === undefined) return "none";
+  const grant = await store.grantByAccess(context.database, await hashOf(token), Date.now());
+  if (grant === null) return "invalid";
+  const actor: ModuleActor = { userId: grant.userId, scopes: grant.scopes };
+  // A deleted account or a new password ends its connections.
+  return (await stillAllowed(context, grant)) && (await context.app.account(actor)) !== null ? actor : "invalid";
+}
+
 async function handle(context: ModuleContext, request: Request, body: unknown, bindings: unknown): Promise<Response> {
   const origin = await originOf(context, request);
   // A web page from somewhere else may not use a person's connection (MCP transport rules).
   const from = request.headers.get("origin");
   if (from !== null && from !== origin) return new Response(null, { status: 403 });
-  const token = /^Bearer (\S{1,200})$/i.exec(request.headers.get("authorization") ?? "")?.[1];
-  if (token === undefined) return signInFirst(origin, false);
-  const grant = await store.grantByAccess(context.database, await hashOf(token), Date.now());
-  if (grant === null) return signInFirst(origin, true);
-  const actor: ModuleActor = { userId: grant.userId, scopes: grant.scopes };
-  // A deleted account ends its connections.
-  if ((await context.app.account(actor)) === null) return signInFirst(origin, true);
+  const actor = await connectedAs(context, request);
+  if (typeof actor !== "object") return signInFirst(origin, actor === "invalid");
   const message = messageOf(body);
   if (message === null) return problem(null, -32_600, "Invalid request", 400);
   const wrong = headerProblem(request, message, message.id ?? null);

@@ -9,7 +9,7 @@ const ASKED = "client_id=abc&redirect_uri=http%3A%2F%2F127.0.0.1%3A4000%2Fcb&res
 
 async function stub(page: Page) {
   const sent: unknown[] = [];
-  let connections = [{ id: "one", app: "Claude", who: "sam", scopes: ["radio:read", "library:write", "studio:control"], createdAtUtcMs: Date.parse("2026-03-02T10:00:00Z") }];
+  let connections = [{ id: "one", app: "Claude", who: "sam", mine: true, scopes: ["radio:read", "library:write", "studio:control"], createdAtUtcMs: Date.parse("2026-03-02T10:00:00Z") }];
   await page.route("**/api/station-settings", (route) => json(route, { ok: true, settings: { modules: { enabled: ["mcp"] }, homepage: { blocks: [], links: [] } } }));
   await page.route("**/api/admin/settings/modules", (route) => json(route, { ok: true, settings: { enabled: ["mcp"] } }));
   await page.route("**/api/admin/settings/module-mcp", (route) => json(route, { ok: true, settings: {}, form: { key: "module-mcp", fields: {}, defaults: {} } }));
@@ -81,3 +81,19 @@ test("a signed-out person signs in first and comes back to the request", async (
   await page.waitForURL("**/sign-in?next=*");
   expect(new URL(page.url()).searchParams.get("next")).toBe(`/connect-ai?${ASKED}`);
 });
+
+for (const width of [375, 1280]) {
+  test(`a DJ takes a connection back in the Studio at ${width}px`, async ({ page }) => {
+    await signedIn(page, "dj");
+    await stub(page);
+    await openPage(page, "/studio", { width, height: 900 }, "light");
+    const row = page.getByRole("listitem", { name: "Claude" });
+    await row.scrollIntoViewIfNeeded();
+    await fits(page);
+    await shot(page, `studio-${width}-light`);
+    await row.getByRole("button", { name: "Disconnect" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Disconnect" }).click();
+    await expect(page.getByRole("heading", { name: "Your connected apps" })).toBeHidden();
+  });
+}
+

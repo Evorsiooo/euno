@@ -33,7 +33,7 @@ async function queueSong(call: ToolCall, { trackId }: Readonly<Record<string, un
     if (result === "not_yours") return failed("Somebody else is running the live show.");
     if (result !== "ok") return failed("That did not work. Try again later.");
   }
-  await call.context.app.record(call.actor, { action: "module.change", target: "mcp: queued a song" });
+  await call.context.app.record(call.actor, { action: "ai.song_queued", target: null });
   return done({ queued: true, when: show === null ? "after the music already planned" : "next in the live show" });
 }
 

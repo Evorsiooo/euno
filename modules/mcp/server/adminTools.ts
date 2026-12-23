@@ -50,8 +50,8 @@ export const adminTools: readonly Tool[] = [
   tool(
     { name: "save_settings", title: "Change settings", description: "Saves one settings group. Read it first and send every field. Ask the person first.", scope: danger, input: z.object({ group, values: z.record(z.string(), z.unknown()) }).strict() },
     (call, args) => {
-      // These two decide who may reach the station from outside: they are changed on screen only.
-      if (args["group"] === "http" || args["group"] === "module-mcp") return Promise.resolve(failed("This group is changed in the Admin pages only."));
+      // Who may reach the station from outside, and how long the record of changes is kept: changed on screen only.
+      if (["http", "module-mcp", "audit"].includes(args["group"] as string)) return Promise.resolve(failed("This group is changed in the Admin pages only."));
       return route(call, "PUT", `/api/admin/settings/${args["group"] as string}`, args["values"] as Record<string, unknown>);
     },
   ),

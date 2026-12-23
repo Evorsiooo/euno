@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { allowedRedirect, fromDocument, redirectMatches } from "../../modules/mcp/server/client";
 import { challengeOf } from "../../modules/mcp/server/common";
+import { shownReturn } from "../../modules/mcp/server/consent";
 import { isServerPath } from "../../core/net/serverPath";
 import { station } from "./support";
 
@@ -188,5 +189,40 @@ describe("the tools", () => {
     expect((await t.call(`${PREFIX}/disconnect`, { method: "POST", as: "other", body: { id: entry!.id } })).status).toBe(404);
     expect((await t.call(`${PREFIX}/disconnect`, { method: "POST", as: "admin", body: { id: entry!.id } })).status).toBe(200);
     expect((await t.rpc(token, "ping")).status).toBe(401);
+  });
+});
+
+describe("after the review", () => {
+  it("writes connecting and disconnecting in the Audit log, as done by the person", async () => {
+    const t = await setup();
+    await t.connect("admin", ["radio:read"]);
+    const list = await (await t.call(`${PREFIX}/connections`, { as: "admin" })).json<{ connections: { id: string; mine: boolean }[] }>();
+    expect(list.connections[0]?.mine).toBe(true);
+    await t.call(`${PREFIX}/disconnect`, { method: "POST", as: "admin", body: { id: list.connections[0]!.id } });
+    const log = await (await t.call("/api/admin/audit", { as: "admin" })).json<{ entries: { actorKind: string; action: string; target: string }[] }>();
+    expect(log.entries).toContainEqual(expect.objectContaining({ action: "ai.app_connected", actorKind: "user", target: "Test app, may see what is playing, the schedule and the history" }));
+    expect(log.entries).toContainEqual(expect.objectContaining({ action: "ai.app_disconnected", actorKind: "user", target: "Test app" }));
+  });
+
+  it("ends connections when the password changes", async () => {
+    const t = await setup();
+    const used = await t.connect("dj");
+    const renewing = await t.connect("dj");
+    await t.db.execute("UPDATE users SET password_hash = 'another' WHERE id = 'dj'");
+    expect((await t.rpc(used.access_token, "ping")).status).toBe(401);
+    expect((await t.exchange({ grant_type: "refresh_token", refresh_token: renewing.refresh_token })).status).toBe(400);
+  });
+
+  it("names the whole scheme of a return address that is not https or this computer", () => {
+    expect(shownReturn("evil://claude.ai/cb")).toBe("evil://claude.ai");
+    expect(shownReturn("cursor:callback")).toBe("cursor:");
+    expect(shownReturn("https://claude.ai/cb")).toBe("claude.ai");
+    expect(shownReturn("http://127.0.0.1:4000/cb")).toBe("127.0.0.1:4000");
+  });
+
+  it("leaves how long the Audit log is kept to the screen", async () => {
+    const t = await setup();
+    const { access_token: token } = await t.connect();
+    expect((await t.tool(token, "save_settings", { group: "audit", values: { retentionDays: 1 } })).failed).toBe(true);
   });
 });

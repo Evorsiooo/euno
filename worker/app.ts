@@ -323,7 +323,7 @@ export function createApp(
   const vault = vaultOf(config.session.secret);
   const deps = createRuntimeDeps(services, config, auth, modules, moduleBackground(services, modules, queue, vault));
   const all: RegisteredRoute<AppBindings>[] = [...routes];
-  const moduleApi = createModuleApi(() => all, deps, audit === null ? null : (principal, entry) => audit.record(principal, entry, "ai"));
+  const moduleApi = createModuleApi(() => all, deps, audit === null ? null : (principal, entry) => audit.record(principal, entry, "ai"), deps.recordAudit ?? null);
   const covers = async (ids: readonly string[]) => (await library.coverUrls?.(ids)) ?? new Map<string, string>();
   all.push(...createModuleRoutes<AppBindings>(services, modules, createSenderKey(services, config), queue, covers, vault, moduleApi));
   registerRoutes(app, all, deps);

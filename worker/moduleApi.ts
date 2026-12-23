@@ -18,6 +18,7 @@ export function createModuleApi<TBindings>(
   routes: () => readonly RegisteredRoute<TBindings>[],
   deps: RouteRuntimeDeps<TBindings>,
   record: ((principal: SessionPrincipal, audit: RouteAudit) => Promise<void>) | null,
+  recordPerson: ((principal: SessionPrincipal, audit: RouteAudit) => Promise<void>) | null,
 ): ModuleApi {
   const account = async ({ userId, scopes }: ModuleActor): Promise<SessionPrincipal | null> => {
     // Somebody signed in from another site has no stored role to re-read, so nothing can be allowed in their name.
@@ -27,9 +28,9 @@ export function createModuleApi<TBindings>(
   };
   return {
     account,
-    record: async (actor, entry) => {
+    record: async (actor, entry, by) => {
       const principal = await account(actor);
-      if (principal !== null) await record?.(principal, entry);
+      if (principal !== null) await (by === "person" ? recordPerson : record)?.(principal, entry);
     },
     call: async (bindings, actor, { method, origin, path, input = {} }) => {
       const route = routes().find((candidate) => candidate.method === method && candidate.path === path);

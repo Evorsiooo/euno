@@ -38,8 +38,8 @@ export interface ModuleApi {
     actor: ModuleActor,
     request: { readonly method: "GET" | "POST" | "PUT"; readonly origin: string; readonly path: string; readonly input?: Readonly<Record<string, unknown>> },
   ): Promise<{ readonly status: number; readonly body: unknown }>;
-  /** Notes a change that did not go through a route. */
-  record(actor: ModuleActor, entry: { readonly action: AuditAction; readonly target: string | null }): Promise<void>;
+  /** Notes a change that did not go through a route. `person`: they pressed a button themselves, so it is not marked AI. */
+  record(actor: ModuleActor, entry: { readonly action: AuditAction; readonly target: string | null }, by?: "person"): Promise<void>;
 }
 
 /** What the app hands a module's routes. A module reaches nothing else. */
@@ -56,6 +56,8 @@ export interface ModuleContext {
   readonly senderKey: (request: Request) => Promise<string>;
   /** Title and artist of Library tracks. An id that is not in the Library is left out. */
   readonly describeTracks: (ids: readonly string[]) => Promise<ReadonlyMap<string, { readonly title: string; readonly artist: string }>>;
+  /** Changes when the account's password does, so something allowed before can be ended. Null when it is gone. */
+  readonly passwordStamp: (userId: string) => Promise<string | null>;
   /** The sign-in name of an account, or null when it is gone. */
   readonly describeUser: (id: string) => Promise<string | null>;
   /** The title of a replay, or null when there is none. */

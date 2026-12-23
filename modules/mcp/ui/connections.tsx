@@ -6,7 +6,7 @@ import { Skeleton } from "../../../app/shared/ui/loading";
 import { SCOPE_LABELS, SCOPES } from "../scopes";
 import { ask, text } from "./api";
 
-type Connection = { readonly id: string; readonly app: string; readonly who: string | null; readonly scopes: readonly string[]; readonly createdAtUtcMs: number };
+type Connection = { readonly id: string; readonly app: string; readonly who: string | null; readonly mine: boolean; readonly scopes: readonly string[]; readonly createdAtUtcMs: number };
 type List = { readonly address: string; readonly connections: readonly Connection[] };
 
 const isConnection = (value: unknown): value is Connection => typeof field(value, "id") === "string" && typeof field(value, "app") === "string" && Array.isArray(field(value, "scopes"));
@@ -84,5 +84,30 @@ export function Connections() {
         </ul>
       )}
     </div>
+  );
+}
+
+/**
+ * The same list in the Studio, where a DJ, who has no Admin pages, can take a connection back. It shows nothing
+ * until the person has connected an app.
+ */
+export function MyConnections() {
+  const [list, setList] = useState<readonly Connection[]>([]);
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    void ask("connections", undefined, controller.signal).then(({ status, body }) => {
+      const connections = field(body, "connections");
+      if (!controller.signal.aborted && status === 200 && Array.isArray(connections)) setList(connections.filter(isConnection).filter((entry) => entry.mine));
+    });
+    return () => controller.abort();
+  }, [round]);
+  if (list.length === 0) return <div data-module-empty />;
+  return (
+    <ul className="flex min-w-0 flex-col">
+      {list.map((entry) => (
+        <Row key={entry.id} entry={{ ...entry, who: null }} changed={() => setRound((n) => n + 1)} />
+      ))}
+    </ul>
   );
 }

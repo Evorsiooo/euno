@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { ServerModule, ModuleApi, ModuleContext, ModuleQueue, ModuleSignals, ModuleVault } from "../modules/serverTypes";
 import { activeModules } from "../modules/registry";
 import type { Migration } from "../platform/db/migrator";
-import { hasPermission } from "../platform/contracts";
+import { hasPermission, sha256Hex } from "../platform/contracts";
 import type { SettingsGroup } from "../platform/settings";
 import type { AppServices } from "./app";
 import { seal, unseal } from "../platform/adapters/storage";
@@ -96,6 +96,10 @@ export function moduleContext(services: AppServices, modules: readonly ServerMod
         ids,
       );
       return new Map(rows.map((row) => [row.id, { title: row.title, artist: row.artist }]));
+    },
+    passwordStamp: async (userId) => {
+      const { rows } = await services.usage.database.query<{ hash: string }>("SELECT password_hash AS hash FROM users WHERE id = ?", [userId]);
+      return rows[0] === undefined ? null : sha256Hex(rows[0].hash);
     },
     describeUser: async (id) => {
       const { rows } = await services.usage.database.query<{ username: string }>("SELECT username FROM users WHERE id = ?", [id]);

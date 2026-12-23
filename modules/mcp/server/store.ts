@@ -8,7 +8,7 @@ export const mcpMigrations: readonly ModuleMigration[] = [
     sql: [
       "CREATE TABLE mcp_clients (id TEXT PRIMARY KEY, name TEXT NOT NULL, redirect_uris TEXT NOT NULL, created_at INTEGER NOT NULL)",
       "CREATE TABLE mcp_codes (code_hash TEXT PRIMARY KEY, purpose TEXT NOT NULL, user_id TEXT NOT NULL, data TEXT NOT NULL, expires_at INTEGER NOT NULL)",
-      "CREATE TABLE mcp_grants (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, client_id TEXT NOT NULL, client_name TEXT NOT NULL, scopes TEXT NOT NULL, " +
+      "CREATE TABLE mcp_grants (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, client_id TEXT NOT NULL, client_name TEXT NOT NULL, scopes TEXT NOT NULL, password_stamp TEXT NOT NULL, " +
         "access_hash TEXT NOT NULL, access_expires_at INTEGER NOT NULL, refresh_hash TEXT NOT NULL, old_refresh_hash TEXT, refresh_expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL)",
       "CREATE UNIQUE INDEX mcp_grants_access ON mcp_grants (access_hash)",
       "CREATE UNIQUE INDEX mcp_grants_refresh ON mcp_grants (refresh_hash)",
@@ -76,6 +76,8 @@ export interface Grant {
   readonly clientId: string;
   readonly clientName: string;
   readonly scopes: readonly Permission[];
+  /** The account's password as it was when the app was allowed (`ModuleContext.passwordStamp`). */
+  readonly passwordStamp: string;
   readonly createdAtUtcMs: number;
 }
 
@@ -85,16 +87,18 @@ interface GrantRow extends Record<string, unknown> {
   readonly client_id: string;
   readonly client_name: string;
   readonly scopes: string;
+  readonly password_stamp: string;
   readonly created_at: number;
 }
 
-const COLUMNS = "id, user_id, client_id, client_name, scopes, created_at";
+const COLUMNS = "id, user_id, client_id, client_name, scopes, password_stamp, created_at";
 const toGrant = (row: GrantRow): Grant => ({
   id: row.id,
   userId: row.user_id,
   clientId: row.client_id,
   clientName: row.client_name,
   scopes: row.scopes.split(" ") as Permission[],
+  passwordStamp: row.password_stamp,
   createdAtUtcMs: Number(row.created_at),
 });
 
@@ -110,8 +114,8 @@ export async function addGrant(database: Database, grant: Grant, tokens: TokenHa
   await database.batch([
     { sql: "DELETE FROM mcp_grants WHERE refresh_expires_at <= ?", params: [grant.createdAtUtcMs] },
     {
-      sql: `INSERT INTO mcp_grants (${COLUMNS}, access_hash, access_expires_at, refresh_hash, refresh_expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      params: [grant.id, grant.userId, grant.clientId, grant.clientName, grant.scopes.join(" "), grant.createdAtUtcMs, tokens.access, tokens.accessExpiresAt, tokens.refresh, tokens.refreshExpiresAt],
+      sql: `INSERT INTO mcp_grants (${COLUMNS}, access_hash, access_expires_at, refresh_hash, refresh_expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      params: [grant.id, grant.userId, grant.clientId, grant.clientName, grant.scopes.join(" "), grant.passwordStamp, grant.createdAtUtcMs, tokens.access, tokens.accessExpiresAt, tokens.refresh, tokens.refreshExpiresAt],
     },
     {
       sql: "DELETE FROM mcp_grants WHERE user_id = ? AND id NOT IN (SELECT id FROM mcp_grants WHERE user_id = ? ORDER BY created_at DESC, id LIMIT ?)",

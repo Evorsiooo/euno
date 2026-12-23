@@ -11,6 +11,7 @@ export const mcpManifest = {
   apiPrefix: "/api/modules/mcp",
   uiSlots: [
     { slotId: "admin.tab", componentId: "connections", title: "Connected apps", order: 90 },
+    { slotId: "studio.panel", componentId: "mine", title: "Your connected apps", order: 90 },
     { slotId: "connect.screen", componentId: "connect", title: "Connect an app", order: 10 },
   ],
 } as const satisfies ModuleManifest;
