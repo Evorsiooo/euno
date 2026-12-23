@@ -52,7 +52,7 @@ Navigation: **Home, Schedule, Replays**. A quiet "Sign in" link sits at the foot
 - **Purpose:** hear the station; know what is playing.
 - **Path:** open the site, press Play (never autoplays with sound), keep browsing. Tap the bar, or the track on Home's card, to open **Now playing**. Back closes it (it adds one history entry).
 - **Main action:** Play / Pause (the label changes with the state; 40 px).
-- **Bar shows:** cover (fixed size), title, artist, mode (`Live` while a DJ is live, else `Auto-DJ`; `Reconnecting`, `Offline`), Play / Pause. Before the first press it names the track on air, with no mode; if it does not know the track, "Press Play to listen". **Now playing adds:** album, elapsed and remaining time (only the track length on the lightest quality level, so nothing redraws), volume and Mute, audio quality (Auto, Full, Lite), the "Are you still listening?" idle prompt when the station turned it on ("Keep listening" or "Stop"; no answer in the station's time: pause).
+- **Bar shows:** cover (fixed size), title, artist, mode (`Live` while a DJ is live, also with their music paused, else `Auto-DJ`; `Reconnecting`, `Offline`), Play / Pause. Before the first press it names the track on air, with no mode; if it does not know the track, "Press Play to listen". **Now playing adds:** album, elapsed and remaining time (only the track length on the lightest quality level, so nothing redraws), volume and Mute, audio quality (Auto, Full, Lite), the "Are you still listening?" idle prompt when the station turned it on ("Keep listening" or "Stop"; no answer in the station's time: pause).
 - **Loading:** cover and text blocks reserved; Play is shown but waits ("Connecting"). **Empty (station not set up):** "This station is not on air yet." No admin hints for visitors; a signed-in admin also sees a quiet "Finish setup" link. **Filled:** as above, one polite announcement per track change. **Errors:** autoplay blocked, then the Play button stays ("Press Play to listen"); stream lost, then "Reconnecting" with automatic retries and a "Try again" button after the station's give-up time; offline, then "Offline. We will reconnect when you are back."
 - **Voice:** while the live voice is paused (allowance used up) the bar says "Live voice paused. Music continues." and the music keeps playing.
 - **Phone details:** bar sits above the safe area; hardware volume governs (the slider is shown only in Now playing).
@@ -144,7 +144,7 @@ A switch in Live: "Simple" and "DJ desk". The desk adds two decks (track, time, 
 
 ## 5. Admin: navigation and overview (admin mode)
 
-Navigation, in this order (Decided, from design-guide 10.2; 7 top-level items): **Overview, Library, Playlists, Schedule, DJs and users, History, Settings**. **Settings** has these pages (two levels in all): Station, Appearance, Homepage, Storage, Voice, Studio defaults, Limits and usage, Rotation, Advanced, Audit log, Updates. Optional modules never add menu entries of their own: where their screens go is in section 9.
+Navigation, in this order (Decided, from design-guide 10.2; 7 top-level items): **Overview, Library, Playlists, Schedule, DJs and users, History, Settings**. **Settings** has these pages (two levels in all): Station, Appearance, Homepage, Storage, Voice, Studio defaults, Limits and usage, Rotation, Advanced, Audit log, Updates. The Settings entry itself opens Station. Optional modules never add menu entries of their own: where their screens go is in section 9.
 
 ### 5.1 Overview
 - **Purpose:** know the station's state; finish setup.
