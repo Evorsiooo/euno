@@ -25,7 +25,7 @@ const url = z.string().max(500).refine((value) => {
 });
 
 /** The address is a secret for Discord (it holds the token), so only enough is shown to tell two apart. */
-export const masked = (address: string): string => `${new URL(address).origin}/…${address.slice(-4)}`;
+export const masked = (address: string): string => (address === "" ? "(cannot be read any more: remove it and add it again)" : `${new URL(address).origin}/…${address.slice(-4)}`);
 
 const randomSecret = (): string => [...crypto.getRandomValues(new Uint8Array(24))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 
@@ -55,7 +55,7 @@ function routes<TBindings>(context: ModuleContext, fetcher: Fetcher): readonly R
       rateLimit,
       inputSchema: z.object({}),
       handler: async () => {
-        const [list, signals] = await Promise.all([store.addresses(context.database), context.signals()]);
+        const [list, signals] = await Promise.all([store.addresses(context.database, context.vault), context.signals()]);
         return Response.json({ ok: true, addresses: list.map(shown), milestones: signals.audience !== undefined }, noStore);
       },
     }),
@@ -69,7 +69,8 @@ function routes<TBindings>(context: ModuleContext, fetcher: Fetcher): readonly R
       handler: async ({ input }) => {
         const { maxAddresses } = await context.readSettings(webhooksSettings);
         const secret = randomSecret();
-        const added = await store.addAddress(context.database, { id: crypto.randomUUID(), ...input, secret }, maxAddresses, Date.now());
+        const sealed = { url: await context.vault.seal(input.url), secret: await context.vault.seal(secret) };
+        const added = await store.addAddress(context.database, { id: crypto.randomUUID(), ...input, ...sealed }, maxAddresses, Date.now());
         if (!added) return jsonError(409, "LIMIT_REACHED", "No more can be added");
         // The signing secret is shown this once. Discord does not use one.
         return Response.json({ ok: true, ...(input.kind === "json" ? { secret } : {}) }, noStore);
@@ -106,12 +107,12 @@ function routes<TBindings>(context: ModuleContext, fetcher: Fetcher): readonly R
       rateLimit: moduleRateLimit(manifest.id, webhooksSettings, "test"),
       inputSchema: z.object({ id }),
       handler: async ({ input }) => {
-        const address = (await store.addresses(context.database)).find((each) => each.id === input.id);
-        if (address === undefined) return jsonError(404, "NOT_FOUND", "Not found");
+        const address = (await store.addresses(context.database, context.vault)).find((each) => each.id === input.id);
+        if (address === undefined || address.url === "") return jsonError(404, "NOT_FOUND", "Not found");
         const [{ timeoutSeconds }, { name }] = await Promise.all([context.readSettings(webhooksSettings), context.readSettings(SETTINGS_GROUPS.station)]);
         const now = Date.now();
         const event = address.events[0] ?? "track.changed";
-        const body = messageFor(address.kind, { event, data: { title: "Test song", artist: "Test artist", listeners: 10 } }, { id: crypto.randomUUID(), station: name, atUtcMs: now });
+        const body = messageFor(address.kind, { event, data: { title: "Test song", artist: "Test artist", listeners: 10 } }, { id: crypto.randomUUID(), station: name, atUtcMs: now, test: true });
         const sent = await send(fetcher, address, event, body, timeoutSeconds * 1_000, now);
         await store.noteResult(context.database, address.id, sent.ok, sent.status, now);
         return Response.json({ ok: true, delivered: sent.ok, status: sent.status }, noStore);

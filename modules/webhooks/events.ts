@@ -34,12 +34,13 @@ const SENTENCES: Readonly<Record<WebhookEvent, (data: Happening["data"], station
   "track.added": (data, station) => `New in the ${station} library: ${song(data)}`,
 };
 
-/** The body sent to one address. Discord's limit is 2000 characters, and nobody is ever pinged. */
-export function messageFor(kind: Kind, happening: Happening, about: { readonly id: string; readonly station: string; readonly atUtcMs: number }): string {
+/** The body sent to one address. Discord's limit is 2000 characters, and nobody is ever pinged. A test says so. */
+export function messageFor(kind: Kind, happening: Happening, about: { readonly id: string; readonly station: string; readonly atUtcMs: number; readonly test?: boolean }): string {
   if (kind === "discord") {
-    return JSON.stringify({ content: SENTENCES[happening.event](happening.data, plain(about.station)).slice(0, 2_000), allowed_mentions: { parse: [] } });
+    const sentence = SENTENCES[happening.event](happening.data, plain(about.station));
+    return JSON.stringify({ content: (about.test ? `Test message, nothing happened. It would read: ${sentence}` : sentence).slice(0, 2_000), allowed_mentions: { parse: [] } });
   }
-  return JSON.stringify({ id: about.id, event: happening.event, station: about.station, at: new Date(about.atUtcMs).toISOString(), data: happening.data });
+  return JSON.stringify({ id: about.id, event: happening.event, station: about.station, at: new Date(about.atUtcMs).toISOString(), data: happening.data, ...(about.test ? { test: true } : {}) });
 }
 
 /** The milestone numbers of the admin's list, smallest first. */

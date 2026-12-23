@@ -43,7 +43,7 @@ export type { ResponseCache };
 import { createApiRoutes } from "./routes";
 import { SERVER_MODULES } from "../modules/server";
 import type { ServerModule } from "../modules/serverTypes";
-import { createModuleRoutes, moduleBackground, moduleLimit } from "./modules";
+import { createModuleRoutes, moduleBackground, moduleLimit, vaultOf } from "./modules";
 import { createModuleQueue } from "./moduleQueue";
 import type { UsageRuntime } from "./services";
 import type { StudioSessionService } from "./studioSessions";
@@ -318,6 +318,6 @@ export function createApp(
     resolveCleanupAdmin: () =>
       cleanup === null ? null : { settingsStore: cleanup.settingsStore, invalidate: cleanup.invalidate },
   });
-  registerRoutes(app, [...routes, ...createModuleRoutes<AppBindings>(services, modules, createSenderKey(services, config), createModuleQueue(services, autoDj), async (ids) => (await library.coverUrls?.(ids)) ?? new Map<string, string>())], createRuntimeDeps(services, config, auth, modules, moduleBackground(services, modules, createModuleQueue(services, autoDj))));
+  registerRoutes(app, [...routes, ...createModuleRoutes<AppBindings>(services, modules, createSenderKey(services, config), createModuleQueue(services, autoDj), async (ids) => (await library.coverUrls?.(ids)) ?? new Map<string, string>(), vaultOf(config.session.secret))], createRuntimeDeps(services, config, auth, modules, moduleBackground(services, modules, createModuleQueue(services, autoDj), vaultOf(config.session.secret))));
   return app;
 }

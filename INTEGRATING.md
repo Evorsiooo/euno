@@ -137,3 +137,5 @@ Your own service gets a `POST` with this body:
 Check that it came from your station: `x-euno-signature` is `sha256=` followed by the hex HMAC-SHA256 of `<x-euno-timestamp>.<body>`, with the secret shown when you added the address.
 
 Any `2xx` answer counts as delivered. Anything else, redirects included, is tried again: 4 tries in all, waiting about 1, 2 and 4 minutes or longer (settings), and never sooner than `Retry-After`. The same `id` comes each time.
+
+- What is happening now is sent before "song added". A waiting "Now playing" is replaced by the next one and dropped after 5 minutes (setting). A test message carries `"test": true`.

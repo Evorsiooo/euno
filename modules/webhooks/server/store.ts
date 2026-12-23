@@ -1,4 +1,5 @@
 import type { Database } from "../../../platform/contracts";
+import type { ModuleVault } from "../../serverTypes";
 import { EVENTS, type Kind, type WebhookEvent } from "../events";
 
 export const MIGRATIONS = [
@@ -22,7 +23,8 @@ CREATE TABLE webhooks_outbox (
   event TEXT NOT NULL,
   body TEXT NOT NULL,
   attempts INTEGER NOT NULL,
-  next_at_utc_ms INTEGER NOT NULL
+  next_at_utc_ms INTEGER NOT NULL,
+  queued_at_utc_ms INTEGER NOT NULL
 )
 --> statement-breakpoint
 CREATE INDEX webhooks_outbox_due_idx ON webhooks_outbox (next_at_utc_ms)
@@ -49,20 +51,21 @@ export interface Address {
 
 type Row = { id: string; url: string; kind: Kind; events: string; secret: string; lastOk: number | null; lastStatus: number | null; lastAt: number | null };
 
-export async function addresses(db: Database): Promise<readonly Address[]> {
+/** The address and signing secret are stored sealed. One that can no longer be opened comes back with an empty address. */
+export async function addresses(db: Database, vault: ModuleVault): Promise<readonly Address[]> {
   const { rows } = await db.query<Row>(
     "SELECT id, url, kind, events_json AS events, secret, last_ok AS lastOk, last_status AS lastStatus, last_at_utc_ms AS lastAt FROM webhooks_addresses ORDER BY created_at_utc_ms, id LIMIT 20",
   );
-  return rows.map((row) => ({
+  return Promise.all(rows.map(async (row) => ({
     id: row.id,
-    url: row.url,
+    url: (await vault.unseal(row.url)) ?? "",
     kind: row.kind,
     events: (JSON.parse(row.events) as string[]).filter((event): event is WebhookEvent => (EVENTS as readonly string[]).includes(event)),
-    secret: row.secret,
+    secret: (await vault.unseal(row.secret)) ?? "",
     lastOk: row.lastOk === null ? null : row.lastOk === 1,
     lastStatus: row.lastStatus,
     lastAtUtcMs: row.lastAt,
-  }));
+  })));
 }
 
 /** False when the station already has `most` addresses. */
@@ -123,21 +126,24 @@ export type Delivery = {
   readonly event: WebhookEvent;
   readonly body: string;
   readonly attempts: number;
+  readonly queuedAtUtcMs: number;
 };
 
-export async function queue(db: Database, delivery: Omit<Delivery, "attempts">, nowUtcMs: number): Promise<void> {
-  await db.execute("INSERT INTO webhooks_outbox (id, address_id, event, body, attempts, next_at_utc_ms) VALUES (?, ?, ?, ?, 0, ?)", [
-    delivery.id,
-    delivery.addressId,
-    delivery.event,
-    delivery.body,
-    nowUtcMs,
-  ]);
+/** A song that is no longer playing is not news: a newer "Now playing" takes the place of one still waiting. */
+export async function queue(db: Database, delivery: Pick<Delivery, "id" | "addressId" | "event" | "body">, nowUtcMs: number): Promise<void> {
+  const insert = {
+    sql: "INSERT INTO webhooks_outbox (id, address_id, event, body, attempts, next_at_utc_ms, queued_at_utc_ms) VALUES (?, ?, ?, ?, 0, ?, ?)",
+    params: [delivery.id, delivery.addressId, delivery.event, delivery.body, nowUtcMs, nowUtcMs],
+  };
+  const older = { sql: "DELETE FROM webhooks_outbox WHERE address_id = ? AND event = 'track.changed'", params: [delivery.addressId] };
+  await db.batch(delivery.event === "track.changed" ? [older, insert] : [insert]);
 }
 
+/** What is happening now goes before "a song was added", so a large upload cannot hold it back. */
 export async function due(db: Database, nowUtcMs: number, limit: number): Promise<readonly Delivery[]> {
   const { rows } = await db.query<Delivery>(
-    "SELECT id, address_id AS addressId, event, body, attempts FROM webhooks_outbox WHERE next_at_utc_ms <= ? ORDER BY next_at_utc_ms, id LIMIT ?",
+    `SELECT id, address_id AS addressId, event, body, attempts, queued_at_utc_ms AS queuedAtUtcMs FROM webhooks_outbox
+     WHERE next_at_utc_ms <= ? ORDER BY event = 'track.added', next_at_utc_ms, id LIMIT ?`,
     [nowUtcMs, limit],
   );
   return rows;

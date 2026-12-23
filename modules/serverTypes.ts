@@ -13,6 +13,13 @@ export interface ModuleQueue {
   playNext(channelId: string, trackId: string, userId: string): Promise<"ok" | "not_yours" | "desk" | "unavailable">;
 }
 
+/** Keeps a secret a module must store, such as an address with a token in it, unreadable in the database. */
+export interface ModuleVault {
+  seal(value: string): Promise<string>;
+  /** Null when it cannot be opened, for example after the server's secret changed. */
+  unseal(sealed: string): Promise<string | null>;
+}
+
 /** What the app hands a module's routes. A module reaches nothing else. */
 export interface ModuleContext {
   readonly database: Database;
@@ -32,6 +39,7 @@ export interface ModuleContext {
   /** The saved values of one of the module's own settings groups, or its defaults. */
   readonly readSettings: <T>(group: SettingsGroup<T>) => Promise<T>;
   readonly queue: ModuleQueue;
+  readonly vault: ModuleVault;
   /** The cover pictures of Library tracks. A track without one is left out. */
   readonly coverUrls: (ids: readonly string[]) => Promise<ReadonlyMap<string, string>>;
   /** True when optional writes of this size should be skipped: the database is near a usage limit. */

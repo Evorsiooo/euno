@@ -4,6 +4,8 @@ import { defineGroup, int, rate, text } from "../../../platform/settings/fields"
 export const webhooksSettings = defineGroup("module-webhooks", "admin", {
   /** Seconds between two looks for something new. There is no timer: a look happens when the station is in use. */
   checkSeconds: int(30, 5, 3_600),
+  /** A "Now playing" message still unsent after this many seconds is dropped. */
+  staleSeconds: int(300, 30, 3_600),
   /** Listener counts that send a message, each once a day. Needs the Listener figures module. */
   milestones: text("10, 25, 50, 100, 250, 500, 1000", 1, 200),
   /** How many times one message is tried before it is given up. */

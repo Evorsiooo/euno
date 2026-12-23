@@ -4,7 +4,7 @@ import { check } from "../../modules/webhooks/server/check";
 import { sign } from "../../modules/webhooks/server/send";
 import { webhooksSettings } from "../../modules/webhooks/server/settings";
 import { SERVER_MODULES } from "../../modules/server";
-import { moduleContext } from "../../worker/modules";
+import { moduleContext, vaultOf } from "../../worker/modules";
 import { NOW, station } from "./support";
 
 afterEach(() => {
@@ -38,7 +38,7 @@ async function webhooks() {
   const s = await station();
   const add = (body: Record<string, unknown>, as = "admin") =>
     s.call("/api/modules/webhooks/addresses", { method: "POST", as, body: { url: "https://hooks.example/x/secret-token", kind: "json", events: ["track.changed", "track.added"], ...body } });
-  const context = moduleContext(s.services, SERVER_MODULES);
+  const context = moduleContext(s.services, SERVER_MODULES, undefined, undefined, undefined, vaultOf("euno-session-secret-0123456789abcdef"));
   const look = (rules: Partial<typeof webhooksSettings.defaults> = {}) => check(context, fetcher, { ...webhooksSettings.defaults, ...rules }, () => 0);
   const events = () => sent.map((each) => (JSON.parse(each.init.body as string) as { event: string }).event);
   const play = (at: number, title: string, jingle = 0) =>
@@ -106,14 +106,14 @@ describe("webhooks", () => {
     t.answer.headers = { "retry-after": "600" };
     await t.add({});
     await t.play(NOW - 9_000, "One");
-    await t.look();
+    await t.look({ staleSeconds: 3_600 });
     await t.play(NOW - 1_000, "Two");
-    await t.look();
+    await t.look({ staleSeconds: 3_600 });
     vi.setSystemTime(NOW + 599_000);
-    await t.look();
+    await t.look({ staleSeconds: 3_600 });
     expect(t.sent).toHaveLength(1);
     vi.setSystemTime(NOW + 601_000);
-    await t.look();
+    await t.look({ staleSeconds: 3_600 });
     expect(t.sent).toHaveLength(2);
   });
 
@@ -153,5 +153,41 @@ describe("webhooks", () => {
     const result = await t.call("/api/modules/webhooks/addresses/test", { method: "POST", as: "admin", body: { id: addresses[0]!.id } });
     expect(await result.json()).toMatchObject({ delivered: true, status: 204 });
     expect(await (await t.call("/api/modules/webhooks/addresses", { as: "admin" })).json()).toMatchObject({ addresses: [{ lastOk: true }] });
+  });
+
+  it("keep the address and signing secret unreadable in the database, and say when a message is only a test", async () => {
+    const t = await webhooks();
+    const { secret } = await (await t.add({})).json<{ secret: string }>();
+    const { rows } = await t.db.query<{ url: string; secret: string }>("SELECT url, secret FROM webhooks_addresses");
+    expect(JSON.stringify(rows)).not.toContain("secret-token");
+    expect(JSON.stringify(rows)).not.toContain(secret);
+    const [{ id } = { id: "" }] = (await t.db.query<{ id: string }>("SELECT id FROM webhooks_addresses")).rows;
+    await t.call("/api/modules/webhooks/addresses/test", { method: "POST", as: "admin", body: { id } });
+    expect(t.sent[0]!.url).toBe("https://hooks.example/x/secret-token");
+    expect(JSON.parse(t.sent[0]!.init.body as string)).toMatchObject({ test: true });
+    const discord = messageFor("discord", { event: "show.started", data: {} }, { ...about, test: true });
+    expect(discord).toContain("Test message, nothing happened");
+  });
+
+  it("send what is happening before new songs, only the newest song, and nothing stale", async () => {
+    const t = await webhooks();
+    await t.add({});
+    await t.look();
+    vi.setSystemTime(NOW + 1_000);
+    for (let n = 1; n <= 3; n += 1) await t.addTrack(Date.now() + n - 10);
+    await t.play(NOW, "Older");
+    await t.look({ sendsPerCheck: 1 });
+    await t.play(NOW + 500, "Newer");
+    t.sent.length = 0;
+    await t.look({ sendsPerCheck: 1 });
+    expect(t.events()).toEqual(["track.changed"]);
+    expect(t.sent[0]!.init.body as string).toContain("Newer");
+    t.answer.status = 500;
+    await t.play(NOW + 900, "Stuck");
+    await t.look({ sendsPerCheck: 1 });
+    vi.setSystemTime(NOW + 3_600_000);
+    t.sent.length = 0;
+    await t.look({ sendsPerCheck: 10 });
+    expect(t.events()).not.toContain("track.changed");
   });
 });

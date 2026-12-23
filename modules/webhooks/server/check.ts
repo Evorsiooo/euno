@@ -86,7 +86,8 @@ async function deliver(context: ModuleContext, fetcher: Fetcher, rules: WebhookR
     const now = Date.now();
     const wait = Math.min(MAX_WAIT_MS, rules.retrySeconds * 1_000 * 2 ** delivery.attempts) * (1 + random() / 2);
     const address = addresses.find((each) => each.id === delivery.addressId);
-    if (address === undefined) await store.done(context.database, delivery.id);
+    const stale = delivery.event === "track.changed" && now - delivery.queuedAtUtcMs > rules.staleSeconds * 1_000;
+    if (address === undefined || address.url === "" || stale) await store.done(context.database, delivery.id);
     else if (await store.book(context.database, delivery.id, delivery.attempts, now + wait)) {
       const sent = await send(fetcher, address, delivery.event, delivery.body, rules.timeoutSeconds * 1_000, now);
       await store.noteResult(context.database, address.id, sent.ok, sent.status, now);
@@ -98,7 +99,7 @@ async function deliver(context: ModuleContext, fetcher: Fetcher, rules: WebhookR
 
 /** One look: notice, queue, send. */
 export async function check(context: ModuleContext, fetcher: Fetcher, rules: WebhookRules, random: () => number = Math.random): Promise<void> {
-  const addresses = await store.addresses(context.database);
+  const addresses = await store.addresses(context.database, context.vault);
   if (addresses.length === 0) return store.forgetState(context.database);
   const now = Date.now();
   const seen = await store.readState(context.database);
