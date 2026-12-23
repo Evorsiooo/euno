@@ -58,6 +58,8 @@ export function createPublicFetch(resolve: Resolve = resolveAll): (url: string, 
         }
       });
       request.on("error", fail);
+      // Some answers (101, "switching protocols") only close the connection: no response and no error.
+      request.on("close", () => fail(new TypeError("no answer")));
       request.end(body ?? undefined);
     });
 }
