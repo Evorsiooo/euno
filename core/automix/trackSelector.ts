@@ -197,6 +197,15 @@ function selectActivePlaylist(
   return null;
 }
 
+/**
+ * The same track never follows itself while another one could play, even when a small library has broken every repeat
+ * window.
+ */
+function withoutCurrent(pool: readonly TrackCandidate[], current: TrackCandidate | null): readonly TrackCandidate[] {
+  const others = pool.filter((track) => track.trackId !== current?.trackId);
+  return others.length > 0 ? others : pool;
+}
+
 /** Plain code-unit comparison: the same order on every runtime and locale. */
 function compareIds(a: string, b: string): number {
   if (a === b) return 0;
@@ -302,7 +311,7 @@ export class BaseTrackSelector implements TrackSelector {
     );
 
     if (chosenPlaylist === null) {
-      const { items } = filterWithRelaxation(playable, maps, context.separation, nowUtcMs);
+      const { items } = filterWithRelaxation(withoutCurrent(playable, context.currentTrack), maps, context.separation, nowUtcMs);
       const track = pickWeighted(
         items,
         (c) =>
@@ -333,7 +342,7 @@ export class BaseTrackSelector implements TrackSelector {
       );
     }
 
-    const { items, level } = filterWithRelaxation(pool, maps, context.separation, nowUtcMs);
+    const { items, level } = filterWithRelaxation(withoutCurrent(pool, context.currentTrack), maps, context.separation, nowUtcMs);
     const scored = items.map((c) => ({
       track: c,
       flow: computeFlowScore(context.currentTrack, c, this.tuning),

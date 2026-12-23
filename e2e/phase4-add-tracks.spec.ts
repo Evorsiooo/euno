@@ -143,6 +143,8 @@ test.describe("playlist file", () => {
       calls.push({ path, body: JSON.parse(route.request().postData() ?? "{}") as Record<string, unknown> });
       return json(route, path.endsWith("/save") ? { ok: true, id: "22222222-2222-2222-2222-222222222222" } : { ok: true, added: 1 });
     });
+    const order: string[] = [];
+    page.on("request", (request) => order.push(`${request.method()} ${new URL(request.url()).pathname}`));
     await openPage(page, "/admin/library", { width: 1280, height: 800 }, "light");
     await page.getByTestId("add-tracks-input").setInputFiles([
       { name: "night-drive.mp3", mimeType: "audio/mpeg", buffer: MP3 },
@@ -153,6 +155,8 @@ test.describe("playlist file", () => {
     expect(seen.finishes).toHaveLength(1);
     expect(calls.map((c) => c.path)).toEqual(["/api/admin/playlists/save", "/api/admin/playlists/tracks/add"]);
     expect(calls[1]?.body).toEqual({ id: "22222222-2222-2222-2222-222222222222", trackIds: ["t"] });
+    // The table is read again once the playlist exists, so its Playlists column is right.
+    await expect.poll(() => order.lastIndexOf("GET /api/admin/library") > order.lastIndexOf("POST /api/admin/playlists/tracks/add")).toBe(true);
   });
 });
 

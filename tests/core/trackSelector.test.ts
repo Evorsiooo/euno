@@ -296,3 +296,19 @@ describe("core/automix/trackSelector — rotation modes & boundaries", () => {
     );
   });
 });
+
+describe("core/automix/trackSelector — no back to back repeat", () => {
+  it("never follows a track with itself while another could play, even once every window is broken", () => {
+    const one = makeCandidate({ trackId: "one" });
+    const two = makeCandidate({ trackId: "two" });
+    const history = [one, two].map((c) => ({ trackId: c.trackId, artistKey: c.artistKey, albumKey: c.albumKey, playedAtUtcMs: 99_000, isJingle: false }));
+    for (const playlists of [[{ playlistId: "pl-gen", mode: "general" as const, priority: 1, weight: 1 }], []]) {
+      for (let seed = 0; seed < 50; seed += 1) {
+        const picked = selector.selectNextTrack({ nowUtcMs: 100_000, nonJinglePlayCount: 2, currentTrack: two, playlists, candidates: [one, two], history, separation: SEP, seed });
+        expect(picked?.track.trackId).toBe("one");
+      }
+    }
+    // With nothing else to play it repeats rather than go silent.
+    expect(selector.selectNextTrack({ nowUtcMs: 100_000, nonJinglePlayCount: 1, currentTrack: two, playlists: [], candidates: [two], history, separation: SEP })?.track.trackId).toBe("two");
+  });
+});

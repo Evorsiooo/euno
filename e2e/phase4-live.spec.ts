@@ -291,6 +291,9 @@ test.describe("Queue", () => {
     const pads = page.getByRole("list", { name: "Jingle pads" });
     await expect(pads.getByRole("button", { name: "Station ident" })).toBeVisible();
     await expect(pads.getByRole("button", { name: "Empty" }).first()).toBeDisabled();
+    // With no live voice the pads arrive late, so the panel must not also say listeners hear them at once.
+    await expect(page.getByText("Without live voice, listeners hear the pads a few seconds late.")).toBeVisible();
+    await expect(page.getByText("Listeners hear a jingle as you press it.")).toHaveCount(0);
     await pads.getByRole("button", { name: "Weather" }).click();
     await expect(pads.getByText("Playing")).toBeVisible();
     await expect.poll(() => mock.commands.slice(1)).toEqual(["soundboard.trigger"]);

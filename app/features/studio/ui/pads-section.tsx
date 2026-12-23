@@ -89,7 +89,7 @@ export function PadsSection({ isAdmin }: { isAdmin: boolean }) {
           </div>
         </>
       )}
-      <p className="text-caption text-fg-muted">Listeners hear a jingle as you press it.</p>
+      {unheard ? null : <p className="text-caption text-fg-muted">Listeners hear a jingle as you press it.</p>}
     </Panel>
   );
 }

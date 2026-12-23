@@ -62,7 +62,7 @@ Anything not listed in V1 (or marked `[Needs Sign-Off]`) is **out of V1 scope** 
   - *Time-Based Scheduled Overrides* (hour windows, days of week, optional date ranges).
   - *Fallback Pool* (guaranteed playback so empty schedules never cause dead air).
 - **Rotation Guardrails & Jingle Mode:**
-  - Configurable repeat-avoidance windows (track/artist/album separation) + harmonic/BPM/energy matching via `TrackSelector` strategy.
+  - Configurable repeat-avoidance windows (track/artist/album separation) + harmonic/BPM/energy matching via `TrackSelector` strategy. When a small library has broken every window, the same track still does not play twice in a row while its playlist has another.
   - **Jingle Mode:** Per-track or per-playlist flag excluding IDs/bumpers from Now Playing updates, public history, webhooks, and royalty play logs.
 - **DST-Safe Schedule & Conflict Detection:**
   - IANA timezone-anchored weekly, biweekly, and one-off shows with skip/exception dates (DST-safe).

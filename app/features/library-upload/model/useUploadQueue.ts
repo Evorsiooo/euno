@@ -136,7 +136,11 @@ export function useUploadQueue(onAdded: () => void): {
         trackIdOf: (id) => queue.queue.trackIdOf(id),
         limits: () => settings.current.importLimits,
         send,
-        report: (lines) => setReports((now) => [...now, lines]),
+        // A report means a playlist was made or filled, so the table's Playlists column is out of date.
+        report: (lines) => {
+          setReports((now) => [...now, lines]);
+          onAddedRef.current();
+        },
         working: setImporting,
       }),
     [queue],
