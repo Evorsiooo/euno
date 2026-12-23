@@ -75,6 +75,9 @@ async function look(): Promise<void> {
   // Names that vanished (a permission that ended) say nothing about the devices: keep what was known.
   if (after.length === 0) return;
   const gone = outputLost(known, after, chosenOutput());
+  // The kept choice was not there before and is now: the sound goes to it.
+  const back = chosenOutput() !== "" && !known.some((output) => output.deviceId === chosenOutput()) && after.some((output) => output.deviceId === chosenOutput());
+  if (back) for (const sink of sinks) move(sink, chosenOutput());
   known = after;
   if (gone) {
     for (const listener of [...lost]) listener();

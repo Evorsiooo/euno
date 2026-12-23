@@ -70,6 +70,19 @@ describe("following the chosen output", () => {
     expect(moved).toEqual(["hp", ""]);
   });
 
+  it("moves to the kept choice when it is plugged in", async () => {
+    let list: readonly Output[] = [out("default", "g1"), speakers];
+    const change = browser(() => list);
+    const moved: string[] = [];
+    chooseOutput("hp");
+    followOutput({ setSinkId: async (id) => void moved.push(id) });
+    await settle();
+    list = playingToPhones;
+    change();
+    await settle();
+    expect(moved).toEqual(["hp", "hp"]);
+  });
+
   it("does nothing with a sound that cannot be moved", () => {
     expect(() => followOutput({})()).not.toThrow();
   });
