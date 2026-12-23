@@ -60,6 +60,11 @@ export function refreshSession(): Promise<void> {
   return inFlight;
 }
 
+/** Who the server says is signed in now, whatever this page last heard. */
+export function askSession(): Promise<SessionState> {
+  return refreshSession().then(() => state);
+}
+
 /** Ends the session on the server and forgets it here. The page is signed out even if the request fails to arrive. */
 export async function signOut(): Promise<void> {
   generation += 1;

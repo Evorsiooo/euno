@@ -44,6 +44,7 @@ import { createApiRoutes } from "./routes";
 import { SERVER_MODULES } from "../modules/server";
 import type { ServerModule } from "../modules/serverTypes";
 import { createModuleRoutes, moduleBackground, moduleLimit, vaultOf } from "./modules";
+import { createModuleIngest } from "./moduleIngest";
 import { createModuleQueue } from "./moduleQueue";
 import type { UsageRuntime } from "./services";
 import type { StudioSessionService } from "./studioSessions";
@@ -318,6 +319,8 @@ export function createApp(
     resolveCleanupAdmin: () =>
       cleanup === null ? null : { settingsStore: cleanup.settingsStore, invalidate: cleanup.invalidate },
   });
-  registerRoutes(app, [...routes, ...createModuleRoutes<AppBindings>(services, modules, createSenderKey(services, config), createModuleQueue(services, autoDj), async (ids) => (await library.coverUrls?.(ids)) ?? new Map<string, string>(), vaultOf(config.session.secret))], createRuntimeDeps(services, config, auth, modules, moduleBackground(services, modules, createModuleQueue(services, autoDj), vaultOf(config.session.secret))));
+  const host = { queue: createModuleQueue(services, autoDj), vault: vaultOf(config.session.secret) };
+  const moduleRoutes = createModuleRoutes<AppBindings>(services, modules, createSenderKey(services, config), { ...host, coverUrls: async (ids) => (await library.coverUrls?.(ids)) ?? new Map<string, string>(), ingest: createModuleIngest(services, upload, playlists, audit) });
+  registerRoutes(app, [...routes, ...moduleRoutes], createRuntimeDeps(services, config, auth, modules, moduleBackground(services, modules, host.queue, host.vault)));
   return app;
 }

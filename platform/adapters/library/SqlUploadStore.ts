@@ -23,12 +23,14 @@ export class SqlUploadStore implements UploadStore {
       target_id: string;
       object_key: string;
       content_hash_sha256: string;
-    }>(`SELECT id, target_id, object_key, content_hash_sha256 FROM stored_objects WHERE content_hash_sha256 IN (${hashes.map(() => "?").join(", ")})`, hashes);
+      track_id: string | null;
+    }>(`SELECT id, target_id, object_key, content_hash_sha256, (SELECT t.id FROM tracks t WHERE t.stored_object_id = stored_objects.id ORDER BY t.created_at_utc_ms, t.id LIMIT 1) AS track_id FROM stored_objects WHERE content_hash_sha256 IN (${hashes.map(() => "?").join(", ")})`, hashes);
     return result.rows.map((row) => ({
       storedObjectId: row.id,
       targetId: row.target_id,
       objectKey: row.object_key,
       hash: row.content_hash_sha256,
+      trackId: row.track_id,
     }));
   }
 

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ServerModule, ModuleContext, ModuleQueue, ModuleSignals, ModuleVault } from "../modules/serverTypes";
+import type { ServerModule, ModuleContext, ModuleIngest, ModuleQueue, ModuleSignals, ModuleVault } from "../modules/serverTypes";
 import { activeModules } from "../modules/registry";
 import type { Migration } from "../platform/db/migrator";
 import { hasPermission } from "../platform/contracts";
@@ -80,7 +80,7 @@ export function moduleBackground(services: AppServices, modules: readonly Server
     for (const { manifest, background } of due) {
       if (background === undefined || !on.has(manifest.id)) continue;
       let run = runners.get(manifest.id);
-      if (run === undefined) runners.set(manifest.id, (run = background.create(moduleContext(services, modules, undefined, queue, undefined, vault))));
+      if (run === undefined) runners.set(manifest.id, (run = background.create(moduleContext(services, modules, undefined, { queue, vault }))));
       await run().catch((error: unknown) => console.error(`euno: module ${manifest.id} background work failed`, error instanceof Error ? error.message : "unknown_error"));
     }
   };
@@ -100,7 +100,19 @@ export const vaultOf = (secret: string | null): ModuleVault => ({
   unseal: (sealed) => (secret === null ? Promise.resolve(null) : unseal(secret, sealed)),
 });
 
-export function moduleContext(services: AppServices, modules: readonly ServerModule[], senderKey = noSender, queue = NO_QUEUE, coverUrls = NO_COVERS, vault = vaultOf(null)): ModuleContext {
+const unwired = () => Promise.reject(new Error("this host wires no way to add music"));
+const NO_INGEST: ModuleIngest = { isAdmin: unwired, record: unwired, isLocalAccount: unwired, limits: unwired, start: unwired, finish: unwired, playlists: unwired, createPlaylist: unwired, addTracks: unwired };
+
+/** What the app wires to a module's routes beyond its own services. */
+export interface ModuleHost {
+  readonly queue?: ModuleQueue;
+  readonly coverUrls?: ModuleContext["coverUrls"];
+  readonly ingest?: ModuleIngest;
+  readonly vault?: ModuleVault;
+}
+
+export function moduleContext(services: AppServices, modules: readonly ServerModule[], senderKey = noSender, host: ModuleHost = {}): ModuleContext {
+  const { queue = NO_QUEUE, coverUrls = NO_COVERS, ingest = NO_INGEST, vault = vaultOf(null) } = host;
   const context: ModuleContext = {
     senderKey,
     voice: voiceFor(services),
@@ -119,6 +131,7 @@ export function moduleContext(services: AppServices, modules: readonly ServerMod
     queue,
     vault,
     coverUrls,
+    ingest,
     database: services.usage.database,
     coordinator: services.coordinator,
     storage: services.storage ?? null,
@@ -173,9 +186,9 @@ function settingsRoutes<TBindings>(services: AppServices, id: string, group: Set
 }
 
 /** The module's own routes, each behind the switch. A path outside the module's prefix stops the start. */
-function ownRoutes<TBindings>(services: AppServices, modules: readonly ServerModule[], module: ServerModule, senderKey: ModuleContext["senderKey"], queue: ModuleQueue, coverUrls: ModuleContext["coverUrls"], vault: ModuleVault): readonly RegisteredRoute<TBindings>[] {
+function ownRoutes<TBindings>(services: AppServices, modules: readonly ServerModule[], module: ServerModule, senderKey: ModuleContext["senderKey"], host: ModuleHost): readonly RegisteredRoute<TBindings>[] {
   const { id, apiPrefix } = module.manifest;
-  return (module.routes?.<TBindings>(moduleContext(services, modules, senderKey, queue, coverUrls, vault)) ?? []).map((route) => {
+  return (module.routes?.<TBindings>(moduleContext(services, modules, senderKey, host)) ?? []).map((route) => {
     if (!route.path.startsWith(`${apiPrefix}/`)) throw new Error(`Module ${id} has a route outside ${apiPrefix}: ${route.path}`);
     return {
       ...route,
@@ -186,9 +199,9 @@ function ownRoutes<TBindings>(services: AppServices, modules: readonly ServerMod
 }
 
 /** Every route the modules add to the app. */
-export function createModuleRoutes<TBindings>(services: AppServices, modules: readonly ServerModule[], senderKey: ModuleContext["senderKey"], queue: ModuleQueue = NO_QUEUE, coverUrls: ModuleContext["coverUrls"] = NO_COVERS, vault: ModuleVault = vaultOf(null)): readonly RegisteredRoute<TBindings>[] {
+export function createModuleRoutes<TBindings>(services: AppServices, modules: readonly ServerModule[], senderKey: ModuleContext["senderKey"], host: ModuleHost = {}): readonly RegisteredRoute<TBindings>[] {
   return modules.flatMap((module) => [
     ...(module.settings === undefined ? [] : settingsRoutes<TBindings>(services, module.manifest.id, module.settings)),
-    ...ownRoutes<TBindings>(services, modules, module, senderKey, queue, coverUrls, vault),
+    ...ownRoutes<TBindings>(services, modules, module, senderKey, host),
   ]);
 }

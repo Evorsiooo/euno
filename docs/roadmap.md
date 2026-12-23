@@ -440,6 +440,7 @@ The reference's song ratings and reports pages have no Euno screen: they belong 
 - [ ] `mcp`: Streamable HTTP, OAuth 2.1 with PKCE, DCR and CIMD, scopes, validation, rate limits, `via: "ai"` audit, `check_radio`, `ask_for_image`, single-use codes, SSRF block and byte cap (F6, ADR4.4)
 - [ ] `compliance`: separation caps, SoundExchange, PRO, PPL, SACEM and ATH exports, geo-blocking, cookie-consent hook, DMCA takedown and counter-notice (F6)
 - [ ] `importers`: Bulk Ingest API with its own tokens, AzuraCast migration with a report of what is not supported (F6, ADR2.4)
+  - Upload service with access keys built (`modules/importers`, not ticked until the independent review). Not tried on a real host or by a real outside program. AzuraCast migration not built yet.
 - [x] Module screens are written in the screen plan before they are built (UX, ADR5.1) ([ux-spec section 9](ux-spec.md#9-optional-modules))
 - [ ] With every module off or removed, the base app builds and passes; independent review verified each box (ADR5.5)
 
@@ -488,3 +489,4 @@ Cloudflare is the main test target for the whole site; other hosts are tested on
 - [ ] **Multi-station switcher UI** (decided 2026-12-04: not scheduled). The backend schemas already key by `stationId` and `channelId`; no UI or phase is planned yet. Listed in [features.md](features.md) as out of V1.
 - [ ] Voice tracking (pre-recorded links): out of V1 (F7)
 - [ ] Per-channel accounts (UX5.5)
+- [ ] **Practice station for DJs** (asked 2026-12-23; no urgency): a place where DJs can try the studio and get familiar with it without going on air, as an optional module.
