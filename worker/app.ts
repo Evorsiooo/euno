@@ -43,7 +43,7 @@ export type { ResponseCache };
 import { createApiRoutes } from "./routes";
 import { SERVER_MODULES } from "../modules/server";
 import type { ServerModule } from "../modules/serverTypes";
-import { createModuleRoutes, moduleLimit } from "./modules";
+import { createModuleRoutes, moduleBackground, moduleLimit, vaultOf } from "./modules";
 import { createModuleQueue } from "./moduleQueue";
 import type { UsageRuntime } from "./services";
 import type { StudioSessionService } from "./studioSessions";
@@ -183,6 +183,7 @@ export function createRuntimeDeps(
   // `createApp` passes the provider it already built, so the start-up log line appears once.
   auth: WebCryptoAuthProvider | null = createAuth(config, services.settings ?? null),
   modules: readonly ServerModule[] = SERVER_MODULES,
+  background: (path: string) => Promise<void> = () => Promise.resolve(),
 ): RouteRuntimeDeps<AppBindings> {
   const accounts = createAccountRuntime(services, config, auth);
   const audit = createAuditRuntime(services, (id) => accounts?.service.describeAccount(id) ?? Promise.resolve(null));
@@ -243,6 +244,7 @@ export function createRuntimeDeps(
       if (services.cleanup !== null && status < 400 && /^\/api\/(admin|studio)\//.test(path)) {
         await services.cleanup.poke();
       }
+      if (status < 400) await background(path);
     },
     deriveActorKey: async (request: Request, principal: SessionPrincipal | null): Promise<string> =>
       principal === null ? senderKey(request) : `user:${principal.userId}`,
@@ -316,6 +318,6 @@ export function createApp(
     resolveCleanupAdmin: () =>
       cleanup === null ? null : { settingsStore: cleanup.settingsStore, invalidate: cleanup.invalidate },
   });
-  registerRoutes(app, [...routes, ...createModuleRoutes<AppBindings>(services, modules, createSenderKey(services, config), createModuleQueue(services, autoDj), async (ids) => (await library.coverUrls?.(ids)) ?? new Map<string, string>())], createRuntimeDeps(services, config, auth, modules));
+  registerRoutes(app, [...routes, ...createModuleRoutes<AppBindings>(services, modules, createSenderKey(services, config), createModuleQueue(services, autoDj), async (ids) => (await library.coverUrls?.(ids)) ?? new Map<string, string>(), vaultOf(config.session.secret))], createRuntimeDeps(services, config, auth, modules, moduleBackground(services, modules, createModuleQueue(services, autoDj), vaultOf(config.session.secret))));
   return app;
 }
