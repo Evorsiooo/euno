@@ -65,6 +65,13 @@ export class DeckHost {
   constructor(options: DeckHostOptions) {
     this.o = options;
     const { context, elements } = options;
+    const output = context.createGain();
+    output.connect(context.destination);
+    this.output = output;
+    if (context.createAnalyser !== undefined) {
+      this.meter = context.createAnalyser();
+      output.connect(this.meter);
+    }
     // Each deck has its own gain (fades run on the audio clock); both go through one master gain (the volume).
     this.master = context.createGain();
     const makeGain = (): { readonly gain: GainLike; connect(next: unknown): unknown } => {
@@ -75,13 +82,6 @@ export class DeckHost {
     const gains = { A: makeGain(), B: makeGain() };
     this.gains = gains;
     const sources = { A: context.createMediaElementSource(elements.A), B: context.createMediaElementSource(elements.B) };
-    const output = context.createGain();
-    output.connect(context.destination);
-    this.output = output;
-    if (context.createAnalyser !== undefined) {
-      this.meter = context.createAnalyser();
-      output.connect(this.meter);
-    }
     this.duck = context.createGain();
     this.duck.connect(output);
     this.master.connect(this.duck);
@@ -119,6 +119,12 @@ export class DeckHost {
   /** The listener stopped listening: nothing of a jingle goes on. */
   stopJingles(): void {
     this.jingles.stop();
+  }
+
+  /** The session is over: decoded audio and its sources are let go. */
+  close(): void {
+    this.stopJingles();
+    this.exact?.close();
   }
 
   /** Whether this device can change speed without changing pitch (tempo matching needs it). */
