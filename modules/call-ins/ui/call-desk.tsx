@@ -41,18 +41,21 @@ function Row({ caller, act }: { caller: DeskCaller; act: Act }) {
         {caller.status === "air" ? <StatusBadge signal="on-air">On air</StatusBadge> : null}
         {caller.muted ? <StatusBadge signal="warn">Muted</StatusBadge> : null}
       </span>
-      {caller.status === "waiting" ? (
-        <Button aria-label={`Put ${caller.name} on air`} onClick={() => act("air", { id: caller.id })}>
-          Put on air
+      {/* One group, so the two buttons move to the next line together. */}
+      <span className="flex gap-2">
+        {caller.status === "waiting" ? (
+          <Button aria-label={`Put ${caller.name} on air`} onClick={() => act("air", { id: caller.id })}>
+            Put on air
+          </Button>
+        ) : (
+          <Button aria-label={`${caller.muted ? "Unmute" : "Mute"} ${caller.name}`} onClick={() => act("mute", { id: caller.id, muted: !caller.muted })}>
+            {caller.muted ? "Unmute" : "Mute"}
+          </Button>
+        )}
+        <Button variant="end" aria-label={`End the call with ${caller.name}`} onClick={() => act("end", { id: caller.id })}>
+          End call
         </Button>
-      ) : (
-        <Button aria-label={`${caller.muted ? "Unmute" : "Mute"} ${caller.name}`} onClick={() => act("mute", { id: caller.id, muted: !caller.muted })}>
-          {caller.muted ? "Unmute" : "Mute"}
-        </Button>
-      )}
-      <Button variant="end" aria-label={`End the call with ${caller.name}`} onClick={() => act("end", { id: caller.id })}>
-        End call
-      </Button>
+      </span>
     </li>
   );
 }
