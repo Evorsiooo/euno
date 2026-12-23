@@ -95,7 +95,7 @@ Lazy sweeps on admin and coordinator requests replace cron. Auto-DJ needs no cro
 - Free-tier figures appear only with a source and a VERIFIED / INFERRED / UNKNOWN label (see `multi-host.md`); the earlier unsourced figures were removed.
 - Unknowns that block claims until tested: non-R2 S3 providers' ranged reads and conditional writes, R2 card requirement and public-access automation, D1 DDL at runtime and `RETURNING` on D1/libSQL, deploy-button behaviour, Vercel Hobby and Cloud Run terms, pre-warm overlap cost and real switch gap.
 - Required tests: shared coordinator contract suite on all stores; migrations from empty on all databases; first run with no secrets set; voice adapters against official API contracts; threshold crossing, switching disabled and mid-broadcast switch; limits honored, limits off, counters written by real call sites.
-- Lint rejects vendor SDK imports outside `platform/adapters/`; a browser test covers that Admin and Studio code loads on demand; a check that listener bundles hold none of it is still open (roadmap).
+- Lint rejects vendor SDK imports outside `platform/adapters/`; a browser test covers that Admin and Studio code loads on demand, and `npm run check:bundles` fails the build if a listener bundle holds any of it.
 
 ## History
 

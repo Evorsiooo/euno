@@ -95,6 +95,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
   - `npm run dev` (`vite`) — Start local Vite + Cloudflare Workers (`workerd`) dev server.
   - `npm run build:node` (`node scripts/build-node.mjs`) — Bundle the Node host into `dist/node/server.mjs` (the Dockerfile runs it); `npm run start:node` runs it.
   - `npm run build` (`vite build`) / `npm run build:no-modules` (`node scripts/build-no-modules.mjs`) — Build client + Worker bundles with optional modules enabled or stripped.
+  - `npm run check:bundles` (`node scripts/check-listener-bundles.mjs`) — Fails if a listener bundle holds Studio or Admin code.
   - `npm run typecheck` (`tsc --noEmit && tsc -p tsconfig.core.json --noEmit`) — Typecheck full workspace and DOM-free `core/`.
   - `npm run lint` (`eslint .`) — Enforce TypeScript strictness, complexity/length caps, `boundaries/dependencies`, and raw Hono route bans.
   - `npm run lint:styles` (`stylelint "**/*.css" --allow-empty-input`) — Enforce semantic token usage, compositor-only transitions, and no-layout `@keyframes`.
@@ -104,7 +105,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
   - `npm run test:e2e` (`node scripts/run-e2e.mjs`) — Playwright Chromium + WebKit real-browser audio, network and chaos tests, plus screen specs (geometry, stress text, keyboard: `e2e/phase3-*.spec.ts` and later).
   - `npm run deploy:dry-run` (`wrangler deploy --dry-run`) — Verify built Worker + Static Assets + D1/R2/SQLite DO packaging.
   - CI:
-    - `.github/workflows/ci.yml` runs typecheck, lint, styles, unit and workerd tests, the builds (with modules, without modules, client, Node), the deploy dry-run and the browser tests, on pull requests and pushes to `main`. A pull request that changes only docs skips these jobs.
+    - `.github/workflows/ci.yml` runs typecheck, lint, styles, unit and workerd tests, the builds (with modules, without modules, client, Node), the listener-bundle check, the deploy dry-run and the browser tests, and the checks again with every optional module removed, on pull requests and pushes to `main`. A pull request that changes only docs skips these jobs.
     - `mutation.yml` runs weekly, on demand, and on pushes to `main` that touch mutated code or its tests.
     - `cla.yml` checks that contributors accepted the CLA.
     - A phase exit gate needs a passing CI run.

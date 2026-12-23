@@ -26,12 +26,15 @@ npm run lint:styles
 npm test
 npm run test:workerd
 npm run build
+npm run check:bundles
 npm run build:no-modules
 npm run build:client
 npm run build:node
 npm run deploy:dry-run
 npm run test:e2e
 ```
+
+CI also takes every optional module out (`node scripts/remove-modules.mjs`, which deletes files) and runs the type check, lint, tests, build and Chromium browser tests again.
 
 GitHub Actions runs checks on every pull request and push to `main`; do not merge while one fails. `deploy:dry-run` only packages and never contacts Cloudflare. No job needs a secret.
 

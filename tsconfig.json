@@ -33,7 +33,7 @@
     "e2e/**/*.ts",
     "vite.config.ts",
     "vite.client.config.ts",
-    "vitest.config.ts",
+    "vitest.config.ts", "vitest.mutation.config.ts",
     "vitest.workerd.config.ts",
     "playwright.config.ts",
     "drizzle.config.ts"

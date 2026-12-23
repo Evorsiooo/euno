@@ -4,6 +4,9 @@ import os from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
+/** How long a finished run may take to exit (writing reports, stopping workers). */
+const HANG_MS = 120_000;
+
 function terminateProcessTree(pid) {
   if (pid === undefined) {
     return;
@@ -53,39 +56,28 @@ async function runStrykerOnce() {
   });
 
   let printedLen = 0;
+  const print = () => {
+    const current = readFileSync(logPath, "utf8");
+    process.stdout.write(current.slice(printedLen));
+    printedLen = current.length;
+    return current;
+  };
   let doneAtMs = null;
 
   try {
+    // Stryker's exit status decides: it is not zero when the score is under the break threshold or the run failed.
+    // The log is only read to show progress and to notice a run that has finished but does not exit.
     while (!exited) {
       await delay(250);
-      const current = readFileSync(logPath, "utf8");
-      if (current.length > printedLen) {
-        process.stdout.write(current.slice(printedLen));
-        printedLen = current.length;
-      }
-      if (
-        doneAtMs === null &&
-        (current.includes("Final mutation score of") ||
-          current.includes("There were failed tests in the initial test run") ||
-          current.includes("Unexpected error occurred while running Stryker"))
-      ) {
-        doneAtMs = Date.now();
-      }
-      if (doneAtMs !== null && Date.now() - doneAtMs >= 1_000) {
-        const passed =
-          current.includes("is greater than or equal to break threshold") &&
-          !current.includes("ERROR MutationTestReportHelper") &&
-          !current.includes("There were failed tests in the initial test run") &&
-          !current.includes("Unexpected error occurred while running Stryker");
-        return { code: passed ? 0 : 1, output: current };
+      const current = print();
+      if (doneAtMs === null && /Final mutation score|failed tests in the initial test run|Unexpected error occurred/.test(current)) doneAtMs = Date.now();
+      if (doneAtMs !== null && Date.now() - doneAtMs >= HANG_MS) {
+        process.stdout.write("\n[run-mutation] Stryker finished but did not exit; no exit status, so this is a failure\n");
+        return { code: 1, output: current };
       }
     }
-
-    const finalOutput = readFileSync(logPath, "utf8");
-    if (finalOutput.length > printedLen) {
-      process.stdout.write(finalOutput.slice(printedLen));
-    }
-    return { code: exitCode ?? 1, output: finalOutput };
+    const output = print();
+    return { code: exitCode ?? 1, output };
   } finally {
     terminateProcessTree(child.pid);
     closeSync(logFd);
