@@ -1,10 +1,10 @@
 import { z } from "zod";
-import type { AutoDjAdjustment, ServerModule, ModuleContext, ModuleIngest, ModuleQueue, ModuleSignals, ModuleVault } from "../modules/serverTypes";
+import type { AutoDjAdjustment, ServerModule, ModuleApi, ModuleContext, ModuleIngest, ModuleQueue, ModuleSignals, ModuleVault } from "../modules/serverTypes";
 import { activeModules } from "../modules/registry";
 import { SqlPlayHistoryStore } from "../platform/adapters/history";
 import { SqlLibraryStore } from "../platform/adapters/library/SqlLibraryStore";
 import type { Migration } from "../platform/db/migrator";
-import { hasPermission } from "../platform/contracts";
+import { hasPermission, sha256Hex } from "../platform/contracts";
 import type { SettingsGroup } from "../platform/settings";
 import type { AppServices } from "./app";
 import { seal, unseal } from "../platform/adapters/storage";
@@ -155,6 +155,8 @@ export const vaultOf = (secret: string | null): ModuleVault => ({
   unseal: (sealed) => (secret === null ? Promise.resolve(null) : unseal(secret, sealed)),
 });
 
+const NO_API: ModuleApi = { account: () => Promise.resolve(null), call: () => Promise.resolve({ status: 503, body: null }), record: () => Promise.resolve() };
+
 const unwired = () => Promise.reject(new Error("this host wires no way to add music"));
 const NO_INGEST: ModuleIngest = { isAdmin: unwired, record: unwired, isLocalAccount: unwired, limits: unwired, start: unwired, finish: unwired, playlists: unwired, createPlaylist: unwired, addTracks: unwired };
 
@@ -164,12 +166,13 @@ export interface ModuleHost {
   readonly coverUrls?: ModuleContext["coverUrls"];
   readonly ingest?: ModuleIngest;
   readonly vault?: ModuleVault;
+  readonly app?: ModuleApi;
   /** Takes these tracks out of what is about to play. */
   readonly dropFromTimeline?: (trackIds: readonly string[]) => Promise<void>;
 }
 
 export function moduleContext(services: AppServices, modules: readonly ServerModule[], senderKey = noSender, host: ModuleHost = {}): ModuleContext {
-  const { queue = NO_QUEUE, coverUrls = NO_COVERS, ingest = NO_INGEST, vault = vaultOf(null), dropFromTimeline } = host;
+  const { queue = NO_QUEUE, coverUrls = NO_COVERS, ingest = NO_INGEST, vault = vaultOf(null), app = NO_API, dropFromTimeline } = host;
   const library = new SqlLibraryStore(services.usage.database);
   const history = new SqlPlayHistoryStore(services.usage.database);
   const context: ModuleContext = {
@@ -183,6 +186,14 @@ export function moduleContext(services: AppServices, modules: readonly ServerMod
       );
       return new Map(rows.map((row) => [row.id, { title: row.title, artist: row.artist }]));
     },
+    passwordStamp: async (userId) => {
+      const { rows } = await services.usage.database.query<{ hash: string }>("SELECT password_hash AS hash FROM users WHERE id = ?", [userId]);
+      return rows[0] === undefined ? null : sha256Hex(rows[0].hash);
+    },
+    describeUser: async (id) => {
+      const { rows } = await services.usage.database.query<{ username: string }>("SELECT username FROM users WHERE id = ?", [id]);
+      return rows[0]?.username ?? null;
+    },
     describeReplay: async (id) => {
       const { rows } = await services.usage.database.query<{ title: string }>("SELECT title FROM replays WHERE id = ?", [id]);
       return rows[0]?.title ?? null;
@@ -190,6 +201,7 @@ export function moduleContext(services: AppServices, modules: readonly ServerMod
     queue,
     vault,
     coverUrls,
+    app,
     ingest,
     library: {
       tracks: (ids) => library.brief(ids),
@@ -257,11 +269,15 @@ function settingsRoutes<TBindings>(services: AppServices, id: string, group: Set
   ];
 }
 
-/** The module's own routes, each behind the switch. A path outside the module's prefix stops the start. */
-function ownRoutes<TBindings>(services: AppServices, modules: readonly ServerModule[], module: ServerModule, senderKey: ModuleContext["senderKey"], host: ModuleHost): readonly RegisteredRoute<TBindings>[] {
+/** The only addresses outside its own prefix that a module may answer: the ones a standard fixes. */
+const OUTSIDE = /^(\/mcp|\/\.well-known\/oauth-[a-z-]+(\/mcp)?)$/;
+
+/** The module's own routes, each behind the switch. A path outside what it may answer stops the start. */
+function ownRoutes<TBindings>(services: AppServices, modules: readonly ServerModule[], module: ServerModule, context: ModuleContext): readonly RegisteredRoute<TBindings>[] {
   const { id, apiPrefix } = module.manifest;
-  return (module.routes?.<TBindings>(moduleContext(services, modules, senderKey, host)) ?? []).map((route) => {
-    if (!route.path.startsWith(`${apiPrefix}/`)) throw new Error(`Module ${id} has a route outside ${apiPrefix}: ${route.path}`);
+  const outside = new Set(module.outside?.filter((path) => OUTSIDE.test(path)));
+  return (module.routes?.<TBindings>(context) ?? []).map((route) => {
+    if (!route.path.startsWith(`${apiPrefix}/`) && !outside.has(route.path)) throw new Error(`Module ${id} has a route outside ${apiPrefix}: ${route.path}`);
     return {
       ...route,
       dispatch: async (bindings, request, deps, ref) =>
@@ -272,8 +288,9 @@ function ownRoutes<TBindings>(services: AppServices, modules: readonly ServerMod
 
 /** Every route the modules add to the app. */
 export function createModuleRoutes<TBindings>(services: AppServices, modules: readonly ServerModule[], senderKey: ModuleContext["senderKey"], host: ModuleHost = {}): readonly RegisteredRoute<TBindings>[] {
+  const context = moduleContext(services, modules, senderKey, host);
   return modules.flatMap((module) => [
     ...(module.settings === undefined ? [] : settingsRoutes<TBindings>(services, module.manifest.id, module.settings)),
-    ...ownRoutes<TBindings>(services, modules, module, senderKey, host),
+    ...ownRoutes<TBindings>(services, modules, module, context),
   ]);
 }

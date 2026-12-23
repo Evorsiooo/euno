@@ -99,6 +99,11 @@ export interface RouteDefinition<
   readonly rateLimit: RateLimitPolicy<TMethod, TAuth>;
   readonly inputSchema: z.ZodType<TInput>;
   /**
+   * Also take an HTML form body, which a standard fixes for some endpoints (OAuth token requests). Only for public
+   * routes that trust nothing the browser sends by itself: a form can be posted from any site.
+   */
+  readonly form?: true;
+  /**
    * A public write that asks for the bot check when the admin has switched it on. A function answers whether this request
    * needs one at all; it sees the body before it is validated and is only called while the check is on.
    */
@@ -231,7 +236,7 @@ export function defineRoute<
           return turnedAway;
         }
 
-        const rawInput = await parseRawInput(definition.method, request, policy.maxBodyBytes);
+        const rawInput = await parseRawInput(definition.method, request, policy.maxBodyBytes, definition.form);
         if (!rawInput.ok) {
           return jsonError(rawInput.status, rawInput.code, rawInput.message);
         }

@@ -120,6 +120,15 @@ If you run the station and another website, people signed in there can be signed
 
 Their session ends at `exp` at the latest (and at the station's session lifetime). Make `exp` as short as suits you: until it passes, the same token works again.
 
+## AI apps (MCP)
+
+Turn on **AI control** in Admin, Settings, Modules. It shows the address to add in an AI app as a connector or MCP server: `https://your-station/mcp`. The app opens the station, you sign in and press Allow.
+
+- Streamable HTTP with one JSON answer per request, MCP revision 2026-07-28; apps that start with `initialize` (2025-11-25 and 2025-06-18) work too.
+- OAuth 2.1 with PKCE (S256). Apps register themselves (`/api/modules/mcp/register`) or use a Client ID Metadata Document.
+- What an app may do is what you ticked, cut down to what your role allows at that moment. Disconnect it on the same page, or in the Studio for your own. Changing or resetting your password disconnects your apps.
+- If an app cannot connect because the station sits behind a proxy, set the public address in the module's settings.
+
 ## Webhooks
 
 With the Webhooks module on, the station can send a message to Discord or to your own service (Settings, Modules).

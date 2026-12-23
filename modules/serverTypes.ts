@@ -1,5 +1,5 @@
 import type { TrackSelector } from "../core";
-import type { AuditAction, Coordinator, Database, FinishItem, FinishResult, JoinDescriptor, ObjectStorage, PlayedTrack, PlaylistDraft, RoomMember, StartFile, StartResult } from "../platform/contracts";
+import type { AuditAction, Coordinator, Database, FinishItem, FinishResult, JoinDescriptor, ObjectStorage, Permission, PlayedTrack, PlaylistDraft, RoomMember, SessionPrincipal, StartFile, StartResult } from "../platform/contracts";
 import type { RateLimitValue, SettingsGroup } from "../platform/settings/fields";
 import type { CoordinatorRateLimitPolicy, RegisteredRoute } from "../worker/http/defineRoute";
 import type { ModuleManifest } from "./types";
@@ -47,6 +47,28 @@ export interface ModuleVault {
   unseal(sealed: string): Promise<string | null>;
 }
 
+/** An account and what it has allowed somebody to do in its name. */
+export interface ModuleActor {
+  readonly userId: string;
+  readonly scopes: readonly Permission[];
+}
+
+/**
+ * The app's own routes, used in the name of an account: the same checks, limits and audit entries as on screen,
+ * held to the actor's scopes, and marked as made by AI in the Audit log.
+ */
+export interface ModuleApi {
+  /** The account as it is now, held to the scopes. Null when it is gone. */
+  account(actor: ModuleActor): Promise<SessionPrincipal | null>;
+  call(
+    bindings: unknown,
+    actor: ModuleActor,
+    request: { readonly method: "GET" | "POST" | "PUT"; readonly origin: string; readonly path: string; readonly input?: Readonly<Record<string, unknown>> },
+  ): Promise<{ readonly status: number; readonly body: unknown }>;
+  /** Notes a change that did not go through a route. `person`: they pressed a button themselves, so it is not marked AI. */
+  record(actor: ModuleActor, entry: { readonly action: AuditAction; readonly target: string | null }, by?: "person"): Promise<void>;
+}
+
 /** What the app hands a module's routes. A module reaches nothing else. */
 export interface ModuleContext {
   readonly database: Database;
@@ -63,6 +85,10 @@ export interface ModuleContext {
   readonly senderKey: (request: Request) => Promise<string>;
   /** Title and artist of Library tracks. An id that is not in the Library is left out. */
   readonly describeTracks: (ids: readonly string[]) => Promise<ReadonlyMap<string, { readonly title: string; readonly artist: string }>>;
+  /** Changes when the account's password does, so something allowed before can be ended. Null when it is gone. */
+  readonly passwordStamp: (userId: string) => Promise<string | null>;
+  /** The sign-in name of an account, or null when it is gone. */
+  readonly describeUser: (id: string) => Promise<string | null>;
   /** The title of a replay, or null when there is none. */
   readonly describeReplay: (id: string) => Promise<string | null>;
   /** The saved values of one of the module's own settings groups, or its defaults. */
@@ -70,6 +96,7 @@ export interface ModuleContext {
   readonly queue: ModuleQueue;
   readonly ingest: ModuleIngest;
   readonly vault: ModuleVault;
+  readonly app: ModuleApi;
   /** The cover pictures of Library tracks. A track without one is left out. */
   readonly coverUrls: (ids: readonly string[]) => Promise<ReadonlyMap<string, string>>;
   /** True when optional writes of this size should be skipped: the database is near a usage limit. */
@@ -145,7 +172,11 @@ export interface ServerModule {
    */
   readonly settings?: SettingsGroup<object>;
   /**
-   * Built with `defineRoute`, every path under `manifest.apiPrefix`. They answer "Not found"
+   * Paths outside `manifest.apiPrefix` that a standard fixes. Only `/mcp` and `/.well-known/oauth-*` are allowed.
+   */
+  readonly outside?: readonly string[];
+  /**
+   * Built with `defineRoute`, every path under `manifest.apiPrefix` or in `outside`. They answer "Not found"
    * while the module is off.
    */
   routes?<TBindings>(context: ModuleContext): readonly RegisteredRoute<TBindings>[];
