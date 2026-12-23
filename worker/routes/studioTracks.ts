@@ -15,6 +15,7 @@ const querySchema = z.object({
 function queryOf(input: z.infer<typeof querySchema>, search: string | undefined) {
   const [at = "0", id = ""] = input.after?.split(".") ?? [];
   return {
+    onAirOnly: true,
     ...(search === undefined ? {} : { search }),
     ...(input.jingle === undefined ? {} : { jingle: input.jingle === "yes" }),
     ...(input.after === undefined ? {} : { after: { createdAtUtcMs: Number(at), id } }),

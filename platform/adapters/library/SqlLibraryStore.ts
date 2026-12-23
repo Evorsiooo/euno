@@ -34,10 +34,13 @@ interface TrackRow extends Record<string, unknown> {
   readonly is_jingle: number;
   readonly allow_loop_mix: number;
   readonly created_at_utc_ms: number;
+  readonly blocked: number;
 }
 
 const COLUMNS =
   "id, stored_object_id, title, artist, album, artist_key, album_key, duration_ms, bpm, energy, camelot_key, integrated_lufs, cue_start_ms, cue_intro_ms, cue_outro_ms, cue_end_ms, is_jingle, allow_loop_mix, created_at_utc_ms, beat_offset_ms";
+/** A new track is always on the air, so only reads name this one. */
+const READ_COLUMNS = `${COLUMNS}, blocked`;
 
 function toTrack(row: TrackRow): Track {
   return {
@@ -63,6 +66,7 @@ function toTrack(row: TrackRow): Track {
     isJingle: row.is_jingle === 1,
     allowLoopMix: row.allow_loop_mix === 1,
     createdAtUtcMs: row.created_at_utc_ms,
+    ...(row.blocked === 1 ? { blocked: true } : {}),
   };
 }
 
@@ -120,9 +124,30 @@ export class SqlLibraryStore implements LibraryStore {
   }
 
   async get(id: string): Promise<Track | null> {
-    const result = await this.db.query<TrackRow>(`SELECT ${COLUMNS} FROM tracks WHERE id = ?`, [id]);
+    const result = await this.db.query<TrackRow>(`SELECT ${READ_COLUMNS} FROM tracks WHERE id = ?`, [id]);
     const row = result.rows[0];
     return row === undefined ? null : toTrack(row);
+  }
+
+  /** What a module may know about these tracks; one that is gone is absent. */
+  async brief(ids: readonly string[]): Promise<ReadonlyMap<string, { title: string; artist: string; album: string; blocked: boolean }>> {
+    const found = new Map<string, { title: string; artist: string; album: string; blocked: boolean }>();
+    for (let from = 0; from < ids.length; from += 90) {
+      const part = ids.slice(from, from + 90);
+      const { rows } = await this.db.query<{ id: string; title: string; artist: string; album: string; blocked: number }>(
+        `SELECT id, title, artist, album, blocked FROM tracks WHERE id IN (${part.map(() => "?").join(", ")})`,
+        part,
+      );
+      for (const row of rows) found.set(row.id, { title: row.title, artist: row.artist, album: row.album, blocked: row.blocked !== 0 });
+    }
+    return found;
+  }
+
+  /** False when there is no such track. */
+  async setBlocked(id: string, blocked: boolean): Promise<boolean> {
+    if ((await this.get(id)) === null) return false;
+    await this.db.execute("UPDATE tracks SET blocked = ? WHERE id = ?", [blocked ? 1 : 0, id]);
+    return true;
   }
 
   async audioOf(id: string): Promise<{ readonly targetId: string; readonly objectKey: string } | null> {
@@ -134,13 +159,16 @@ export class SqlLibraryStore implements LibraryStore {
     return row === undefined ? null : { targetId: row.target_id, objectKey: row.object_key };
   }
 
-  /** Where the audio of each of these tracks is, in as few queries as the database's limit on values allows. */
+  /**
+   * Where the audio of each of these tracks is, in as few queries as the database's limit on values allows. A track taken
+   * off the air has none, so the studio and replays cannot play it.
+   */
   async audioOfMany(ids: readonly string[]): Promise<ReadonlyMap<string, { readonly targetId: string; readonly objectKey: string }>> {
     const found = new Map<string, { readonly targetId: string; readonly objectKey: string }>();
     for (let from = 0; from < ids.length; from += MAX_VALUES) {
       const part = ids.slice(from, from + MAX_VALUES);
       const result = await this.db.query<{ id: string; target_id: string; object_key: string }>(
-        `SELECT t.id, o.target_id, o.object_key FROM tracks t JOIN stored_objects o ON o.id = t.stored_object_id WHERE t.id IN (${part.map(() => "?").join(", ")})`,
+        `SELECT t.id, o.target_id, o.object_key FROM tracks t JOIN stored_objects o ON o.id = t.stored_object_id WHERE t.id IN (${part.map(() => "?").join(", ")}) AND t.blocked = 0`,
         part,
       );
       for (const row of result.rows) found.set(row.id, { targetId: row.target_id, objectKey: row.object_key });
@@ -160,12 +188,13 @@ export class SqlLibraryStore implements LibraryStore {
       where.push("is_jingle = ?");
       params.push(query.jingle ? 1 : 0);
     }
+    if (query.onAirOnly === true) where.push("blocked = 0");
     if (query.after !== undefined) {
       where.push("(created_at_utc_ms < ? OR (created_at_utc_ms = ? AND id < ?))");
       params.push(query.after.createdAtUtcMs, query.after.createdAtUtcMs, query.after.id);
     }
     const clause = where.length === 0 ? "" : `WHERE ${where.join(" AND ")}`;
-    const result = await this.db.query<TrackRow>(`SELECT ${COLUMNS} FROM tracks ${clause} ORDER BY created_at_utc_ms DESC, id DESC LIMIT ?`, [
+    const result = await this.db.query<TrackRow>(`SELECT ${READ_COLUMNS} FROM tracks ${clause} ORDER BY created_at_utc_ms DESC, id DESC LIMIT ?`, [
       ...params,
       Math.trunc(query.limit),
     ]);

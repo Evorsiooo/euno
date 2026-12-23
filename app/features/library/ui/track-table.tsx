@@ -50,8 +50,8 @@ function Rows({ tracks, selected, onToggle, onToggleAll, onEdit, openId }: RowsP
                 <span className="flex min-w-0 flex-1 flex-col">
                 <span className="w-full truncate font-semibold @max-cramped:break-anywhere @max-cramped:whitespace-normal">{track.title}</span>
                 {/* Below the wide width the artist and the jingle mark move under the title, where their columns are hidden. */}
-                {track.artist === "" && !track.isJingle ? null : (
-                  <span className="w-full truncate text-caption text-fg-muted @max-cramped:break-anywhere @max-cramped:whitespace-normal wide:hidden">{[track.artist, track.isJingle ? "Jingle" : ""].filter(Boolean).join(" · ")}</span>
+                {track.artist === "" && !track.isJingle && track.blocked !== true ? null : (
+                  <span className="w-full truncate text-caption text-fg-muted @max-cramped:break-anywhere @max-cramped:whitespace-normal wide:hidden">{[track.artist, track.isJingle ? "Jingle" : "", track.blocked === true ? "Off the air" : ""].filter(Boolean).join(" · ")}</span>
                 )}
                 <span className="hidden text-caption text-fg-muted tabular-nums @max-cramped:block">{lengthText(track.durationMs)}</span>
                 </span>
@@ -63,6 +63,7 @@ function Rows({ tracks, selected, onToggle, onToggleAll, onEdit, openId }: RowsP
             <TableCell numeric className="whitespace-nowrap text-fg-muted @max-cramped:hidden">{lengthText(track.durationMs)}</TableCell>
             <TableCell className="hidden wide:table-cell">
               {track.isJingle ? <span className="rounded-pill bg-synced-soft px-2 py-0.5 text-caption font-semibold text-synced">Jingle</span> : null}
+              {track.blocked === true ? <span className="rounded-pill bg-warn-soft px-2 py-0.5 text-caption font-semibold whitespace-nowrap text-warn">Off air</span> : null}
             </TableCell>
             <TableCell className={cx("hidden whitespace-nowrap text-fg-muted", wideOnly)}>{addedText(track.createdAtUtcMs)}</TableCell>
           </TableRow>

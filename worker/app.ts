@@ -43,7 +43,7 @@ export type { ResponseCache };
 import { createApiRoutes } from "./routes";
 import { SERVER_MODULES } from "../modules/server";
 import type { ServerModule } from "../modules/serverTypes";
-import { createModuleRoutes, moduleBackground, moduleLimit, vaultOf } from "./modules";
+import { createModuleRoutes, moduleAdjustments, moduleBackground, moduleLimit, vaultOf } from "./modules";
 import { createModuleIngest } from "./moduleIngest";
 import { createModuleQueue } from "./moduleQueue";
 import type { UsageRuntime } from "./services";
@@ -277,7 +277,7 @@ export function createApp(
   const replayVoice = createReplayVoice(services);
   const publicReplays = createPublicReplays(services, async (ids) => (await library.coverUrls?.(ids)) ?? new Map<string, string>());
   const studioCohosts = createStudioCohosts(services);
-  const autoDj = createAutoDjRuntime(services, images, history);
+  const autoDj = createAutoDjRuntime(services, images, history, (nowUtcMs) => moduleAdjustments(services, modules, nowUtcMs));
   const desk = createDeskAir(services, library, history, async (id) => (await accounts?.service.describeAccount(id))?.username ?? "");
   const nowPlaying = createNowPlayingRuntime(services, autoDj, desk);
   // A deleted track also leaves what is about to play.
@@ -320,7 +320,7 @@ export function createApp(
       cleanup === null ? null : { settingsStore: cleanup.settingsStore, invalidate: cleanup.invalidate },
   });
   const host = { queue: createModuleQueue(services, autoDj), vault: vaultOf(config.session.secret) };
-  const moduleRoutes = createModuleRoutes<AppBindings>(services, modules, createSenderKey(services, config), { ...host, coverUrls: async (ids) => (await library.coverUrls?.(ids)) ?? new Map<string, string>(), ingest: createModuleIngest(services, upload, playlists, audit) });
+  const moduleRoutes = createModuleRoutes<AppBindings>(services, modules, createSenderKey(services, config), { ...host, coverUrls: async (ids) => (await library.coverUrls?.(ids)) ?? new Map<string, string>(), ingest: createModuleIngest(services, upload, playlists, audit), dropFromTimeline: async (ids) => autoDj.drop?.(ids) });
   registerRoutes(app, [...routes, ...moduleRoutes], createRuntimeDeps(services, config, auth, modules, moduleBackground(services, modules, host.queue, host.vault)));
   return app;
 }

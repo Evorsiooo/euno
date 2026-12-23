@@ -69,6 +69,8 @@ export interface AdvanceInput {
   readonly lookaheadMs: number;
   readonly maxNewItems: number;
   readonly historyLimit: number;
+  /** Plays are remembered at least this long, for a selector that looks further back than the repeat windows. */
+  readonly keepHistoryMs?: number;
   /** One entry per (track, playlist) pair that may play. */
   readonly tracks: readonly AutoDjTrack[];
   readonly playlists: readonly PlaylistRule[];
@@ -245,7 +247,7 @@ function needsMore(state: AutoDjState, input: AdvanceInput): boolean {
 
 /** Drops finished items and old history. */
 function prune(state: AutoDjState, input: AdvanceInput): AutoDjState {
-  const window = Math.max(input.separation.trackSeparationMs, input.separation.artistSeparationMs, input.separation.albumSeparationMs);
+  const window = Math.max(input.separation.trackSeparationMs, input.separation.artistSeparationMs, input.separation.albumSeparationMs, input.keepHistoryMs ?? 0);
   const history = state.history.filter((entry) => entry.playedAtUtcMs >= input.nowUtcMs - window);
   return { ...state, items: upcomingItems(state, input.nowUtcMs), history: history.slice(-Math.max(1, input.historyLimit)) };
 }
