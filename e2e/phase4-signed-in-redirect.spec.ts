@@ -25,3 +25,15 @@ test("a session that has ended leaves the form up", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/sign-in$/);
 });
+
+test("an address carrying a hand-over token is not sent on, for the sign-in and hand-over screens", async ({ page }) => {
+  await page.route("**/api/auth/session", (route) => route.fulfill({ json: { ok: true, user: { username: "ada", role: "admin" } } }));
+  await openPage(page, "/schedule", { width: 1280 }, "light");
+  await page.evaluate((key) => window.localStorage.setItem(key, "1"), HINT);
+  for (const path of ["/sign-in", "/sign-in/sso"]) {
+    await page.goto(`${path}#token=abc`);
+    await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+  }
+});

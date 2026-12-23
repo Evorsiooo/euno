@@ -58,7 +58,8 @@ export function AuthPage({ screen, stationName, onNavigate, isScreen }: AuthPage
   useEffect(() => {
     if (token !== null) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
   }, [token]);
-  useSendOn(screen === "sign-in" && !done, returnTo, onNavigate);
+  // Not with a hand-over from another site: that may be for a different account, and its token must not be dropped.
+  useSendOn(screen === "sign-in" && !done && token === null, returnTo, onNavigate);
   if (done && screen === "sign-in") return <Arrived onNavigate={onNavigate} isScreen={isScreen} />;
   return <AuthScreens screen={screen} stationName={stationName} onNavigate={onNavigate} returnTo={returnTo} externalFailed={failed} handoffToken={token} />;
 }
