@@ -42,6 +42,7 @@ export interface ModuleManifest {
   readonly description: string;
   /** Ids of modules that must be on for this one to work. */
   readonly requires: readonly string[];
+  /** For people only: nothing checks it. Access is set on each route. */
   readonly capabilities: readonly ModuleCapability[];
   readonly apiPrefix: `/api/modules/${string}`;
   readonly uiSlots: readonly ModuleUiSlotContribution[];
