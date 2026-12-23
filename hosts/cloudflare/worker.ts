@@ -1,3 +1,4 @@
+import { isServerPath } from "../../core/net/serverPath";
 import type { Hono } from "hono";
 import {
   CLOUDFLARE_D1_PROVIDER,
@@ -164,7 +165,7 @@ function resolveRuntime(env: Env): Promise<HostRuntime> {
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     assertRequiredBindings(env);
-    const isApi = new URL(request.url).pathname.startsWith("/api/");
+    const isApi = isServerPath(new URL(request.url).pathname);
     let runtime: HostRuntime;
     try {
       runtime = await resolveRuntime(env);

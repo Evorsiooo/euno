@@ -1,9 +1,8 @@
 import { useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { Button } from "../../../shared/ui/button";
 import { TextField } from "../../../shared/ui/field";
-import { Heading } from "../../../shared/ui/heading";
 import { Notice } from "../../../shared/ui/notice";
-import { Surface } from "../../../shared/ui/surface";
+import { PlainScreen } from "../../../shared/ui/plain-screen";
 import { rememberSignedIn } from "../../../entities/session/hint";
 import { homeFor } from "../../../entities/session/roles";
 import { failureMessage, type AuthScreen } from "../model/messages";
@@ -22,28 +21,6 @@ export type AuthScreensProps = {
   /** The signed token another website handed over. */
   readonly handoffToken?: string | null;
 };
-
-/** The plain layout shared by the three screens: only the station name, no menu (ux-spec 3.6). */
-function AuthLayout({ stationName, title, children }: { stationName: string; title: string; children: ReactNode }) {
-  return (
-    <>
-    <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-10 focus:rounded-control focus:border focus:border-line-strong focus:bg-surface focus:px-4 focus:py-3 focus:font-semibold">
-      Skip to content
-    </a>
-    <main id="main" tabIndex={-1} className="flex min-h-dvh min-w-0 items-start justify-center bg-canvas p-4 outline-none tablet:items-center">
-      <div className="flex w-full max-w-dialog min-w-0 flex-col gap-4">
-        <p className="min-w-0 font-display text-title font-semibold break-anywhere text-fg">{stationName}</p>
-        <Surface className="flex flex-col gap-4">
-          <Heading level={1} size="title">
-            {title}
-          </Heading>
-          {children}
-        </Surface>
-      </div>
-    </main>
-    </>
-  );
-}
 
 /** A real link (opens in a new tab on Ctrl, Cmd or middle click) that changes screen without reloading otherwise. */
 function ScreenLink({ label, path, onNavigate }: { label: string; path: string; onNavigate: (path: string) => void }) {
@@ -217,8 +194,8 @@ function Body(props: AuthScreensProps) {
 /** The sign-in, reset-code, first-admin and hand-over screens. */
 export function AuthScreens(props: AuthScreensProps) {
   return (
-    <AuthLayout stationName={props.stationName} title={TITLES[props.screen]}>
+    <PlainScreen stationName={props.stationName} title={TITLES[props.screen]}>
       <Body {...props} />
-    </AuthLayout>
+    </PlainScreen>
   );
 }

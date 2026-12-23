@@ -17,7 +17,7 @@ const SECRET = "euno-session-secret-0123456789abcdef";
 const storage = { getPublicUrl: (_target: string, key: string) => `https://cdn.test/${key}` } as unknown as ObjectStorage;
 const NO_CUES = { startMs: null, introMs: null, outroMs: null, endMs: null };
 
-export type Call = { readonly method?: string; readonly body?: unknown; readonly as?: string; readonly ip?: string };
+export type Call = { readonly method?: string; readonly body?: unknown; readonly as?: string; readonly ip?: string; readonly headers?: Readonly<Record<string, string>> };
 
 export async function station() {
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
@@ -42,11 +42,11 @@ export async function station() {
   await account("other", "dj");
   await account("listener", "listener");
 
-  const call = (path: string, { method = "GET", body, as, ip = "1.1.1.1" }: Call = {}) =>
+  const call = (path: string, { method = "GET", body, as, ip = "1.1.1.1", headers = {} }: Call = {}) =>
     app.request(`${ORIGIN}${path}`, {
       method,
-      headers: { origin: ORIGIN, "x-test-ip": ip, ...(as === undefined ? {} : { cookie: cookies.get(as) ?? "" }), ...(body === undefined ? {} : { "content-type": "application/json" }) },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      headers: { origin: ORIGIN, "x-test-ip": ip, ...(as === undefined ? {} : { cookie: cookies.get(as) ?? "" }), ...(body === undefined || body instanceof URLSearchParams ? {} : { "content-type": "application/json" }), ...headers },
+      ...(body === undefined ? {} : { body: body instanceof URLSearchParams ? body : JSON.stringify(body) }),
     });
 
   const library = new SqlLibraryStore(db);

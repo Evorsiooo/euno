@@ -14,7 +14,8 @@ export type UiSlotId =
   | "studio.panel"
   | "admin.listeners"
   | "admin.tab"
-  | "library.track";
+  | "library.track"
+  | "connect.screen";
 
 export type ModuleCapability =
   | "public.read"

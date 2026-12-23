@@ -1,6 +1,6 @@
 import { logError } from "./http/log";
 import { SqlAuditLog } from "../platform/adapters/audit";
-import type { AuditAction, AuditEntry, AuditLog, AuditQuery, SessionPrincipal } from "../platform/contracts";
+import type { AuditAction, AuditActorKind, AuditEntry, AuditLog, AuditQuery, SessionPrincipal } from "../platform/contracts";
 import { SETTINGS_GROUPS } from "../platform/settings";
 import type { AppServices } from "./app";
 import type { AuditRuntime } from "./routes/audit";
@@ -19,7 +19,7 @@ interface AuditDeps {
 /** Builds the audit runtime from its parts. Kept apart from the host wiring so tests can use fakes. */
 export function makeAuditRuntime(deps: AuditDeps): AuditRuntime {
   return {
-    async record(principal: SessionPrincipal, audit: { readonly action: AuditAction; readonly target: string | null }) {
+    async record(principal: SessionPrincipal, audit: { readonly action: AuditAction; readonly target: string | null }, actorKind: AuditActorKind = "user") {
       try {
         const { retentionDays } = await deps.settings();
         const local = principal.userId.startsWith("sso:") ? null : await deps.describe(principal.userId);
@@ -29,7 +29,7 @@ export function makeAuditRuntime(deps: AuditDeps): AuditRuntime {
             atUtcMs: now,
             actorId: local === null ? null : principal.userId,
             actorName: local?.username ?? OTHER_SITE_NAME,
-            actorKind: "user",
+            actorKind,
             action: audit.action,
             target: audit.target,
           },

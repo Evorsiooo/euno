@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ServerModule, ModuleContext, ModuleQueue, ModuleSignals, ModuleVault } from "../modules/serverTypes";
+import type { ServerModule, ModuleApi, ModuleContext, ModuleQueue, ModuleSignals, ModuleVault } from "../modules/serverTypes";
 import { activeModules } from "../modules/registry";
 import type { Migration } from "../platform/db/migrator";
 import { hasPermission } from "../platform/contracts";
@@ -84,7 +84,9 @@ export const vaultOf = (secret: string | null): ModuleVault => ({
   unseal: (sealed) => (secret === null ? Promise.resolve(null) : unseal(secret, sealed)),
 });
 
-export function moduleContext(services: AppServices, modules: readonly ServerModule[], senderKey = noSender, queue = NO_QUEUE, coverUrls = NO_COVERS, vault = vaultOf(null)): ModuleContext {
+const NO_API: ModuleApi = { account: () => Promise.resolve(null), call: () => Promise.resolve({ status: 503, body: null }), record: () => Promise.resolve() };
+
+export function moduleContext(services: AppServices, modules: readonly ServerModule[], senderKey = noSender, queue = NO_QUEUE, coverUrls = NO_COVERS, vault = vaultOf(null), app = NO_API): ModuleContext {
   const context: ModuleContext = {
     senderKey,
     describeTracks: async (ids) => {
@@ -95,6 +97,10 @@ export function moduleContext(services: AppServices, modules: readonly ServerMod
       );
       return new Map(rows.map((row) => [row.id, { title: row.title, artist: row.artist }]));
     },
+    describeUser: async (id) => {
+      const { rows } = await services.usage.database.query<{ username: string }>("SELECT username FROM users WHERE id = ?", [id]);
+      return rows[0]?.username ?? null;
+    },
     describeReplay: async (id) => {
       const { rows } = await services.usage.database.query<{ title: string }>("SELECT title FROM replays WHERE id = ?", [id]);
       return rows[0]?.title ?? null;
@@ -102,6 +108,7 @@ export function moduleContext(services: AppServices, modules: readonly ServerMod
     queue,
     vault,
     coverUrls,
+    app,
     database: services.usage.database,
     coordinator: services.coordinator,
     storage: services.storage ?? null,
@@ -155,11 +162,15 @@ function settingsRoutes<TBindings>(services: AppServices, id: string, group: Set
   ];
 }
 
-/** The module's own routes, each behind the switch. A path outside the module's prefix stops the start. */
-function ownRoutes<TBindings>(services: AppServices, modules: readonly ServerModule[], module: ServerModule, senderKey: ModuleContext["senderKey"], queue: ModuleQueue, coverUrls: ModuleContext["coverUrls"], vault: ModuleVault): readonly RegisteredRoute<TBindings>[] {
+/** The only addresses outside its own prefix that a module may answer: the ones a standard fixes. */
+const OUTSIDE = /^(\/mcp|\/\.well-known\/oauth-[a-z-]+(\/mcp)?)$/;
+
+/** The module's own routes, each behind the switch. A path outside what it may answer stops the start. */
+function ownRoutes<TBindings>(services: AppServices, modules: readonly ServerModule[], module: ServerModule, context: ModuleContext): readonly RegisteredRoute<TBindings>[] {
   const { id, apiPrefix } = module.manifest;
-  return (module.routes?.<TBindings>(moduleContext(services, modules, senderKey, queue, coverUrls, vault)) ?? []).map((route) => {
-    if (!route.path.startsWith(`${apiPrefix}/`)) throw new Error(`Module ${id} has a route outside ${apiPrefix}: ${route.path}`);
+  const outside = new Set(module.outside?.filter((path) => OUTSIDE.test(path)));
+  return (module.routes?.<TBindings>(context) ?? []).map((route) => {
+    if (!route.path.startsWith(`${apiPrefix}/`) && !outside.has(route.path)) throw new Error(`Module ${id} has a route outside ${apiPrefix}: ${route.path}`);
     return {
       ...route,
       dispatch: async (bindings, request, deps, ref) =>
@@ -169,9 +180,18 @@ function ownRoutes<TBindings>(services: AppServices, modules: readonly ServerMod
 }
 
 /** Every route the modules add to the app. */
-export function createModuleRoutes<TBindings>(services: AppServices, modules: readonly ServerModule[], senderKey: ModuleContext["senderKey"], queue: ModuleQueue = NO_QUEUE, coverUrls: ModuleContext["coverUrls"] = NO_COVERS, vault: ModuleVault = vaultOf(null)): readonly RegisteredRoute<TBindings>[] {
+export function createModuleRoutes<TBindings>(
+  services: AppServices,
+  modules: readonly ServerModule[],
+  senderKey: ModuleContext["senderKey"],
+  queue: ModuleQueue = NO_QUEUE,
+  coverUrls: ModuleContext["coverUrls"] = NO_COVERS,
+  vault: ModuleVault = vaultOf(null),
+  app: ModuleApi = NO_API,
+): readonly RegisteredRoute<TBindings>[] {
+  const context = moduleContext(services, modules, senderKey, queue, coverUrls, vault, app);
   return modules.flatMap((module) => [
     ...(module.settings === undefined ? [] : settingsRoutes<TBindings>(services, module.manifest.id, module.settings)),
-    ...ownRoutes<TBindings>(services, modules, module, senderKey, queue, coverUrls, vault),
+    ...ownRoutes<TBindings>(services, modules, module, context),
   ]);
 }

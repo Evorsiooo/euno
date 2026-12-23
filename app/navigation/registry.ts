@@ -88,11 +88,17 @@ export const AUTH_SCREENS = [
   { screen: "sso", label: "Sign in", path: "/sign-in/sso" },
 ] as const;
 
+/**
+ * The plain screen an AI tool sends a person to, to allow it in (ux-spec 9). In no menu; the `mcp` module draws it.
+ */
+export const CONNECT_PATH = "/connect-ai";
+
 export type AuthScreenId = (typeof AUTH_SCREENS)[number]["screen"];
 
 export type Route =
   | { readonly kind: "page"; readonly shell: ShellId; readonly entry: NavEntry; readonly parent?: NavEntry }
   | { readonly kind: "embed"; readonly path: typeof EMBED_PATH }
+  | { readonly kind: "connect"; readonly path: typeof CONNECT_PATH }
   | { readonly kind: "auth"; readonly screen: AuthScreenId; readonly label: string; readonly path: string };
 
 /** The address of a route, whatever its kind. */
@@ -104,6 +110,7 @@ export function routePath(route: Route): string {
 export function allRoutes(): readonly Route[] {
   const routes: Route[] = [
     { kind: "embed", path: EMBED_PATH },
+    { kind: "connect", path: CONNECT_PATH },
     ...AUTH_SCREENS.map((a): Route => ({ kind: "auth", ...a })),
   ];
   for (const shell of ["public", "studio", "admin"] as const) {
@@ -146,4 +153,5 @@ export const MODULE_SLOT_HOSTS: Readonly<Record<UiSlotId, ShellId>> = {
   "admin.tab": "admin",
   "replay.details": "public",
   "library.track": "admin",
+  "connect.screen": "public",
 };
