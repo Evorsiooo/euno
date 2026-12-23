@@ -343,7 +343,7 @@ Open review findings for step 3:
 - [ ] Separated replay recording: voice tracks plus command log, stored (F4) Built: each live show is noted with its tracks and times, and the DJ's browser records jingle pads, and the voice while listeners can hear it, in short files straight to storage. Co-host voices are recorded by the host's browser with the rest. Open: a browser that cannot mix records without the pads and co-hosts; not tried on real devices or a real storage service.
 - [x] Studio Replays: edit, publish, unpublish, delete; DJ sees own, admin all (UX4.5)
 - [x] Public Replays: list, replay page, play through the Player bar, "Back to live", track jumps and the switch to turn them off (UX3.4, F2) Built, with one playing tab for replays and the live show alike, and lock-screen Play and Pause. Not tried on a real phone or in Safari (an iPhone may refuse to start the next track by itself: unknown) (R pr-152).
-- [x] Shared blocks still missing: menus, level meter, pad, time display, toast or equal (UX2, DG11) Menus are `SelectField` and the account menu; `Notice` stands in for a toast. All are on the showcase page.
+- [x] Shared blocks still missing: menus, level meter, pad, time display, toast or equal (UX2, DG11) Menus are `SelectField` and the account menu; `Notice` stands in for a toast. All but the account menu are on the showcase page.
 - [ ] Studio patterns checked with a real DJ before building (UX8, DG9)
 - [ ] "Getting ready" keeps Go live disabled until voice is ready; empty queue and no-jingles texts with their next step; "Music resumed after silence. Unmute to go back on air." (UX4.3)
 - [x] Meters and clocks stop animating under reduced motion (DG7) The microphone meters redraw once a second then (R pr-151).
