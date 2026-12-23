@@ -1,0 +1,80 @@
+/**
+ * Keeps the messages up to date by asking again after a pause (ADR 0001: polling). It asks only while the chat is on the
+ * screen of a visible page, and less often when nothing new has come for a while, to spend few requests.
+ */
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { readMessages, type Answer, type Change, type Message } from "./api";
+import { withOwn, type Own } from "./own";
+
+export type ChatState = { readonly status: "loading" } | { readonly status: "error" } | { readonly status: "ready"; readonly messages: readonly Message[] };
+
+/** True while the block is on screen and the page is visible. */
+function useWatched(block: RefObject<HTMLElement | null>): boolean {
+  const [onScreen, setOnScreen] = useState(false);
+  const [visible, setVisible] = useState(() => document.visibilityState === "visible");
+  useEffect(() => {
+    const element = block.current;
+    if (element === null) return;
+    const observer = new IntersectionObserver((entries) => setOnScreen(entries.some((entry) => entry.isIntersecting)));
+    observer.observe(element);
+    const look = () => setVisible(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [block]);
+  return onScreen && visible;
+}
+
+export function useMessages(block: RefObject<HTMLElement | null>): { readonly state: ChatState; readonly retry: () => void; readonly changed: (change: Change) => void } {
+  const watched = useWatched(block);
+  const [state, setState] = useState<ChatState>({ status: "loading" });
+  const [round, setRound] = useState(0);
+  const [own, setOwn] = useState<Own>({ added: [], removed: [] });
+  /** How long a shared answer may lag behind, from the last one read. */
+  const lagMs = useRef(0);
+  const read = useRef(false);
+
+  useEffect(() => {
+    // The first read happens even before the block has been scrolled to, so it is never found empty.
+    if (!watched && read.current) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let pause: Answer | null = null;
+    let newest = -1;
+    let unchanged = 0;
+    const look = async (): Promise<void> => {
+      const answer = await readMessages(controller.signal);
+      if (controller.signal.aborted) return;
+      read.current = true;
+      if (answer === null) {
+        // What is already shown stays; only a chat that never loaded says so.
+        setState((now) => (now.status === "ready" ? now : { status: "error" }));
+      } else {
+        pause = answer;
+        lagMs.current = (answer.cacheSeconds + 1) * 1_000;
+        const last = answer.messages.at(-1)?.id ?? 0;
+        unchanged = last === newest ? unchanged + 1 : 0;
+        newest = last;
+        setState({ status: "ready", messages: answer.messages });
+      }
+      if (pause === null || !watched) return;
+      const seconds = unchanged >= pause.quietAfterLooks ? pause.quietPollSeconds : pause.pollSeconds;
+      timer = setTimeout(() => void look().catch(() => undefined), seconds * 1_000);
+    };
+    void look().catch(() => undefined);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [watched, round]);
+
+  const retry = useCallback(() => setRound((n) => n + 1), []);
+  const changed = useCallback(({ added, removed }: Change) => {
+    const until = Date.now() + lagMs.current;
+    setOwn((now) => ({ added: [...now.added.filter((entry) => entry.until > Date.now()), ...(added === null ? [] : [{ message: added, until }])], removed: [...now.removed, ...removed] }));
+  }, []);
+  const shown: ChatState = state.status === "ready" ? { status: "ready", messages: withOwn(state.messages, own, Date.now()) } : state;
+  return { state: shown, retry, changed };
+}

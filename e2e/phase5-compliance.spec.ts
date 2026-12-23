@@ -87,3 +87,16 @@ test("a report downloads as a file made in the browser", async ({ page }) => {
   expect(await readFile(await download.path(), "utf8")).toContain("2026-11-02T10:00:00.000Z,Anna,Morning,Day,,,185,4,");
   await expect(page.getByText("1 play, 12.5 listening hours in total.", { exact: false })).toBeVisible();
 });
+
+for (const width of [1280, 1440]) {
+  test(`the off-air mark stays inside the Library table with a track open at ${width}px`, async ({ page }) => {
+    await signedIn(page);
+    await open(page, fresh({ list: fresh().list.map((track, n) => (n === 0 ? { ...track, blocked: true } : track)) }), width);
+    await page.getByRole("button", { name: "Edit Morning" }).click();
+    await expect(page.getByRole("region", { name: "Edit track" })).toBeVisible();
+    const tracks = page.getByRole("region", { name: "Tracks" });
+    await expect(tracks.getByText("Off air", { exact: true })).toBeVisible();
+    const spill = await tracks.evaluate((box) => box.scrollWidth - box.clientWidth);
+    expect(spill).toBeLessThanOrEqual(0);
+  });
+}

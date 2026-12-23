@@ -63,7 +63,7 @@ function Rows({ tracks, selected, onToggle, onToggleAll, onEdit, openId }: RowsP
             <TableCell numeric className="whitespace-nowrap text-fg-muted @max-cramped:hidden">{lengthText(track.durationMs)}</TableCell>
             <TableCell className="hidden wide:table-cell">
               {track.isJingle ? <span className="rounded-pill bg-synced-soft px-2 py-0.5 text-caption font-semibold text-synced">Jingle</span> : null}
-              {track.blocked === true ? <span className="rounded-pill bg-warn-soft px-2 py-0.5 text-caption font-semibold whitespace-nowrap text-warn">Off the air</span> : null}
+              {track.blocked === true ? <span className="rounded-pill bg-warn-soft px-2 py-0.5 text-caption font-semibold whitespace-nowrap text-warn">Off air</span> : null}
             </TableCell>
             <TableCell className={cx("hidden whitespace-nowrap text-fg-muted", wideOnly)}>{addedText(track.createdAtUtcMs)}</TableCell>
           </TableRow>

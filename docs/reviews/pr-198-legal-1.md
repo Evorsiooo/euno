@@ -29,3 +29,4 @@ Looked at the builder's screenshots and my own renders (phone 375 and desktop 12
 - A track off the air is left out of the song request list, cannot be requested, and a waiting request for it can no longer be queued (it can still be removed).
 - The Library list and the track form mark it; the studio's track list leaves it out. Putting it back still needs the Legal module on, which the track form says.
 - The play limits text names listener requests.
+- At bac2659: the desktop table was 6px too wide with the mark. The mark now reads "Off air", and a browser test measures the table with a track open.

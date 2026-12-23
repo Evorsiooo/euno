@@ -3,7 +3,7 @@ import { openPage } from "./uiHelpers";
 
 /** A small in-test Library that answers the library routes. */
 export type Cues = { startMs: number | null; introMs: number | null; outroMs: number | null; endMs: number | null };
-export type Track = { id: string; title: string; artist: string; album: string; durationMs: number; cues: Cues; isJingle: boolean; allowLoopMix: boolean };
+export type Track = { blocked?: boolean; id: string; title: string; artist: string; album: string; durationMs: number; cues: Cues; isJingle: boolean; allowLoopMix: boolean };
 
 export const json = (route: Route, status: number, body: unknown) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 export const error = (route: Route, status: number, code: string) => json(route, status, { ok: false, error: { code, message: "x" } });
