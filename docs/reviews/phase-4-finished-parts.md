@@ -13,7 +13,7 @@ Scope: the library and playlists, the studio (live, DJ desk, replays) and the wh
 
 | Problem | Fix |
 |---|---|
-| With a small library the Auto-DJ could play one song many times in a row | A track never follows itself while another can play |
+| With a small library the Auto-DJ could play one song many times in a row | A track never follows itself while its playlist has another |
 | The Library's Playlists column stayed empty after a playlist file was imported | The table is read again |
 | Playlist editor search results had no cover art | Added |
 | Jingle pads with no live voice said listeners hear them late and also as you press | The second line shows only when true |
