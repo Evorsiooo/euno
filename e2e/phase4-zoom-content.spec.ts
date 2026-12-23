@@ -56,3 +56,16 @@ test("a live show's page and its bar on other pages stay readable", async ({ pag
   await whole(bar.getByText("ON AIR", { exact: true }));
   await whole(bar.getByRole("link", { name: "Return to Studio" }));
 });
+
+test("with normal text the live page keeps the mic beside the name and the cover in Add music", async ({ page }) => {
+  await live.open(page, live.fresh(), 1280);
+  await live.goLive(page);
+  await expect(page.getByRole("list", { name: "Library tracks" }).locator("li span[aria-hidden]").first()).toBeVisible();
+  for (const width of [768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    const onAir = page.getByRole("region", { name: "On air" });
+    const name = await onAir.getByText("sam", { exact: true }).boundingBox();
+    const mic = await onAir.getByRole("button", { name: /mute|microphone/i }).boundingBox();
+    expect(mic!.y, `${width}px`).toBeLessThan(name!.y + name!.height);
+  }
+});

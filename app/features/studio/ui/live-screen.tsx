@@ -126,17 +126,19 @@ function OnAirPanel({ name, control }: { name: string; control: (element: HTMLEl
       {voice.listenersPaused ? <Notice tone="warn">Live voice is paused. Listeners hear music.</Notice> : null}
       {voice.status === "reconnecting" ? <Notice tone="warn">Reconnecting voice</Notice> : null}
       {voice.status === "unavailable" ? <Notice tone="warn">Live voice is not available. Listeners hear music.</Notice> : null}
-      <Box className="flex-wrap">
-        <Avatar name={name} talking={mic === "live" && level > 40} />
-        <div className="flex min-w-0 flex-1 basis-24 flex-col">
-          <span className="font-semibold break-anywhere">{name}</span>
-          <span className="text-caption text-fg-muted">You · {state}</span>
-        </div>
-        <LevelBars level={level} />
-        <span ref={control} className="flex shrink-0">
-          <MicButton />
-        </span>
-      </Box>
+      <div className="@container min-w-0">
+        <Box className="@max-cramped:flex-wrap">
+          <Avatar name={name} talking={mic === "live" && level > 40} />
+          <div className="flex min-w-0 flex-1 basis-24 flex-col">
+            <span className="font-semibold break-anywhere">{name}</span>
+            <span className="text-caption text-fg-muted">You · {state}</span>
+          </div>
+          <LevelBars level={level} />
+          <span ref={control} className="flex shrink-0">
+            <MicButton />
+          </span>
+        </Box>
+      </div>
       <CohostList />
     </Panel>
   );

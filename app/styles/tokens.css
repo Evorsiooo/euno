@@ -129,7 +129,7 @@
   --breakpoint-desktop: 80rem;
 
   /* A list or panel narrower than this (a phone with large text) gives up its pictures and extra columns, so words keep room. */
-  --container-cramped: 16rem;
+  --container-cramped: 13rem;
 
   /* Motion: one easing; durations are plain variables below. Only transform and opacity animate. */
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);

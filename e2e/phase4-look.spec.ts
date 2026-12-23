@@ -91,6 +91,14 @@ test.describe("Appearance page", () => {
     await expect.poll(() => frame.locator("html").evaluate((root) => root.scrollHeight - root.clientHeight)).toBeLessThanOrEqual(1);
   });
 
+  test("with large text on a phone, both buttons of the save bar stay on screen", async ({ page }) => {
+    await open(page, fresh(), "/admin/settings/appearance");
+    await page.setViewportSize({ width: 375, height: 720 });
+    await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    await page.getByLabel("Default theme").selectOption("dark");
+    for (const name of ["Discard", "Save changes"]) await expect(page.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+  });
+
   test("a refused save says what to check, and editing again clears the message", async ({ page }) => {
     const mock = fresh({ putStatus: 400 });
     await open(page, mock, "/admin/settings/appearance");
