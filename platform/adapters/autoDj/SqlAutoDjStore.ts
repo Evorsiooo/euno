@@ -29,10 +29,10 @@ interface TrackSqlRow extends Record<string, unknown> {
 const TRACK =
   "t.id, o.target_id, o.object_key, t.title, t.artist, t.album, t.artist_key, t.album_key, t.duration_ms, t.bpm, t.energy, t.camelot_key, t.integrated_lufs, t.cue_start_ms, t.cue_intro_ms, t.cue_outro_ms, t.cue_end_ms, t.is_jingle, t.allow_loop_mix, t.beat_offset_ms";
 const AUDIO = "JOIN stored_objects o ON o.id = t.stored_object_id";
-/** Below the bound-value limit of a single query. */
-const CHUNK = 90;
-/** Three bound values each. */
+/** Keeps one query below the bound-value limit: three values per playlist at most. */
 const CURSOR_CHUNK = 30;
+/** A library sample comes from this many places, so the same neighbours are not always picked together. */
+const LIBRARY_SLICES = 4;
 
 function toRow(row: TrackSqlRow): AutoDjTrackRow {
   return {
@@ -60,7 +60,11 @@ function toRow(row: TrackSqlRow): AutoDjTrackRow {
 
 /** The Auto-DJ's timeline and library reads in the app's own database. */
 export class SqlAutoDjStore implements AutoDjStore {
-  constructor(private readonly db: Database) {}
+  constructor(
+    private readonly db: Database,
+    /** A random place in the id order. */
+    private readonly pivot: () => string = () => crypto.randomUUID(),
+  ) {}
 
   async read(channelId: string) {
     const result = await this.db.query<{ revision: number; state_json: string }>("SELECT revision, state_json FROM auto_dj_state WHERE channel_id = ?", [channelId]);
@@ -102,32 +106,49 @@ export class SqlAutoDjStore implements AutoDjStore {
     }));
   }
 
+  /**
+   * Songs at a random place in each playlist's id order (ids are random, so the order is a fixed shuffle), wrapping
+   * round to the start. Reads at most twice `perPlaylist` rows per playlist, however long the playlist is.
+   */
   async sample(playlistIds: readonly string[], perPlaylist: number): Promise<readonly AutoDjTrackRow[]> {
     const rows: AutoDjTrackRow[] = [];
-    for (let start = 0; start < playlistIds.length; start += CHUNK) {
-      const ids = playlistIds.slice(start, start + CHUNK);
-      const marks = ids.map(() => "?").join(", ");
+    for (let start = 0; start < playlistIds.length; start += CURSOR_CHUNK) {
+      const chunk = playlistIds.slice(start, start + CURSOR_CHUNK);
+      const take = Math.trunc(perPlaylist);
+      const arm = (side: number, compare: string) => `SELECT c.playlist_id, pt.position, pt.track_id, ${side} AS side FROM c JOIN playlist_tracks pt ON pt.playlist_id = c.playlist_id
+        AND pt.track_id IN (SELECT track_id FROM playlist_tracks WHERE playlist_id = c.playlist_id AND track_id ${compare} c.pivot ORDER BY track_id LIMIT ?)`;
       const result = await this.db.query<TrackSqlRow>(
-        `SELECT * FROM (SELECT pt.playlist_id, pt.position, ${TRACK}, ROW_NUMBER() OVER (PARTITION BY pt.playlist_id ORDER BY RANDOM()) AS pick
-          FROM playlist_tracks pt JOIN tracks t ON t.id = pt.track_id ${AUDIO} WHERE pt.playlist_id IN (${marks})) WHERE pick <= ?`,
-        [...ids, Math.trunc(perPlaylist)],
+        `WITH c(playlist_id, pivot) AS (VALUES ${chunk.map(() => "(?, ?)").join(", ")}),
+          near AS (${arm(0, ">=")} UNION ALL ${arm(1, "<")})
+          SELECT * FROM (SELECT near.playlist_id, near.position, ${TRACK}, ROW_NUMBER() OVER (PARTITION BY near.playlist_id ORDER BY near.side, near.track_id) AS pick
+          FROM near JOIN tracks t ON t.id = near.track_id ${AUDIO}) WHERE pick <= ?`,
+        [...chunk.flatMap((id) => [id, this.pivot()]), take, take, take],
       );
       rows.push(...result.rows.map(toRow));
     }
     return rows;
   }
 
+  /** The next songs after each playlist's place, wrapping round. Reads at most twice `perPlaylist` rows per playlist. */
   async inOrder(cursors: readonly AutoDjCursor[], perPlaylist: number): Promise<readonly AutoDjTrackRow[]> {
     const rows: AutoDjTrackRow[] = [];
     // One query for many playlists: a free database plan caps the number of queries in a request.
     for (let start = 0; start < cursors.length; start += CURSOR_CHUNK) {
       const chunk = cursors.slice(start, start + CURSOR_CHUNK);
+      const take = Math.trunc(perPlaylist);
       const result = await this.db.query<TrackSqlRow>(
-        `WITH c(playlist_id, position, track_id) AS (VALUES ${chunk.map(() => "(?, ?, ?)").join(", ")})
-          SELECT * FROM (SELECT pt.playlist_id, pt.position, ${TRACK}, ROW_NUMBER() OVER (PARTITION BY pt.playlist_id
-            ORDER BY CASE WHEN c.position IS NULL OR pt.position > c.position OR (pt.position = c.position AND pt.track_id > c.track_id) THEN 0 ELSE 1 END, pt.position, pt.track_id) AS pick
-          FROM c JOIN playlist_tracks pt ON pt.playlist_id = c.playlist_id JOIN tracks t ON t.id = pt.track_id ${AUDIO}) WHERE pick <= ?`,
-        [...chunk.flatMap((cursor) => [cursor.playlistId, cursor.after?.position ?? null, cursor.after?.trackId ?? null]), Math.trunc(perPlaylist)],
+        `WITH c(playlist_id, position, track_id) AS (VALUES ${chunk.map(() => "(?, ?, ?)").join(", ")}),
+          near AS (
+            SELECT c.playlist_id, pt.position, pt.track_id, 0 AS side FROM c JOIN playlist_tracks pt ON pt.playlist_id = c.playlist_id
+              AND pt.track_id IN (SELECT track_id FROM playlist_tracks WHERE playlist_id = c.playlist_id
+                AND (position, track_id) > (COALESCE(c.position, -9223372036854775808), COALESCE(c.track_id, '')) ORDER BY position, track_id LIMIT ?)
+            UNION ALL
+            SELECT c.playlist_id, pt.position, pt.track_id, 1 AS side FROM c JOIN playlist_tracks pt ON pt.playlist_id = c.playlist_id
+              AND pt.track_id IN (SELECT track_id FROM playlist_tracks WHERE playlist_id = c.playlist_id
+                AND (position, track_id) <= (c.position, c.track_id) ORDER BY position, track_id LIMIT ?))
+          SELECT * FROM (SELECT near.playlist_id, near.position, ${TRACK}, ROW_NUMBER() OVER (PARTITION BY near.playlist_id ORDER BY near.side, near.position, near.track_id) AS pick
+          FROM near JOIN tracks t ON t.id = near.track_id ${AUDIO}) WHERE pick <= ?`,
+        [...chunk.flatMap((cursor) => [cursor.playlistId, cursor.after?.position ?? null, cursor.after?.trackId ?? null]), take, take, take],
       );
       rows.push(...result.rows.map(toRow));
     }
@@ -145,13 +166,33 @@ export class SqlAutoDjStore implements AutoDjStore {
     return row === undefined ? null : toRow({ ...row, is_jingle: row.is_jingle === 1 || row.unnamed === 1 ? 1 : 0 });
   }
 
+  /**
+   * Songs from a few random places in the library's id order, so the rows read follow `limit`, not the library's
+   * size (as long as most songs qualify). The CROSS JOIN makes SQLite look each song up in the few playlists by
+   * key instead of walking every playlist entry for every song.
+   */
   async librarySample(limit: number): Promise<readonly AutoDjTrackRow[]> {
+    const wanted = Math.trunc(limit);
+    const slice = Math.max(1, Math.ceil(wanted / LIBRARY_SLICES));
+    const found = new Map<string, AutoDjTrackRow>();
+    for (let i = 0; i < LIBRARY_SLICES && found.size < wanted; i += 1) {
+      const pivot = this.pivot();
+      const ahead = await this.librarySlice(">=", pivot, slice);
+      const rest = ahead.length < slice ? await this.librarySlice("<", pivot, slice - ahead.length) : [];
+      for (const row of [...ahead, ...rest]) found.set(row.id, row);
+    }
+    // The places can overlap, above all in a small library: make up the number from the start of the order.
+    if (found.size < wanted) for (const row of await this.librarySlice(">=", "", wanted)) found.set(row.id, row);
+    return [...found.values()].slice(0, wanted);
+  }
+
+  private async librarySlice(compare: ">=" | "<", pivot: string, limit: number): Promise<readonly AutoDjTrackRow[]> {
     const result = await this.db.query<TrackSqlRow>(
-      `SELECT '' AS playlist_id, 0 AS position, ${TRACK} FROM tracks t ${AUDIO} WHERE t.is_jingle = 0 AND NOT EXISTS (
-        SELECT 1 FROM playlist_tracks pt JOIN playlists p ON p.id = pt.playlist_id
-        WHERE pt.track_id = t.id AND p.enabled = 1 AND p.mode IN ('once_per_x_songs', 'once_per_x_minutes')
-      ) ORDER BY RANDOM() LIMIT ?`,
-      [Math.trunc(limit)],
+      `SELECT '' AS playlist_id, 0 AS position, ${TRACK} FROM tracks t ${AUDIO} WHERE t.id ${compare} ? AND t.is_jingle = 0 AND NOT EXISTS (
+        SELECT 1 FROM playlists p CROSS JOIN playlist_tracks pt ON pt.playlist_id = p.id AND pt.track_id = t.id
+        WHERE p.enabled = 1 AND p.mode IN ('once_per_x_songs', 'once_per_x_minutes')
+      ) ORDER BY t.id LIMIT ?`,
+      [pivot, limit],
     );
     return result.rows.map(toRow);
   }

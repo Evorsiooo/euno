@@ -38,7 +38,7 @@ export function EmbedPlayer({ state, next = null, onRetry, play, stationUrl = "/
         {state.status === "ready" && <Ready view={state.view} />}
         {state.status === "ready" && next !== null ? <p className="min-w-0 pt-1 text-caption break-anywhere text-fg-muted">Next show: {next.title}, {startText(next.startUtcMs)}</p> : null}
       </div>
-      <div className="flex min-w-0 shrink-0 items-center gap-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-3">
         {play}
         <a
           href={stationUrl}

@@ -5,6 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
     <title>euno</title>
+    <!-- The embedded player paints nothing until its theme is known. This has to run before the first paint: with a
+         dark device and a light host page, a browser otherwise gives the frame a solid dark backdrop. "light" matches
+         every host page that declares no colour scheme, so those show through. -->
+    <style>
+      :root[data-embed-pending] {
+        color-scheme: light !important;
+      }
+    </style>
+    <script>
+      if (location.pathname === "/embed") document.documentElement.dataset.embedPending = "";
+    </script>
   </head>
   <body class="bg-canvas font-sans text-body text-fg">
     <div id="root"></div>
