@@ -32,9 +32,9 @@ function openRoute<TBindings>(context: ModuleContext): RegisteredRoute<TBindings
     rateLimit: { mode: "cacheable-read", cacheControl: `public, max-age=${settings.defaults.cacheSeconds}` },
     inputSchema: z.object({}),
     handler: async () => {
-      const { openPollSeconds, cacheSeconds } = await context.readSettings(settings);
+      const { openPollSeconds, cacheSeconds, nameMaxLength } = await context.readSettings(settings);
       const cache = cacheSeconds === 0 ? "no-store" : `public, max-age=${cacheSeconds}`;
-      return Response.json({ ok: true, open: await takingCalls(context), openPollSeconds }, { headers: { "cache-control": cache } });
+      return Response.json({ ok: true, open: await takingCalls(context), openPollSeconds, nameMaxLength }, { headers: { "cache-control": cache } });
     },
   });
 }

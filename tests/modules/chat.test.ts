@@ -40,7 +40,7 @@ describe("chat", () => {
     expect((await t.post("/api/modules/chat/say", { name: "Sam", text: "welcome" }, t.admin)).status).toBe(200);
     const answer = await t.read();
     expect(answer.messages).toMatchObject([{ name: "Mina", text: "hello", staff: false }, { name: "Sam", text: "welcome", staff: true }]);
-    expect(answer).toMatchObject({ pollSeconds: 10, quietPollSeconds: 60, cache: "public, max-age=5" });
+    expect(answer).toMatchObject({ nameMaxLength: 30, messageMaxLength: 300, pollSeconds: 10, quietPollSeconds: 60, cache: "public, max-age=5" });
     expect((await t.post("/api/modules/chat/say", { name: "Sam", text: "x" })).status).toBe(401);
   });
 
