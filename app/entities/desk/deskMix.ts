@@ -8,7 +8,7 @@ import { studioDeckPositionAt, type StudioSnapshot } from "../../../core/studio/
 import type { StudioDeckId } from "../../../core/studio/protocolTypes";
 
 export type DeskState = Pick<StudioSnapshot, "decks" | "crossfader">;
-export type DeskTrack = { readonly url: string; readonly title: string; readonly artist: string; readonly durationMs: number; readonly gainDb: number };
+export type DeskTrack = { readonly url: string; readonly title: string; readonly artist: string; readonly durationMs: number; readonly gainDb: number; /** Sent with a replay, which lists and shows the songs. */ readonly coverUrl?: string | null };
 export type DeskTracks = Readonly<Record<string, DeskTrack>>;
 
 /** `HTMLMediaElement.HAVE_CURRENT_DATA`: there is sound for the current moment. */

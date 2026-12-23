@@ -5,7 +5,7 @@ import { field } from "../../../entities/session/json";
 import { requestLimit } from "../../../entities/session/requestLimit";
 
 export type ReplaySummary = { readonly id: string; readonly title: string; readonly hostName: string; readonly startedAtUtcMs: number; readonly durationMs: number };
-export type ReplayTrack = { readonly atMs: number; readonly durationMs: number; readonly title: string; readonly artist: string; readonly isJingle: boolean; readonly url: string | null };
+export type ReplayTrack = { readonly atMs: number; readonly durationMs: number; readonly title: string; readonly artist: string; readonly coverUrl?: string | null; readonly isJingle: boolean; readonly url: string | null };
 export type ReplayVoiceFile = { readonly atMs: number; readonly durationMs: number; readonly url: string };
 export type ReplayShow = ReplaySummary & { readonly description: string; readonly allowJumping: boolean; readonly tracks: readonly ReplayTrack[]; readonly voice: readonly ReplayVoiceFile[]; readonly desk?: ReplayDesk };
 export type ReplayPage = { readonly replays: readonly ReplaySummary[]; readonly next: number | null };
@@ -27,7 +27,8 @@ function summaryFrom(value: unknown): ReplaySummary[] {
 
 function trackFrom(value: unknown): ReplayTrack {
   const url = field(value, "url");
-  return { atMs: count(value, "atMs"), durationMs: count(value, "durationMs"), title: text(value, "title"), artist: text(value, "artist"), isJingle: field(value, "isJingle") === true, url: typeof url === "string" ? url : null };
+  const coverUrl = field(value, "coverUrl");
+  return { ...(typeof coverUrl === "string" ? { coverUrl } : {}), atMs: count(value, "atMs"), durationMs: count(value, "durationMs"), title: text(value, "title"), artist: text(value, "artist"), isJingle: field(value, "isJingle") === true, url: typeof url === "string" ? url : null };
 }
 
 const listOf = (value: unknown, key: string): readonly unknown[] => {
