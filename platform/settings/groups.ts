@@ -234,6 +234,7 @@ export const CLOCKS_GROUP = defineGroup("clocks", "public", {
   outputMaxRttMs: int(DEFAULT_MAX_RTT_MS, 0, 600_000),
   outputHistorySize: int(DEFAULT_MAX_HISTORY, 1, 1_000),
   serverMaxRttMs: int(DEFAULT_SERVER_CLOCK_MAX_RTT_MS, 0, 600_000),
+  outputMaxLatencyMs: int(1_000, 0, 5_000),
   clientTimeoutMs: int(8_000, 1, 600_000),
   clientMinTimeoutMs: int(500, 1, 600_000),
   clientClockSamples: int(3, 1, 50),

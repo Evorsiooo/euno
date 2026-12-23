@@ -9,7 +9,7 @@ export const GROUPS: Readonly<Record<string, readonly [title: string, about: str
   voiceBed: ["DJ voice", "How speech is evened out before it goes on air."],
   trackSelection: ["Track choice", "How Auto-DJ weighs one track against another."],
   autoDj: ["Auto-DJ", "How far ahead the running order is filled."],
-  clocks: ["Clocks", "How players agree on the time."],
+  clocks: ["Clocks", "How players and the @euno/client library agree on the time."],
   tabOwnership: ["Several tabs", "What happens when the station is open twice."],
   listenerVoice: ["Listening to live voice", "How a listener's player keeps the DJ's voice connected."],
   screenTiming: ["Screen timings", "How often screens look, redraw, wait and try again."],
@@ -67,6 +67,14 @@ const MODULE_LABELS: Readonly<Record<string, string>> = {
 
 const LABELS: Readonly<Record<string, string>> = {
   participantMinuteKb: "Voice data per participant minute (KB, estimate)",
+  outputStaleAfterMs: "A player's clock reading is out of date after (ms)",
+  outputMaxRttMs: "Slowest clock answer that may replace a player's clock (ms)",
+  outputHistorySize: "Recent clock answers a player picks the quickest from",
+  serverMaxRttMs: "Clock answer quick enough to stop waiting for a better one (ms)",
+  outputMaxLatencyMs: "Largest speaker delay fades are moved ahead for, 0 for off (ms)",
+  clientTimeoutMs: "Client library: request time limit (ms)",
+  clientMinTimeoutMs: "Client library: shortest request time limit allowed (ms)",
+  clientClockSamples: "Clock reads each time (players and client library)",
   requestTimeoutSeconds: "Request time limit (seconds)",
   answerCacheMaxEntries: "Public answers kept in memory (Node host)",
   answerCacheMaxBytes: "Memory those answers may take (bytes)",

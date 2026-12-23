@@ -20,6 +20,8 @@ export interface DeckHostOptions {
   readonly rampStepMs: number;
   /** Whether the element keeps pitch when its speed changes. Without it tempo matching must be off. */
   readonly canPreservePitch: boolean;
+  /** How late the output device plays, from `outputDelayMs`; `null` when the browser cannot say right now. */
+  readonly outputDelayMs?: () => number | null;
 }
 
 type DeckCommand = Extract<
@@ -33,6 +35,11 @@ type DeckCommand = Extract<
  */
 export class DeckHost {
   private readonly o: DeckHostOptions;
+  /**
+   * How far the elements run ahead of the schedule, so that what leaves the speakers is on it. The machine is told
+   * positions with this taken off. A reading the browser cannot give keeps the last one; before the first it is 0.
+   */
+  private outputDelay = 0;
   private readonly gains: Record<DeckId, { readonly gain: GainLike }>;
   private readonly master: { readonly gain: GainLike; connect(next: unknown): unknown };
   /** After the volume: lowers the music under a live voice. */
@@ -134,7 +141,7 @@ export class DeckHost {
   private listen(deck: DeckId): void {
     const el = this.o.elements[deck];
     el.addEventListener("timeupdate", () =>
-      this.o.send((now) => ({ type: "deck_progress", now, deck, generation: this.generation[deck], mediaMs: mediaMs(el.currentTime * 1_000) })),
+      this.o.send((now) => ({ type: "deck_progress", now, deck, generation: this.generation[deck], mediaMs: mediaMs(Math.max(0, el.currentTime * 1_000 - this.outputDelay)) })),
     );
     el.addEventListener("error", () =>
       this.o.send((now) => ({ type: "deck_error", now, deck, generation: this.generation[deck], code: "network", randomUnit: this.o.random() })),
@@ -182,7 +189,9 @@ export class DeckHost {
         return;
       case "play_deck":
         this.expectedPause[command.deck] = false;
-        this.play(command.deck, command.positionMs);
+        this.readOutputDelay();
+        // A delay big enough to be corrected is not left to the usual tolerance.
+        this.play(command.deck, command.positionMs + this.outputDelay, this.outputDelay > 40 ? 40 : 300);
         return;
       case "pause_deck":
         this.stop(command.deck, false);
@@ -191,7 +200,8 @@ export class DeckHost {
         this.stop(command.deck, true);
         return;
       case "seek_deck":
-        this.o.elements[command.deck].currentTime = command.positionMs / 1_000;
+        this.readOutputDelay();
+        this.o.elements[command.deck].currentTime = (command.positionMs + this.outputDelay) / 1_000;
         return;
       case "set_deck_rate":
         this.o.elements[command.deck].playbackRate = command.rate;
@@ -238,9 +248,13 @@ export class DeckHost {
     );
   }
 
-  private play(deck: DeckId, positionMs: number): void {
+  private readOutputDelay(): void {
+    this.outputDelay = this.o.outputDelayMs?.() ?? this.outputDelay;
+  }
+
+  private play(deck: DeckId, positionMs: number, toleranceMs = 300): void {
     const el = this.o.elements[deck];
-    if (Math.abs(el.currentTime * 1_000 - positionMs) > 300) el.currentTime = positionMs / 1_000;
+    if (Math.abs(el.currentTime * 1_000 - positionMs) > toleranceMs) el.currentTime = positionMs / 1_000;
     el.play().catch(() => {
       this.o.send((now) => ({ type: "audio_interrupted", now }));
     });
@@ -290,7 +304,13 @@ export class DeckHost {
 
   private transition(cmd: Extract<PlaybackCommand, { type: "schedule_transition" }>): void {
     const { context, timers } = this.o;
-    const delayMs = Math.max(0, cmd.startsAtUtcMs - this.o.serverNowUtcMs());
+    this.readOutputDelay();
+    const lead = this.outputDelay;
+    const untilHeardMs = cmd.startsAtUtcMs - this.o.serverNowUtcMs();
+    // Everything happens the output delay early, so it is heard on time.
+    const delayMs = Math.max(0, untilHeardMs - lead);
+    // What of that lead there was no time for: the incoming track starts that far in.
+    const missedMs = Math.min(lead, Math.max(0, lead - untilHeardMs));
     // The fade is placed on the audio clock, so a throttled page cannot delay it.
     const when = context.currentTime + delayMs / 1_000;
     const fadeS = cmd.fadeMs / 1_000;
@@ -317,11 +337,11 @@ export class DeckHost {
     timers.clearTimeout(this.startTimer[cmd.toDeck] ?? 0);
     if (preRoll > 0) {
       this.startTimer[cmd.toDeck] = timers.setTimeout(
-        () => begin(cmd.toStartPositionMs - preRoll + Math.max(0, preRoll - (cmd.startsAtUtcMs - this.o.serverNowUtcMs()))),
+        () => begin(cmd.toStartPositionMs - preRoll + Math.max(0, preRoll - (cmd.startsAtUtcMs - lead - this.o.serverNowUtcMs()))),
         delayMs - preRoll,
       );
     } else {
-      this.startTimer[cmd.toDeck] = timers.setTimeout(() => begin(cmd.toStartPositionMs), delayMs);
+      this.startTimer[cmd.toDeck] = timers.setTimeout(() => begin(cmd.toStartPositionMs + missedMs), delayMs);
     }
   }
 }

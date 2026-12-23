@@ -38,6 +38,8 @@ export interface AudioContextLike {
   readonly destination: unknown;
   /** For the level meter; a context without it shows none. */
   createAnalyser?(): LevelSource;
+  /** What the output device is playing now; a browser without it gets no correction for its output delay. */
+  getOutputTimestamp?(): { readonly contextTime?: number; readonly performanceTime?: number };
   addEventListener(type: "statechange", listener: () => void): void;
   /** For jingle pads; a context without them plays none. */
   decodeAudioData?(data: ArrayBuffer): Promise<unknown>;

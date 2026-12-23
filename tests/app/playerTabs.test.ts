@@ -109,7 +109,7 @@ describe("one playing tab", () => {
 });
 
 describe("server clock sync", () => {
-  it("keeps the quickest of several answers", async () => {
+  it("hands on every answer with the times around it", async () => {
     const trips = [800, 100, 400];
     let now = 0;
     const used: ClockReading[] = [];
@@ -126,7 +126,7 @@ describe("server clock sync", () => {
     });
     expect(ok).toBe(true);
     await flush();
-    expect(used.map((r) => r.rttMs)).toEqual([800, 100]);
+    expect(used.map((r) => r.receivedAtMono - r.sentAtMono)).toEqual([800, 100, 400]);
   });
 
   it("answers false when every read fails", async () => {

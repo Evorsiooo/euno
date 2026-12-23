@@ -19,9 +19,11 @@ import {
   type TierCapabilities,
   type TimelineItem,
 } from "../../../../core";
-import { syncServerClock } from "./clockSync";
+import { PlayerClock } from "./playerClock";
+import { surroundingItems } from "./surroundingItems";
 import { limitedRequest } from "./limitedRequest";
 import { DeckHost, type AudioContextLike, type DeckElement, type DeckTimers } from "./deckHost";
+import { outputDelayMs } from "./outputDelay";
 import { PLAYER_FALLBACK, type PlayerSettings } from "./playerSettings";
 
 /** Where the player gets its two reads. The address of each is the host page's business. */
@@ -79,7 +81,7 @@ export class PlaybackSession {
   private idlePrompt = false;
   private wakeTimer: number | undefined;
   private afkTimer: number | undefined;
-  private clock: { utc: number; atMono: number } | null = null;
+  private readonly clock: PlayerClock;
   private readonly aborts = new Set<AbortController>();
   private readonly listeners = new Set<() => void>();
   private snapshot: PlayerSnapshot = EMPTY;
@@ -92,7 +94,6 @@ export class PlaybackSession {
   private jingleDuck = 1;
   /** Pads playing now; the music comes back when the last one ends. */
   private jingles = 0;
-  private clockSeq = 0;
   private timelineSeq = 0;
 
   constructor(options: PlaybackSessionOptions) {
@@ -100,6 +101,7 @@ export class PlaybackSession {
     this.settings = options.settings ?? PLAYER_FALLBACK;
     this.state = createPlaybackState({ channelId: options.channelId, ...(options.engineProfile === undefined ? {} : { engineProfile: options.engineProfile }) });
     this.afk = createAfkGuardState(this.settings.afk, options.monoNow());
+    this.clock = new PlayerClock(this.settings);
     this.host = new DeckHost({
       elements: options.elements,
       context: options.context,
@@ -110,10 +112,15 @@ export class PlaybackSession {
       preRollMs: this.settings.deckPreRollMs,
       rampStepMs: this.settings.rateRampStepMs,
       canPreservePitch: options.canPreservePitch,
+      outputDelayMs: () => outputDelayMs(options.context, options.monoNow(), this.clock.snapshot, this.settings.outputMaxLatencyMs),
     });
     // A device that cannot keep pitch when speed changes must not do tempo matching (ADR 0001, decision 9).
     if (!options.canPreservePitch) this.setTier(this.state.tier);
-    this.stopPage = options.page.onWake(() => this.dispatch((now) => ({ type: "woke", now, randomUnit: this.o.random() })));
+    this.stopPage = options.page.onWake(() => {
+      // Readings from before a sleep or an outage are dropped when the next good one arrives.
+      this.clock.wake();
+      this.dispatch((now) => ({ type: "woke", now, randomUnit: this.o.random() }));
+    });
     this.afkTimer = options.timers.setInterval(() => this.tickIdle(), this.settings.idleCheckIntervalMs);
   }
 
@@ -131,7 +138,7 @@ export class PlaybackSession {
 
   /** The server's time now, or `null` before the first clock reading. */
   serverNow(): number | null {
-    return this.clock === null ? null : this.clock.utc + (this.o.monoNow() - this.clock.atMono);
+    return this.clock.now(this.o.monoNow());
   }
 
   /** The machine's state, for tests and diagnostics. */
@@ -225,6 +232,7 @@ export class PlaybackSession {
    */
   applySettings(settings: PlayerSettings): void {
     this.settings = settings;
+    this.clock.configure(settings);
     this.runAfk({ type: "update_config", config: settings.afk, nowMonoMs: this.o.monoNow() });
   }
 
@@ -280,15 +288,12 @@ export class PlaybackSession {
     }
   }
 
-  /** Anchors the server clock. A newer sync wins over an older one. */
   private syncClock(): Promise<boolean> {
-    this.clockSeq += 1;
-    const mine = this.clockSeq;
-    return syncServerClock({
+    return this.clock.sync({
       samples: this.settings.clockSamples,
       maxRttMs: this.settings.clockMaxRttMs,
       monoNow: this.o.monoNow,
-      current: () => !this.closed && mine === this.clockSeq,
+      open: () => !this.closed,
       read: async () => {
         const request = limitedRequest(this.o.timers, this.aborts, this.settings.requestTimeoutSeconds);
         try {
@@ -298,14 +303,19 @@ export class PlaybackSession {
         }
       },
       use: (reading) => {
-        this.clock = { utc: reading.utc, atMono: reading.atMono };
-        this.dispatch((now) => ({ type: "clock_synced", now, serverNowUtcMs: utcMs(this.serverNow() ?? reading.utc) }));
+        const serverNow = this.serverNow() ?? reading.utc;
+        this.dispatch((now) => ({ type: "clock_synced", now, serverNowUtcMs: utcMs(serverNow) }));
       },
     });
   }
 
   private async loadTimeline(fresh = false): Promise<void> {
-    if (this.clock === null && !(await this.syncClock())) return;
+    if (this.clock.snapshot === null) {
+      if (!(await this.syncClock())) return;
+    } else if (this.clock.wantsRead(this.o.monoNow())) {
+      // The schedule is not kept waiting: it is read by the clock in use while a new one is fetched.
+      void this.syncClock();
+    }
     const request = limitedRequest(this.o.timers, this.aborts, this.settings.requestTimeoutSeconds);
     this.timelineSeq += 1;
     const mine = this.timelineSeq;
@@ -355,7 +365,7 @@ export class PlaybackSession {
   private publish(): void {
     if (!this.listening()) this.host.stopJingles();
     const status = derivePlaybackStatus(this.state, monoMs(this.o.monoNow()));
-    const { current, next } = this.surroundingItems();
+    const { current, next } = surroundingItems(this.state.timeline, this.serverNow());
     const wantsPlay = this.state.intent.wantsPlay;
     const prev = this.snapshot;
     const same =
@@ -367,16 +377,5 @@ export class PlaybackSession {
     if (same) return;
     this.snapshot = { status, wantsPlay, current, next, idlePrompt: this.idlePrompt };
     for (const listener of [...this.listeners]) listener();
-  }
-
-  /** The item on air now and the one after it. Jingles are left out: listeners never see them. */
-  private surroundingItems(): { readonly current: TimelineItem | null; readonly next: TimelineItem | null } {
-    const serverNow = this.serverNow();
-    if (serverNow === null) return { current: null, next: null };
-    const shown = this.state.timeline.filter((item) => !item.isJingle);
-    return {
-      current: shown.find((item) => item.startUtcMs <= serverNow && serverNow < item.endUtcMs) ?? null,
-      next: shown.find((item) => item.startUtcMs > serverNow) ?? null,
-    };
   }
 }

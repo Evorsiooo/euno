@@ -1,4 +1,11 @@
-import type { AfkGuardConfig, PlaybackMachineConfig, TierLadderConfig } from "../../../../core";
+import {
+  DEFAULT_MAX_HISTORY,
+  DEFAULT_MAX_RTT_MS,
+  DEFAULT_STALE_AFTER_MS,
+  type AfkGuardConfig,
+  type PlaybackMachineConfig,
+  type TierLadderConfig,
+} from "../../../../core";
 import { field } from "../../../entities/session/json";
 
 /** What the player reads from the public settings answer (`GET /api/station-settings`). */
@@ -10,8 +17,16 @@ export type PlayerSettings = {
   readonly rateRampStepMs: number;
   /** How many times the server's clock is read at each sync; the quickest answer wins. */
   readonly clockSamples: number;
-  /** A clock answer slower than this is used only until a quicker one arrives. */
+  /** A clock answer this quick is good enough to start on; slower ones wait for the rest of the reads. */
   readonly clockMaxRttMs: number;
+  /** A clock reading older than this is out of date: it is read again and drops out of the choice. */
+  readonly clockStaleAfterMs: number;
+  /** A clock answer slower than this never replaces a clock already held. */
+  readonly clockTrackMaxRttMs: number;
+  /** How many recent clock readings the quickest is chosen from. */
+  readonly clockHistorySize: number;
+  /** The largest output delay the fades are moved ahead by; `0` switches that off. */
+  readonly outputMaxLatencyMs: number;
   /** The fade when playback moves to another tab. */
   readonly handoffFadeMs: number;
   /** When a struggling device drops to a lighter mix; missing values keep the ladder's own. */
@@ -34,6 +49,10 @@ export const PLAYER_FALLBACK: PlayerSettings = {
   rateRampStepMs: 50,
   clockSamples: 3,
   clockMaxRttMs: 2_000,
+  clockStaleAfterMs: DEFAULT_STALE_AFTER_MS,
+  clockTrackMaxRttMs: DEFAULT_MAX_RTT_MS,
+  clockHistorySize: DEFAULT_MAX_HISTORY,
+  outputMaxLatencyMs: 1_000,
   handoffFadeMs: 300,
   tiers: {},
   healthSampleMs: 5_000,
@@ -42,6 +61,11 @@ export const PLAYER_FALLBACK: PlayerSettings = {
 
 function numberIn(value: unknown, min: number, max: number): number | undefined {
   return typeof value === "number" && Number.isFinite(value) && value >= min && value <= max ? value : undefined;
+}
+
+function integerIn(value: unknown, min: number): number | undefined {
+  const n = numberIn(value, min, Number.MAX_SAFE_INTEGER);
+  return n === undefined ? undefined : Math.trunc(n);
 }
 
 const MACHINE_KEYS = [
@@ -99,6 +123,20 @@ function numbersOf(source: unknown, keys: readonly string[]): Record<string, num
   return out;
 }
 
+type ClockKeys = "clockSamples" | "clockMaxRttMs" | "clockStaleAfterMs" | "clockTrackMaxRttMs" | "clockHistorySize" | "outputMaxLatencyMs";
+
+/** The player's share of the `clocks` group. */
+function clockSettingsFrom(clocks: unknown): Pick<PlayerSettings, ClockKeys> {
+  return {
+    clockSamples: numberIn(field(clocks, "clientClockSamples"), 1, 50) ?? PLAYER_FALLBACK.clockSamples,
+    clockMaxRttMs: numberIn(field(clocks, "serverMaxRttMs"), 0, Number.MAX_SAFE_INTEGER) ?? PLAYER_FALLBACK.clockMaxRttMs,
+    clockStaleAfterMs: integerIn(field(clocks, "outputStaleAfterMs"), 1) ?? PLAYER_FALLBACK.clockStaleAfterMs,
+    clockTrackMaxRttMs: integerIn(field(clocks, "outputMaxRttMs"), 0) ?? PLAYER_FALLBACK.clockTrackMaxRttMs,
+    clockHistorySize: integerIn(field(clocks, "outputHistorySize"), 1) ?? PLAYER_FALLBACK.clockHistorySize,
+    outputMaxLatencyMs: integerIn(field(clocks, "outputMaxLatencyMs"), 0) ?? PLAYER_FALLBACK.outputMaxLatencyMs,
+  };
+}
+
 /** Reads the public settings answer. A missing or wrongly typed value keeps its fallback. Exported for tests. */
 export function playerSettingsFromAnswer(body: unknown): PlayerSettings {
   const driftServo = numbersOf(field(body, "settings", "driftServo"), DRIFT_KEYS);
@@ -122,8 +160,7 @@ export function playerSettingsFromAnswer(body: unknown): PlayerSettings {
     idleCheckIntervalMs: numberIn(field(player, "idleCheckIntervalMs"), 1, Number.MAX_SAFE_INTEGER) ?? PLAYER_FALLBACK.idleCheckIntervalMs,
     deckPreRollMs: numberIn(field(player, "deckPreRollMs"), 0, Number.MAX_SAFE_INTEGER) ?? PLAYER_FALLBACK.deckPreRollMs,
     rateRampStepMs: numberIn(field(player, "rateRampStepMs"), 1, Number.MAX_SAFE_INTEGER) ?? PLAYER_FALLBACK.rateRampStepMs,
-    clockSamples: numberIn(field(clocks, "clientClockSamples"), 1, 50) ?? PLAYER_FALLBACK.clockSamples,
-    clockMaxRttMs: numberIn(field(clocks, "serverMaxRttMs"), 0, Number.MAX_SAFE_INTEGER) ?? PLAYER_FALLBACK.clockMaxRttMs,
+    ...clockSettingsFrom(clocks),
     handoffFadeMs: numberIn(field(field(body, "settings", "tabOwnership"), "handoffFadeMs"), 0, 10_000) ?? PLAYER_FALLBACK.handoffFadeMs,
     tiers: numbersOf(field(body, "settings", "deviceTiers"), TIER_KEYS),
     healthSampleMs: numberIn(field(field(body, "settings", "deviceTiers"), "sampleIntervalMs"), 1_000, 600_000) ?? PLAYER_FALLBACK.healthSampleMs,

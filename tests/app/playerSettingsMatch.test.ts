@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { PRELOAD_MS } from "../../app/features/replays/model/timeline";
+import { CLOCKS_GROUP } from "../../platform/settings/groups";
 import { PLAYER_GROUP } from "../../platform/settings/playerGroup";
 import { OFF_AIR_RECHECK_MAX_MS, OFF_AIR_RECHECK_MS } from "../../app/features/player/model/station";
 import { PLAYER_FALLBACK } from "../../app/features/player/model/playerSettings";
@@ -16,4 +17,12 @@ it("the player's fallback values are the server's starting values", () => {
 
 it("starts a replay's file preload where the server's setting starts", () => {
   expect(PRELOAD_MS).toBe(PLAYER_GROUP.defaults.replayPreloadMs);
+});
+
+it("the player's clock fallbacks are the server's starting values", () => {
+  const d = CLOCKS_GROUP.defaults;
+  expect(PLAYER_FALLBACK.clockStaleAfterMs).toBe(d.outputStaleAfterMs);
+  expect(PLAYER_FALLBACK.clockTrackMaxRttMs).toBe(d.outputMaxRttMs);
+  expect(PLAYER_FALLBACK.clockHistorySize).toBe(d.outputHistorySize);
+  expect(PLAYER_FALLBACK.outputMaxLatencyMs).toBe(d.outputMaxLatencyMs);
 });
