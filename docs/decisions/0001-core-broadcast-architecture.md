@@ -33,7 +33,7 @@ Auditing prior versions (the earlier prototypes, including `euno-radio`) surface
 3. **Admin-Only `Prepare` + Adaptive Gradual Device Tiering:**
    - Heavy audio analysis (BPM, beatgrid, absolute EBU R128 loudness, cue points) runs **strictly during Admin ingest/`Prepare`**—never via listener-side ML/ONNX fallbacks or listener full-track decoding just to plan mixes.
    - Listener playback uses **gradual runtime adaptation** with cooldown/hysteresis and a manual `Auto / Full / Lite` setting:
-     1. *Full Quality:* Full beatmatched/tempo-aligned Automix transitions (decision 9) + live EQ/FX + full visual meters + synced lyrics. (Listener EQ/FX and meters are not built yet, see the roadmap.)
+     1. *Full Quality:* Full beatmatched/tempo-aligned Automix transitions (decision 9) + live EQ/FX + full visual meters + synced lyrics. (Built: the level meter and the DJ Desk's EQ. Other listener effects are not, see the roadmap.)
      2. *Visual Trim:* Reduce high-frequency UI/meter animation while preserving full audio & Automix.
      3. *Lightweight Crossfade:* Skip tempo matching (decision 9) and full-track PCM RAM decoding; preserve cue-aligned volume crossfades on the same timeline.
      4. *Minimal Mode:* Gapless / simple fade playback with minimal timers and static progress updates to avoid dropping audio under extreme constraints.

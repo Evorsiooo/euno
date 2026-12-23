@@ -1,3 +1,5 @@
+import { followOutput } from "../output/output";
+
 /**
  * Plays raw audio tracks through `<audio>` elements, for the providers whose library hands over tracks and leaves the
  * playing to the page. One element per track id; blocked autoplay is remembered so a later tap can start it.
@@ -25,7 +27,10 @@ export function createTrackAudio(
   let volume = 1;
   /** Tracks the browser refused to start. A track that leaves takes its entry with it. */
   const blocked = new Set<string>();
+  const forget = new Map<HTMLMediaElement, () => void>();
   const drop = (element: HTMLMediaElement): void => {
+    forget.get(element)?.();
+    forget.delete(element);
     element.srcObject = null;
     element.remove();
   };
@@ -39,6 +44,7 @@ export function createTrackAudio(
       elements.set(track.id, element);
       held.set(track.id, track);
       host.append(element);
+      forget.set(element, followOutput(element));
       const stop = host.heard?.(track);
       if (stop !== undefined) gone.set(track.id, stop);
       // A browser may refuse to start audio before a tap.

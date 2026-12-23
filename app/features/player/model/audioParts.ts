@@ -36,11 +36,16 @@ export interface AudioContextLike {
   createGain(): { readonly gain: GainLike; connect(next: unknown): unknown };
   createMediaElementSource(element: DeckElement): { connect(next: unknown): { connect(next: unknown): unknown } };
   readonly destination: unknown;
+  /** For the level meter; a context without it shows none. */
+  createAnalyser?(): LevelSource;
   addEventListener(type: "statechange", listener: () => void): void;
   /** For jingle pads; a context without them plays none. */
   decodeAudioData?(data: ArrayBuffer): Promise<unknown>;
   createBufferSource?(): unknown;
 }
+
+/** What the level meter reads. */
+export type LevelSource = { readonly fftSize: number; getFloatTimeDomainData(into: Float32Array<ArrayBuffer>): void };
 
 /** Timers the host uses. Tests replace them. */
 export interface DeckTimers {

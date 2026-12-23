@@ -1,3 +1,4 @@
+import { followOutput } from "../../../../entities/output/output";
 import type { ListenerJoin, ListenerVoiceDriver } from "../driver";
 
 /**
@@ -32,8 +33,14 @@ export function createLiveKitDriver(lib: LiveKitModuleLike, host: { append(eleme
   let wanted = false;
   let volume = 1;
   const attached = new Map<LiveKitTrackLike, HTMLMediaElement>();
+  const forget = new Map<HTMLMediaElement, () => void>();
+  const drop = (element: HTMLMediaElement): void => {
+    forget.get(element)?.();
+    forget.delete(element);
+    element.remove();
+  };
   const cleanUp = (): void => {
-    for (const element of attached.values()) element.remove();
+    for (const element of attached.values()) drop(element);
     attached.clear();
   };
   return {
@@ -51,11 +58,13 @@ export function createLiveKitDriver(lib: LiveKitModuleLike, host: { append(eleme
         element.volume = volume;
         attached.set(track, element);
         host.append(element);
+        forget.set(element, followOutput(element));
       });
       next.on(lib.RoomEvent.TrackUnsubscribed, (track: LiveKitTrackLike) => {
         if (track.kind !== lib.Track.Kind.Audio) return;
         track.detach();
-        attached.get(track)?.remove();
+        const element = attached.get(track);
+        if (element !== undefined) drop(element);
         attached.delete(track);
       });
       next.on(lib.RoomEvent.Disconnected, () => {

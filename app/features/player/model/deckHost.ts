@@ -1,5 +1,5 @@
 import { mediaMs, type DeckId, type MonoMs, type PlaybackCommand, type PlaybackEvent } from "../../../../core";
-import type { AudioContextLike, DeckElement, DeckTimers, GainLike, SoundSource } from "./audioParts";
+import type { AudioContextLike, DeckElement, DeckTimers, GainLike, LevelSource, SoundSource } from "./audioParts";
 import { equalPower } from "./fadeCurve";
 
 export type { AudioContextLike, DeckElement, DeckTimers, GainLike };
@@ -38,6 +38,10 @@ export class DeckHost {
   /** After the volume: lowers the music under a live voice. */
   private readonly duck: { readonly gain: GainLike; connect(next: unknown): unknown };
   private readonly pads: { readonly gain: GainLike; connect(next: unknown): unknown };
+  /** Everything the player makes goes through here to the speakers, so the meter sees all of it. */
+  readonly output: unknown;
+  /** Reads the loudness of `output`, or `null` where the browser cannot. */
+  readonly meter: LevelSource | null = null;
   private readonly jingles = new Set<SoundSource>();
   /** Grows when jingles are stopped, so one still being decoded does not start afterwards. */
   private jingleRun = 0;
@@ -59,12 +63,19 @@ export class DeckHost {
       return node;
     };
     this.gains = { A: makeGain("A"), B: makeGain("B") };
+    const output = context.createGain();
+    output.connect(context.destination);
+    this.output = output;
+    if (context.createAnalyser !== undefined) {
+      this.meter = context.createAnalyser();
+      output.connect(this.meter);
+    }
     this.duck = context.createGain();
-    this.duck.connect(context.destination);
+    this.duck.connect(output);
     this.master.connect(this.duck);
     // Jingles go past the gain that lowers the music, and follow the volume.
     this.pads = context.createGain();
-    this.pads.connect(context.destination);
+    this.pads.connect(output);
     for (const deck of ["A", "B"] as const) this.listen(deck);
     context.addEventListener("statechange", () => {
       // Audio that comes back by itself (the end of a call) picks up again; a listener who was stopped stays stopped.
