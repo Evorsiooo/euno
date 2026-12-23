@@ -1,5 +1,8 @@
 import { dateOfDayNumber, dayNumber, dayNumberAt, occurrencesBetween, offsetAt, wallClockToUtc } from "../../../../core";
+import { timeRange } from "../../../shared/ui/time-range";
 import type { Show } from "./scheduleApi";
+
+export { timeRange };
 
 export type View = "day" | "week" | "month";
 
@@ -62,12 +65,6 @@ export function shortDayLabel(day: number): { readonly dayAndDate: string; reado
 /** "December 2026" for a day number. */
 export function monthLabel(day: number): string {
   return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", month: "long", year: "numeric" }).format(day * 86_400_000);
-}
-
-/** "08:00 to 09:00" in the station's time zone. */
-export function timeRange(startUtcMs: number, endUtcMs: number, timeZone: string): string {
-  const time = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit" });
-  return `${time.format(startUtcMs)} to ${time.format(endUtcMs)}`;
 }
 
 /** An airing cut to one day, in minutes after midnight on the station's clock. */
