@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { auditPageFromAnswer, auditPath, type AuditFilter, type AuditRow } from "./auditApi";
-import { stationFetch } from "../../../entities/station/stationFetch";
+import { sessionFetch } from "../../../entities/session/sessionFetch";
 
 export type AuditState =
   | { readonly status: "loading" }
@@ -9,7 +9,7 @@ export type AuditState =
 
 async function fetchPage(path: string, signal: AbortSignal) {
   try {
-    const response = await stationFetch(path, { credentials: "same-origin", signal });
+    const response = await sessionFetch(path, { credentials: "same-origin", signal });
     return response.status === 200 ? auditPageFromAnswer(await response.json().catch(() => null)) : null;
   } catch (error) {
     if (signal.aborted) throw error;

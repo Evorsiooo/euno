@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { updatesFromAnswer, type UpdatesStatus } from "./updates";
-import { stationFetch } from "../../../entities/station/stationFetch";
+import { sessionFetch } from "../../../entities/session/sessionFetch";
 
 export type StatusLoad = { readonly status: "loading" } | { readonly status: "error" } | { readonly status: "ready"; readonly value: UpdatesStatus };
 
@@ -10,7 +10,7 @@ export function useUpdates(round = 0): StatusLoad {
   useEffect(() => {
     const controller = new AbortController();
     setLoad({ status: "loading" });
-    stationFetch("/api/admin/updates", { credentials: "same-origin", signal: controller.signal })
+    sessionFetch("/api/admin/updates", { credentials: "same-origin", signal: controller.signal })
       .then(async (response) => (response.status === 200 ? updatesFromAnswer(await response.json().catch(() => null)) : null))
       .then((value) => setLoad(value === null ? { status: "error" } : { status: "ready", value }))
       .catch(() => {

@@ -1,6 +1,6 @@
 import { field } from "../../../entities/session/json";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { stationFetch } from "../../../entities/station/stationFetch";
+import { sessionFetch } from "../../../entities/session/sessionFetch";
 
 export type ChangePasswordOutcome = "done" | "refused" | "invalid" | "rate_limited" | "unavailable";
 
@@ -45,7 +45,7 @@ export function useChangePassword(): {
     running.current = controller;
     setPending(true);
     setOutcome(null);
-    stationFetch("/api/auth/change-password", {
+    sessionFetch("/api/auth/change-password", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ currentPassword, newPassword }),

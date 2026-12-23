@@ -1,6 +1,6 @@
 import { field } from "../../../entities/session/json";
 import type { UserRole } from "../../../entities/session/roles";
-import { stationFetch } from "../../../entities/station/stationFetch";
+import { sessionFetch } from "../../../entities/session/sessionFetch";
 
 export type UserRow = {
   readonly username: string;
@@ -28,7 +28,7 @@ export type UserOutcome =
 /** Sends one request. Gives null when the network failed; a cancelled request rejects so the caller can ignore it. */
 export async function send(method: "GET" | "POST", path: string, body: unknown, signal: AbortSignal): Promise<Reply | null> {
   try {
-    const response = await stationFetch(path, {
+    const response = await sessionFetch(path, {
       method,
       headers: body === undefined ? {} : { "content-type": "application/json" },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
