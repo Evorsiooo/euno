@@ -5,6 +5,11 @@ import { allowedByCaps, hasCaps, type PlayCaps } from "../../modules/compliance/
 import { complianceServerModule } from "../../modules/compliance/server";
 import { anyOpen, claim, openSongs, waiting } from "../../modules/requests/server/store";
 import { SERVER_MODULES } from "../../modules/server";
+import { callInsServerModule } from "../../modules/call-ins/server";
+import { countryOf, isBlocked } from "../../modules/compliance/server/geo";
+import { addBusinessDays } from "../../modules/compliance/ui/days";
+import { unanswered } from "../../app/widgets/module-slot";
+import { complianceClientModule } from "../../modules/compliance/ui";
 import { listenersAt, playsPage, tuningHours } from "../../modules/compliance/server/reports";
 import { complianceSettings, US_LIMITS } from "../../modules/compliance/server/settings";
 import { saveRights } from "../../modules/compliance/server/store";
@@ -20,7 +25,7 @@ import { moduleAdjustments, moduleContext, moduleMigrations } from "../../worker
 import { makeServices } from "../worker/support/services";
 
 const ORIGIN = "https://euno.test";
-const MODULES = [analyticsServerModule, complianceServerModule];
+const MODULES = [analyticsServerModule, complianceServerModule, callInsServerModule];
 const TRACK = "00000000-0000-4000-8000-000000000001";
 const NOW = 1_000_000_000;
 
@@ -158,5 +163,54 @@ describe("a track off the air and song requests", () => {
     expect(await waiting(db, "default", rules, 200)).toHaveLength(0);
     expect(await claim(db, "r", "queued")).toBeNull();
     expect(await claim(db, "r", "removed")).not.toBeNull();
+  });
+});
+
+describe("blocking countries", () => {
+  const from = (headers: Record<string, string>, cf?: unknown) => Object.assign(new Request(ORIGIN, { headers }), cf === undefined ? {} : { cf });
+  const rules = { blockedCountryCodes: "de, FR", countryHeaderName: "x-country" };
+
+  it("reads the host's country first, then the named header, and never refuses the unknown", () => {
+    expect(countryOf(from({ "x-country": "de" }, { country: "US" }), "x-country")).toBe("US");
+    expect(countryOf(from({ "x-country": "de" }), "x-country")).toBe("DE");
+    expect(countryOf(from({}), "not a header")).toBeNull();
+    expect(isBlocked(from({ "x-country": "fr" }), rules)).toBe(true);
+    expect(isBlocked(from({}), rules)).toBe(false);
+    expect(isBlocked(from({ "x-country": "fr" }), { ...rules, blockedCountryCodes: "" })).toBe(false);
+  });
+
+  it("refuses the listening routes there, only while the module is on", async () => {
+    const t = await station();
+    await t.context.writeSettings(complianceSettings, { ...complianceSettings.defaults, ...rules });
+    const ask = () => t.app.request(`${ORIGIN}/api/timeline`, { headers: { "x-country": "DE" } });
+    expect((await ask()).status).toBe(403);
+    // A caller hears the show in the voice room, so calling in is refused there too.
+    const call = await t.app.request(`${ORIGIN}/api/modules/call-ins/join`, { method: "POST", headers: { "x-country": "DE", "content-type": "application/json" }, body: "{}" });
+    expect(call.status).toBe(403);
+    expect((await t.app.request(`${ORIGIN}/api/health`, { headers: { "x-country": "DE" } })).status).toBe(200);
+    await t.services.settings.save("modules", { enabled: [] });
+    expect((await ask()).status).not.toBe(403);
+  });
+});
+
+describe("complaints, contact and the consent question", () => {
+  it("counts business days past a weekend", () => {
+    // 2026-12-18 is a Friday.
+    expect([addBusinessDays("2026-12-18", 1), addBusinessDays("2026-12-18", 10)]).toEqual(["2026-12-21", "2027-01-01"]);
+  });
+
+  it("keeps complaints to admins and shows the contact to everyone", async () => {
+    const t = await station();
+    expect((await t.app.request(`${ORIGIN}/api/modules/compliance/claims`)).status).toBe(401);
+    await t.context.writeSettings(complianceSettings, { ...complianceSettings.defaults, copyrightContact: " legal@example.org " });
+    const reply = await t.app.request(`${ORIGIN}/api/modules/compliance/public-info`);
+    expect(await reply.json()).toEqual({ ok: true, contact: "legal@example.org" });
+  });
+
+  it("asks only for a module that says it needs consent", () => {
+    expect(unanswered([complianceClientModule], () => false)).toEqual([]);
+    const asking = { ...complianceClientModule, consent: "May we?" };
+    expect(unanswered([asking], () => false)).toEqual([{ id: "compliance", text: "May we?" }]);
+    expect(unanswered([asking], () => true)).toEqual([]);
   });
 });

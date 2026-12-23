@@ -6,7 +6,8 @@ import { complianceManifest as manifest } from "../manifest";
 import { capped, hasCaps } from "../separation";
 import { playsPage, tuningHours } from "./reports";
 import { complianceSettings, US_LIMITS } from "./settings";
-import { COMPLIANCE_TABLES, rightsOf, saveRights } from "./store";
+import { isBlocked } from "./geo";
+import { CLAIMS_TABLES, claims, COMPLIANCE_TABLES, rightsOf, saveClaim, saveRights } from "./store";
 
 const CHANNEL = "default";
 const DAY_MS = 86_400_000;
@@ -119,11 +120,67 @@ function reportRoutes<TBindings>(context: ModuleContext): readonly RegisteredRou
   ];
 }
 
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const claim = z.object({
+  id: z.string().uuid(),
+  receivedDay: day,
+  claimant: z.string().trim().min(1).max(200),
+  about: z.string().trim().min(1).max(1_000),
+  counterDay: z.union([z.literal(""), day]),
+  closed: z.boolean(),
+});
+
+function claimRoutes<TBindings>(context: ModuleContext): readonly RegisteredRoute<TBindings>[] {
+  return [
+    defineRoute({
+      method: "GET",
+      path: `${manifest.apiPrefix}/claims`,
+      auth: admin,
+      authorize: mayManage,
+      rateLimit: moduleRateLimit(manifest.id, complianceSettings, "read"),
+      inputSchema: z.object({}),
+      handler: async () => {
+        const { claimsListed } = await context.readSettings(complianceSettings);
+        return Response.json({ ok: true, claims: await claims(context.database, claimsListed) }, noStore);
+      },
+    }),
+    defineRoute({
+      method: "POST",
+      path: `${manifest.apiPrefix}/claims/save`,
+      auth: admin,
+      authorize: mayManage,
+      rateLimit: moduleRateLimit(manifest.id, complianceSettings, "write"),
+      inputSchema: claim,
+      audit: ({ input }) => ({ action: "legal.claim_save", target: input.id }),
+      handler: async ({ input }) => {
+        await saveClaim(context.database, input);
+        return Response.json({ ok: true }, noStore);
+      },
+    }),
+    defineRoute({
+      method: "GET",
+      path: `${manifest.apiPrefix}/public-info`,
+      auth: { mode: "public" },
+      authorize: () => true,
+      rateLimit: { mode: "cacheable-read", cacheControl: "public, max-age=300" },
+      inputSchema: z.object({}),
+      handler: async () => {
+        const { copyrightContact } = await context.readSettings(complianceSettings);
+        return Response.json({ ok: true, contact: copyrightContact.trim() }, { headers: { "cache-control": "public, max-age=300" } });
+      },
+    }),
+  ];
+}
+
 export const complianceServerModule: ServerModule = {
   manifest,
   settings: complianceSettings,
-  migrations: [{ tag: "compliance/0001_create", sql: COMPLIANCE_TABLES }],
-  routes: <TBindings,>(context: ModuleContext) => [...trackRoutes<TBindings>(context), ...reportRoutes<TBindings>(context)],
+  migrations: [
+    { tag: "compliance/0001_create", sql: COMPLIANCE_TABLES },
+    { tag: "compliance/0002_claims", sql: CLAIMS_TABLES },
+  ],
+  routes: <TBindings,>(context: ModuleContext) => [...trackRoutes<TBindings>(context), ...reportRoutes<TBindings>(context), ...claimRoutes<TBindings>(context)],
+  mayListen: async (context, request) => !isBlocked(request, await context.readSettings(complianceSettings)),
   autoDj: async (context) => {
     const settings = await context.readSettings(complianceSettings);
     const caps = { ...settings, windowMs: settings.limitWindowMinutes * 60_000 };

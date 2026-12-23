@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useStation } from "../entities/station/station";
 import { menuOf, NAVIGATION, type NavEntry, type ShellId } from "../navigation/registry";
-import { useFilledSlots } from "../widgets/module-slot";
+import { ConsentQuestion, useFilledSlots } from "../widgets/module-slot";
 import { Drawer } from "../shared/ui/drawer";
 import { IconButton } from "../shared/ui/button";
 import { navigate } from "../navigation/location";
@@ -126,6 +126,7 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
           ) : null}
           {view === "public" ? (
             <div className="sticky bottom-0 z-3">
+              <ConsentQuestion />
               <Slot id="player.bar">
                 <PlayerBar onNavigate={navigate} />
               </Slot>
