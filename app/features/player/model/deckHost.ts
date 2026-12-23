@@ -1,6 +1,8 @@
 import { mediaMs, type DeckId, type MonoMs, type PlaybackCommand, type PlaybackEvent } from "../../../../core";
-import type { AudioContextLike, DeckElement, DeckTimers, GainLike, LevelSource, SoundSource } from "./audioParts";
+import type { AudioContextLike, DeckElement, DeckTimers, GainLike, LevelSource } from "./audioParts";
+import { wireExactStart, type ExactStart, type ExactStartOptions } from "./exactStart";
 import { equalPower } from "./fadeCurve";
+import { Jingles } from "./jingles";
 
 export type { AudioContextLike, DeckElement, DeckTimers, GainLike };
 
@@ -22,6 +24,8 @@ export interface DeckHostOptions {
   readonly canPreservePitch: boolean;
   /** How late the output device plays, from `outputDelayMs`; `null` when the browser cannot say right now. */
   readonly outputDelayMs?: () => number | null;
+  /** Decoded starts for tracks with no lead-in (see `exactStart.ts`); without it they start by timer. */
+  readonly exactStart?: Pick<ExactStartOptions, "fetchHead" | "settings" | "allowed" | "requestTimeoutSeconds">;
 }
 
 type DeckCommand = Extract<
@@ -41,6 +45,7 @@ export class DeckHost {
    */
   private outputDelay = 0;
   private readonly gains: Record<DeckId, { readonly gain: GainLike }>;
+  private readonly exact: ExactStart | null;
   private readonly master: { readonly gain: GainLike; connect(next: unknown): unknown };
   /** After the volume: lowers the music under a live voice. */
   private readonly duck: { readonly gain: GainLike; connect(next: unknown): unknown };
@@ -49,9 +54,7 @@ export class DeckHost {
   readonly output: unknown;
   /** Reads the loudness of `output`, or `null` where the browser cannot. */
   readonly meter: LevelSource | null = null;
-  private readonly jingles = new Set<SoundSource>();
-  /** Grows when jingles are stopped, so one still being decoded does not start afterwards. */
-  private jingleRun = 0;
+  private readonly jingles: Jingles;
   private readonly generation: Record<DeckId, number> = { A: 0, B: 0 };
   private readonly expectedPause: Record<DeckId, boolean> = { A: false, B: false };
   private readonly rampTimer: Partial<Record<DeckId, number>> = {};
@@ -64,12 +67,14 @@ export class DeckHost {
     const { context, elements } = options;
     // Each deck has its own gain (fades run on the audio clock); both go through one master gain (the volume).
     this.master = context.createGain();
-    const makeGain = (deck: DeckId): { readonly gain: GainLike } => {
+    const makeGain = (): { readonly gain: GainLike; connect(next: unknown): unknown } => {
       const node = context.createGain();
-      context.createMediaElementSource(elements[deck]).connect(node).connect(this.master);
+      node.connect(this.master);
       return node;
     };
-    this.gains = { A: makeGain("A"), B: makeGain("B") };
+    const gains = { A: makeGain(), B: makeGain() };
+    this.gains = gains;
+    const sources = { A: context.createMediaElementSource(elements.A), B: context.createMediaElementSource(elements.B) };
     const output = context.createGain();
     output.connect(context.destination);
     this.output = output;
@@ -83,6 +88,8 @@ export class DeckHost {
     // Jingles go past the gain that lowers the music, and follow the volume.
     this.pads = context.createGain();
     this.pads.connect(output);
+    this.jingles = new Jingles(context, this.pads);
+    this.exact = wireExactStart(options.exactStart && { ...options.exactStart, context, timers: options.timers, elements, leadInMs: options.preRollMs }, context, sources, gains);
     for (const deck of ["A", "B"] as const) this.listen(deck);
     context.addEventListener("statechange", () => {
       // Audio that comes back by itself (the end of a call) picks up again; a listener who was stopped stays stopped.
@@ -105,32 +112,13 @@ export class DeckHost {
   }
 
   /** Plays a jingle over the music at the listener's volume. Resolves when it has finished or been stopped, or at once when it cannot be played. */
-  async playJingle(data: ArrayBuffer): Promise<void> {
-    const { context } = this.o;
-    if (context.state !== "running" || context.decodeAudioData === undefined || context.createBufferSource === undefined) return;
-    const run = this.jingleRun;
-    try {
-      const source = context.createBufferSource() as SoundSource;
-      source.buffer = await context.decodeAudioData(data);
-      if (run !== this.jingleRun) return;
-      source.connect(this.pads);
-      this.jingles.add(source);
-      await new Promise<void>((resolve) => {
-        source.onended = () => {
-          this.jingles.delete(source);
-          resolve();
-        };
-        source.start();
-      });
-    } catch {
-      // Not a sound this browser can read: the music goes on.
-    }
+  playJingle(data: ArrayBuffer): Promise<void> {
+    return this.jingles.play(data);
   }
 
   /** The listener stopped listening: nothing of a jingle goes on. */
   stopJingles(): void {
-    this.jingleRun += 1;
-    for (const source of this.jingles) source.stop();
+    this.jingles.stop();
   }
 
   /** Whether this device can change speed without changing pitch (tempo matching needs it). */
@@ -140,14 +128,18 @@ export class DeckHost {
 
   private listen(deck: DeckId): void {
     const el = this.o.elements[deck];
-    el.addEventListener("timeupdate", () =>
-      this.o.send((now) => ({ type: "deck_progress", now, deck, generation: this.generation[deck], mediaMs: mediaMs(Math.max(0, el.currentTime * 1_000 - this.outputDelay)) })),
-    );
+    el.addEventListener("timeupdate", () => {
+      this.exact?.check(deck);
+      // While a decoded head is what is heard, the machine is told where that is, not the silent element.
+      const at = this.exact?.positionMs(deck) ?? el.currentTime * 1_000;
+      this.o.send((now) => ({ type: "deck_progress", now, deck, generation: this.generation[deck], mediaMs: mediaMs(Math.max(0, at - this.outputDelay)) }));
+    });
     el.addEventListener("error", () =>
       this.o.send((now) => ({ type: "deck_error", now, deck, generation: this.generation[deck], code: "network", randomUnit: this.o.random() })),
     );
     el.addEventListener("pause", () => {
       if (!this.expectedPause[deck] && !el.ended) {
+        this.exact?.cancel(deck);
         this.o.send((now) => ({ type: "deck_paused", now, deck, generation: this.generation[deck] }));
       }
     });
@@ -236,6 +228,7 @@ export class DeckHost {
     // error, so the storage must also allow the site to read its files (CORS).
     el.crossOrigin = "anonymous";
     el.src = cmd.item.mediaUrl;
+    this.exact?.prepare(cmd.deck, { url: cmd.item.mediaUrl, positionMs: cmd.startPositionMs, durationMs: cmd.item.durationMs, tempoRatio: cmd.item.tempoRatio });
     el.addEventListener(
       "canplay",
       () => {
@@ -268,6 +261,8 @@ export class DeckHost {
       this.o.timers.clearTimeout(this.startTimer[deck] ?? 0);
     }
     el.pause();
+    if (release) this.exact?.release(deck);
+    else this.exact?.cancel(deck);
     if (release) {
       el.removeAttribute("src");
       el.load();
@@ -294,6 +289,7 @@ export class DeckHost {
   /** Undoes a fade that was only planned: the start is dropped and the outgoing deck keeps its level. */
   private cancelTransition(toDeck: DeckId): void {
     this.o.timers.clearTimeout(this.startTimer[toDeck] ?? 0);
+    this.exact?.cancel(toDeck);
     const planned = this.outgoing[toDeck];
     if (planned === undefined) return;
     const gain = this.gains[planned.deck].gain;
@@ -326,6 +322,7 @@ export class DeckHost {
     this.outgoing[cmd.toDeck] = { deck: cmd.fromDeck, gain: cmd.fromGain };
     ramp(cmd.toDeck, 0, cmd.toGain);
     ramp(cmd.fromDeck, cmd.fromGain, 0);
+    this.exact?.schedule(cmd.toDeck, when, cmd.toStartPositionMs + missedMs);
     const begin = (positionMs: number): void => {
       if (this.generation[cmd.toDeck] !== cmd.toGeneration) return;
       this.expectedPause[cmd.toDeck] = false;

@@ -24,6 +24,7 @@ import { surroundingItems } from "./surroundingItems";
 import { limitedRequest } from "./limitedRequest";
 import { DeckHost, type AudioContextLike, type DeckElement, type DeckTimers } from "./deckHost";
 import { outputDelayMs } from "./outputDelay";
+import { exactStartParts, type FetchHead } from "./exactStart";
 import { PLAYER_FALLBACK, type PlayerSettings } from "./playerSettings";
 
 /** Where the player gets its two reads. The address of each is the host page's business. */
@@ -34,18 +35,13 @@ export interface PlayerSources {
   fetchServerTime(channelId: string, signal: AbortSignal): Promise<number>;
 }
 
-/** What the page tells the session about itself. Tests pass fakes. */
-export interface PlayerPage {
-  /** Calls `run` when the tab becomes visible or the network comes back. Returns the way to stop. */
-  onWake(run: () => void): () => void;
-}
-
 export interface PlaybackSessionOptions {
   readonly channelId: string;
   readonly engineProfile?: BrowserEngineProfile;
   readonly settings?: PlayerSettings;
   readonly sources: PlayerSources;
-  readonly page: PlayerPage;
+  /** What the page tells the session: `run` is called when the tab becomes visible or the network comes back. */
+  readonly page: { onWake(run: () => void): () => void };
   readonly elements: { readonly A: DeckElement; readonly B: DeckElement };
   readonly context: AudioContextLike;
   readonly timers: DeckTimers;
@@ -53,6 +49,8 @@ export interface PlaybackSessionOptions {
   readonly random: () => number;
   /** Whether this device keeps pitch when speed changes; where it does not, tempo matching is switched off. */
   readonly canPreservePitch: boolean;
+  /** Reads the start of a file for an exact start; `fetch` with a range unless a test gives its own. */
+  readonly fetchHead?: FetchHead;
 }
 
 /** What the screen shows. It holds no internals. */
@@ -113,6 +111,7 @@ export class PlaybackSession {
       rampStepMs: this.settings.rateRampStepMs,
       canPreservePitch: options.canPreservePitch,
       outputDelayMs: () => outputDelayMs(options.context, options.monoNow(), this.clock.snapshot, this.settings.outputMaxLatencyMs),
+      exactStart: exactStartParts(options.fetchHead, () => this.settings, () => this.state.tier.allowFullPcmDecode),
     });
     // A device that cannot keep pitch when speed changes must not do tempo matching (ADR 0001, decision 9).
     if (!options.canPreservePitch) this.setTier(this.state.tier);
@@ -262,6 +261,7 @@ export class PlaybackSession {
     this.host.stopJingles();
     if (this.closed) return;
     this.dispatch((now) => ({ type: "user_pause", now }));
+    this.host.close();
     this.closed = true;
     this.o.timers.clearTimeout(this.wakeTimer ?? 0);
     this.o.timers.clearInterval(this.afkTimer ?? 0);

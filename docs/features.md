@@ -25,6 +25,7 @@ Anything not listed here for V1 is **out of V1 scope** until it is approved and 
   - Clock resync at once when the tab wakes (`visibilitychange`) or the network returns (`online`); readings from before are dropped when the first good new one arrives.
 - **Dual-Deck Playback & Automix:**
   - Gapless dual-deck playback and crossfades at cue points. All planning data comes from the Admin's `Prepare` step: listeners run no ML and decode no full tracks to plan a fade.
+  - A track with no lead-in starts exactly: its first seconds are fetched and decoded while it preloads and played on the audio clock, then the audio element takes over. Full and visual-trim tiers only; otherwise it starts by timer. Not yet tried on real devices ([ADR 0001](decisions/0001-core-broadcast-architecture.md), decision 6).
   - Tempo matching is built but not yet checked on real devices ([ADR 0001](decisions/0001-core-broadcast-architecture.md), decision 9).
   - Absolute EBU R128 loudness leveling against a configurable station target LUFS.
   - Drift correction with browser-specific guards (WebKit premature seeks, coarse rate nudging on Firefox).

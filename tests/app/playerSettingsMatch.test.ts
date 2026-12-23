@@ -26,3 +26,14 @@ it("the player's clock fallbacks are the server's starting values", () => {
   expect(PLAYER_FALLBACK.clockHistorySize).toBe(d.outputHistorySize);
   expect(PLAYER_FALLBACK.outputMaxLatencyMs).toBe(d.outputMaxLatencyMs);
 });
+
+it("the exact-start fallbacks are the server's starting values", () => {
+  const d = PLAYER_GROUP.defaults;
+  expect(PLAYER_FALLBACK.exactStart).toEqual({
+    headMs: d.exactStartHeadMs,
+    maxKb: d.exactStartMaxKb,
+    toleranceMs: d.exactStartToleranceMs,
+    swapMs: d.exactStartSwapMs,
+    checkMs: d.exactStartCheckMs,
+  });
+});

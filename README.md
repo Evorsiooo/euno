@@ -87,7 +87,7 @@ It listens on port 8080 and keeps its database in `data/euno.db` and its audio a
 - Use it over HTTPS. For a plain `http://` test on another machine, set `SESSION_COOKIE_SECURE=false`.
 - Behind a proxy, set `CLIENT_ADDRESS_HEADER`, or all visitors share one rate limit.
 - No storage setup is needed. Uploads stop at 10 GB until you raise the cap in Admin, Settings, Storage.
-- To keep files in S3-compatible storage instead, set the `S3_*` values. The bucket must allow `GET` and `PUT` from your site, with the headers `content-type` and `if-none-match` (CORS). On a host that throws its disk away at restarts, this is required, or the files are lost.
+- To keep files in S3-compatible storage instead, set the `S3_*` values. The bucket must allow `GET` and `PUT` from your site, with the headers `content-type` and `if-none-match` (CORS). Allow `range` too, so a player whose browser asks first can still start tracks exactly. On a host that throws its disk away at restarts, this is required, or the files are lost.
 - A proxy in front must accept request bodies as large as your largest track (100 MB unless changed).
 - Running more than one copy needs a shared database and S3 storage; say how many with `INSTANCE_COUNT`.
 

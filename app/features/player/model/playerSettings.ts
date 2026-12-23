@@ -6,6 +6,7 @@ import {
   type PlaybackMachineConfig,
   type TierLadderConfig,
 } from "../../../../core";
+import type { ExactStartSettings } from "./exactStart";
 import { field } from "../../../entities/session/json";
 
 /** What the player reads from the public settings answer (`GET /api/station-settings`). */
@@ -27,6 +28,8 @@ export type PlayerSettings = {
   readonly clockHistorySize: number;
   /** The largest output delay the fades are moved ahead by; `0` switches that off. */
   readonly outputMaxLatencyMs: number;
+  /** Decoded starts for tracks with no lead-in. */
+  readonly exactStart: ExactStartSettings;
   /** The fade when playback moves to another tab. */
   readonly handoffFadeMs: number;
   /** When a struggling device drops to a lighter mix; missing values keep the ladder's own. */
@@ -53,6 +56,7 @@ export const PLAYER_FALLBACK: PlayerSettings = {
   clockTrackMaxRttMs: DEFAULT_MAX_RTT_MS,
   clockHistorySize: DEFAULT_MAX_HISTORY,
   outputMaxLatencyMs: 1_000,
+  exactStart: { headMs: 5_000, maxKb: 256, toleranceMs: 30, swapMs: 30, checkMs: 100 },
   handoffFadeMs: 300,
   tiers: {},
   healthSampleMs: 5_000,
@@ -125,6 +129,17 @@ function numbersOf(source: unknown, keys: readonly string[]): Record<string, num
 
 type ClockKeys = "clockSamples" | "clockMaxRttMs" | "clockStaleAfterMs" | "clockTrackMaxRttMs" | "clockHistorySize" | "outputMaxLatencyMs";
 
+function exactStartFrom(player: unknown): ExactStartSettings {
+  const d = PLAYER_FALLBACK.exactStart;
+  return {
+    headMs: integerIn(field(player, "exactStartHeadMs"), 0) ?? d.headMs,
+    maxKb: integerIn(field(player, "exactStartMaxKb"), 1) ?? d.maxKb,
+    toleranceMs: integerIn(field(player, "exactStartToleranceMs"), 1) ?? d.toleranceMs,
+    swapMs: integerIn(field(player, "exactStartSwapMs"), 1) ?? d.swapMs,
+    checkMs: integerIn(field(player, "exactStartCheckMs"), 1) ?? d.checkMs,
+  };
+}
+
 /** The player's share of the `clocks` group. */
 function clockSettingsFrom(clocks: unknown): Pick<PlayerSettings, ClockKeys> {
   return {
@@ -161,6 +176,7 @@ export function playerSettingsFromAnswer(body: unknown): PlayerSettings {
     deckPreRollMs: numberIn(field(player, "deckPreRollMs"), 0, Number.MAX_SAFE_INTEGER) ?? PLAYER_FALLBACK.deckPreRollMs,
     rateRampStepMs: numberIn(field(player, "rateRampStepMs"), 1, Number.MAX_SAFE_INTEGER) ?? PLAYER_FALLBACK.rateRampStepMs,
     ...clockSettingsFrom(clocks),
+    exactStart: exactStartFrom(player),
     handoffFadeMs: numberIn(field(field(body, "settings", "tabOwnership"), "handoffFadeMs"), 0, 10_000) ?? PLAYER_FALLBACK.handoffFadeMs,
     tiers: numbersOf(field(body, "settings", "deviceTiers"), TIER_KEYS),
     healthSampleMs: numberIn(field(field(body, "settings", "deviceTiers"), "sampleIntervalMs"), 1_000, 600_000) ?? PLAYER_FALLBACK.healthSampleMs,
