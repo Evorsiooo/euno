@@ -1,4 +1,3 @@
-import { timedFetch } from "../../../entities/station/stationFetch";
 import { useEffect, useState } from "react";
 import { field } from "../../../entities/session/json";
 
@@ -7,7 +6,7 @@ export function useExternalSignIn(): string | null {
   const [label, setLabel] = useState<string | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    timedFetch("/api/auth/rules", { credentials: "same-origin", signal: controller.signal })
+    fetch("/api/auth/rules", { credentials: "same-origin", signal: controller.signal })
       .then((response) => (response.ok ? response.json() : null))
       .then((body: unknown) => {
         const found = field(body, "external", "label");

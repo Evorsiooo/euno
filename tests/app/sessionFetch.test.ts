@@ -7,8 +7,6 @@ const WITHOUT_SIGN_IN = [
   "app/entities/session/sessionFetch.ts",
   "app/entities/session/rules.ts",
   "app/entities/station/station.ts",
-  // `timedFetch`, for the requests that need no sign-in.
-  "app/entities/station/stationFetch.ts",
   "app/entities/picture/picture.ts",
   "app/features/account/model/sessionStore.ts",
   "app/features/auth/model/authRequest.ts",

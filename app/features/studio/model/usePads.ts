@@ -1,4 +1,3 @@
-import { timedFetch } from "../../../entities/station/stationFetch";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PadSound } from "./airMix";
 import { padsFor, readJingles, readPadChoice, writePadChoice, type Jingle, type PadChoice } from "./pads";
@@ -30,7 +29,7 @@ export function usePads() {
   const file = useCallback((jingle: Jingle): Promise<ArrayBuffer | null> => {
     const held = files.current.get(jingle.url);
     if (held !== undefined) return held;
-    const next = timedFetch(jingle.url, { credentials: "omit" })
+    const next = fetch(jingle.url, { credentials: "omit" })
       .then((response) => (response.ok ? response.arrayBuffer() : null))
       .catch(() => null)
       .then((data) => {

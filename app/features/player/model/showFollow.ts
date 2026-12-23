@@ -1,4 +1,3 @@
-import { timedFetch } from "../../../entities/station/stationFetch";
 import { useEffect, useState } from "react";
 import { field } from "../../../entities/session/json";
 import { createDeskMix } from "../../../entities/desk/deskMix";
@@ -45,7 +44,7 @@ function newPads(body: unknown, after: number): readonly PadPress[] {
  * Returns the way to stop.
  */
 export function followShow(options: ShowFollowOptions): () => void {
-  const run: typeof fetch = options.fetch ?? ((input, init) => timedFetch(input, init));
+  const run: typeof fetch = options.fetch ?? ((input, init) => fetch(input, init));
   const stopped = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let seen = "";
@@ -120,7 +119,7 @@ export function followShow(options: ShowFollowOptions): () => void {
 
 /** Plays a pad's file at the listener's volume, with the music lowered under it. A file that cannot be had is left out. */
 async function playPad(url: string, musicGain: number): Promise<void> {
-  const response = await timedFetch(url, { credentials: "omit" }).catch(() => null);
+  const response = await fetch(url, { credentials: "omit" }).catch(() => null);
   if (response?.ok !== true) return;
   const data = await response.arrayBuffer().catch(() => null);
   if (data !== null) await currentSession()?.playJingle(data, musicGain);

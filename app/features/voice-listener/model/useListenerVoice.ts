@@ -1,4 +1,3 @@
-import { timedFetch } from "../../../entities/station/stationFetch";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useStation } from "../../../entities/station/station";
 import { ListenerVoiceClient, type ListenerVoiceStatus } from "./client";
@@ -51,7 +50,7 @@ export function useListenerVoice(channelId: string, enabled: boolean, loadDriver
   useEffect(() => {
     if (!everWanted) return;
     const controller = new AbortController();
-    timedFetch("/api/station-settings", { credentials: "same-origin", signal: controller.signal })
+    fetch("/api/station-settings", { credentials: "same-origin", signal: controller.signal })
       .then(async (response) => {
         if (response.status !== 200) return;
         const body: unknown = await response.json().catch(() => null);
