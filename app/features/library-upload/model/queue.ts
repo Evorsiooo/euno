@@ -105,7 +105,7 @@ export class UploadQueue {
     return ids;
   }
 
-  /** The track a finished file became, or null (not finished, failed, or already stored: the server does not say which track that is). */
+  /** The track a finished file became or already was, or null (not finished or failed). */
   trackIdOf(id: string): string | null {
     return this.tracks.get(id) ?? null;
   }
@@ -214,6 +214,11 @@ export class UploadQueue {
     }
   }
 
+  private stored(entry: Entry, trackId: string | undefined): void {
+    if (trackId !== undefined) this.tracks.set(entry.row.id, trackId);
+    this.set(entry, { status: "done", message: MESSAGES.alreadyStored, percent: null });
+  }
+
   /** Marks files that need no upload and returns the ones that do. */
   private applyStart(ready: readonly Entry[], answers: readonly StartAnswer[]): Entry[] {
     const sending: Entry[] = [];
@@ -221,7 +226,7 @@ export class UploadQueue {
       // The server answers in the order of the request; the hash check guards against a mismatch.
       const answer = answers[index]?.hash === entry.prepared?.hash ? answers[index] : undefined;
       if (answer === undefined) this.fail(entry, MESSAGES.requestFailed);
-      else if (answer.status === "exists") this.set(entry, { status: "done", message: MESSAGES.alreadyStored, percent: null });
+      else if (answer.status === "exists") this.stored(entry, answer.trackId);
       else if (answer.status === "refused") this.fail(entry, startReason(answer.reason));
       else {
         entry.upload = { id: answer.uploadId, url: answer.uploadUrl, contentType: answer.contentType };

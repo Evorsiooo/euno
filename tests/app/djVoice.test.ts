@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createMicControl } from "../../app/features/studio/model/mic";
-import type { Publisher } from "../../app/features/studio/model/publish/types";
+import type { Publisher } from "../../app/entities/voice/publish/types";
 import type { StudioState } from "../../app/features/studio/model/session";
 import { createDjVoice } from "../../app/features/studio/model/voice";
 import type { VoiceApi, VoiceState } from "../../app/features/studio/model/voiceApi";

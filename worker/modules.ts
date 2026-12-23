@@ -51,6 +51,22 @@ export async function moduleLimit(
   return (values[field] as { maxRequests: number; windowSeconds: number } | undefined) ?? null;
 }
 
+/** The one channel of this version. */
+const CHANNEL = "default";
+
+function voiceFor(services: AppServices): ModuleContext["voice"] {
+  const shows = services.voiceShows;
+  if (shows === undefined || shows === null) return null;
+  return {
+    show: () => shows.currentShow(CHANNEL),
+    join: async (participantId) => {
+      const outcome = await shows.joinAsCaller(CHANNEL, participantId);
+      return outcome.status === "joined" ? outcome.join : null;
+    },
+    remove: (providerId, roomRef, member) => shows.removeFrom(providerId, roomRef, member),
+  };
+}
+
 /**
  * Starts the after-request work of the modules that watch this path. Each module's runner is made once, so it can
  * remember when it last looked.
@@ -102,6 +118,7 @@ export function moduleContext(services: AppServices, modules: readonly ServerMod
   const { queue = NO_QUEUE, coverUrls = NO_COVERS, ingest = NO_INGEST, vault = vaultOf(null), app = NO_API } = host;
   const context: ModuleContext = {
     senderKey,
+    voice: voiceFor(services),
     describeTracks: async (ids) => {
       if (ids.length === 0) return new Map();
       const { rows } = await services.usage.database.query<{ id: string; title: string; artist: string }>(

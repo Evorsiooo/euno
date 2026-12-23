@@ -1,4 +1,4 @@
-import type { Coordinator, JoinDescriptor, ParticipantRole } from "../platform/contracts";
+import type { Coordinator, JoinDescriptor, ParticipantRole, RoomMember } from "../platform/contracts";
 import {
   VoiceTransportError,
   type SqlVoiceSessionStore,
@@ -241,13 +241,34 @@ export class VoiceShowService {
     return this.logged("co-host join", () => this.runGuestJoin(channelId, participantId, "cohost"));
   }
 
+  /** A caller the DJ put on air: like a co-host they may speak, and their whole join is counted. */
+  joinAsCaller(channelId: string, participantId: string): Promise<ListenerOutcome> {
+    return this.logged("caller join", () => this.runGuestJoin(channelId, participantId, "guest"));
+  }
+
+  /** The running show, or null. `providerId` is null while it cannot take another voice. */
+  currentShow(channelId: string): Promise<{ readonly id: string; readonly providerId: string | null } | null> {
+    return this.logged("live look", async () => {
+      const { sessionIdleSeconds } = await this.voiceSettings();
+      const stored = await this.liveShow(channelId, sessionIdleSeconds);
+      if (stored === null || stored.state.activeProviderId === null) return null;
+      const paused = (await this.options.router.plan(stored.state)).listenersPaused;
+      return { id: stored.state.sessionId, providerId: paused ? null : stored.state.activeProviderId };
+    });
+  }
+
+  /** Puts someone out of one of the show's rooms. Never throws for a provider that cannot. */
+  removeFrom(providerId: string, roomRef: string, member: RoomMember): Promise<void> {
+    return this.logged("remove", () => this.options.router.remove(providerId, roomRef, member));
+  }
+
   /** Gives a listener a join if a show is live and its provider has room; otherwise says why not. */
   joinAsListener(channelId: string, participantId: string): Promise<ListenerOutcome> {
     return this.logged("listener join", () => this.runGuestJoin(channelId, participantId, "listener"));
   }
 
   /** A join into a show someone else runs. */
-  private async runGuestJoin(channelId: string, participantId: string, role: "listener" | "cohost"): Promise<ListenerOutcome> {
+  private async runGuestJoin(channelId: string, participantId: string, role: "listener" | "cohost" | "guest"): Promise<ListenerOutcome> {
     const settings = await this.voiceSettings();
     const request = { participantId, role, ttlSeconds: settings.joinTtlSeconds };
     for (let attempt = 0; attempt < settings.saveAttempts; attempt += 1) {
@@ -265,7 +286,7 @@ export class VoiceShowService {
         continue;
       }
       // A listener counts only a short start here; connected time is counted by `listenerHeartbeat`.
-      await this.options.router.recordJoinUsage(result.descriptor, role === "cohost" ? request.ttlSeconds : settings.listenerJoinMinutes * 60);
+      await this.options.router.recordJoinUsage(result.descriptor, role === "listener" ? settings.listenerJoinMinutes * 60 : request.ttlSeconds);
       return { status: "joined", join: result.descriptor };
     }
     throw new VoiceBusyError();

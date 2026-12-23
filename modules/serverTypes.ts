@@ -1,4 +1,4 @@
-import type { AuditAction, Coordinator, Database, FinishItem, FinishResult, ObjectStorage, Permission, PlaylistDraft, SessionPrincipal, StartFile, StartResult } from "../platform/contracts";
+import type { AuditAction, Coordinator, Database, FinishItem, FinishResult, JoinDescriptor, ObjectStorage, Permission, PlaylistDraft, RoomMember, SessionPrincipal, StartFile, StartResult } from "../platform/contracts";
 import type { RateLimitValue, SettingsGroup } from "../platform/settings/fields";
 import type { CoordinatorRateLimitPolicy, RegisteredRoute } from "../worker/http/defineRoute";
 import type { ModuleManifest } from "./types";
@@ -11,6 +11,15 @@ export interface ModuleQueue {
   append(channelId: string, trackId: string): Promise<boolean>;
   /** The DJ on air puts a song next. `not_yours`: somebody else holds the show. `desk`: the decks are on. */
   playNext(channelId: string, trackId: string, userId: string): Promise<"ok" | "not_yours" | "desk" | "unavailable">;
+}
+
+/** The live show's voice room, for a module that brings someone into it (call-ins). */
+export interface ModuleVoice {
+  /** The running show, or null. `providerId` is its voice service, null while it cannot take another voice. */
+  readonly show: () => Promise<{ readonly id: string; readonly providerId: string | null } | null>;
+  /** A join that lets this person speak in the running show, or null when there is none to give. */
+  readonly join: (participantId: string) => Promise<JoinDescriptor | null>;
+  readonly remove: (providerId: string, roomRef: string, member: RoomMember) => Promise<void>;
 }
 
 /** Adding music the way the Library's upload screen does, for a module that brings it in from elsewhere. */
@@ -63,6 +72,8 @@ export interface ModuleApi {
 export interface ModuleContext {
   readonly database: Database;
   readonly coordinator: Coordinator;
+  /** Null when no voice service is set up. */
+  readonly voice: ModuleVoice | null;
   /** Null when the host has no object storage. */
   readonly storage: ObjectStorage | null;
   /**

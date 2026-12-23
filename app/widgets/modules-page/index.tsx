@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CLIENT_MODULES } from "../../../modules/client";
 import { GroupForm } from "../../features/advanced-settings/ui/group-form";
+import { useUploadQueue } from "../../features/library-upload/model/useUploadQueue";
 import { ModulesScreen } from "../../features/modules-page/ui/modules-screen";
 import { parseFields } from "../../entities/settings/fields";
 import type { Described } from "../../entities/settings/useDescribed";
@@ -16,6 +17,14 @@ import { ErrorState } from "../../shared/ui/states";
 import { ModuleSlot } from "../module-slot";
 
 type Load = "loading" | "error" | "none" | Described;
+
+const ADDS_MUSIC = new Set(CLIENT_MODULES.filter(({ manifest }) => manifest.capabilities.includes("library.add")).map(({ manifest }) => manifest.id));
+
+/** A module's part that brings music in, handed the Library's own way of adding it. */
+function AddingPart({ id }: { id: string }) {
+  const { addOne } = useUploadQueue(() => {});
+  return <ModuleSlot id="admin.tab" only={id} addTrack={addOne} />;
+}
 
 const LISTED = CLIENT_MODULES.map(({ manifest }) => ({ id: manifest.id, name: manifest.displayName, description: manifest.description, requires: manifest.requires }));
 
@@ -52,7 +61,7 @@ function details(id: string) {
   return (
     <>
       <ModuleSettings id={id} />
-      <ModuleSlot id="admin.tab" only={id} />
+      {ADDS_MUSIC.has(id) ? <AddingPart id={id} /> : <ModuleSlot id="admin.tab" only={id} />}
     </>
   );
 }
