@@ -11,7 +11,7 @@ import type { StudioSyncOutcome } from "./routes/studio";
 import type { DeskAir, DeskChange } from "./routes/studioNotes";
 
 export interface DeskAirDeps {
-  readonly library: Pick<LibraryRuntime, "track" | "coverUrls">;
+  readonly library: Pick<LibraryRuntime, "track" | "hidden" | "coverUrls">;
   readonly history: Pick<PlayHistory, "heard" | "dropUnheard">;
   readonly sync: (channelId: string) => Promise<StudioSyncOutcome | undefined>;
   readonly name: (userId: string) => Promise<string>;
@@ -54,7 +54,7 @@ async function changed(deps: DeskAirDeps, { channelId, userId, before, after }: 
   const next = heard(after, atUtcMs, tracks);
   const track = next === null ? undefined : tracks.get(next.trackId);
   if (next === null || track === undefined || heard(before, atUtcMs, tracks)?.trackId === next.trackId) return;
-  await deps.history.heard(channelId, { startedAtUtcMs: atUtcMs, trackId: track.id, title: track.title, artist: track.artist, durationMs: track.durationMs, isJingle: false, djName: (await deps.name(userId)) || "DJ" });
+  await deps.history.heard(channelId, { startedAtUtcMs: atUtcMs, trackId: track.id, title: track.title, artist: track.artist, durationMs: track.durationMs, isJingle: await isHidden(deps, track), djName: (await deps.name(userId)) || "DJ" });
 }
 
 async function liveDesk(deps: DeskAirDeps, channelId: string) {
@@ -78,9 +78,11 @@ async function nowPlaying(deps: DeskAirDeps, channelId: string) {
   const track = on === null ? undefined : tracks.get(on.trackId);
   // Silent for less than the dead-air time: listeners hear neither the desk nor Auto-DJ.
   if (track === undefined && (await coveredUntil(deps, desk, at, tracks)) < at) return null;
-  const snapshot: NowPlayingSnapshot = { mode: "live", track: on === null || track === undefined ? null : await shown(deps, track, on.startedAtUtcMs), voiceLive: false };
+  const snapshot: NowPlayingSnapshot = { mode: "live", track: on === null || track === undefined || (await isHidden(deps, track)) ? null : await shown(deps, track, on.startedAtUtcMs), voiceLive: false };
   return { snapshot, updatedAtUtcMs: desk.asOfUtcMs };
 }
+
+const isHidden = async (deps: DeskAirDeps, track: Track): Promise<boolean> => (await deps.library.hidden?.(track)) ?? track.isJingle;
 
 async function shown(deps: DeskAirDeps, track: Track, startedAtUtcMs: number) {
   const coverUrl = (await deps.library.coverUrls?.([track.id]).catch(() => undefined))?.get(track.id) ?? null;

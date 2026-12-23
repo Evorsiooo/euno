@@ -1,64 +1,8 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
-import { openPage, THEMES, WIDTHS } from "./uiHelpers";
+import { expect, test, type Page } from "@playwright/test";
+import { THEMES, WIDTHS } from "./uiHelpers";
+import { json, noCues, id, tracks, listPage, open, fresh, row } from "./libraryMocks";
 
 /** Phase 4 step 2 part C: the Library screen. The Library routes are answered by a small in-test store. */
-
-type Cues = { startMs: number | null; introMs: number | null; outroMs: number | null; endMs: number | null };
-type Track = { id: string; title: string; artist: string; album: string; durationMs: number; cues: Cues; isJingle: boolean; allowLoopMix: boolean };
-
-const json = (route: Route, status: number, body: unknown) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
-const error = (route: Route, status: number, code: string) => json(route, status, { ok: false, error: { code, message: "x" } });
-const noCues: Cues = { startMs: null, introMs: null, outroMs: null, endMs: null };
-const id = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
-
-function tracks(): Track[] {
-  return [
-    { id: id(1), title: "Morning", artist: "Anna", album: "Day", durationMs: 185_000, cues: noCues, isJingle: false, allowLoopMix: false },
-    { id: id(2), title: "Station ID", artist: "", album: "", durationMs: 6_000, cues: noCues, isJingle: true, allowLoopMix: false },
-    { id: id(3), title: "Night", artist: "Bob", album: "Dark", durationMs: 3_725_000, cues: { ...noCues, introMs: 5_000 }, isJingle: false, allowLoopMix: true },
-  ];
-}
-
-type Mock = { list: Track[]; pageSize: number; gets: string[]; posts: { path: string; body: Record<string, unknown> }[]; fail?: { status: number; code: string }; slow?: number };
-
-function listPage(mock: Mock, query: URLSearchParams) {
-  const search = (query.get("search") ?? "").toLowerCase();
-  const jingle = query.get("jingle");
-  const from = Number(query.get("after")?.split(".")[0] ?? "0");
-  const rows = mock.list.filter((t) => (search === "" || `${t.title} ${t.artist} ${t.album}`.toLowerCase().includes(search)) && (jingle === null || t.isJingle === (jingle === "yes")));
-  const shown = rows.slice(from, from + mock.pageSize);
-  const more = rows.length > from + mock.pageSize;
-  return { ok: true, tracks: shown, next: more ? `${from + mock.pageSize}.${id(0)}` : null };
-}
-
-async function mockLibrary(page: Page, mock: Mock): Promise<void> {
-  await page.route("**/api/admin/library**", async (route) => {
-    const req = route.request();
-    const url = new URL(req.url());
-    if (req.method() === "GET") {
-      mock.gets.push(url.search);
-      if (mock.fail !== undefined) return error(route, mock.fail.status, mock.fail.code);
-      return json(route, 200, listPage(mock, url.searchParams));
-    }
-    const body = JSON.parse(req.postData() ?? "{}") as Record<string, unknown>;
-    mock.posts.push({ path: url.pathname, body });
-    if (mock.slow !== undefined) await new Promise((resolve) => setTimeout(resolve, mock.slow));
-    if (mock.fail !== undefined) return error(route, mock.fail.status, mock.fail.code);
-    if (url.pathname.endsWith("/delete")) mock.list = mock.list.filter((t) => !(body.ids as string[]).includes(t.id));
-    else {
-      const { id: trackId, ...edit } = body;
-      mock.list = mock.list.map((t) => (t.id === trackId ? { ...t, ...(edit as Partial<Track>) } : t));
-    }
-    return json(route, 200, { ok: true });
-  });
-}
-
-async function open(page: Page, mock: Mock, width = 1280, theme: "light" | "dark" = "light") {
-  await mockLibrary(page, mock);
-  await openPage(page, "/admin/library", { width, height: 800 }, theme);
-}
-const fresh = (over: Partial<Mock> = {}): Mock => ({ list: tracks(), pageSize: 50, gets: [], posts: [], ...over });
-const row = (page: Page, title: string) => page.getByRole("row", { name: new RegExp(`${title}`) });
 
 test.describe("list, search and filter", () => {
   test("shows tracks with length and jingle mark, in the order the server gives", async ({ page }) => {
@@ -308,4 +252,56 @@ test.describe("touch screen at tablet width", () => {
       expect(await page.getByRole("tablist", { name: "Filter by jingle" }).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
     });
   }
+});
+
+test.describe("slow, repeated and refused requests", () => {
+  test("Show more keeps the selection, and saving reads the same pages again", async ({ page }) => {
+    const mock = fresh({ pageSize: 2 });
+    await open(page, mock);
+    await page.getByRole("checkbox", { name: "Select Morning" }).click();
+    await page.getByRole("button", { name: "Show more" }).click();
+    await expect(page.getByRole("row")).toHaveCount(4);
+    await expect(page.getByText("1 track selected")).toBeVisible();
+    await row(page, "Night").getByRole("button", { name: "Edit Night" }).click();
+    await page.getByRole("region", { name: "Edit track" }).getByLabel("Title").fill("Later");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(row(page, "Later")).toBeVisible();
+    await expect(page.getByRole("row")).toHaveCount(4);
+    await expect(page.getByText("1 track selected")).toBeVisible();
+  });
+
+  test("a slow answer for an old search never replaces the newer one", async ({ page }) => {
+    const mock = fresh();
+    await open(page, mock);
+    await expect(page.getByRole("row")).toHaveCount(4);
+    let release = (): void => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/api/admin/library?search=morning**", async (route) => {
+      await held;
+      await json(route, 200, listPage(mock, new URL(route.request().url()).searchParams)).catch(() => undefined);
+    });
+    const search = page.getByRole("searchbox", { name: "Search tracks" });
+    await search.fill("morning");
+    await search.press("Enter");
+    await search.fill("night");
+    await search.press("Enter");
+    await expect(row(page, "Night")).toBeVisible();
+    release();
+    await expect(page.getByRole("row")).toHaveCount(2);
+    await expect(row(page, "Morning")).toHaveCount(0);
+  });
+
+  test("pressing delete twice sends one request, and too many tries gets its own sentence", async ({ page }) => {
+    const mock = fresh({ slow: 500 });
+    await open(page, mock);
+    await page.getByRole("checkbox", { name: "Select Morning" }).click();
+    mock.fail = { status: 429, code: "RATE_LIMITED" };
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete track" }).evaluate((button: HTMLElement) => {
+      button.click();
+      button.click();
+    });
+    await expect(page.getByRole("alert")).toHaveText("Too many tries. Wait a moment and try again.");
+    expect(mock.posts).toHaveLength(1);
+  });
 });

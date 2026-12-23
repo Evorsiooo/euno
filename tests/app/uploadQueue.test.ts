@@ -13,7 +13,7 @@ const prepared = (name: string): PrepareResult => ({
   album: "",
   bpm: null,
   energy: null,
-  camelotKey: null,
+  camelotKey: null, beatOffsetMs: null,
   integratedLufs: null,
   cues: { startMs: null, introMs: null, outroMs: null, endMs: null },
 });
@@ -236,3 +236,26 @@ function rigDuplicate() {
   const queue = new UploadQueue({ prepare: async () => prepared("same"), api, put: async (url) => (puts.push(url), true), limits: () => ({ batch: 10, parallel: 2, requestSeconds: 60, stallSeconds: 60 }), newId: () => `r${puts.length}${Math.random()}` });
   return { queue, puts, finishes };
 }
+
+describe("a thousand files", () => {
+  const files = Array.from({ length: 1_000 }, (_, n) => new File(["x"], `t${n}.mp3`));
+  const ended = (queue: UploadQueue) => new Promise<void>((resolve) => {
+    const look = () => (queue.isBusy() ? setTimeout(look, 5) : resolve());
+    look();
+  });
+  it("goes through a few files per request, and adding them again sends nothing", async () => {
+    const stored = new Set<string>();
+    const t = rig({
+      batch: 5,
+      start: (f) => (stored.has(f.hash) ? { hash: f.hash, status: "exists" } : { hash: f.hash, status: "upload", uploadId: f.hash, uploadUrl: f.hash, contentType: "audio/mpeg" }),
+    });
+    t.queue.add(files);
+    await ended(t.queue);
+    expect(t.queue.getSnapshot().every((row) => row.status === "done")).toBe(true);
+    expect([t.starts.length, t.finishes.length, t.puts.length]).toEqual([200, 200, 1_000]);
+    for (const request of t.starts) for (const file of request) stored.add(file.hash);
+    t.queue.add(files);
+    await ended(t.queue);
+    expect([t.finishes.length, t.puts.length]).toEqual([200, 1_000]);
+  }, 30_000);
+});

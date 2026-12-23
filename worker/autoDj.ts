@@ -92,7 +92,7 @@ function toTrack(row: AutoDjTrackRow, playlist: AutoDjPlaylist | undefined, medi
       trackId: row.id,
       durationMs: row.durationMs,
       bpm: row.bpm,
-      beatOffsetMs: null,
+      beatOffsetMs: row.beatOffsetMs,
       cueInMs: row.cues.startMs,
       cueOutMs: row.cues.endMs,
       introEndMs: row.cues.introMs,

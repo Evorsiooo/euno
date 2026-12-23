@@ -3,13 +3,15 @@ import type { FileRow } from "./types";
 
 /** How far along one file is, 0 to 1: reading it is the first part, sending it the middle, adding it the last. */
 function shareOf(row: FileRow): number {
-  if (row.status === "done" || row.status === "failed") return 1;
+  if (row.status === "done") return 1;
   if (row.status === "finishing") return 0.9;
   if (row.status === "uploading") return 0.3 + 0.6 * ((row.percent ?? 0) / 100);
   return row.status === "preparing" ? 0.1 : 0;
 }
 
-export function overallProgress(rows: readonly FileRow[]): number {
+/** A failed file is left out: it must not count as work done. */
+export function overallProgress(all: readonly FileRow[]): number {
+  const rows = all.filter((row) => row.status !== "failed");
   return rows.length === 0 ? 0 : rows.reduce((sum, row) => sum + shareOf(row), 0) / rows.length;
 }
 

@@ -34,6 +34,8 @@ export interface WorkerLike {
   terminate(): void;
   onmessage: ((event: { readonly data: WorkerReply }) => void) | null;
   onerror: ((event: unknown) => void) | null;
+  /** A reply that could not be read. */
+  onmessageerror: ((event: unknown) => void) | null;
 }
 
 /** Turns a file's bytes into decoded channels at `sampleRate`. Rejects when the bytes are not audio the browser can decode. */

@@ -59,6 +59,7 @@ export const meta = (uploadId: string, extra: object = {}) => ({
   bpm: 120,
   energy: 0.5,
   camelotKey: "8A",
+  beatOffsetMs: 250,
   integratedLufs: -14,
   cues: NO_CUES,
   isJingle: false,

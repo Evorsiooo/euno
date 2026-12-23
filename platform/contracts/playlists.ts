@@ -80,4 +80,6 @@ export interface PlaylistStore {
   moveTrack(id: string, trackId: string, direction: "up" | "down"): Promise<boolean>;
   /** The playlist names each track is in, for the Library's Playlists column. Tracks in none are left out. */
   namesForTracks(trackIds: readonly string[]): Promise<ReadonlyMap<string, readonly string[]>>;
+  /** Whether the track is in a playlist with Jingle Mode on, so it is not named to listeners. */
+  inJingleMode(trackId: string): Promise<boolean>;
 }

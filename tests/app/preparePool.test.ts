@@ -20,6 +20,9 @@ const ANALYSIS: PrepareAnalysis = {
   durationMs: 1000,
   bpm: 120,
   bpmConfidence: 0.5,
+  beatOffsetMs: 0,
+  energy: 0.5,
+  camelotKey: null,
   integratedLufs: -14,
   truePeakDb: -1,
   cues: { startMs: 0, introMs: 0, outroMs: 1000, endMs: 1000 },
@@ -29,6 +32,7 @@ const decoded = (seconds = 1) => ({ sampleRate: 100, channels: [new Float32Array
 class FakeWorker implements WorkerLike {
   onmessage: WorkerLike["onmessage"] = null;
   onerror: WorkerLike["onerror"] = null;
+  onmessageerror: WorkerLike["onmessageerror"] = null;
   terminated = false;
   sent: WorkerRequest | null = null;
   postMessage(message: WorkerRequest): void {
@@ -163,6 +167,45 @@ describe("prepare pool", () => {
     release();
     await tick();
     expect(workers).toHaveLength(0);
+  });
+
+  it("keeps a cancelled decode's lane until the browser has finished it", async () => {
+    const releases: (() => void)[] = [];
+    const { pool, workers } = rig({ parallelJobs: 1 }, 1, () => new Promise((resolve) => releases.push(() => resolve(decoded()))));
+    const first = new AbortController();
+    const cancelled = code(pool.analyze(file(), first.signal));
+    const next = pool.analyze(file(), new AbortController().signal);
+    await tick();
+    first.abort();
+    expect(await cancelled).toBe("cancelled");
+    await tick();
+    expect(releases).toHaveLength(1);
+    releases[0]?.();
+    await tick();
+    expect(releases).toHaveLength(2);
+    releases[1]?.();
+    await tick();
+    workers[0]?.reply({ ok: true, analysis: ANALYSIS });
+    await next;
+  });
+
+  it("ends at once on a reply that cannot be read, and never decodes a file whose header says it is too long", async () => {
+    const a = rig();
+    const garbled = code(a.pool.analyze(file(), new AbortController().signal));
+    await tick();
+    a.workers[0]?.onmessageerror?.({});
+    expect(await garbled).toBe("failed");
+    let decodes = 0;
+    const b = rig({ maxTrackSeconds: 10 }, 4, async () => {
+      decodes += 1;
+      return decoded();
+    });
+    // FLAC STREAMINFO: 1000 samples a second, 11000 samples.
+    const flac = new Uint8Array(26);
+    flac.set([0x66, 0x4c, 0x61, 0x43]);
+    flac.set([0, 0x3e, 0x80, 0, 0, 0, 0x2a, 0xf8], 18);
+    expect(await code(b.pool.analyze(new Blob([flac]), new AbortController().signal))).toBe("too_long");
+    expect(decodes).toBe(0);
   });
 
   it("dispose cancels everything and refuses new work", async () => {

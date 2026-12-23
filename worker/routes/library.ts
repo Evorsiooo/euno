@@ -11,6 +11,8 @@ export interface LibraryRuntime {
   edit(id: string, edit: TrackEdit): Promise<"done" | "not_found" | "invalid">;
   /** One track's tags, or `null` when it is gone. */
   track?(id: string): Promise<Track | null>;
+  /** A jingle, or in a playlist with Jingle Mode on: played, but not named to listeners. */
+  hidden?(track: Track): Promise<boolean>;
   /** The address a browser can play the track from. */
   audioUrl(id: string): Promise<{ readonly url: string } | "not_found" | "unavailable">;
   /** The same for many tracks at once; one without an address is left out. */
@@ -21,6 +23,8 @@ export interface LibraryRuntime {
   coverUrls?(ids: readonly string[]): Promise<ReadonlyMap<string, string>>;
   /** Removes the tracks and, once nothing refers to them, their audio. */
   remove(ids: readonly string[]): Promise<void>;
+  /** The album the public catalog gives for a new track, when that lookup is on. */
+  lookUpAlbum?(title: string, artist: string): Promise<string | null>;
 }
 
 export interface LibraryRouteServices<TBindings> {
@@ -48,6 +52,7 @@ const editSchema = z
     allowLoopMix: z.boolean(),
   })
   .strict();
+const lookupSchema = z.object({ title: z.string().trim().min(1).max(300), artist: z.string().trim().min(1).max(300) }).strict();
 const deleteSchema = z.object({ ids: z.array(idSchema).min(1).max(500) }).strict();
 
 /** What the screen needs of one track. The stored-object id and the repeat-avoidance keys stay on the server. */
@@ -160,6 +165,19 @@ export function createLibraryRoutes<TBindings>(services?: LibraryRouteServices<T
         if (audio === "unavailable") return unavailable();
         if (audio === "not_found") return noStore(jsonError(404, "NOT_FOUND", "Not found"));
         return noStore(Response.json({ ok: true, url: audio.url }));
+      },
+    }),
+    defineRoute({
+      method: "POST",
+      path: "/api/admin/library/lookup",
+      auth: { mode: "required" },
+      authorize: allowed,
+      rateLimit: routeRateLimit("admin.library.lookup"),
+      inputSchema: lookupSchema,
+      handler: async ({ bindings, input }) => {
+        const runtime = library(bindings);
+        if (runtime === null) return unavailable();
+        return noStore(Response.json({ ok: true, album: (await runtime.lookUpAlbum?.(input.title, input.artist)) ?? null }));
       },
     }),
     defineRoute({

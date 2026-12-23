@@ -12,7 +12,7 @@ describe("jingle addresses", () => {
         [`obj-${n}`, `audio/${n}.mp3`, `hash-${n}`],
       );
       await new SqlLibraryStore(db).add({
-        id, storedObjectId: `obj-${n}`, title: id, artist: "A", album: "", durationMs: 1_000, bpm: null, energy: null, camelotKey: null,
+        id, storedObjectId: `obj-${n}`, title: id, artist: "A", album: "", durationMs: 1_000, bpm: null, energy: null, camelotKey: null, beatOffsetMs: null,
         integratedLufs: null, cues: { startMs: null, introMs: null, outroMs: null, endMs: null }, isJingle: true, allowLoopMix: false, createdAtUtcMs: n,
       });
     }

@@ -1,0 +1,1 @@
+ALTER TABLE `tracks` ADD `beat_offset_ms` integer;
