@@ -77,7 +77,9 @@ export function StationScreen() {
         ) : (
           <div className="flex min-w-0 flex-col gap-8">
             <Form initial={load.form} rules={rules} saving={saving} result={result} onSave={save} />
-            <LogoForm />
+            <div className="max-w-180 min-w-0 border-t border-line pt-6">
+              <LogoForm />
+            </div>
           </div>
         )}
       </div>

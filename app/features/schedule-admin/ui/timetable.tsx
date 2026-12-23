@@ -24,6 +24,7 @@ export function Timetable(props: CalendarProps) {
         lengthMin: (airing.endUtcMs - airing.startUtcMs) / 60_000,
         title: airing.show.title,
         detail: hosts === "" ? range : `${range} · ${hosts}`,
+        detailNow: hosts,
         name,
         tone: airing.show.djs.length > 0 ? "accent" : "quiet",
         current: onNow,

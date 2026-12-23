@@ -10,7 +10,7 @@ import { Switch } from "../../../shared/ui/toggle";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { useReplayList, type ReplayEdit, type ReplayLimits, type ReplayRow } from "../model/replays";
 
-const day = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const day = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 const nameOf = (replay: ReplayRow): string => (replay.title === "" ? "Untitled show" : replay.title);
 

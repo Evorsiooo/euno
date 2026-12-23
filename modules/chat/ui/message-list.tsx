@@ -1,3 +1,4 @@
+import { timeText } from "../../../app/shared/ui/time";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Button } from "../../../app/shared/ui/button";
 import { Skeleton } from "../../../app/shared/ui/loading";
@@ -5,7 +6,6 @@ import { ErrorState } from "../../../app/shared/ui/states";
 import type { Message } from "../model/api";
 import type { ChatState } from "../model/use-messages";
 
-const clock = (ms: number): string => new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(ms);
 
 /** The messages, newest at the bottom, in a box of their own that follows the newest unless the reader scrolled up. */
 export function MessageList({ state, retry, actions }: { state: ChatState; retry: () => void; actions?: (message: Message) => ReactNode }) {
@@ -38,7 +38,7 @@ export function MessageList({ state, retry, actions }: { state: ChatState; retry
               <span className="font-semibold">{message.name}</span>
               {message.staff ? <span className="ml-1 rounded-pill bg-accent-soft px-2 text-caption font-semibold">DJ</span> : null}
               <time className="ml-2 text-caption text-fg-muted" dateTime={new Date(message.atUtcMs).toISOString()}>
-                {clock(message.atUtcMs)}
+                {timeText(message.atUtcMs)}
               </time>
               <span className="block">{message.text}</span>
             </p>

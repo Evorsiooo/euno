@@ -1,3 +1,4 @@
+import { timeText } from "../../../shared/ui/time";
 import { useState } from "react";
 import { Button, IconButton } from "../../../shared/ui/button";
 import { Skeleton } from "../../../shared/ui/loading";
@@ -12,7 +13,6 @@ import type { QueueState } from "../model/useQueue";
 
 const nameOf = (track: QueueTrack): string => (track.artist === "" ? track.title : `${track.artist}, ${track.title}`);
 
-const timeOfDay = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", hour12: false });
 
 /** Time left, and what the DJ can talk over: the intro still to go, or how far away the outro is. */
 function timing(track: QueueTrack, nowMs: number): string {
@@ -64,7 +64,7 @@ function Upcoming({ tracks, offsetMs, paused, busy, change }: UpcomingProps) {
         const name = nameOf(track);
         const first = index === 0 || tracks[index - 1]?.changeable !== true;
         const act = (type: string, payload: Record<string, unknown>) => () => void change({ type, payload });
-        const starts = timeOfDay.format(track.startUtcMs - offsetMs);
+        const starts = timeText(track.startUtcMs - offsetMs);
         return (
           <li
             key={track.itemId}

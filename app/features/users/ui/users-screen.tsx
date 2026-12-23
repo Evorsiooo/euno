@@ -1,3 +1,4 @@
+import { dateText } from "../../../shared/ui/time";
 import { useState } from "react";
 import { useSeek, withQuery, type Addressed } from "../../../shared/ui/address";
 import { Button } from "../../../shared/ui/button";
@@ -59,7 +60,7 @@ function Rows({ users, onManage }: { users: readonly UserRow[]; onManage: (user:
               <Person user={user} onManage={onManage} />
             </TableCell>
             <TableCell truncate>{ROLE_LABEL[user.role]}</TableCell>
-            <TableCell className={cx("text-fg-muted", PHONE_HIDDEN)}>{new Date(user.createdAtUtcMs).toLocaleDateString()}</TableCell>
+            <TableCell className={cx("text-fg-muted", PHONE_HIDDEN)}>{dateText(user.createdAtUtcMs)}</TableCell>
           </TableRow>
         ))}
       </TableBody>
