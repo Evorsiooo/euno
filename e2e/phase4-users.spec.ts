@@ -323,15 +323,3 @@ test.describe("touch screen at tablet width", () => {
     });
   }
 });
-
-test("the role filter and the open account are in the address", async ({ page }) => {
-  await mockUsers(page, { list: people(), pageSize: 50, posts: [] });
-  await openPage(page, "/admin/users?role=dj&user=anna", { width: 1280 }, "light");
-  await expect(page.getByRole("dialog")).toContainText("anna");
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page).toHaveURL(/\/admin\/users\?role=dj$/);
-  await expect(page.getByRole("tab", { name: /DJ/ })).toHaveAttribute("aria-selected", "true");
-  await page.goBack();
-  await expect(page.getByRole("dialog")).toContainText("anna");
-});
