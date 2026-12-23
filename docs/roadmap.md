@@ -176,13 +176,13 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [x] Station page: name, tagline, time zone, request time limit (UX6.1)
 - [x] Station logo upload, shown in the top bar (UX6.1, F2, H library-rest)
 - [x] Appearance page: hue, strength, default theme, measured contrast, refused if unreadable (UX6.2)
-- [ ] Appearance: preview of the whole Public Home (UX6.2) Built: the Home shown with the unsaved look under the Appearance form.
-- [ ] Typography presets in Appearance (F5, ADR5.4) (no phase named) Built: Standard, Plain and Device lettering.
+- [x] Appearance: preview of the whole Public Home (UX6.2) Built: the Home shown with the unsaved look under the Appearance form.
+- [x] Typography presets in Appearance (F5, ADR5.4) (no phase named) Built: Standard, Plain and Device lettering.
 - [x] Homepage page: block switch and order, custom links (at most 12, http or https) (UX6.3)
-- [ ] Homepage: drag blocks as well as the buttons (RM step 1) Built.
+- [x] Homepage: drag blocks as well as the buttons (RM step 1) Built.
 - [x] Settings pages: Save disabled until changed, unsaved changes protected on leave (including side menu and Back), "Reset to defaults", hint with the allowed range, check on leaving a field, sticky Save (UX6, DG3) Built: every form with a save bar asks before it is left (`app/shared/ui/unsaved.tsx`), number boxes show and check their range, and each page but Limits can be reset.
 - [x] After Back and "Leave without saving", the next Back does not return to the screen just left (R pr-97) Built: history entries are numbered, so a refused Back is undone without adding entries.
-- [ ] No flash of the wrong colour, theme or station name before the public read answers (RM step 1, R pr-60, R pr-61; the station-name flash was recorded as accepted in step 1 part F1)
+- [ ] No flash of the wrong colour, theme or station name before the public read answers (RM step 1, R pr-60, R pr-61) Built: the page waits for the public read (at most 1.5 s on a first visit; later visits use the last answer). Open, waiting on the owner: on a first visit the blank wait uses the device theme, so a station set to the other theme changes once; after 1.5 s "Your station" and the default colour show. Closing it fully means the server writing the settings into the page, which costs a Worker request per page load.
 - [x] Cross-site signed-in person: passes by role, no local password menu (UX3.6)
 - [x] Custom sign-in providers: an external OAuth or OIDC provider can be plugged in behind `AuthProvider` and chosen by configuration (ADR4.4, F5) (no phase named) Tried with a stand-in provider only, not a real one.
 - [x] Screens of Euno itself accept a cross-site token sign-in (today the token works on the API only) (F2, ADR4.4) (no phase named)
@@ -191,10 +191,10 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [x] A shared "session ended" prompt on admin screens (R pr-57)
 - [x] Focus goes somewhere sensible after a row or account is removed (R pr-57)
 - [x] Account dialog opened from the phone drawer returns focus correctly (R pr-56)
-- [ ] Screen, open record and filters are in the address on every screen, so Back and links work (UX1)
+- [x] Screen, open record and filters are in the address on every screen, so Back and links work (UX1) Built: each filter, view and open record is in the address; a user or replay on a later page of its list is fetched until found (`e2e/phase4-address.spec.ts`).
 - [x] Settings pages: a value outside its range is refused with the range named; "Saved" is announced politely (UX6) Built. The usage limit rows and check timings on Limits have no range to show.
 - [x] A field error added late is announced to screen readers (R pr-50) Built: the text field keeps a polite live region. Not tried with a screen reader.
-- [ ] Focus is never hidden behind sticky bars; text works at 200% size (DG5)
+- [x] Focus is never hidden behind sticky bars; text works at 200% size (DG5) Built: browser tests set the text to 200% on 24 screens at 375 and 1280 px (no sideways scroll, no covered focus), and at 375 px read library rows, the edit pane, playlist tracks, a live show and its bar to check nothing is cut (`e2e/phase4-zoom*.spec.ts`). Narrow lists then drop their pictures and the length column. Not every dialog was checked; not tried on real devices.
 - [x] Every request a screen makes has a time limit and an abort path, including playlists, library and users (CONTRIBUTING) Built: requests go through `timedFetch` (`app/entities/session/timedFetch.ts`) with the station's request time limit, and uploads with their own.
 
 #### Admin Overview and setup checklist
@@ -309,8 +309,8 @@ Open review findings for step 3:
 - [x] Daily stays usable although its library sends fatal call errors, with browser details, to Daily's error service from a listener's browser (VERIFIED in the package code; what its remotely loaded call code sends is UNKNOWN). Decided by the owner 2026-12-22: keep Daily and warn the admin on the Voice settings page (R pr-85, ADR1.2).
 - [x] Schedule screens: save and delete time limits, unsaved show protected, failed re-read not shown as saved, "Add date" only for real airing dates, phone month view can add on empty days, "On now" does not wrap, a list cut by the public limit is said (R pr-schedule-screens) Built: every request has the station time limit; a failed re-read is said above the calendar; a skip date must be an airing; a phone month lists every day with "Add show"; a public list cut by the limit says so.
 - [x] Finished one-off shows do not count toward the show limit, or this is shown; audit entry names a new show (R pr-schedule-engine) Built: finished shows do not count; a new show is named in the audit log by its title.
-- [ ] Auto-DJ refill cost: concurrent refills and rows read bounded (R pr-auto-dj-advance) Built: one refill per `autoDj.refillGapSeconds` while something is still playing. Rows read per refill still grow with the library.
-- [ ] Embed theme does not flash; embed poll count and framing by other sites checked (R pr-embed-widget) Poll count and framing are checked (a browser test counts one question per wait on air and doubling waits off air; only `/embed` may be framed). The player stays hidden until its theme is known. Open: on a first visit the browser can still paint a plain backdrop in the device theme behind the frame (dark device, light host page).
+- [x] Auto-DJ refill cost: concurrent refills and rows read bounded (R pr-auto-dj-advance) Built: one refill per `autoDj.refillGapSeconds` while something is still playing. Each playlist is read at a random or remembered place through an index, at most twice the songs asked for; a station with no playlist takes a few such slices of the library (`tests/worker/autoDjSampling.test.ts` checks no table is walked).
+- [x] Embed theme does not flash; embed poll count and framing by other sites checked (R pr-embed-widget) Built: the frame paints nothing until its theme is known, also on a dark device inside a light host page (a browser test reads the painted pixel); a browser test counts one question per wait on air and doubling waits off air; only `/embed` may be framed. Known limit: a host page that declares a dark colour scheme can show a light backdrop for that first moment.
 - [x] The tempo end-to-end test and the tempo property test are not flaky (R pr-embed-widget, R phase-2-final). The property was wrong at one instant (fixed, R pr-84); the browser test now times commands with the player's own clock (PR 113; that this caused the one failure is INFERRED). 40 repeat runs in Chromium and 300,000 runs per property passed (2026-12-22).
 - [x] Voice runs only while the station is live, so idle listeners make no voice requests (RM step 3, R pr-85) Built: a playing page asks about the show at the server's pace (once a minute off air) and asks for voice only while a DJ is live.
 - [x] Off-air re-checks keep open pages inside the free plan: about 35 idle tabs at 30 s would use 100,000 requests a day (RM step 3, R pr-89) Built: a page and the embed look less and less often off air, also after Play was pressed.

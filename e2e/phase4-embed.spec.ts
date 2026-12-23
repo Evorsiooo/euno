@@ -119,6 +119,28 @@ test("a first visit has no background until the theme is known", async ({ page }
   await expect(page.locator("html")).not.toHaveAttribute("data-embed-pending");
 });
 
+test("on a dark device, a first visit leaves a light host page showing through", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await answers(page, autoDj);
+  // The settings never answer, so the frame stays as a first visitor first sees it.
+  await page.route("**/api/station-settings", () => undefined);
+  await page.route("**/host-page", (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", body: '<!doctype html><body style="margin:0;background:white"><iframe src="/embed" style="border:0;width:320px;height:200px"></iframe>' }),
+  );
+  await page.goto("/host-page");
+  const frame = page.frameLocator("iframe");
+  await expect(frame.locator("html")).toHaveAttribute("data-embed-pending", "");
+  await page.waitForTimeout(2_000);
+  const shot = (await page.screenshot({ clip: { x: 10, y: 10, width: 1, height: 1 } })).toString("base64");
+  const pixel = await page.evaluate(async (data) => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const context = new OffscreenCanvas(1, 1).getContext("2d")!;
+    context.drawImage(bitmap, 0, 0);
+    return [...context.getImageData(0, 0, 1, 1).data];
+  }, shot);
+  expect(pixel).toEqual([255, 255, 255, 255]);
+});
+
 for (const theme of THEMES) {
   for (const width of [320, 375, 1280] as const) {
     test(`fits without sideways scrolling at ${width}px, ${theme}, even with long text`, async ({ page }) => {

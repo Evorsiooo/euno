@@ -24,3 +24,14 @@ test("a day in the schedule's address that no calendar holds is ignored", async 
   await expect(page.getByRole("heading", { level: 1, name: "Schedule" })).toBeVisible();
   await expect(page.getByText("Could not load this page")).toHaveCount(0);
 });
+
+test("an account in the address is found on a later page of the list", async ({ page }) => {
+  const row = (username: string) => ({ username, role: "dj", createdAtUtcMs: 1_700_100_000_000, you: false });
+  await page.route("**/api/admin/users**", (route) => {
+    const after = new URL(route.request().url()).searchParams.get("after");
+    const body = after === null ? { ok: true, users: [row("anna")], next: "anna" } : { ok: true, users: [row("zoe")], next: null };
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+  });
+  await openPage(page, "/admin/users?user=zoe", { width: 1280 }, "light");
+  await expect(page.getByRole("dialog")).toContainText("zoe");
+});

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { withQuery, type Addressed } from "../../../shared/ui/address";
+import { useSeek, withQuery, type Addressed } from "../../../shared/ui/address";
 import { Button, IconButton } from "../../../shared/ui/button";
 import { ConfirmDialog, Dialog } from "../../../shared/ui/dialog";
 import { TextField } from "../../../shared/ui/field";
@@ -84,11 +84,18 @@ function Row({ replay, limits, edit, remove, open, setOpen }: { replay: ReplayRo
   );
 }
 
+/** A replay named in the address may be among the older ones. */
+function useSeekReplay(asked: string | null, { page, loadingOlder, olderFailed, older }: ReturnType<typeof useReplayList>): void {
+  const missing = asked !== null && page !== null && !page.replays.some((replay) => replay.id === asked);
+  useSeek(missing, page?.next != null && !loadingOlder && !olderFailed ? older : null);
+}
+
 /** The recordings of live shows, newest first, each with its own actions. */
 export function PastShows({ path, search, onNavigate }: Addressed & { path: string }) {
   const asked = new URLSearchParams(search).get("replay");
   const list = useReplayList();
   const { page } = list;
+  useSeekReplay(asked, list);
   return (
     <>
       {list.refused ? <Notice tone="error">That did not work. Try again.</Notice> : null}

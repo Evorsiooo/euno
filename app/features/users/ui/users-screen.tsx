@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { withQuery, type Addressed } from "../../../shared/ui/address";
+import { useSeek, withQuery, type Addressed } from "../../../shared/ui/address";
 import { Button } from "../../../shared/ui/button";
 import { cx } from "../../../shared/ui/cx";
 import { Avatar } from "../../../shared/ui/media";
@@ -100,6 +100,8 @@ function Body({ state, filter, reload, more, onManage }: { state: UserListState;
   );
 }
 
+const canFetchMore = (state: UserListState): boolean => state.status === "ready" && state.next !== null && !state.loadingMore && !state.moreFailed;
+
 /** The Admin "DJs and users" screen (ux-spec 5.5): who can do what. */
 export function UsersScreen({ search, onNavigate }: Addressed) {
   const query = new URLSearchParams(search);
@@ -112,6 +114,7 @@ export function UsersScreen({ search, onNavigate }: Addressed) {
   // The row as last loaded. If a change makes it leave the filtered list, the dialog stays open on the row as it was
   // opened, so the person still reads "Role saved." instead of the dialog vanishing.
   const managing = name === null ? null : ((state.status === "ready" ? state.users.find((u) => u.username === name) : undefined) ?? (opened?.username === name ? opened : null));
+  useSeek(name !== null && managing === null, canFetchMore(state) ? more : null);
   return (
     <>
       <TopBar

@@ -8,6 +8,7 @@ import { AccountMenu } from "../widgets/account-menu";
 import { SessionEnded } from "../widgets/session-ended";
 import { NoAccess, useShellAccess } from "../widgets/shell-access";
 import { useFocusAfterRemoval } from "../shared/ui/use-focus-after-removal";
+import { useFocusInSight } from "../shared/ui/use-focus-in-sight";
 import { UnsavedPrompt } from "../shared/ui/unsaved";
 import { OnAirBar } from "../widgets/on-air";
 import { PlayerBar } from "../widgets/player";
@@ -65,6 +66,7 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
   const { name: stationName, logoUrl } = useStation();
   const [menuOpen, setMenuOpen] = useState(false);
   useFocusAfterRemoval();
+  useFocusInSight();
   const access = useShellAccess(shell, pathname);
   // Someone who may not open this shell gets the Public menus, so there is somewhere to go.
   const view = access === "signed-out" || access === "refused" ? "public" : shell;
