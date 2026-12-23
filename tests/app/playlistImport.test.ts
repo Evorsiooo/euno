@@ -103,7 +103,7 @@ describe("entries whose file is not a new track", () => {
     expect(report.unavailable).toEqual(["stored.mp3"]);
     expect(report.missing).toEqual(["nowhere.mp3"]);
     const lines = reportLines(report).join(" ");
-    expect(lines).toContain("Skipped 1 entry whose file was already in the Library or could not be added: stored.mp3.");
+    expect(lines).toContain("Skipped 1 entry whose file could not be added: stored.mp3.");
     expect(lines).toContain("Skipped 1 entry with no matching file: nowhere.mp3.");
   });
 });

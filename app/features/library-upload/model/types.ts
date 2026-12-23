@@ -47,7 +47,7 @@ export interface StartFileBody {
 }
 
 export type StartAnswer =
-  | { readonly hash: string; readonly status: "exists" }
+  | { readonly hash: string; readonly status: "exists"; readonly trackId?: string }
   | { readonly hash: string; readonly status: "upload"; readonly uploadId: string; readonly uploadUrl: string; readonly contentType: string }
   | { readonly hash: string; readonly status: "refused"; readonly reason: string };
 
