@@ -1,11 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { adaptiveAutoDjServerModule } from "../../modules/adaptive-autodj/server";
+import { analyticsServerModule } from "../../modules/analytics/server";
 import { busyness } from "../../modules/adaptive-autodj/server/busyness";
 import { busynessOf, voteFactor, weighted, type Weighting } from "../../modules/adaptive-autodj/weights";
 import { SERVER_MODULES } from "../../modules/server";
 import type { TrackCandidate, TrackSelectionContext, TrackSelector } from "../../core";
 import { applyMigrations } from "../../platform/db/migrator";
-import { moduleAdjustments, moduleMigrations } from "../../worker/modules";
+import { moduleAdjustments, moduleContext, moduleMigrations } from "../../worker/modules";
 import { makeServices } from "../worker/support/services";
 
 const plain: Weighting = { strength: 0.5, doubtVotes: 0, busyness: 0, busyBoost: 1 };
@@ -35,15 +36,22 @@ describe("likes in the Auto-DJ", () => {
     expect(seen).toEqual([1.5, 1, 1]);
   });
 
-  it("finds the hour that is usually busy", async () => {
+  it("finds the hour that is usually busy, in one read however many days", async () => {
+    const services = makeServices();
+    await applyMigrations(services.usage.database, moduleMigrations(SERVER_MODULES));
+    const database = services.usage.database;
     const now = 100 * DAY;
-    // Ten listeners at this hour yesterday, nobody for the rest of the day.
-    const audience = {
-      points: (_channel: string, from: number, to: number) =>
-        Promise.resolve(from <= now - DAY && now - DAY < to ? [{ startUtcMs: now - DAY, seconds: 3_600, listeners: 10 }] : []),
-    };
+    // Ten listeners at this hour yesterday and two days ago, nobody for the rest of the day.
+    for (const at of [now - DAY, now - 2 * DAY + HOUR / 2, now - 3 * DAY + 2 * HOUR]) {
+      await database.execute("INSERT INTO analytics_beats (channel_id, start_ms, seconds, area, offset_hours, beats) VALUES ('default', ?, 3600, 'Europe', 1, 10)", [at]);
+    }
+    const audience = analyticsServerModule.signals?.(moduleContext(services, SERVER_MODULES)).audience;
+    if (audience === undefined) throw new Error("no audience");
+    const reads = vi.spyOn(database, "query");
+    expect(await audience.hourAndDay("default", now, 2)).toEqual({ hourSeconds: 72_000, daySeconds: 36_000 });
     expect(await busyness(audience, "default", now, 1)).toBe(1);
-    expect(await busyness({ points: () => Promise.resolve([]) }, "default", now, 3)).toBe(0);
+    expect(await busyness(audience, "other", now, 28)).toBe(0);
+    expect(reads).toHaveBeenCalledTimes(3);
   });
 
   it("changes nothing until there are votes, and needs its two helpers on", async () => {

@@ -5,7 +5,7 @@ import { moduleRateLimit, type ModuleContext, type ServerModule } from "../../se
 import { AREAS, MAX_OFFSET_HOURS, MIN_OFFSET_HOURS } from "../areas";
 import { analyticsManifest as manifest } from "../manifest";
 import { analyticsSettings } from "./settings";
-import { ANALYTICS_TABLES, listeningNow, points, recordBeat, report } from "./store";
+import { ANALYTICS_TABLES, hourAndDay, listeningNow, points, recordBeat, report } from "./store";
 
 /** V1 has one channel; a made-up name must never create rows. */
 const CHANNEL = "default";
@@ -75,6 +75,9 @@ export const analyticsServerModule: ServerModule = {
   migrations: [{ tag: "analytics/0001_create", sql: ANALYTICS_TABLES }],
   routes,
   signals: (context) => ({
-    audience: { points: (channelId, fromUtcMs, toUtcMs) => points(context.database, channelId, fromUtcMs, toUtcMs) },
+    audience: {
+      points: (channelId, fromUtcMs, toUtcMs) => points(context.database, channelId, fromUtcMs, toUtcMs),
+      hourAndDay: (channelId, nowUtcMs, days) => hourAndDay(context.database, channelId, nowUtcMs, days),
+    },
   }),
 };

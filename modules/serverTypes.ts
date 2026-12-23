@@ -126,6 +126,11 @@ export interface ModuleSignals {
   readonly audience?: {
     /** Stretches that start in `[fromUtcMs, toUtcMs)`, oldest first; a stretch nobody listened in is absent. */
     points(channelId: string, fromUtcMs: number, toUtcMs: number): Promise<readonly AudiencePoint[]>;
+    /**
+     * Listener-seconds in the hour from this time of day on each of the past days, all days together, and in the whole
+     * last day. One read however many days.
+     */
+    hourAndDay(channelId: string, nowUtcMs: number, days: number): Promise<{ readonly hourSeconds: number; readonly daySeconds: number }>;
   };
   /** Likes and dislikes of those of these tracks that have any. */
   readonly trackScores?: (trackIds: readonly string[]) => Promise<ReadonlyMap<string, { readonly likes: number; readonly dislikes: number }>>;
