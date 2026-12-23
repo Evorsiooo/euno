@@ -33,7 +33,7 @@ async function addTone(page: Page, wav = tone()) {
   const kinds: string[] = [];
   // A real local server, because a routed request's body cannot be read in WebKit.
   const bucket = createServer((req, res) => {
-    const cors = { "access-control-allow-origin": "*", "access-control-allow-methods": "PUT", "access-control-allow-headers": "content-type" };
+    const cors = { "access-control-allow-origin": "*", "access-control-allow-methods": "PUT", "access-control-allow-headers": "content-type, if-none-match" };
     if (req.method === "OPTIONS") return void res.writeHead(204, cors).end();
     const parts: Buffer[] = [];
     req.on("data", (chunk: Buffer) => void parts.push(chunk));

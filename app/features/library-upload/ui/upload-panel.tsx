@@ -1,4 +1,6 @@
-import { useRef, type DragEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { droppedFiles } from "../model/droppedFiles";
+import { overallProgress, timeLeft } from "../model/progress";
 import { Button } from "../../../shared/ui/button";
 import { Icon } from "../../../shared/ui/icons";
 import { ProgressBar } from "../../../shared/ui/progress";
@@ -35,7 +37,7 @@ export function AddTracksButton({ onChoose }: { onChoose: (files: readonly File[
   );
 }
 
-/** Lets files be dropped anywhere on the screen. A drop that holds no files does nothing. */
+/** Lets files and folders be dropped anywhere on the screen. A drop that holds no files does nothing. */
 export function DropArea({ onChoose, children }: { onChoose: (files: readonly File[]) => void; children: ReactNode }) {
   const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes("Files");
   return (
@@ -47,7 +49,7 @@ export function DropArea({ onChoose, children }: { onChoose: (files: readonly Fi
       onDrop={(event) => {
         if (!hasFiles(event)) return;
         event.preventDefault();
-        onChoose([...event.dataTransfer.files]);
+        void droppedFiles(event.dataTransfer).then((files) => (files.length > 0 ? onChoose(files) : undefined));
       }}
     >
       {children}
@@ -80,6 +82,71 @@ function Row({ row, onRetry }: { row: FileRow; onRetry: (id: string) => void }) 
   );
 }
 
+/** The bar for the whole list and, once the work has run a while, about how long it still needs. */
+function Overall({ rows }: { rows: readonly FileRow[] }) {
+  const value = overallProgress(rows);
+  const latest = useRef(value);
+  latest.current = value;
+  const [left, setLeft] = useState<string | null>(null);
+  useEffect(() => {
+    const started = Date.now();
+    const from = latest.current;
+    const timer = setInterval(() => setLeft(timeLeft(Date.now() - started, from, latest.current)), 1_000);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <>
+      <ProgressBar label="All files" value={Math.round(value * 100)} />
+      {left === null ? null : <p className="text-caption text-fg-muted">{left}</p>}
+    </>
+  );
+}
+
+/** Says each new failure once to screen readers; the count alone does not say which file or why. */
+function FailureNews({ rows }: { rows: readonly FileRow[] }) {
+  const said = useRef(new Set<string>());
+  const [news, setNews] = useState("");
+  useEffect(() => {
+    const failed = rows.filter((row) => row.status === "failed");
+    const fresh = failed.filter((row) => !said.current.has(row.id));
+    said.current = new Set(failed.map((row) => row.id));
+    if (fresh.length === 0) return;
+    const [first] = fresh;
+    setNews(fresh.length === 1 ? `${first?.name}: ${first?.message ?? "Failed"}` : `${fresh.length} files failed.`);
+  }, [rows]);
+  return (
+    <p role="status" className="sr-only">
+      {news}
+    </p>
+  );
+}
+
+/** The short report of each playlist file that was brought in. */
+function Reports({ reports, importing }: { reports: readonly (readonly string[])[]; importing: boolean }) {
+  return (
+    <div role="status" className="flex min-w-0 flex-col gap-2">
+      {importing ? <p className="text-caption text-fg-muted">Making the playlist</p> : null}
+      {reports.map((lines, index) => (
+        <div key={index} className="flex min-w-0 flex-col gap-1 text-caption text-fg">
+          {lines.map((line) => (
+            <p key={line} className="break-anywhere">
+              {line}
+            </p>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** What can be done with the whole list, as it stands. */
+function actionsFor(rows: readonly FileRow[], reports: number, importing: boolean) {
+  const busy = rows.some((row) => row.status !== "done" && row.status !== "failed");
+  const ended = reports > 0 || rows.some((row) => row.status === "done" || row.status === "failed");
+  // Clearing waits for the playlist, so its report is not lost.
+  return { busy, retry: !busy && rows.some((row) => row.status === "failed"), clear: !busy && !importing && ended };
+}
+
 /**
  * The Add tracks progress panel (ux-spec 5.2): one row per file with its step, the reason when it failed and Retry, a bar while the
  * bytes are on their way, and the actions for the whole list. Shows nothing until a file was added.
@@ -87,6 +154,7 @@ function Row({ row, onRetry }: { row: FileRow; onRetry: (id: string) => void }) 
 export function UploadPanel({
   rows,
   reports = [],
+  importing = false,
   onRetry,
   onRetryAll,
   onCancel,
@@ -95,15 +163,15 @@ export function UploadPanel({
   rows: readonly FileRow[];
   /** Short reports of imported playlist files, one list of lines each. */
   reports?: readonly (readonly string[])[];
+  /** A playlist file is being brought in: its report is still to come. */
+  importing?: boolean;
   onRetry: (id: string) => void;
   onRetryAll: () => void;
   onCancel: () => void;
   onClear: () => void;
 }) {
-  if (rows.length === 0 && reports.length === 0) return null;
-  const busy = rows.some((row) => row.status !== "done" && row.status !== "failed");
-  const failed = rows.some((row) => row.status === "failed");
-  const finished = reports.length > 0 || rows.some((row) => row.status === "done" || row.status === "failed");
+  if (rows.length === 0 && reports.length === 0 && !importing) return null;
+  const can = actionsFor(rows, reports.length, importing);
   return (
     <Surface aria-label="Adding tracks" role="region" className="flex flex-col gap-2">
       <div className="flex min-w-0 flex-wrap items-center gap-3">
@@ -111,33 +179,25 @@ export function UploadPanel({
         <p role="status" className="min-w-0 flex-1 text-caption text-fg-muted">
           {rows.length === 0 ? "Playlist file" : summary(rows)}
         </p>
-        {busy ? (
+        {can.busy ? (
           <Button variant="secondary" onClick={onCancel}>
             Cancel all
           </Button>
         ) : null}
-        {failed && !busy ? (
+        {can.retry ? (
           <Button variant="secondary" onClick={onRetryAll}>
             Retry failed
           </Button>
         ) : null}
-        {finished && !busy ? (
+        {can.clear ? (
           <Button variant="quiet" onClick={onClear}>
             Clear list
           </Button>
         ) : null}
       </div>
-      <div role="status" className="flex min-w-0 flex-col gap-2">
-        {reports.map((lines, index) => (
-          <div key={index} className="flex min-w-0 flex-col gap-1 text-caption text-fg">
-          {lines.map((line) => (
-            <p key={line} className="break-anywhere">
-              {line}
-            </p>
-          ))}
-          </div>
-        ))}
-      </div>
+      {can.busy && rows.length > 1 ? <Overall rows={rows} /> : null}
+      <FailureNews rows={rows} />
+      <Reports reports={reports} importing={importing} />
       <ul className="flex min-w-0 flex-col divide-y divide-line">
         {rows.map((row) => (
           <Row key={row.id} row={row} onRetry={onRetry} />

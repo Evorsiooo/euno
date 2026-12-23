@@ -96,15 +96,33 @@ function useSelection(state: LibraryListState) {
   return { selected, setSelected, toggle, toggleAll };
 }
 
-function LeaveDialog({ leave, onStay, onLeave }: { leave: (() => void) | null; onStay: () => void; onLeave: (go: () => void) => void }) {
+/** The words of the question, for unsaved typing, uploads still running, or both. */
+function leaveText(dirty: boolean, uploading: boolean) {
+  if (!uploading) return { title: "Leave without saving?", description: "Your changes to this track are not saved.", keep: "Keep editing", go: "Leave without saving" };
+  const lost = dirty ? " Your changes to this track are not saved either." : "";
+  return { title: "Uploads are still running", description: `Leave anyway? Files that have not finished are lost.${lost}`, keep: "Stay", go: "Leave" };
+}
+
+function LeaveDialog({ leave, dirty, uploading, onStay, onLeave }: { leave: (() => void) | null; dirty: boolean; uploading: boolean; onStay: () => void; onLeave: (go: () => void) => void }) {
+  const text = leaveText(dirty, uploading);
   return (
-    <Dialog open={leave !== null} onOpenChange={(open) => (open ? undefined : onStay())} title="Leave without saving?" description="Your changes to this track are not saved." closeLabel="Keep editing">
+    <Dialog open={leave !== null} onOpenChange={(open) => (open ? undefined : onStay())} title={text.title} description={text.description} closeLabel={text.keep}>
       <Button variant="danger" className="self-start" onClick={() => leave !== null && onLeave(leave)}>
-        Leave without saving
+        {text.go}
       </Button>
     </Dialog>
   );
 }
+
+/** Asks before unsaved typing or running uploads are left behind. */
+function useLeaveQuestion(dirty: boolean, uploading: boolean) {
+  // What to do once the person agrees: open another track, close, or leave the screen.
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  useLeaveGuard(dirty, (leave) => setLeaving(() => leave), undefined, uploading);
+  return { leaving, setLeaving };
+}
+
+const isFiltered = (view: { q: string; jingle: JingleFilter }) => view.q !== "" || view.jingle !== "all";
 
 function removeTracks(removal: ReturnType<typeof useLibraryAction>, picked: readonly TrackRow[], done: () => void): void {
   void removal.run("/api/admin/library/delete", { ids: picked.map((t) => t.id) }).then((result) => (result?.kind === "ok" ? done() : undefined));
@@ -115,6 +133,8 @@ const limitsOf = (state: LibraryListState) => (state.status === "ready" ? state.
 export type LibraryScreenProps = {
   addTracks?: ReactNode;
   uploads?: ReactNode;
+  /** Uploads are on their way: leaving the screen asks first. */
+  uploading?: boolean;
   reloadRef?: MutableRefObject<(() => void) | null>;
   /** The query part of the address. */
   search: string;
@@ -125,7 +145,7 @@ export type LibraryScreenProps = {
  * The Admin Library screen (ux-spec 5.2): find, edit and delete tracks. `addTracks` is the slot for the Add tracks button
  * and `uploads` the panel above the table (the Add tracks flow fills both). `reloadRef` receives the table's reload so the flow can refresh it.
  */
-export function LibraryScreen({ addTracks, uploads, reloadRef, search, onNavigate }: LibraryScreenProps) {
+export function LibraryScreen({ addTracks, uploads, uploading = false, reloadRef, search, onNavigate }: LibraryScreenProps) {
   const view = readView(search);
   const [typed, setTyped] = useState(view.q);
   useEffect(() => setTyped(view.q), [view.q]);
@@ -134,9 +154,7 @@ export function LibraryScreen({ addTracks, uploads, reloadRef, search, onNavigat
   shareReload(reloadRef, reload);
   const removal = useLibraryAction();
   const [dirty, setDirty] = useState(false);
-  // What to do once the person agrees to drop the unsaved typing: open another track, close, or leave the screen.
-  const [leaving, setLeaving] = useState<(() => void) | null>(null);
-  useLeaveGuard(dirty, (leave) => setLeaving(() => leave));
+  const { leaving, setLeaving } = useLeaveQuestion(dirty, uploading);
   const searchRef = useRef<HTMLFormElement>(null);
 
   const shown = state.status === "ready" ? state.tracks : [];
@@ -147,19 +165,20 @@ export function LibraryScreen({ addTracks, uploads, reloadRef, search, onNavigat
     event.preventDefault();
     go({ q: typed.trim() });
   };
+  // The open track is gone, so there is nothing to ask about saving.
+  const closeGone = () => {
+    forget();
+    setDirty(false);
+    onNavigate(viewAddress({ ...view, track: null }), { keepScroll: true, force: true });
+  };
   const remove = () =>
     removeTracks(removal, picked, () => {
-      if (view.track !== null && selected.has(view.track)) {
-        // The track is gone, so there is nothing to ask about saving.
-        forget();
-        setDirty(false);
-        onNavigate(viewAddress({ ...view, track: null }), { keepScroll: true, force: true });
-      }
+      if (view.track !== null && selected.has(view.track)) closeGone();
       setSelected(new Set());
       reload();
       searchRef.current?.querySelector("input")?.focus();
     });
-  const filtered = view.q !== "" || view.jingle !== "all";
+  const filtered = isFiltered(view);
   const edit = (track: TrackRow) => go({ track: track.id });
   const close = () => {
     const id = view.track;
@@ -214,6 +233,8 @@ export function LibraryScreen({ addTracks, uploads, reloadRef, search, onNavigat
         <EditTrackPane track={editing} maxTagLength={limitsOf(state)?.maxTagLength} onClose={close} onSaved={reload} onDirty={setDirty} />
         <LeaveDialog
           leave={leaving}
+          dirty={dirty}
+          uploading={uploading}
           onStay={() => setLeaving(null)}
           onLeave={(go) => {
             setDirty(false);

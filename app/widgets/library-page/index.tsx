@@ -14,7 +14,8 @@ export function LibraryPage({ search, onNavigate }: Pick<LibraryScreenProps, "se
         onNavigate={onNavigate}
         reloadRef={reload}
         addTracks={<AddTracksButton onChoose={queue.add} />}
-        uploads={<UploadPanel rows={queue.rows} reports={queue.reports} onRetry={queue.retry} onRetryAll={queue.retryAll} onCancel={queue.cancel} onClear={queue.clear} />}
+        uploading={queue.busy}
+        uploads={<UploadPanel rows={queue.rows} reports={queue.reports} importing={queue.importing} onRetry={queue.retry} onRetryAll={queue.retryAll} onCancel={queue.cancel} onClear={queue.clear} />}
       />
     </DropArea>
   );

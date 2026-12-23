@@ -7,9 +7,10 @@ import { createBrowserPreparePool, type PrepareSettings } from "./prepare";
 import { UploadQueue } from "./queue";
 import type { FileRow, UploadLimits } from "./types";
 import { putBytes, uploadApi } from "./uploadApi";
-import { importPlaylist, readPlaylistText, reportLines, type ImportLimits } from "./playlistImport";
+import type { ImportLimits } from "./playlistImport";
+import { ImportBook } from "./importBook";
 import { DEFAULT_PREPARE_ANALYSIS_OPTIONS } from "../../../../core";
-import { sessionFetch } from "../../../entities/session/sessionFetch";
+import { stationFetch } from "../../../entities/station/stationFetch";
 
 /** The admin numbers this flow reads. Until they arrive (or if they cannot be read) these cautious values are used. */
 /** Equal to the seeds of the admin groups `prepare` and `library` (a test keeps them equal), so a page that cannot read the settings behaves like a fresh install. */
@@ -26,7 +27,7 @@ const num = (value: unknown): number | undefined => (typeof value === "number" &
 
 async function readGroup(key: string): Promise<unknown> {
   try {
-    const response = await sessionFetch(`/api/admin/settings/${key}`, { credentials: "same-origin" });
+    const response = await stationFetch(`/api/admin/settings/${key}`, { credentials: "same-origin" });
     return response.ok ? field(await response.json().catch(() => null), "settings") : undefined;
   } catch {
     return undefined;
@@ -69,6 +70,10 @@ async function readSettings(): Promise<typeof UPLOAD_FALLBACK> {
  */
 export function useUploadQueue(onAdded: () => void): {
   readonly rows: readonly FileRow[];
+  /** A playlist file is being brought in. */
+  readonly importing: boolean;
+  /** Files are on their way or a playlist is being brought in: leaving now would lose some of it. */
+  readonly busy: boolean;
   /** One short report (a few lines) per playlist file that was brought in. */
   readonly reports: readonly (readonly string[])[];
   readonly add: (files: readonly File[]) => void;
@@ -78,7 +83,7 @@ export function useUploadQueue(onAdded: () => void): {
   readonly clear: () => void;
 } {
   const [reports, setReports] = useState<readonly (readonly string[])[]>([]);
-  const pending = useRef<{ ids: readonly string[]; names: ReadonlyMap<string, string>; files: readonly File[] }[]>([]);
+  const [importing, setImporting] = useState(false);
   const settings = useRef(UPLOAD_FALLBACK);
   const onAddedRef = useRef(onAdded);
   onAddedRef.current = onAdded;
@@ -116,46 +121,39 @@ export function useUploadQueue(onAdded: () => void): {
     return () => window.removeEventListener("beforeunload", ask);
   }, [queue]);
 
-  const flush = useRef(() => undefined as void);
-  flush.current = () => {
-    const rowsNow = queue.queue.getSnapshot();
-    const ended = (id: string) => ["done", "failed"].includes(rowsNow.find((row) => row.id === id)?.status ?? "done");
-    const ready = pending.current.filter((batch) => batch.ids.every(ended));
-    pending.current = pending.current.filter((batch) => !ready.includes(batch));
-    for (const batch of ready) {
-      // File names were taken when the files were added, so a Clear of finished rows cannot lose a match.
-      const added: { fileName: string; trackId: string }[] = [];
-      const unavailable: string[] = [];
-      for (const id of batch.ids) {
-        const fileName = batch.names.get(id) ?? "";
-        const trackId = queue.queue.trackIdOf(id);
-        if (trackId === null) unavailable.push(fileName);
-        else added.push({ fileName, trackId });
-      }
-      void importAll(batch.files, added, unavailable, settings.current.importLimits).then((lines) => setReports((now) => [...now, ...lines]));
-    }
-  };
-  useEffect(() => queue.queue.subscribe(() => flush.current()), [queue]);
+  const book = useMemo(
+    () =>
+      new ImportBook({
+        rows: () => queue.queue.getSnapshot(),
+        trackIdOf: (id) => queue.queue.trackIdOf(id),
+        limits: () => settings.current.importLimits,
+        send,
+        report: (lines) => setReports((now) => [...now, lines]),
+        working: setImporting,
+      }),
+    [queue],
+  );
+  useEffect(() => queue.queue.subscribe(() => book.check()), [queue, book]);
 
   const rows = useSyncExternalStore(queue.queue.subscribe, queue.queue.getSnapshot);
   return {
     rows,
+    importing,
+    busy: importing || rows.some((row) => row.status !== "done" && row.status !== "failed"),
     reports,
     add: (files) => {
       const isPlaylist = (file: File) => /\.(m3u8?|pls)$/i.test(file.name);
       const audio = files.filter((file) => !isPlaylist(file));
       const ids = queue.queue.add(audio);
       const lists = files.filter(isPlaylist);
-      if (lists.length > 0) {
-        pending.current.push({ ids, names: new Map(ids.map((id, index) => [id, audio[index]?.name ?? ""])), files: lists });
-        flush.current();
-      }
+      if (lists.length > 0) book.add(lists, ids, audio.map((file) => file.name));
     },
     retry: (id) => queue.queue.retry(id),
     retryAll: () => queue.queue.retryAllFailed(),
     cancel: () => queue.queue.cancel(),
     clear: () => {
       queue.queue.clearFinished();
+      book.check();
       setReports([]);
     },
   };
@@ -163,20 +161,9 @@ export function useUploadQueue(onAdded: () => void): {
 
 async function send(path: string, body: unknown): Promise<{ status: number; body: unknown } | null> {
   try {
-    const response = await sessionFetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin" });
+    const response = await stationFetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin" });
     return { status: response.status, body: await response.json().catch(() => null) };
   } catch {
     return null;
   }
-}
-
-/** Brings each playlist file in with the files added alongside it, and gives one short report per file. */
-async function importAll(files: readonly File[], added: readonly { fileName: string; trackId: string }[], unavailable: readonly string[], limits: ImportLimits): Promise<readonly (readonly string[])[]> {
-  const reports: (readonly string[])[] = [];
-  for (const file of files) {
-    const text = await readPlaylistText(file, limits.maxFileBytes);
-    if (text === null) reports.push([`Could not read "${file.name}". It may be too big.`]);
-    else reports.push(reportLines(await importPlaylist({ fileName: file.name, text, added, unavailable, limits, send })));
-  }
-  return reports;
 }

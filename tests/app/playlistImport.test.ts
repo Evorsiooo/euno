@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { importPlaylist, readPlaylistText, reportLines, type ImportSend } from "../../app/features/library-upload/model/playlistImport";
+import { decodePlaylist, importPlaylist, readPlaylistText, reportLines, type ImportSend } from "../../app/features/library-upload/model/playlistImport";
 
 const LIMITS = { maxFileBytes: 100, maxEntries: 100, maxTracksPerChange: 2, maxNameLength: 100 };
 const FILE = "#EXTM3U\na.mp3\nb.mp3\nmissing.mp3\nhttp://x/y.mp3\nA.mp3\nc.mp3\n";
@@ -27,7 +27,7 @@ describe("importPlaylist", () => {
       { path: "/api/admin/playlists/tracks/add", body: { id: "pl1", trackIds: ["t-a", "t-b"] } },
       { path: "/api/admin/playlists/tracks/add", body: { id: "pl1", trackIds: ["t-c"] } },
     ]);
-    expect(report).toEqual({ playlistName: "Morning mix", result: "done", added: 3, missing: ["missing.mp3"], unavailable: [], repeats: 1, skipped: 1, truncated: false });
+    expect(report).toEqual({ playlistName: "Morning mix", result: "done", added: 3, missing: ["missing.mp3"], unavailable: [], repeats: 1, skipped: 1, truncated: false, playlistId: "pl1" });
   });
   it("makes no playlist when nothing matches", async () => {
     const { calls, send } = fake();
@@ -71,10 +71,21 @@ describe("reportLines and readPlaylistText", () => {
   });
   it("does not read a file over the limit, and survives one that cannot be read", async () => {
     let read = false;
-    expect(await readPlaylistText({ size: 101, text: async () => ((read = true), "x") }, 100)).toBeNull();
+    const holding = (text: string) => async () => new TextEncoder().encode(text).buffer;
+    expect(await readPlaylistText({ size: 101, arrayBuffer: async () => ((read = true), new ArrayBuffer(0)) }, 100)).toBeNull();
     expect(read).toBe(false);
-    expect(await readPlaylistText({ size: 3, text: async () => "abc" }, 100)).toBe("abc");
-    expect(await readPlaylistText({ size: 3, text: async () => { throw new Error("no"); } }, 100)).toBeNull();
+    expect(await readPlaylistText({ size: 3, arrayBuffer: holding("abc") }, 100)).toBe("abc");
+    expect(await readPlaylistText({ size: 3, arrayBuffer: async () => Promise.reject(new Error("no")) }, 100)).toBeNull();
+  });
+  it("reads UTF-16 with a byte order mark and the older Windows encoding", () => {
+    expect(decodePlaylist(Uint8Array.from([0xff, 0xfe, 0xe9, 0, 0x2e, 0]))).toBe("é.");
+    expect(decodePlaylist(Uint8Array.from([0xfe, 0xff, 0, 0xe9]))).toBe("é");
+    expect(decodePlaylist(Uint8Array.from([0xe9, 0x74, 0xe9]))).toBe("été");
+    expect(decodePlaylist(new TextEncoder().encode("\ufeffété"))).toBe("été");
+  });
+  it("matches names written in another Unicode form, and locations in quotes", async () => {
+    const report = await importPlaylist({ fileName: "x.m3u", text: '"C:\\music\\e\u0301.mp3"', added: [{ fileName: "\u00e9.mp3", trackId: "t" }], limits: LIMITS, send: fake().send });
+    expect(report).toMatchObject({ added: 1, missing: [] });
   });
 });
 

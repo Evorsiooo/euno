@@ -57,6 +57,30 @@ describe("m4a tags", () => {
   });
 });
 
+describe("ID3 layouts", () => {
+  const title = [0, ...enc("Deep")];
+  it("skips the extended header of 2.3 and 2.4", () => {
+    const frame = id3Frame("TIT2", 0, enc("Deep"));
+    const v3 = [...be32(6), 0, 0, 0, 0, 0, 0, ...frame];
+    expect(readId3(bytes(enc("ID3"), [3, 0, 0x40], syncsafe(v3.length), v3)).title).toBe("Deep");
+    const v4 = [...syncsafe(6), 1, 0, ...id3Frame("TIT2", 0, enc("Deep"), 4)];
+    expect(readId3(bytes(enc("ID3"), [4, 0, 0x40], syncsafe(v4.length), v4)).title).toBe("Deep");
+  });
+  it("undoes unsynchronisation, on the whole tag in 2.3 and per frame in 2.4", () => {
+    const utf16 = [1, 0xff, 0x00, 0xfe, 0x41, 0x00];
+    const v3 = [...enc("TIT2"), ...be32(utf16.length - 1), 0, 0, ...utf16];
+    expect(readId3(bytes(enc("ID3"), [3, 0, 0x80], syncsafe(v3.length), v3)).title).toBe("A");
+    const v4 = [...enc("TIT2"), ...syncsafe(utf16.length), 0, 0x02, ...utf16];
+    expect(readId3(bytes(enc("ID3"), [4, 0, 0], syncsafe(v4.length), v4)).title).toBe("A");
+  });
+  it("reads past the length indicator and leaves compressed frames alone", () => {
+    const data = [...enc("TIT2"), ...syncsafe(title.length + 4), 0, 0x01, ...syncsafe(title.length), ...title];
+    expect(readId3(bytes(enc("ID3"), [4, 0, 0], syncsafe(data.length), data)).title).toBe("Deep");
+    const squeezed = [...enc("TIT2"), ...be32(title.length), 0, 0x80, ...title];
+    expect(readId3(bytes(enc("ID3"), [3, 0, 0], syncsafe(squeezed.length), squeezed)).title).toBe("");
+  });
+});
+
 describe("title from the file name", () => {
   it("drops the folder and the extension", () => {
     expect(titleFromName("music/My Song.mp3")).toBe("My Song");
@@ -64,6 +88,9 @@ describe("title from the file name", () => {
     expect(titleFromName(".mp3")).toBe(".mp3");
   });
 });
+
+/** A tag followed by the start of an MPEG layer III frame. */
+const withSound = (tagged: Uint8Array) => bytes([...tagged], [0xff, 0xfb, 0x90, 0]);
 
 const ANALYSIS = { durationMs: 1234, bpm: 120, bpmConfidence: 0.9, integratedLufs: -14, truePeakDb: -1, cues: { startMs: 0, introMs: 100, outroMs: 1000, endMs: 1234 } };
 const pool: PreparePool = { analyze: async () => ANALYSIS, dispose: () => undefined };
@@ -75,14 +102,14 @@ const noConvert = async () => {
 
 describe("prepare one file", () => {
   it("hashes the bytes, reads the tags and keeps the analysis", async () => {
-    const file = fileOf("x.mp3", id3([id3Frame("TIT2", 0, enc("Night Drive"))]));
+    const file = fileOf("x.mp3", withSound(id3([id3Frame("TIT2", 0, enc("Night Drive"))])));
     const result = await makePrepare(pool, () => 200, noConvert)(file, never);
     expect(result).toMatchObject({ kind: "mp3", title: "Night Drive", artist: "", durationMs: 1234, bpm: 120, energy: null, camelotKey: null, integratedLufs: -14 });
     expect(result.hash).toMatch(/^[0-9a-f]{64}$/);
     expect(result.body).toBe(file);
   });
   it("uses the file name when there is no title, and cuts tags to the admin limit", async () => {
-    const long = id3([id3Frame("TPE1", 0, enc("A".repeat(50)))]);
+    const long = withSound(id3([id3Frame("TPE1", 0, enc("A".repeat(50)))]));
     const result = await makePrepare(pool, () => 10, noConvert)(fileOf("folder/My Song.mp3", long), never);
     expect(result.title).toBe("My Song");
     expect(result.artist).toBe("A".repeat(10));
@@ -105,6 +132,6 @@ describe("prepare one file", () => {
   it("stops when cancelled before it starts analysing", async () => {
     const controller = new AbortController();
     controller.abort();
-    await expect(makePrepare(pool, () => 200, noConvert)(fileOf("a.mp3", id3([])), controller.signal)).rejects.toThrow();
+    await expect(makePrepare(pool, () => 200, noConvert)(fileOf("a.mp3", withSound(id3([]))), controller.signal)).rejects.toThrow();
   });
 });
