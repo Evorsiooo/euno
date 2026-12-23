@@ -63,6 +63,40 @@ describe("shared answer store for public reads", () => {
     expect(t.runs()).toBe(2);
   });
 
+  it("counts a miss limit only when the stored answer is missed, and refuses before the handler runs", async () => {
+    let runs = 0;
+    let allowed = true;
+    const seen: string[] = [];
+    const store = new Map<string, Response>();
+    const route = defineRoute<B, "GET", { mode: "public" }, Record<string, never>>({
+      method: "GET", path: "/api/m", auth: { mode: "public" }, authorize: () => true,
+      rateLimit: { mode: "cacheable-read", cacheControl: "public, max-age=5", onMiss: { mode: "coordinator", scope: "m", maxRequests: 1, windowSeconds: 60 } },
+      inputSchema: z.object({}),
+      handler: () => { runs += 1; return Response.json({ ok: true }); },
+    });
+    const app = new Hono<{ Bindings: B }>();
+    registerRoutes(app, [route], {
+      authenticate: async () => ({ authenticated: false, principal: null }),
+      checkRateLimit: async (r) => { seen.push(r.key); return { allowed, remaining: 0, resetAtUtcMs: Date.now() + 30_000 }; },
+      recheckPrincipal: async (p) => p, resolveHttpPolicy: async () => POLICY, deriveActorKey: async () => "v",
+      responseCache: { match: async (k) => store.get(k)?.clone() ?? null, put: async (k, r) => { store.set(k, r); } },
+    });
+
+    allowed = false;
+    const refused = await app.request("http://localhost/api/m");
+    expect(refused.status).toBe(429);
+    expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect(runs).toBe(0);
+    expect(store.size).toBe(0);
+
+    allowed = true;
+    expect((await app.request("http://localhost/api/m")).status).toBe(200);
+    allowed = false;
+    for (let i = 0; i < 5; i += 1) expect((await app.request(`http://localhost/api/m?junk=${i}`)).status).toBe(200);
+    expect(runs).toBe(1);
+    expect(seen).toEqual(["route:m:actor:v", "route:m:actor:v"]);
+  });
+
   it("does not store answers that forbid caching or that failed, and a failing store never fails the request", async () => {
     const none = cached("no-store");
     await none.app.request("http://localhost/api/c");

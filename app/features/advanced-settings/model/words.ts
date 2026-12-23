@@ -40,6 +40,7 @@ export const OWN_PAGE: ReadonlySet<string> = new Set(["station", "appearance", "
 const MODULE_LABELS: Readonly<Record<string, string>> = {
   playWithoutDj: "Play requests when no DJ is live",
   visitorWaitMinutes: "Wait between requests from one listener (minutes)",
+  openCheck: "Checking whether requests are open",
   betweenRequestsMinutes: "Wait between any two requests (minutes)",
   sameSongMinutes: "Same song again after (minutes)",
   sameArtistMinutes: "Same artist again after (minutes)",
