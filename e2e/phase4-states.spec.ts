@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { fresh, json, onAir, open } from "./liveHelpers";
 import { openPage } from "./uiHelpers";
+import { signedIn } from "./sessionMock";
+
+test.beforeEach(({ page }) => signedIn(page));
 
 /** Failures the screen plan names that no screen's own spec covered. */
 

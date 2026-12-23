@@ -2,6 +2,9 @@ import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { openPage, THEMES } from "./uiHelpers";
+import { signedIn } from "./sessionMock";
+
+test.beforeEach(({ page }) => signedIn(page));
 
 /**
  * Phase 4 step 2 part D: the Add tracks flow. The routes are answered by a small in-test server, but everything in the page is real:

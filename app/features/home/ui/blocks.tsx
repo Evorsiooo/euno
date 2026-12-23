@@ -73,14 +73,18 @@ export function UpNext({ scheduleLink }: { scheduleLink: ReactNode }) {
 }
 
 /** The last tracks. Read again when the track on air changes; with none, the block hides itself (the first run says so elsewhere). */
-export function Recent({ track, firstRun }: { track: string; firstRun: boolean }) {
+export function Recent({ track, artist, firstRun }: { track: string; artist: string; firstRun: boolean }) {
   const { requestTimeoutSeconds } = useStation();
   const { read, retry } = useVisibleRead({ path: "/api/history/recent", parse: recentFromAnswer, waitMs: () => null, timeoutSeconds: requestTimeoutSeconds, signal: track });
-  if (read.status === "ready" && read.value.length === 0) {
+  // The newest entry is the track on air until the next one starts; it is already shown above.
+  const newest = read.status === "ready" ? read.value[0] : undefined;
+  const onAir = newest !== undefined && newest.title === track && newest.artist === artist;
+  const shown: typeof read = read.status === "ready" && onAir ? { status: "ready", value: read.value.slice(1) } : read;
+  if (shown.status === "ready" && shown.value.length === 0) {
     return firstRun ? <p className="min-w-0 rounded-surface border border-line bg-surface px-3.5 py-2.5 break-anywhere text-fg-muted">Nothing has played yet.</p> : null;
   }
   return (
-    <Block title="Recently played" read={read} retry={retry}>
+    <Block title="Recently played" read={shown} retry={retry}>
       {(entries) => (
         <Rows>
           {entries.map((entry) => (

@@ -6,6 +6,7 @@ import { IconButton } from "../shared/ui/button";
 import { navigate } from "../navigation/location";
 import { AccountMenu } from "../widgets/account-menu";
 import { SessionEnded } from "../widgets/session-ended";
+import { NoAccess, useShellAccess } from "../widgets/shell-access";
 import { useFocusAfterRemoval } from "../shared/ui/use-focus-after-removal";
 import { useFocusInSight } from "../shared/ui/use-focus-in-sight";
 import { UnsavedPrompt } from "../shared/ui/unsaved";
@@ -66,9 +67,13 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
   const [menuOpen, setMenuOpen] = useState(false);
   useFocusAfterRemoval();
   useFocusInSight();
-  const section = NAVIGATION[shell].find((entry) => entry.children !== undefined && isInside(pathname, entry));
+  const access = useShellAccess(shell, pathname);
+  // Someone who may not open this shell gets the Public menus, so there is somewhere to go.
+  const view = access === "signed-out" || access === "refused" ? "public" : shell;
+  const section = NAVIGATION[view].find((entry) => entry.children !== undefined && isInside(pathname, entry));
+  const signIn = () => navigate(`/sign-in?next=${encodeURIComponent(pathname)}`);
   return (
-    <div data-shell={shell} className="flex min-h-dvh min-w-0 flex-col">
+    <div data-shell={view} className="flex min-h-dvh min-w-0 flex-col">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-10 focus:rounded-control focus:border focus:border-line-strong focus:bg-surface focus:px-4 focus:py-3 focus:font-semibold"
@@ -76,7 +81,7 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
         Skip to content
       </a>
       <UnsavedPrompt />
-      {shell === "public" ? null : <SessionEnded onSignIn={() => navigate(`/sign-in?next=${encodeURIComponent(pathname)}`)} />}
+      {shell === "public" ? null : <SessionEnded onSignIn={signIn} />}
       <Slot id="studio.session" className="contents">
         <OnAirBar showReturn={pathname !== "/studio"} onReturn={() => navigate("/studio")} />
       </Slot>
@@ -87,9 +92,9 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
             <span className="min-w-0">{stationName}</span>
           </p>
           <div className="flex-1">
-            <ShellNav shell={shell} pathname={pathname} />
+            <ShellNav shell={view} pathname={pathname} />
           </div>
-          {shell === "public" ? null : (
+          {view === "public" ? null : (
             <Slot id="shell.account" className="border-t border-line p-2">
               <AccountMenu onNavigate={navigate} />
             </Slot>
@@ -98,8 +103,8 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="flex min-w-0 items-center gap-3 border-b border-line bg-side px-2 py-1 tablet:hidden">
             <Drawer trigger={<IconButton label="Open menu" icon="menu" variant="quiet" />} title={stationName} closeLabel="Close menu" open={menuOpen} onOpenChange={setMenuOpen}>
-              <ShellNav shell={shell} pathname={pathname} children onNavigate={() => setMenuOpen(false)} />
-              {shell === "public" ? null : (
+              <ShellNav shell={view} pathname={pathname} children onNavigate={() => setMenuOpen(false)} />
+              {view === "public" ? null : (
                 <div className="border-t border-line p-3">
                   <AccountMenu onNavigate={(path) => { setMenuOpen(false); navigate(path); }} />
                 </div>
@@ -110,14 +115,14 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
           </header>
           <main id="main" tabIndex={-1} className={cx("flex min-w-0 flex-1 flex-col outline-none", section !== undefined && "layout-settings")}>
             {section === undefined ? null : <SubNav entry={section} pathname={pathname} />}
-            {children}
+            {access === "open" ? children : <NoAccess access={access} onSignIn={signIn} />}
           </main>
-          {shell === "public" ? (
+          {view === "public" ? (
             <footer className="flex min-w-0 border-t border-line px-4 py-2">
               <AccountMenu onNavigate={navigate} compact />
             </footer>
           ) : null}
-          {shell === "public" ? (
+          {view === "public" ? (
             <div className="sticky bottom-0 z-3">
               <Slot id="player.bar">
                 <PlayerBar onNavigate={navigate} />

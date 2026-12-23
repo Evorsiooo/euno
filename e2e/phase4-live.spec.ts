@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fresh, goLive, json, onAir, open } from "./liveHelpers";
 import { THEMES, WIDTHS } from "./uiHelpers";
+import { signedIn } from "./sessionMock";
+
+test.beforeEach(({ page }) => signedIn(page));
 
 /** Phase 4 step 4: the Studio's Live page and the On air bar. The server is answered by the test. */
 

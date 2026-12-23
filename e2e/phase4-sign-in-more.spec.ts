@@ -1,5 +1,8 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { openPage } from "./uiHelpers";
+import { signedIn } from "./sessionMock";
+
+test.beforeEach(({ page }) => signedIn(page));
 
 /** Outside sign-in, the hand-over from another site, empty forms, the ended session and where focus goes (ux-spec 3.6). */
 

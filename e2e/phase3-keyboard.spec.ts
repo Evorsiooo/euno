@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { FRAME_PAGES, LONG, SHOWCASE_PATH, THEMES, openPage, stubNowPlaying } from "./uiHelpers";
+import { FRAME_PAGES, LONG, SHOWCASE_PATH, THEMES, openPage, signedIn, stubNowPlaying } from "./uiHelpers";
+test.beforeEach(({ page }) => signedIn(page));
 
 /**
  * Phase 3 keyboard checks (roadmap, Phase 3 exit gate), in Chromium and WebKit:
@@ -68,9 +69,7 @@ async function tabThrough(page: Page, expected: number): Promise<Stop[]> {
     await page.keyboard.press("Tab");
     const stop = await focused(page);
     if (stop.id === "body") break; // Focus left the page (to the browser's own controls): the end of the Tab order.
-    if (stop.ring === "" && (await page.evaluate(() => document.activeElement?.matches("input[type=range]") === true))) {
-      stop.ring = (await ringOfSlider(page)) || "";
-    }
+    if (stop.ring === "" && (await page.evaluate(() => document.activeElement?.matches("input[type=range]") === true))) { stop.ring = (await ringOfSlider(page)) || ""; }
     stops.push(stop);
     if (stops.length > expected) break;
   }

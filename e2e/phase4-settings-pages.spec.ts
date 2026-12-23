@@ -2,6 +2,9 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 import { z } from "zod";
 import { SETTINGS_GROUPS, SETTINGS_GROUP_KEYS } from "../platform/settings";
 import { openPage, THEMES, WIDTHS } from "./uiHelpers";
+import { signedIn } from "./sessionMock";
+
+test.beforeEach(({ page }) => signedIn(page));
 
 /** Phase 4: the Advanced, Studio defaults and Modules settings pages. */
 

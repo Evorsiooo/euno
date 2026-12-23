@@ -32,7 +32,7 @@ test.describe("account menu", () => {
     await expect(menu(page).getByRole("link", { name: "Sign in" })).toBeVisible();
   });
 
-  for (const [role, shells] of [["admin", ["Public site", "Studio", "Admin"]], ["dj", ["Public site", "Studio"]], ["listener", ["Public site"]]] as const) {
+  for (const [role, shells] of [["admin", ["Public site", "Studio", "Admin"]], ["dj", ["Public site", "Studio"]]] as const) {
     test(`a ${role} sees the name, the role and only the shells the role may open`, async ({ page }) => {
       await signedIn(page, role);
       await openPage(page, role === "admin" ? "/admin" : "/studio", { width: 1280 }, "light");
@@ -42,6 +42,14 @@ test.describe("account menu", () => {
       }
     });
   }
+
+  test("a listener's footer offers Change password and Sign out, and no other shell", async ({ page }) => {
+    await signedIn(page, "listener");
+    await openPage(page, "/", { width: 1280 }, "light");
+    await expect(menu(page).getByRole("button", { name: "Change password" })).toBeVisible();
+    await expect(menu(page).getByRole("button", { name: "Sign out" })).toBeVisible();
+    await expect(menu(page).getByRole("link")).toHaveCount(0);
+  });
 
   test("Sign out ends the session on the server and goes to Sign in", async ({ page }) => {
     await signedIn(page, "admin");

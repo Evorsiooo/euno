@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openPage } from "./uiHelpers";
+import { signedIn } from "./sessionMock";
+
+test.beforeEach(({ page }) => signedIn(page));
 
 /** "Preview" in the Library's edit pane (ux-spec 5.2). */
 

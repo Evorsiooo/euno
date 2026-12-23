@@ -96,7 +96,7 @@ Be gentle: cached answers are cheap, but every request that reaches the station 
 
 ## What is not settled yet (UNKNOWN until a real run)
 
-- Whether your host lets other sites frame `/embed`. This repository sets no frame-blocking header; a host or proxy in front of the station may add one.
+- Whether something in front of your station adds its own frame rule. Euno itself lets any site frame `/embed` (and no other page); a host or proxy may add a stricter header.
 - How phones treat audio that starts inside a frame.
 
 If the station has its bot check switched on, a player of your own on another website cannot join live voice (the music is unaffected). The iframe player is not affected.

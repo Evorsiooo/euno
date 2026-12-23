@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { openPage } from "./uiHelpers";
+import { openPage, signedIn } from "./uiHelpers";
 
 /** ux-spec section 1: filters and the open record are in the address, so Back and links work. */
+
+test.beforeEach(({ page }) => signedIn(page));
 
 test("the role filter and the open account are in the address", async ({ page }) => {
   const users = [{ username: "anna", role: "dj", createdAtUtcMs: 1_700_100_000_000, you: false }];

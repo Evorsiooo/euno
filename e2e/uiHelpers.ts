@@ -1,5 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
+export { signedIn } from "./sessionMock";
+
 /**
  * Shared pieces of the Phase 3 browser specs (`phase3-layout.spec.ts`, `phase3-keyboard.spec.ts`).
  * Everything here runs in the page, so the same code measures Chromium and WebKit.

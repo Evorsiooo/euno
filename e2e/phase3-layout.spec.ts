@@ -14,6 +14,9 @@ import {
   openPage,
   stressFrameText,
 } from "./uiHelpers";
+import { signedIn } from "./sessionMock";
+
+test.beforeEach(({ page }) => signedIn(page));
 
 /**
  * Phase 3 geometry checks (roadmap, Phase 3 exit gate), in Chromium and WebKit:

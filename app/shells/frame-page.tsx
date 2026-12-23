@@ -33,7 +33,7 @@ export function NotFoundPage() {
     <>
       <TopBar title="Page not found" />
       <div className="min-w-0 p-4 tablet:p-6">
-        <EmptyState title="Page not found">This page could not be found. Use the menu to go somewhere else.</EmptyState>
+        <EmptyState title="Nothing is at this address">Use the menu to go somewhere else.</EmptyState>
       </div>
     </>
   );

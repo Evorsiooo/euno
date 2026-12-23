@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { signedIn } from "./sessionMock";
 import { openPage } from "./uiHelpers";
 
 /**
@@ -20,6 +21,8 @@ async function rows(page: Page): Promise<void> {
 }
 
 async function enlarged(page: Page, path: string, width: number): Promise<void> {
+  // Without an account the Studio and Admin show only "Sign in to open this page", which would test nothing.
+  if (path.startsWith("/admin") || path.startsWith("/studio")) await signedIn(page);
   await rows(page);
   await openPage(page, path, { width, height: 720 }, "light");
   await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
@@ -54,6 +57,7 @@ for (const width of [375, 1280]) {
   for (const path of PAGES) {
     test(`${path} at 200% text, ${width}px: no sideways scroll, focus stays in sight`, async ({ page }) => {
       await enlarged(page, path, width);
+      await expect(page.getByText("Sign in to open this page.")).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), "sideways scroll").toBeLessThanOrEqual(0);
       expect(await hidden(page)).toEqual([]);
     });

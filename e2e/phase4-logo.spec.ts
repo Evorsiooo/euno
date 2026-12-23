@@ -1,5 +1,8 @@
 import { expect, test, type Route } from "@playwright/test";
 import { openPage } from "./uiHelpers";
+import { signedIn } from "./sessionMock";
+
+test.beforeEach(({ page }) => signedIn(page));
 
 /** Phase 4: the station logo, chosen on the Station page and shown beside the name. */
 

@@ -36,6 +36,9 @@ describe("audit log requests and answers", () => {
     expect(sentenceOf({ action: "account.create", target: "anna" })).toBe("Created the account anna");
     expect(sentenceOf({ action: "settings.save", target: "voice" })).toBe("Saved the voice settings");
     expect(sentenceOf({ action: "usage.save", target: null })).toBe("Saved the usage limits");
+    expect(sentenceOf({ action: "picture.set", target: "track_cover:abc" })).toBe("Changed a track's cover art");
+    expect(sentenceOf({ action: "picture.remove", target: "station_logo:station" })).toBe("Removed the station logo");
+    expect(sentenceOf({ action: "picture.set", target: null })).toBe("Changed a picture");
     expect(sentenceOf({ action: "future.thing", target: "secret-looking" })).toBe("Changed something");
   });
 

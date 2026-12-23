@@ -6,7 +6,7 @@ import { Dialog } from "../../../shared/ui/dialog";
 import { VisuallyHidden } from "../../../shared/ui/visually-hidden";
 import { togglePlayback, useListenerActivity } from "../model/controls";
 import { attachMediaSession, type MediaInfo } from "../model/mediaSession";
-import { currentSession, ensureSession, setPlayerVolume, toggleMute, trackInfoFor, useDeskTrack, usePlayerAvailable, usePlayerChecking, usePlayerSnapshot, usePlayerVolume, setPlayerQuality, usePlayerQuality } from "../model/runtime";
+import { currentSession, ensureSession, setPlayerVolume, toggleMute, trackInfoFor, useDeskTrack, usePlayerAvailable, usePlayerPreview, usePlayerChecking, usePlayerSnapshot, usePlayerVolume, setPlayerQuality, usePlayerQuality } from "../model/runtime";
 import { showsPause, statusWords } from "../model/wording";
 import { useNowPlayingHistory } from "./use-now-playing-history";
 import { NowPlayingView, type PlayerView } from "./now-playing-view";
@@ -31,6 +31,8 @@ const barTitle = (view: PlayerView): string => (view.available ? view.title : "T
 function barLine(view: PlayerView, mode: string): { artist: string; mode: string } {
   if (view.checking) return { artist: "", mode: "Connecting" };
   if (!view.available) return { artist: "", mode: "" };
+  // Before the first press nothing is paused: the line says who is on, or what to do.
+  if (view.fresh === true) return { artist: view.artist, mode: view.artist === "" ? "Press Play to listen" : "" };
   return { artist: view.artist, mode };
 }
 
@@ -42,7 +44,7 @@ function BarWords({ view, mode }: { view: PlayerView; mode: string }) {
       <span className={`min-w-0 text-body font-semibold ${view.available ? "truncate" : "break-anywhere"}`}>{barTitle(view)}</span>
       <span className="flex min-w-0 text-caption text-fg-muted">
         {line.artist === "" ? null : <span className="truncate">{line.artist}</span>}
-        <span className="shrink-0 whitespace-pre">{line.artist === "" ? line.mode : ` · ${line.mode}`}</span>
+        <span className="shrink-0 whitespace-pre">{line.artist === "" || line.mode === "" ? line.mode : ` · ${line.mode}`}</span>
       </span>
     </span>
   );
@@ -99,8 +101,12 @@ function useView(stationName: string): { view: PlayerView; media: MediaInfo | nu
   const still = useStillScreen();
   useSecondTick(snap.current !== null && !still);
   const desk = useDeskTrack();
-  const { title, artist, album, cover } = textParts(desk ?? trackInfoFor(snap.current));
+  const preview = usePlayerPreview();
+  // Nothing was played yet in this visit.
+  const fresh = snap.status === "idle" && snap.current === null;
+  const { title, artist, album, cover } = textParts(desk ?? (fresh ? preview : trackInfoFor(snap.current)));
   const view: PlayerView = {
+    fresh,
     status: snap.status,
     wantsPlay: snap.wantsPlay,
     available,
@@ -114,16 +120,18 @@ function useView(stationName: string): { view: PlayerView; media: MediaInfo | nu
   };
   // Rebuilt only when the text changes, so the system media controls are not redrawn every second.
   const media = useMemo<MediaInfo | null>(
-    () => (title === null ? null : { title, artist: artist ?? "", album: album ?? "", artworkUrl: cover ?? null }),
-    [title, artist, album, cover],
+    () => (title === null || fresh ? null : { title, artist: artist ?? "", album: album ?? "", artworkUrl: cover ?? null }),
+    [fresh, title, artist, album, cover],
   );
   return { view, media };
 }
 
 /** The persistent player for the Public frame: the bar, the Now playing dialog, the idle question, the system media controls. */
-export function PlayerBar({ voice = NO_VOICE, isAdmin = false }: { voice?: VoiceControls; isAdmin?: boolean }) {
+export function PlayerBar({ voice = NO_VOICE, isAdmin = false, live = false }: { voice?: VoiceControls; isAdmin?: boolean; live?: boolean }) {
   const { name } = useStation();
-  const { view, media: info } = useView(name);
+  const { view: heard, media: info } = useView(name);
+  // While a DJ is live the station's music is part of their show, so it is not called Auto-DJ.
+  const view: PlayerView = live && (heard.status === "playing" || heard.status === "crossfading") ? { ...heard, status: "live" } : heard;
   const snap = usePlayerSnapshot();
   const volume = usePlayerVolume();
   const quality = usePlayerQuality();

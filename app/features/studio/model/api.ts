@@ -65,7 +65,7 @@ export function studioApi(channelId: string, send: Send = sendRequest) {
     },
     /** The public picture of the show, or null when it cannot be read. */
     async sync(): Promise<unknown> {
-      const reply = await send("GET", `/api/studio/sync?channelId=${encodeURIComponent(channelId)}`, undefined, AbortSignal.timeout(10_000));
+      const reply = await send("GET", `/api/studio/sync?channelId=${encodeURIComponent(channelId)}`, undefined, never());
       return reply?.status === 200 ? reply.body : null;
     },
     /** The session id of the show that is live now, null when none is, undefined when the server did not answer. */

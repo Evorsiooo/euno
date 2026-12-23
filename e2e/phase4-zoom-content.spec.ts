@@ -2,8 +2,11 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import * as library from "./libraryMocks";
 import * as live from "./liveHelpers";
 import * as playlists from "./playlistMocks";
+import { signedIn } from "./sessionMock";
 
 /** DG5 with real content: at 200% text on a phone, names are read whole and nothing runs off the screen. */
+
+test.beforeEach(({ page }) => signedIn(page));
 
 const enlarge = async (page: Page): Promise<void> => {
   await page.addStyleTag({ content: "html { font-size: 200% !important; }" });

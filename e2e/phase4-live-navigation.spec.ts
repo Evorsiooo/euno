@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fresh, goLive, onAir, open } from "./liveHelpers";
+import { signedIn } from "./sessionMock";
+
+test.beforeEach(({ page }) => signedIn(page));
 
 /** ADR 0004 decision 3: moving around the app never ends a live show. */
 
