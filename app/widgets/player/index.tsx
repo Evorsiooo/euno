@@ -15,7 +15,7 @@ import { ReplayBar } from "../../features/replays/ui/replay-bar";
 import { titleOf } from "../../features/replays/ui/words";
 import { loadListenerDriver } from "../../features/voice-listener/model/drivers";
 import { useListenerVoice } from "../../features/voice-listener/model/useListenerVoice";
-import { ModuleSlot } from "../module-slot";
+import { ModuleSlot, useModuleListening } from "../module-slot";
 
 /** Closes the replay and plays the station. Call from a press. */
 export function backToLive(): void {
@@ -55,7 +55,8 @@ function useReplayLikeThePlayer(): void {
 
 export function PlayerBar({ onNavigate }: { onNavigate: (path: string) => void }) {
   useStationPlayer();
-  const { wantsPlay } = usePlayerSnapshot();
+  const { wantsPlay, status } = usePlayerSnapshot();
+  useModuleListening(wantsPlay, status === "playing" || status === "crossfading");
   const volume = usePlayerVolume();
   // Voice runs only while the listener is playing and a DJ is live, so nobody else uses the voice allowance.
   // While a DJ is live their skips and queue changes reach this player within seconds.
