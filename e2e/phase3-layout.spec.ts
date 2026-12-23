@@ -8,6 +8,7 @@ import {
   THEMES,
   WIDTHS,
   measureBoxes,
+  measureSpacing,
   measureTargets,
   measureWidth,
   openPage,
@@ -152,6 +153,15 @@ test.describe("touch targets", () => {
         }
       });
     }
+  }
+
+  for (const width of [320, 1280]) {
+    test(`buttons side by side are 8 px apart, ${width}px`, async ({ page }) => {
+      for (const path of [SHOWCASE_PATH, "/", "/admin/settings/limits"]) {
+        await openPage(page, path, { width }, "light");
+        expect(await measureSpacing(page), `${path} buttons too close`).toEqual([]);
+      }
+    });
   }
 
   test("the main-action button is 48 px high and the others 44", async ({ page }) => {

@@ -20,7 +20,8 @@
     "db:bundle": "node scripts/bundle-migrations.mjs",
     "db:bundle:check": "node scripts/bundle-migrations.mjs --check",
     "cf-typegen": "wrangler types",
-    "deploy:dry-run": "wrangler deploy --dry-run"
+    "deploy:dry-run": "wrangler deploy --dry-run",
+    "setup:cloudflare": "node scripts/setup-cloudflare.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

@@ -30,6 +30,7 @@ Required bindings declared in [wrangler.jsonc](wrangler.jsonc):
 - `ASSETS` — Workers Static Assets (`dist/client`, SPA fallback)
 - The app applies its own migrations on the first request (ADR 0003); you run no migration command. Do not mix: running `wrangler d1 migrations apply` on a database the app has already migrated fails with "table exists".
 - Current deploy scope: the Phase 4 screens are built or being finished (see the [roadmap](docs/roadmap.md) checklist); sign-in needs only the setup code below.
+- `npm run setup:cloudflare` prints the steps left to do by hand after a deploy.
 - Secrets (`npx wrangler secret put <NAME>`):
   - `SESSION_SECRET` (optional, minimum 32 characters; if unset the app makes one and keeps it in its database, see ADR 0004)
   - `CROSS_ORIGIN_SSO_SECRET` (optional; minimum 32 characters for signed external-site SSO handoff)
