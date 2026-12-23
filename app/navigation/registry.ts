@@ -144,4 +144,6 @@ export const MODULE_SLOT_HOSTS: Readonly<Record<UiSlotId, ShellId>> = {
   "studio.panel": "studio",
   "admin.listeners": "admin",
   "admin.tab": "admin",
+  "replay.details": "public",
+  "library.track": "admin",
 };

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button, IconButton } from "../../../shared/ui/button";
 import { Group, Row, Rows } from "../../../shared/ui/group";
 import { Skeleton } from "../../../shared/ui/loading";
@@ -108,13 +108,14 @@ function Body({ show, reload, ...controls }: { show: Loaded; reload: () => void 
 }
 
 /** One replay: what it is, the controls, and its tracks with a jump to each (ux-spec 3.4). */
-export function ReplayShowPage({ id, onBack, ...controls }: { id: string; onBack: () => void } & Omit<Controls, "show">) {
+export function ReplayShowPage({ id, onBack, below, ...controls }: { id: string; onBack: () => void; below?: ReactNode } & Omit<Controls, "show">) {
   const { show, reload } = useShow(id);
   return (
     <>
       <TopBar title="Replay" end={<Button onClick={onBack}>All replays</Button>} />
       <div className="mx-auto flex w-full max-w-2xl min-w-0 flex-col gap-4 p-4 tablet:p-6">
         <Body show={show} reload={reload} {...controls} />
+        {typeof show === "string" ? null : below}
       </div>
     </>
   );

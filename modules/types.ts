@@ -10,9 +10,11 @@
 export type UiSlotId =
   | "player.belowControls"
   | "station.homeBlock"
+  | "replay.details"
   | "studio.panel"
   | "admin.listeners"
-  | "admin.tab";
+  | "admin.tab"
+  | "library.track";
 
 export type ModuleCapability =
   | "public.read"

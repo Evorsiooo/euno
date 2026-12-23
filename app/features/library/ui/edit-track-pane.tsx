@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Button, IconButton } from "../../../shared/ui/button";
 import { cx } from "../../../shared/ui/cx";
 import { Cover } from "../../../shared/ui/media";
@@ -119,7 +119,7 @@ function Form({ track, maxTagLength, onSaved, onDirty }: FormProps) {
  * "Edit track" (ux-spec 5.2) as the list's detail column. It is rebuilt for each track, so nothing typed leaks
  * between tracks. With no track open the list has the whole width.
  */
-export function EditTrackPane({ track, maxTagLength, onClose, onSaved, onDirty }: Omit<FormProps, "track"> & { track: TrackRow | null; onClose: () => void }) {
+export function EditTrackPane({ track, maxTagLength, onClose, onSaved, onDirty, below }: Omit<FormProps, "track"> & { track: TrackRow | null; onClose: () => void; below?: (trackId: string) => ReactNode }) {
   const head = useRef<HTMLDivElement>(null);
   const id = track?.id;
   useEffect(() => {
@@ -150,6 +150,7 @@ export function EditTrackPane({ track, maxTagLength, onClose, onSaved, onDirty }
             {track.playlists.length === 0 ? null : <p className="text-caption break-anywhere text-fg-muted">In {track.playlists.join(", ")}</p>}
             {track.inShow ? <Notice tone="info">A scheduled show plays a playlist with this track.</Notice> : null}
             <Form key={track.id} track={track} maxTagLength={maxTagLength} onSaved={onSaved} onDirty={onDirty} />
+            {below?.(track.id)}
           </div>
         </div>
       )}
