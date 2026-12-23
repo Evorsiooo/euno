@@ -77,6 +77,8 @@ Needs **Listener figures**. Limits how often an artist or album may play, downlo
 - Visitors reuse the copyright contact for 5 minutes (a setting).
 - Countries: Cloudflare says where a visitor is. On other hosts your proxy must send a header, and you give its name.
 
+A song stays off the air when this module is switched off or removed; an admin can then put it back from its Library panel. Only this module takes songs off.
+
 These are tools, not legal advice. Check what your country requires.
 
 ## Import (`importers`)

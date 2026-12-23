@@ -9,6 +9,7 @@ import { CUE_FIELDS, cueProblem, cuesFromTexts, cueText, lengthText, type CueKey
 import type { TrackRow } from "../model/libraryApi";
 import { editMessage } from "../model/messages";
 import { useLibraryAction } from "../model/useLibrary";
+import { OffAir } from "./off-air";
 import { Preview } from "./preview";
 
 const cueTexts = (cues: TrackRow["cues"]): Record<CueKey, string> => ({
@@ -115,11 +116,19 @@ function Form({ track, maxTagLength, onSaved, onDirty }: FormProps) {
   );
 }
 
+type PaneProps = Omit<FormProps, "track"> & {
+  track: TrackRow | null;
+  onClose: () => void;
+  below?: (trackId: string) => ReactNode;
+  /** A switched-on module puts off-air tracks back itself. */
+  putBackElsewhere: boolean;
+};
+
 /**
  * "Edit track" (ux-spec 5.2) as the list's detail column. It is rebuilt for each track, so nothing typed leaks
  * between tracks. With no track open the list has the whole width.
  */
-export function EditTrackPane({ track, maxTagLength, onClose, onSaved, onDirty, below }: Omit<FormProps, "track"> & { track: TrackRow | null; onClose: () => void; below?: (trackId: string) => ReactNode }) {
+export function EditTrackPane({ track, maxTagLength, onClose, onSaved, onDirty, below, putBackElsewhere }: PaneProps) {
   const head = useRef<HTMLDivElement>(null);
   const id = track?.id;
   useEffect(() => {
@@ -148,7 +157,16 @@ export function EditTrackPane({ track, maxTagLength, onClose, onSaved, onDirty, 
             </div>
             <Preview trackId={track.id} title={track.title} />
             {track.playlists.length === 0 ? null : <p className="text-caption break-anywhere text-fg-muted">In {track.playlists.join(", ")}</p>}
-            {track.blocked === true ? <p className="text-caption font-semibold break-anywhere text-warn">Off the air. The Legal module puts it back.</p> : null}
+            <OffAir
+              trackId={track.id}
+              blocked={track.blocked === true}
+              elsewhere={putBackElsewhere}
+              onDone={() => {
+                // The button is gone, so focus goes back to the head of the panel.
+                head.current?.focus();
+                onSaved();
+              }}
+            />
             {track.inShow ? <Notice tone="info">A scheduled show plays a playlist with this track.</Notice> : null}
             <Form key={track.id} track={track} maxTagLength={maxTagLength} onSaved={onSaved} onDirty={onDirty} />
             {below?.(track.id)}
