@@ -5,7 +5,7 @@ import { requestLimit } from "../../../entities/session/requestLimit";
 import type { PlayerSources } from "./playbackSession";
 import { playerSettingsFromAnswer } from "./playerSettings";
 import { onAirAt, tracksFromAnswer } from "./tracks";
-import { configurePlayer, endPlayerCheck, playerChannelId, setPlayerOnAir, setPlayerPreview, startPlayerCheck, type TrackInfo } from "./runtime";
+import { configurePlayer, currentSession, endPlayerCheck, playerChannelId, setPlayerOnAir, setPlayerPreview, startPlayerCheck, type TrackInfo } from "./runtime";
 
 /** Used until the public settings answer; the same starting value as the server's `player.offAirRecheckMs`. */
 export const OFF_AIR_RECHECK_MS = 30_000;
@@ -65,17 +65,22 @@ export function connectStationPlayer(reads: StationReads): () => void {
     lookAgain();
   };
 
-  // The bar names what is on air before the first press, stepping along the list it already has: no request of its own.
+  // The bar names what is on air before the first press. When that track ends the timeline is read again, because a live
+  // DJ, a skip or a queue change may have altered what follows. A hidden page waits until it shows.
   let previewTimer: ReturnType<typeof setTimeout> | undefined;
+  let previewStale = false;
+  const readPreviewAgain = (): void => {
+    previewTimer = undefined;
+    // After a press the player reads for itself and the preview is no longer shown.
+    if (stopped.signal.aborted || currentSession() !== null) return;
+    previewStale = document.visibilityState === "hidden";
+    if (!previewStale) void look();
+  };
   const preview = (items: readonly ScheduledTimelineItem[], tracks: ReadonlyMap<string, TrackInfo>, serverNowMs: number): void => {
     if (previewTimer !== undefined) clearTimeout(previewTimer);
-    const receivedAt = performance.now();
-    const step = (): void => {
-      const { info, nextInMs } = onAirAt(items, tracks, serverNowMs + (performance.now() - receivedAt));
-      setPlayerPreview(info);
-      if (nextInMs !== null && !stopped.signal.aborted) previewTimer = setTimeout(step, nextInMs);
-    };
-    step();
+    const { info, nextInMs } = onAirAt(items, tracks, serverNowMs);
+    setPlayerPreview(info);
+    previewTimer = nextInMs === null ? undefined : setTimeout(readPreviewAgain, nextInMs);
   };
 
   const read: PlayerSources["fetchTimeline"] = async (channelId, signal, fresh) => {
@@ -116,6 +121,8 @@ export function connectStationPlayer(reads: StationReads): () => void {
       await read(playerChannelId(), limit.signal);
     } catch {
       // Unknown is not "off air": Play stays usable and the player retries on its own.
+      // What was named may be over by now.
+      setPlayerPreview(null);
       if (empty) offAir();
       endPlayerCheck(sources);
     } finally {
@@ -130,7 +137,8 @@ export function connectStationPlayer(reads: StationReads): () => void {
 
   // Someone coming back to the page wants to know now.
   const onShown = (): void => {
-    if (document.visibilityState !== "visible" || (!empty && asked)) return;
+    if (document.visibilityState !== "visible" || (!empty && asked && !previewStale)) return;
+    previewStale = false;
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
     looksWithoutMusic = 0;

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import type { HomeBlockId } from "../../../../core";
 import { useStation } from "../../../entities/station/station";
 import { Skeleton } from "../../../shared/ui/loading";
@@ -27,11 +27,30 @@ function withHeard(read: Read<OnAirNow>, heard: Heard): Read<OnAirNow> {
   return { status: "ready", value: { ...read.value, title: heard.title, artist: heard.artist ?? "", coverUrl: heard.coverUrl } };
 }
 
-type Props = { readonly heard?: Heard; readonly play: ReactNode; readonly scheduleLink: ReactNode };
+type Props = {
+  readonly heard?: Heard;
+  /** Told what this page read is on air, and `null` when it does not know or the page goes. */
+  readonly onRead?: (track: Heard) => void;
+  readonly play: ReactNode;
+  readonly scheduleLink: ReactNode;
+};
 
-function Blocks({ settings, heard = null, play, scheduleLink }: Props & { settings: HomeSettings }) {
+/** Hands what was read to whoever else names the track on air. */
+function useTellRead(read: Read<OnAirNow>, onRead: Props["onRead"]): void {
+  const own = read.status === "ready" && !read.value.offAir ? read.value : null;
+  const title = own?.title ?? null;
+  const artist = own?.artist ?? "";
+  const coverUrl = own?.coverUrl ?? null;
+  useEffect(() => {
+    onRead?.(title === null ? null : { title, artist, coverUrl });
+    return () => onRead?.(null);
+  }, [onRead, title, artist, coverUrl]);
+}
+
+function Blocks({ settings, heard = null, onRead, play, scheduleLink }: Props & { settings: HomeSettings }) {
   const { read, retry } = useNowPlaying(settings);
   const now = withHeard(read, heard);
+  useTellRead(read, onRead);
   const track = now.status === "ready" ? (now.value.title ?? "") : "";
   const artist = now.status === "ready" ? now.value.artist : "";
   const offAir = now.status === "ready" && now.value.offAir;

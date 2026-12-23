@@ -18,17 +18,17 @@ const opens = (role: UserRole, shell: Exclude<ShellId, "public">): boolean => sh
 
 /**
  * A session that ends while a page is open leaves the page as it is, so typed text can still be copied (ux-spec 3.6):
- * the last role seen keeps counting. When the session read fails, the page shows and the server does the refusing.
+ * the last role seen keeps counting for that page only. When the session read fails, the page shows and the server does the refusing.
  */
-export function useShellAccess(shell: ShellId): Access {
+export function useShellAccess(shell: ShellId, pathname: string): Access {
   const session = useSession({ onlyIfHinted: shell === "public" });
-  const seen = useRef<UserRole | null>(null);
+  const seen = useRef<{ role: UserRole; pathname: string } | null>(null);
   const failed = useRef(false);
-  if (session.status === "signed-in") seen.current = session.role;
+  if (session.status === "signed-in") seen.current = { role: session.role, pathname };
   if (session.status === "unavailable") failed.current = true;
   if (session.status === "signed-out") failed.current = false;
   if (shell === "public") return "open";
-  const role = session.status === "signed-in" ? session.role : seen.current;
+  const role = session.status === "signed-in" ? session.role : seen.current?.pathname === pathname ? seen.current.role : null;
   if (role !== null) return opens(role, shell) ? "open" : "refused";
   if (session.status === "signed-out") return "signed-out";
   // A screen that mounts may ask again. After a failed read it stays up meanwhile, or it would mount and ask for ever.

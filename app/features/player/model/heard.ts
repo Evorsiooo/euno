@@ -1,13 +1,11 @@
-import { trackInfoFor, useDeskTrack, usePlayerPreview, usePlayerSnapshot, type TrackInfo } from "./runtime";
+import { trackInfoFor, useDeskTrack, usePlayerSnapshot, type TrackInfo } from "./runtime";
 
 /**
- * The track this page's player knows is on: what it is playing, or what is on air before anyone pressed Play. `null` after a
- * Pause (what was heard is by then in the past) and when unknown, so whoever asks falls back on its own read.
+ * The track this page's player is playing. `null` when it is not playing (what it last had may be in the past) and when
+ * unknown, so whoever asks falls back on its own read.
  */
 export function useHeardTrack(): TrackInfo | null {
-  const { status, wantsPlay, current } = usePlayerSnapshot();
+  const { wantsPlay, current } = usePlayerSnapshot();
   const desk = useDeskTrack();
-  const preview = usePlayerPreview();
-  if (wantsPlay) return desk ?? trackInfoFor(current);
-  return status === "idle" && current === null ? preview : null;
+  return wantsPlay ? (desk ?? trackInfoFor(current)) : null;
 }

@@ -65,7 +65,7 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
   const { name: stationName, logoUrl } = useStation();
   const [menuOpen, setMenuOpen] = useState(false);
   useFocusAfterRemoval();
-  const access = useShellAccess(shell);
+  const access = useShellAccess(shell, pathname);
   // Someone who may not open this shell gets the Public menus, so there is somewhere to go.
   const view = access === "signed-out" || access === "refused" ? "public" : shell;
   const section = NAVIGATION[view].find((entry) => entry.children !== undefined && isInside(pathname, entry));

@@ -310,3 +310,20 @@ test("Home names the track the bar plays, not one read a while ago", async ({ pa
   await expect(hero).toContainText("Slow Morning");
   await expect(hero).not.toContainText("Older Song");
 });
+
+test("before Play the bar names what Home read, and elsewhere reads the schedule again when a track ends", async ({ page }) => {
+  let reads = 0;
+  await page.route("**/api/timeline*", (route) => {
+    reads += 1;
+    const now = Date.now();
+    const item = { channelId: "default", itemId: `i${reads}`, trackId: "t", mediaUrl: "/silent.mp3", startUtcMs: now - 1_000, durationMs: reads === 1 ? 4_000 : 600_000, cueInMs: 0, integratedLufs: null, truePeakDb: null, isJingle: false };
+    return route.fulfill({ json: { ok: true, serverTimeUtcMs: now, items: [item], tracks: { t: { title: reads === 1 ? "First Read" : "Second Read", artist: "Someone", album: "", coverUrl: null } } } });
+  });
+  await openPage(page, "/schedule", { width: 375 }, "light");
+  await expect(bar(page)).toContainText("First Read");
+  await expect(bar(page)).toContainText("Second Read", { timeout: 15_000 });
+  await page.route("**/api/now-playing**", (route) => route.fulfill({ json: { ok: true, nowPlaying: { mode: "live", voiceLive: false, track: { title: "Desk Song", artist: "A DJ" } } } }));
+  await openPage(page, "/", { width: 375 }, "light");
+  await expect(page.locator("main")).toContainText("Desk Song");
+  await expect(bar(page)).toContainText("Desk Song");
+});
