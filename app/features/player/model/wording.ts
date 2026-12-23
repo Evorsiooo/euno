@@ -31,6 +31,14 @@ export function statusWords(status: PlaybackStatus): StatusWords {
   }
 }
 
+/**
+ * The mode word in the bar. A live DJ who pauses the music leaves nothing to load, but is still heard, so the bar says
+ * "Live" and not "Connecting".
+ */
+export function barMode(status: PlaybackStatus, voice: VoiceState): string {
+  return status === "buffering" && voice === "live" ? "Live" : statusWords(status).mode;
+}
+
 /** Whether the main button should offer Pause (sound is wanted and not paused by the idle guard). */
 export function showsPause(status: PlaybackStatus, wantsPlay: boolean): boolean {
   return wantsPlay && status !== "paused_idle" && status !== "failed" && status !== "unlocking";

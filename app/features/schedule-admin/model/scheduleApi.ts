@@ -14,7 +14,8 @@ export type Choice = { readonly id: string; readonly name: string; readonly tota
 export function notFilled(playlistId: string | null, showMinutes: number, playlists: readonly Choice[]): string | null {
   const playlist = playlists.find((p) => p.id === playlistId);
   if (playlist === undefined || !(showMinutes > 0) || playlist.totalDurationMs >= showMinutes * 60_000) return null;
-  const minutes = Math.floor(playlist.totalDurationMs / 60_000);
+  const whole = Math.floor(playlist.totalDurationMs / 60_000);
+  const minutes = whole === 0 && playlist.totalDurationMs > 0 ? "less than 1" : whole;
   return `Not filled with music: '${playlist.name}' has ${minutes} min for a ${showMinutes} min show, so tracks will repeat.`;
 }
 

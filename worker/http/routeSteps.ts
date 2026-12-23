@@ -31,7 +31,7 @@ export type RawInputParseResult =
   | { readonly ok: true; readonly data: unknown }
   | { readonly ok: false; readonly status: 400 | 413 | 415; readonly code: string; readonly message: string };
 
-export async function parseRawInput(method: HttpMethod, request: Request, maxBodyBytes: number): Promise<RawInputParseResult> {
+export async function parseRawInput(method: HttpMethod, request: Request, maxBodyBytes: number, form?: boolean): Promise<RawInputParseResult> {
   if (method === "GET" || method === "DELETE") {
     const url = new URL(request.url);
     const query: Record<string, string> = {};
@@ -53,6 +53,9 @@ export async function parseRawInput(method: HttpMethod, request: Request, maxBod
   }
 
   const contentType = request.headers.get("content-type") ?? "";
+  if (form === true && contentType.toLowerCase().startsWith("application/x-www-form-urlencoded")) {
+    return { ok: true, data: Object.fromEntries(new URLSearchParams(rawBody)) };
+  }
   if (!contentType.toLowerCase().includes("application/json")) {
     return {
       ok: false,
