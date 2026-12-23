@@ -84,6 +84,8 @@ export interface AppServices {
    * Null or absent: every request runs its handler.
    */
   readonly responseCache?: ResponseCache | null;
+  /** Calls an address a person typed. A host whose own `fetch` can reach a private network gives a guarded one. */
+  readonly publicFetch?: (url: string, init: RequestInit) => Promise<Response>;
   /** The visitor's network address as this host sees it, or null. Used only to derive a hashed key. */
   readonly clientAddress: (request: Request) => string | null;
 }

@@ -21,6 +21,7 @@ import {
   createStudioSessionService,
 } from "../../worker/services";
 import { parseS3Target } from "../../worker/storageConfig";
+import { createPublicFetch } from "./publicFetch";
 
 /**
  * Node host (a container on Fly, Oracle, a home server, Cloud Run and similar). Reads the
@@ -111,6 +112,7 @@ export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntim
     cleanup: createCleanupServices({ db: database, storage, settings: usage.settings, log }),
     // `server.ts` overwrites this header on every request, so a visitor cannot set it.
     clientAddress: (request) => request.headers.get(CLIENT_ADDRESS_HEADER),
+    publicFetch: createPublicFetch(),
   };
   return {
     app: createApp(services, config),

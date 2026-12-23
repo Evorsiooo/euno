@@ -196,10 +196,24 @@ function closeGap(state: AutoDjState, gone: AutoDjItem, atUtcMs: number, input: 
   return withItems(state, rebuild(before, later, input, atUtcMs), null);
 }
 
+/**
+ * `tail` without the gone tracks. Closing the gaps can put one song next to itself, so the second of such a pair leaves
+ * too (unless a DJ queued it) and the refill picks something else when there is anything else.
+ */
+function withoutGone(tail: readonly AutoDjItem[], gone: ReadonlySet<string>, before: AutoDjItem | undefined): readonly AutoDjItem[] {
+  const kept: AutoDjItem[] = [];
+  for (const entry of tail) {
+    const previous = kept.at(-1) ?? before;
+    if (gone.has(entry.item.trackId) || (entry.queued !== true && entry.item.trackId === previous?.item.trackId)) continue;
+    kept.push(entry);
+  }
+  return kept;
+}
+
 function drop(state: AutoDjState, gone: ReadonlySet<string>, input: EditInput): AutoDjState | null {
   const tail = changeableItems(state, input.nowUtcMs, input.delayMs);
   const locked = state.items.filter((entry) => !tail.includes(entry));
-  const kept = tail.filter(({ item }) => !gone.has(item.trackId));
+  const kept = tail.some(({ item }) => gone.has(item.trackId)) ? withoutGone(tail, gone, locked.at(-1)) : tail;
   const trimmed = kept.length === tail.length ? null : withItems(state, rebuild(locked, kept.map((item): Entry => ({ kind: "kept", item })), input, null), null);
   const next = trimmed ?? state;
   const current = onAirItem(next, input.nowUtcMs);

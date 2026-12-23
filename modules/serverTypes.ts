@@ -97,6 +97,8 @@ export interface ModuleContext {
   readonly ingest: ModuleIngest;
   readonly vault: ModuleVault;
   readonly app: ModuleApi;
+  /** For any address a person typed: never `fetch`, which on some hosts reaches the private network. */
+  readonly fetchPublic: (url: string, init: RequestInit) => Promise<Response>;
   /** The cover pictures of Library tracks. A track without one is left out. */
   readonly coverUrls: (ids: readonly string[]) => Promise<ReadonlyMap<string, string>>;
   /** True when optional writes of this size should be skipped: the database is near a usage limit. */

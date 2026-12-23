@@ -9,8 +9,8 @@ import { protocolRoutes } from "./protocol";
 import { mcpSettings } from "./settings";
 import { mcpMigrations } from "./store";
 
-/** `fetcher` reads an app's description from its own address; a test passes its own. */
-export function createMcpServer(fetcher: Fetcher = (url, init) => fetch(url, init)): ServerModule {
+/** `fetcher` reads an app's description from its own address; only a test passes one. */
+export function createMcpServer(fetcher?: Fetcher): ServerModule {
   return {
     manifest: mcpManifest,
     migrations: mcpMigrations,
@@ -19,7 +19,7 @@ export function createMcpServer(fetcher: Fetcher = (url, init) => fetch(url, ini
     routes: <TBindings>(context: ModuleContext): readonly RegisteredRoute<TBindings>[] => [
       ...protocolRoutes<TBindings>(context),
       ...oauthRoutes<TBindings>(context),
-      ...consentRoutes<TBindings>(context, fetcher),
+      ...consentRoutes<TBindings>(context, fetcher ?? context.fetchPublic),
       ...pictureRoutes<TBindings>(context),
     ],
   };
