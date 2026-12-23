@@ -2,6 +2,7 @@ import { expect, type Page, type Route } from "@playwright/test";
 import { z } from "zod";
 import { SETTINGS_GROUPS, SETTINGS_GROUP_KEYS } from "../platform/settings";
 import { tracks } from "./libraryMocks";
+import { moduleAnswers, MODULE_SCREENS, MODULES_PAGE_SHOWS } from "./stationModules";
 import { SONGS } from "./playlistMocks";
 import { openPage, type Theme } from "./uiHelpers";
 
@@ -29,20 +30,12 @@ async function answers(page: Page, role: "admin" | "dj" | "out"): Promise<void> 
   });
   const get = (url: string, body: unknown) => page.route(url, (route) => json(route, body));
   await page.route("**/api/auth/session", (route) => (role === "out" ? json(route, { ok: false }, 401) : json(route, { ok: true, user: { username: "sam", role } })));
-  await get("**/api/modules/requests/open", { ok: true, open: true });
-  await get("**/api/modules/requests/waiting**", { ok: true, live: false, checkSeconds: 600, items: [{ id: "r1", trackId: "a", ...SONGS[0], atUtcMs: at }] });
-  await get("**/api/modules/call-ins/open", { ok: true, open: true, openPollSeconds: 600 });
-  await get("**/api/modules/call-ins/desk", { ok: true, live: true, open: true, callers: [{ id: "c1", name: "Mina", status: "waiting", muted: false }], deskPollSeconds: 600 });
-  await get("**/api/modules/compliance/public-info", { ok: true, contact: "rights@example.com" });
-  await get("**/api/modules/compliance/claims", { ok: true, claims: [] });
-  await get("**/api/modules/analytics/report*", { ok: true, days: 7, peak: 52, peakAtUtcMs: at, hours: 1283.5, regions: [{ area: "Europe", offsetHours: 1, hours: 803.2 }] });
-  await get("**/api/modules/analytics/now", { ok: true, now: 14, refreshSeconds: 600 });
-  await get("**/api/modules/mcp/connections", { ok: true, address: "https://radio.example.com/mcp", connections: [] });
   await get("**/api/studio/voice/state", { ok: true, available: false });
   await get("**/api/admin/on-air", { ok: true, hostName: null });
   await get("**/api/admin/updates", { ok: true, current: "0.1.0", guideUrl: "https://example.com/update", status: "off", update: null });
   await get("**/api/admin/audit**", { ok: true, entries: [{ atUtcMs: at, actor: "sam", actorKind: "user", action: "account.create", target: "anna" }], next: null });
   await get("**/api/auth/rules", { ok: true, rules: { usernameMinLength: 3, usernameMaxLength: 30, passwordMinLength: 10, passwordMaxLength: 100 }, external: null });
+  await moduleAnswers(get);
   await get("**/api/station-settings", { ok: true, settings: { station: { name: "Night Radio" }, modules: { enabled: MODULES }, homepage: { blocks: [], links: [] } } });
   await get("**/api/setup/status", { ok: true, needed: true });
   await get("**/api/now-playing**", { ok: true, nowPlaying: { mode: "auto_dj", voiceLive: false, track: { title: "Slow Morning", artist: "Band" } } });
@@ -68,12 +61,8 @@ async function answers(page: Page, role: "admin" | "dj" | "out"): Promise<void> 
   await get("**/api/admin/playlists", { ok: true, playlists: [{ id: uuid(50), name: "Morning mix", mode: "general", interval: null, weight: 1, jingleMode: false, enabled: true, trackCount: SONGS.length, totalDurationMs: 600_000, hours: null }], limits: { maxPlaylists: 200, maxNameLength: 100, maxOncePerSongs: 100, maxOncePerMinutes: 1440, maxWeight: 100, maxTracksPerChange: 50, maxTracksPerPlaylist: 5000, trackPageSize: 50, maxPlayWindows: 10 } });
   const weekly = { id: "s1", title: "Friday Night", description: "", djs: [{ id: uuid(2), username: "sam" }], startDate: "2026-01-02", startTime: "20:00", durationMinutes: 60, repeat: "weekly", untilDate: null, skipDates: [], playlistId: null };
   await get("**/api/admin/schedule**", { ok: true, timeZone: "UTC", shows: [weekly] });
-  await get("**/api/modules/mcp/request**", { ok: true, app: "Claude", returnsTo: "ai.example.com", scopes: ["radio:read", "library:write"] });
   await get("**/api/admin/users**", { ok: true, users: [{ id: uuid(2), username: "anna", role: "dj", createdAtUtcMs: at, you: false }], next: null });
   await get("**/api/admin/history*", { ok: true, entries: [{ startedAtUtcMs: at, title: "Night Drive", artist: "Band", isJingle: false, djName: null }], next: null });
-  await get("**/api/modules/reports/list**", { ok: true, reports: [{ id: "r1", atUtcMs: at, reason: "sound", note: "It crackles", subject: "Night Drive by Band", done: false, muted: false }], next: null });
-  await get("**/api/modules/chat/muted", { ok: true, muted: [{ id: "m1", name: "Loud one", atUtcMs: at }] });
-  await get("**/api/modules/chat/messages", { ok: true, messages: [{ id: 1, atUtcMs: at, name: "Mina", text: "Hello", staff: false }], pollSeconds: 600, quietPollSeconds: 600, quietAfterLooks: 3, retryMaxSeconds: 600, retrySpreadPercent: 0, cacheSeconds: 0, nameMaxLength: 30, messageMaxLength: 200 });
 }
 
 export type Screen = { readonly path: string; readonly role: "admin" | "dj" | "out"; readonly shows: string | RegExp; readonly microphone?: boolean };
@@ -90,7 +79,6 @@ export const SCREENS: readonly Screen[] = [
   open("/embed", "Slow Morning"),
   open("/no-such-page", "Page not found"),
   open("/sign-in/sso#token=abc", "You were sent here to sign in."),
-  admin("/connect-ai?client_id=a&redirect_uri=https%3A%2F%2Fai.example.com%2Fback", "wants to use this station"),
   { path: "/studio", role: "dj", shows: "OFF AIR" },
   { path: "/studio/audio-check", role: "dj", shows: "Level", microphone: true },
   { path: "/studio/replays", role: "dj", shows: "Friday Night" },
@@ -99,7 +87,6 @@ export const SCREENS: readonly Screen[] = [
   admin("/admin/playlists", "Morning mix"),
   admin("/admin/schedule", "Friday Night"),
   admin("/admin/users", "anna"),
-  admin("/admin/listeners", "It crackles"),
   admin("/admin/history", "Night Drive"),
   admin("/admin/settings/station", "Station"),
   admin("/admin/settings/appearance", "Appearance"),
@@ -112,7 +99,8 @@ export const SCREENS: readonly Screen[] = [
   admin("/admin/settings/advanced", "Crossfades"),
   admin("/admin/settings/audit-log", "Audit log"),
   admin("/admin/settings/updates", "Updates"),
-  admin("/admin/settings/modules", "Song requests"),
+  admin("/admin/settings/modules", MODULES_PAGE_SHOWS),
+  ...MODULE_SCREENS,
 ];
 
 /** A silent microphone, so the audio check is looked at as it is when it works. */

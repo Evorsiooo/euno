@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { allRoutes, routePath } from "../app/navigation/registry";
 import { SCREENS, show } from "./stationMock";
+import { MODULE_ONLY_PATHS } from "./stationModules";
 import { THEMES } from "./uiHelpers";
 
 /**
@@ -44,5 +45,5 @@ test("the Now playing sheet has no accessibility fault a scan can find", async (
 
 test("the scan walks every screen the app has", () => {
   const scanned = SCREENS.map((s) => s.path.split(/[?#]/)[0]);
-  expect(allRoutes().map(routePath).filter((path) => !scanned.includes(path) && path !== "/admin/settings")).toEqual([]);
+  expect(allRoutes().map(routePath).filter((path) => !scanned.includes(path) && path !== "/admin/settings" && !MODULE_ONLY_PATHS.includes(path))).toEqual([]);
 });

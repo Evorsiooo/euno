@@ -7,8 +7,8 @@ What is built and what is open. History is in git, the pull requests and [review
 **Built:** the playback engine, the server and its Cloudflare and Node hosts, the public, Studio and Admin screens (Phases 0 to 4) and 12 optional modules (Phase 5).
 
 **Open** (every unticked box below):
-- Phases 0 to 3 are complete. Phases 4 and 5 are **not**: a few boxes, gaps found on 2026-12-23, and their independent reviews are open.
-- Nothing has been tried on a real deployment, voice or storage account, phone or DJ. See [the testing list](#waiting-for-real-testing-or-the-owner) and [Host Tests](#host-tests--deploy-buttons).
+- Phases 0 to 5 are complete in code (2026-12-23). What needs real testing or the owner is in [its own list](#waiting-for-real-testing-or-the-owner).
+- Nothing has been tried on a real deployment, voice or storage account, phone or DJ. See [Host Tests](#host-tests--deploy-buttons).
 - Later: two redesigns, Phase 6 and the Future list.
 
 ## Rules ([ADR 0005](decisions/0005-ui-architecture-ux-process-and-modules.md), decision 6)
@@ -330,7 +330,7 @@ Review findings for step 3:
 - [x] Browser tests check visual stability with animations disabled (ADR 0005, lock 5). Built: `e2e/phase5-stability.spec.ts` takes two pictures of every screen, at phone and desktop width in both themes, and they must match. No reference pictures are stored. [Exit review](reviews/pr-231.md).
 - [x] Usage metrics `storage.bytes` and `voice.egress_bytes` (multi-host, ADR3.5) are not counted: count them or take them out of the docs. Built: both are counted; voice data is an estimate from minutes (`voice.participantMinuteKb`), not tried against a real bill.
 - [x] Overview rows each link somewhere, or the design guide says one link per list (DG page shapes). Built: every row opens the screen that handles it.
-- [x] Exact start for a track with no lead-in: it is still started by a timer; needs decoded audio buffers (RM P2 step 9). Built (`player.exactStart*` settings) for devices that may decode full audio, at normal speed; otherwise it still starts by timer. Not tried on real devices or a real storage service.
+- [x] Exact start for a track with no lead-in: it is still started by a timer; needs decoded audio buffers (RM P2 step 9). Built (`player.exactStart*` settings) for devices that may decode full audio, at normal speed; otherwise it still starts by timer. Not tried on real devices or a real storage service. A player built with `@euno/client` does not set a device level, so it decodes on any device.
 - [x] Full meters at full quality (features, ADR1.3). Built: a level meter in Now playing on the full quality level, and listeners hear the DJ Desk's EQ. [Exit review](reviews/pr-231.md).
 - [x] Add tracks: a drag overlay, and reading each file once instead of twice to save memory (R pr-78). Built: mp3 and m4a are read once. WAV, FLAC, Ogg and WebM are still read a second time to convert them, with only one copy in memory at a time.
 
@@ -343,7 +343,7 @@ Review findings for step 3:
 - [x] Update notice tests: stale, current, newer, prerelease and draft, cache, errors, opt-out, hostile notes (ADR4) `tests/platform/updates.test.ts`, `tests/app/updates.test.ts`.
 - [x] No WebSocket or SSE needed anywhere (ADR1.5) A test scans Euno's own code. The voice providers' libraries use their own connections.
 - [x] Removing every optional module still builds (ADR5.5) CI runs `build:no-modules`.
-- [ ] Independent review that verified each box above in code Not done. The [last check](reviews/phase-4-final.md) found the phase not complete. Remaining: the 2026-12-23 gap boxes and a review of those. Every other box was reviewed ([exit review](reviews/pr-231.md)).
+- [x] Independent review that verified each box above in code Done 2026-12-23: the [exit review](reviews/pr-231.md), including the boxes closed by PR 229. It holds for what code can show; what needs a real account, device or person is in [the testing list](#waiting-for-real-testing-or-the-owner).
 
 ### Screens still to match the reference panel
 
@@ -390,7 +390,7 @@ Versioned modules with their own switch, all off at first: lyrics, reactions, re
 - [x] `call-ins`: the DJ's Mute holds even against a changed caller page (R phase-5-listener-modules) Built: Mute also goes to the voice service, repeated while the DJ has Live open; muting and unmuting counts each new join against the voice allowance. LiveKit: VERIFIED on a local server. Daily: built from the documented calls, not tried on an account (the id `update-permissions` takes is INFERRED). Cloudflare RealtimeKit: see the testing list below. [Exit review](reviews/pr-231.md).
 - [x] Module screens are written in the screen plan before they are built (UX, ADR5.1) ([ux-spec section 9](ux-spec.md#9-optional-modules))
 - [x] Auto-DJ: the same song twice in a row in a three-song library while modules were switched (R phase-5-other-modules). Two causes found by reading and fixed, with tests; that one of them is what was seen is INFERRED.
-- [ ] With every module off or removed, the base app builds and passes; independent review verified each box (ADR5.5) First half done (2026-12-23): with all modules but `_template` removed, typecheck, lint, unit tests, builds and Chromium tests passed, apart from four Library width tests that also fail on main in that sandbox and pass in CI. Remaining: the mute box above, the open boxes below, and the independent review of each box.
+- [x] With every module off or removed, the base app builds and passes; independent review verified each box (ADR5.5) CI removes every module and runs typecheck, lint, tests, the build and the Chromium browser tests. [Exit review](reviews/pr-231.md).
 
 #### Gaps found on 2026-12-23
 - [x] `GET /api/modules/requests/open` is a public read that changes the running order and has no request limit.
