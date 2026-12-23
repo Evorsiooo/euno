@@ -1,3 +1,4 @@
+import { dateTimeText } from "../../../app/shared/ui/time";
 import { useEffect, useState } from "react";
 import { Button } from "../../../app/shared/ui/button";
 import { Skeleton } from "../../../app/shared/ui/loading";
@@ -40,7 +41,7 @@ export function MutedList() {
           <li key={person.id} className="flex min-w-0 items-center gap-3 border-b border-line py-2">
             <span className="min-w-0 flex-1 break-anywhere">
               <span className="font-semibold">{person.name}</span>
-              <span className="block text-caption text-fg-muted">Muted {new Date(person.atUtcMs).toLocaleString()}</span>
+              <span className="block text-caption text-fg-muted">Muted {dateTimeText(person.atUtcMs)}</span>
             </span>
             <Button aria-label={`Unmute ${person.name}`} onClick={() => unmute(person.id)}>
               Unmute

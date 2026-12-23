@@ -27,3 +27,6 @@ export const dateTimeText = (ms: number): string => new Intl.DateTimeFormat("en-
 /** A time of day, with the short weekday in front when it is not today. */
 export const timeOfDayText = (ms: number): string =>
   new Intl.DateTimeFormat("en-GB", { ...TIME, ...(new Date(ms).toDateString() === new Date().toDateString() ? {} : { weekday: "short" }) }).format(ms);
+
+/** Only the time of day, for a list where the day is already clear. */
+export const timeText = (ms: number): string => new Intl.DateTimeFormat("en-GB", TIME).format(ms);

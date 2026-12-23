@@ -1,4 +1,5 @@
 /** The Listeners page block: how many listen, for how long and from which parts of the world (ux-spec 9.3). */
+import { dateTimeText } from "../../../app/shared/ui/time";
 import { useCallback, useEffect, useState } from "react";
 import { send } from "../../../app/entities/http/send";
 import { Button } from "../../../app/shared/ui/button";
@@ -77,14 +78,13 @@ function Figure({ label, value, note }: { label: string; value: string; note?: s
   );
 }
 
-const when = (ms: number) => new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(ms);
 
 function Result({ figures, now }: { figures: Figures; now: number | null }) {
   return (
     <>
       <dl className="grid min-w-0 grid-cols-1 gap-3 tablet:grid-cols-3">
         <Figure label="Listening now" value={now === null ? "–" : now.toLocaleString()} />
-        <Figure label="Most at once" value={figures.peak.toLocaleString()} {...(figures.peakAtUtcMs === null ? {} : { note: when(figures.peakAtUtcMs) })} />
+        <Figure label="Most at once" value={figures.peak.toLocaleString()} {...(figures.peakAtUtcMs === null ? {} : { note: dateTimeText(figures.peakAtUtcMs) })} />
         <Figure label="Hours listened" value={hoursText(figures.hours)} />
       </dl>
       {figures.regions.length === 0 ? (
