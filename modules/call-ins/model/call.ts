@@ -38,8 +38,6 @@ export function createCall(deps: CallDeps) {
   /** Connections that failed in a row, and how many looks to sit out before the next try. */
   let failures = 0;
   let sitOut = 0;
-  /** The last look said muted. The voice service may have dropped the sound, so the next unmute joins again. */
-  let wasMuted = false;
   const listeners = new Set<() => void>();
 
   const set = (next: CallState) => {
@@ -62,7 +60,6 @@ export function createCall(deps: CallDeps) {
     ticket = null;
     failures = 0;
     sitOut = 0;
-    wasMuted = false;
     set(next);
   };
 
@@ -101,8 +98,8 @@ export function createCall(deps: CallDeps) {
   };
 
   const onAir = async (mine: number, held: Ticket, found: Mine): Promise<void> => {
-    if (wasMuted && !found.muted) leaveRoom();
-    wasMuted = found.muted;
+    // The server holds no join for this caller any more: the connection made with the old one may have no sound.
+    if (found.rejoin === true) leaveRoom();
     if (mic !== null) mic.enabled = !found.muted;
     if (room !== null) room.track.enabled = !found.muted;
     const moved = room !== null && found.providerId !== null && found.providerId !== room.join.providerId;

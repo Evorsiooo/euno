@@ -75,7 +75,8 @@ function callerRoutes<TBindings>(context: ModuleContext): readonly RegisteredRou
         if (caller === null) return ok({ status: "ended", muted: false, providerId: null });
         await touchCaller(context.database, caller.id, now);
         const providerId = caller.status === "air" ? (((await context.voice?.show()) ?? null)?.providerId ?? null) : null;
-        return ok({ status: caller.status, muted: caller.muted, providerId });
+        // No saved join: none was fetched yet, or an unmute forgot it. The page connects again, however quick the mute was.
+        return ok({ status: caller.status, muted: caller.muted, providerId, rejoin: caller.status === "air" && caller.join === null });
       },
     }),
     defineRoute({

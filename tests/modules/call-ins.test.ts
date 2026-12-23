@@ -92,12 +92,15 @@ describe("call-ins", () => {
     await t.desk();
     const who = ["a", expect.any(String), { participantId: mina.id, memberId: null }] as const;
     expect(muted.mock.calls).toEqual([[...who, true], [...who, true]]);
+    expect(await t.mine(mina)).toMatchObject({ rejoin: false });
     await t.dj("mute", { id: mina.id, muted: false });
     expect(muted).toHaveBeenLastCalledWith(...who, false);
+    expect(await t.mine(mina)).toMatchObject({ rejoin: true });
     await t.desk();
     expect(muted).toHaveBeenCalledTimes(3);
     expect((await join()).status).toBe(200);
     expect(joins).toHaveBeenCalledTimes(2);
+    expect(await t.mine(mina)).toMatchObject({ rejoin: false });
   });
 
   it("sends the waiting away when calls are switched off, and lets a caller leave", async () => {

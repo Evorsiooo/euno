@@ -73,11 +73,22 @@ describe("a caller's call", () => {
     await t.next({ status: "air", muted: false, providerId: "a" });
     await t.next({ status: "air", muted: true, providerId: "a" });
     expect(t.copies.map((copy) => copy.enabled)).toEqual([false]);
-    await t.next({ status: "air", muted: false, providerId: "a" });
+    await t.next({ status: "air", muted: false, providerId: "a", rejoin: true });
     expect(t.publisher.connect).toHaveBeenCalledTimes(2);
     expect(t.copies.map((copy) => copy.enabled)).toEqual([false, true]);
     expect(t.copies[0]?.stop).toHaveBeenCalled();
     expect(t.track.stop).not.toHaveBeenCalled();
+    expect(t.call.state()).toEqual({ step: "air", muted: false, connected: true });
+  });
+
+  it("joins again when told to, even if it never saw the mute", async () => {
+    const t = setup();
+    await t.call.start("Mina");
+    await t.next({ status: "air", muted: false, providerId: "a" });
+    await t.next({ status: "air", muted: false, providerId: "a" });
+    expect(t.publisher.connect).toHaveBeenCalledTimes(1);
+    await t.next({ status: "air", muted: false, providerId: "a", rejoin: true });
+    expect(t.publisher.connect).toHaveBeenCalledTimes(2);
     expect(t.call.state()).toEqual({ step: "air", muted: false, connected: true });
   });
 
