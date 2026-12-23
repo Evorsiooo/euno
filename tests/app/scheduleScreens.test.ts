@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calendar, daysOf, dayOf, step } from "../../app/features/schedule-admin/model/calendar";
 import { bodyOf, failureOf, formOf, formProblem, newForm, scheduleFromAnswer } from "../../app/features/schedule-admin/model/scheduleApi";
+import { timeRange } from "../../app/shared/ui/time-range";
 import { scheduleFromAnswer as publicFromAnswer, weekFrom } from "../../app/features/schedule-public/model/publicSchedule";
 
 const stored = { id: "a", title: "Night", description: "", djs: [{ id: "u", username: "sam" }], startDate: "2026-12-21", startTime: "23:00", durationMinutes: 120, repeat: "weekly", untilDate: null, skipDates: [], playlistId: "p" };
@@ -41,6 +42,18 @@ describe("admin schedule model", () => {
     const reply = { status: 409, body: { ok: false, error: { code: "SCHEDULE_CONFLICT" }, conflict: { showId: "a", title: "Night", startUtcMs: 5 } } };
     expect(failureOf(reply)).toEqual({ kind: "conflict", title: "Night", startUtcMs: 5 });
     expect(failureOf(null)).toEqual({ kind: "unavailable" });
+  });
+});
+
+describe("a show that runs past midnight", () => {
+  const start = Date.parse("2026-12-23T22:30:00Z");
+  const end = Date.parse("2026-12-24T00:00:00Z");
+
+  it("reads as a range on its first day and as an end on the next", () => {
+    expect(timeRange(start, end, "Europe/Paris", dayOf("2026-12-23"))).toBe("23:30 to 01:00");
+    expect(timeRange(start, end, "Europe/Paris", dayOf("2026-12-24"))).toBe("until 01:00");
+    // The day is the one in the zone shown: in UTC this show is all on the 23rd.
+    expect(timeRange(start, end, "UTC", dayOf("2026-12-23"))).toBe("22:30 to 00:00");
   });
 });
 
