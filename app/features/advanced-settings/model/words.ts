@@ -36,6 +36,18 @@ export const GROUPS: Readonly<Record<string, readonly [title: string, about: str
 /** Groups with a page of their own. */
 export const OWN_PAGE: ReadonlySet<string> = new Set(["station", "appearance", "homepage", "rotation", "updates", "studioDefaults", "modules"]);
 
+const MODULE_LABELS: Readonly<Record<string, string>> = {
+  playWithoutDj: "Play requests when no DJ is live",
+  visitorWaitMinutes: "Wait between requests from one listener (minutes)",
+  betweenRequestsMinutes: "Wait between any two requests (minutes)",
+  sameSongMinutes: "Same song again after (minutes)",
+  sameArtistMinutes: "Same artist again after (minutes)",
+  maxWaiting: "Most requests waiting at once",
+  waitingHours: "Drop a request after (hours)",
+  studioCheckSeconds: "Studio checks for requests every (seconds)",
+  votesPerAddress: "Most votes on one song from one address a day",
+};
+
 const LABELS: Readonly<Record<string, string>> = {
   defaultTtlSeconds: "Time a DJ has to reconnect (seconds)",
   deadAirEnabled: "Watch for dead air",
@@ -98,7 +110,7 @@ const UNITS: Readonly<Record<string, string>> = { ms: "ms", seconds: "seconds", 
 
 /** `preloadLeadMs` reads "Preload lead (ms)"; `admin.users.read` reads "Admin users read". */
 export function labelOf(name: string): string {
-  const fixed = LABELS[name];
+  const fixed = LABELS[name] ?? MODULE_LABELS[name];
   if (fixed !== undefined) return fixed;
   const words = name.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/\./g, " ").toLowerCase().split(" ");
   const unit = words.length > 1 ? UNITS[words[words.length - 1] ?? ""] : undefined;
