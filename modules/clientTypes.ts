@@ -7,6 +7,13 @@ export type ModuleSlotProps = {
   readonly trackId?: string | null;
   /** The replay the slot is on, on a replay's page. */
   readonly replayId?: string | null;
+  /**
+   * Where the track is now, from its start, or null when that is not known. Given only where the screen follows
+   * the song: the Now playing dialog at full quality.
+   */
+  readonly positionMs?: (() => number | null) | undefined;
+  /** False where the player runs below full quality, so a part can leave itself out. */
+  readonly fullQuality?: boolean;
 };
 
 export interface ClientModule {
