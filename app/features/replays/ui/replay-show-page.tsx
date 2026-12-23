@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button, IconButton } from "../../../shared/ui/button";
 import { Group, Row, Rows } from "../../../shared/ui/group";
 import { Skeleton } from "../../../shared/ui/loading";
+import { Cover } from "../../../shared/ui/media";
 import { Slider } from "../../../shared/ui/slider";
 import { ErrorState } from "../../../shared/ui/states";
 import { TopBar } from "../../../shared/ui/top-bar";
@@ -64,6 +65,7 @@ function Tracks({ show }: { show: ReplayShow }) {
         {songs.map((track, index) => (
           <Row
             key={`${track.atMs}-${index}`}
+            lead={<Cover url={track.coverUrl ?? null} />}
             title={track.title}
             detail={track.artist}
             end={lengthText(Math.max(0, track.atMs))}

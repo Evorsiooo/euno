@@ -38,7 +38,7 @@ export function build() {
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-  return { services, storage, call, db: services.usage.database };
+  return { services, storage, app, call, db: services.usage.database };
 }
 export type Built = ReturnType<typeof build>;
 export const cookieOf = (res: Response): string => (res.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
@@ -74,6 +74,7 @@ export type Started = {
   uploadId?: string;
   uploadUrl?: string;
   contentType?: string;
+  trackId?: string;
 }[];
 export const start = async (t: Built, cookie: string, files: object[]): Promise<Started> =>
   (await (await t.call("POST", "/api/admin/library/upload/start", cookie, { files })).json<{ files: Started }>()).files;

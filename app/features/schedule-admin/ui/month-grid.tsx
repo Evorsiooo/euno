@@ -1,6 +1,6 @@
 import { cx } from "../../../shared/ui/cx";
 import { Icon } from "../../../shared/ui/icons";
-import { dayLabel, type CalendarDay } from "../model/calendar";
+import { dayLabel, timeRange, type CalendarDay } from "../model/calendar";
 import { describeAiring, toneOf, type CalendarProps } from "./airing";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -14,6 +14,7 @@ function DayCell({ cell, ...props }: { cell: CalendarDay } & CalendarProps) {
       </span>
       {airings.map((airing) => {
         const { short, range, name, onNow } = describeAiring(airing, props);
+        const onDay = timeRange(airing.startUtcMs, airing.endUtcMs, props.timeZone, day);
         return (
           <button
             key={`${airing.show.id}-${airing.startUtcMs}`}
@@ -24,7 +25,7 @@ function DayCell({ cell, ...props }: { cell: CalendarDay } & CalendarProps) {
             className={cx("flex min-h-touch-min min-w-0 items-center gap-1 rounded-control border px-1 text-left text-caption text-fg", toneOf(airing), onNow && "ring-2 ring-synced")}
           >
             {short ? <Icon name="warn" className="size-3 shrink-0 text-warn" /> : null}
-            <span className="truncate">{`${onNow ? "On now · " : ""}${range.slice(0, 5)} ${airing.show.title}`}</span>
+            <span className="truncate">{`${onNow ? "On now · " : ""}${onDay === range ? range.slice(0, 5) : onDay} ${airing.show.title}`}</span>
           </button>
         );
       })}

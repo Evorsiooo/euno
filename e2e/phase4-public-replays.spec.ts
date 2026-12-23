@@ -14,11 +14,13 @@ const detail = (allowJumping: boolean) => ({
   description: "Two hours of nothing in particular.",
   allowJumping,
   tracks: [
-    { atMs: 0, durationMs: 40_000, title: "Opening song", artist: "Band", isJingle: false, url: "/audio.wav" },
+    { atMs: 0, durationMs: 40_000, title: "Opening song", artist: "Band", isJingle: false, url: "/audio.wav", coverUrl: "/cover.svg" },
     { atMs: 40_000, durationMs: 40_000, title: "Second song", artist: "Singer", isJingle: false, url: "/audio.wav" },
   ],
   voice: [],
 });
+
+const COVER = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#2d6a4f"/><circle cx="5" cy="5" r="3" fill="#f4a261"/></svg>';
 
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
@@ -27,6 +29,7 @@ async function mock(page: Page, allowJumping = true) {
   await page.route("**/api/replays", (route) => json(route, 200, { ok: true, replays: [summary], next: null }));
   await page.route("**/api/replays/show?**", (route) => json(route, 200, { ok: true, replay: detail(allowJumping) }));
   await page.route("**/audio.wav", (route) => route.fulfill({ status: 200, contentType: "audio/wav", body: silentWav(40) }));
+  await page.route("**/cover.svg", (route) => route.fulfill({ status: 200, contentType: "image/svg+xml", body: COVER }));
 }
 
 test("opens a show from the list, plays it in the Player bar, keeps it across pages and goes back to live", async ({ page }) => {
@@ -37,6 +40,10 @@ test("opens a show from the list, plays it in the Player bar, keeps it across pa
   await page.getByRole("main").getByRole("button", { name: "Play", exact: true }).click();
   const bar = page.getByRole("region", { name: "Player" });
   await expect(bar).toContainText("Opening song · Replay");
+  // Cover art on the song that has it, a note tile on the one that does not.
+  await expect(page.getByRole("main").getByRole("listitem").filter({ hasText: "Opening song" }).locator("img")).toHaveAttribute("src", "/cover.svg");
+  await expect(page.getByRole("main").getByRole("listitem").filter({ hasText: "Second song" }).locator("img")).toHaveCount(0);
+  await expect(bar.locator("img")).toHaveAttribute("src", "/cover.svg");
   await page.getByRole("button", { name: "Play from Second song" }).click();
   await expect(bar).toContainText("Second song · Replay");
   await page.getByRole("button", { name: "All replays" }).click();
