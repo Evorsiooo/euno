@@ -3,6 +3,8 @@ import { analyticsServerModule } from "../../modules/analytics/server";
 import { recordBeat } from "../../modules/analytics/server/store";
 import { allowedByCaps, hasCaps, type PlayCaps } from "../../modules/compliance/separation";
 import { complianceServerModule } from "../../modules/compliance/server";
+import { anyOpen, claim, openSongs, waiting } from "../../modules/requests/server/store";
+import { SERVER_MODULES } from "../../modules/server";
 import { listenersAt, playsPage, tuningHours } from "../../modules/compliance/server/reports";
 import { complianceSettings, US_LIMITS } from "../../modules/compliance/server/settings";
 import { saveRights } from "../../modules/compliance/server/store";
@@ -132,5 +134,29 @@ describe("report files", () => {
     expect(lines.slice(9, 13)).toEqual(["1", "^", "|", ""]);
     expect(lines[13]?.startsWith("NAME_OF_SERVICE|")).toBe(true);
     expect(lines[14]).toBe(`^Radio^|^A^|^Beyonce  ^|^=cmd, "x"^|^^|^A^|^L^|4`);
+  });
+});
+
+describe("a track off the air and song requests", () => {
+  it("cannot be asked for, listed or queued", async () => {
+    const services = makeServices();
+    const db = services.usage.database;
+    await applyMigrations(db, moduleMigrations(SERVER_MODULES));
+    await db.execute("INSERT INTO stored_objects (id, target_id, object_key, size_bytes, content_type, created_at_utc_ms) VALUES ('o', 't', 'k', 1, 'audio/mpeg', 1)").catch(() => undefined);
+    await db.execute(
+      `INSERT INTO tracks (id, stored_object_id, title, artist, album, artist_key, album_key, duration_ms, is_jingle, allow_loop_mix, created_at_utc_ms) VALUES ('t', 'o', 'Song', '', '', '', '', 1000, 0, 0, 1)`,
+    );
+    await db.execute("INSERT INTO playlists (id, name, mode, weight, enabled, jingle_mode, created_at_utc_ms) VALUES ('p', 'P', 'general', 1, 1, 0, 1)");
+    await db.execute("INSERT INTO playlist_tracks (playlist_id, track_id, position) VALUES ('p', 't', 1)");
+    await db.execute("INSERT INTO requests_playlists (playlist_id) VALUES ('p')");
+    await db.execute("INSERT INTO requests_requests (id, channel_id, track_id, sender, status, at_utc_ms) VALUES ('r', 'default', 't', 's', 'waiting', 100)");
+    const rules = { waitingHours: 24, maxWaiting: 10 };
+    expect(await openSongs(db, "", null, 10)).toHaveLength(1);
+    await db.execute("UPDATE tracks SET blocked = 1");
+    expect(await openSongs(db, "", null, 10)).toHaveLength(0);
+    expect(await anyOpen(db)).toBe(false);
+    expect(await waiting(db, "default", rules, 200)).toHaveLength(0);
+    expect(await claim(db, "r", "queued")).toBeNull();
+    expect(await claim(db, "r", "removed")).not.toBeNull();
   });
 });

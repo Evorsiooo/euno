@@ -32,6 +32,8 @@ export interface Track {
   readonly isJingle: boolean;
   readonly allowLoopMix: boolean;
   readonly createdAtUtcMs: number;
+  /** Set when the track was taken off the air: listeners never hear it until it is put back. */
+  readonly blocked?: boolean;
 }
 
 /** The fields a new track needs; the store adds `id` and `createdAtUtcMs`. */
@@ -48,6 +50,8 @@ export interface TrackEdit {
 }
 
 export interface TrackQuery {
+  /** Leave out tracks taken off the air. */
+  readonly onAirOnly?: boolean;
   /** Part of the title, artist or album, any case. */
   readonly search?: string;
   readonly jingle?: boolean;

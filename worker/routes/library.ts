@@ -88,6 +88,7 @@ function toRow(track: Track, coverUrl: string | null, playlists: readonly string
     integratedLufs: track.integratedLufs,
     cues: track.cues,
     isJingle: track.isJingle,
+    ...(track.blocked === true ? { blocked: true } : {}),
     allowLoopMix: track.allowLoopMix,
     createdAtUtcMs: track.createdAtUtcMs,
   };

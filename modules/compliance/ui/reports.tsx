@@ -145,7 +145,7 @@ function UsLimits({ onSaved }: { onSaved: (() => void) | undefined }) {
     <div className="flex min-w-0 flex-col items-start gap-2">
       <h3 className="text-title font-semibold">Play limits</h3>
       <p className="text-caption text-fg-muted">
-        The limits above apply to what the Auto-DJ picks, not to what a DJ plays. US internet radio under the statutory licence allows, in 3 hours, at most 3 songs from one
+        The limits above apply to what the Auto-DJ picks, not to what a DJ plays or listeners request. US internet radio under the statutory licence allows, in 3 hours, at most 3 songs from one
         album (2 in a row) and 4 by one artist (3 in a row). Source: 17 U.S.C. 114(j)(13), read December 2026.
       </p>
       <Button onClick={() => setAsking(true)}>Use the US limits</Button>

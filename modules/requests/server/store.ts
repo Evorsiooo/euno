@@ -36,10 +36,10 @@ export interface Rules {
 export type Song = { readonly id: string; readonly title: string; readonly artist: string };
 
 /** A song in a playlist the admin opened. Jingles are never asked for. */
-const OPEN = `t.is_jingle = 0 AND EXISTS (SELECT 1 FROM playlist_tracks pt JOIN requests_playlists r ON r.playlist_id = pt.playlist_id WHERE pt.track_id = t.id)`;
+const OPEN = `t.is_jingle = 0 AND t.blocked = 0 AND EXISTS (SELECT 1 FROM playlist_tracks pt JOIN requests_playlists r ON r.playlist_id = pt.playlist_id WHERE pt.track_id = t.id)`;
 
 export async function anyOpen(db: Database): Promise<boolean> {
-  const { rows } = await db.query(`SELECT 1 AS found FROM requests_playlists r JOIN playlist_tracks pt ON pt.playlist_id = r.playlist_id JOIN tracks t ON t.id = pt.track_id WHERE t.is_jingle = 0 LIMIT 1`);
+  const { rows } = await db.query(`SELECT 1 AS found FROM requests_playlists r JOIN playlist_tracks pt ON pt.playlist_id = r.playlist_id JOIN tracks t ON t.id = pt.track_id WHERE t.is_jingle = 0 AND t.blocked = 0 LIMIT 1`);
   return rows.length > 0;
 }
 
@@ -131,7 +131,7 @@ export type Waiting = Song & { readonly trackId: string; readonly atUtcMs: numbe
 export async function waiting(db: Database, channelId: string, rules: Pick<Rules, "waitingHours" | "maxWaiting">, now: number): Promise<readonly Waiting[]> {
   const { rows } = await db.query<Waiting>(
     `SELECT q.id, q.track_id AS trackId, q.at_utc_ms AS atUtcMs, t.title, t.artist FROM requests_requests q JOIN tracks t ON t.id = q.track_id
-     WHERE q.channel_id = ? AND q.status = 'waiting' AND q.at_utc_ms > ? ORDER BY q.at_utc_ms, q.rowid LIMIT ?`,
+     WHERE q.channel_id = ? AND q.status = 'waiting' AND t.blocked = 0 AND q.at_utc_ms > ? ORDER BY q.at_utc_ms, q.rowid LIMIT ?`,
     [channelId, now - rules.waitingHours * 3_600_000, rules.maxWaiting],
   );
   return rows;
@@ -140,7 +140,12 @@ export async function waiting(db: Database, channelId: string, rules: Pick<Rules
 /** Takes a waiting request, so only one of two presses (or two requests arriving together) acts on it. Returns its song. */
 export async function claim(db: Database, id: string, to: "queued" | "removed"): Promise<{ readonly trackId: string; readonly channelId: string } | null> {
   const found = await db.query<{ trackId: string; channelId: string }>("SELECT track_id AS trackId, channel_id AS channelId FROM requests_requests WHERE id = ?", [id]);
-  const { rowsWritten } = await db.execute("UPDATE requests_requests SET status = ? WHERE id = ? AND status = 'waiting'", [to, id]);
+  // A song taken off the air is never queued; its request can still be removed.
+  const { rowsWritten } = await db.execute(
+    `UPDATE requests_requests SET status = ? WHERE id = ? AND status = 'waiting'
+       AND (? <> 'queued' OR EXISTS (SELECT 1 FROM tracks t WHERE t.id = requests_requests.track_id AND t.blocked = 0))`,
+    [to, id, to],
+  );
   return rowsWritten > 0 ? (found.rows[0] ?? null) : null;
 }
 

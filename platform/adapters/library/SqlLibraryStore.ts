@@ -34,10 +34,13 @@ interface TrackRow extends Record<string, unknown> {
   readonly is_jingle: number;
   readonly allow_loop_mix: number;
   readonly created_at_utc_ms: number;
+  readonly blocked: number;
 }
 
 const COLUMNS =
   "id, stored_object_id, title, artist, album, artist_key, album_key, duration_ms, bpm, energy, camelot_key, integrated_lufs, cue_start_ms, cue_intro_ms, cue_outro_ms, cue_end_ms, is_jingle, allow_loop_mix, created_at_utc_ms, beat_offset_ms";
+/** A new track is always on the air, so only reads name this one. */
+const READ_COLUMNS = `${COLUMNS}, blocked`;
 
 function toTrack(row: TrackRow): Track {
   return {
@@ -63,6 +66,7 @@ function toTrack(row: TrackRow): Track {
     isJingle: row.is_jingle === 1,
     allowLoopMix: row.allow_loop_mix === 1,
     createdAtUtcMs: row.created_at_utc_ms,
+    ...(row.blocked === 1 ? { blocked: true } : {}),
   };
 }
 
@@ -120,7 +124,7 @@ export class SqlLibraryStore implements LibraryStore {
   }
 
   async get(id: string): Promise<Track | null> {
-    const result = await this.db.query<TrackRow>(`SELECT ${COLUMNS} FROM tracks WHERE id = ?`, [id]);
+    const result = await this.db.query<TrackRow>(`SELECT ${READ_COLUMNS} FROM tracks WHERE id = ?`, [id]);
     const row = result.rows[0];
     return row === undefined ? null : toTrack(row);
   }
@@ -184,12 +188,13 @@ export class SqlLibraryStore implements LibraryStore {
       where.push("is_jingle = ?");
       params.push(query.jingle ? 1 : 0);
     }
+    if (query.onAirOnly === true) where.push("blocked = 0");
     if (query.after !== undefined) {
       where.push("(created_at_utc_ms < ? OR (created_at_utc_ms = ? AND id < ?))");
       params.push(query.after.createdAtUtcMs, query.after.createdAtUtcMs, query.after.id);
     }
     const clause = where.length === 0 ? "" : `WHERE ${where.join(" AND ")}`;
-    const result = await this.db.query<TrackRow>(`SELECT ${COLUMNS} FROM tracks ${clause} ORDER BY created_at_utc_ms DESC, id DESC LIMIT ?`, [
+    const result = await this.db.query<TrackRow>(`SELECT ${READ_COLUMNS} FROM tracks ${clause} ORDER BY created_at_utc_ms DESC, id DESC LIMIT ?`, [
       ...params,
       Math.trunc(query.limit),
     ]);
