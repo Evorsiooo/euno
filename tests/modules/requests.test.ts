@@ -174,6 +174,36 @@ describe("playing a request", () => {
     expect(queue.items[1]?.title).toBe("Song 3");
   });
 
+  it("keeps a request waiting while the DJ is on the decks", async () => {
+    const t = await requests({ playWithoutDj: true });
+    await t.open();
+    const lease = await t.services.coordinator.acquireLease({ channelId: "default", holderId: "dj", ttlSeconds: 300 });
+    await t.call("/api/studio/command", { method: "POST", as: "dj", body: { channelId: "default", epoch: lease.epoch, command: { type: "broadcast.start", payload: { mode: "dj_desk" } } } });
+    await t.ask(t.tracks[2]!);
+    const list = await t.waiting();
+    expect(list).toMatchObject({ live: true, desk: true });
+    const answer = await t.decide(list.items[0]!.id, "play");
+    expect(answer.status).toBe(409);
+    expect(await answer.json()).toMatchObject({ error: { code: "ON_THE_DESK" } });
+    expect((await t.waiting()).items).toHaveLength(1);
+  });
+
+  it("puts what a show left waiting into the music when somebody next opens Home", async () => {
+    const t = await requests({ playWithoutDj: true });
+    await t.open();
+    const lease = await t.services.coordinator.acquireLease({ channelId: "default", holderId: "dj", ttlSeconds: 300 });
+    await t.call("/api/studio/command", { method: "POST", as: "dj", body: { channelId: "default", epoch: lease.epoch, command: { type: "broadcast.start", payload: { mode: "voice_over_autodj" } } } });
+    await t.ask(t.tracks[2]!);
+    await t.call("/api/modules/requests/open");
+    expect((await t.waiting()).items).toHaveLength(1);
+    await t.services.coordinator.releaseLease("default", "dj");
+    // The show's end is seen once the shared answer about it has run out.
+    vi.setSystemTime(Date.now() + MINUTE);
+    await t.call("/api/modules/requests/open");
+    expect((await t.waiting()).items).toEqual([]);
+    expect((await t.queued()).at(-1)?.trackId).toBe(t.tracks[2]);
+  });
+
   it("keeps listeners out of the studio list", async () => {
     const t = await requests();
     expect((await t.call("/api/modules/requests/waiting")).status).toBe(401);

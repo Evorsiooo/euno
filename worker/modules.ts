@@ -45,10 +45,11 @@ export async function moduleLimit(
   return (values[field] as { maxRequests: number; windowSeconds: number } | undefined) ?? null;
 }
 
-function contextFor(services: AppServices, senderKey: ModuleContext["senderKey"], queue: ModuleQueue): ModuleContext {
+function contextFor(services: AppServices, senderKey: ModuleContext["senderKey"], queue: ModuleQueue, coverUrls: ModuleContext["coverUrls"]): ModuleContext {
   return {
     senderKey,
     queue,
+    coverUrls,
     database: services.usage.database,
     coordinator: services.coordinator,
     storage: services.storage ?? null,
@@ -57,7 +58,9 @@ function contextFor(services: AppServices, senderKey: ModuleContext["senderKey"]
 }
 
 /** A host that wires no running order: nothing is live and nothing can be added. */
-const NO_QUEUE: ModuleQueue = { isLive: () => Promise.resolve(false), append: () => Promise.resolve(false), playNext: () => Promise.resolve("unavailable") };
+const NO_QUEUE: ModuleQueue = { show: () => Promise.resolve(null), append: () => Promise.resolve(false), playNext: () => Promise.resolve("unavailable") };
+
+const NO_COVERS: ModuleContext["coverUrls"] = () => Promise.resolve(new Map());
 
 const unavailable = (): Response => jsonError(503, "SERVICE_UNAVAILABLE", "Service unavailable");
 
@@ -100,9 +103,9 @@ function settingsRoutes<TBindings>(services: AppServices, id: string, group: Set
 }
 
 /** The module's own routes, each behind the switch. A path outside the module's prefix stops the start. */
-function ownRoutes<TBindings>(services: AppServices, modules: readonly ServerModule[], module: ServerModule, senderKey: ModuleContext["senderKey"], queue: ModuleQueue): readonly RegisteredRoute<TBindings>[] {
+function ownRoutes<TBindings>(services: AppServices, modules: readonly ServerModule[], module: ServerModule, senderKey: ModuleContext["senderKey"], queue: ModuleQueue, coverUrls: ModuleContext["coverUrls"]): readonly RegisteredRoute<TBindings>[] {
   const { id, apiPrefix } = module.manifest;
-  return (module.routes?.<TBindings>(contextFor(services, senderKey, queue)) ?? []).map((route) => {
+  return (module.routes?.<TBindings>(contextFor(services, senderKey, queue, coverUrls)) ?? []).map((route) => {
     if (!route.path.startsWith(`${apiPrefix}/`)) throw new Error(`Module ${id} has a route outside ${apiPrefix}: ${route.path}`);
     return {
       ...route,
@@ -113,9 +116,9 @@ function ownRoutes<TBindings>(services: AppServices, modules: readonly ServerMod
 }
 
 /** Every route the modules add to the app. */
-export function createModuleRoutes<TBindings>(services: AppServices, modules: readonly ServerModule[], senderKey: ModuleContext["senderKey"], queue: ModuleQueue = NO_QUEUE): readonly RegisteredRoute<TBindings>[] {
+export function createModuleRoutes<TBindings>(services: AppServices, modules: readonly ServerModule[], senderKey: ModuleContext["senderKey"], queue: ModuleQueue = NO_QUEUE, coverUrls: ModuleContext["coverUrls"] = NO_COVERS): readonly RegisteredRoute<TBindings>[] {
   return modules.flatMap((module) => [
     ...(module.settings === undefined ? [] : settingsRoutes<TBindings>(services, module.manifest.id, module.settings)),
-    ...ownRoutes<TBindings>(services, modules, module, senderKey, queue),
+    ...ownRoutes<TBindings>(services, modules, module, senderKey, queue, coverUrls),
   ]);
 }

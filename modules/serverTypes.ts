@@ -5,12 +5,12 @@ import type { ModuleManifest } from "./types";
 
 /** The station's running order, for a module that puts songs on it. */
 export interface ModuleQueue {
-  /** Whether a DJ's show is live on the channel. */
-  isLive(channelId: string): Promise<boolean>;
+  /** The DJ's show live on the channel: `desk` when they mix on the decks, which no queue reaches. Null off air. */
+  show(channelId: string): Promise<null | "voice" | "desk">;
   /** Adds a library song after the music already planned, so nothing a listener has heard of moves. False when it could not. */
   append(channelId: string, trackId: string): Promise<boolean>;
-  /** The DJ on air puts a song next. `not_yours`: somebody else holds the show. */
-  playNext(channelId: string, trackId: string, userId: string): Promise<"ok" | "not_yours" | "unavailable">;
+  /** The DJ on air puts a song next. `not_yours`: somebody else holds the show. `desk`: the decks are on. */
+  playNext(channelId: string, trackId: string, userId: string): Promise<"ok" | "not_yours" | "desk" | "unavailable">;
 }
 
 /** What the app hands a module's routes. A module reaches nothing else. */
@@ -28,6 +28,8 @@ export interface ModuleContext {
   /** The saved values of one of the module's own settings groups, or its defaults. */
   readonly readSettings: <T>(group: SettingsGroup<T>) => Promise<T>;
   readonly queue: ModuleQueue;
+  /** The cover pictures of Library tracks. A track without one is left out. */
+  readonly coverUrls: (ids: readonly string[]) => Promise<ReadonlyMap<string, string>>;
 }
 
 export interface ModuleMigration {

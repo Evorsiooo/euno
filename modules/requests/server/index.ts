@@ -32,10 +32,28 @@ async function play(context: ModuleContext, channel: string): Promise<ReadonlySe
   return played;
 }
 
+/** A picture that cannot be looked up leaves the note tile, never an error. */
+async function withCovers<T>(context: ModuleContext, items: readonly T[], trackId: (item: T) => string): Promise<readonly (T & { coverUrl: string | null })[]> {
+  const covers = await context.coverUrls(items.map(trackId)).catch(() => null);
+  return items.map((item) => ({ ...item, coverUrl: covers?.get(trackId(item)) ?? null }));
+}
+
+/**
+ * There is no timer, so requests a show left waiting go into the music when somebody next opens Home. The answer
+ * there is shared for a minute, which keeps this rare, and it never holds that answer up with an error.
+ */
+async function playLeftovers(context: ModuleContext): Promise<void> {
+  try {
+    if ((await context.readSettings(requestsSettings)).playWithoutDj && (await context.queue.show("default")) === null) await play(context, "default");
+  } catch {
+    // They stay waiting for the next look.
+  }
+}
+
 /** The request is already saved, so a failure here leaves it waiting and is not the listener's problem. */
 async function playNow(context: ModuleContext, channel: string, requestId: string): Promise<boolean> {
   try {
-    if (!(await context.readSettings(requestsSettings)).playWithoutDj || (await context.queue.isLive(channel))) return false;
+    if (!(await context.readSettings(requestsSettings)).playWithoutDj || (await context.queue.show(channel)) !== null) return false;
     return (await play(context, channel)).has(requestId);
   } catch {
     return false;
@@ -51,7 +69,11 @@ function listenerRoutes<TBindings>(context: ModuleContext): readonly RegisteredR
       authorize: () => true,
       rateLimit: { mode: "cacheable-read", cacheControl: `public, max-age=${PUBLIC_SECONDS}` },
       inputSchema: z.object({}),
-      handler: async () => Response.json({ ok: true, open: await anyOpen(context.database) }),
+      handler: async () => {
+        const open = await anyOpen(context.database);
+        await playLeftovers(context);
+        return Response.json({ ok: true, open });
+      },
     }),
     defineRoute({
       method: "GET",
@@ -63,7 +85,7 @@ function listenerRoutes<TBindings>(context: ModuleContext): readonly RegisteredR
       handler: async ({ input }) => {
         const { songsPerPage } = await context.readSettings(requestsSettings);
         const found = await openSongs(context.database, foldText(input.q.trim()), input.after ?? null, songsPerPage + 1);
-        return Response.json({ ok: true, songs: found.slice(0, songsPerPage), more: found.length > songsPerPage }, noStore);
+        return Response.json({ ok: true, songs: await withCovers(context, found.slice(0, songsPerPage), (song) => song.id), more: found.length > songsPerPage }, noStore);
       },
     }),
     defineRoute({
@@ -71,6 +93,7 @@ function listenerRoutes<TBindings>(context: ModuleContext): readonly RegisteredR
       path: `${manifest.apiPrefix}/request`,
       auth: { mode: "public" },
       authorize: () => true,
+      botCheck: true,
       rateLimit: moduleRateLimit(manifest.id, requestsSettings, "request"),
       inputSchema: z.object({ channelId, trackId: id }),
       handler: async ({ input, request }) => {
@@ -99,8 +122,9 @@ function studioRoutes<TBindings>(context: ModuleContext): readonly RegisteredRou
       inputSchema: z.object({ channelId }),
       handler: async ({ input }) => {
         const rules = await context.readSettings(requestsSettings);
-        const [items, live] = await Promise.all([waiting(context.database, input.channelId, rules, Date.now()), context.queue.isLive(input.channelId)]);
-        return Response.json({ ok: true, items, live, checkSeconds: rules.studioCheckSeconds }, noStore);
+        const [found, show] = await Promise.all([waiting(context.database, input.channelId, rules, Date.now()), context.queue.show(input.channelId)]);
+        const items = await withCovers(context, found, (item) => item.trackId);
+        return Response.json({ ok: true, items, live: show !== null, desk: show === "desk", checkSeconds: rules.studioCheckSeconds }, noStore);
       },
     }),
     defineRoute({
@@ -115,13 +139,13 @@ function studioRoutes<TBindings>(context: ModuleContext): readonly RegisteredRou
         const claimed = await claim(context.database, input.id, input.action === "play" ? "queued" : "removed");
         // Already played or removed: the list the DJ sees is out of date, and reading it again settles that.
         if (claimed === null) return Response.json({ ok: true });
-        if (input.action === "remove") return Response.json({ ok: true });
         // The request's own channel, which the person must be allowed to run.
-        const outcome = hasPermission(principal, "studio:control", claimed.channelId)
-          ? await context.queue.playNext(claimed.channelId, claimed.trackId, principal.userId)
-          : "not_yours";
+        const allowed = hasPermission(principal, "studio:control", claimed.channelId);
+        if (input.action === "remove" && allowed) return Response.json({ ok: true });
+        const outcome = allowed ? await context.queue.playNext(claimed.channelId, claimed.trackId, principal.userId) : "not_yours";
         if (outcome === "ok") return Response.json({ ok: true });
         await release(context.database, input.id);
+        if (outcome === "desk") return jsonError(409, "ON_THE_DESK", "Load it on a deck");
         return outcome === "not_yours"
           ? jsonError(409, "NOT_ON_AIR", "Only the DJ on air can do this")
           : jsonError(503, "SERVICE_UNAVAILABLE", "Service unavailable");

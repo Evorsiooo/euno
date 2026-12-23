@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { withBotCheck } from "../../../app/entities/bot-check/botCheck";
 import { field } from "../../../app/entities/session/json";
 import { timedFetch } from "../../../app/entities/session/timedFetch";
 import { Button } from "../../../app/shared/ui/button";
 import { Dialog } from "../../../app/shared/ui/dialog";
 import { TextField } from "../../../app/shared/ui/field";
 import { Skeleton } from "../../../app/shared/ui/loading";
+import { Cover } from "../../../app/shared/ui/media";
 import { Notice } from "../../../app/shared/ui/notice";
 import { sent, tryAgain } from "../model/words";
 
-type Song = { readonly id: string; readonly title: string; readonly artist: string };
+type Song = { readonly id: string; readonly title: string; readonly artist: string; readonly coverUrl: string | null };
 type Said = { readonly tone: "synced" | "warn"; readonly words: string } | null;
 type List = { readonly status: "loading" | "error" | "ready"; readonly songs: readonly Song[]; readonly more: boolean };
 
@@ -47,9 +49,12 @@ function useSongs(query: string) {
   return { list, load };
 }
 
-async function ask(trackId: string): Promise<Said> {
+async function ask(trackId: string, signal: AbortSignal): Promise<Said> {
   try {
-    const response = await timedFetch("/api/modules/requests/request", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ trackId }) });
+    const response = await withBotCheck(
+      (headers) => timedFetch("/api/modules/requests/request", { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify({ trackId }), signal }),
+      signal,
+    );
     const body: unknown = await response.json().catch(() => null);
     if (response.ok) return { tone: "synced", words: sent(field(body, "queued") === true) };
     return { tone: "warn", words: response.status === 429 ? tryAgain(field(body, "retryAfterSeconds")) : "Could not send your request. Try again." };
@@ -63,6 +68,7 @@ function Rows({ songs, busy, onAsk }: { songs: readonly Song[]; busy: string | n
     <ul aria-label="Songs" className="flex min-w-0 flex-col">
       {songs.map((song) => (
         <li key={song.id} className="flex min-w-0 items-center gap-3 border-b border-line py-2">
+          <Cover url={song.coverUrl} />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="min-w-0 font-semibold break-anywhere">{song.title}</span>
             <span className="min-w-0 text-caption break-anywhere text-fg-muted">{song.artist}</span>
@@ -82,6 +88,13 @@ function SongList() {
   const [busy, setBusy] = useState<string | null>(null);
   const [said, setSaid] = useState<Said>(null);
   const { list, load } = useSongs(query);
+  // Closing the panel stops a request still being checked, and takes its check box away.
+  const leaving = useRef(new AbortController());
+  useEffect(() => {
+    const controller = new AbortController();
+    leaving.current = controller;
+    return () => controller.abort();
+  }, []);
   const search = (event: FormEvent) => {
     event.preventDefault();
     setSaid(null);
@@ -91,7 +104,7 @@ function SongList() {
   const press = (id: string): void => {
     setBusy(id);
     setSaid(null);
-    void ask(id).then((answer) => {
+    void ask(id, leaving.current.signal).then((answer) => {
       setBusy(null);
       setSaid(answer);
     });

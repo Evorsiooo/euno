@@ -23,12 +23,17 @@ export function createModuleQueue(services: AppServices, autoDj: AutoDjRuntime |
   };
 
   return {
-    isLive: async (channelId) => (await liveShow(channelId)) !== null,
+    async show(channelId) {
+      const show = await liveShow(channelId);
+      return show === null ? null : show.snapshot.mode === "dj_desk" ? "desk" : "voice";
+    },
     append: (channelId, trackId) => add(channelId, trackId, "end"),
     async playNext(channelId, trackId, userId) {
       const show = await liveShow(channelId);
       // Off air nobody has to be told at once, so the song goes after what is planned and nothing jumps.
       if (show === null) return (await add(channelId, trackId, "end")) ? "ok" : "unavailable";
+      // With the decks on, listeners hear the desk, not the queue: the song would pass unheard.
+      if (show.snapshot.mode === "dj_desk") return "desk";
       const lease = await services.coordinator.getLease(channelId);
       if (lease === null || lease.holderId !== userId) return "not_yours";
       // Sent as the DJ's own command, so listeners hear of the change the way they hear of any other.
