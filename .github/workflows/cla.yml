@@ -1,0 +1,37 @@
+# Asks outside contributors to accept CLA.md and marks each pull request (CONTRIBUTING.md).
+# `pull_request_target` runs with the default branch's files and a token that can write, so this
+# workflow must never check out or run anything from the pull request.
+name: Contributor agreement
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write # the branch that keeps who accepted
+  pull-requests: write # the one comment that asks
+  statuses: write # the result on the pull request's commit
+
+concurrency:
+  group: cla-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check
+    if: github.event_name == 'pull_request_target' || github.event.issue.pull_request != null
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: node scripts/cla-check.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

@@ -8,6 +8,6 @@ This applies to every change you send to euno from outside the project ("your co
 4. **No special rights for you.** Contributing gives no access to the project, its services or its decisions.
 5. **It is yours to give.** You wrote it, or you have the right to send it under these terms. If your employer or someone else has rights in it, you have their permission.
 
-**How you accept:** a bot asks on your first pull request. There is nothing to sign on paper.
+**How you accept:** on your first pull request a bot asks you to write one sentence as a comment: "I have read the contributor agreement (CLA.md) and I accept it." There is nothing to sign on paper. If this text changes, you are asked again.
 
-**Status:** the bot is not set up yet, so outside pull requests are not accepted yet ([CONTRIBUTING.md](CONTRIBUTING.md)). This text has not been reviewed by a lawyer.
+**Status:** this text has not been reviewed by a lawyer.
