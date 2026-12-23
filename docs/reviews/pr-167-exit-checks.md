@@ -17,3 +17,13 @@
 2. Fade on iPhone (INFERRED): iOS ignores an audio element's volume, so both rooms would sound at full for the fade (the DJ doubled for under a second). Label it not tried on iPhone.
 3. "Removing every optional module still builds": no optional module exists yet, so re-check it when the first one does.
 4. Chaos box is ticked while the open line about self-sent wake events in the chaos spec stays open. That is consistent only as long as that line stays.
+
+## Re-check at ff3d783
+
+**Verdict: PASS with one wording fix (merge once CI is green; no new review needed).**
+
+VERIFIED: stray config deleted and ignored; `tsc`, `eslint .`, stylelint clean; vitest 1462 passed, 1 skipped; merges cleanly with main. The fade is skipped where setting the volume does nothing (test added). Looked at the new showcase blocks at 320 and 375 px light and 1280 px dark: no sideways scroll, nothing broken. Pad and time display are on the showcase too.
+
+Fix: the "Shared blocks still missing" roadmap line says "All are on the showcase page", but the account menu is not. Drop it from that sentence or say so.
+
+Note: with a 60-character label on a phone, the meter's value wraps ("60 of / 100"). Keeping the value on one line would be better.
