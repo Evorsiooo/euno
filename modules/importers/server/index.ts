@@ -27,6 +27,9 @@ async function usableKey(context: ModuleContext, request: Request): Promise<KeyO
   return owner;
 }
 
+/** Asked again in a handler for the key that let the request in. */
+const keyOwner = (context: ModuleContext) => async (request: Request) => (await ownerOf(context.database, request)) ?? { userId: "", name: "" };
+
 /**
  * The upload service (ADR 0002, decision 4): what a program other than the Library screen calls to add music,
  * with an access key instead of a sign-in. It follows the same rules as the screen, because it runs the same code.
@@ -35,8 +38,7 @@ function uploadRoutes<TBindings>(context: ModuleContext): readonly RegisteredRou
   const base = `${manifest.apiPrefix}/v1` as const;
   const limit = () => moduleRateLimit(manifest.id, importersSettings, "upload");
   const allowed = async ({ request }: { request: Request }) => (await usableKey(context, request)) !== null;
-  /** Asked again in the handler for the account the key stands for. */
-  const userOf = async (request: Request) => (await ownerOf(context.database, request))?.userId ?? "";
+  const ownerFor = keyOwner(context);
   return [
     defineRoute({
       method: "GET",
@@ -56,7 +58,7 @@ function uploadRoutes<TBindings>(context: ModuleContext): readonly RegisteredRou
       inputSchema: startSchema,
       handler: async ({ input, request }) => {
         if (input.files.length > (await context.ingest.limits()).maxFilesPerRequest) return invalid();
-        const files = await context.ingest.start(await userOf(request), input.files);
+        const files = await context.ingest.start((await ownerFor(request)).userId, input.files);
         return files === null ? unavailable() : answer({ ok: true, files });
       },
     }),
@@ -69,8 +71,11 @@ function uploadRoutes<TBindings>(context: ModuleContext): readonly RegisteredRou
       inputSchema: finishSchema,
       handler: async ({ input, request }) => {
         if (input.items.length > (await context.ingest.limits()).maxFilesPerRequest) return invalid();
-        const items = await context.ingest.finish(await userOf(request), input.items);
-        return items === null ? unavailable() : answer({ ok: true, items });
+        const owner = await ownerFor(request);
+        const items = await context.ingest.finish(owner.userId, input.items);
+        if (items === null) return unavailable();
+        if (items.some((item) => item.status === "added")) await context.ingest.record(owner.userId, "ingest.upload_finish", owner.name);
+        return answer({ ok: true, items });
       },
     }),
     ...playlistRoutes<TBindings>(context, base, allowed),
@@ -78,6 +83,7 @@ function uploadRoutes<TBindings>(context: ModuleContext): readonly RegisteredRou
 }
 
 function playlistRoutes<TBindings>(context: ModuleContext, base: `/${string}`, allowed: (ctx: { request: Request }) => Promise<boolean>): readonly RegisteredRoute<TBindings>[] {
+  const ownerFor = keyOwner(context);
   const limit = () => moduleRateLimit(manifest.id, importersSettings, "upload");
   const refused = { invalid: 400, not_found: 404, limit: 409, fallback_taken: 409 } as const;
   return [
@@ -97,9 +103,12 @@ function playlistRoutes<TBindings>(context: ModuleContext, base: `/${string}`, a
       authorize: allowed,
       rateLimit: limit(),
       inputSchema: playlistSchema,
-      handler: async ({ input }) => {
+      handler: async ({ input, request }) => {
         const made = await context.ingest.createPlaylist(input);
-        return made.result === "done" ? answer({ ok: true, id: made.id }) : answer({ ok: false }, refused[made.result]);
+        if (made.result !== "done") return answer({ ok: false }, refused[made.result]);
+        const owner = await ownerFor(request);
+        await context.ingest.record(owner.userId, "ingest.playlist_save", owner.name);
+        return answer({ ok: true, id: made.id });
       },
     }),
     defineRoute({
@@ -109,9 +118,12 @@ function playlistRoutes<TBindings>(context: ModuleContext, base: `/${string}`, a
       authorize: allowed,
       rateLimit: limit(),
       inputSchema: tracksSchema,
-      handler: async ({ input }) => {
+      handler: async ({ input, request }) => {
         const added = await context.ingest.addTracks(input.id, input.trackIds);
-        return added.result === "done" ? answer({ ok: true, added: added.added }) : answer({ ok: false }, refused[added.result]);
+        if (added.result !== "done") return answer({ ok: false }, refused[added.result]);
+        const owner = await ownerFor(request);
+        await context.ingest.record(owner.userId, "ingest.playlist_tracks", owner.name);
+        return answer({ ok: true, added: added.added });
       },
     }),
   ];
