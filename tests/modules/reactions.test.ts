@@ -56,6 +56,10 @@ describe("likes on the server", () => {
     const jingle = await t.addTrack(2, { jingle: true });
     expect((await t.vote({ voter: voter(1), value: 1, id: jingle })).status).toBe(409);
     expect((await t.vote({ voter: voter(1), value: 1, id: "nothing" })).status).toBe(409);
+    const ident = await t.addTrack(3);
+    await t.db.execute("INSERT INTO playlists (id, name, mode, weight, jingle_mode, enabled, created_at_utc_ms) VALUES ('j', 'Idents', 'general', 1, 1, 1, 1)");
+    await t.db.execute("INSERT INTO playlist_tracks (playlist_id, track_id, position) VALUES ('j', ?, 0)", [ident]);
+    expect((await t.vote({ voter: voter(1), value: 1, id: ident })).status).toBe(409);
     const replay = (id: string, published: number) =>
       t.db.execute(
         "INSERT INTO replays (id, channel_id, host_user_id, host_name, title, description, started_at_utc_ms, seen_at_utc_ms, ended_at_utc_ms, tracks_json, published, allow_jumping) VALUES (?, 'default', 'dj', 'dj', 't', '', 1, 2, 3, '[]', ?, 1)",

@@ -32,6 +32,10 @@ type Props = {
   /** Told what this page read is on air, and `null` when it does not know or the page goes. */
   readonly onRead?: (track: Heard) => void;
   readonly play: ReactNode;
+  /** Handed the Now playing card, so whoever repeats it can tell when it is in sight. */
+  readonly cardRef?: (card: HTMLElement | null) => void | (() => void);
+  /** Opens the player's own view of the track on air. */
+  readonly onOpenPlayer?: () => void;
   readonly scheduleLink: ReactNode;
   /** After the station's own blocks: what optional modules add. */
   readonly below?: ReactNode;
@@ -49,7 +53,7 @@ function useTellRead(read: Read<OnAirNow>, onRead: Props["onRead"]): void {
   }, [onRead, title, artist, coverUrl]);
 }
 
-function Blocks({ settings, heard = null, onRead, play, scheduleLink }: Props & { settings: HomeSettings }) {
+function Blocks({ settings, heard = null, onRead, play, scheduleLink, cardRef, onOpenPlayer }: Props & { settings: HomeSettings }) {
   const { read, retry } = useNowPlaying(settings);
   const now = withHeard(read, heard);
   useTellRead(read, onRead);
@@ -58,7 +62,7 @@ function Blocks({ settings, heard = null, onRead, play, scheduleLink }: Props & 
   const offAir = now.status === "ready" && now.value.offAir;
   const block: Record<HomeBlockId, () => ReactNode> = {
     live: () => <LiveBanner key="live" />,
-    nowPlaying: () => <NowHero key="nowPlaying" read={now} retry={retry} play={play} />,
+    nowPlaying: () => <NowHero key="nowPlaying" read={now} retry={retry} play={play} cardRef={cardRef} onOpen={onOpenPlayer} />,
     upNext: () => <UpNext key="upNext" scheduleLink={scheduleLink} />,
     recent: () => <Recent key="recent" track={track} artist={artist} firstRun={offAir} />,
     links: () => <Links key="links" links={settings.links} />,

@@ -104,7 +104,7 @@ test.describe("sign in", () => {
 
   test("the Public footer link opens the sign-in screen", async ({ page }) => {
     await openPage(page, "/", { width: 1280 }, "light");
-    await page.getByRole("contentinfo").getByRole("link", { name: "Sign in" }).click();
+    await page.getByRole("navigation", { name: "Account" }).getByRole("link", { name: "Sign in" }).click();
     await expect(page).toHaveURL(/\/sign-in$/);
     await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
   });

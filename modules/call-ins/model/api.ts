@@ -6,7 +6,7 @@ import { timedFetch } from "../../../app/entities/session/timedFetch";
 import { readJoin, type VoiceJoin } from "../../../app/entities/voice/join";
 
 const BASE = "/api/modules/call-ins";
-/** The most the server ever accepts; the admin can set less, and the server then refuses. */
+/** The most the server ever accepts. The admin's own length comes with the open answer. */
 export const NAME_BOUND = 60;
 
 const post = (body: unknown, headers: Record<string, string> = {}): RequestInit => ({ method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body), credentials: "same-origin" });
@@ -20,11 +20,13 @@ async function bodyOf(request: Promise<Response>): Promise<unknown> {
   }
 }
 
-export async function readOpen(signal: AbortSignal): Promise<{ readonly open: boolean; readonly seconds: number } | null> {
+export async function readOpen(signal: AbortSignal): Promise<{ readonly open: boolean; readonly seconds: number; readonly nameMax: number } | null> {
   const body = await bodyOf(timedFetch(`${BASE}/open`, { signal }));
   const open = field(body, "open");
   const seconds = field(body, "openPollSeconds");
-  return typeof open === "boolean" && typeof seconds === "number" ? { open, seconds: Math.max(1, seconds) } : null;
+  const set = field(body, "nameMaxLength");
+  const nameMax = typeof set === "number" && set > 0 ? set : NAME_BOUND;
+  return typeof open === "boolean" && typeof seconds === "number" ? { open, seconds: Math.max(1, seconds), nameMax } : null;
 }
 
 export type Ticket = { readonly id: string; readonly key: string; readonly pollSeconds: number; readonly renewBeforeSeconds: number };

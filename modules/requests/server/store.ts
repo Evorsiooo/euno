@@ -35,11 +35,14 @@ export interface Rules {
 
 export type Song = { readonly id: string; readonly title: string; readonly artist: string };
 
+/** A jingle by its own mark, or by sitting in a playlist in Jingle Mode (features.md). */
+const NOT_JINGLE = `t.is_jingle = 0 AND NOT EXISTS (SELECT 1 FROM playlist_tracks j JOIN playlists p ON p.id = j.playlist_id WHERE j.track_id = t.id AND p.jingle_mode = 1)`;
+
 /** A song in a playlist the admin opened. Jingles are never asked for. */
-const OPEN = `t.is_jingle = 0 AND t.blocked = 0 AND EXISTS (SELECT 1 FROM playlist_tracks pt JOIN requests_playlists r ON r.playlist_id = pt.playlist_id WHERE pt.track_id = t.id)`;
+const OPEN = `${NOT_JINGLE} AND t.blocked = 0 AND EXISTS (SELECT 1 FROM playlist_tracks pt JOIN requests_playlists r ON r.playlist_id = pt.playlist_id WHERE pt.track_id = t.id)`;
 
 export async function anyOpen(db: Database): Promise<boolean> {
-  const { rows } = await db.query(`SELECT 1 AS found FROM requests_playlists r JOIN playlist_tracks pt ON pt.playlist_id = r.playlist_id JOIN tracks t ON t.id = pt.track_id WHERE t.is_jingle = 0 AND t.blocked = 0 LIMIT 1`);
+  const { rows } = await db.query(`SELECT 1 AS found FROM requests_playlists r JOIN playlist_tracks pt ON pt.playlist_id = r.playlist_id JOIN tracks t ON t.id = pt.track_id WHERE ${NOT_JINGLE} AND t.blocked = 0 LIMIT 1`);
   return rows.length > 0;
 }
 

@@ -23,7 +23,7 @@ export type AuthScreensProps = {
   readonly handoffToken?: string | null;
 };
 
-/** The plain layout shared by the three screens: only the station name, no menu (ux-spec 3.6). */
+/** The plain layout shared by the three screens: the station name (which leads to Home) and no menu (ux-spec 3.6). */
 function AuthLayout({ stationName, title, children }: { stationName: string; title: string; children: ReactNode }) {
   return (
     <>
@@ -32,7 +32,9 @@ function AuthLayout({ stationName, title, children }: { stationName: string; tit
     </a>
     <main id="main" tabIndex={-1} className="flex min-h-dvh min-w-0 items-start justify-center bg-canvas p-4 outline-none tablet:items-center">
       <div className="flex w-full max-w-dialog min-w-0 flex-col gap-4">
-        <p className="min-w-0 font-display text-title font-semibold break-anywhere text-fg">{stationName}</p>
+        <a href="/" className="inline-flex min-h-touch max-w-full min-w-0 items-center self-start font-display text-title font-semibold break-anywhere text-fg hover:underline">
+          {stationName}
+        </a>
         <Surface className="flex flex-col gap-4">
           <Heading level={1} size="title">
             {title}
@@ -53,7 +55,7 @@ function ScreenLink({ label, path, onNavigate }: { label: string; path: string; 
     onNavigate(path);
   };
   return (
-    <a href={path} onClick={go} className="inline-flex min-h-touch max-w-full items-center self-start rounded-control px-4 font-semibold break-anywhere text-fg-muted hover:bg-control-hover hover:text-fg motion-press">
+    <a href={path} onClick={go} className="inline-flex min-h-touch max-w-full items-center self-center rounded-control px-4 font-semibold break-anywhere text-fg-muted hover:bg-control-hover hover:text-fg motion-press">
       {label}
     </a>
   );

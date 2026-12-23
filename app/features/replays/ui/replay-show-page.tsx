@@ -115,7 +115,7 @@ export function ReplayShowPage({ id, onBack, below, ...controls }: { id: string;
   return (
     <>
       <TopBar title="Replay" end={<Button onClick={onBack}>All replays</Button>} />
-      <div className="mx-auto flex w-full max-w-2xl min-w-0 flex-col gap-4 p-4 tablet:p-6">
+      <div className="mx-auto flex w-full max-w-190 min-w-0 flex-col gap-4 p-4 tablet:p-6">
         <Body show={show} reload={reload} {...controls} />
         {typeof show === "string" ? null : below}
       </div>

@@ -79,7 +79,7 @@ export function ReplayListPage({ onOpen }: { onOpen: (id: string) => void }) {
   return (
     <>
       <TopBar title="Replays" />
-      <div className="mx-auto flex w-full max-w-2xl min-w-0 flex-col gap-3 p-4 tablet:p-6">
+      <div className="mx-auto flex w-full max-w-190 min-w-0 flex-col gap-3 p-4 tablet:p-6">
         <List list={list} onOpen={onOpen} />
       </div>
     </>

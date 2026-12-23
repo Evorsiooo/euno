@@ -18,6 +18,7 @@ export type AuditAction =
   | "library.track_delete"
   | "library.track_takedown"
   | "library.track_restore"
+  | "legal.claim_save"
   | "storage.add"
   | "storage.change"
   | "storage.remove"

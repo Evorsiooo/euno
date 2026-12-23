@@ -67,3 +67,27 @@ export function rightsOf(body: unknown): { readonly blocked: boolean; readonly i
   const blocked = field(body, "blocked");
   return typeof blocked === "boolean" ? { blocked, isrc: textOf(body, "isrc"), label: textOf(body, "label") } : null;
 }
+
+export type Claim = {
+  readonly id: string;
+  readonly receivedDay: string;
+  readonly claimant: string;
+  readonly about: string;
+  readonly counterDay: string;
+  readonly closed: boolean;
+};
+
+export function claimsOf(body: unknown): readonly Claim[] | null {
+  const claims = field(body, "claims");
+  if (!Array.isArray(claims)) return null;
+  return claims.map((claim) => ({
+    id: textOf(claim, "id"),
+    receivedDay: textOf(claim, "receivedDay"),
+    claimant: textOf(claim, "claimant"),
+    about: textOf(claim, "about"),
+    counterDay: textOf(claim, "counterDay"),
+    closed: field(claim, "closed") === true,
+  }));
+}
+
+export const contactOf = (body: unknown): string => textOf(body, "contact");

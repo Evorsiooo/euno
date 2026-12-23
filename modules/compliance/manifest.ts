@@ -11,6 +11,8 @@ export const complianceManifest: ModuleManifest = {
   apiPrefix: "/api/modules/compliance",
   uiSlots: [
     { slotId: "library.track", componentId: "rights", title: "Rights", order: 50 },
+    { slotId: "admin.listeners", componentId: "claims", title: "Copyright complaints", order: 20 },
+    { slotId: "station.homeBlock", componentId: "contact", title: "Copyright", order: 90 },
     { slotId: "admin.tab", componentId: "reports", title: "Limits and reports", order: 10 },
   ],
 };
