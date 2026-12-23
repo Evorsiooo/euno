@@ -6,6 +6,7 @@ import { Skeleton } from "../../../shared/ui/loading";
 import { EmptyState, ErrorState } from "../../../shared/ui/states";
 import { StatusBadge } from "../../../shared/ui/status-badge";
 import { Strip } from "../../../shared/ui/strip";
+import { timeRange } from "../../../shared/ui/time-range";
 import { Timetable, type TimetableColumn } from "../../../shared/ui/timetable";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { blocksOn, minuteOfDay, usePublicSchedule, weekFrom, type Day, type PublicShow } from "../model/publicSchedule";
@@ -29,11 +30,11 @@ const month = (day: number) => part(day, { month: "short" });
 /** One airing of a show, as the address names it. */
 const keyOf = (show: PublicShow): string => `${show.showId}-${show.startUtcMs}`;
 
-function ShowRow({ show, nowMs, timeZone }: { show: PublicShow; nowMs: number; timeZone: string }) {
+function ShowRow({ show, day, nowMs, timeZone }: { show: PublicShow; day: number; nowMs: number; timeZone: string }) {
   const onNow = show.startUtcMs <= nowMs && nowMs < show.endUtcMs;
   return (
     <li className="flex min-w-0 items-center gap-3 border-b border-line bg-surface px-3 py-2.5">
-      <span className="w-14 shrink-0 text-caption font-semibold tabular-nums">{timeText(show, timeZone)}</span>
+      <span className="w-14 shrink-0 text-caption font-semibold tabular-nums">{timeText(show, timeZone, day)}</span>
       <span aria-hidden="true" className="w-0.75 shrink-0 self-stretch rounded-pill bg-accent" />
       <span className="flex min-w-0 flex-1 flex-col items-start">
         <span className="font-semibold break-anywhere">{show.title}</span>
@@ -58,7 +59,7 @@ function DayShows({ day, today, nowMs, timeZone }: { day: Day; today: boolean; n
       ) : (
         <ul className="flex min-w-0 flex-col">
           {day.shows.map((show) => (
-            <ShowRow key={`${show.showId}-${show.startUtcMs}`} show={show} nowMs={nowMs} timeZone={timeZone} />
+            <ShowRow key={`${show.showId}-${show.startUtcMs}`} show={show} day={day.day} nowMs={nowMs} timeZone={timeZone} />
           ))}
         </ul>
       )}
@@ -66,10 +67,7 @@ function DayShows({ day, today, nowMs, timeZone }: { day: Day; today: boolean; n
   );
 }
 
-const timeText = (show: PublicShow, timeZone: string) => {
-  const time = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit" });
-  return `${time.format(show.startUtcMs)} to ${time.format(show.endUtcMs)}`;
-};
+const timeText = (show: PublicShow, timeZone: string, day?: number) => timeRange(show.startUtcMs, show.endUtcMs, timeZone, day);
 
 /** The week side by side. A block has room for a name and a time; pressing it shows the rest. */
 /** The show whose details are open, as the address names it. */
@@ -96,8 +94,8 @@ function WideWeek({ days, shows, nowMs, timeZone, search, onNavigate }: { days: 
         endMin,
         lengthMin: (show.endUtcMs - show.startUtcMs) / 60_000,
         title: show.title,
-        detail: timeText(show, timeZone),
-        name: `${show.title}, ${label(day, "long")}, ${timeText(show, timeZone)}${current ? ", on now" : ""}`,
+        detail: timeText(show, timeZone, day),
+        name: `${show.title}, ${label(day, "long")}, ${timeText(show, timeZone, day)}${current ? ", on now" : ""}`,
         tone: "accent",
         current,
         past: show.endUtcMs <= nowMs,

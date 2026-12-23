@@ -1,4 +1,5 @@
 import { Button, IconButton } from "../../../shared/ui/button";
+import { Cover } from "../../../shared/ui/media";
 import { replayPlayer, useReplayPlayer } from "../model/replayPlayer";
 import { trackAt } from "../model/timeline";
 import { titleOf } from "./words";
@@ -14,15 +15,21 @@ export function ReplayBar({ onBackToLive, onOpen }: { onBackToLive: () => void; 
       <div className="flex min-w-0 items-center gap-3">
         <a
           href={`/replays?show=${show.id}`}
-          className="flex min-w-0 flex-1 flex-col"
+          className="flex min-w-0 flex-1 items-center gap-3"
           // Moving without reloading keeps the replay playing.
           onClick={(event) => {
             event.preventDefault();
             onOpen(`/replays?show=${encodeURIComponent(show.id)}`);
           }}
         >
-          <span className="min-w-0 truncate font-semibold">{titleOf(show)}</span>
-          <span className="min-w-0 truncate text-caption text-fg-muted">{line}</span>
+          {/* Not on a phone: beside "Back to live" it would leave no room for the show's name. */}
+          <span className="hidden shrink-0 tablet:flex">
+            <Cover url={track?.coverUrl ?? null} size="bar" />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="min-w-0 truncate font-semibold">{titleOf(show)}</span>
+            <span className="min-w-0 truncate text-caption text-fg-muted">{line}</span>
+          </span>
         </a>
         <Button onClick={onBackToLive}>Back to live</Button>
         <IconButton label={playing ? "Pause" : "Play"} icon={playing ? "pause" : "play"} variant="primary" size="primary" onClick={() => (playing ? replayPlayer.pause() : replayPlayer.play(show))} />

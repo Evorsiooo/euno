@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { AutoDjAdjustment, ServerModule, ModuleContext, ModuleQueue, ModuleSignals } from "../modules/serverTypes";
+import type { AutoDjAdjustment, ServerModule, ModuleContext, ModuleQueue, ModuleSignals, ModuleVault } from "../modules/serverTypes";
 import { activeModules } from "../modules/registry";
 import { SqlPlayHistoryStore } from "../platform/adapters/history";
 import { SqlLibraryStore } from "../platform/adapters/library/SqlLibraryStore";
@@ -7,6 +7,7 @@ import type { Migration } from "../platform/db/migrator";
 import { hasPermission } from "../platform/contracts";
 import type { SettingsGroup } from "../platform/settings";
 import type { AppServices } from "./app";
+import { seal, unseal } from "../platform/adapters/storage";
 import { usageGate } from "./usageGate";
 import { logError } from "./http/log";
 import { defineRoute, jsonError, type RegisteredRoute } from "./http/defineRoute";
@@ -75,6 +76,25 @@ export async function moduleAdjustments(services: AppServices, modules: readonly
   return found.filter((adjustment) => adjustment !== null);
 }
 
+/**
+ * Starts the after-request work of the modules that watch this path. Each module's runner is made once, so it can
+ * remember when it last looked.
+ */
+export function moduleBackground(services: AppServices, modules: readonly ServerModule[], queue: ModuleQueue, vault: ModuleVault): (path: string) => Promise<void> {
+  const runners = new Map<string, () => Promise<void>>();
+  return async (path) => {
+    const due = modules.filter((module) => module.background?.paths.some((prefix) => path.startsWith(prefix)));
+    if (due.length === 0) return;
+    const on = new Set((await onNow(services, modules)).map((module) => module.manifest.id));
+    for (const { manifest, background } of due) {
+      if (background === undefined || !on.has(manifest.id)) continue;
+      let run = runners.get(manifest.id);
+      if (run === undefined) runners.set(manifest.id, (run = background.create(moduleContext(services, modules, undefined, queue, undefined, vault))));
+      await run().catch((error: unknown) => console.error(`euno: module ${manifest.id} background work failed`, error instanceof Error ? error.message : "unknown_error"));
+    }
+  };
+}
+
 /** A context asked for outside a request has no sender to name. */
 const noSender: ModuleContext["senderKey"] = () => Promise.reject(new Error("no request to take a sender from"));
 
@@ -83,14 +103,13 @@ const NO_QUEUE: ModuleQueue = { show: () => Promise.resolve(null), append: () =>
 
 const NO_COVERS: ModuleContext["coverUrls"] = () => Promise.resolve(new Map());
 
-export function moduleContext(
-  services: AppServices,
-  modules: readonly ServerModule[],
-  senderKey = noSender,
-  queue = NO_QUEUE,
-  coverUrls = NO_COVERS,
-  hooks: ModuleHooks = {},
-): ModuleContext {
+/** Seals with the server's secret. Without one nobody can sign in, so nothing secret can be handed in either. */
+export const vaultOf = (secret: string | null): ModuleVault => ({
+  seal: (value) => (secret === null ? Promise.reject(new Error("no server secret to seal with")) : seal(secret, value)),
+  unseal: (sealed) => (secret === null ? Promise.resolve(null) : unseal(secret, sealed)),
+});
+
+export function moduleContext(services: AppServices, modules: readonly ServerModule[], senderKey = noSender, queue = NO_QUEUE, coverUrls = NO_COVERS, vault = vaultOf(null), hooks: ModuleHooks = {}): ModuleContext {
   const library = new SqlLibraryStore(services.usage.database);
   const history = new SqlPlayHistoryStore(services.usage.database);
   const context: ModuleContext = {
@@ -108,6 +127,7 @@ export function moduleContext(
       return rows[0]?.title ?? null;
     },
     queue,
+    vault,
     coverUrls,
     library: {
       tracks: (ids) => library.brief(ids),
@@ -176,17 +196,9 @@ function settingsRoutes<TBindings>(services: AppServices, id: string, group: Set
 }
 
 /** The module's own routes, each behind the switch. A path outside the module's prefix stops the start. */
-function ownRoutes<TBindings>(
-  services: AppServices,
-  modules: readonly ServerModule[],
-  module: ServerModule,
-  senderKey: ModuleContext["senderKey"],
-  queue: ModuleQueue,
-  coverUrls: ModuleContext["coverUrls"],
-  hooks: ModuleHooks,
-): readonly RegisteredRoute<TBindings>[] {
+function ownRoutes<TBindings>(services: AppServices, modules: readonly ServerModule[], module: ServerModule, senderKey: ModuleContext["senderKey"], queue: ModuleQueue, coverUrls: ModuleContext["coverUrls"], vault: ModuleVault, hooks: ModuleHooks): readonly RegisteredRoute<TBindings>[] {
   const { id, apiPrefix } = module.manifest;
-  return (module.routes?.<TBindings>(moduleContext(services, modules, senderKey, queue, coverUrls, hooks)) ?? []).map((route) => {
+  return (module.routes?.<TBindings>(moduleContext(services, modules, senderKey, queue, coverUrls, vault, hooks)) ?? []).map((route) => {
     if (!route.path.startsWith(`${apiPrefix}/`)) throw new Error(`Module ${id} has a route outside ${apiPrefix}: ${route.path}`);
     return {
       ...route,
@@ -197,16 +209,9 @@ function ownRoutes<TBindings>(
 }
 
 /** Every route the modules add to the app. */
-export function createModuleRoutes<TBindings>(
-  services: AppServices,
-  modules: readonly ServerModule[],
-  senderKey: ModuleContext["senderKey"],
-  queue: ModuleQueue = NO_QUEUE,
-  coverUrls: ModuleContext["coverUrls"] = NO_COVERS,
-  hooks: ModuleHooks = {},
-): readonly RegisteredRoute<TBindings>[] {
+export function createModuleRoutes<TBindings>(services: AppServices, modules: readonly ServerModule[], senderKey: ModuleContext["senderKey"], queue: ModuleQueue = NO_QUEUE, coverUrls: ModuleContext["coverUrls"] = NO_COVERS, vault: ModuleVault = vaultOf(null), hooks: ModuleHooks = {}): readonly RegisteredRoute<TBindings>[] {
   return modules.flatMap((module) => [
     ...(module.settings === undefined ? [] : settingsRoutes<TBindings>(services, module.manifest.id, module.settings)),
-    ...ownRoutes<TBindings>(services, modules, module, senderKey, queue, coverUrls, hooks),
+    ...ownRoutes<TBindings>(services, modules, module, senderKey, queue, coverUrls, vault, hooks),
   ]);
 }
