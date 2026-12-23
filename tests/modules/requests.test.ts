@@ -222,6 +222,21 @@ describe("playing a request", () => {
   });
 });
 
+describe("the admin's numbers for requests", () => {
+  it("lists only so many playlists, puts so many in at once and shares the answer for so long", async () => {
+    const t = await requests({ playWithoutDj: false, listedPlaylists: 10, playedAtOnce: 1, cacheSeconds: 7 });
+    await t.open();
+    for (let n = 1; n <= 11; n += 1) await t.db.execute("INSERT INTO playlists (id, name, mode, weight, jingle_mode, enabled, created_at_utc_ms) VALUES (?, ?, 'general', 1, 0, 0, 2)", [`x${n}`, `Z ${n}`]);
+    const { playlists } = await (await t.call("/api/modules/requests/playlists", { as: "admin" })).json<{ playlists: unknown[] }>();
+    expect(playlists).toHaveLength(10);
+    await t.ask(t.tracks[0]!);
+    await t.ask(t.tracks[1]!, "2.2.2.2");
+    await t.services.settings.write(requestsSettings, { ...FREE, playWithoutDj: true, listedPlaylists: 10, playedAtOnce: 1, cacheSeconds: 7 });
+    expect((await t.call("/api/modules/requests/open")).headers.get("cache-control")).toBe("public, max-age=7");
+    expect((await t.waiting()).items).toHaveLength(1);
+  });
+});
+
 describe("what a listener is told", () => {
   it("says when to try again and nothing else", () => {
     expect(tryAgain(null)).toBe("Try again later.");

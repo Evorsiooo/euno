@@ -32,7 +32,9 @@ If git says the histories are unrelated, add `--allow-unrelated-histories` to th
 
 Deploy as you did the first time. On Cloudflare with the deploy button, Workers Builds builds your repository; if a push does not start a build, run `npm run build` then `npx wrangler deploy`, or start a build in the Cloudflare dashboard. UNKNOWN until a first real update: that a push starts the build with no further setup.
 
-The database updates itself on the first request after a deploy. You do not run migrations.
+In a container, build the image again (`docker build -t euno .`) and start a new container with the same data volume and settings.
+
+The database updates itself on the first request after a deploy (on Node, at start). You do not run migrations.
 
 ## 5. Check
 

@@ -9,6 +9,8 @@ dist/
 .env.*
 .dev.vars
 .dev.vars.*
+# Names only, no values: the deploy button reads it to ask for them.
+!.dev.vars.example
 
 # Test, mutation & verification artifacts
 coverage/

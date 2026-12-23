@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { answerFrom } from "../../modules/chat/model/api";
+import { nextLookMs } from "../../modules/chat/model/use-messages";
 import { chatServerModule } from "../../modules/chat/server";
 import { chatSettings } from "../../modules/chat/server/settings";
 import { withOwn } from "../../modules/chat/model/own";
@@ -39,7 +40,7 @@ describe("chat", () => {
     expect((await t.send("hello")).status).toBe(200);
     expect((await t.post("/api/modules/chat/say", { name: "Sam", text: "welcome" }, t.admin)).status).toBe(200);
     const answer = await t.read();
-    expect(answer.messages).toMatchObject([{ name: "Mina", text: "hello", staff: false }, { name: "Sam", text: "welcome", staff: true }]);
+    expect(answer.messages).toMatchObject([{ name: "Mina", text: "hello", staff: false }, { name: "owner", text: "welcome", staff: true }]);
     expect(answer).toMatchObject({ nameMaxLength: 30, messageMaxLength: 300, pollSeconds: 10, quietPollSeconds: 60, cache: "public, max-age=5" });
     expect((await t.post("/api/modules/chat/say", { name: "Sam", text: "x" })).status).toBe(401);
   });
@@ -79,6 +80,22 @@ describe("chat", () => {
     await t.send("two");
     const muted = await t.post("/api/modules/chat/mute", { id: sent.message.id }, t.admin);
     expect(await muted.json()).toMatchObject({ removed: [sent.message.id, sent.message.id + 1] });
+  });
+
+  it("writes a DJ's message under the account's name, whatever the browser sends and however long it is", async () => {
+    const t = await station();
+    await t.services.settings.write(chatSettings, { ...chatSettings.defaults, nameMaxLength: 3 });
+    expect((await t.post("/api/modules/chat/say", { name: "Another DJ", text: "hi" }, t.admin)).status).toBe(200);
+    expect((await t.read()).messages).toMatchObject([{ name: "owner", staff: true }]);
+  });
+
+  it("waits longer after each failed look, up to the admin's longest wait, with chance added", async () => {
+    const t = await station();
+    const pace = await t.read();
+    expect([nextLookMs(pace, 0, 0, 0.5), nextLookMs(pace, 6, 0, 0.5)]).toEqual([10_000, 60_000]);
+    expect([1, 2, 3].map((failures) => nextLookMs(pace, 0, failures, 0.5))).toEqual([20_000, 40_000, 80_000]);
+    expect(nextLookMs(pace, 0, 30, 0.5)).toBe(240_000);
+    expect([nextLookMs(pace, 0, 30, 0), nextLookMs(pace, 0, 30, 1)]).toEqual([180_000, 300_000]);
   });
 
   it("has a component for every slot", async () => {

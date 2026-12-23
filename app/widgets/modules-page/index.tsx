@@ -26,6 +26,8 @@ function AddingPart({ id }: { id: string }) {
   return <ModuleSlot id="admin.tab" only={id} addTrack={addOne} />;
 }
 
+const HAS_PART = new Set(CLIENT_MODULES.filter(({ manifest }) => manifest.uiSlots.some((slot) => slot.slotId === "admin.tab")).map(({ manifest }) => manifest.id));
+
 const LISTED = CLIENT_MODULES.map(({ manifest }) => ({ id: manifest.id, name: manifest.displayName, description: manifest.description, requires: manifest.requires }));
 
 /** The form of one module's settings. A module with none has no such route, which is not an error. */
@@ -57,17 +59,24 @@ function ModuleSettings({ id }: { id: string }) {
   return load === "none" ? null : <GroupForm group={load} title={`${name} settings`} />;
 }
 
-function Details({ id }: { id: string }) {
+/** The module's own part asks the module's routes, which answer nothing while it is off. Its settings can be set first. */
+function Part({ id, on, onSettingsChanged }: { id: string; on: boolean; onSettingsChanged: () => void }) {
+  if (!HAS_PART.has(id)) return null;
+  if (!on) return <p className="text-fg-muted">Turn the module on and save first.</p>;
+  return ADDS_MUSIC.has(id) ? <AddingPart id={id} /> : <ModuleSlot id="admin.tab" only={id} onSettingsChanged={onSettingsChanged} />;
+}
+
+function Details({ id, on }: { id: string; on: boolean }) {
   const [saved, setSaved] = useState(0);
   return (
     <>
       <ModuleSettings key={saved} id={id} />
-      {ADDS_MUSIC.has(id) ? <AddingPart id={id} /> : <ModuleSlot id="admin.tab" only={id} onSettingsChanged={() => setSaved((n) => n + 1)} />}
+      <Part id={id} on={on} onSettingsChanged={() => setSaved((n) => n + 1)} />
     </>
   );
 }
 
-const details = (id: string) => <Details key={id} id={id} />;
+const details = (id: string, on: boolean) => <Details key={id} id={id} on={on} />;
 
 export function ModulesPage() {
   return <ModulesScreen modules={LISTED} details={details} />;

@@ -205,6 +205,11 @@ export interface ServerModule {
   };
   /** What this module offers to other modules while it is on. */
   signals?(context: ModuleContext): ModuleSignals;
+  /**
+   * Routes of this module that are a way of listening (a caller's way into the voice room, say), so `mayListen`
+   * is asked on them too. Every path is under `manifest.apiPrefix`.
+   */
+  readonly listeningPaths?: readonly string[];
   /** Whether this request may listen; asked on the public listening routes while the module is on. */
   mayListen?(context: ModuleContext, request: Request): Promise<boolean>;
   /** Changes how the Auto-DJ picks while this module is on; null for no change. */

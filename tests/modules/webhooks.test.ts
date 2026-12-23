@@ -117,6 +117,23 @@ describe("webhooks", () => {
     expect(t.sent).toHaveLength(2);
   });
 
+  it("wait no longer between tries than the admin allows, and announce so many new songs at once", async () => {
+    const t = await webhooks();
+    t.answer.status = 429;
+    t.answer.headers = { "retry-after": "86400" };
+    await t.add({ events: ["track.added"] });
+    await t.look();
+    vi.setSystemTime(NOW + 1_000);
+    for (let n = 1; n <= 3; n += 1) await t.addTrack(Date.now() + n - 10);
+    const rules = { newSongsPerCheck: 1, maxRetryWaitMinutes: 5 };
+    await t.look(rules);
+    expect((await t.db.query("SELECT 1 FROM webhooks_outbox")).rows).toHaveLength(1);
+    t.sent.length = 0;
+    vi.setSystemTime(NOW + 1_000 + 5 * 60_000 + 1);
+    await t.look({ ...rules, newSongsPerCheck: 1 });
+    expect(t.sent.length).toBeGreaterThan(0);
+  });
+
   it("run by themselves after a listener's request, not more often than set", async () => {
     const t = await webhooks();
     await t.add({ events: ["track.added"] });

@@ -16,6 +16,10 @@ export const webhooksSettings = defineGroup("module-webhooks", "admin", {
   timeoutSeconds: int(5, 1, 20),
   /** Messages sent in one look, at most. */
   sendsPerCheck: int(4, 1, 10),
+  /** The longest wait between two tries of one message, in minutes. */
+  maxRetryWaitMinutes: int(360, 5, 1_440),
+  /** New songs announced in one look. A large upload is announced over several. */
+  newSongsPerCheck: int(3, 1, 10),
   maxAddresses: int(5, 1, 20),
   staff: rate(60, 60),
   test: rate(10, 60),

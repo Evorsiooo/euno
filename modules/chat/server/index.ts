@@ -8,7 +8,7 @@ import { addMessage, CHAT_MIGRATIONS, deleteMessage, isMuted, mutedPeople, muteW
 
 const PREFIX = manifest.apiPrefix;
 /** Never longer than the highest lengths the admin can set. */
-const words = { name: z.string().trim().min(1).max(60), text: z.string().trim().min(1).max(1_000) };
+const words = { name: z.string().trim().min(1).max(256), text: z.string().trim().min(1).max(1_000) };
 const messageId = z.object({ id: z.number().int().positive() });
 
 /** An answer to someone's own change says what changed, so their screen shows it before the shared read does. */
@@ -34,8 +34,8 @@ function publicRoutes<TBindings>(context: ModuleContext): readonly RegisteredRou
       handler: async () => {
         const values = await context.readSettings(settings);
         const messages = await recentMessages(context.database, values.shownMessages, values.keepHours, Date.now());
-        const { pollSeconds, quietPollSeconds, quietAfterLooks, cacheSeconds, nameMaxLength, messageMaxLength } = values;
-        const body = { ok: true, messages, pollSeconds, quietPollSeconds, quietAfterLooks, cacheSeconds, nameMaxLength, messageMaxLength };
+        const { pollSeconds, quietPollSeconds, quietAfterLooks, retryMaxSeconds, retrySpreadPercent, cacheSeconds, nameMaxLength, messageMaxLength } = values;
+        const body = { ok: true, messages, pollSeconds, quietPollSeconds, quietAfterLooks, retryMaxSeconds, retrySpreadPercent, cacheSeconds, nameMaxLength, messageMaxLength };
         const cache = values.cacheSeconds === 0 ? "no-store" : `public, max-age=${values.cacheSeconds}`;
         return Response.json(body, { headers: { "cache-control": cache } });
       },
@@ -77,10 +77,15 @@ function djRoutes<TBindings>(context: ModuleContext): readonly RegisteredRoute<T
       ...dj,
       rateLimit: moduleRateLimit(manifest.id, settings, "staff"),
       inputSchema: z.object(words),
-      handler: async ({ input }) => {
-        if (await tooLong(context, input)) return invalid();
+      handler: async ({ input, principal }) => {
+        if (principal === null) return jsonError(401, "UNAUTHORIZED", "Authentication required");
+        // An account stored here writes under its own name, whatever the browser sends. A sign-in from another
+        // site has no stored name, so that person types one.
+        const account = await context.describeUser(principal.userId);
+        const name = account ?? input.name;
         const values = await context.readSettings(settings);
-        const message = await addMessage(context.database, { ...input, staff: true, sender: "", browser: "" }, values, Date.now());
+        if (input.text.length > values.messageMaxLength || (account === null && name.length > values.nameMaxLength)) return invalid();
+        const message = await addMessage(context.database, { name, text: input.text, staff: true, sender: "", browser: "" }, values, Date.now());
         return ok({ message });
       },
     }),

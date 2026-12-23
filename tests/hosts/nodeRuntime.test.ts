@@ -41,6 +41,15 @@ async function start(extra: Record<string, string> = {}, fetchFn?: typeof fetch)
 
 // Each start applies every migration to a real database file; on a slow CI disk that alone can pass 5 seconds.
 describe("Node host runtime", { timeout: 30_000 }, () => {
+  it("makes the folder of a database file, so a fresh install starts", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "euno-node-"));
+    dirs.push(dir);
+    for (const url of [`file:${path.join(dir, "a", "b", "euno.db")}`, `file://${path.join(dir, "c", "euno.db")}`]) {
+      runtimes.push(await buildNodeRuntime({ DATABASE_URL: url, SESSION_SECRET: "euno-session-secret-0123456789abcdef" }, { log: () => undefined }));
+    }
+    expect([fs.existsSync(path.join(dir, "a", "b", "euno.db")), fs.existsSync(path.join(dir, "c", "euno.db"))]).toEqual([true, true]);
+  });
+
   it("creates its own schema and secrets at start, then serves the shared app on the libSQL database", async () => {
     const runtime = await start({ SESSION_SECRET: "" });
     const tables = await runtime.services.usage.database.query<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'");

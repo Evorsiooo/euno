@@ -12,7 +12,7 @@ export const NAME_BOUND = 60;
 export const TEXT_BOUND = 1_000;
 
 export type Message = { readonly id: number; readonly atUtcMs: number; readonly name: string; readonly text: string; readonly staff: boolean };
-export type Answer = { readonly messages: readonly Message[]; readonly pollSeconds: number; readonly quietPollSeconds: number; readonly quietAfterLooks: number; readonly cacheSeconds: number; readonly nameMaxLength: number; readonly messageMaxLength: number };
+export type Answer = { readonly messages: readonly Message[]; readonly pollSeconds: number; readonly quietPollSeconds: number; readonly quietAfterLooks: number; readonly retryMaxSeconds: number; readonly retrySpreadPercent: number; readonly cacheSeconds: number; readonly nameMaxLength: number; readonly messageMaxLength: number };
 /** What the person's own request changed, to show until the shared read says the same. */
 export type Change = { readonly added: Message | null; readonly removed: readonly number[] };
 export type Result = Change & { readonly sent: Sent };
@@ -21,14 +21,14 @@ const isMessage = (m: unknown): m is Message => typeof field(m, "id") === "numbe
 
 export function answerFrom(body: unknown): Answer | null {
   const messages = field(body, "messages");
-  const numbers = ["pollSeconds", "quietPollSeconds", "quietAfterLooks", "cacheSeconds"].map((key) => field(body, key));
+  const numbers = ["pollSeconds", "quietPollSeconds", "quietAfterLooks", "cacheSeconds", "retryMaxSeconds", "retrySpreadPercent"].map((key) => field(body, key));
   if (!Array.isArray(messages) || !numbers.every((n) => typeof n === "number")) return null;
-  const [poll, quiet, looks, cache] = numbers as [number, number, number, number];
+  const [poll, quiet, looks, cache, retry, spread] = numbers as [number, number, number, number, number, number];
   const length = (key: string, most: number): number => {
     const set = field(body, key);
     return typeof set === "number" && set > 0 ? set : most;
   };
-  return { nameMaxLength: length("nameMaxLength", NAME_BOUND), messageMaxLength: length("messageMaxLength", TEXT_BOUND), messages: messages.filter(isMessage), pollSeconds: Math.max(1, poll), quietPollSeconds: Math.max(1, quiet), quietAfterLooks: Math.max(1, looks), cacheSeconds: Math.max(0, cache) };
+  return { nameMaxLength: length("nameMaxLength", NAME_BOUND), messageMaxLength: length("messageMaxLength", TEXT_BOUND), messages: messages.filter(isMessage), pollSeconds: Math.max(1, poll), quietPollSeconds: Math.max(1, quiet), quietAfterLooks: Math.max(1, looks), cacheSeconds: Math.max(0, cache), retryMaxSeconds: Math.max(1, retry), retrySpreadPercent: Math.min(50, Math.max(0, spread)) };
 }
 
 export async function readMessages(signal: AbortSignal): Promise<Answer | null> {

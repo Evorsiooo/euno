@@ -18,7 +18,7 @@ Prose rules alone do not stop these regressions when adding features after the f
 1. **Pre-Code Information Architecture (IA) & Task-Flow Gate:**
    - **All UI work belongs in Phase 3 or later** (decided 2026-12-04); Phase 2 builds none.
    - How to design and write a screen (avoiding the generic AI look, UX method, UI wording, accessibility numbers, density per mode) is in [`docs/design-guide.md`](../design-guide.md); the rules here win if they differ.
-   - No UI screen or feature is coded until a written IA & task-flow spec (one file, `docs/ux-spec.md`, covering Public, Studio and Admin only; optional-module screens are specified when built; decided 2026-12-12) defines:
+   - No UI screen or feature is coded until a written IA & task-flow spec (one file, `docs/ux-spec.md`, covering Public, Studio and Admin; optional-module screens were added when built, in its section 9; decided 2026-12-12) defines:
      - Canonical placement in one flat navigation tree (max 2–3 levels deep; every control has one logical home).
      - Audited step-by-step user flows (removing unnecessary clicks/steps) covering **loading, guided empty, populated, and recoverable error** states upfront.
 
@@ -32,11 +32,11 @@ Prose rules alone do not stop these regressions when adding features after the f
 3. **Replaceable Frontend Architecture (FSD + Headless Logic + 3 Layout Shells):**
    - Organize `app/` with strict one-way dependencies so any single UI feature can be deleted and rewritten cleanly:
      - `app/shared/ui/` — Styled design-system primitives (zero domain logic).
-     - `app/entities/` — Domain data models and canonical stores (`Track`, `Channel`, `Schedule`, `Show`).
+     - `app/entities/` — Domain data and canonical stores shared by features (session, station, settings, voice, desk, storage and so on).
      - `app/features/<name>/` — Split into `model/` (headless hooks/state machines, unit-testable without DOM) and `ui/` (replaceable presentation consuming `shared/ui/`).
      - `app/widgets/` — Self-contained composed blocks.
-     - `app/shells/` — The 3 outer frames (**Public Listener Shell**, **Live Studio Shell**, **Admin Console Shell**) with empty slots for persistent top-level **Player** and **Studio** session controllers, so navigation never stops audio or ends live broadcasts. Phase 3 builds only the slots; the controllers are built in Phase 4 steps 3 and 4.
-   - Build and verify the Design Token showcase (a test-only page in `app/` showing every token and shared UI block with short and long text; styles live in `app/styles/tokens.css` and `app/styles/station.tokens.css`) and all **3 empty responsive shells** across mobile, tablet, and desktop before building feature pages inside them.
+     - `app/shells/` — The 3 outer frames (**Public Listener Shell**, **Live Studio Shell**, **Admin Console Shell**) with empty slots for persistent top-level **Player** and **Studio** session controllers, so navigation never stops audio or ends live broadcasts.
+   - Build and verify the Design Token showcase (a test-only page in `app/` showing every token and shared UI block with short and long text; styles live in `app/styles/tokens.css` and `app/styles/station.tokens.css`) and all **3 empty responsive shells** across mobile, tablet, and desktop before building feature pages inside them. (Done in Phase 3.)
 
 4. **Guided Onboarding, Customizability & Typed Module Registry (`modules/`):**
    - **Guided Onboarding & Public Site Customization:** Include a guided Admin first-run setup checklist and station appearance/layout configuration (`station.tokens.css` colors, typography presets, branding, homepage block visibility/order) so bundled public sites are customizable without code edits.
@@ -45,8 +45,8 @@ Prose rules alone do not stop these regressions when adding features after the f
      - **What counts as a `module/` vs. Core / Platform:**
        - If disabling a feature breaks listening/Auto-DJ playback, scheduling, media upload/`Prepare`, Live Studio, auth/roles, or free-tier quota circuit-breakers, it belongs in `core/`, `platform/`, or base `app/`—never `modules/`.
        - Swapping or pooling infrastructure providers (e.g., multi-bucket S3-compatible storage failover, databases, voice providers, auth providers) belongs in `platform/` adapters—never `modules/`.
-       - True `modules/` are self-contained optional product capabilities (`lyrics`, `reactions` like/dislike, `requests` listener song requests, `reports`, `analytics` privacy-safe listener metrics, `adaptive-autodj`, `call-ins` live listener call queue, `chat` public live text chat, `webhooks` [e.g., Discord], `mcp` [stateless Streamable HTTP + OAuth 2.1 AI tools delegating to typed services with `via: "ai"` redacted audit logs], `compliance` [statutory artist/album play limits, SoundExchange/PRO/PPL/SACEM play-log & ATH CSV exports, optional country geo-blocking, cookie-consent hook, DMCA agent & takedown workflow], `importers` [AzuraCast/companion], deferred `.m3u8` / external DJ bridges, extra admin widgets) that communicate strictly through `ModuleManifest` hooks, API routes, and named `UiSlotId`s.
-   - Every optional module exports a versioned **`ModuleManifest`** (`id`, version, capabilities/permissions, optional DB schema, Hono routes, named `UiSlotId` mounts) registered through one central module registry.
+       - True `modules/` are self-contained optional product capabilities (`lyrics`, `reactions` like/dislike, `requests` listener song requests, `reports`, `analytics` privacy-safe listener metrics, `adaptive-autodj`, `call-ins` live listener call queue, `chat` public live text chat, `webhooks` [e.g., Discord], `mcp` [stateless Streamable HTTP + OAuth 2.1 AI tools delegating to typed services with `via: "ai"` redacted audit logs], `compliance` [statutory artist/album play limits, SoundExchange/PRO/PPL/SACEM play-log & ATH CSV exports, optional country geo-blocking, cookie-consent hook, DMCA agent & takedown workflow; own PRO/PPL/SACEM report layouts are not built yet], `importers` [AzuraCast/companion], deferred `.m3u8` / external DJ bridges, extra admin widgets; the deferred ones are not built) that communicate strictly through `ModuleManifest` hooks, API routes, and named `UiSlotId`s.
+   - Every optional module exports a versioned **`ModuleManifest`** registered through one central module registry. As built, the manifest (`modules/types.ts`) holds the id, versions, name, description, required modules, capabilities, API prefix and named `UiSlotId` mounts; routes, tables and browser parts sit beside it. Capabilities are information only: each route sets its own access.
    - Designing around a clean versioned `ModuleManifest` prepares `euno` for a future **Public Module Registry** browsable from the Modules admin page (installed declaratively/at build time without executing untrusted dynamic third-party bundles inside Workers).
 
 5. **Five Mechanical Locks Against Bolt-On Regressions:**
@@ -54,7 +54,7 @@ Prose rules alone do not stop these regressions when adding features after the f
    2. **Closed Navigation & UI Slot Registry:** Menus, tabs, and module UI slots register in one typed central registry with hard maximum top-level item caps; tests fail on orphan routes or unapproved menu sprawl.
    3. **Secure-by-Default Route Builder:** Lint bans raw Hono `app.<method>(...)` calls outside a single typed builder (`defineRoute({ auth, authorize, rateLimit, inputSchema, handler })`) where missing auth, authorization, rate-limit, or validation schemas fail TypeScript compilation—backed by an automated negative AuthZ matrix test verifying `401`/`403` across every non-public route.
    4. **Type, File-Size & Style Ceilings:** TypeScript `strict` + `noUncheckedIndexedAccess` (zero `any`/`@ts-ignore`), ESLint file-length and complexity caps preventing 800-line bolt-on files, and Stylelint/Tailwind token rules.
-   5. **Automated Browser Geometry & Module-Removal Gate:** Playwright tests in both **Chromium and WebKit** across `320px`, `375px`, `768px`, and `1280px` viewports assert `scrollWidth <= clientWidth` (no horizontal overflow or unwanted scrollbars), programmatic `boundingBox()` edge alignment and zero overlap under 3-char to 60-char stress text, keyboard navigation, visual stability (`animations: 'disabled'`), and clean build/test passes with all optional modules disabled.
+   5. **Automated Browser Geometry & Module-Removal Gate:** Playwright tests in both **Chromium and WebKit** across `320px`, `375px`, `768px`, and `1280px` viewports assert `scrollWidth <= clientWidth` (no horizontal overflow or unwanted scrollbars), programmatic `boundingBox()` edge alignment and zero overlap under 3-char to 60-char stress text, keyboard navigation, visual stability (`animations: 'disabled'`; not built yet, see roadmap), and clean build/test passes with all optional modules disabled (CI checks only the build; a CI test run with modules off is not built yet, see roadmap).
 
 6. **Verification: real CI, stored reviews, honest completion.**
    - Every phase exit gate includes a **passing CI run** of the `AGENTS.md` checks (typecheck, lint, styles, tests, mutation, build, no-modules build, deploy dry-run, e2e). CI is in `.github/workflows/`.
@@ -73,7 +73,7 @@ Prose rules alone do not stop these regressions when adding features after the f
 
 ## Consequences & Verification
 
-- `AGENTS.md` and `CONTRIBUTING.md` carry the pre-code IA gate and the five mechanical locks.
+- `AGENTS.md` carries the pre-code IA gate and the five mechanical locks; `CONTRIBUTING.md` links to it.
 
 ## History
 

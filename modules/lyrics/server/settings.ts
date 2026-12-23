@@ -12,5 +12,7 @@ export const lyricsSettings = defineGroup("module-lyrics", "admin", {
   retryFailedMinutes: int(30, 1, 1_440),
   /** Largest lyrics file, in characters. Larger than about 60,000 also needs a larger request size under Advanced. */
   maxCharacters: int(50_000, 1_000, 500_000),
+  /** Seconds a browser or cache may keep the words of a track. */
+  cacheSeconds: int(300, 0, 3_600),
   staff: rate(120, 60),
 });

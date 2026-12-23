@@ -19,6 +19,8 @@ Do not assume or introduce a framework, styling system, database or runtime that
 | Which screens exist, their flows and states | [`docs/ux-spec.md`](docs/ux-spec.md) |
 | Designing or building any screen, UI wording, accessibility numbers | [`docs/design-guide.md`](docs/design-guide.md) (read before UI work) |
 | Layers and code layout | [`docs/architecture.md`](docs/architecture.md) |
+| Optional modules | [`modules/README.md`](modules/README.md) (what each does), [`modules/_template/README.md`](modules/_template/README.md) (writing one) |
+| Sites and tools that use a station from outside | [`INTEGRATING.md`](INTEGRATING.md) |
 | Product questions waiting for the user | [`docs/open-questions.md`](docs/open-questions.md) (only these; to-dos and facts a real run settles go in the roadmap step that checks them, technical choices are decided and recorded in place in the ADR or roadmap) |
 
 `docs/decisions/0006` to `0015` are one-line pointers to the five ADRs above; do not read them.
@@ -26,12 +28,18 @@ Do not assume or introduce a framework, styling system, database or runtime that
 ## The project in one page
 
 - **Goal:** a station owner deploys Euno on a free tier with very few accounts and steps, and never needs a server running. Auto-DJ, live browser studio, media management and public playback all work without a VPS.
-- **Hosts:** Cloudflare Workers (D1, R2, Durable Object) is the main test target for the whole site; a Node container (covers Fly, Oracle, home servers) is a day-one target; its recorded tests, like every other host's, come after the whole site is built (roadmap, host-tests step; order in [roadmap](docs/roadmap.md)). Cloud Run, Vercel, Netlify and others "should work" until a recorded run exists. One shared app; each host has only a thin entry file. The Node host and Dockerfile are built but never run in a real container; nothing is deployed off Cloudflare yet.
-- **Data:** one SQLite dialect (D1, local file, or Turso). Storage is any S3-compatible provider (R2 is one option). The coordinator (leases, rate limits, counters) lives in the app's own database; Cloudflare keeps its Durable Object. The app migrates itself; no cron; secrets are generated if unset; one setup code creates the first admin.
+- **Hosts:** one shared app, with a thin entry file per host.
+  - Cloudflare Workers (D1, R2, Durable Object) is the main test target.
+  - A Node container (Fly, Oracle, a home server) is built but has never run in a real container.
+  - Cloud Run, Vercel, Netlify and others "should work". No host has a recorded run yet ([roadmap](docs/roadmap.md), host tests).
+- **Data:** one SQLite dialect (D1, local file, or Turso). Storage is any S3-compatible provider (R2 is one option). The coordinator (leases, rate limits, counters) lives in the app's own database; Cloudflare uses a Durable Object. The app migrates itself; no cron; secrets are generated if unset; one setup code creates the first admin.
 - **Limits:** usage is tracked on every host with neutral metric names. Limits are admin settings, never hardcoded, and can be switched off. Presets are dated, sourced and never applied silently. Every other tuning number (timeouts, thresholds, request limits, playback and sound values) is an admin setting too, in `platform/settings/`.
 - **Voice:** several providers behind one contract: Cloudflare first, then Daily, then LiveKit. Switching is designed to be as seamless as possible (prepare early, pre-warm, crossfade). When free voice runs out, listeners keep music, the DJ is never cut. Chat and studio control use polling (no WebSockets or SSE).
 - **Security and copy:** no email feature; username + password. User-facing errors and UI text are vague and generic and never reveal internals (ADR 0004, decision 6); detail goes only to server logs.
-- **Status:** Phases 0 to 3 are done (CI green and a stored independent review each: [phase-2-final](docs/reviews/phase-2-final.md), [phase-3-final](docs/reviews/phase-3-final.md)). Phase 3 built the screen plan ([ux-spec](docs/ux-spec.md)), tooling, tokens, shared blocks, the three empty page frames, the test-only showcase and the geometry and keyboard tests. Phase 4 (the real screens) is being built. What is left is the unticked boxes in the [roadmap](docs/roadmap.md) checklists. Nothing is "complete" without CI passing and a stored independent review.
+- **Status:**
+  - Phases 0 to 5 are built: the engine, the screens and the optional modules.
+  - What is open is the unticked boxes in the [roadmap](docs/roadmap.md) checklists, including checks on real hosts, accounts and devices.
+  - Nothing is "complete" without CI passing and a stored independent review (examples: [phase-2-final](docs/reviews/phase-2-final.md), [phase-3-final](docs/reviews/phase-3-final.md)).
 - **Check outside services before writing about them.** Before writing code, tests or docs that depend on an outside service, library or API (Turso/libSQL, S3-compatible storage, R2, Daily, LiveKit, Cloudflare and similar), read its official documentation or run it against the real thing first. Never assume or invent behavior, limits, endpoints, option names or prices. Write the source (link and date) next to each claim. If it cannot be checked, label it UNKNOWN and say what would settle it. Label outside facts VERIFIED / INFERRED / UNKNOWN, or leave them out.
 
 **Words used:** the *server* is the app's backend (on Cloudflare it runs as a Worker); a *Durable Object* is Cloudflare's per-key coordinator; a *voice provider* is a hosted WebRTC service (SFU) for live voice; *libSQL/Turso* is hosted SQLite; *S3-compatible* means any storage speaking the S3 API; *Coordinator* is the app's lease, rate-limit and counter service.
@@ -61,7 +69,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
 - **`modules/`** — Self-contained optional product features registered via explicit contracts (schemas, routes, UI slots). Core playback, scheduling, upload/`Prepare`, Live Studio, auth, quota safety, and infra-provider swapping/pooling belong in `core/`, `platform/`, or base `app/` — never `modules/`. Removing any module must leave `core/` and the base app working.
 - **`app/`** — Public player/schedule, live studio, and admin console consuming `core/`, `platform/`, and registered `modules/`.
 - **Control vs. Data Plane** — Keep infrequent control writes (now playing, schedule, live DJ leases) separated from high-volume cacheable media bytes.
-- *(Once `core/`, `platform/`, `modules/`, and `app/` directories exist, layer-specific rules below may move verbatim into directory-scoped `AGENTS.md` files — never into passive `docs/` files.)*
+- Layer-specific rules below may move verbatim into directory-scoped `AGENTS.md` files, never into passive `docs/` files.
 
 ## Collaboration & Verification
 
@@ -92,20 +100,24 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
   - `npm run lint:styles` (`stylelint "**/*.css" --allow-empty-input`) — Enforce semantic token usage, compositor-only transitions, and no-layout `@keyframes`.
   - `npm run test` (`vitest run`) — Unit, `fast-check` property fuzzing, `401`/`403` negative AuthZ matrix, and firewall tests.
   - `npm run test:workerd` — the Cloudflare host in the real Workers runtime (`tests/workerd/`); no account needed.
-  - `npm run test:mutation` (`node scripts/run-mutation.mjs`) — StrykerJS mutation testing over the files listed in `stryker.config.mjs` (`core/`, `worker/http/defineRoute.ts`, permissions, `SqlUserStore`, `AccountService`, `SqlResetCodeStore`, usage files, the object-key rule, the coordinator SQL, the cleanup claim, the voice files; pass mark 70%).
-  - `npm run test:e2e` (`node scripts/run-e2e.mjs`) — Playwright Chromium + WebKit real-browser audio, network and chaos tests, plus the Phase 3 geometry, stress-text and keyboard specs (`e2e/phase3-*.spec.ts`).
+  - `npm run test:mutation` (`node scripts/run-mutation.mjs`) — StrykerJS mutation testing over the files listed in `stryker.config.mjs` (pass mark 70%).
+  - `npm run test:e2e` (`node scripts/run-e2e.mjs`) — Playwright Chromium + WebKit real-browser audio, network and chaos tests, plus screen specs (geometry, stress text, keyboard: `e2e/phase3-*.spec.ts` and later).
   - `npm run deploy:dry-run` (`wrangler deploy --dry-run`) — Verify built Worker + Static Assets + D1/R2/SQLite DO packaging.
-  - CI (`.github/workflows/ci.yml`, `mutation.yml`) runs all of the above on pull requests and pushes to `main` (mutation tests weekly, on demand, and on pushes to `main` that touch mutated code). A phase exit gate needs a passing CI run.
+  - CI:
+    - `.github/workflows/ci.yml` runs typecheck, lint, styles, unit and workerd tests, the builds (with modules, without modules, client, Node), the deploy dry-run and the browser tests, on pull requests and pushes to `main`. A pull request that changes only docs skips these jobs.
+    - `mutation.yml` runs weekly, on demand, and on pushes to `main` that touch mutated code or its tests.
+    - `cla.yml` checks that contributors accepted the CLA.
+    - A phase exit gate needs a passing CI run.
 - **Directory map:**
   - `core/` — Pure broadcast/clock/audio primitives (zero DOM, UI, vendor SDK, or module imports).
-  - `platform/contracts/` & `platform/adapters/` & `platform/db/` — Provider interfaces, Drizzle SQLite schema, and Cloudflare adapters (`ChannelCoordinator` SQLite Durable Object).
+  - `platform/contracts/` & `platform/adapters/` — Provider interfaces and their adapters (database, storage, coordinator, voice, usage and more).
   - `platform/db/` — The Drizzle schema, the self-migrating `migrator.ts`, the generated-secrets store, and `bundledMigrations.ts` (generated: run `npm run db:bundle` after `drizzle-kit generate`).
   - `platform/settings/` — The admin setting groups: each setting's seed default and safety bounds. A new tuning number goes here, not into code ([multi-host.md](docs/architecture/multi-host.md), "Admin settings").
   - `modules/` — Optional modules: contracts (`types.ts`, `serverTypes.ts`, `clientTypes.ts`), rules (`registry.ts`), the two lists of what ships (`server.ts`, `client.ts`) and a working template ([`_template/README.md`](modules/_template/README.md): read it before writing a module). The app side is `worker/modules.ts` and `app/widgets/module-slot`.
   - `packages/client/` — `@euno/client` headless external-site SDK.
-  - `worker/` — shared app: `config.ts` (checked settings), `app.ts` (`createApp(services, config)`), `services.ts` (usage and voice builders), secure-by-default `http/defineRoute.ts`, and `routes/`.
+  - `worker/` — shared app: `config.ts` (checked settings), `app.ts` (`createApp(services, config)`), `modules.ts` (module wiring), `services.ts` (usage and voice builders), secure-by-default `http/defineRoute.ts`, and `routes/`.
   - `hosts/` — one thin entry per host (`cloudflare/worker.ts`, `node/server.ts`): reads that host's bindings and settings, builds the services, calls `createApp`. No routes or rules.
-  - `app/` — the UI. FSD layout: `styles/` (`tokens.css`, `station.tokens.css`, `index.css`), `shared/ui/` (the shared blocks on Base UI), `navigation/` (the closed menu and slot registry, `registry.ts`, and the address store), `shells/` (the three empty page frames, the embed frame and the empty slots), `widgets/showcase/` (the test-only design showcase, dev server only, at `/design-showcase`), shared `entities/`, the Phase 4 screens in `features/`, the other `widgets/`, and an empty `custom/`; entry `main.tsx` and `App.tsx`. React 19, Tailwind v4. The lint rules are active.
+  - `app/` — the UI. FSD layout: `styles/` (`tokens.css`, `station.tokens.css`, `index.css`), `shared/ui/` (the shared blocks on Base UI), `navigation/` (the closed menu and slot registry, `registry.ts`, and the address store), `shells/` (the page frames, the embed frame and the slots), `widgets/showcase/` (the test-only design showcase, dev server only, at `/design-showcase`), shared `entities/`, the screens in `features/`, the other `widgets/`, and `custom/` (empty, for station owners); entry `main.tsx` and `App.tsx`. React 19, Tailwind v4. The lint rules are active.
   - `index.html` — the app entry (`app/main.tsx`). `/` shows the public Home.
   - `tests/` & `e2e/` — Vitest unit/property/matrix/firewall suites and Playwright Chromium + WebKit suites.
 
@@ -229,7 +241,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
 ## Architecture, Testing & Human-Grade Documentation
 
 ### Architecture & Code Quality
-- **Enforce boundaries mechanically:** Separate `core/`, `platform/`, `modules/`, and `app/` (plus feature slices inside `app/`) with explicit interfaces and automated import/dependency checks once the toolchain is wired — never rely on memory alone to keep layers decoupled.
+- **Enforce boundaries mechanically:** Separate `core/`, `platform/`, `modules/`, and `app/` (plus feature slices inside `app/`) with explicit interfaces and automated import checks (lint) — never rely on memory alone to keep layers decoupled.
 - **File & complexity ceilings:** Keep modules and components small and single-purpose; obey automated file-length and complexity lint caps instead of bolting new features onto oversized files.
 - **Nothing is hardcoded:** limits, thresholds, intervals, timeouts, rate limits and caps are admin-configurable settings. Shipped numbers are replaceable seed defaults; only true protocol invariants are excepted ([ADR 0003](docs/decisions/0003-runtime-stack-platform-adapters-and-portability.md), decision 5).
 - **Balanced abstraction:** Extract shared helpers when real duplication or boundary isolation justifies it; avoid premature generic factories for single use cases and avoid copy-pasting business rules across files.
@@ -243,11 +255,11 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
   - Derive test fixtures from real schemas/contracts rather than inventing loose ad-hoc mock objects.
   - Never compute expected test results using shared production helper logic (self-validating tests prove nothing).
   - Test against real module boundaries and contracts wherever feasible rather than mocking away the behavior under test.
-- **Test all critical paths & negative security matrix:** Every meaningful feature or state machine must verify not only happy paths, but also **empty inputs, invalid inputs, timeouts, failure/error paths, concurrent/race edge cases, and resource cleanup**, plus automated `401`/`403` authorization checks across all non-public routes and a clean build/test pass with optional modules disabled.
+- **Test all critical paths & negative security matrix:** Every meaningful feature or state machine must verify not only happy paths, but also **empty inputs, invalid inputs, timeouts, failure/error paths, concurrent/race edge cases, and resource cleanup**, plus automated `401`/`403` authorization checks across all non-public routes and a clean build/test pass with optional modules disabled (CI checks only the build with modules off; a CI test run with modules off is not built yet, see roadmap).
 - **Property fuzzing & mutation testing (`core/` and backend invariants):** Use `fast-check` property tests for clock sync, DST schedules, integer timeline slots, step-down hysteresis, and sanitizers, and verify test-suite strength with `StrykerJS` mutation testing rather than relying on coverage numbers alone.
 - **Real runtime, chaos & browser geometry verification:** Static checks and unit tests do not catch layout overflow, unwanted scrollbars, misalignment, keyboard/focus traps, audio stalls, or browser quirks. Verify layout (`scrollWidth <= clientWidth`, `boundingBox()` alignment/overlap across `320px/375px/768px/1280px` under 3-char to 60-char stress text), accessibility, playback behavior, and **chaos fault injection** (`AudioContext` suspend/interrupt, network throttling/offline drops, tab hide/wake, concurrent race collisions) in real Chromium and WebKit engines.
 - **Isolated adversarial review (no self-grading):** Do not rely on the implementing session alone to certify compliance. After each major slice or phase, run a fresh, read-only adversarial reviewer subagent (with zero writer chat history) given only the spec, `AGENTS.md`, `docs/features.md`, `docs/decisions/`, and the `git diff` to actively falsify correctness before marking work done.
-- **Phase 2 is complete (see `docs/roadmap.md`):** the playback machine, usage limits, voice, composition root and auth were rewritten. Do not build on code from before the rewrite; the open items are listed in the roadmap and [phase-2-final](docs/reviews/phase-2-final.md).
+- **Do not build on code from before the Phase 2 rewrite** (playback machine, usage limits, voice, composition root, auth).
 - **Real CI and stored reviews (ADR 0005):** Every phase exit gate needs a passing CI run and a stored independent review. Never claim a step or phase complete before the independent reviewer has also verified every box under it in the roadmap checklist in code. Store each review as one file per PR in `docs/reviews/` (`pr-<number>-<topic>.md`): verdict, findings labelled VERIFIED / INFERRED / UNKNOWN, and what was fixed. State no unverified numbers in docs.
 - **Vague user-facing messages:** full rule in [ADR 0004](docs/decisions/0004-control-plane-concurrency-and-auth.md), decision 6. Every review checks for leaky copy.
 - **Honest completion:** Only report checks as passing if they were actually run after the final edit and observed passing without skipped or weakened assertions.

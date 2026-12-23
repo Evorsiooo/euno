@@ -18,7 +18,9 @@ test("switched off, it offers neither moving nor keys", async ({ page }) => {
   await stub(page, []);
   await openPage(page, "/admin/settings/modules", { width: 375, height: 900 }, "light");
   await page.getByText("Import settings").click();
-  await expect(page.getByText("Turn Import on and save first.")).toHaveCount(2);
+  // The module's two parts stay away while it is off: one line says why, and nothing fails to load.
+  await expect(page.getByText("Turn the module on and save first.")).toHaveCount(1);
+  await expect(page.getByText(/Could not load/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Start moving" })).toHaveCount(0);
 });
 

@@ -13,9 +13,10 @@ function parse(settings: unknown): readonly string[] | null {
   return Array.isArray(enabled) ? enabled.filter((id): id is string => typeof id === "string") : null;
 }
 
-type Details = (id: string) => ReactNode;
+/** `on` is the saved switch: a module answers nothing until it is saved as on. */
+type Details = (id: string, on: boolean) => ReactNode;
 
-function ModuleRow({ module, modules, on, onChange, details }: { module: ListedModule; modules: readonly ListedModule[]; on: boolean; onChange: (on: boolean) => void; details: Details }) {
+function ModuleRow({ module, modules, on, savedOn, onChange, details }: { module: ListedModule; modules: readonly ListedModule[]; on: boolean; savedOn: boolean; onChange: (on: boolean) => void; details: Details }) {
   const [opened, setOpened] = useState(false);
   const needs = modules.filter((other) => module.requires.includes(other.id)).map((other) => other.name);
   return (
@@ -32,7 +33,7 @@ function ModuleRow({ module, modules, on, onChange, details }: { module: ListedM
         }}
       >
         <summary className="min-h-touch cursor-pointer py-3 text-caption font-semibold break-anywhere text-fg-muted">{module.name} settings</summary>
-        {opened ? <div className="min-w-0 pb-2">{details(module.id)}</div> : null}
+        {opened ? <div className="min-w-0 pb-2">{details(module.id, savedOn)}</div> : null}
       </details>
     </li>
   );
@@ -55,7 +56,7 @@ function Form({ initial, modules, saver, details }: { initial: readonly string[]
       {/* Each module's own settings are a form of their own, so this one holds only its Save bar. */}
       <ul className="flex min-w-0 flex-col">
         {modules.map((module) => (
-          <ModuleRow key={module.id} module={module} modules={modules} on={draft.includes(module.id)} onChange={(on) => change(module.id, on)} details={details} />
+          <ModuleRow key={module.id} module={module} modules={modules} on={draft.includes(module.id)} savedOn={saved.baseline.includes(module.id)} onChange={(on) => change(module.id, on)} details={details} />
         ))}
       </ul>
       <form onSubmit={submit} aria-label="Modules">

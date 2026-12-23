@@ -1,4 +1,7 @@
 import { createClient } from "@libsql/client";
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import type { Hono } from "hono";
 import { DAILY_USAGE_PRESETS, declareDailyUsage } from "../../platform/adapters/daily";
 import { LibsqlDatabase } from "../../platform/adapters/libsql";
@@ -54,11 +57,21 @@ function readDatabase(source: ConfigSource): { url: string; authToken?: string }
   return authToken === undefined || authToken.length === 0 ? { url } : { url, authToken };
 }
 
+/** SQLite makes a missing database file but not a missing folder, so a fresh install would not start. */
+function makeDatabaseFolder(url: string): void {
+  if (!url.startsWith("file:")) return;
+  const [address = ""] = url.split("?");
+  const file = address.startsWith("file://") ? fileURLToPath(address) : address.slice("file:".length);
+  if (file !== "" && file !== ":memory:") mkdirSync(path.dirname(file), { recursive: true });
+}
+
 export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntimeOptions = {}): Promise<NodeRuntime> {
   const log = options.log ?? ((detail: string) => console.error(`euno: ${detail}`));
   const parsedConfig = parseAppConfig(source);
   const storageTarget = parseS3Target(source);
-  const client = createClient(readDatabase(source));
+  const databaseAt = readDatabase(source);
+  makeDatabaseFolder(databaseAt.url);
+  const client = createClient(databaseAt);
   // The recorder is made just below; rows read while it is being made are not counted.
   let countRows: (read: number, written: number) => void = () => undefined;
   const database = new LibsqlDatabase(client, {
