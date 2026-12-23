@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { homeFor } from "../../entities/session/roles";
-import { useSession } from "../../features/account/model/sessionStore";
+import { askSession, useSession } from "../../features/account/model/sessionStore";
+import { hasSignedInHint } from "../../entities/session/hint";
 import { takeReturn } from "../../features/auth/model/useExternalSignIn";
 import { AuthScreens, type AuthScreensProps } from "../../features/auth/ui/auth-screens";
 
@@ -29,7 +30,27 @@ function Arrived({ onNavigate, isScreen }: Pick<AuthPageProps, "onNavigate" | "i
   return null;
 }
 
-type AuthPageProps = Pick<AuthScreensProps, "screen" | "stationName" | "onNavigate"> & { readonly isScreen: (path: string) => boolean };
+type AuthPageProps = Pick<AuthScreensProps, "screen" | "stationName"> & {
+  readonly onNavigate: (path: string, options?: { readonly replace?: boolean }) => void;
+  readonly isScreen: (path: string) => boolean;
+};
+
+/**
+ * Someone already signed in has no use for the sign-in form. The server is asked, as a session may have ended since this
+ * page last heard of it; a browser that remembers no sign-in asks nothing.
+ */
+function useSendOn(active: boolean, returnTo: string | null, onNavigate: AuthPageProps["onNavigate"]): void {
+  useEffect(() => {
+    if (!active || !hasSignedInHint()) return;
+    let left = false;
+    void askSession().then((session) => {
+      if (!left && session.status === "signed-in") onNavigate(returnTo ?? homeFor(session.role), { replace: true });
+    });
+    return () => {
+      left = true;
+    };
+  }, [active, returnTo, onNavigate]);
+}
 
 export function AuthPage({ screen, stationName, onNavigate, isScreen }: AuthPageProps) {
   const [{ returnTo, failed, done, token }] = useState(() => arrival(isScreen));
@@ -37,6 +58,8 @@ export function AuthPage({ screen, stationName, onNavigate, isScreen }: AuthPage
   useEffect(() => {
     if (token !== null) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
   }, [token]);
+  // Not with a hand-over from another site: that may be for a different account, and its token must not be dropped.
+  useSendOn(screen === "sign-in" && !done && token === null, returnTo, onNavigate);
   if (done && screen === "sign-in") return <Arrived onNavigate={onNavigate} isScreen={isScreen} />;
   return <AuthScreens screen={screen} stationName={stationName} onNavigate={onNavigate} returnTo={returnTo} externalFailed={failed} handoffToken={token} />;
 }
