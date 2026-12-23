@@ -1,7 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openPage } from "./uiHelpers";
 
-/** DG5: text works at 200% size, and focus is never hidden behind a sticky or fixed bar (WCAG 1.4.4, 2.4.11). */
+/**
+ * DG5: text works at 200% size, and focus is never hidden behind a sticky or fixed bar (WCAG 1.4.4, 2.4.11). The Tab
+ * walk is what checks `useFocusInSight`: it is WebKit that leaves controls behind the player bar or off the screen.
+ */
 
 const PAGES = ["/", "/schedule", "/replays", "/studio", "/admin", "/admin/users", "/admin/history", "/admin/library", "/admin/playlists", "/admin/schedule",
   "/admin/settings/station", "/admin/settings/appearance", "/admin/settings/homepage", "/admin/settings/storage", "/admin/settings/voice", "/admin/settings/limits", "/admin/settings/audit-log", "/admin/settings/rotation", "/admin/settings/studio-defaults", "/admin/settings/modules", "/admin/settings/updates", "/admin/settings/advanced", "/studio/audio-check", "/embed"];
@@ -56,19 +59,3 @@ for (const width of [375, 1280]) {
     });
   }
 }
-
-test("a control focused behind a bar that stays put is brought into view", async ({ page }) => {
-  await enlarged(page, "/replays", 375);
-  const link = page.getByRole("contentinfo").getByRole("link", { name: "Sign in" });
-  await page.keyboard.press("Tab");
-  // As WebKit does: focus moves and the page does not.
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await link.evaluate((element: HTMLElement) => element.focus({ preventScroll: true }));
-  await expect
-    .poll(() => link.evaluate((element) => {
-      const box = element.getBoundingClientRect();
-      const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-      return top !== null && element.contains(top);
-    }))
-    .toBe(true);
-});
