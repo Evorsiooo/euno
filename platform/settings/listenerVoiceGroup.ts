@@ -27,7 +27,7 @@ export const LISTENER_VOICE_GROUP = defineGroup(
     /** Wait before asking again when there is no live voice or it is paused. Also the shortest wait between two renewals. */
     recheckMs: int(DEFAULT_LISTENER_VOICE_RECHECK_MS, B.recheckMs.min, B.recheckMs.max),
     retryJitterRatio: num(DEFAULT_LISTENER_VOICE_RETRY_JITTER, B.retryJitterRatio.min, B.retryJitterRatio.max),
-    /** How long the two rooms overlap, fading, when the show moves to another voice provider. */
+    /** How long the old room fades out while the new one fades in on a provider switch. 0 switches at once. */
     switchFadeMs: int(DEFAULT_LISTENER_VOICE_SWITCH_FADE_MS, B.switchFadeMs.min, B.switchFadeMs.max),
   },
   (v) => v.retryBaseMs <= v.retryMaxMs,

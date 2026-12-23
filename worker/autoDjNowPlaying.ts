@@ -22,6 +22,7 @@ export async function publish(deps: Deps, channelId: string, state: AutoDjState,
   if (stored?.snapshot.mode === "live") return;
   const next = snapshotOf(state, now);
   if (stored !== null && JSON.stringify(withoutCover(stored.snapshot)) === JSON.stringify(next)) return;
+  // Conditional: a show that went live since the read above keeps its row.
   await deps.nowPlaying.writeUnlessLive(channelId, await withCover(deps, state, next, now), now);
 }
 

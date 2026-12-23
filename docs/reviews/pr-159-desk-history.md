@@ -81,3 +81,27 @@ Keep the replay recording box open (not tried on real devices or storage).
 - VERIFIED: typecheck, lint, styles, database bundle clean; 1422 tests pass (1 skipped); 118 local Chromium browser tests pass (desk, live, replays, history, home, embed).
 - VERIFIED: merges cleanly with main; no new public fields or account ids; no banned names or links; author Evorsiooo; `docs/reviews/pr-158-desk-replays.md` matches the review.
 - CI at time of writing: unit, typecheck/lint and build passed; browser tests (Chromium and WebKit) still running. Do not merge until they pass.
+
+## Re-check at 242b66d (commits after d82b496)
+
+**Verdict: BLOCK, only because it no longer merges with main.** The new work itself passes.
+
+Blocker (VERIFIED by a trial merge, then thrown away):
+- Conflicts in `worker/http/defineRoute.ts` and `docs/roadmap.md` (PR 163 is now on main). The resolved `defineRoute.ts` must keep both: the `ref` argument with `named()` and the reference header, and `noDatabase` with `readFor`. It will then hold two identical empty policies (`NO_STORED_POLICY`, `NOTHING_READ_POLICY`): keep one. In the roadmap, take this branch's ticks and main's newer notes.
+- GitHub has no CI run on 242b66d (VERIFIED: 0 check runs).
+
+Checked (VERIFIED):
+- `tsc` clean; no lint errors reported; vitest 1441 passed, 2 failed under load and passed alone; 180 Chromium tests passed (live, layout, auth).
+- Public reads answer `*` without reading the `http` setting; the body cap never applied to GET; other routes keep the allow-list.
+- Digits: three ten-digit strings measure the same width.
+- Looked at: Live with an empty queue and no jingles, phone 375 light and desktop 1280 dark. Nothing broken; flat columns as before.
+- Roadmap ticks match the code read.
+
+Notes (no change needed):
+- The forbidden-words test covers public features, shared blocks, shells and entities, not `app/widgets`. The roadmap says "screens a visitor ... sees"; widgets such as home and the embed are such screens. Add `app/widgets` (minus admin ones) when convenient.
+
+## Re-check at 17f9676 (main merged)
+
+**Verdict: PASS with the notes above, once both E2E checks are green.** No new review needed for that.
+
+VERIFIED: merges cleanly with main (e9a1d0d); `defineRoute.ts` keeps both the reference number and the no-database route, with one empty policy; `tsc` clean; vitest 1452 passed, 1 skipped. CI: unit, typecheck/lint/styles and build green; Chromium and WebKit E2E still running when this was written.

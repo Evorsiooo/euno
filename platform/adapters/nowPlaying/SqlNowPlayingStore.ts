@@ -36,12 +36,6 @@ export function parseSnapshot(json: string): NowPlayingSnapshot | null {
   return track === null ? null : { mode, track, voiceLive: value.voiceLive };
 }
 
-const UPSERT =
-  "INSERT INTO now_playing (channel_id, payload_json, updated_at_utc_ms) VALUES (?, ?, ?) ON CONFLICT (channel_id) DO UPDATE SET payload_json = excluded.payload_json, updated_at_utc_ms = excluded.updated_at_utc_ms";
-
-/** `mode` goes first, which `writeUnlessLive` relies on. */
-const serialise = ({ mode, track, voiceLive }: NowPlayingSnapshot): string => JSON.stringify({ mode, track, voiceLive });
-
 /** Keeps each channel's now-playing snapshot in the app database (`now_playing` table), one row per channel. */
 export class SqlNowPlayingStore implements NowPlayingStore {
   constructor(private readonly db: Database) {}
@@ -55,10 +49,17 @@ export class SqlNowPlayingStore implements NowPlayingStore {
   }
 
   async write(channelId: string, snapshot: NowPlayingSnapshot, nowUtcMs: number): Promise<void> {
-    await this.db.execute(UPSERT, [channelId, serialise(snapshot), nowUtcMs]);
+    await this.upsert(channelId, snapshot, nowUtcMs, "");
   }
 
   async writeUnlessLive(channelId: string, snapshot: NowPlayingSnapshot, nowUtcMs: number): Promise<void> {
-    await this.db.execute(`${UPSERT} WHERE now_playing.payload_json NOT LIKE '{"mode":"live"%'`, [channelId, serialise(snapshot), nowUtcMs]);
+    await this.upsert(channelId, snapshot, nowUtcMs, " WHERE json_extract(now_playing.payload_json, '$.mode') IS NOT 'live'");
+  }
+
+  private async upsert(channelId: string, snapshot: NowPlayingSnapshot, nowUtcMs: number, condition: string): Promise<void> {
+    await this.db.execute(
+      `INSERT INTO now_playing (channel_id, payload_json, updated_at_utc_ms) VALUES (?, ?, ?) ON CONFLICT (channel_id) DO UPDATE SET payload_json = excluded.payload_json, updated_at_utc_ms = excluded.updated_at_utc_ms${condition}`,
+      [channelId, JSON.stringify(snapshot), nowUtcMs],
+    );
   }
 }

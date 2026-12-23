@@ -14,7 +14,7 @@ export const join = (provider: string, room: string, expires: number): ListenerJ
 });
 export const joined = (j: ListenerJoin) => ({ status: 200, body: { ok: true, status: "joined", join: j } });
 
-export function setup(answers: Array<{ status: number; body: unknown } | "fail">, opts: { beat?: unknown; jitter?: number; random?: number; connectDelay?: boolean; beatStatus?: number; fadeMs?: number } = {}) {
+export function setup(answers: Array<{ status: number; body: unknown } | "fail">, opts: { beat?: unknown; jitter?: number; random?: number; connectDelay?: boolean; beatStatus?: number } = {}) {
   const jitter = opts.jitter ?? 0;
   let t = 0;
   const timers: Array<{ at: number; fn: () => void; id: number; live: boolean }> = [];
@@ -48,7 +48,7 @@ export function setup(answers: Array<{ status: number; body: unknown } | "fail">
   let ids = 0;
   const client = new ListenerVoiceClient({
     channelId: "main",
-    settings: () => ({ ...LISTENER_VOICE_FALLBACK, heartbeatIntervalMs: 60_000, renewBeforeExpiryMs: 60_000, retryBaseMs: 1000, retryMaxMs: 8000, recheckMs: 30_000, retryJitterRatio: jitter, switchFadeMs: opts.fadeMs ?? 0 }),
+    settings: () => ({ ...LISTENER_VOICE_FALLBACK, heartbeatIntervalMs: 60_000, renewBeforeExpiryMs: 60_000, retryBaseMs: 1000, retryMaxMs: 8000, recheckMs: 30_000, retryJitterRatio: jitter }),
     requestTimeoutSeconds: () => 15,
     loadDriver,
     onStatus: (s) => statuses.push(s),

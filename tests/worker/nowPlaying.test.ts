@@ -24,6 +24,16 @@ describe("GET /api/now-playing", () => {
     expect(await res.json()).toEqual({ ok: true, nowPlaying: { mode: "offline", track: null, voiceLive: false, updatedAtUtcMs: null } });
   });
 
+  it("never replaces a live row through the Auto-DJ write", async () => {
+    const t = build();
+    await t.store.writeUnlessLive("default", { mode: "auto_dj", track: TRACK, voiceLive: false }, 1_000);
+    await t.store.writeUnlessLive("default", { mode: "offline", track: null, voiceLive: false }, 2_000);
+    expect((await t.store.read("default"))?.updatedAtUtcMs).toBe(2_000);
+    await t.store.write("default", { mode: "live", track: null, voiceLive: true }, 3_000);
+    await t.store.writeUnlessLive("default", { mode: "auto_dj", track: TRACK, voiceLive: false }, 4_000);
+    expect(await t.store.read("default")).toEqual({ snapshot: { mode: "live", track: null, voiceLive: true }, updatedAtUtcMs: 3_000 });
+  });
+
   it("shows the last snapshot written, per channel", async () => {
     const t = build();
     await t.store.write("default", { mode: "auto_dj", track: TRACK, voiceLive: false }, 5_000);
