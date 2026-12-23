@@ -119,3 +119,23 @@ If you run the station and another website, people signed in there can be signed
 3. Send the person to `https://<station>/sign-in/sso#token=<the token>`. They press "Continue".
 
 Their session ends at `exp` at the latest (and at the station's session lifetime). Make `exp` as short as suits you: until it passes, the same token works again.
+
+## Webhooks
+
+With the Webhooks module on, the station can send a message to Discord or to your own service (Settings, Modules).
+
+Events: `track.changed`, `show.started`, `show.ended`, `listener.milestone` (needs Listener figures) and `track.added`. Jingles are never sent.
+
+Euno has no timer, so it looks for news after a request to the station, at most every 30 seconds (a setting). A quiet station sends news late.
+
+Your own service gets a `POST` with this body:
+
+```json
+{ "id": "...", "event": "track.changed", "station": "Your station", "at": "2026-01-01T10:00:00.000Z", "data": { "title": "...", "artist": "..." } }
+```
+
+Check that it came from your station: `x-euno-signature` is `sha256=` followed by the hex HMAC-SHA256 of `<x-euno-timestamp>.<body>`, with the secret shown when you added the address.
+
+Any `2xx` answer counts as delivered. Anything else, redirects included, is tried again: 4 tries in all, waiting about 1, 2 and 4 minutes or longer (settings), and never sooner than `Retry-After`. The same `id` comes each time.
+
+- What is happening now is sent before "song added". A waiting "Now playing" is replaced by the next one and dropped after 5 minutes (setting). A test message carries `"test": true`.
