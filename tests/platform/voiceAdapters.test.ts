@@ -104,6 +104,19 @@ describe("RealtimeKitVoiceTransport", () => {
     });
   });
 
+  it("mutes by member id, and leaves unmuting to the person's own page", async () => {
+    const calls: Call[] = [];
+    const t = cloudflare(documentedFetch(calls));
+    await t.setMuted("meeting-1", { participantId: "g-1", memberId: null }, true);
+    await t.setMuted("meeting-1", { participantId: "g-1", memberId: "member-9" }, false);
+    expect(calls).toEqual([]);
+    await t.setMuted("meeting-1", { participantId: "g-1", memberId: "member-9" }, true);
+    expect(calls[0]).toMatchObject({
+      url: "https://api.cloudflare.com/client/v4/accounts/acct/realtime/kit/app/meetings/meeting-1/active-session/mute",
+      body: { participant_ids: ["member-9"] },
+    });
+  });
+
   it("maps every role to its own preset", async () => {
     const calls: Call[] = [];
     const t = cloudflare(documentedFetch(calls));

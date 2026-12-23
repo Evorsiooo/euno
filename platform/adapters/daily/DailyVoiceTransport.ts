@@ -157,6 +157,30 @@ export class DailyVoiceTransport implements VoiceTransport {
     });
   }
 
+  /**
+   * `update-permissions` (https://docs.daily.co/reference/rest-api/rooms/session/update-permissions) takes participant
+   * ids, found by user id in the room's presence list (https://docs.daily.co/reference/rest-api/rooms/get-room-presence),
+   * both read 2026-12-23. That the presence `id` is that participant id is INFERRED. Daily's servers hold `canSend` in
+   * SFU mode, which rooms use unless adaptive simulcast is switched off
+   * (https://docs.daily.co/reference/rest-api/rooms/create-room).
+   */
+  async setMuted(roomRef: string, { participantId }: RoomMember, muted: boolean): Promise<void> {
+    const { name } = roomNameOf(nonEmpty(roomRef, "roomRef"));
+    const room = `${API_BASE}/rooms/${encodeURIComponent(name)}`;
+    const userId = await userIdOf(nonEmpty(participantId, "participantId"));
+    const tuning = await this.tuning();
+    const shared = { headers: this.authHeaders, tuning, fetchFn: this.fetchFn };
+    const presence = await callProvider({ ...shared, url: `${room}/presence`, method: "GET", okStatuses: [404] });
+    const present: unknown[] = Array.isArray(presence.data) ? presence.data : [];
+    const ids = present.flatMap((one) => {
+      const found = one as { id?: unknown; userId?: unknown } | null;
+      return found?.userId === userId && typeof found.id === "string" ? [found.id] : [];
+    });
+    if (ids.length === 0) return;
+    const data = Object.fromEntries(ids.map((id) => [id, { canSend: muted ? false : ["audio"] }]));
+    await callProvider({ ...shared, url: `${room}/update-permissions`, method: "POST", body: { data }, okStatuses: [404] });
+  }
+
   async closeRoom(roomRef: string): Promise<void> {
     const { name } = roomNameOf(nonEmpty(roomRef, "roomRef"));
     // 404 means the room is already gone, which is the goal.

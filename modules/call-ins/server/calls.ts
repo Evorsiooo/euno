@@ -9,6 +9,13 @@ async function removeFromRoom(context: ModuleContext, participantId: string, roo
   await context.voice.remove(room.providerId, room.roomRef, { participantId, memberId: room.memberId });
 }
 
+/** Asks the voice service to stop, or allow again, the sound of a caller who has a way into the room. */
+export async function setRoomMute(context: ModuleContext, id: string, muted: boolean): Promise<void> {
+  const room = (await findCaller(context.database, id))?.room ?? null;
+  if (room === null || context.voice === null) return;
+  await context.voice.setMuted(room.providerId, room.roomRef, { participantId: id, memberId: room.memberId }, muted);
+}
+
 /** Ends a call: marks it, then puts the caller out of the voice room if they were given a way in. */
 export async function endCall(context: ModuleContext, id: string): Promise<void> {
   await markEnded(context.database, id);

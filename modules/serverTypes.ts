@@ -21,6 +21,7 @@ export interface ModuleVoice {
   /** A join that lets this person speak in the running show, or null when there is none to give. */
   readonly join: (participantId: string) => Promise<JoinDescriptor | null>;
   readonly remove: (providerId: string, roomRef: string, member: RoomMember) => Promise<void>;
+  readonly setMuted: (providerId: string, roomRef: string, member: RoomMember, muted: boolean) => Promise<void>;
 }
 
 /** Adding music the way the Library's upload screen does, for a module that brings it in from elsewhere. */

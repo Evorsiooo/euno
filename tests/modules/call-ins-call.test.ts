@@ -7,7 +7,16 @@ const flush = async () => {
 };
 
 function setup(over: Partial<CallDeps> = {}) {
-  const track = { enabled: true, stop: vi.fn() };
+  const copies: { enabled: boolean; stop: () => void }[] = [];
+  const track = {
+    enabled: true,
+    stop: vi.fn(),
+    clone: () => {
+      const copy = { enabled: true, stop: vi.fn() };
+      copies.push(copy);
+      return copy;
+    },
+  };
   const publisher = { connect: vi.fn(() => Promise.resolve()), disconnect: vi.fn(() => Promise.resolve()) };
   let answer: Mine = { status: "waiting", muted: false, providerId: null };
   let tick: () => void = () => undefined;
@@ -35,7 +44,7 @@ function setup(over: Partial<CallDeps> = {}) {
     tick();
     await flush();
   };
-  return { call, track, publisher, onAir, leave, next };
+  return { call, track, copies, publisher, onAir, leave, next };
 }
 
 describe("a caller's call", () => {
@@ -56,6 +65,31 @@ describe("a caller's call", () => {
     expect(t.track.stop).toHaveBeenCalled();
     expect(t.publisher.disconnect).toHaveBeenCalledTimes(2);
     expect(t.onAir).toHaveBeenLastCalledWith(false);
+  });
+
+  it("sends nothing while muted and joins again once unmuted, keeping the microphone", async () => {
+    const t = setup();
+    await t.call.start("Mina");
+    await t.next({ status: "air", muted: false, providerId: "a" });
+    await t.next({ status: "air", muted: true, providerId: "a" });
+    expect(t.copies.map((copy) => copy.enabled)).toEqual([false]);
+    await t.next({ status: "air", muted: false, providerId: "a", rejoin: true });
+    expect(t.publisher.connect).toHaveBeenCalledTimes(2);
+    expect(t.copies.map((copy) => copy.enabled)).toEqual([false, true]);
+    expect(t.copies[0]?.stop).toHaveBeenCalled();
+    expect(t.track.stop).not.toHaveBeenCalled();
+    expect(t.call.state()).toEqual({ step: "air", muted: false, connected: true });
+  });
+
+  it("joins again when told to, even if it never saw the mute", async () => {
+    const t = setup();
+    await t.call.start("Mina");
+    await t.next({ status: "air", muted: false, providerId: "a" });
+    await t.next({ status: "air", muted: false, providerId: "a" });
+    expect(t.publisher.connect).toHaveBeenCalledTimes(1);
+    await t.next({ status: "air", muted: false, providerId: "a", rejoin: true });
+    expect(t.publisher.connect).toHaveBeenCalledTimes(2);
+    expect(t.call.state()).toEqual({ step: "air", muted: false, connected: true });
   });
 
   it("waits longer after each failed connection", async () => {

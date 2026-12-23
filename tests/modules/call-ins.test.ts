@@ -76,6 +76,33 @@ describe("call-ins", () => {
     expect((await t.call("join", { id: mina.id, key: mina.key })).status).toBe(409);
   });
 
+  it("holds a mute at the voice service, and gives a new join after it", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+    const t = await station();
+    const muted = vi.spyOn(t.service, "setMuted");
+    await t.goLive();
+    const mina = await t.ask("Mina");
+    await t.dj("air", { id: mina.id });
+    const joins = vi.spyOn(t.service, "joinAsCaller");
+    const join = () => t.call("join", { id: mina.id, key: mina.key });
+    await t.dj("mute", { id: mina.id, muted: true });
+    expect(muted).not.toHaveBeenCalled();
+    await join();
+    await t.desk();
+    await t.desk();
+    const who = ["a", expect.any(String), { participantId: mina.id, memberId: null }] as const;
+    expect(muted.mock.calls).toEqual([[...who, true], [...who, true]]);
+    expect(await t.mine(mina)).toMatchObject({ rejoin: false });
+    await t.dj("mute", { id: mina.id, muted: false });
+    expect(muted).toHaveBeenLastCalledWith(...who, false);
+    expect(await t.mine(mina)).toMatchObject({ rejoin: true });
+    await t.desk();
+    expect(muted).toHaveBeenCalledTimes(3);
+    expect((await join()).status).toBe(200);
+    expect(joins).toHaveBeenCalledTimes(2);
+    expect(await t.mine(mina)).toMatchObject({ rejoin: false });
+  });
+
   it("sends the waiting away when calls are switched off, and lets a caller leave", async () => {
     const t = await station();
     await t.goLive();

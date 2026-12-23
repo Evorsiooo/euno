@@ -40,14 +40,14 @@ export async function askToCall(name: string, signal: AbortSignal): Promise<Tick
   return typeof id === "string" && typeof key === "string" && typeof seconds === "number" && typeof renew === "number" ? { id, key, pollSeconds: Math.max(1, seconds), renewBeforeSeconds: renew } : null;
 }
 
-export type Mine = { readonly status: "waiting" | "air" | "ended"; readonly muted: boolean; readonly providerId: string | null };
+export type Mine = { readonly status: "waiting" | "air" | "ended"; readonly muted: boolean; readonly providerId: string | null; readonly rejoin?: boolean };
 
 export async function readMine({ id, key }: Ticket): Promise<Mine | null> {
   const body = await bodyOf(timedFetch(`${BASE}/mine`, post({ id, key })));
   const status = field(body, "status");
   if (status !== "waiting" && status !== "air" && status !== "ended") return null;
   const providerId = field(body, "providerId");
-  return { status, muted: field(body, "muted") === true, providerId: typeof providerId === "string" ? providerId : null };
+  return { status, muted: field(body, "muted") === true, providerId: typeof providerId === "string" ? providerId : null, rejoin: field(body, "rejoin") === true };
 }
 
 export async function readCallJoin({ id, key }: Ticket): Promise<VoiceJoin | null> {
