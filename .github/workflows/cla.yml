@@ -18,7 +18,7 @@ permissions:
   statuses: write # the result on the pull request's commit
 
 concurrency:
-  group: cla-${{ github.event.issue.number || github.event.workflow_run.head_branch }}
+  group: cla-${{ github.event.issue.number || format('{0}:{1}', github.event.workflow_run.head_repository.owner.login, github.event.workflow_run.head_branch) }}
   cancel-in-progress: false
 
 jobs:
