@@ -78,5 +78,5 @@ export function PlayerBar({ onNavigate }: { onNavigate: (path: string) => void }
   // Asked only of a browser that signed in before, so a visitor's page makes no extra request.
   const session = useSession({ onlyIfHinted: true });
   if (replay.show !== null) return <ReplayBar onBackToLive={backToLive} onOpen={onNavigate} />;
-  return <Bar voice={voice} isAdmin={session.status === "signed-in" && session.role === "admin"} />;
+  return <Bar voice={voice} live={live} isAdmin={session.status === "signed-in" && session.role === "admin"} />;
 }

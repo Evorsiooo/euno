@@ -1,5 +1,8 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { openPage, THEMES, WIDTHS } from "./uiHelpers";
+import { signedIn } from "./sessionMock";
+
+test.beforeEach(({ page }) => signedIn(page));
 
 /** Phase 4 step 2 (settings screens), part 1: the Voice settings page. The server is answered by the test. */
 

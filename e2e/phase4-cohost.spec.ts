@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fresh, json, open } from "./liveHelpers";
 import { THEMES, WIDTHS } from "./uiHelpers";
+import { signedIn } from "./sessionMock";
+
+test.beforeEach(({ page }) => signedIn(page));
 
 /** Co-hosting. The server is answered by the test; no voice provider is reached. */
 

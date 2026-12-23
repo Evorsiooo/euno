@@ -299,3 +299,14 @@ test("a long song title leaves the pinned player within the space kept free for 
   const kept = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom));
   expect((await bar(page).boundingBox())?.height ?? Infinity).toBeLessThanOrEqual(kept);
 });
+
+test("Home names the track the bar plays, not one read a while ago", async ({ page }) => {
+  await page.route("**/api/now-playing**", (route) => route.fulfill({ json: { ok: true, nowPlaying: { mode: "auto_dj", voiceLive: false, track: { title: "Older Song", artist: "Someone" } } } }));
+  await openPage(page, "/", { width: 375 }, "light");
+  const hero = page.locator("main");
+  await expect(hero).toContainText("Older Song");
+  await configure(page, true);
+  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+  await expect(hero).toContainText("Slow Morning");
+  await expect(hero).not.toContainText("Older Song");
+});

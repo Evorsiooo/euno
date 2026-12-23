@@ -1,6 +1,9 @@
 import { createServer } from "node:http";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { openPage } from "./uiHelpers";
+import { signedIn } from "./sessionMock";
+
+test.beforeEach(({ page }) => signedIn(page));
 
 /** Adding a WAV: the browser turns it into an m4a before upload (ADR 0002). Everything in the page is real. */
 
@@ -84,6 +87,7 @@ test("the same file always makes the same bytes, so adding it again is recognise
   const first = await addTone(page);
   await page.waitForTimeout(1_100); // Long enough for a time stamp, if there were one, to differ.
   await page.unrouteAll();
+  await signedIn(page);
   const second = await addTone(page);
   expect(second.body.equals(first.body)).toBe(true);
 });

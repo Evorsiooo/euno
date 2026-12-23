@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { fresh, goLive, open } from "./liveHelpers";
 import { THEMES, WIDTHS } from "./uiHelpers";
+import { signedIn } from "./sessionMock";
+
+test.beforeEach(({ page }) => signedIn(page));
 
 /** Phase 4 step 4: the DJ desk on the Live page. The server is answered by the test. */
 

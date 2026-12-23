@@ -4,8 +4,8 @@ import { field } from "../../../entities/session/json";
 import { requestLimit } from "../../../entities/session/requestLimit";
 import type { PlayerSources } from "./playbackSession";
 import { playerSettingsFromAnswer } from "./playerSettings";
-import { tracksFromAnswer } from "./tracks";
-import { configurePlayer, endPlayerCheck, playerChannelId, setPlayerOnAir, startPlayerCheck, type TrackInfo } from "./runtime";
+import { onAirAt, tracksFromAnswer } from "./tracks";
+import { configurePlayer, endPlayerCheck, playerChannelId, setPlayerOnAir, setPlayerPreview, startPlayerCheck, type TrackInfo } from "./runtime";
 
 /** Used until the public settings answer; the same starting value as the server's `player.offAirRecheckMs`. */
 export const OFF_AIR_RECHECK_MS = 30_000;
@@ -65,6 +65,19 @@ export function connectStationPlayer(reads: StationReads): () => void {
     lookAgain();
   };
 
+  // The bar names what is on air before the first press, stepping along the list it already has: no request of its own.
+  let previewTimer: ReturnType<typeof setTimeout> | undefined;
+  const preview = (items: readonly ScheduledTimelineItem[], tracks: ReadonlyMap<string, TrackInfo>, serverNowMs: number): void => {
+    if (previewTimer !== undefined) clearTimeout(previewTimer);
+    const receivedAt = performance.now();
+    const step = (): void => {
+      const { info, nextInMs } = onAirAt(items, tracks, serverNowMs + (performance.now() - receivedAt));
+      setPlayerPreview(info);
+      if (nextInMs !== null && !stopped.signal.aborted) previewTimer = setTimeout(step, nextInMs);
+    };
+    step();
+  };
+
   const read: PlayerSources["fetchTimeline"] = async (channelId, signal, fresh) => {
     const body = await getJson(run, `/api/timeline?channelId=${encodeURIComponent(channelId)}`, signal, fresh);
     const items = field(body, "items");
@@ -76,6 +89,8 @@ export function connectStationPlayer(reads: StationReads): () => void {
     setPlayerOnAir(!empty, sources);
     if (empty) offAir();
     else looksWithoutMusic = 0;
+    const serverNowMs = field(body, "serverTimeUtcMs");
+    if (typeof serverNowMs === "number") preview(items as readonly ScheduledTimelineItem[], newer, serverNowMs);
     // The player checks every item itself and drops a bad one.
     return items as readonly ScheduledTimelineItem[];
   };
@@ -147,5 +162,6 @@ export function connectStationPlayer(reads: StationReads): () => void {
     stopped.abort();
     document.removeEventListener("visibilitychange", onShown);
     if (timer !== undefined) clearTimeout(timer);
+    if (previewTimer !== undefined) clearTimeout(previewTimer);
   };
 }

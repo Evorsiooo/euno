@@ -2,6 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { json } from "./liveHelpers";
 import { silentWav } from "./silentWav";
 import { openPage, THEMES, WIDTHS } from "./uiHelpers";
+import { signedIn } from "./sessionMock";
+
+test.beforeEach(({ page }) => signedIn(page));
 
 /** The public Replays pages. The server is answered by the test. */
 
@@ -105,7 +108,7 @@ test("starting the station from the page takes the replay out, and the bar's sho
   await expect(page).toHaveURL(/\/replays\?show=r1$/);
   await expect(bar.getByRole("button", { name: "Pause" })).toBeVisible();
   await page.getByRole("link", { name: "Home", exact: true }).click();
-  await page.getByRole("main").getByRole("button", { name: "Listen" }).click();
+  await page.getByRole("main").getByRole("button", { name: "Play", exact: true }).click();
   await expect(bar).not.toContainText("Replay");
   await expect(bar.getByRole("button", { name: "Pause" })).toBeVisible();
 });

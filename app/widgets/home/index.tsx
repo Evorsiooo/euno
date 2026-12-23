@@ -3,6 +3,7 @@
  */
 import { HomeScreen } from "../../features/home/ui/home-screen";
 import { togglePlayback } from "../../features/player/model/controls";
+import { useHeardTrack } from "../../features/player/model/heard";
 import { usePlayerAvailable, usePlayerChecking, usePlayerSnapshot } from "../../features/player/model/runtime";
 import { showsPause } from "../../features/player/model/wording";
 import { Button } from "../../shared/ui/button";
@@ -13,7 +14,7 @@ function HeroPlay() {
   const checking = usePlayerChecking();
   return (
     <Button variant="primary" size="primary" disabled={(!available || checking) && !wantsPlay} focusableWhenDisabled onClick={() => togglePlayback(status, wantsPlay)}>
-      {showsPause(status, wantsPlay) ? "Pause" : "Listen"}
+      {showsPause(status, wantsPlay) ? "Pause" : "Play"}
     </Button>
   );
 }
@@ -36,5 +37,7 @@ function ScheduleLink({ onNavigate }: { onNavigate: (path: string) => void }) {
 }
 
 export function Home({ onNavigate }: { onNavigate: (path: string) => void }) {
-  return <HomeScreen play={<HeroPlay />} scheduleLink={<ScheduleLink onNavigate={onNavigate} />} />;
+  // The card names the track the bar names: the page's own read is up to half a minute behind it.
+  const heard = useHeardTrack();
+  return <HomeScreen heard={heard} play={<HeroPlay />} scheduleLink={<ScheduleLink onNavigate={onNavigate} />} />;
 }

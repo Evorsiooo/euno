@@ -20,7 +20,7 @@ export interface DeskAir {
   readonly changed: (change: DeskChange) => Promise<void>;
   /** Takes what the desk has covered out of the history, before it is read. Never throws. */
   readonly settle: (channelId: string) => Promise<void>;
-  /** The track the desk plays now, or `null` when the desk is not what listeners hear. Never throws. */
+  /** What a live show has on air, from the desk or the Auto-DJ under it; `null` when nobody is live. Never throws. */
   readonly nowPlaying: (channelId: string) => Promise<{ readonly snapshot: NowPlayingSnapshot; readonly updatedAtUtcMs: number } | null>;
 }
 

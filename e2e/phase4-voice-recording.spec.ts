@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { fresh, goLive, json, open } from "./liveHelpers";
+import { signedIn } from "./sessionMock";
+
+test.beforeEach(({ page }) => signedIn(page));
 
 /** The DJ's voice recorded for the replay, by the browser's real recorder. The server and storage are answered by the test. */
 

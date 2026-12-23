@@ -19,23 +19,34 @@ function useNowPlaying(settings: HomeSettings) {
   });
 }
 
-function Blocks({ settings, play, scheduleLink }: { settings: HomeSettings; play: ReactNode; scheduleLink: ReactNode }) {
+/** The player's track, when it knows one, in place of the one last read. */
+type Heard = { readonly title: string | null; readonly artist: string | null; readonly coverUrl: string | null } | null;
+
+function withHeard(read: Read<OnAirNow>, heard: Heard): Read<OnAirNow> {
+  if (read.status !== "ready" || read.value.offAir || heard === null || heard.title === null) return read;
+  return { status: "ready", value: { ...read.value, title: heard.title, artist: heard.artist ?? "", coverUrl: heard.coverUrl } };
+}
+
+type Props = { readonly heard?: Heard; readonly play: ReactNode; readonly scheduleLink: ReactNode };
+
+function Blocks({ settings, heard = null, play, scheduleLink }: Props & { settings: HomeSettings }) {
   const { read, retry } = useNowPlaying(settings);
-  const now: Read<OnAirNow> = read;
+  const now = withHeard(read, heard);
   const track = now.status === "ready" ? (now.value.title ?? "") : "";
+  const artist = now.status === "ready" ? now.value.artist : "";
   const offAir = now.status === "ready" && now.value.offAir;
   const block: Record<HomeBlockId, () => ReactNode> = {
     live: () => <LiveBanner key="live" />,
     nowPlaying: () => <NowHero key="nowPlaying" read={now} retry={retry} play={play} />,
     upNext: () => <UpNext key="upNext" scheduleLink={scheduleLink} />,
-    recent: () => <Recent key="recent" track={track} firstRun={offAir} />,
+    recent: () => <Recent key="recent" track={track} artist={artist} firstRun={offAir} />,
     links: () => <Links key="links" links={settings.links} />,
   };
   return <>{settings.blocks.filter((entry) => entry.enabled).map((entry) => block[entry.id]())}</>;
 }
 
 /** The public Home (ux-spec 3.2): the blocks the station switched on, in its order. */
-export function HomeScreen({ play, scheduleLink }: { play: ReactNode; scheduleLink: ReactNode }) {
+export function HomeScreen(props: Props) {
   const { tagline, requestTimeoutSeconds } = useStation();
   // If the settings cannot be read, the blocks show in their starting order.
   const { read } = useVisibleRead({ path: "/api/station-settings", parse: homeFromAnswer, waitMs: () => null, timeoutSeconds: requestTimeoutSeconds });
@@ -51,7 +62,7 @@ export function HomeScreen({ play, scheduleLink }: { play: ReactNode; scheduleLi
               <Skeleton className="h-6 w-full" />
             </div>
           ) : (
-            <Blocks settings={read.status === "ready" ? read.value : HOME_FALLBACK} play={play} scheduleLink={scheduleLink} />
+            <Blocks settings={read.status === "ready" ? read.value : HOME_FALLBACK} {...props} />
           )}
         </div>
       </div>

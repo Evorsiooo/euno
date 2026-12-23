@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { THEMES, WIDTHS } from "./uiHelpers";
 import { json, noCues, id, tracks, listPage, open, fresh, row } from "./libraryMocks";
+import { signedIn } from "./sessionMock";
+
+test.beforeEach(({ page }) => signedIn(page));
 
 /** Phase 4 step 2 part C: the Library screen. The Library routes are answered by a small in-test store. */
 

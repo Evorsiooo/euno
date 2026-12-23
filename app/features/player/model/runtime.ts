@@ -191,6 +191,26 @@ export function useDeskTrack(): TrackInfo | null {
   );
 }
 
+let preview: TrackInfo | null = null;
+const previewListeners = new Set<() => void>();
+
+/** What is on air before anyone pressed Play, from the schedule read the player made anyway. `null` when unknown. */
+export function setPlayerPreview(next: TrackInfo | null): void {
+  preview = next;
+  for (const listener of [...previewListeners]) listener();
+}
+
+export function usePlayerPreview(): TrackInfo | null {
+  return useSyncExternalStore(
+    (listener) => {
+      previewListeners.add(listener);
+      return () => previewListeners.delete(listener);
+    },
+    () => preview,
+    () => null,
+  );
+}
+
 /** Creates the session on the first press: the audio context needs a press to start, so nothing is made earlier. */
 export function ensureSession(): PlaybackSession | null {
   if (session !== null) return session;
@@ -281,6 +301,7 @@ export function resetPlayerForTests(): void {
   config.sources = null;
   onAir = true;
   checking = false;
+  preview = null;
   config.trackInfo = () => null;
   config.settings = PLAYER_FALLBACK;
   emit();

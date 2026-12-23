@@ -24,7 +24,7 @@ function Link({ label, path, onNavigate }: { label: string; path: string; onNavi
 
 /**
  * The account menu (ux-spec section 1): who is signed in, the other shells that role may open, Change password and Sign out.
- * Signed out, it is one "Sign in" link. `compact` is the Public footer: one wrapping row with the other shells and Sign out only. The server checks every request; what shows here is only a convenience.
+ * Signed out, it is one "Sign in" link. `compact` is the Public footer: one wrapping row with the other shells and Sign out, plus Change password for a listener. The server checks every request; what shows here is only a convenience.
  */
 export function AccountMenu({ onNavigate, compact = false }: { onNavigate: (path: string) => void; compact?: boolean }) {
   const session = useSession({ onlyIfHinted: compact });
@@ -49,6 +49,8 @@ export function AccountMenu({ onNavigate, compact = false }: { onNavigate: (path
           .map((shell) => (
             <Link key={shell.path} label={shell.label} path={shell.path} onNavigate={onNavigate} />
           ))}
+        {/* A listener has no other menu to change it from. */}
+        {session.role === "listener" && session.username !== null ? <ChangePasswordDialog /> : null}
         <Button variant="quiet" onClick={leave}>
           Sign out
         </Button>
