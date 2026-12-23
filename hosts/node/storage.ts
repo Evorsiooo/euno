@@ -56,9 +56,14 @@ export function readPlacement(source: ConfigSource, databaseUrl: string, s3: S3T
     }
   }
   const database = databaseFile(databaseUrl);
+  // Beside the database, so one volume holds everything.
+  const mediaDir = path.resolve(source.MEDIA_DIR?.trim() || path.join(database === null ? "data" : path.dirname(database), "media"));
+  // Files stored before the S3 settings stay readable from this disk only.
+  if (readInstanceCount(source) > 1 && existsSync(path.join(mediaDir, "objects"))) {
+    throw new ConfigError(`INSTANCE_COUNT is above 1: ${mediaDir} still holds files that only one instance can serve`);
+  }
   return {
-    // Beside the database, so one volume holds everything.
-    mediaDir: path.resolve(source.MEDIA_DIR?.trim() || path.join(database === null ? "data" : path.dirname(database), "media")),
+    mediaDir,
     mediaBaseUrl: `${readPublicOrigin(source)}${MEDIA_PATH}`,
   };
 }

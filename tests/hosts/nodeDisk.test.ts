@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { readPlacement } from "../../hosts/node/storage";
 import { createMediaHandler, DiskObjectStore, keyOfPath, rangeOf } from "../../platform/adapters/disk";
 
 let root = "";
@@ -29,6 +30,15 @@ const put = (url: string, body: BodyInit = BODY, headers: Record<string, string>
 const files = (): string[] => fs.readdirSync(root, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
 
 describe("files on the Node host's disk", () => {
+  it("refuses several instances while this disk still holds files", () => {
+    const source = { INSTANCE_COUNT: "2", MEDIA_DIR: root };
+    const s3 = { config: { targetId: "primary" } } as never;
+    fs.rmSync(path.join(root, "objects"), { recursive: true, force: true });
+    expect(() => readPlacement(source, "libsql://db.example.test", s3)).not.toThrow();
+    fs.mkdirSync(path.join(root, "objects"));
+    expect(() => readPlacement(source, "libsql://db.example.test", s3)).toThrow(/only one instance/);
+  });
+
   it("takes a signed upload once and serves it, whole or by range, for any site", async () => {
     const url = await link();
     expect((await put(url)).status).toBe(200);
@@ -70,8 +80,19 @@ describe("files on the Node host's disk", () => {
   it("lets only one of two uploads that race for one key win", async () => {
     const url = await link();
     const statuses = await Promise.all([put(url, "aaaaaaaaaa"), put(url, "bbbbbbbbbb")]).then((all) => all.map((r) => r.status).sort());
-    expect(statuses).toEqual([200, 412]);
+    // The second is turned away before its body is read.
+    expect(statuses).toEqual([200, 409]);
     expect(files().filter((name) => name === "a.mp3")).toHaveLength(2);
+    expect(fs.readdirSync(path.join(root, "tmp"))).toEqual([]);
+  });
+
+  it("never lets two writers of one key both win, and lets the next upload in after a failed one", async () => {
+    const grant = { key: "audio/b.mp3", contentType: "audio/mpeg", bytes: 10, expiresAtUtcMs: now + 1_000, once: true };
+    const both = await Promise.all(["aaaaaaaaaa", "bbbbbbbbbb"].map((text) => store.write(grant, new Response(text).body)));
+    expect(both.sort()).toEqual(["exists", "stored"]);
+    const url = await link("audio/c.mp3");
+    expect((await put(url, "short")).status).toBe(400);
+    expect((await put(url)).status).toBe(200);
     expect(fs.readdirSync(path.join(root, "tmp"))).toEqual([]);
   });
 

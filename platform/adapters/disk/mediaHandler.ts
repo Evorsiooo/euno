@@ -99,12 +99,19 @@ function matches(grant: UploadGrant, headers: Headers): boolean {
 }
 
 /** Every refusal of a link looks the same: which part was wrong is nobody's business (ADR 0004). */
-async function upload(options: MediaHandlerOptions, key: string, request: Request): Promise<Response> {
+async function upload(options: MediaHandlerOptions, key: string, request: Request, arriving: Set<string>): Promise<Response> {
   const grant = options.store.links.read(key, new URL(request.url).searchParams);
   if (grant === null || (options.now?.() ?? Date.now()) > grant.expiresAtUtcMs || !matches(grant, request.headers)) return refuse(403);
   // Answered before the body is read, so a repeat of a large upload costs nothing.
   if (grant.once && (await options.store.find(key)) !== null) return refuse(412);
-  return store(options, grant, request.body);
+  // One upload of a file at a time, so one link sent many times at once cannot fill the disk.
+  if (arriving.has(key)) return refuse(409);
+  arriving.add(key);
+  try {
+    return await store(options, grant, request.body);
+  } finally {
+    arriving.delete(key);
+  }
 }
 
 async function store(options: MediaHandlerOptions, grant: UploadGrant, body: ReadableStream<Uint8Array> | null): Promise<Response> {
@@ -131,12 +138,13 @@ async function preflight(options: MediaHandlerOptions): Promise<Response> {
 
 /** Answers requests under `/media`: signed uploads, and public reads with byte ranges. */
 export function createMediaHandler(options: MediaHandlerOptions): (request: Request) => Promise<Response> {
+  const arriving = new Set<string>();
   return async (request) => {
     const key = keyOfPath(new URL(request.url).pathname);
     if (key === null) return refuse(404);
     try {
       if (request.method === "GET" || request.method === "HEAD") return await read(options, key, request);
-      if (request.method === "PUT") return await upload(options, key, request);
+      if (request.method === "PUT") return await upload(options, key, request, arriving);
       if (request.method === "OPTIONS") return await preflight(options);
       return refuse(405, { allow: "GET, HEAD, PUT, OPTIONS" });
     } catch (error) {

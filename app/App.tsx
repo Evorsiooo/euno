@@ -8,6 +8,7 @@ import { ConnectPage } from "./widgets/connect-page";
 import { navigate, usePathname, useSearch } from "./navigation/location";
 import { CUSTOM_PAGES, type CustomPage } from "./customPages";
 import { findRoute } from "./navigation/registry";
+import { isStaffAddress } from "./navigation/staffAddress";
 import { EmbedShell } from "./shells/embed-shell";
 import { CustomFrame, FramePage, NotFoundPage } from "./shells/frame-page";
 import { applyAppearance, useStation, useStationKnown } from "./entities/station/station";
@@ -25,34 +26,10 @@ const SHOWCASE_PATH = "/design-showcase";
 const Showcase = import.meta.env.DEV ? lazy(() => import("./widgets/showcase")) : null;
 
 /**
- * Studio, upload and Admin code is fetched only when one of their pages is opened, so a listener never downloads it
- * (ADR 0003).
+ * Studio, upload and Admin screens are fetched only at their own addresses, so a listener never downloads them
+ * (ADR 0003). This one import is the door `scripts/check-listener-bundles.mjs` lets through.
  */
-function later<P extends object>(load: () => Promise<ComponentType<P>>) {
-  return lazy(async () => ({ default: await load() }));
-}
-const AdvancedScreen = later(() => import("./features/advanced-settings/ui/advanced-screen").then((m) => m.AdvancedScreen));
-const StudioDefaultsScreen = later(() => import("./features/advanced-settings/ui/studio-defaults-screen").then((m) => m.StudioDefaultsScreen));
-const HistoryScreen = later(() => import("./features/history/ui/history-screen").then((m) => m.HistoryScreen));
-const LimitsScreen = later(() => import("./features/limits/ui/limits-screen").then((m) => m.LimitsScreen));
-const StorageScreen = later(() => import("./features/storage/ui/storage-screen").then((m) => m.StorageScreen));
-const ModulesPage = later(() => import("./widgets/modules-page").then((m) => m.ModulesPage));
-const ListenersPage = later(() => import("./widgets/listeners-page").then((m) => m.ListenersPage));
-const AudioCheckScreen = later(() => import("./features/studio/ui/audio-check-screen").then((m) => m.AudioCheckScreen));
-const ReplaysScreen = later(() => import("./features/studio/ui/replays-screen").then((m) => m.ReplaysScreen));
-const AuditScreen = later(() => import("./features/audit/ui/audit-screen").then((m) => m.AuditScreen));
-const AppearanceScreen = later(() => import("./features/look-settings/ui/appearance-screen").then((m) => m.AppearanceScreen));
-const HomepageScreen = later(() => import("./features/look-settings/ui/homepage-screen").then((m) => m.HomepageScreen));
-const UpdatesScreen = later(() => import("./features/updates/ui/updates-screen").then((m) => m.UpdatesScreen));
-const VoiceScreen = later(() => import("./features/voice-settings/ui/voice-screen").then((m) => m.VoiceScreen));
-const PlaylistsScreen = later(() => import("./features/playlists/ui/playlists-screen").then((m) => m.PlaylistsScreen));
-const ScheduleScreen = later(() => import("./features/schedule-admin/ui/schedule-screen").then((m) => m.ScheduleScreen));
-const RotationScreen = later(() => import("./features/look-settings/ui/rotation-screen").then((m) => m.RotationScreen));
-const StationScreen = later(() => import("./features/station-settings/ui/station-screen").then((m) => m.StationScreen));
-const UsersScreen = later(() => import("./features/users/ui/users-screen").then((m) => m.UsersScreen));
-const AdminOverview = later(() => import("./widgets/admin-overview").then((m) => m.AdminOverview));
-const LibraryPage = later(() => import("./widgets/library-page").then((m) => m.LibraryPage));
-const LivePage = later(() => import("./widgets/live-page").then((m) => m.LivePage));
+const StaffScreen = lazy(() => import("./staffScreens"));
 
 /** A screen that keeps its filters or open record in the address. */
 function addressed(Screen: ComponentType<Addressed>) {
@@ -60,71 +37,22 @@ function addressed(Screen: ComponentType<Addressed>) {
     return <Screen search={useSearch()} onNavigate={navigate} />;
   };
 }
-const LiveRoute = addressed(LivePage);
-const HistoryRoute = addressed(HistoryScreen);
-const AuditRoute = addressed(AuditScreen);
-const UsersRoute = addressed(UsersScreen);
-const StudioReplaysRoute = addressed(ReplaysScreen);
 const PublicScheduleRoute = addressed(SchedulePage);
-
-/** The Admin schedule; the address holds the view, the day and the open show. */
-function ScheduleRoute() {
-  return <ScheduleScreen search={useSearch()} onNavigate={navigate} onOpenStudio={() => navigate("/studio")} />;
-}
-
-/** The Library; the address holds its search, filter and open track. */
-function LibraryRoute() {
-  return <LibraryPage search={useSearch()} onNavigate={navigate} />;
-}
-
-/** The playlists; the address says which one is open. */
-function PlaylistsRoute() {
-  return <PlaylistsScreen search={useSearch()} onNavigate={navigate} />;
-}
 
 /** The public Replays; the address says which show is open. */
 function ReplaysPage() {
   return <Replays search={useSearch()} onNavigate={navigate} />;
 }
 
-/** Settings has no screen of its own: the menu entry opens its first page, which takes its place in the history. */
-function SettingsStart() {
-  useEffect(() => navigate("/admin/settings/station", { replace: true }), []);
-  return null;
-}
-
-/** The screens built so far, by address. Every other address still shows the empty frame (Phase 4 builds them one step at a time). */
+/** The public screens, by address. */
 const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/": () => <Home onNavigate={navigate} />,
-  "/admin": () => <AdminOverview onNavigate={navigate} />,
-  "/admin/playlists": () => <PlaylistsRoute />,
-  "/studio": () => <LiveRoute />,
-  "/studio/replays": () => <StudioReplaysRoute />,
-  "/studio/audio-check": () => <AudioCheckScreen onContinue={() => navigate("/studio")} />,
-  "/admin/schedule": () => <ScheduleRoute />,
   "/schedule": () => <PublicScheduleRoute />,
   "/replays": () => <ReplaysPage />,
-  "/admin/users": () => <UsersRoute />,
-  "/admin/history": () => <HistoryRoute />,
-  "/admin/library": () => <LibraryRoute />,
-  "/admin/settings": () => <SettingsStart />,
-  "/admin/settings/station": () => <StationScreen />,
-  "/admin/settings/appearance": () => <AppearanceScreen />,
-  "/admin/settings/homepage": () => <HomepageScreen />,
-  "/admin/settings/voice": () => <VoiceScreen />,
-  "/admin/settings/updates": () => <UpdatesScreen />,
-  "/admin/settings/rotation": () => <RotationScreen />,
-  "/admin/settings/audit-log": () => <AuditRoute />,
-  "/admin/settings/advanced": () => <AdvancedScreen />,
-  "/admin/settings/studio-defaults": () => <StudioDefaultsScreen />,
-  "/admin/settings/modules": () => <ModulesPage />,
-  "/admin/listeners": () => <ListenersPage />,
-  "/admin/settings/storage": () => <StorageScreen />,
-  "/admin/settings/limits": () => <LimitsScreen />,
 };
 
 function Screen({ path, title }: { path: string; title: string }) {
-  const build = SCREENS[path];
+  const build = isStaffAddress(path) ? () => <StaffScreen path={path} title={title} /> : SCREENS[path];
   if (build === undefined) return <FramePage title={title} />;
   return (
     <LaterPage key={path} title={title}>

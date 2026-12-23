@@ -131,7 +131,7 @@ export class DiskObjectStore implements ObjectBackend {
       if (received !== grant.bytes) throw new WrongLength();
       return await this.publish(temporary, grant);
     } finally {
-      await rm(temporary, { force: true });
+      await Promise.all([rm(temporary, { force: true }), rm(`${temporary}.type`, { force: true })]);
     }
   }
 

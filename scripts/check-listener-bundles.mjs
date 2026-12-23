@@ -2,8 +2,8 @@
  * Proves that what a listener downloads holds no Studio, upload or Admin code (ADR 0003).
  *
  * It bundles the web app and follows everything a public page can load: the entry file, the files it imports, and
- * whatever those load later. The files `app/App.tsx` loads on demand for staff screens are the one way in that
- * listeners never take, so they are not followed.
+ * whatever those load later. Only the few on-demand imports listed below, which a listener's page never makes, are not
+ * followed.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -44,21 +44,11 @@ function moduleScreens() {
   return { forListeners, forStaff };
 }
 
-/** `App.tsx` may load staff screens on demand, but no public address may show one. */
-function publicAddressesShowingStaff() {
-  const source = readFileSync(path.join(root, "app/App.tsx"), "utf8");
-  const staff = new Set([...source.matchAll(/^const (\w+) = later\(\(\) => import\("\.\/(features|widgets)\//gm)].map((m) => m[1]));
-  if (staff.size === 0) throw new Error("app/App.tsx: found no screen loaded on demand");
-  const uses = (text) => [...staff].some((name) => new RegExp(`\\b${name}\\b`).test(text));
-  // A wrapper around a staff screen is one too.
-  for (const [, name, body] of source.matchAll(/^(?:const|function) (\w+Route|\w+Page)\b([^\n]*(?:\n[ }][^\n]*)*)/gm)) if (uses(body)) staff.add(name);
-  const screens = /const SCREENS[\s\S]*?\n};/.exec(source)?.[0];
-  if (screens === undefined) throw new Error("app/App.tsx: found no SCREENS list");
-  return [...screens.matchAll(/^\s*"(\/[^"]*)":(.*)$/gm)].filter(([, address, body]) => !/^\/(admin|studio)(\/|$)/.test(address) && uses(body)).map(([, address]) => address);
-}
-
-/** These files load staff code on demand, and only for a signed-in member of staff (the On air bar is the second). */
-const STAFF_DOORS = new Set(["app/App.tsx", "app/widgets/on-air/index.tsx"]);
+/**
+ * The only on-demand imports that may lead to staff code: the staff screens (`App.tsx` asks for them at /admin and
+ * /studio only) and the On air bar (asked for only by a browser that may be a DJ's or an admin's).
+ */
+const STAFF_DOORS = new Set(["app/App.tsx > app/staffScreens.tsx", "app/widgets/on-air/index.tsx > app/features/studio/ui/on-air-bar.tsx"]);
 
 const graph = new Map();
 const readGraph = {
@@ -89,17 +79,20 @@ const shipped = new Set(
     .flatMap((chunk) => Object.entries(chunk.modules).filter(([, module]) => module.renderedLength > 0).map(([id]) => id)),
 );
 
+const screens = moduleScreens();
+/** A module's list of components also names its staff screens, which only a staff page asks for. */
+const isDoor = (from, to) => STAFF_DOORS.has(`${from} > ${to}`) || (/^modules\/[^/]+\/ui\/index\.ts$/.test(from) && screens.forStaff.has(to));
+
 /** Each module a listener's page can load, and the one that first asked for it. */
 const askedBy = new Map([...graph].filter(([, module]) => module.isEntry).map(([id]) => [id, null]));
 for (const [id] of askedBy) {
   const { importedIds, dynamicallyImportedIds } = graph.get(id);
-  for (const next of [...importedIds, ...(STAFF_DOORS.has(inRepo(id)) ? [] : dynamicallyImportedIds)]) {
+  for (const next of [...importedIds, ...dynamicallyImportedIds.filter((to) => !isDoor(inRepo(id), inRepo(to)))]) {
     if (!askedBy.has(next) && graph.has(next)) askedBy.set(next, id);
   }
 }
 
 // What a listener's module components reach, on demand or not: no staff screen may be in it.
-const screens = moduleScreens();
 const byPath = new Map([...graph.keys()].map((id) => [inRepo(id), id]));
 const fromModules = new Map(screens.forListeners.filter((file) => byPath.has(file)).map((file) => [byPath.get(file), null]));
 const missing = screens.forListeners.filter((file) => !byPath.has(file));
@@ -108,9 +101,10 @@ for (const [id] of fromModules) {
   const { importedIds, dynamicallyImportedIds } = graph.get(id);
   for (const next of [...importedIds, ...dynamicallyImportedIds]) if (!fromModules.has(next) && graph.has(next)) fromModules.set(next, id);
 }
-const problems = [...askedBy.keys()].filter((id) => shipped.has(id) && STAFF_ONLY.test(inRepo(id)));
+const isStaff = (id) => screens.forStaff.has(inRepo(id)) || STAFF_ONLY.test(inRepo(id));
+const problems = [...askedBy.keys()].filter((id) => shipped.has(id) && isStaff(id));
 for (const id of fromModules.keys()) {
-  if (shipped.has(id) && (screens.forStaff.has(inRepo(id)) || STAFF_ONLY.test(inRepo(id)))) problems.push(id);
+  if (shipped.has(id) && isStaff(id)) problems.push(id);
 }
 
 const trail = (id) => (id === null ? "" : `${trail(askedBy.get(id))} > ${inRepo(id)}`);
@@ -122,7 +116,5 @@ for (const id of first) for (const next of graph.get(id).importedIds) if (graph.
 for (const id of first) if (shipped.has(id) && /^modules\/[^/]+\/ui\/(?!index\.ts$)/.test(inRepo(id))) problems.push(id);
 const way = (id) => (askedBy.has(id) ? trail(id).slice(3) : inRepo(id));
 for (const id of new Set(problems)) console.error(`staff code in a listener bundle: ${way(id)}`);
-const addresses = publicAddressesShowingStaff();
-for (const address of addresses) console.error(`app/App.tsx shows a staff screen at the public address ${address}`);
-if (problems.length > 0 || addresses.length > 0) process.exit(1);
+if (problems.length > 0) process.exit(1);
 console.log(`listener bundles hold no Studio or Admin code (${[...askedBy.keys()].filter((id) => shipped.has(id)).length} files of code checked)`);
