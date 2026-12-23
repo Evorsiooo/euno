@@ -45,11 +45,13 @@ const share = (minutes: number, { first, last }: Hours) => ((minutes - first * 6
 
 /**
  * The least height of an hour, in rem. A long day gets tighter hours so it still fits one screen, and short blocks make
- * them taller, so every block keeps a line of text without covering the next one.
+ * them taller, so every block keeps a line of text without covering the next one. Under a finger a block of half an hour
+ * or more is also a full touch target (44 px, and the 2 px gap under it): the day then scrolls. Exported for tests.
  */
-function hourHeight(blocks: readonly TimetableBlock[], rows: number): number {
+export function hourHeight(blocks: readonly Pick<TimetableBlock, "lengthMin">[], rows: number, touch: boolean): number {
   const shortest = Math.max(1, Math.min(60, ...blocks.map((b) => b.lengthMin)));
-  return Math.min(5, Math.max(rows > 17 ? 1.5 : 2.25, 66 / shortest));
+  const fitted = Math.min(5, Math.max(rows > 17 ? 1.5 : 2.25, 66 / shortest));
+  return touch ? Math.max(fitted, Math.min(5.75, (2.875 * 60) / shortest)) : fitted;
 }
 
 const TONE = { accent: "border-accent bg-accent-soft", quiet: "border-line-strong bg-surface-muted" };
@@ -125,6 +127,7 @@ export function Timetable({ label, columns, nowMin }: { label: string; columns: 
   const blocks = columns.flatMap((c) => c.blocks);
   const hours = hourRange(blocks);
   const rows = hours.last - hours.first;
+  const touch = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
   const template = `calc(var(--spacing) * 14) repeat(${columns.length}, minmax(0, 1fr))`;
   return (
     <div role="group" aria-label={label} className="flex min-w-0 flex-1 flex-col">
@@ -135,7 +138,7 @@ export function Timetable({ label, columns, nowMin }: { label: string; columns: 
         ))}
       </div>
       {/* Every hour keeps a readable height; taller screens stretch them to fill the page. */}
-      <div className="grid min-w-0 flex-1" style={{ gridTemplateColumns: template, minHeight: `${rows * hourHeight(blocks, rows)}rem` }}>
+      <div className="grid min-w-0 flex-1" style={{ gridTemplateColumns: template, minHeight: `${rows * hourHeight(blocks, rows, touch)}rem` }}>
         <div aria-hidden="true" className="grid text-right text-caption text-fg-muted" style={{ gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}>
           {Array.from({ length: rows }, (_, i) => (
             <span key={i} className="pr-2">
