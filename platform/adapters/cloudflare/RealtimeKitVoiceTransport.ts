@@ -159,6 +159,17 @@ export class RealtimeKitVoiceTransport implements VoiceTransport {
   }
 
   /**
+   * `active-session/mute` (https://developers.cloudflare.com/api/realtime/kit/meetings/active/methods/mute/, read
+   * 2026-12-23). The reference lists no call that stops them unmuting themselves, so it is asked again while the mute
+   * lasts. Unmuting here does nothing: their page joins again and speaks.
+   */
+  async setMuted(roomRef: string, { memberId }: RoomMember, muted: boolean): Promise<void> {
+    if (!muted || memberId === null) return;
+    const room = encodeURIComponent(nonEmpty(roomRef, "roomRef"));
+    await this.call(`${this.meetingsUrl}/${room}/active-session/mute`, "POST", { participant_ids: [memberId] }, await this.tuning());
+  }
+
+  /**
    * RealtimeKit ends a session shortly after the last participant leaves
    * (https://developers.cloudflare.com/realtime/realtimekit/concepts/), and the
    * API reference lists no call that ends a meeting, so there is nothing to do.

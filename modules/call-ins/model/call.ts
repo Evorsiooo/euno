@@ -31,13 +31,15 @@ export function createCall(deps: CallDeps) {
   let state: CallState = { step: "idle" };
   let mic: MediaStreamTrack | null = null;
   let ticket: Ticket | null = null;
-  let room: { readonly join: VoiceJoin; readonly publisher: Publisher } | null = null;
+  let room: { readonly join: VoiceJoin; readonly publisher: Publisher; readonly track: MediaStreamTrack } | null = null;
   let stopTimer: (() => void) | null = null;
   /** Grows with every start and end, so a late answer from an earlier call is dropped. */
   let run = 0;
   /** Connections that failed in a row, and how many looks to sit out before the next try. */
   let failures = 0;
   let sitOut = 0;
+  /** The last look said muted. The voice service may have dropped the sound, so the next unmute joins again. */
+  let wasMuted = false;
   const listeners = new Set<() => void>();
 
   const set = (next: CallState) => {
@@ -48,6 +50,7 @@ export function createCall(deps: CallDeps) {
   const leaveRoom = () => {
     const old = room;
     room = null;
+    old?.track.stop();
     void old?.publisher.disconnect().catch(() => undefined);
   };
   const end = (next: CallState) => {
@@ -59,6 +62,7 @@ export function createCall(deps: CallDeps) {
     ticket = null;
     failures = 0;
     sitOut = 0;
+    wasMuted = false;
     set(next);
   };
 
@@ -78,14 +82,18 @@ export function createCall(deps: CallDeps) {
     if (run !== mine) return;
     if (publisher === null) return failed();
     leaveRoom();
-    const next = { join, publisher };
+    // A copy is sent: a voice library may stop the track it was given when the service takes away the right to send.
+    const track = mic.clone();
+    track.enabled = mic.enabled;
+    const next = { join, publisher, track };
     room = next;
     try {
-      await publisher.connect(join, mic, () => {
+      await publisher.connect(join, track, () => {
         if (room === next) leaveRoom();
       });
       failures = 0;
     } catch {
+      track.stop();
       if (room === next) room = null;
       failed();
     }
@@ -93,7 +101,10 @@ export function createCall(deps: CallDeps) {
   };
 
   const onAir = async (mine: number, held: Ticket, found: Mine): Promise<void> => {
+    if (wasMuted && !found.muted) leaveRoom();
+    wasMuted = found.muted;
     if (mic !== null) mic.enabled = !found.muted;
+    if (room !== null) room.track.enabled = !found.muted;
     const moved = room !== null && found.providerId !== null && found.providerId !== room.join.providerId;
     const due = room === null || moved || now() >= room.join.expiresAtUtcMs - held.renewBeforeSeconds * 1_000;
     if (sitOut > 0) sitOut -= 1;

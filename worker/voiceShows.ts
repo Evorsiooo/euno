@@ -262,6 +262,11 @@ export class VoiceShowService {
     return this.logged("remove", () => this.options.router.remove(providerId, roomRef, member));
   }
 
+  /** Stops or allows someone's sound in one of the show's rooms. Never throws for a provider that cannot. */
+  setMuted(providerId: string, roomRef: string, member: RoomMember, muted: boolean): Promise<void> {
+    return this.logged("mute", () => this.options.router.setMuted(providerId, roomRef, member, muted));
+  }
+
   /** Gives a listener a join if a show is live and its provider has room; otherwise says why not. */
   joinAsListener(channelId: string, participantId: string): Promise<ListenerOutcome> {
     return this.logged("listener join", () => this.runGuestJoin(channelId, participantId, "listener"));

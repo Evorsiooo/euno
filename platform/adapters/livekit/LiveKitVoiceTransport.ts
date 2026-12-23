@@ -149,6 +149,28 @@ export class LiveKitVoiceTransport implements VoiceTransport {
     });
   }
 
+  /**
+   * `UpdateParticipant` (https://docs.livekit.io/reference/other/roomservice-api.md, read 2026-12-23). Without the right
+   * to publish, their tracks are unpublished (https://docs.livekit.io/intro/basics/rooms-participants-tracks/participants.md).
+   * The permission sent replaces the whole of theirs. LiveKit Cloud also revokes the token they joined with.
+   */
+  async setMuted(roomRef: string, { participantId }: RoomMember, muted: boolean): Promise<void> {
+    const room = nonEmpty(roomRef, "roomRef");
+    await callProvider({
+      url: `${this.httpUrl}/twirp/livekit.RoomService/UpdateParticipant`,
+      method: "POST",
+      headers: { authorization: `Bearer ${await this.sign({ video: { roomAdmin: true, room } })}` },
+      body: {
+        room,
+        identity: nonEmpty(participantId, "participantId"),
+        permission: { canSubscribe: true, canPublish: !muted, canPublishData: false, canPublishSources: ["MICROPHONE"] },
+      },
+      tuning: await this.tuning(),
+      fetchFn: this.fetchFn,
+      okStatuses: [404],
+    });
+  }
+
   async countParticipants(roomRef: string): Promise<number> {
     const room = nonEmpty(roomRef, "roomRef");
     const data = await callProvider({

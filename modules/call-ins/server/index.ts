@@ -3,9 +3,9 @@ import { hasPermission, sha256Hex, type SessionPrincipal } from "../../../platfo
 import { defineRoute, jsonError, type RegisteredRoute } from "../../../worker/http/defineRoute";
 import { moduleRateLimit, type ModuleContext, type ServerModule } from "../../serverTypes";
 import { callInsModuleManifest as manifest } from "../manifest";
-import { currentCallers, endCall, joinFor, takingCalls } from "./calls";
+import { currentCallers, endCall, joinFor, setRoomMute, takingCalls } from "./calls";
 import { callInsSettings as settings } from "./settings";
-import { addCaller, airCaller, CALL_MIGRATIONS, findCaller, muteCaller, setDeskShow, touchCaller, type Caller } from "./store";
+import { addCaller, airCaller, CALL_MIGRATIONS, findCaller, forgetJoin, muteCaller, setDeskShow, touchCaller, type Caller } from "./store";
 
 const PREFIX = manifest.apiPrefix;
 const id = z.string().uuid();
@@ -120,7 +120,10 @@ function deskRoutes<TBindings>(context: ModuleContext): readonly RegisteredRoute
         const { deskPollSeconds } = await context.readSettings(settings);
         const live = (((await context.voice?.show()) ?? null)?.providerId ?? null) !== null;
         const open = await takingCalls(context);
-        const callers = (await currentCallers(context, Date.now())).map(({ id: callerId, name, status, muted }) => ({ id: callerId, name, status, muted }));
+        const present = await currentCallers(context, Date.now());
+        // A page that was changed, or that connected again, could be sending: the desk's own polling asks again.
+        for (const caller of present) if (caller.muted && caller.status === "air") await setRoomMute(context, caller.id, true);
+        const callers = present.map(({ id: callerId, name, status, muted }) => ({ id: callerId, name, status, muted }));
         return ok({ live, open, callers, deskPollSeconds });
       },
     }),
@@ -160,7 +163,13 @@ function deskRoutes<TBindings>(context: ModuleContext): readonly RegisteredRoute
       ...dj,
       rateLimit: limit,
       inputSchema: z.object({ id, muted: z.boolean() }),
-      handler: async ({ input }) => ((await muteCaller(context.database, input.id, input.muted)) ? ok() : gone()),
+      handler: async ({ input }) => {
+        if (!(await muteCaller(context.database, input.id, input.muted))) return gone();
+        await setRoomMute(context, input.id, input.muted);
+        // Unmuted, their page joins again. A provider may have cancelled the join it was given before.
+        if (!input.muted) await forgetJoin(context.database, input.id);
+        return ok();
+      },
     }),
     defineRoute({
       method: "POST",

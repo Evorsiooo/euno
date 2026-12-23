@@ -116,6 +116,23 @@ describe("DailyVoiceTransport", () => {
     expect(calls[0]).toMatchObject({ url: "https://api.daily.co/v1/rooms/abc-room_1/eject", method: "POST", body: { user_ids: ["g-1"], ban: true } });
   });
 
+  it("takes away one person's right to send, found by their user id among those present", async () => {
+    const { calls, fetchFn } = recorder((call) =>
+      Response.json(call.url.endsWith("/presence") ? { total_count: 2, data: [{ id: "p-1", userId: "g-1" }, { id: "p-2", userId: "other" }] } : { status: "sent" }),
+    );
+    await daily(fetchFn).setMuted(ROOM, { participantId: "g-1", memberId: null }, true);
+    await daily(fetchFn).setMuted(ROOM, { participantId: "g-1", memberId: null }, false);
+    await daily(fetchFn).setMuted(ROOM, { participantId: "gone", memberId: null }, true);
+    const url = "https://api.daily.co/v1/rooms/abc-room_1";
+    expect(calls).toMatchObject([
+      { url: `${url}/presence`, method: "GET" },
+      { url: `${url}/update-permissions`, method: "POST", body: { data: { "p-1": { canSend: false } } } },
+      { url: `${url}/presence` },
+      { body: { data: { "p-1": { canSend: ["audio"] } } } },
+      { url: `${url}/presence` },
+    ]);
+  });
+
   it("stops a stalled call at the admin's timeout", async () => {
     const stalled: typeof fetch = (_input, init) =>
       new Promise((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))));
@@ -219,6 +236,18 @@ describe("LiveKitVoiceTransport", () => {
     const transport = new LiveKitVoiceTransport({ url: "wss://lk.example", apiKey: "key", apiSecret: "secret", fetchFn, nowFn: () => NOW });
     await transport.removeParticipant("room-1", { participantId: "g-1", memberId: null });
     expect(calls[0]).toMatchObject({ url: "https://lk.example/twirp/livekit.RoomService/RemoveParticipant", body: { room: "room-1", identity: "g-1" } });
+  });
+
+  it("takes away and gives back one person's right to publish", async () => {
+    const { calls, fetchFn } = recorder(() => Response.json({}));
+    const transport = new LiveKitVoiceTransport({ url: "wss://lk.example", apiKey: "key", apiSecret: "secret", fetchFn, nowFn: () => NOW });
+    await transport.setMuted("room-1", { participantId: "g-1", memberId: null }, true);
+    await transport.setMuted("room-1", { participantId: "g-1", memberId: null }, false);
+    const permission = { canSubscribe: true, canPublishData: false, canPublishSources: ["MICROPHONE"] };
+    expect(calls).toMatchObject([
+      { url: "https://lk.example/twirp/livekit.RoomService/UpdateParticipant", body: { room: "room-1", identity: "g-1", permission: { ...permission, canPublish: false } } },
+      { body: { permission: { ...permission, canPublish: true } } },
+    ]);
   });
 
   it("declares both its allowances: minutes and people at once", () => {

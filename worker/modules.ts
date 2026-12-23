@@ -67,6 +67,7 @@ function voiceFor(services: AppServices): ModuleContext["voice"] {
       return outcome.status === "joined" ? outcome.join : null;
     },
     remove: (providerId, roomRef, member) => shows.removeFrom(providerId, roomRef, member),
+    setMuted: (providerId, roomRef, member, muted) => shows.setMuted(providerId, roomRef, member, muted),
   };
 }
 

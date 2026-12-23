@@ -31,6 +31,14 @@ async function stub(page: Page, on: string[] = []): Promise<{ enabled: string[];
 
 const askButton = (page: Page) => page.getByRole("button", { name: "Request a song" });
 
+test("Modules lists what the app ships with, switched off", async ({ page }) => {
+  await page.route("**/api/admin/settings/modules", (route) => route.fulfill({ json: { ok: true, settings: { enabled: [] } } }));
+  await signedIn(page);
+  await openPage(page, "/admin/settings/modules", { width: 375 }, "light");
+  for (const name of ["Listener figures", "Reports", "Chat", "Call-ins"]) await expect(page.getByRole("switch", { name, exact: true })).not.toBeChecked();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
 test("a module that is switched on appears, and one that is off shows nothing", async ({ page }) => {
   await signedIn(page);
   const station = await stub(page);

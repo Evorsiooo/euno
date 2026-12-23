@@ -75,6 +75,11 @@ export interface VoiceTransport {
   countParticipants?(roomRef: string): Promise<number>;
   /** Puts one person out of a room, for providers that can. Never throws for someone already gone. */
   removeParticipant?(roomRef: string, member: RoomMember): Promise<void>;
+  /**
+   * Stops or allows one person's sound at the provider, so it does not rest on their own page. A new connection made
+   * with the same join can undo it, so whoever wants the mute kept asks again. Never throws for someone not in the room.
+   */
+  setMuted?(roomRef: string, member: RoomMember, muted: boolean): Promise<void>;
 }
 
 /** Why a voice call failed, with no provider detail (detail goes to logs only). */

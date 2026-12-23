@@ -288,6 +288,15 @@ export class VoiceRouter {
     }
   }
 
+  /** Stops or allows someone's sound at the provider. A failure is logged, and the next ask tries again. */
+  async setMuted(providerId: VoiceProviderId, roomRef: string, member: RoomMember, muted: boolean): Promise<void> {
+    try {
+      await this.byId.get(providerId)?.setMuted?.(roomRef, member, muted);
+    } catch (err) {
+      this.options.log?.(`muting someone on ${providerId} failed: ${err instanceof VoiceTransportError ? err.detail : "error"}`);
+    }
+  }
+
   private async budgetOf(providerId: VoiceProviderId): Promise<VoiceBudgetState> {
     try {
       return await this.options.budget.state(providerId);
