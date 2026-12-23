@@ -4,7 +4,7 @@
  */
 import { monoPlus } from "../clock/time";
 import { withDeck } from "./decks";
-import { patch, releaseDeck, serverNowOf, stopAll, type Run } from "./run";
+import { emit, patch, releaseDeck, serverNowOf, stopAll, type Run } from "./run";
 import { type FailureCode, type Transport } from "./types";
 
 function assertDelayInputs(attempt: number, randomUnit: number, jitterRatio: number): void {
@@ -44,23 +44,38 @@ export function computeReconnectDelayMs(attempt: number, randomUnit: number, con
   return Math.max(1, Math.round(centre * factor));
 }
 
+/** The wait before the retry after `streak` failures, or `null` when there is no retry left. */
+function retryDelayMs(run: Run, streak: number): number | null {
+  const { cfg, state } = run;
+  const jitterRatio = cfg.reconnectJitterRatio;
+  if (streak < cfg.maxReconnectAttempts) {
+    return computeReconnectDelayMs(streak, state.randomUnit, {
+      baseDelayMs: cfg.reconnectBaseDelayMs,
+      maxDelayMs: cfg.reconnectMaxDelayMs,
+      jitterRatio,
+    });
+  }
+  // One last, slow try: a short outage of the network or the storage is often over by then.
+  // None where the station turned retries off.
+  if (streak > cfg.maxReconnectAttempts || cfg.maxReconnectAttempts === 0 || cfg.lastRetryDelayMs === 0) return null;
+  const slow = { baseDelayMs: cfg.lastRetryDelayMs, maxDelayMs: cfg.lastRetryDelayMs * (1 + jitterRatio), jitterRatio };
+  return computeReconnectDelayMs(0, state.randomUnit, slow);
+}
+
 /**
  * Stops everything and schedules a retry, or gives up after the configured
- * number of consecutive failures. The retry itself is a deadline the machine
- * returns, not a timer the host has to manage.
+ * number of consecutive failures and tells the host, for its diagnostics. The
+ * retry itself is a deadline the machine returns, not a timer the host has to manage.
  */
 export function recover(run: Run, code: FailureCode): void {
   const streak = run.state.retryStreak;
   stopAll(run);
-  if (streak >= run.cfg.maxReconnectAttempts) {
+  const delayMs = retryDelayMs(run, streak);
+  if (delayMs === null) {
     patch(run, { transport: { kind: "failed", code } });
+    emit(run, { type: "report_failure", code, attempts: streak });
     return;
   }
-  const delayMs = computeReconnectDelayMs(streak, run.state.randomUnit, {
-    baseDelayMs: run.cfg.reconnectBaseDelayMs,
-    maxDelayMs: run.cfg.reconnectMaxDelayMs,
-    jitterRatio: run.cfg.reconnectJitterRatio,
-  });
   patch(run, {
     retryStreak: streak + 1,
     transport: { kind: "recovering", retryAtMono: monoPlus(run.now, delayMs), code },

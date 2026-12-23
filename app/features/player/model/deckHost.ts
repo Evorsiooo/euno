@@ -155,6 +155,10 @@ export class DeckHost {
       case "cancel_transition":
         this.deckCommand(command);
         return;
+      case "report_failure":
+        // The diagnostics record for whoever opens the console; the listener only sees the vague player text.
+        console.warn(`Playback stopped after ${command.attempts} tries (${command.code}).`);
+        return;
       default:
         return;
     }

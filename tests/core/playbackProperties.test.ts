@@ -134,7 +134,7 @@ describe("playback machine: properties over random event sequences", () => {
             }
           }
           state = result.state;
-          assertInvariants(state, now, result.nextWakeMono, cfg.maxReconnectAttempts);
+          assertInvariants(state, now, result.nextWakeMono, cfg.maxReconnectAttempts + 1);
         }
       }),
       { numRuns: 400 },

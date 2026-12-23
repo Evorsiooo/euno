@@ -128,6 +128,7 @@ export const PLAYBACK_GROUP = defineGroup("playback", "public", {
   reconnectMaxDelayMs: int(P.reconnectMaxDelayMs, 1, MS_DAY),
   reconnectJitterRatio: num(P.reconnectJitterRatio, 0, 0.5),
   maxReconnectAttempts: int(P.maxReconnectAttempts, 0, 1_000),
+  lastRetryDelayMs: int(P.lastRetryDelayMs, 0, MS_DAY),
   healthyRunMs: int(P.healthyRunMs, 0, MS_DAY),
 });
 
