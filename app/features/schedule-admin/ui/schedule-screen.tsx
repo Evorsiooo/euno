@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { withQuery, type Addressed } from "../../../shared/ui/address";
 import { dateOfDayNumber, dayNumberAt } from "../../../../core";
 import { Button, IconButton } from "../../../shared/ui/button";
 import { Skeleton } from "../../../shared/ui/loading";
@@ -33,6 +34,17 @@ function useNow(): number {
 type Ready = Extract<ScheduleState, { status: "ready" }>;
 
 type Week = { readonly view: View; readonly picked: number | null };
+
+/** What the address asks for: the view, the day looked at, and the open show. */
+function readAddress(search: string): { readonly week: Week; readonly show: string | null; readonly date: string | null } {
+  const query = new URLSearchParams(search);
+  const view = VIEWS.find((item) => item.id === query.get("view"))?.id;
+  const day = Number(query.get("day") ?? Number.NaN);
+  return { week: { view: view ?? "week", picked: Number.isInteger(day) ? day : null }, show: query.get("show"), date: query.get("date") };
+}
+
+const addressOf = ({ view, picked }: Week, open: { show: string; date: string } | null): string =>
+  withQuery("/admin/schedule", { view: view === "week" ? null : view, day: picked === null ? null : String(picked), ...open });
 
 /** The tools above the calendar: move through time and choose day, week or month. */
 function Tools({ week, today, onChange }: { week: Week; today: number; onChange: (next: Week) => void }) {
@@ -96,24 +108,45 @@ function Said({ message, stale, onRetry }: { message: string | null; stale: bool
 }
 
 /** The Admin "Schedule" screen (ux-spec 5.4): place shows in time. */
-export function ScheduleScreen({ onOpenStudio }: { onOpenStudio: () => void }) {
+/** The show open in the editor: the one the address names, or a new one being written. */
+function useTarget(week: Week, show: string | null, date: string | null, ready: Ready | null, onNavigate: Addressed["onNavigate"]) {
+  // A new show is not a record yet, so only an existing one is in the address.
+  const [creating, setCreating] = useState<Target | null>(null);
+  const existing = ready?.shows.find((item) => item.id === show);
+  const go = (next: Week, open: { show: string; date: string } | null, force = false) => onNavigate(addressOf(next, open), { keepScroll: true, force });
+  return {
+    target: existing !== undefined && date !== null ? { show: existing, date } : creating,
+    go,
+    close() {
+      setCreating(null);
+      if (show !== null) go(week, null, true);
+    },
+    open(next: Target) {
+      if (next.show === null) setCreating(next);
+      else go(week, { show: next.show.id, date: next.date });
+    },
+  };
+}
+
+export function ScheduleScreen({ onOpenStudio, search, onNavigate }: { onOpenStudio: () => void } & Addressed) {
   const { state, reload } = useSchedule();
-  const [target, setTarget] = useState<Target | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [week, setWeek] = useState<Week>({ view: "week", picked: null });
+  const { week, show, date } = readAddress(search);
   const now = useNow();
   const roomy = useRoomyBar();
   const ready = state.status === "ready" ? state : null;
+  const editor = useTarget(week, show, date, ready, onNavigate);
+  const { target } = editor;
   const done = (text: string | null) => {
-    setTarget(null);
+    editor.close();
     setMessage(text);
     if (text !== null) reload();
   };
   const open = (next: Target) => {
     setMessage(null);
-    setTarget(next);
+    editor.open(next);
   };
-  const tools = ready === null ? null : <Tools week={week} today={dayNumberAt(now, ready.timeZone)} onChange={setWeek} />;
+  const tools = ready === null ? null : <Tools week={week} today={dayNumberAt(now, ready.timeZone)} onChange={(next) => editor.go(next, null)} />;
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">

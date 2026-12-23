@@ -1,3 +1,4 @@
+import { NODE_PROVIDER } from "../../platform/adapters/usage";
 import { serve, type HttpBindings, type Http2Bindings } from "@hono/node-server";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -46,6 +47,7 @@ async function main(): Promise<void> {
         const headers = new Headers(request.headers);
         headers.set(CLIENT_ADDRESS_HEADER, visitorAddress(request.headers, env.incoming.socket, trustedHeader));
         const response = await handle(new Request(request, { headers }));
+        runtime.services.usage.recorder.recordUsage("http.requests", NODE_PROVIDER, 1);
         // No background timer: counters are written when a request finishes and the admin's interval has passed.
         runtime.services.usage.recorder.flushIfDue().catch(() => undefined);
         return response;

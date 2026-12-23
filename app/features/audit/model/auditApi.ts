@@ -19,6 +19,12 @@ export type AuditFilter = {
 
 export const NO_FILTER: AuditFilter = { fromDay: "", toDay: "", person: "" };
 
+/** The filter the screen's address asks for. */
+export function readFilter(search: string): AuditFilter {
+  const query = new URLSearchParams(search);
+  return { fromDay: query.get("from") ?? "", toDay: query.get("to") ?? "", person: query.get("person") ?? "" };
+}
+
 const SENTENCES: Readonly<Record<string, (target: string | null) => string>> = {
   "account.create": (t) => `Created the account ${t ?? ""}`.trim(),
   "account.role_change": (t) => `Changed the role of ${t ?? "an account"}`,

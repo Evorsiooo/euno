@@ -11,6 +11,12 @@ export type HistoryFilter = {
 
 export const NO_FILTER: HistoryFilter = { fromDay: "", toDay: "", jingles: false };
 
+/** The filter the screen's address asks for. */
+export function readFilter(search: string): HistoryFilter {
+  const query = new URLSearchParams(search);
+  return { fromDay: query.get("from") ?? "", toDay: query.get("to") ?? "", jingles: query.get("jingles") === "1" };
+}
+
 /** Start of a local calendar day in UTC milliseconds, or null when the text is not a day. */
 function dayStart(text: string, plusDays: number): number | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);

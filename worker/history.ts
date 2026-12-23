@@ -1,4 +1,5 @@
 import { logError } from "./http/log";
+import { usageGate, type UsageCosts } from "./usageGate";
 import { SqlPlayHistoryStore } from "../platform/adapters/history";
 import type { PlayedTrack, PlayHistoryStore } from "../platform/contracts";
 import { SETTINGS_GROUPS } from "../platform/settings";
@@ -22,12 +23,16 @@ interface HistoryDeps {
   readonly store: PlayHistoryStore;
   readonly settings: () => Promise<{ readonly retentionDays: number; readonly listPageSize: number; readonly publicRecentCount: number }>;
   readonly now: () => number;
+  /** Asked before played tracks are written down. */
+  readonly busy?: (costs: UsageCosts) => Promise<boolean>;
 }
 
 export function makePlayHistory(deps: HistoryDeps): PlayHistory {
   return {
     async record(channelId, tracks) {
       try {
+        // The history is the first thing to go when the database is near its limit: the station plays without it.
+        if ((await deps.busy?.({ "db.rows_written": tracks.length })) === true) return;
         const { retentionDays } = await deps.settings();
         await deps.store.record(channelId, tracks, deps.now() - retentionDays * DAY_MS);
       } catch (error) {
@@ -78,6 +83,7 @@ export function createPlayHistory(services: AppServices): PlayHistory {
   return makePlayHistory({
     store: new SqlPlayHistoryStore(services.usage.database),
     now: () => Date.now(),
+    busy: usageGate(services.usage),
     settings: async () => {
       try {
         return (await services.settings?.get("history")) ?? SETTINGS_GROUPS.history.defaults;

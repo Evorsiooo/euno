@@ -31,6 +31,7 @@ const CAMELOT = /^(?:1[0-2]|[1-9])[AB]$/;
 /** What an upload costs, per metric: database rows per new file, and requests per start (both admin settings). */
 const COSTS: Readonly<Record<string, (files: number, settings: UploadSettings) => number>> = {
   "db.rows_written": (files, settings) => files * settings.rowsPerUpload,
+  "storage.writes": (files) => files,
   "http.requests": (_files, settings) => settings.requestsPerUpload,
 };
 

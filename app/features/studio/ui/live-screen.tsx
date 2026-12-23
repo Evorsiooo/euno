@@ -18,7 +18,6 @@ import { Decks, DeskLibrary } from "./desk-decks";
 import { LiveStatus } from "./on-air-bar";
 import { PadsSection } from "./pads-section";
 import { QueueSection } from "./queue-section";
-import { PastShows } from "./replays-screen";
 import { ShortcutsSection } from "./shortcuts-section";
 import { screenTimings } from "../../../entities/station/timings";
 
@@ -72,7 +71,6 @@ function OffAir({ show, isAdmin, schedule }: { show: Extract<StudioState, { phas
         </div>
       </div>
       {schedule}
-      <PastShows />
     </div>
   );
 }

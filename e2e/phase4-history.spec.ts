@@ -67,3 +67,16 @@ for (const theme of THEMES) {
     });
   }
 }
+
+test("the dates and the jingles switch are in the address, so a link and Back bring them back", async ({ page }) => {
+  const asked = await mock(page);
+  await openPage(page, "/admin/history?jingles=1", { width: 1280 }, "light");
+  await expect(page.getByRole("switch", { name: "Show jingles" })).toBeChecked();
+  await expect.poll(() => asked.at(-1)).toBe("jingles=1");
+  await page.getByLabel("To", { exact: true }).fill("2026-01-01");
+  await page.getByRole("button", { name: "Show", exact: true }).click();
+  await expect(page).toHaveURL(/to=2026-01-01/);
+  await page.goBack();
+  await expect(page).not.toHaveURL(/to=/);
+  await expect(page.getByLabel("To", { exact: true })).toHaveValue("");
+});

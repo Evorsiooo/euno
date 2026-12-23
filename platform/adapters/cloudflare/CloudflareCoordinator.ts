@@ -16,6 +16,8 @@ const GLOBAL_COORDINATOR_NAME = "global-rate-limit";
 /** Configuration for `CloudflareCoordinator`. */
 export interface CloudflareCoordinatorOptions {
   readonly namespace: DurableObjectNamespace<ChannelCoordinator>;
+  /** Told about each call to a coordinator object (each is a billed request). */
+  readonly onCall?: () => void;
 }
 
 /**
@@ -28,11 +30,14 @@ export interface CloudflareCoordinatorOptions {
 export class CloudflareCoordinator implements Coordinator, UsageStore {
   private readonly namespace: DurableObjectNamespace<ChannelCoordinator>;
 
+  private readonly onCall: () => void;
+
   constructor(options: CloudflareCoordinatorOptions) {
     if (!options.namespace) {
       throw new Error("CloudflareCoordinator requires a COORDINATOR DurableObjectNamespace");
     }
     this.namespace = options.namespace;
+    this.onCall = options.onCall ?? (() => undefined);
   }
 
   /** Atomically acquires a live-broadcast lease for `request.channelId`. */
@@ -76,6 +81,7 @@ export class CloudflareCoordinator implements Coordinator, UsageStore {
   }
 
   private getChannelStub(channelId: string): DurableObjectStub<ChannelCoordinator> {
+    this.onCall();
     if (channelId.trim().length === 0) {
       throw new Error("channelId must be a non-empty string");
     }
@@ -83,6 +89,7 @@ export class CloudflareCoordinator implements Coordinator, UsageStore {
   }
 
   private getGlobalStub(): DurableObjectStub<ChannelCoordinator> {
+    this.onCall();
     return this.namespace.getByName(GLOBAL_COORDINATOR_NAME);
   }
 }

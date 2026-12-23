@@ -13,6 +13,7 @@ import { applyAppearance, useStation, useStationKnown } from "./entities/station
 import { Home } from "./widgets/home";
 import { LaterPage } from "./shells/later-page";
 import { ShellFrame } from "./shells/shell-frame";
+import type { Addressed } from "./shared/ui/address";
 import { TooltipProvider } from "./shared/ui/tooltip";
 
 /**
@@ -51,6 +52,24 @@ const AdminOverview = later(() => import("./widgets/admin-overview").then((m) =>
 const LibraryPage = later(() => import("./widgets/library-page").then((m) => m.LibraryPage));
 const LivePage = later(() => import("./widgets/live-page").then((m) => m.LivePage));
 
+/** A screen that keeps its filters or open record in the address. */
+function addressed(Screen: ComponentType<Addressed>) {
+  return function AddressedRoute() {
+    return <Screen search={useSearch()} onNavigate={navigate} />;
+  };
+}
+const LiveRoute = addressed(LivePage);
+const HistoryRoute = addressed(HistoryScreen);
+const AuditRoute = addressed(AuditScreen);
+const UsersRoute = addressed(UsersScreen);
+const StudioReplaysRoute = addressed(ReplaysScreen);
+const PublicScheduleRoute = addressed(SchedulePage);
+
+/** The Admin schedule; the address holds the view, the day and the open show. */
+function ScheduleRoute() {
+  return <ScheduleScreen search={useSearch()} onNavigate={navigate} onOpenStudio={() => navigate("/studio")} />;
+}
+
 /** The Library; the address holds its search, filter and open track. */
 function LibraryRoute() {
   return <LibraryPage search={useSearch()} onNavigate={navigate} />;
@@ -71,14 +90,14 @@ const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/": () => <Home onNavigate={navigate} />,
   "/admin": () => <AdminOverview onNavigate={navigate} />,
   "/admin/playlists": () => <PlaylistsRoute />,
-  "/studio": () => <LivePage onNavigate={navigate} />,
-  "/studio/replays": () => <ReplaysScreen />,
+  "/studio": () => <LiveRoute />,
+  "/studio/replays": () => <StudioReplaysRoute />,
   "/studio/audio-check": () => <AudioCheckScreen onContinue={() => navigate("/studio")} />,
-  "/admin/schedule": () => <ScheduleScreen onOpenStudio={() => navigate("/studio")} />,
-  "/schedule": () => <SchedulePage />,
+  "/admin/schedule": () => <ScheduleRoute />,
+  "/schedule": () => <PublicScheduleRoute />,
   "/replays": () => <ReplaysPage />,
-  "/admin/users": () => <UsersScreen />,
-  "/admin/history": () => <HistoryScreen />,
+  "/admin/users": () => <UsersRoute />,
+  "/admin/history": () => <HistoryRoute />,
   "/admin/library": () => <LibraryRoute />,
   "/admin/settings/station": () => <StationScreen />,
   "/admin/settings/appearance": () => <AppearanceScreen />,
@@ -86,7 +105,7 @@ const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/admin/settings/voice": () => <VoiceScreen />,
   "/admin/settings/updates": () => <UpdatesScreen />,
   "/admin/settings/rotation": () => <RotationScreen />,
-  "/admin/settings/audit-log": () => <AuditScreen />,
+  "/admin/settings/audit-log": () => <AuditRoute />,
   "/admin/settings/advanced": () => <AdvancedScreen />,
   "/admin/settings/studio-defaults": () => <StudioDefaultsScreen />,
   "/admin/settings/modules": () => <ModulesScreen />,

@@ -129,3 +129,14 @@ test.describe("audit log layout", () => {
     }
   }
 });
+
+test("the filter is in the address", async ({ page }) => {
+  const mock = fresh();
+  await mockAudit(page, mock);
+  await openPage(page, "/admin/settings/audit-log?person=helper", { width: 1280 }, "light");
+  await expect(page.getByLabel("Person's username")).toHaveValue("helper");
+  await expect.poll(() => mock.requests.at(-1)?.get("actor")).toBe("helper");
+  await page.getByRole("button", { name: "Clear" }).click();
+  await expect(page).toHaveURL(/audit-log$/);
+  await expect(page.getByLabel("Person's username")).toHaveValue("");
+});

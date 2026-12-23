@@ -17,9 +17,16 @@ export function EmbedFrame({ play }: { play?: ReactNode }) {
     if (theme === "system") delete root.dataset.theme;
     else root.dataset.theme = theme;
   }, [settings.theme, settled]);
+  const known = answered || hasKeptTheme();
+  // A first visit stays blank, background too, until the theme is known, so a dark frame never shows light first.
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (known) delete root.dataset.embedPending;
+    else root.dataset.embedPending = "";
+    return () => void delete root.dataset.embedPending;
+  }, [known]);
   return (
-    // A first visit stays blank until the theme is known, so a dark frame never shows light first.
-    <div className={answered || hasKeptTheme() ? "min-w-0" : "invisible min-w-0"}>
+    <div className={known ? "min-w-0" : "invisible min-w-0"}>
       <EmbedPlayer state={state} next={next} onRetry={retry} play={play} />
     </div>
   );

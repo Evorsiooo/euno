@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
+import { withQuery, type Addressed } from "../../../shared/ui/address";
 import { Button } from "../../../shared/ui/button";
 import { FilterField } from "../../../shared/ui/filter-field";
 import { Skeleton } from "../../../shared/ui/loading";
@@ -6,7 +7,7 @@ import { EmptyState, ErrorState } from "../../../shared/ui/states";
 import { StatusBadge } from "../../../shared/ui/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "../../../shared/ui/table";
 import { TopBar } from "../../../shared/ui/top-bar";
-import { NO_FILTER, rangeIsBackwards, sentenceOf, type AuditFilter, type AuditRow } from "../model/auditApi";
+import { NO_FILTER, readFilter, rangeIsBackwards, sentenceOf, type AuditFilter, type AuditRow } from "../model/auditApi";
 import { useAudit, type AuditState } from "../model/useAudit";
 
 function Rows({ rows }: { rows: readonly AuditRow[] }) {
@@ -110,13 +111,14 @@ function Filters({ applied, onApply }: { applied: AuditFilter; onApply: (filter:
 }
 
 /** The Admin "Audit log" screen (ux-spec 6.10): who changed what, and when. Reading only; there is nothing to edit. */
-export function AuditScreen() {
-  const [filter, setFilter] = useState<AuditFilter>(NO_FILTER);
+export function AuditScreen({ search, onNavigate }: Addressed) {
+  const filter = useMemo(() => readFilter(search), [search]);
+  const setFilter = (next: AuditFilter) => onNavigate(withQuery("/admin/settings/audit-log", { from: next.fromDay, to: next.toDay, person: next.person }), { keepScroll: true });
   const { state, reload, more } = useAudit(filter);
   const filtered = filter.fromDay !== "" || filter.toDay !== "" || filter.person.trim() !== "";
   return (
     <>
-      <TopBar title="Audit log" loose tools={<Filters applied={filter} onApply={setFilter} />} />
+      <TopBar title="Audit log" loose tools={<Filters key={search} applied={filter} onApply={setFilter} />} />
       <div className="flex min-w-0 flex-1 flex-col bg-surface">
         <Body state={state} filtered={filtered} reload={reload} more={more} />
       </div>
