@@ -1,20 +1,17 @@
 import type { ModuleManifest } from "../types";
 
 /**
- * Starter `ModuleManifest` template for optional features (ADR 0005).
- *
- * Copy this directory to `modules/<your-module>/` and register its manifest in
- * `modules/registry.ts`. Never place core playback, scheduling, upload/Prepare,
- * Live Studio, auth, quota safety, or storage/DB provider pooling inside `modules/`.
+ * A small working module to copy (ADR 0005). It is not in `modules/server.ts` or `client.ts`,
+ * so it never ships; the tests run it. See README.md beside this file.
  */
 export const templateModuleManifest: ModuleManifest = {
-  id: "_template",
+  id: "template",
   schemaVersion: 1,
   version: "0.1.0",
-  displayName: "Example Optional Module",
-  description: "Starter template demonstrating versioned module registration.",
-  capabilities: ["public.read"],
-  apiPrefix: "/api/modules/_template",
-  navItems: [],
-  uiSlots: [],
+  displayName: "Example",
+  description: "Lets listeners send one short note.",
+  requires: [],
+  capabilities: ["public.write"],
+  apiPrefix: "/api/modules/template",
+  uiSlots: [{ slotId: "station.homeBlock", componentId: "note-box", title: "Send a note", order: 100 }],
 };

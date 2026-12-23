@@ -6,8 +6,8 @@ import type { UiSlotId } from "../../modules/types";
  * Every screen a person can reach, every menu entry and every place a controller or a module
  * can mount is listed here, once. Nothing else may add a menu entry or a mount point, and a test
  * (`tests/app/navigation.test.ts`) fails on an orphan route, a duplicate path, a menu bigger than its cap
- * or a slot that is not placed. Phase 5 modules add entries through their manifests, under the Settings
- * page "Modules", so the top level never grows.
+ * or a slot that is not placed. Optional modules never add entries: they fill slots, and "Listeners" shows
+ * only while one of them needs it (ux-spec section 9).
  */
 
 export type ShellId = "public" | "studio" | "admin";
@@ -20,6 +20,8 @@ export type NavEntry = {
   readonly group?: string;
   /** Second level (two levels at most). Shown under the entry while the person is inside it. */
   readonly children?: readonly NavEntry[];
+  /** In the menu only while an optional module fills this slot (the address always exists). */
+  readonly needsSlot?: UiSlotId;
 };
 
 /** Most top-level entries a shell menu may have. Chosen so the menu stays one short flat list (design guide section 7). */
@@ -61,10 +63,16 @@ export const NAVIGATION: Readonly<Record<ShellId, readonly NavEntry[]>> = {
     { id: "playlists", group: "Radio", label: "Playlists", path: "/admin/playlists" },
     { id: "schedule", label: "Schedule", path: "/admin/schedule" },
     { id: "users", group: "People", label: "DJs and users", path: "/admin/users" },
+    { id: "listeners", group: "People", label: "Listeners", path: "/admin/listeners", needsSlot: "admin.listeners" },
     { id: "history", group: "Station", label: "History", path: "/admin/history" },
     { id: "settings", group: "Station", label: "Settings", path: "/admin/settings", children: SETTINGS_PAGES },
   ],
 };
+
+/** A shell's menu as it shows now: entries that wait for a module appear once one fills their slot. */
+export function menuOf(shell: ShellId, filled: ReadonlySet<UiSlotId>): readonly NavEntry[] {
+  return NAVIGATION[shell].filter((entry) => entry.needsSlot === undefined || filled.has(entry.needsSlot));
+}
 
 /** The embeddable frame. It has no menu: it is one compact row that another site puts in an iframe. */
 export const EMBED_PATH = "/embed";
@@ -134,5 +142,8 @@ export const MODULE_SLOT_HOSTS: Readonly<Record<UiSlotId, ShellId>> = {
   "player.belowControls": "public",
   "station.homeBlock": "public",
   "studio.panel": "studio",
+  "admin.listeners": "admin",
   "admin.tab": "admin",
+  "replay.details": "public",
+  "library.track": "admin",
 };

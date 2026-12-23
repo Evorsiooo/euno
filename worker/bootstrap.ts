@@ -1,7 +1,10 @@
+import { SERVER_MODULES } from "../modules/server";
+import type { ServerModule } from "../modules/serverTypes";
 import type { Database } from "../platform/contracts";
 import { MigrationError, applyMigrations, type Migration } from "../platform/db/migrator";
 import { SecretStoreError, loadOrCreateSecret } from "../platform/db/generatedSecrets";
 import type { AppConfig } from "./config";
+import { moduleMigrations } from "./modules";
 
 /** The database could not be prepared. Retried on the next request; detail goes to server logs only. */
 export class BootstrapError extends Error {
@@ -15,6 +18,8 @@ export interface BootstrapOptions {
   readonly database: Database;
   readonly config: AppConfig;
   readonly migrations: readonly Migration[];
+  /** Their tables are made with the app's own. Default: every module in this version. */
+  readonly modules?: readonly ServerModule[];
   readonly log: (detail: string) => void;
   readonly nowFn?: () => number;
 }
@@ -27,7 +32,7 @@ export interface BootstrapOptions {
 export async function prepareConfig(options: BootstrapOptions): Promise<AppConfig> {
   const { database, config, log } = options;
   try {
-    await applyMigrations(database, options.migrations, {
+    await applyMigrations(database, [...options.migrations, ...moduleMigrations(options.modules ?? SERVER_MODULES)], {
       log,
       ...(options.nowFn === undefined ? {} : { nowFn: options.nowFn }),
     });

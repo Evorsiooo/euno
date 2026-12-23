@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useStation } from "../entities/station/station";
-import { NAVIGATION, type NavEntry, type ShellId } from "../navigation/registry";
+import { menuOf, NAVIGATION, type NavEntry, type ShellId } from "../navigation/registry";
+import { useFilledSlots } from "../widgets/module-slot";
 import { Drawer } from "../shared/ui/drawer";
 import { IconButton } from "../shared/ui/button";
 import { navigate } from "../navigation/location";
@@ -23,11 +24,12 @@ function isInside(pathname: string, entry: NavEntry): boolean {
 
 /** The menu of one shell, in groups. `children` also lists the second level under the entry the person is inside (the phone menu). */
 function ShellNav({ shell, pathname, children = false, onNavigate }: { shell: ShellId; pathname: string; children?: boolean; onNavigate?: () => void }) {
+  const menu = menuOf(shell, useFilledSlots());
   return (
     <nav aria-label="Main" className="flex min-w-0 flex-col gap-0.5 px-2 py-2">
-      {NAVIGATION[shell].map((entry, i) => (
+      {menu.map((entry, i) => (
         <div key={entry.id} className="flex min-w-0 flex-col gap-0.5">
-          {entry.group !== undefined && entry.group !== NAVIGATION[shell][i - 1]?.group ? <NavGroup label={entry.group} /> : null}
+          {entry.group !== undefined && entry.group !== menu[i - 1]?.group ? <NavGroup label={entry.group} /> : null}
           <NavLink path={entry.path} label={entry.label} current={pathname === entry.path || (!children && entry.children !== undefined && isInside(pathname, entry))} onNavigate={onNavigate} />
           {children && entry.children !== undefined && isInside(pathname, entry)
             ? entry.children.map((child) => (

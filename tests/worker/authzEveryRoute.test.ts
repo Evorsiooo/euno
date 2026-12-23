@@ -1,13 +1,19 @@
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { makePrincipal, type SessionPrincipal } from "../../platform/contracts";
+import { templateServerModule } from "../../modules/_template/server";
+import { SERVER_MODULES } from "../../modules/server";
 import { registerRoutes } from "../../worker/http/defineRoute";
+import { createModuleRoutes } from "../../worker/modules";
 import { createApiRoutes } from "../../worker/routes";
 import { TEST_HTTP_POLICY } from "./support/httpPolicy";
+import { makeServices } from "./support/services";
 
 type Bindings = Record<string, never>;
 
-const nonPublic = createApiRoutes<Bindings>().filter((route) => route.auth.mode === "required");
+// The modules that ship, and the template as a stand-in while there are none.
+const modules = createModuleRoutes<Bindings>(makeServices(), [templateServerModule, ...SERVER_MODULES]);
+const nonPublic = [...createApiRoutes<Bindings>(), ...modules].filter((route) => route.auth.mode === "required");
 
 /** Routes a signed-in account of any role uses on itself. */
 const ANY_ACCOUNT = ["GET /api/auth/session", "POST /api/auth/change-password"];

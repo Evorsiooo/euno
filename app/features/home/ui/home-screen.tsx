@@ -33,6 +33,8 @@ type Props = {
   readonly onRead?: (track: Heard) => void;
   readonly play: ReactNode;
   readonly scheduleLink: ReactNode;
+  /** After the station's own blocks: what optional modules add. */
+  readonly below?: ReactNode;
 };
 
 /** Hands what was read to whoever else names the track on air. */
@@ -83,6 +85,7 @@ export function HomeScreen(props: Props) {
           ) : (
             <Blocks settings={read.status === "ready" ? read.value : HOME_FALLBACK} {...props} />
           )}
+          {props.below}
         </div>
       </div>
     </>

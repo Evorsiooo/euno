@@ -133,6 +133,8 @@ const limitsOf = (state: LibraryListState) => (state.status === "ready" ? state.
 export type LibraryScreenProps = {
   addTracks?: ReactNode;
   uploads?: ReactNode;
+  /** Added under the open track's form (optional modules). */
+  trackExtra?: (trackId: string) => ReactNode;
   /** Uploads are on their way: leaving the screen asks first. */
   uploading?: boolean;
   reloadRef?: MutableRefObject<(() => void) | null>;
@@ -145,7 +147,7 @@ export type LibraryScreenProps = {
  * The Admin Library screen (ux-spec 5.2): find, edit and delete tracks. `addTracks` is the slot for the Add tracks button
  * and `uploads` the panel above the table (the Add tracks flow fills both). `reloadRef` receives the table's reload so the flow can refresh it.
  */
-export function LibraryScreen({ addTracks, uploads, uploading = false, reloadRef, search, onNavigate }: LibraryScreenProps) {
+export function LibraryScreen({ addTracks, uploads, trackExtra, uploading = false, reloadRef, search, onNavigate }: LibraryScreenProps) {
   const view = readView(search);
   const [typed, setTyped] = useState(view.q);
   useEffect(() => setTyped(view.q), [view.q]);
@@ -230,7 +232,7 @@ export function LibraryScreen({ addTracks, uploads, uploading = false, reloadRef
             openId={editing?.id ?? null}
           />
         </div>
-        <EditTrackPane track={editing} maxTagLength={limitsOf(state)?.maxTagLength} onClose={close} onSaved={reload} onDirty={setDirty} />
+        <EditTrackPane below={trackExtra} track={editing} maxTagLength={limitsOf(state)?.maxTagLength} onClose={close} onSaved={reload} onDirty={setDirty} />
         <LeaveDialog
           leave={leaving}
           dirty={dirty}

@@ -101,7 +101,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
   - `platform/contracts/` & `platform/adapters/` & `platform/db/` — Provider interfaces, Drizzle SQLite schema, and Cloudflare adapters (`ChannelCoordinator` SQLite Durable Object).
   - `platform/db/` — The Drizzle schema, the self-migrating `migrator.ts`, the generated-secrets store, and `bundledMigrations.ts` (generated: run `npm run db:bundle` after `drizzle-kit generate`).
   - `platform/settings/` — The admin setting groups: each setting's seed default and safety bounds. A new tuning number goes here, not into code ([multi-host.md](docs/architecture/multi-host.md), "Admin settings").
-  - `modules/` — Optional module contracts (`types.ts`), toggleable registry (`registry.ts`), and starter template (`_template/`).
+  - `modules/` — Optional modules: contracts (`types.ts`, `serverTypes.ts`, `clientTypes.ts`), rules (`registry.ts`), the two lists of what ships (`server.ts`, `client.ts`) and a working template ([`_template/README.md`](modules/_template/README.md): read it before writing a module). The app side is `worker/modules.ts` and `app/widgets/module-slot`.
   - `packages/client/` — `@euno/client` headless external-site SDK.
   - `worker/` — shared app: `config.ts` (checked settings), `app.ts` (`createApp(services, config)`), `services.ts` (usage and voice builders), secure-by-default `http/defineRoute.ts`, and `routes/`.
   - `hosts/` — one thin entry per host (`cloudflare/worker.ts`, `node/server.ts`): reads that host's bindings and settings, builds the services, calls `createApp`. No routes or rules.

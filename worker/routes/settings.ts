@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { hasPermission } from "../../platform/contracts";
-import { SERVER_GROUP, SETTINGS_GROUPS, SETTINGS_GROUP_KEYS, publicCacheControl, type SettingsGroupKey, type SettingsOf } from "../../platform/settings";
+import { SERVER_GROUP, SETTINGS_GROUPS, SETTINGS_GROUP_KEYS, publicCacheControl, type SettingsGroup, type SettingsGroupKey, type SettingsOf } from "../../platform/settings";
 import type { ImageRouteServices, ImageRuntime } from "./images";
 import { STATION_LOGO_OWNER } from "../../core";
 import { routeRateLimit } from "./rateLimitSeed";
@@ -11,6 +11,9 @@ export interface SettingsRuntime {
   get<K extends SettingsGroupKey>(key: K): Promise<SettingsOf<K>>;
   getAll(): Promise<{ readonly [K in SettingsGroupKey]: SettingsOf<K> }>;
   save<K extends SettingsGroupKey>(key: K, input: unknown): Promise<SettingsOf<K>>;
+  /** A group that is not built in: an optional module's own settings. */
+  read<T>(group: SettingsGroup<T>): Promise<T>;
+  write<T>(group: SettingsGroup<T>, input: unknown): Promise<T>;
 }
 
 export interface SettingsRouteServices<TBindings> {

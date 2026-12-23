@@ -34,6 +34,8 @@ export type StationSettings = {
   readonly typePreset: TypeChoice;
   /** The uploaded station logo, or null. */
   readonly logoUrl: string | null;
+  /** The ids of the optional modules the admin switched on. */
+  readonly modules: readonly string[];
 };
 
 /** What the screens use until the read answers, and when it never does. The same seed values the server starts from. */
@@ -47,6 +49,7 @@ export const STATION_FALLBACK: StationSettings = {
   themeDefault: DEFAULT_THEME_CHOICE,
   typePreset: DEFAULT_TYPE_CHOICE,
   logoUrl: null,
+  modules: [],
 };
 
 function textOr(value: unknown, fallback: string, allowEmpty = false): string {
@@ -66,7 +69,9 @@ export function stationFromAnswer(body: unknown): StationSettings {
   const chroma = numberOr(field(look, "accentChroma"), 0, MAX_ACCENT_CHROMA, STATION_FALLBACK.accentChroma);
   const readable = accentLabelContrast(hue, chroma) >= MIN_ACCENT_LABEL_CONTRAST;
   const logoUrl = field(body, "logoUrl");
+  const modules = field(body, "settings", "modules", "enabled");
   return {
+    modules: Array.isArray(modules) ? modules.filter((id): id is string => typeof id === "string") : STATION_FALLBACK.modules,
     logoUrl: typeof logoUrl === "string" ? logoUrl : null,
     name: textOr(field(station, "name"), STATION_FALLBACK.name),
     tagline: textOr(field(station, "tagline"), STATION_FALLBACK.tagline, true),

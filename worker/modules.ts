@@ -1,0 +1,116 @@
+import { z } from "zod";
+import type { ServerModule, ModuleContext } from "../modules/serverTypes";
+import { activeModules } from "../modules/registry";
+import type { Migration } from "../platform/db/migrator";
+import { hasPermission } from "../platform/contracts";
+import type { SettingsGroup } from "../platform/settings";
+import type { AppServices } from "./app";
+import { defineRoute, jsonError, type RegisteredRoute } from "./http/defineRoute";
+import { routeRateLimit } from "./routes/rateLimitSeed";
+
+/**
+ * Connects the optional modules to the app (ADR 0005): their tables, settings and routes, and
+ * the on/off switch. Nothing here knows any particular module.
+ */
+
+export function moduleMigrations(modules: readonly ServerModule[]): readonly Migration[] {
+  return modules.flatMap(({ manifest, migrations = [] }) => {
+    const stray = migrations.find((migration) => !migration.tag.startsWith(`${manifest.id}/`));
+    if (stray !== undefined) throw new Error(`Module ${manifest.id} has a migration tagged ${stray.tag}`);
+    return migrations;
+  });
+}
+
+async function isOn(services: AppServices, modules: readonly ServerModule[], id: string): Promise<boolean> {
+  try {
+    const switched = (await services.settings?.get("modules"))?.enabled ?? [];
+    return activeModules(modules, switched).some((module) => module.manifest.id === id);
+  } catch {
+    // Settings that cannot be read leave optional modules off.
+    return false;
+  }
+}
+
+/** The saved limit of a `module:<id>:<field>` scope, or null for any other scope. */
+export async function moduleLimit(
+  services: AppServices,
+  modules: readonly ServerModule[],
+  scope: string,
+): Promise<{ readonly maxRequests: number; readonly windowSeconds: number } | null> {
+  const [kind, id, field] = scope.split(":");
+  if (kind !== "module" || field === undefined) return null;
+  const group = modules.find((module) => module.manifest.id === id)?.settings;
+  if (group === undefined || services.settings === undefined || services.settings === null) return null;
+  const values = (await services.settings.read(group)) as Readonly<Record<string, unknown>>;
+  return (values[field] as { maxRequests: number; windowSeconds: number } | undefined) ?? null;
+}
+
+function contextFor(services: AppServices): ModuleContext {
+  return {
+    database: services.usage.database,
+    coordinator: services.coordinator,
+    storage: services.storage ?? null,
+    readSettings: <T>(group: SettingsGroup<T>) => (services.settings === undefined || services.settings === null ? Promise.resolve(group.defaults) : services.settings.read(group)),
+  };
+}
+
+const unavailable = (): Response => jsonError(503, "SERVICE_UNAVAILABLE", "Service unavailable");
+
+/** Admin read and save of one module's settings. They work while the module is off, so it can be set up first. */
+function settingsRoutes<TBindings>(services: AppServices, id: string, group: SettingsGroup<object>): readonly RegisteredRoute<TBindings>[] {
+  if (group.key !== `module-${id}`) throw new Error(`Module ${id} must name its settings module-${id}`);
+  const path = `/api/admin/settings/module-${id}` as const;
+  let fields: unknown = null;
+  return [
+    defineRoute({
+      method: "GET",
+      path,
+      auth: { mode: "required" },
+      authorize: ({ principal }) => hasPermission(principal, "admin:danger"),
+      rateLimit: routeRateLimit("admin.settings.read"),
+      inputSchema: z.object({}),
+      handler: async () => {
+        if (services.settings === undefined || services.settings === null) return unavailable();
+        // `form` is what the shared settings form draws itself from.
+        fields ??= z.toJSONSchema(group.schema as z.ZodType<unknown>, { unrepresentable: "any" }).properties ?? {};
+        const form = { key: group.key, fields, defaults: group.defaults };
+        return Response.json({ ok: true, settings: await services.settings.read(group), form });
+      },
+    }),
+    defineRoute({
+      method: "PUT",
+      path,
+      auth: { mode: "required" },
+      authorize: ({ principal }) => hasPermission(principal, "admin:danger"),
+      rateLimit: routeRateLimit("admin.settings.write"),
+      inputSchema: group.schema,
+      audit: () => ({ action: "settings.save", target: group.key }),
+      handler: async ({ input }) => {
+        if (services.settings === undefined || services.settings === null) return unavailable();
+        await services.settings.write(group, input);
+        return Response.json({ ok: true });
+      },
+    }),
+  ];
+}
+
+/** The module's own routes, each behind the switch. A path outside the module's prefix stops the start. */
+function ownRoutes<TBindings>(services: AppServices, modules: readonly ServerModule[], module: ServerModule): readonly RegisteredRoute<TBindings>[] {
+  const { id, apiPrefix } = module.manifest;
+  return (module.routes?.<TBindings>(contextFor(services)) ?? []).map((route) => {
+    if (!route.path.startsWith(`${apiPrefix}/`)) throw new Error(`Module ${id} has a route outside ${apiPrefix}: ${route.path}`);
+    return {
+      ...route,
+      dispatch: async (bindings, request, deps, ref) =>
+        (await isOn(services, modules, id)) ? route.dispatch(bindings, request, deps, ref) : jsonError(404, "NOT_FOUND", "Not found"),
+    };
+  });
+}
+
+/** Every route the modules add to the app. */
+export function createModuleRoutes<TBindings>(services: AppServices, modules: readonly ServerModule[]): readonly RegisteredRoute<TBindings>[] {
+  return modules.flatMap((module) => [
+    ...(module.settings === undefined ? [] : settingsRoutes<TBindings>(services, module.manifest.id, module.settings)),
+    ...ownRoutes<TBindings>(services, modules, module),
+  ]);
+}

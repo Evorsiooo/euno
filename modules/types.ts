@@ -1,15 +1,20 @@
-import type { UserRole } from "../platform/contracts";
+/**
+ * What an optional module says about itself (ADR 0005, decision 4). This file holds plain data
+ * only: the server part is in `serverTypes.ts`, the browser part in `clientTypes.ts`.
+ */
 
 /**
- * Named UI extension slots available to optional modules (ADR 0005).
- * Closed union prevents modules from injecting arbitrary global DOM outside
- * reviewed layout regions.
+ * The closed set of places a module may add to a screen (docs/ux-spec.md section 9). A module
+ * cannot add a menu entry or draw anywhere else.
  */
 export type UiSlotId =
   | "player.belowControls"
   | "station.homeBlock"
+  | "replay.details"
   | "studio.panel"
-  | "admin.tab";
+  | "admin.listeners"
+  | "admin.tab"
+  | "library.track";
 
 export type ModuleCapability =
   | "public.read"
@@ -17,29 +22,28 @@ export type ModuleCapability =
   | "studio.panel"
   | "admin.manage";
 
-export interface ModuleNavContribution {
-  readonly id: string;
-  readonly label: string;
-  readonly path: string;
-  readonly shell: "public" | "studio" | "admin";
-  readonly requiredRole: UserRole | "public";
-}
-
 export interface ModuleUiSlotContribution {
   readonly slotId: UiSlotId;
+  /** Looked up in the module's browser part. */
   readonly componentId: string;
+  /** Heading shown above the component. */
   readonly title: string;
+  /** Lower comes first when several modules fill the same slot. */
   readonly order: number;
 }
 
 export interface ModuleManifest {
+  /** Lower-case words joined by `-`. Also the folder name and the API prefix. Never changes once released. */
   readonly id: string;
   readonly schemaVersion: 1;
   readonly version: string;
+  /** Shown on the Modules page. */
   readonly displayName: string;
   readonly description: string;
+  /** Ids of modules that must be on for this one to work. */
+  readonly requires: readonly string[];
+  /** For people only: nothing checks it. Access is set on each route. */
   readonly capabilities: readonly ModuleCapability[];
   readonly apiPrefix: `/api/modules/${string}`;
-  readonly navItems: readonly ModuleNavContribution[];
   readonly uiSlots: readonly ModuleUiSlotContribution[];
 }

@@ -78,6 +78,9 @@ export default tseslint.config(
         { type: "platform-db", pattern: "platform/db", partialMatch: false },
         { type: "platform-settings", pattern: "platform/settings", partialMatch: false },
         { type: "platform-adapters", pattern: "platform/adapters/*", partialMatch: false },
+        { type: "module-server", pattern: "modules/*/server", capture: ["moduleName"], partialMatch: false },
+        { type: "module-ui", pattern: "modules/*/ui", capture: ["moduleName"], partialMatch: false },
+        { type: "module-model", pattern: "modules/*/model", capture: ["moduleName"], partialMatch: false },
         {
           type: "modules-impl",
           pattern: "modules/*",
@@ -85,6 +88,8 @@ export default tseslint.config(
           partialMatch: false,
         },
         { type: "modules-meta", pattern: "modules/{types,registry}.ts", mode: "full" },
+        { type: "modules-server-list", pattern: "modules/{server,serverTypes}.ts", mode: "full" },
+        { type: "modules-client-list", pattern: "modules/{client,clientTypes}.ts", mode: "full" },
         { type: "packages-client", pattern: "packages/client/src", partialMatch: false },
         { type: "worker-http", pattern: ["worker/http/*", "worker/http"], partialMatch: false },
         { type: "worker-routes", pattern: ["worker/routes/*", "worker/routes"], partialMatch: false },
@@ -170,20 +175,52 @@ export default tseslint.config(
             },
             {
               from: { element: { type: "modules-meta" } },
-              allow: { to: { element: { types: ["core", "platform-contracts", "modules-meta"] } } },
+              allow: [
+                { to: { element: { types: ["core", "platform-contracts", "modules-meta"] } } },
+              ],
+            },
+            {
+              from: { element: { type: "modules-server-list" } },
+              allow: [
+                { to: { element: { types: ["core", "platform-contracts", "platform-settings", "worker-http", "modules-meta", "modules-server-list", "module-server", "modules-impl"] } } },
+              ],
+            },
+            {
+              from: { element: { type: "modules-client-list" } },
+              allow: [
+                { to: { element: { types: ["core", "modules-meta", "modules-client-list", "module-ui", "modules-impl"] } } },
+              ],
+            },
+            {
+              from: { element: { type: "module-server" } },
+              allow: [
+                { to: { element: { types: ["core", "platform-contracts", "platform-settings", "worker-http", "modules-meta", "modules-server-list"] } } },
+                { to: { element: { type: "module-server", captured: { moduleName: "{{ from.element.captured.moduleName }}" } } } },
+                { to: { element: { type: "modules-impl", captured: { moduleName: "{{ from.element.captured.moduleName }}" } } } },
+              ],
+            },
+            {
+              from: { element: { type: "module-ui" } },
+              allow: [
+                { to: { element: { types: ["core", "app-shared", "app-entities", "modules-meta", "modules-client-list"] } } },
+                { to: { element: { type: "module-ui", captured: { moduleName: "{{ from.element.captured.moduleName }}" } } } },
+                { to: { element: { type: "module-model", captured: { moduleName: "{{ from.element.captured.moduleName }}" } } } },
+                { to: { element: { type: "modules-impl", captured: { moduleName: "{{ from.element.captured.moduleName }}" } } } },
+              ],
+            },
+            {
+              from: { element: { type: "module-model" } },
+              allow: [
+                { to: { element: { types: ["core", "app-entities", "modules-meta"] } } },
+                { to: { element: { type: "module-model", captured: { moduleName: "{{ from.element.captured.moduleName }}" } } } },
+                { to: { element: { type: "modules-impl", captured: { moduleName: "{{ from.element.captured.moduleName }}" } } } },
+              ],
             },
             {
               from: { element: { type: "modules-impl" } },
               allow: [
                 { to: { element: { types: ["core", "platform-contracts", "modules-meta"] } } },
-                {
-                  to: {
-                    element: {
-                      type: "modules-impl",
-                      captured: { moduleName: "{{ from.element.captured.moduleName }}" },
-                    },
-                  },
-                },
+                { to: { element: { type: "modules-impl", captured: { moduleName: "{{ from.element.captured.moduleName }}" } } } },
               ],
             },
             {
@@ -229,6 +266,7 @@ export default tseslint.config(
                       "platform-db",
                       "platform-settings",
                       "platform-adapters",
+                      "modules-server-list",
                       "modules-meta",
                       "worker-http",
                       "worker-routes",
@@ -313,6 +351,7 @@ export default tseslint.config(
                   element: {
                     types: [
                       "core",
+                      "modules-client-list",
                       "modules-meta",
                       "app-shared",
                       "app-entities",
@@ -363,6 +402,7 @@ export default tseslint.config(
                   element: {
                     types: [
                       "core",
+                      "modules-client-list",
                       "modules-meta",
                       "packages-client",
                       "app-shared",
@@ -391,6 +431,11 @@ export default tseslint.config(
                       "platform-db",
                       "platform-settings",
                       "platform-adapters",
+                      "modules-server-list",
+                      "modules-client-list",
+                      "module-server",
+                      "module-ui",
+                      "module-model",
                       "modules-meta",
                       "modules-impl",
                       "packages-client",
@@ -524,6 +569,8 @@ export default tseslint.config(
       "app/widgets/**/*.tsx",
       "app/shells/**/*.ts",
       "app/shells/**/*.tsx",
+      "modules/*/ui/**/*.ts",
+      "modules/*/ui/**/*.tsx",
     ],
     rules: {
       "no-restricted-globals": ["error", "fetch", "XMLHttpRequest", "WebSocket", "EventSource"],

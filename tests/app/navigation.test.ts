@@ -4,6 +4,7 @@ import {
   CHILD_CAP,
   EMBED_PATH,
   findRoute,
+  menuOf,
   FRAME_SLOTS,
   MODULE_SLOT_HOSTS,
   NAVIGATION,
@@ -29,10 +30,15 @@ describe("closed navigation registry", () => {
     }
   });
 
+  it("shows Listeners only while a module fills it", () => {
+    expect(menuOf("admin", new Set()).map((e) => e.label)).not.toContain("Listeners");
+    expect(menuOf("admin", new Set(["admin.listeners"])).map((e) => e.label)).toContain("Listeners");
+  });
+
   it("matches the menus written in docs/ux-spec.md", () => {
     expect(NAVIGATION.public.map((e) => e.label)).toEqual(["Home", "Schedule", "Replays"]);
     expect(NAVIGATION.studio.map((e) => e.label)).toEqual(["Live", "Audio check", "Replays"]);
-    expect(NAVIGATION.admin.map((e) => e.label)).toEqual(["Overview", "Library", "Playlists", "Schedule", "DJs and users", "History", "Settings"]);
+    expect(NAVIGATION.admin.map((e) => e.label)).toEqual(["Overview", "Library", "Playlists", "Schedule", "DJs and users", "Listeners", "History", "Settings"]);
     const settings = NAVIGATION.admin.find((e) => e.id === "settings");
     expect(settings?.children?.map((e) => e.label)).toEqual([
       "Station",
@@ -78,6 +84,6 @@ describe("closed navigation registry", () => {
 
   it("places every frame slot and every module slot", () => {
     expect(Object.keys(FRAME_SLOTS).sort()).toEqual(["embed.player", "player.bar", "shell.account", "studio.session"]);
-    expect(Object.keys(MODULE_SLOT_HOSTS).sort()).toEqual(["admin.tab", "player.belowControls", "station.homeBlock", "studio.panel"]);
+    expect(Object.keys(MODULE_SLOT_HOSTS).sort()).toEqual(["admin.listeners", "admin.tab", "library.track", "player.belowControls", "replay.details", "station.homeBlock", "studio.panel"]);
   });
 });

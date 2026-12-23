@@ -426,7 +426,7 @@ The reference's song ratings and reports pages have no Euno screen: they belong 
 - **Exit gate:** Disabling or removing all optional modules leaves `core/` and Phases 1–4 building and passing cleanly, plus isolated adversarial review.
 
 ### Phase 5 checklist
-- [ ] `ModuleManifest` (id, version, permissions, schema, routes, UI slots) and one registry (ADR5.4)
+- [x] `ModuleManifest` (id, version, permissions, schema, routes, UI slots) and one registry (ADR5.4) Built: `modules/` (how to write one: [modules/_template](../modules/_template/README.md)), each module with its own switch (all start off), tables, admin settings and routes
 - [ ] `lyrics`: uploaded LRC and TTML, LRCLIB, `LyricsProvider`; shown in the full tier (F6, ADR1.4)
 - [ ] `reactions`: like and dislike per track and replay, rate limited (F6)
 - [ ] `requests`: searchable list, per-playlist toggle, cooldowns, repeat checks (F6)
@@ -439,7 +439,7 @@ The reference's song ratings and reports pages have no Euno screen: they belong 
 - [ ] `mcp`: Streamable HTTP, OAuth 2.1 with PKCE, DCR and CIMD, scopes, validation, rate limits, `via: "ai"` audit, `check_radio`, `ask_for_image`, single-use codes, SSRF block and byte cap (F6, ADR4.4)
 - [ ] `compliance`: separation caps, SoundExchange, PRO, PPL, SACEM and ATH exports, geo-blocking, cookie-consent hook, DMCA takedown and counter-notice (F6)
 - [ ] `importers`: Bulk Ingest API with its own tokens, AzuraCast migration with a report of what is not supported (F6, ADR2.4)
-- [ ] Module screens are written in the screen plan before they are built (UX, ADR5.1)
+- [x] Module screens are written in the screen plan before they are built (UX, ADR5.1) ([ux-spec section 9](ux-spec.md#9-optional-modules))
 - [ ] With every module off or removed, the base app builds and passes; independent review verified each box (ADR5.5)
 
 ## Host Tests & Deploy Buttons (after Phase 5, when the whole site is built)

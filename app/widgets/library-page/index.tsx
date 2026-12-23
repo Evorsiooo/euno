@@ -1,6 +1,7 @@
 /** The Library with its Add tracks flow: the button, the progress panel and file drops share one upload queue, and added tracks refresh the table. */
 import { useRef } from "react";
 import { LibraryScreen, type LibraryScreenProps } from "../../features/library/ui/library-screen";
+import { ModuleSlot } from "../module-slot";
 import { useUploadQueue } from "../../features/library-upload/model/useUploadQueue";
 import { AddTracksButton, DropArea, UploadPanel } from "../../features/library-upload/ui/upload-panel";
 
@@ -13,6 +14,7 @@ export function LibraryPage({ search, onNavigate }: Pick<LibraryScreenProps, "se
         search={search}
         onNavigate={onNavigate}
         reloadRef={reload}
+        trackExtra={(trackId) => <ModuleSlot id="library.track" trackId={trackId} />}
         addTracks={<AddTracksButton onChoose={queue.add} />}
         uploading={queue.busy}
         uploads={<UploadPanel rows={queue.rows} reports={queue.reports} importing={queue.importing} onRetry={queue.retry} onRetryAll={queue.retryAll} onCancel={queue.cancel} onClear={queue.clear} />}

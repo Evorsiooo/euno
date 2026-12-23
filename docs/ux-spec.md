@@ -1,6 +1,6 @@
 # UX spec: screens and task flows
 
-The written screen plan for Public, Studio and Admin (ADR 0005, decision 1). Screens of optional modules (Phase 5) are specified when each module is built. Rules for how to design and word each screen are in [design-guide.md](design-guide.md); features are in [features.md](features.md). If this file and an ADR disagree, the ADR wins; fix this file.
+The written screen plan for Public, Studio and Admin (ADR 0005, decision 1). Screens of optional modules (Phase 5) are in [section 9](#9-optional-modules). Rules for how to design and word each screen are in [design-guide.md](design-guide.md); features are in [features.md](features.md). If this file and an ADR disagree, the ADR wins; fix this file.
 
 **Labels.** *Decided* is our choice, made here. *INFERRED* is judgment with no source. *UNKNOWN* is not checked or not settled yet. Names of other tools' menus come from [design-guide section 10](design-guide.md#10-what-comparable-tools-teach-us). Phase 3 built only the empty shells, tokens and shared blocks, and the screens below are built in Phase 4.
 
@@ -143,7 +143,7 @@ A switch in Live: "Simple" and "DJ desk". The desk adds two decks (track, time, 
 
 ## 5. Admin: navigation and overview (admin mode)
 
-Navigation, in this order (Decided, from design-guide 10.2; 7 top-level items): **Overview, Library, Playlists, Schedule, DJs and users, History, Settings**. **Settings** has these pages (two levels in all): Station, Appearance, Homepage, Storage, Voice, Studio defaults, Limits and usage, Rotation, Advanced, Audit log, Updates. Optional modules add their pages under a **Modules** page in Settings (listed in section 7), so the top level never grows.
+Navigation, in this order (Decided, from design-guide 10.2; 7 top-level items): **Overview, Library, Playlists, Schedule, DJs and users, History, Settings**. **Settings** has these pages (two levels in all): Station, Appearance, Homepage, Storage, Voice, Studio defaults, Limits and usage, Rotation, Advanced, Audit log, Updates. Optional modules never add menu entries of their own: where their screens go is in section 9.
 
 ### 5.1 Overview
 - **Purpose:** know the station's state; finish setup.
@@ -227,9 +227,10 @@ All Settings pages share one form pattern: grouped fields with a visible label a
 Public:  Home | Schedule | Replays          (+ Player bar, Now playing, Embed)
 Account: Sign in | Use a reset code | /setup  (own layout)
 Studio:  Live (Simple, DJ desk) | Audio check | Replays   (+ On air bar everywhere)
-Admin:   Overview | Library | Playlists | Schedule | DJs and users | History | Settings
+Admin:   Overview | Library | Playlists | Schedule | DJs and users | Listeners* | History | Settings
          Settings: Station | Appearance | Homepage | Storage | Voice | Studio defaults |
                    Limits and usage | Rotation | Advanced | Audit log | Updates | Modules
+* only while a module that is on has something to show there
 ```
 
 ## 8. What this spec leaves open
@@ -238,3 +239,48 @@ No product questions are open (see [open-questions.md](open-questions.md)). Fact
 - **UNKNOWN:** the Studio patterns (on-air bar, shortcuts, pad behaviour) need a check with a real DJ before Phase 4 step 4 builds them ([design-guide section 9](design-guide.md#9-known-gaps)).
 - **UNKNOWN:** which font gives live numbers equal-width digits (DM Sans does not, measured by the build thread).
 - **UNKNOWN:** audio inside an iframe and the Media Session controls on real phones (the real-device list in the roadmap).
+
+## 9. Optional modules
+
+Decided 2026-12-23. A module adds to screens that already exist. It never adds a menu entry, so the menus do not grow with each module.
+
+### 9.1 Switching modules on (Settings, Modules)
+- **Purpose:** choose which extras the station has.
+- **Path:** each module has a switch, one line saying what it does, and its settings, closed until opened. **All modules start off.**
+- **Main action:** Save changes (the bar of every Settings page). Turning a module on also turns on the modules it needs; turning one off turns off the modules that need it.
+- **Off:** the module shows nowhere and its addresses answer "Not found". What it stored is kept.
+- **States:** loading skeleton; "No modules yet" when this version has none; "Could not load these settings" with Try again; "Could not save. Try again."
+
+### 9.2 Where a module can appear
+
+| Place | For | Slot |
+|---|---|---|
+| Now playing dialog, under the controls | things about the track playing | `player.belowControls` |
+| A replay's page, under its tracks | the same, for a replay | `replay.details` |
+| Home, after the station's own blocks | things a listener does | `station.homeBlock` |
+| Studio Live page, above the schedule | what a DJ handles during a show | `studio.panel` |
+| Admin **Listeners** page | what listeners did or sent | `admin.listeners` |
+| Library, under the open track's details | things that belong to one track | `library.track` |
+| The module's part of Settings, Modules | setup that is not a plain number | `admin.tab` |
+
+A slot with nothing on it draws nothing. Each block has a heading, and follows section 1: loading, empty, filled, error. A block that fails leaves the rest of the screen working. Listener blocks stay calm: no block has a primary button, so Play stays the one main action.
+
+### 9.3 Screens of each module
+
+Each is a plan; the build thread fills in exact words and may improve a flow, then updates this section. An **empty** state that is not listed here means the block is not shown.
+
+| Module | Where and what | Empty and special states |
+|---|---|---|
+| Lyrics | *Now playing:* the words, the current line marked and kept in view (full quality only). *Library track:* upload or remove an LRC or TTML file. *Modules:* whether to ask LRCLIB. | No words for this track: nothing is shown to listeners; the track shows "No lyrics yet". |
+| Reactions | *Now playing and replay page:* Like and Dislike, pressed state shown; pressing again takes it back. *Library track:* the two counts. | Too many presses: "Try again in a moment." |
+| Requests | *Home:* "Request a song" opens a searchable list; each row has Request. *Studio:* waiting requests with Play next and Remove. *Modules:* which playlists can be requested from, and the waiting times. | No match: "No songs match." A refused request says when to try again, never why in detail. |
+| Reports | *Now playing and replay page:* "Report a problem" opens a short form (what is wrong: sound, mix, track details; a note). *Listeners:* newest first, New or Done, Mute sender. | Listeners: "No reports." After sending: "Thank you. The station has your report." |
+| Analytics | *Listeners:* listening now, peak and listening hours for a chosen period, then regions as a table. No map, no personal data. | "No listening recorded yet." |
+| Smarter Auto-DJ | *Modules only:* how much likes and busy hours count. Nothing else changes on screen. | |
+| Call-ins | *Home:* "Call the show", only while a DJ takes calls; asks for a name, then for the microphone. *Studio:* "Take calls" switch, the waiting callers, Put on air, Mute, End call. | Studio: "No one is waiting." Caller: "Waiting for the DJ." then "You are on air." with Leave. |
+| Chat | *Home:* the messages and a box to write, names chosen by the sender. *Studio:* the same with Delete and Mute on each message. *Listeners:* muted people, with Unmute. | "No messages yet." Refused message: "Your message was not sent." |
+| Webhooks | *Modules:* the addresses, which events each gets, a Discord preset, Send test, last result. | "No webhooks yet." with Add. |
+| AI control | *Modules:* the address to connect, connected apps with their rights and Disconnect. Connecting opens a plain screen like sign-in that lists the rights asked and has Allow and Cancel; the build thread adds that address to the navigation registry. Changes show in the Audit log as made by AI. | "Nothing is connected." |
+| Legal | *Modules:* separation limits, report exports for a date range, blocked countries. *Library track:* Take down and Restore. *Listeners:* takedown and counter-notices. *Every public screen:* a cookie question only if something needs consent. | Exports: "Nothing was played in this period." |
+| Import | *Modules:* access keys for the upload service, and moving from AzuraCast: choose a backup or give its address, then a report of what came over and what did not. | "Nothing imported yet." |
+
