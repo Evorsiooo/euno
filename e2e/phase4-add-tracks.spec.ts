@@ -137,6 +137,30 @@ test.describe("add tracks", () => {
   });
 });
 
+test("the screen says where to drop while files are held over it", async ({ page }) => {
+  await serve(page);
+  await openPage(page, "/admin/library", { width: 1280, height: 800 }, "light");
+  const files = await page.evaluateHandle(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([new Uint8Array(4)], "song.mp3", { type: "audio/mpeg" }));
+    return transfer;
+  });
+  const heading = page.getByRole("heading", { level: 1, name: "Library" });
+  await expect(page.getByTestId("drop-overlay")).toHaveCount(0);
+  await heading.dispatchEvent("dragover", { dataTransfer: files });
+  await expect(page.getByTestId("drop-overlay")).toContainText("Drop to add tracks");
+  await heading.dispatchEvent("dragleave", { dataTransfer: files });
+  await expect(page.getByTestId("drop-overlay")).toHaveCount(0);
+  // Dragged text is not a file: nothing is offered.
+  const text = await page.evaluateHandle(() => {
+    const transfer = new DataTransfer();
+    transfer.setData("text/plain", "words");
+    return transfer;
+  });
+  await heading.dispatchEvent("dragover", { dataTransfer: text });
+  await expect(page.getByTestId("drop-overlay")).toHaveCount(0);
+});
+
 test.describe("playlist file", () => {
   test("a playlist file added with its audio makes a playlist and reports what matched", async ({ page }) => {
     const seen = await serve(page);

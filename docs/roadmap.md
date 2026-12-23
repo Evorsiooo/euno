@@ -332,10 +332,10 @@ Review findings for step 3:
 - [ ] Unplugging headphones pauses playback (DG7, AGENTS). Nothing listens for a device change; whether browsers pause by themselves is UNKNOWN until tried on real devices. Choosing the output device, also in DG7, is not built.
 - [ ] Browser tests check visual stability with animations disabled (ADR 0005, lock 5). Not built.
 - [ ] Usage metrics `storage.bytes` and `voice.egress_bytes` (multi-host, ADR3.5) are not counted: count them or take them out of the docs.
-- [ ] Overview rows each link somewhere, or the design guide says one link per list (DG page shapes).
+- [x] Overview rows each link somewhere, or the design guide says one link per list (DG page shapes). Built: every row opens the screen that handles it.
 - [ ] Exact start for a track with no lead-in: it is still started by a timer; needs decoded audio buffers (RM P2 step 9).
 - [ ] Listener live EQ/FX and full meters at full quality (features, ADR1.3).
-- [ ] Add tracks: a drag overlay, and reading each file once instead of twice to save memory (R pr-78).
+- [x] Add tracks: a drag overlay, and reading each file once instead of twice to save memory (R pr-78). Built: mp3 and m4a are read once. WAV, FLAC, Ogg and WebM are still read a second time to convert them, with only one copy in memory at a time.
 
 #### Phase 4 exit gate
 - [x] 401 and 403 matrix over every non-public route (ADR5.5) `tests/worker/authzEveryRoute.test.ts` asks every route.

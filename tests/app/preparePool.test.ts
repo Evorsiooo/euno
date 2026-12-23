@@ -78,6 +78,15 @@ const code = async (p: Promise<unknown>): Promise<string> =>
   );
 
 describe("prepare pool", () => {
+  it("uses the bytes it is given instead of reading the file again", async () => {
+    const { pool, workers } = rig();
+    const held = file();
+    held.arrayBuffer = () => Promise.reject(new Error("read again"));
+    const done = pool.analyze(held, new AbortController().signal, new ArrayBuffer(4));
+    await tick();
+    workers[0]?.reply({ ok: true, analysis: ANALYSIS });
+    expect(await done).toEqual(ANALYSIS);
+  });
   it("decodes, sends the channels to a worker with the analysis numbers only, and returns its answer", async () => {
     const { pool, workers } = rig();
     const done = pool.analyze(file(), new AbortController().signal);

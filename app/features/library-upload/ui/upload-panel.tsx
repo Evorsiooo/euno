@@ -37,22 +37,42 @@ export function AddTracksButton({ onChoose }: { onChoose: (files: readonly File[
   );
 }
 
-/** Lets files and folders be dropped anywhere on the screen. A drop that holds no files does nothing. */
+/**
+ * Lets files and folders be dropped anywhere on the screen, and says so while files are held over it. A drop that holds
+ * no files does nothing.
+ */
 export function DropArea({ onChoose, children }: { onChoose: (files: readonly File[]) => void; children: ReactNode }) {
+  const [over, setOver] = useState(false);
   const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes("Files");
   return (
     <div
-      className="flex min-w-0 flex-1 flex-col"
+      className="relative flex min-w-0 flex-1 flex-col"
       onDragOver={(event) => {
-        if (hasFiles(event)) event.preventDefault();
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={(event) => {
+        // Moving between the things inside the area leaves one and enters another: that is still over the area.
+        if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setOver(false);
       }}
       onDrop={(event) => {
+        setOver(false);
         if (!hasFiles(event)) return;
         event.preventDefault();
         void droppedFiles(event.dataTransfer).then((files) => (files.length > 0 ? onChoose(files) : undefined));
       }}
     >
       {children}
+      {over ? (
+        // Only a picture of what will happen: the Add tracks button does the same for a keyboard or a screen reader.
+        <div aria-hidden="true" data-testid="drop-overlay" className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-canvas/80 p-4">
+          <p className="flex items-center gap-2 rounded-surface border-2 border-dashed border-ink bg-surface px-6 py-5 text-title font-semibold text-fg">
+            <Icon name="plus" className="size-5" />
+            Drop to add tracks
+          </p>
+        </div>
+      ) : null}
     </div>
   );
 }
