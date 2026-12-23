@@ -134,3 +134,12 @@ for (const theme of THEMES) {
     });
   }
 }
+
+test("the Settings menu entry opens Station, and Back does not return to it", async ({ page }) => {
+  await mock(page);
+  await openPage(page, "/admin", { width: 1280 }, "light");
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/settings\/station$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/admin$/);
+});

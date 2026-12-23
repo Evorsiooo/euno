@@ -1,3 +1,4 @@
+import { dateTimeText } from "../../../shared/ui/time";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { withQuery, type Addressed } from "../../../shared/ui/address";
 import { Button } from "../../../shared/ui/button";
@@ -27,7 +28,7 @@ function Rows({ rows }: { rows: readonly Play[] }) {
         {rows.map((play) => (
           <TableRow key={play.startedAtUtcMs}>
             <TableCell className="text-fg-muted">
-              <time dateTime={new Date(play.startedAtUtcMs).toISOString()}>{new Date(play.startedAtUtcMs).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}</time>
+              <time dateTime={new Date(play.startedAtUtcMs).toISOString()}>{dateTimeText(play.startedAtUtcMs)}</time>
             </TableCell>
             <TableCell className="font-semibold break-anywhere">
               {play.title}

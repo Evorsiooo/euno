@@ -2,7 +2,7 @@
  * Where optional modules appear on a screen (ux-spec 9). A slot with nothing switched on draws nothing.
  * A module's code is fetched only when its slot is on screen.
  */
-import { Component, lazy, Suspense, useEffect, useRef, useState, type ComponentType, type LazyExoticComponent, type ReactNode } from "react";
+import { Component, Fragment, lazy, Suspense, useEffect, useRef, useState, type ComponentType, type LazyExoticComponent, type ReactNode } from "react";
 import { CLIENT_MODULES } from "../../../modules/client";
 import type { ClientModule, ModuleSlotProps } from "../../../modules/clientTypes";
 import { activeModules, slotItems } from "../../../modules/registry";
@@ -103,11 +103,13 @@ type Props = ModuleSlotProps & {
   readonly id: UiSlotId;
   /** Only this module's part (the Modules page shows one module at a time, switched on or not). */
   readonly only?: string;
+  /** Without a heading of its own: the part draws the whole screen. */
+  readonly bare?: boolean;
   /** What shows when nothing fills the slot. */
   readonly empty?: ReactNode;
 };
 
-export function ModuleSlot({ id, only, empty = null, ...props }: Props) {
+export function ModuleSlot({ id, only, bare = false, empty = null, ...props }: Props) {
   const { modules: switchedOn } = useStation();
   const shown = only === undefined ? activeModules(CLIENT_MODULES, switchedOn) : CLIENT_MODULES.filter((module) => module.manifest.id === only);
   const items = slotItems(shown, id);
@@ -116,14 +118,21 @@ export function ModuleSlot({ id, only, empty = null, ...props }: Props) {
     <>
       {items.map((item) => {
         const Part = componentOf(shown, item.moduleId, item.componentId);
-        return Part === null ? null : (
-          // A part with nothing to show marks itself `data-module-empty`, and its heading goes with it.
-          <Section key={`${item.moduleId}/${item.componentId}`} title={item.title} className="has-data-module-empty:hidden">
-            <Contain>
-              <Suspense fallback={<Skeleton className="h-touch w-full" />}>
-                <Part {...props} />
-              </Suspense>
-            </Contain>
+        if (Part === null) return null;
+        const key = `${item.moduleId}/${item.componentId}`;
+        const part = (
+          <Contain>
+            <Suspense fallback={<Skeleton className="h-touch w-full" />}>
+              <Part {...props} />
+            </Suspense>
+          </Contain>
+        );
+        // A part with nothing to show marks itself `data-module-empty`, and its heading goes with it.
+        return bare ? (
+          <Fragment key={key}>{part}</Fragment>
+        ) : (
+          <Section key={key} title={item.title} className="has-data-module-empty:hidden">
+            {part}
           </Section>
         );
       })}

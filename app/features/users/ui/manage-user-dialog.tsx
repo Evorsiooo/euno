@@ -1,3 +1,4 @@
+import { dateTimeText } from "../../../shared/ui/time";
 import { useState } from "react";
 import type { UserRole } from "../../../entities/session/roles";
 import { Button } from "../../../shared/ui/button";
@@ -61,7 +62,7 @@ function ResetSection({ user }: { user: UserRow }) {
       ) : (
         <>
           <p className="min-w-0 rounded-control bg-surface-muted p-3 font-mono text-heading break-anywhere text-fg select-all">{issued.code}</p>
-          <p className="text-body text-fg-muted">This code is shown once. It works one time and expires at {new Date(issued.expiresAtUtcMs).toLocaleString()}.</p>
+          <p className="text-body text-fg-muted">This code is shown once. It works one time and expires at {dateTimeText(issued.expiresAtUtcMs)}.</p>
           {copied ? <Notice tone="synced">Code copied.</Notice> : null}
           {copyFailed ? <Notice tone="warn">Could not copy. Select the code and copy it by hand.</Notice> : null}
           <Button variant="secondary" onClick={() => copy(issued.code)} className="self-start">

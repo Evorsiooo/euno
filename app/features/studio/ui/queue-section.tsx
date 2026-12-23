@@ -1,3 +1,4 @@
+import { timeText } from "../../../shared/ui/time";
 import { useState } from "react";
 import { Button, IconButton } from "../../../shared/ui/button";
 import { Skeleton } from "../../../shared/ui/loading";
@@ -6,22 +7,13 @@ import { Notice } from "../../../shared/ui/notice";
 import { ErrorState } from "../../../shared/ui/states";
 import { Panel } from "../../../shared/ui/workspace";
 import type { Queue, QueueTrack } from "../model/queueApi";
-import { clockText, useNow } from "../model/show";
+import { timing } from "../model/timing";
+import { useNow } from "../model/show";
 import { keyHint, useShortcut } from "../model/shortcuts";
 import type { QueueState } from "../model/useQueue";
 
 const nameOf = (track: QueueTrack): string => (track.artist === "" ? track.title : `${track.artist}, ${track.title}`);
 
-const timeOfDay = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", hour12: false });
-
-/** Time left, and what the DJ can talk over: the intro still to go, or how far away the outro is. */
-function timing(track: QueueTrack, nowMs: number): string {
-  const into = nowMs - track.startUtcMs;
-  const left = `${clockText(track.durationMs - into)} left`;
-  if (track.introEndsInMs !== null && into < track.introEndsInMs) return `${left}. Intro ends in ${clockText(track.introEndsInMs - into)}.`;
-  if (track.outroStartsInMs === null) return left;
-  return into < track.outroStartsInMs ? `${left}. Outro in ${clockText(track.outroStartsInMs - into)}.` : `${left}. Outro.`;
-}
 
 type NowPlayingProps = { track: QueueTrack; queue: Queue; busy: boolean; change: QueueState["change"] };
 
@@ -64,7 +56,7 @@ function Upcoming({ tracks, offsetMs, paused, busy, change }: UpcomingProps) {
         const name = nameOf(track);
         const first = index === 0 || tracks[index - 1]?.changeable !== true;
         const act = (type: string, payload: Record<string, unknown>) => () => void change({ type, payload });
-        const starts = timeOfDay.format(track.startUtcMs - offsetMs);
+        const starts = timeText(track.startUtcMs - offsetMs);
         return (
           <li
             key={track.itemId}

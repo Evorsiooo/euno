@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, type ComponentType, type Re
 import { SchedulePage } from "./features/schedule-public/ui/schedule-page";
 import { Replays } from "./widgets/replays";
 import { AuthPage } from "./widgets/auth-page";
+import { ConnectPage } from "./widgets/connect-page";
 import { navigate, usePathname, useSearch } from "./navigation/location";
 import { CUSTOM_PAGES, type CustomPage } from "./customPages";
 import { findRoute } from "./navigation/registry";
@@ -86,6 +87,12 @@ function ReplaysPage() {
   return <Replays search={useSearch()} onNavigate={navigate} />;
 }
 
+/** Settings has no screen of its own: the menu entry opens its first page, which takes its place in the history. */
+function SettingsStart() {
+  useEffect(() => navigate("/admin/settings/station", { replace: true }), []);
+  return null;
+}
+
 /** The screens built so far, by address. Every other address still shows the empty frame (Phase 4 builds them one step at a time). */
 const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/": () => <Home onNavigate={navigate} />,
@@ -100,6 +107,7 @@ const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/admin/users": () => <UsersRoute />,
   "/admin/history": () => <HistoryRoute />,
   "/admin/library": () => <LibraryRoute />,
+  "/admin/settings": () => <SettingsStart />,
   "/admin/settings/station": () => <StationScreen />,
   "/admin/settings/appearance": () => <AppearanceScreen />,
   "/admin/settings/homepage": () => <HomepageScreen />,
@@ -128,6 +136,7 @@ function Screen({ path, title }: { path: string; title: string }) {
 function titleOf(route: ReturnType<typeof findRoute>): string {
   if (route === undefined) return "Page not found";
   if (route.kind === "embed") return "Player";
+  if (route.kind === "connect") return "Connect";
   return route.kind === "auth" ? route.label : route.entry.label;
 }
 
@@ -140,6 +149,19 @@ function Content({ route, own }: { route: ReturnType<typeof findRoute>; own: Cus
       <own.Page />
     </CustomFrame>
   );
+}
+
+/** The addresses a person may be sent back to after signing in: screens of this app, with their query. */
+function returnable(address: string): boolean {
+  const kind = findRoute(address.split("?")[0] ?? "")?.kind;
+  return kind === "page" || kind === "connect";
+}
+
+/** The screens outside the shells: no menu. */
+function Bare({ route, stationName }: { route: Exclude<NonNullable<ReturnType<typeof findRoute>>, { kind: "page" }>; stationName: string }) {
+  if (route.kind === "embed") return <EmbedShell />;
+  if (route.kind === "connect") return <ConnectPage stationName={stationName} onNavigate={navigate} />;
+  return <AuthPage key={route.screen} isScreen={returnable} screen={route.screen} stationName={stationName} onNavigate={navigate} />;
 }
 
 /** The app root: picks the page frame for the address. The pages are empty frames until Phase 4. */
@@ -173,12 +195,7 @@ export function App() {
   // A first visit shows nothing for a moment rather than another name and colours.
   if (!known) return null;
 
-  if (route?.kind === "embed") {
-    return <EmbedShell />;
-  }
-  if (route?.kind === "auth") {
-    return <AuthPage key={route.screen} isScreen={(path) => findRoute(path)?.kind === "page"} screen={route.screen} stationName={stationName} onNavigate={navigate} />;
-  }
+  if (route !== undefined && route.kind !== "page") return <Bare route={route} stationName={stationName} />;
   return (
     <TooltipProvider>
       <ShellFrame shell={route?.shell ?? "public"} pathname={pathname}>

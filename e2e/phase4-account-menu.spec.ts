@@ -32,8 +32,8 @@ test.describe("account menu", () => {
     await expect(menu(page).getByRole("link", { name: "Sign in" })).toBeVisible();
   });
 
-  for (const [role, shells] of [["admin", ["Public site", "Studio", "Admin"]], ["dj", ["Public site", "Studio"]]] as const) {
-    test(`a ${role} sees the name, the role and only the shells the role may open`, async ({ page }) => {
+  for (const [role, shells] of [["admin", ["Public site", "Studio"]], ["dj", ["Public site"]]] as const) {
+    test(`a ${role} sees the name, the role and only the other shells the role may open`, async ({ page }) => {
       await signedIn(page, role);
       await openPage(page, role === "admin" ? "/admin" : "/studio", { width: 1280 }, "light");
       await expect(menu(page)).toContainText("anna");

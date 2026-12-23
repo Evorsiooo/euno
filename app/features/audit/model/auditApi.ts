@@ -68,6 +68,9 @@ const SENTENCES: Readonly<Record<AuditAction, (target: string | null) => string>
   "library.track_delete": (t) => `Deleted ${t ?? "some"} ${t === "1" ? "track" : "tracks"}`,
   "picture.set": (t) => `Changed ${pictureOf(t)}`,
   "picture.remove": (t) => `Removed ${pictureOf(t)}`,
+  "ai.app_connected": (t) => `Allowed an AI app: ${t ?? ""}`.trim(),
+  "ai.app_disconnected": (t) => `Disconnected the AI app ${t ?? ""}`.trim(),
+  "ai.song_queued": () => "Put a song on air",
   "module.change": (t) => `Changed ${t ?? "a module"}`,
 };
 

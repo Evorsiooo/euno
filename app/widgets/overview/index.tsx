@@ -1,3 +1,4 @@
+import { timeOfDayText } from "../../shared/ui/time";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { send } from "../../entities/http/send";
 import { field } from "../../entities/session/json";
@@ -17,8 +18,7 @@ import { ErrorState } from "../../shared/ui/states";
  * One failed read shows in its own group only.
  */
 
-const clock = (ms: number) =>
-  new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", ...(new Date(ms).toDateString() === new Date().toDateString() ? {} : { weekday: "short" }) }).format(ms);
+const clock = timeOfDayText;
 
 type ListProps<T> = { title: string; action: ReactNode; read: Read<T>; retry: () => void; children: (value: T) => ReactNode };
 

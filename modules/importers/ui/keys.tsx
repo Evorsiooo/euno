@@ -1,3 +1,4 @@
+import { dateText } from "../../../app/shared/ui/time";
 import { useEffect, useState, type FormEvent } from "react";
 import { field } from "../../../app/entities/session/json";
 import { sessionFetch } from "../../../app/entities/session/sessionFetch";
@@ -13,7 +14,6 @@ const isKey = (value: unknown): value is Key => typeof field(value, "id") === "s
 
 const PATH = "/api/modules/importers/keys";
 const post = (path: string, body: unknown) => sessionFetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin" });
-const day = (utcMs: number) => new Date(utcMs).toLocaleDateString();
 
 /** The new key, which can be read only now. */
 function Made({ secret }: { secret: string }) {
@@ -46,7 +46,7 @@ function Row({ entry, onRemove }: { entry: Key; onRemove: (id: string) => void }
       <span className="min-w-0 flex-1">
         <span className="block font-semibold break-anywhere">{entry.name}</span>
         <span className="block text-caption text-fg-muted">
-          Made {day(entry.createdAtUtcMs)}. {entry.lastUsedAtUtcMs === null ? "Never used." : `Last used ${day(entry.lastUsedAtUtcMs)}.`}
+          Made {dateText(entry.createdAtUtcMs)}. {entry.lastUsedAtUtcMs === null ? "Never used." : `Last used ${dateText(entry.lastUsedAtUtcMs)}.`}
         </span>
       </span>
       <ConfirmDialog

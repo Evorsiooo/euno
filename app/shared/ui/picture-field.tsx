@@ -30,7 +30,8 @@ export function PictureField({ label, url, choice, onChange }: { label: string; 
         id={id}
         type="file"
         accept="image/png,image/jpeg,image/webp"
-        className="min-h-touch max-w-full min-w-0 text-body"
+        // The browser's own picker button, drawn like a secondary button.
+        className="min-h-touch max-w-full min-w-0 text-body text-fg-muted file:mr-3 file:min-h-touch file:rounded-control file:border file:border-edge file:bg-control file:px-3.5 file:font-semibold file:text-fg hover:file:bg-control-hover"
         // Cleared each time, so choosing the same file again after removing it still counts.
         onClick={(e) => (e.currentTarget.value = "")}
         onChange={(e) => {

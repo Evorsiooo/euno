@@ -6,7 +6,7 @@ import { routeRateLimit } from "./rateLimitSeed";
 /** What the audit routes need from the host (built in `worker/audit.ts`). */
 export interface AuditRuntime {
   /** Adds an entry for a change that just succeeded. Never throws. */
-  record(principal: Parameters<typeof hasPermission>[0], audit: { readonly action: AuditAction; readonly target: string | null }): Promise<void>;
+  record(principal: Parameters<typeof hasPermission>[0], audit: { readonly action: AuditAction; readonly target: string | null }, actorKind?: AuditActorKind): Promise<void>;
   /** One page, newest first. `more` says whether an older page exists. */
   list(query: Omit<AuditQuery, "limit">): Promise<{ readonly entries: readonly AuditEntry[]; readonly more: boolean }>;
 }
