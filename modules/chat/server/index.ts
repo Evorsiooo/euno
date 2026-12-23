@@ -8,7 +8,7 @@ import { addMessage, CHAT_MIGRATIONS, deleteMessage, isMuted, mutedPeople, muteW
 
 const PREFIX = manifest.apiPrefix;
 /** Never longer than the highest lengths the admin can set. */
-const words = { name: z.string().trim().min(1).max(60), text: z.string().trim().min(1).max(1_000) };
+const words = { name: z.string().trim().min(1).max(256), text: z.string().trim().min(1).max(1_000) };
 const messageId = z.object({ id: z.number().int().positive() });
 
 /** An answer to someone's own change says what changed, so their screen shows it before the shared read does. */

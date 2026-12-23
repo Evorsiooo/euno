@@ -81,7 +81,7 @@ async function deliver(context: ModuleContext, fetcher: Fetcher, rules: WebhookR
   for (const delivery of await store.due(context.database, Date.now(), rules.sendsPerCheck)) {
     const now = Date.now();
     const longest = rules.maxRetryWaitMinutes * 60_000;
-    const wait = Math.min(longest, rules.retrySeconds * 1_000 * 2 ** delivery.attempts) * (1 + random() / 2);
+    const wait = Math.min(longest, rules.retrySeconds * 1_000 * 2 ** delivery.attempts * (1 + random() / 2));
     const address = addresses.find((each) => each.id === delivery.addressId);
     const stale = delivery.event === "track.changed" && now - delivery.queuedAtUtcMs > rules.staleSeconds * 1_000;
     if (address === undefined || address.url === "" || stale) await store.done(context.database, delivery.id);

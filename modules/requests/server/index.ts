@@ -172,7 +172,7 @@ function adminRoutes<TBindings>(context: ModuleContext): readonly RegisteredRout
       inputSchema: z.object({ open: z.array(id).max(PLAYLIST_BOUND) }),
       audit: () => ({ action: "settings.save", target: "module-requests" }),
       handler: async ({ input }) => {
-        await saveOpenPlaylists(context.database, input.open);
+        await saveOpenPlaylists(context.database, input.open, (await context.readSettings(requestsSettings)).listedPlaylists);
         return Response.json({ ok: true });
       },
     }),

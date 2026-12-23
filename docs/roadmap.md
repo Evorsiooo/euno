@@ -54,7 +54,8 @@ The screen plan ([ux-spec](ux-spec.md)), tokens, shared blocks, the three page f
 - [x] Lint firewall: `core/` imports nothing outward, vendor SDKs only in adapters, no feature-to-feature imports, no raw API or DB calls in `features/*/ui`, no concrete module imports (ADR5.5)
 - [x] `defineRoute` is the only way to add a route; auth, authorization, rate limit and input schema are required by type; raw Hono calls fail lint (ADR5.5)
 - [x] File length and complexity caps; strict TypeScript; no `any` or `@ts-ignore` (ADR5.5)
-- [x] CI runs typecheck, lint, styles, tests, mutation, build, no-modules build, deploy dry-run, e2e Chromium and WebKit; mutation runs weekly, on demand and on pushes to `main`, not on pull requests (ADR5.6) Open: `scripts/run-mutation.mjs` decides pass or fail by reading the log text.
+- [x] CI runs typecheck, lint, styles, tests, mutation, build, no-modules build, deploy dry-run, e2e Chromium and WebKit; mutation runs weekly, on demand and on pushes to `main`, not on pull requests (ADR5.6)
+- [ ] The mutation run decides pass or fail from the exit status, not by reading the log text (`scripts/run-mutation.mjs`)
 
 **Engine (`core/`)**
 - [x] Server clock with RTT-filtered monotonic offset; resync on tab wake and network recovery (F1)
@@ -84,7 +85,8 @@ The screen plan ([ux-spec](ux-spec.md)), tokens, shared blocks, the three page f
 - [x] Usage metrics, batched counters, limits with soft and hard levels, master off switches, dated presets never applied silently, limits ship empty (ADR3.5)
 - [x] Every tuning number is an admin setting (ADR3.5) Built: the browser timings are the `screenTiming` group; only one-second countdown redraws stay fixed ([PR 170](reviews/pr-170-timings-and-test-gaps.md)).
 - [x] Voice contract and router with Cloudflare, Daily and LiveKit adapters; prepare, switch, never switch back in a show; DJ never cut; "live voice paused" (ADR3.7)
-- [x] Clock route does no database work; public reads cached by declared parameters only (ADR4 notes) Open: `/api/health` accepts any channel id, so varying it misses the stored answer.
+- [x] Clock route does no database work; public reads cached by declared parameters only (ADR4 notes)
+- [ ] `/api/health` cannot be made to miss the stored answer by varying the channel id (ADR4)
 
 **UI base (Phase 3)**
 - [x] Token files with palette, blur and breakpoints emptied; lint bans raw colours, arbitrary sizes, `transition: all`, layout animation (ADR5.2)
@@ -176,7 +178,7 @@ A box marked **(no phase named)** had no phase in the documents, or was promised
 - [x] Deleting removes stored audio and artwork only when nothing else uses it; stored objects with no track are swept; delete cannot race a same-hash add (ADR2.3, R pr-63)
 - [x] `.m3u`, `.m3u8`, `.pls` import with a report; web addresses never fetched (UX5.2, F5, ADR2.4) Entries match only files of the same batch; files already in the Library are listed as skipped.
 - [x] Playlists: table, editor, general (weighted), once per X songs, once per X minutes, sequential, one fallback that cannot be off (UX5.3, F3)
-- [x] Jingle Mode per track or playlist: hidden from Now playing, history, webhooks, play logs (F3) Built, for Auto-DJ and desk plays; found in code by two checks (2026-12-23). No test seen for the play-log case.
+- [x] Jingle Mode per track or playlist: hidden from Now playing, history, webhooks, play logs (F3) Built, for Auto-DJ and desk plays; found in code by two checks (2026-12-23).
 - [x] "When it plays": hour windows, days, date range (UX5.3, F3, H library-rest)
 - [x] Unsaved playlist details protected on every way out (UX5.3, R pr-66)
 - [x] Rotation page: repeat windows for track, artist, album (UX6.8)
@@ -384,7 +386,7 @@ Versioned modules with their own switch, all off at first: lyrics, reactions, re
 - [x] `webhooks`: the five events, Discord preset, bounded retries, jingles left out (F6, F3) Built. No timer: events are noticed only after a listener, DJ or admin request (at most every 30 s by default). Not tried against a real Discord channel or host ([review](reviews/phase-5-other-modules.md)).
 - [x] `mcp`: Streamable HTTP, OAuth 2.1 with PKCE, DCR and CIMD, scopes, validation, rate limits, `via: "ai"` audit, `check_radio`, `ask_for_image`, single-use codes, SSRF block and byte cap (F6, ADR4.4) Built. Only DJs and admins connect; no tool creates accounts or passwords. Tested against the written standard, not yet against a real AI app (UNKNOWN) ([review](reviews/phase-5-other-modules.md)).
 - [x] `mcp`, `webhooks`: on the Node host, the block on private addresses checks the address a name resolves to, as the connection is made (R pr-207-ai-control)
-- [x] `compliance`: separation caps, SoundExchange and ATH exports, general play-log files (no PRO, PPL or SACEM layout, see the open box below), geo-blocking, cookie-consent hook, DMCA takedown and counter-notice (F6)
+- [ ] `compliance`: separation caps, SoundExchange, PRO, PPL, SACEM and ATH exports, geo-blocking, cookie-consent hook, DMCA takedown and counter-notice (F6) Built except the PRO, PPL and SACEM layouts (and SPRE, ASCAP, BMI), which are UNKNOWN; only general files exist for them. Unticked 2026-12-23 for that reason.
   - Built ([`modules/compliance`](../modules/compliance)): play limits (off until set; a button fills in the US complement, 17 U.S.C. 114(j)(13), read 2026-12-23), taking a track off the air (the file stays reachable by its direct address), ISRC and label, play reports (CSV, TSV, JSON, SoundExchange headers per 37 CFR 370.4, read 2026-12-23, listening hours). Limits bound the Auto-DJ only and give way rather than leave silence. Listener counts come from `analytics`, only as far back as it keeps them; they are not split by country, so SoundExchange totals include every listener.
   - Also built: complaints and counter-notices with the 17 U.S.C. 512(g) restore dates (holidays not counted), a copyright contact line, and country blocking on the listening routes, live voice and calling in (an unknown country passes; audio files on public storage stay reachable by their direct address; a signed-in DJ in a blocked country is refused too). The cookie question appears only for a module that needs consent; none does, and whether anything Euno stores needs consent in some country is UNKNOWN. Composer and publisher are not stored, so a composers' society report may miss columns (INFERRED). [Review](reviews/phase-5-other-modules.md).
 - [x] `importers`: Bulk Ingest API with its own tokens, AzuraCast migration with a report of what is not supported (F6, ADR2.4) Built ([INTEGRATING.md](../INTEGRATING.md)). Run against a stand-in, never a real AzuraCast or host ([review](reviews/phase-5-imports.md)).
@@ -396,7 +398,6 @@ Versioned modules with their own switch, all off at first: lyrics, reactions, re
 #### Gaps found on 2026-12-23
 - [ ] `GET /api/modules/requests/open` is a public read that changes the running order and has no request limit.
 - [ ] CI runs the tests, not only the build, with modules off or removed (ADR 0005, CONTRIBUTING).
-- [ ] `compliance`: PRO, PPL and SACEM report layouts (F6). The layouts are UNKNOWN (also SPRE, ASCAP, BMI); only the general files exist.
 - [ ] A song taken off the air can be put back when Legal is switched off or removed (today it stays off with no way back).
 - [ ] Browser tests for the chat and report screens (DG8).
 - [ ] `analytics` writes one row per playing device per period; ADR 0004 decision 2 says no per-listener database writes on hot paths. The owner confirms this, then the ADR says so.

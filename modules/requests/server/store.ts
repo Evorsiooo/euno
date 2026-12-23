@@ -159,18 +159,21 @@ export async function release(db: Database, id: string): Promise<void> {
 
 export type OpenPlaylist = { readonly id: string; readonly name: string; readonly open: boolean };
 
+/** Open ones first, so a short list never hides one that is open. */
+const LISTED = "FROM playlists p ORDER BY EXISTS (SELECT 1 FROM requests_playlists r WHERE r.playlist_id = p.id) DESC, p.name, p.id LIMIT ?";
+
 export async function playlists(db: Database, limit: number): Promise<readonly OpenPlaylist[]> {
   const { rows } = await db.query<{ id: string; name: string; open: number }>(
-    "SELECT p.id, p.name, EXISTS (SELECT 1 FROM requests_playlists r WHERE r.playlist_id = p.id) AS open FROM playlists p ORDER BY p.name, p.id LIMIT ?",
+    "SELECT p.id, p.name, EXISTS (SELECT 1 FROM requests_playlists r WHERE r.playlist_id = p.id) AS open " + LISTED,
     [limit],
   );
   return rows.map((row) => ({ id: row.id, name: row.name, open: row.open === 1 }));
 }
 
-/** Replaces the whole list in one batch, so a save is all or nothing. */
-export async function saveOpenPlaylists(db: Database, ids: readonly string[]): Promise<void> {
-  const statements: SqlStatement[] = [{ sql: "DELETE FROM requests_playlists", params: [] }];
+/** Replaces the listed playlists in one batch, so a save is all or nothing. One that was not listed stays as it is. */
+export async function saveOpenPlaylists(db: Database, ids: readonly string[], limit: number): Promise<void> {
+  const statements: SqlStatement[] = [{ sql: "DELETE FROM requests_playlists WHERE playlist_id IN (SELECT p.id " + LISTED + ")", params: [limit] }];
   // Unknown ids are left out.
-  if (ids.length > 0) statements.push({ sql: "INSERT INTO requests_playlists (playlist_id) SELECT id FROM playlists WHERE id IN (SELECT value FROM json_each(?))", params: [JSON.stringify(ids)] });
+  if (ids.length > 0) statements.push({ sql: "INSERT OR IGNORE INTO requests_playlists (playlist_id) SELECT id FROM playlists WHERE id IN (SELECT value FROM json_each(?))", params: [JSON.stringify(ids)] });
   await db.batch(statements);
 }
