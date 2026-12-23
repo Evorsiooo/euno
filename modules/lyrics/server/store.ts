@@ -33,7 +33,11 @@ export async function read(db: Database, trackId: string): Promise<StoredLyrics 
 
 /** Whether listeners may see this track's words: a taken-down song keeps them stored but never hands them out. */
 export async function onAir(db: Database, trackId: string): Promise<boolean> {
-  const { rows } = await db.query("SELECT 1 AS found FROM tracks WHERE id = ? AND is_jingle = 0 AND blocked = 0", [trackId]);
+  const { rows } = await db.query(
+    `SELECT 1 AS found FROM tracks t WHERE t.id = ? AND t.is_jingle = 0 AND t.blocked = 0
+     AND NOT EXISTS (SELECT 1 FROM playlist_tracks j JOIN playlists p ON p.id = j.playlist_id WHERE j.track_id = t.id AND p.jingle_mode = 1)`,
+    [trackId],
+  );
   return rows.length > 0;
 }
 

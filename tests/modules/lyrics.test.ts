@@ -151,6 +151,15 @@ describe("lyrics on the server", () => {
     expect(await t.words()).toEqual([{ atMs: 1_000, text: "mine" }]);
   });
 
+  it("hands out no words for a song in a playlist in Jingle Mode", async () => {
+    const t = await lyrics();
+    await t.put("[00:01.00] mine");
+    const db = t.services.usage.database;
+    await db.execute("INSERT INTO playlists (id, name, mode, weight, enabled, jingle_mode, created_at_utc_ms) VALUES ('j', 'Idents', 'general', 1, 1, 1, 1)");
+    await db.execute("INSERT INTO playlist_tracks (playlist_id, track_id, position) VALUES ('j', ?, 0)", [t.track]);
+    expect(await t.words()).toEqual([]);
+  });
+
   it("refuses an empty or oversized file and anyone who is not an admin", async () => {
     const t = await lyrics();
     expect((await t.put("  ")).status).toBe(400);
