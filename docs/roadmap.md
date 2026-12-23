@@ -400,7 +400,7 @@ Versioned modules with their own switch, all off at first: lyrics, reactions, re
 - [ ] CI runs the tests, not only the build, with modules off or removed (ADR 0005, CONTRIBUTING).
 - [ ] A song taken off the air can be put back when Legal is switched off or removed (today it stays off with no way back).
 - [ ] Browser tests for the chat and report screens (DG8).
-- [ ] `analytics` writes one row per playing device per period; ADR 0004 decision 2 says no per-listener database writes on hot paths. The owner confirms this, then the ADR says so.
+- [x] `analytics` writes one row per playing device per period: the owner allowed this as an exception for the opt-in module (2026-12-23), recorded in ADR 0004 decision 2.
 
 ## Host Tests & Deploy Buttons
 
