@@ -21,7 +21,8 @@ function startAnswer(item: unknown): StartAnswer | null {
   const hash = field(item, "hash");
   const status = field(item, "status");
   if (typeof hash !== "string") return null;
-  if (status === "exists") return { hash, status };
+  const trackId = field(item, "trackId");
+  if (status === "exists") return { hash, status, ...(typeof trackId === "string" ? { trackId } : {}) };
   if (status === "refused") {
     const reason = field(item, "reason");
     return { hash, status, reason: typeof reason === "string" ? reason : "" };
