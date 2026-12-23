@@ -69,7 +69,7 @@ Navigation: **Home, Schedule, Replays**. A quiet "Sign in" link sits in the foot
 - **Purpose:** know when shows are on, in the visitor's own time zone.
 - **Path:** open Schedule; pick a day; read show title, host, description.
 - **Layout:** desktop week grid; phone the whole week as one list grouped by day, as the reference agenda does (a grid does not fit 320 px). The show on air now is marked with words ("On now") and a mark, not colour alone. The time zone is shown ("Times in your time zone: Europe/Paris").
-- **Loading:** skeleton rows. **Empty:** "No shows are scheduled." with the note that Auto-DJ music plays between shows. **Filled:** sorted by start time. **Error:** "Could not load the schedule. Try again."
+- **Loading:** skeleton rows. **Empty:** "No shows are scheduled." with the note that Auto-DJ music plays between shows. **Filled:** sorted by start time. **Error:** "Could not load the schedule. Try again." On the next day, a show that runs past midnight reads "until 01:00", here and in the admin calendar (decided 2026-12-23).
 - **Main action:** none needed; the page is for reading.
 
 ### 3.4 Replays
