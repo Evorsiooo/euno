@@ -1,7 +1,7 @@
-# Phase 5: check of lyrics, listener figures, legal and webhooks (2026-12-23)
+# Phase 5: check of lyrics, listener figures, legal, webhooks and AI control (2026-12-23)
 
 Read-only check of the code against the roadmap, features.md and ux-spec section 9, then use on the running Node host
-(local database, stand-in file storage) with the modules on and off. Import and AI control are not covered here.
+(local database, stand-in file storage) with the modules on and off. Import is not covered here. AI control was merged during the check and added to it.
 
 ## Fixed in the same change
 
@@ -21,6 +21,10 @@ Read-only check of the code against the roadmap, features.md and ux-spec section
   SoundExchange files downloaded.
 - **Webhooks:** an address was added, shown shortened, and a private address refused. Sending, retries, signing and
   leaving jingles out are covered by tests.
+- **AI control:** off, the endpoint and description documents answer 404. On, an app registered itself, was allowed on
+  the Allow screen (the admin right starts unticked), got a token with its code once only, listed the tools, ran
+  `check_radio` and made a playlist, which the Audit log shows as made by AI. The size limit, the redirect rule and the
+  private-address block on reading an app's description now have tests. Not tried with a real AI app.
 - With these modules off their routes answer 404 and their parts are not drawn.
 
 ## Left as they are

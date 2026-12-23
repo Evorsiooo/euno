@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { allowedRedirect, fromDocument, redirectMatches } from "../../modules/mcp/server/client";
+import { allowedRedirect, fromDocument, knownClient, redirectMatches, type Fetcher } from "../../modules/mcp/server/client";
+import { mcpSettings } from "../../modules/mcp/server/settings";
+import type { Database } from "../../platform/contracts";
 import { challengeOf } from "../../modules/mcp/server/common";
 import { shownReturn } from "../../modules/mcp/server/consent";
 import { isServerPath } from "../../core/net/serverPath";
@@ -63,6 +65,26 @@ describe("return addresses", () => {
     const id = "https://app.example/client.json";
     expect(fromDocument(id, { client_id: id, client_name: "A", redirect_uris: [REDIRECT] })?.name).toBe("A");
     expect(fromDocument(id, { client_id: "https://other.example/c.json", client_name: "A", redirect_uris: [REDIRECT] })).toBeNull();
+  });
+});
+
+describe("reading an app's description from its address", () => {
+  const id = "https://app.example/client.json";
+  const rules = { ...mcpSettings.defaults, fetchMaxBytes: 1_000 };
+  const answering = (name: string) => vi.fn(async () => Response.json({ client_id: id, client_name: name, redirect_uris: [REDIRECT] }));
+  const read = (address: string, fetcher: Fetcher) => knownClient({ query: async () => ({ rows: [] }) } as unknown as Database, address, rules, fetcher);
+
+  it("stops at the size limit and does not follow a redirect", async () => {
+    expect(await read(id, answering("A"))).not.toBeNull();
+    expect(await read(id, answering("x".repeat(2_000)))).toBeNull();
+    const redirected = vi.fn(async (_url: string, init: RequestInit) => new Response(null, { status: init.redirect === "manual" ? 302 : 200 }));
+    expect(await read(id, redirected)).toBeNull();
+  });
+
+  it("asks no private address", async () => {
+    const fetcher = answering("A");
+    for (const address of ["https://127.0.0.1/a", "https://10.0.0.1/a", "https://169.254.169.254/a", "https://[::1]/a", "https://localhost/a"]) expect(await read(address, fetcher)).toBeNull();
+    expect(fetcher).not.toHaveBeenCalled();
   });
 });
 
