@@ -4,10 +4,11 @@ import { useStation } from "../../../entities/station/station";
 import { Button, IconButton } from "../../../shared/ui/button";
 import { Dialog } from "../../../shared/ui/dialog";
 import { VisuallyHidden } from "../../../shared/ui/visually-hidden";
+import { onNowPlayingRequest, useCardInSight } from "../model/barYield";
 import { togglePlayback, useListenerActivity } from "../model/controls";
 import { attachMediaSession, type MediaInfo } from "../model/mediaSession";
 import { currentSession, ensureSession, setPlayerVolume, toggleMute, trackInfoFor, useDeskTrack, usePlayerAvailable, usePlayerPreview, usePlayerChecking, usePlayerSnapshot, usePlayerVolume, setPlayerQuality, usePlayerQuality } from "../model/runtime";
-import { showsPause, statusWords } from "../model/wording";
+import { showsPause, statusWords, voiceWords } from "../model/wording";
 import { useNowPlayingHistory } from "./use-now-playing-history";
 import { NowPlayingView, type PlayerView } from "./now-playing-view";
 import { useStillScreen } from "../model/look";
@@ -126,6 +127,15 @@ function useView(stationName: string): { view: PlayerView; media: MediaInfo | nu
   return { view, media };
 }
 
+/** States the Home card does not show, so the bar stays to say them. */
+const TROUBLE: readonly PlayerView["status"][] = ["failed", "recovering", "unlocking", "paused_idle"];
+
+/** Whether the bar would only repeat the Home card that is in sight. */
+function useRepeatsCard(view: PlayerView, voice: VoiceControls, isAdmin: boolean): boolean {
+  const inSight = useCardInSight();
+  return inSight && !TROUBLE.includes(view.status) && voiceWords(voice.status) === null && !(isAdmin && !view.available);
+}
+
 /** The persistent player for the Public frame: the bar, the Now playing dialog, the idle question, the system media controls. */
 export function PlayerBar({ voice = NO_VOICE, isAdmin = false, live = false, below }: { voice?: VoiceControls; isAdmin?: boolean; live?: boolean; below?: ReactNode }) {
   const { name } = useStation();
@@ -148,6 +158,8 @@ export function PlayerBar({ voice = NO_VOICE, isAdmin = false, live = false, bel
   }, [info, view.status, view.wantsPlay]);
 
   useListenerActivity();
+  useEffect(() => onNowPlayingRequest(() => setOpen(true)), [setOpen]);
+  const repeats = useRepeatsCard(view, voice, isAdmin);
 
   const onToggle = (): void => {
     // A press is the tap a browser waits for before it plays a voice that arrived by itself.
@@ -156,7 +168,7 @@ export function PlayerBar({ voice = NO_VOICE, isAdmin = false, live = false, bel
   };
   return (
     <>
-      <PlayerBarView view={view} voice={voice} isAdmin={isAdmin} onToggle={onToggle} onOpen={() => setOpen(true)} />
+      {repeats ? null : <PlayerBarView view={view} voice={voice} isAdmin={isAdmin} onToggle={onToggle} onOpen={() => setOpen(true)} />}
       <VisuallyHidden>
         <span role="status">{info === null ? "" : `Now playing: ${info.title}${info.artist === "" ? "" : ` by ${info.artist}`}`}</span>
       </VisuallyHidden>

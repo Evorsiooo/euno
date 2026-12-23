@@ -54,7 +54,7 @@ test("a track on the DJ's deck takes over from the schedule, and the schedule re
       },
     });
   });
-  await openPage(page, "/", { width: 1280 }, "light");
+  await openPage(page, "/schedule", { width: 1280 }, "light");
   url = await page.evaluate(() => {
     const rate = 8_000;
     const bytes = rate * 60 * 2;

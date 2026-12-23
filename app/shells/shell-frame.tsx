@@ -96,7 +96,11 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
           <div className="flex-1">
             <ShellNav shell={view} pathname={pathname} />
           </div>
-          {view === "public" ? null : (
+          {view === "public" ? (
+            <div className="border-t border-line p-2">
+              <AccountMenu onNavigate={navigate} compact />
+            </div>
+          ) : (
             <Slot id="shell.account" className="border-t border-line p-2">
               <AccountMenu onNavigate={navigate} />
             </Slot>
@@ -106,11 +110,9 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
           <header className="flex min-w-0 items-center gap-3 border-b border-line bg-side px-2 py-1 tablet:hidden">
             <Drawer trigger={<IconButton label="Open menu" icon="menu" variant="quiet" />} title={stationName} closeLabel="Close menu" open={menuOpen} onOpenChange={setMenuOpen}>
               <ShellNav shell={view} pathname={pathname} children onNavigate={() => setMenuOpen(false)} />
-              {view === "public" ? null : (
-                <div className="border-t border-line p-3">
-                  <AccountMenu onNavigate={(path) => { setMenuOpen(false); navigate(path); }} />
-                </div>
-              )}
+              <div className="border-t border-line p-3">
+                <AccountMenu onNavigate={(path) => { setMenuOpen(false); navigate(path); }} compact={view === "public"} />
+              </div>
             </Drawer>
             <StationLogo url={logoUrl} />
             <p className="min-w-0 text-title font-semibold break-anywhere font-display">{stationName}</p>
@@ -119,11 +121,6 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
             {section === undefined ? null : <SubNav entry={section} pathname={pathname} />}
             {access === "open" ? children : <NoAccess access={access} onSignIn={signIn} />}
           </main>
-          {view === "public" ? (
-            <footer className="flex min-w-0 border-t border-line px-4 py-2">
-              <AccountMenu onNavigate={navigate} compact />
-            </footer>
-          ) : null}
           {view === "public" ? (
             <div className="sticky bottom-0 z-3">
               <Slot id="player.bar">
