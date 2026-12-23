@@ -42,6 +42,8 @@ export interface MultiBucketObjectStorageOptions {
    * empty. A target that cannot work is left out; one with an id already taken is ignored.
    */
   readonly addedTargets?: () => Promise<readonly StorageTargetBinding[]>;
+  /** How long that list is kept before it is read again. Left out: read every time. */
+  readonly addedCacheMsFn?: () => Promise<number>;
 }
 
 /** The parts of a target the admin may change after start. */
@@ -122,6 +124,8 @@ export class MultiBucketObjectStorage implements ObjectStorage {
 
   private readonly addedFn: (() => Promise<readonly StorageTargetBinding[]>) | undefined;
   private added: ReadonlyMap<StorageTargetId, StorageTargetBinding> = new Map();
+  private readonly addedCacheMsFn: (() => Promise<number>) | undefined;
+  private addedReadAt: number | null = null;
 
   constructor(options: MultiBucketObjectStorageOptions) {
     if (options.targets.length === 0 && options.addedTargets === undefined) {
@@ -144,10 +148,14 @@ export class MultiBucketObjectStorage implements ObjectStorage {
     this.nowFn = options.nowFn ?? (() => Date.now());
     this.tuningFn = options.tuningFn;
     this.addedFn = options.addedTargets;
+    this.addedCacheMsFn = options.addedCacheMsFn;
   }
 
-  async refresh(): Promise<void> {
+  /** Reads the added storages again once the kept list is too old. `now`: read them whatever its age. */
+  async refresh(now = false): Promise<void> {
     if (this.addedFn === undefined) return;
+    const keptFor = (await this.addedCacheMsFn?.()) ?? 0;
+    if (!now && this.addedReadAt !== null && this.nowFn() - this.addedReadAt < keptFor) return;
     const next = new Map<StorageTargetId, StorageTargetBinding>();
     for (const binding of await this.addedFn()) {
       try {
@@ -158,6 +166,7 @@ export class MultiBucketObjectStorage implements ObjectStorage {
       if (!this.targets.has(binding.config.targetId)) next.set(binding.config.targetId, binding);
     }
     this.added = next;
+    this.addedReadAt = this.nowFn();
   }
 
   async listTargets(): Promise<readonly StorageTargetConfig[]> {
@@ -348,7 +357,8 @@ export class MultiBucketObjectStorage implements ObjectStorage {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), await this.timeoutMsFn());
     try {
-      return await this.fetchFn(url, { ...init, signal: controller.signal });
+      // A redirect is never followed: it could send a signed request somewhere else. It reads as a failure.
+      return await this.fetchFn(url, { ...init, redirect: "manual", signal: controller.signal });
     } finally {
       clearTimeout(timer);
     }

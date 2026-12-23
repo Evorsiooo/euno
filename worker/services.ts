@@ -236,6 +236,7 @@ export function createObjectStorage(options: ObjectStorageRuntimeOptions): Objec
     targets: target === null ? [] : [{ config: target.config, s3: target.s3 }],
     addedTargets: addedStorageTargets(usage.database, options.secret),
     getTargetUsedBytes: createTargetUsedBytes(usage.database),
+    addedCacheMsFn: async () => (await usage.settings.get("server")).storageListCacheSeconds * 1_000,
     timeoutMsFn: async () => (await usage.settings.get("server")).storageRequestTimeoutMs,
     tuningFn: async () => {
       if (target === null) return {};

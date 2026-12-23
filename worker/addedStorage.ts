@@ -8,11 +8,17 @@ import type { Database } from "../platform/contracts";
  */
 export function addedStorageTargets(database: Database, secret: string | null): () => Promise<readonly StorageTargetBinding[]> {
   const store = new SqlStorageTargetStore(database);
+  // Opening a key is slow work; a sealed value always opens to the same key, so it is done once.
+  const openedKeys = new Map<string, string | null>();
+  const open = async (key: string, sealed: string): Promise<string | null> => {
+    if (!openedKeys.has(sealed)) openedKeys.set(sealed, await unseal(key, sealed));
+    return openedKeys.get(sealed) ?? null;
+  };
   return async () => {
     if (secret === null) return [];
     const bindings = await Promise.all(
       (await store.list()).map(async (row): Promise<StorageTargetBinding> => {
-        const opened = await unseal(secret, row.secretSealed);
+        const opened = await open(secret, row.secretSealed);
         // Signed requests made with the stand-in are refused by the storage.
         const secretAccessKey = opened ?? "unreadable";
         return {

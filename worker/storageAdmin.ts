@@ -23,11 +23,30 @@ interface StorageAdminDeps {
   readonly log: (detail: string) => void;
 }
 
-/** A web address the server may be told to call: `https` only, with nothing secret or odd in it. */
+/** Private, loopback, link-local, shared and multicast IPv4 ranges, as [first number, second from, second to]. */
+const PRIVATE_IPV4: readonly (readonly [number, number, number])[] = [
+  [0, 0, 255], [10, 0, 255], [100, 64, 127], [127, 0, 255], [169, 254, 254], [172, 16, 31], [192, 168, 168], [198, 18, 19],
+];
+
+function privateIpv4(host: string): boolean {
+  const [a = 0, b = 0] = host.split(".").map(Number);
+  return a >= 224 || PRIVATE_IPV4.some(([first, from, to]) => a === first && b >= from && b <= to);
+}
+
+/** A host name that points at this machine or a private network. Only what the address itself says: names are not looked up. */
+export function privateHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/\.$/, "");
+  // An IPv6 address is accepted only from the public range, 2000::/3.
+  if (host.startsWith("[")) return !/^\[[23][0-9a-f]{3}:/.test(host);
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) return privateIpv4(host);
+  return !host.includes(".") || /\.(localhost|local|internal|home\.arpa)$/.test(host);
+}
+
+/** A web address the server may be told to call: public `https` only, with nothing secret or odd in it. */
 function secureAddress(value: string): boolean {
   try {
     const url = new URL(value);
-    return url.protocol === "https:" && url.username === "" && url.password === "" && url.search === "" && url.hash === "";
+    return url.protocol === "https:" && !privateHost(url.hostname) && url.username === "" && url.password === "" && url.search === "" && url.hash === "";
   } catch {
     return false;
   }
@@ -90,11 +109,13 @@ export function makeStorageAdmin(deps: StorageAdminDeps): StorageAdminRuntime {
       );
       return [...installed, ...others];
     },
-    add: (input) => addStorage(deps, input),
-    change: (targetId, change) => changeStorage(deps, targetId, change),
-    remove: (targetId) => deps.added.remove(targetId),
+    // Each change is read back at once here; other instances see it when their kept list runs out.
+    add: (input) => addStorage(deps, input).finally(() => deps.storage?.refresh?.(true)),
+    change: (targetId, change) => changeStorage(deps, targetId, change).finally(() => deps.storage?.refresh?.(true)),
+    remove: (targetId) => deps.added.remove(targetId).finally(() => deps.storage?.refresh?.(true)),
     async test(targetId) {
       const storage = deps.storage;
+      await storage?.refresh?.(true);
       if (storage === null || !(await storage.listTargets()).some((target) => target.targetId === targetId)) return "not_found";
       try {
         return (await reach(storage, targetId)) ? "ok" : "failed";
@@ -114,7 +135,7 @@ export function createStorageAdmin(services: AppServices, secret: string | null)
     maxAdded: async () => (await services.settings?.get("storage"))?.maxAddedTargets ?? SETTINGS_GROUPS.storage.defaults.maxAddedTargets,
     now: () => Date.now(),
     usedBytes: createTargetUsedBytes(services.usage.database),
-    fetchFn: (url, init) => fetch(url, init),
+    fetchFn: (url, init) => fetch(url, { ...init, redirect: "manual" }),
     newId: () => crypto.randomUUID(),
     log: (detail) => logError("storage_error", detail),
   });
