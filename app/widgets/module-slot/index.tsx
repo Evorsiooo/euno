@@ -6,7 +6,7 @@ import { Component, Fragment, lazy, Suspense, useEffect, useRef, useState, type 
 import { CLIENT_MODULES } from "../../../modules/client";
 import type { ClientModule, ModuleSlotProps } from "../../../modules/clientTypes";
 import { activeModules, slotItems } from "../../../modules/registry";
-import type { UiSlotId } from "../../../modules/types";
+import type { ModuleCapability, UiSlotId } from "../../../modules/types";
 import { answerOf, saveAnswer } from "../../entities/consent/consent";
 import { useStation } from "../../entities/station/station";
 import { Button } from "../../shared/ui/button";
@@ -45,6 +45,12 @@ function componentOf(modules: readonly ClientModule[], moduleId: string, compone
 export function useFilledSlots(): ReadonlySet<UiSlotId> {
   const { modules } = useStation();
   return new Set(activeModules(CLIENT_MODULES, modules).flatMap((module) => module.manifest.uiSlots.map((slot) => slot.slotId)));
+}
+
+/** Whether a switched-on module says it can do this. */
+export function useModuleCan(capability: ModuleCapability): boolean {
+  const { modules } = useStation();
+  return activeModules(CLIENT_MODULES, modules).some((module) => module.manifest.capabilities.includes(capability));
 }
 
 /** Tells the switched-on modules that ask that a player wants sound (`ClientModule.listening`). */

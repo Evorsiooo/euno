@@ -237,6 +237,23 @@ describe("the admin's numbers for requests", () => {
   });
 });
 
+describe("asking whether requests are open", () => {
+  it("is limited per visitor by the admin's number, and a refused call moves nothing into the music", async () => {
+    const t = await requests({ playWithoutDj: false, openCheck: { maxRequests: 5, windowSeconds: 60 } });
+    await t.open();
+    await t.ask(t.tracks[0]!);
+    const check = (ip?: string) => t.call("/api/modules/requests/open", ip === undefined ? {} : { ip });
+    for (let i = 0; i < 5; i += 1) expect((await check()).status).toBe(200);
+    await t.services.settings.write(requestsSettings, { ...FREE, playWithoutDj: true, openCheck: { maxRequests: 5, windowSeconds: 60 } });
+    const refused = await check();
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get("retry-after")).not.toBeNull();
+    expect((await t.waiting()).items).toHaveLength(1);
+    expect((await check("9.9.9.9")).status).toBe(200);
+    expect((await t.waiting()).items).toEqual([]);
+  });
+});
+
 describe("what a listener is told", () => {
   it("says when to try again and nothing else", () => {
     expect(tryAgain(null)).toBe("Try again later.");

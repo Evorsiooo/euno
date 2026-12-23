@@ -5,15 +5,8 @@ import { defineRoute, type RegisteredRoute } from "../http/defineRoute";
 import { SERVER_GROUP, publicCacheControl } from "../../platform/settings";
 import type { SettingsRouteServices } from "./settings";
 
-const healthInputSchema = z.object({
-  channelId: z
-    .string()
-    .trim()
-    .min(1)
-    .max(64)
-    .regex(/^[a-zA-Z0-9_-]+$/)
-    .default("default"),
-});
+/** The answer is the same for every caller, so nothing in the query can change it or miss the stored one. */
+const healthInputSchema = z.object({});
 
 const adminPingInputSchema = z.object({
   channelId: z
@@ -34,17 +27,15 @@ export function createHealthRoute<TBindings>(services?: SettingsRouteServices<TB
     rateLimit: {
       mode: "cacheable-read",
       cacheControl: publicCacheControl(SERVER_GROUP.defaults),
-      cacheKeyParams: ["channelId"],
     },
     inputSchema: healthInputSchema,
-    handler: async ({ bindings, input }) => {
+    handler: async ({ bindings }) => {
       // The cache time is an admin setting; the policy above is only the seed default.
       const server = await services?.resolveSettings?.(bindings)?.get("server");
       return Response.json(
         {
           ok: true,
           service: "euno",
-          channelId: input.channelId,
           serverTimeUtcMs: Date.now(),
         },
         server === undefined

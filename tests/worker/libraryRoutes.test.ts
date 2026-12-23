@@ -247,6 +247,48 @@ describe("Library routes", () => {
   });
 });
 
+describe("putting a track back on the air", () => {
+  const blocked = async (t: Built, id: string) => (await t.db.query<{ blocked: number }>("SELECT blocked FROM tracks WHERE id = ?", [id])).rows[0]?.blocked;
+  const audit = async (t: Built) => (await t.db.query("SELECT action, target FROM audit_log WHERE action = 'library.track_restore'")).rows;
+
+  it("lets an admin put an off-air track back, and records it", async () => {
+    const t = build();
+    const admin = await adminCookie(t);
+    const id = await t.track(1);
+    await t.db.execute("UPDATE tracks SET blocked = 1 WHERE id = ?", [id]);
+    expect((await t.call("POST", "/api/admin/library/restore", admin, { id })).status).toBe(200);
+    expect(await blocked(t, id)).toBe(0);
+    expect(await audit(t)).toEqual([{ action: "library.track_restore", target: id }]);
+  });
+
+  it("answers 404 for a track that is gone and 400 for anything else in the body", async () => {
+    const t = build();
+    const admin = await adminCookie(t);
+    const id = await t.track(1);
+    await t.db.execute("UPDATE tracks SET blocked = 1 WHERE id = ?", [id]);
+    const missing = "00000000-0000-0000-0000-000000000999";
+    expect((await t.call("POST", "/api/admin/library/restore", admin, { id: missing })).status).toBe(404);
+    for (const body of [{}, { id: "nope" }, { id, blocked: true }]) {
+      expect((await t.call("POST", "/api/admin/library/restore", admin, body)).status).toBe(400);
+    }
+    expect(await blocked(t, id)).toBe(1);
+    expect(await audit(t)).toEqual([]);
+  });
+
+  it("refuses visitors and DJs", async () => {
+    const t = build();
+    const admin = await adminCookie(t);
+    await t.call("POST", "/api/admin/users", admin, { username: "dj1", password: PASSWORD, role: "dj" });
+    const dj = cookieOf(await t.call("POST", "/api/auth/sign-in", undefined, { username: "dj1", password: PASSWORD }));
+    expect(dj).not.toBe("");
+    const id = await t.track(1);
+    await t.db.execute("UPDATE tracks SET blocked = 1 WHERE id = ?", [id]);
+    expect((await t.call("POST", "/api/admin/library/restore", undefined, { id })).status).toBe(401);
+    expect((await t.call("POST", "/api/admin/library/restore", dj, { id })).status).toBe(403);
+    expect(await blocked(t, id)).toBe(1);
+  });
+});
+
 describe("cue point rules", () => {
   it("accepts any set cues in order inside the track, and ignores unset ones", () => {
     expect(cuesAreValid(NO_CUES, 1_000)).toBe(true);

@@ -90,6 +90,31 @@ jobs:
       # The Cloudflare host in the real Workers runtime; no account needed.
       - run: npm run test:workerd
 
+  # The base app must pass its own checks with every optional module taken out, not only build without them.
+  no-modules:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    name: Tests with modules removed
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node scripts/remove-modules.mjs
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run test:workerd
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e -- --project=chromium --trace off
+
   build:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -108,6 +133,8 @@ jobs:
       - run: npm run build
       # The oldest browsers Euno serves do not know light-dark(); the build must have rewritten it.
       - run: "! grep -rq 'light-dark(' dist/client/assets --include='*.css'"
+      # What a listener downloads holds no Studio or Admin code.
+      - run: npm run check:bundles
       - run: npm run build:no-modules
       # The headless client for other websites must bundle on its own.
       - run: npm run build:client

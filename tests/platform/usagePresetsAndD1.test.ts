@@ -93,7 +93,7 @@ describe("voice presets", () => {
       const limits = presetToLimits(preset, registry);
       expect(limits[0]).toMatchObject({ metric: "voice.minutes", softLimit: (preset.limits[0]?.hardLimit ?? 0) * 0.8 });
     }
-    expect(all.some((p) => p.limits.some((l) => l.metric === "voice.peak_participants"))).toBe(false);
-    expect(LIVEKIT_USAGE_SOURCES.map((s) => [s.metric, s.window])).toEqual([["voice.minutes", "month"], ["voice.peak_participants", "day"]]);
+    expect(all.some((p) => p.limits.some((l) => ["voice.peak_participants", "voice.egress_bytes", "storage.bytes"].includes(l.metric)))).toBe(false);
+    expect(LIVEKIT_USAGE_SOURCES.map((s) => [s.metric, s.window])).toEqual([["voice.minutes", "month"], ["voice.egress_bytes", "month"], ["voice.peak_participants", "day"]]);
   });
 });

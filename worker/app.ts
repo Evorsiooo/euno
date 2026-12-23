@@ -84,6 +84,8 @@ export interface AppServices {
    * Null or absent: every request runs its handler.
    */
   readonly responseCache?: ResponseCache | null;
+  /** Sends a storage check to its upload link. A host that takes uploads itself answers its own links here. */
+  readonly storageFetch?: (url: string, init: RequestInit) => Promise<Response>;
   /** Calls an address a person typed. A host whose own `fetch` can reach a private network gives a guarded one. */
   readonly publicFetch?: (url: string, init: RequestInit) => Promise<Response>;
   /** The visitor's network address as this host sees it, or null. Used only to derive a hashed key. */

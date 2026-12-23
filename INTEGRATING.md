@@ -63,7 +63,7 @@ It is the station's own player without the screens: same timing, crossfades, DJ 
 
 Before it works from another website:
 
-- **Music:** the storage that holds the audio files must allow your website's address in its cross-origin (CORS) rule, or the browser plays silence or nothing.
+- **Music:** the storage that holds the audio files must allow your website's address in its cross-origin (CORS) rule, or the browser plays silence or nothing. Files a station keeps on its own disk are readable by any website already.
 - **Voice:** your website's address must be in the station's `http.allowedOrigins` admin setting. With the station's bot check on, voice is not available to other websites.
 
 It has not been tried from a real second website, on a real phone, or with a real voice provider (UNKNOWN). Replays can be listed and read but the client does not play them.
@@ -79,6 +79,8 @@ Without the client, or outside a browser, you can use the same public reads the 
 | `GET /api/studio/sync?channelId=default` | what a live DJ is doing: see below |
 | `GET /api/history/recent` | `entries`: the last tracks played, each `startedAtUtcMs`, `title`, `artist` |
 | `GET /api/replays` and `GET /api/replays/show?id=` | published shows |
+
+A station on its own server with no S3 storage keeps the files itself and gives their addresses as paths (`/media/...`), unless its owner set `PUBLIC_URL`. Put the station's address in front of such a path (`@euno/client` does this for you). The same goes for `uploadUrl` below.
 
 **Playing in time with everyone else.**
 
@@ -135,7 +137,7 @@ Turn on **Import** in Admin, Settings, Modules and make an access key there. A p
 
 1. `GET limits`: the most files in one request, the largest file and the longest track.
 2. `POST upload/start` with `{"files": [{"hash": "<SHA-256, lowercase hex>", "bytes": 123, "kind": "mp3"}]}` (`mp3` or `m4a`). Each file is answered `exists` (already in the Library, with its `trackId` when known), `upload` (with `uploadId`, `uploadUrl` and `contentType`) or `refused` (with a `reason`).
-3. `PUT` the file to `uploadUrl` with the headers `content-type: <contentType>` and `if-none-match: *`. A 412 means an earlier try already stored it: carry on.
+3. `PUT` the file to `uploadUrl` (when it starts with `/`, put the station's address in front) with the headers `content-type: <contentType>` and `if-none-match: *`. A 412 means an earlier try already stored it: carry on.
 4. `POST upload/finish` with `{"items": [...]}`. Each item has `uploadId`, `title`, `artist`, `album`, `durationMs`, `bpm`, `energy`, `camelotKey`, `beatOffsetMs`, `integratedLufs` (each of the last five may be `null`), `cues` (`startMs`, `introMs`, `outroMs`, `endMs`, each may be `null`), `isJingle` and `allowLoopMix`. Each item is answered `added` (with its `trackId`) or `failed` (with a `reason`).
 5. Playlists: `GET playlists`; `POST playlists` with `{"name", "mode", "interval", "weight", "jingleMode", "enabled"}`, where `mode` is `general`, `once_per_x_songs`, `once_per_x_minutes`, `sequential` or `fallback`; `POST playlists/tracks` with `{"id", "trackIds"}`.
 

@@ -26,7 +26,7 @@ Needed to upload music (R2 bucket "${bucket}")
          {
            "AllowedOrigins": ["https://your-site.example"],
            "AllowedMethods": ["GET", "PUT"],
-           "AllowedHeaders": ["content-type", "if-none-match"]
+           "AllowedHeaders": ["content-type", "if-none-match", "range"]
          }
        ]
 

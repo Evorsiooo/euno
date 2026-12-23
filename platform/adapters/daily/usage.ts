@@ -8,6 +8,7 @@ export const DAILY_VOICE_PROVIDER = "daily";
 
 export const DAILY_USAGE_SOURCES: readonly UsageSource[] = [
   { provider: DAILY_VOICE_PROVIDER, metric: "voice.minutes", unit: "minutes", window: "month", label: "Voice minutes" },
+  { provider: DAILY_VOICE_PROVIDER, metric: "voice.egress_bytes", unit: "bytes", window: "month", label: "Voice data" },
 ];
 
 /** Dated Daily free-plan limits. Applied only when an admin asks (ADR 0003). */

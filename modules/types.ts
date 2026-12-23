@@ -25,7 +25,9 @@ export type ModuleCapability =
   | "studio.panel"
   | "admin.manage"
   /** Its admin part is handed `addTrack`. */
-  | "library.add";
+  | "library.add"
+  /** It takes tracks off the air and puts them back, so the Library does not offer the way back itself. */
+  | "library.off_air";
 
 export interface ModuleUiSlotContribution {
   readonly slotId: UiSlotId;
@@ -47,7 +49,7 @@ export interface ModuleManifest {
   readonly description: string;
   /** Ids of modules that must be on for this one to work. */
   readonly requires: readonly string[];
-  /** For people only: nothing checks it. Access is set on each route. */
+  /** Access is set on each route, never here. Only `library.add` and `library.off_air` change what the app shows. */
   readonly capabilities: readonly ModuleCapability[];
   readonly apiPrefix: `/api/modules/${string}`;
   readonly uiSlots: readonly ModuleUiSlotContribution[];

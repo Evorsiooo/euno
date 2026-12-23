@@ -177,9 +177,26 @@ export function isCacheable(response: Response): boolean {
 }
 
 /** The stored answer for `key`, or null (no key, no store, nothing stored, or a store that failed). */
-export async function cachedAnswer<TBindings>(deps: RouteRuntimeDeps<TBindings>, key: string | null): Promise<Response | null> {
+async function cachedAnswer<TBindings>(deps: RouteRuntimeDeps<TBindings>, key: string | null): Promise<Response | null> {
   if (key === null || !deps.responseCache) return null;
   return deps.responseCache.match(key).catch(() => null);
+}
+
+/**
+ * What to answer without running the handler: the stored answer, or else the refusal of a visitor over the route's
+ * miss limit. Null when the handler should run.
+ */
+export async function storedOrRefused<TBindings>(
+  key: string | null,
+  policy: CoordinatorRateLimitPolicy | CacheableReadRateLimitPolicy,
+  request: Request,
+  principal: SessionPrincipal | null,
+  bindings: TBindings,
+  deps: RouteRuntimeDeps<TBindings>,
+): Promise<Response | null> {
+  const hit = await cachedAnswer(deps, key);
+  if (hit !== null || policy.mode !== "cacheable-read" || policy.onMiss === undefined) return hit;
+  return enforceRateLimit(policy.onMiss, request, principal, bindings, deps);
 }
 
 /** Stores a cacheable answer under `key`. A store that fails only costs a miss next time. */

@@ -23,6 +23,8 @@ export const requestsSettings = defineGroup("module-requests", "admin", {
   playedAtOnce: int(3, 1, 10),
   /** Seconds one answer to "are requests open?" is shared between listeners. */
   cacheSeconds: int(60, 0, 600),
+  /** How often one visitor may ask "are requests open?" when no shared answer serves them. */
+  openCheck: rate(60, 60),
   request: rate(10, 600),
   search: rate(60, 60),
   staff: rate(120, 60),

@@ -82,11 +82,15 @@ npm run build:node
 SETUP_CODE=your-private-text npm run start:node
 ```
 
-It listens on port 8080 and keeps its database in `data/euno.db`.
+It listens on port 8080 and keeps its database in `data/euno.db` and its audio and pictures in `data/media/`. Back up both; in Docker both are on the volume.
 
 - Use it over HTTPS. For a plain `http://` test on another machine, set `SESSION_COOKIE_SECURE=false`.
+- Files served from this server's disk (`/media`) have no rate limit of their own; add one in your proxy if you need it.
 - Behind a proxy, set `CLIENT_ADDRESS_HEADER`, or all visitors share one rate limit.
-- Music needs S3-compatible storage: set the `S3_*` values, or add storage in Admin, Settings, Storage. The bucket must allow `GET` and `PUT` from your site, with the headers `content-type` and `if-none-match` (CORS).
+- No storage setup is needed. Uploads stop at 10 GB until you raise the cap in Admin, Settings, Storage.
+- To keep files in S3-compatible storage instead, set the `S3_*` values. The bucket must allow `GET` and `PUT` from your site, with the headers `content-type` and `if-none-match` (CORS). Allow `range` too, so a player whose browser asks first can still start tracks exactly. On a host that throws its disk away at restarts, this is required, or the files are lost.
+- A proxy in front must accept request bodies as large as your largest track (100 MB unless changed).
+- Running more than one copy needs a shared database and S3 storage; say how many with `INSTANCE_COUNT`.
 
 ## Settings
 

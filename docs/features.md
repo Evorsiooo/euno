@@ -20,11 +20,12 @@ Anything not listed here for V1 is **out of V1 scope** until it is approved and 
 ## 1. Core Broadcast & Audio Engine (`core/`)
 
 - **Clock & Output Sync:**
-  - Stateless server time pings. The player keeps the best (lowest round-trip) measurement and counts with `performance.now()`.
-  - Mapping to the `AudioContext` hardware output timestamp: **not built yet** (see roadmap). The classes exist in `core/clock/`, but the player does not use them.
-  - Clock resync at once when the tab wakes (`visibilitychange`) or the network returns (`online`).
+  - Stateless server time pings. The player takes the quickest (lowest round-trip) of its recent readings and counts with `performance.now()`. A reading older than `clocks.outputStaleAfterMs` drops out and is read again at the next schedule read. One slower than `clocks.outputMaxRttMs` never replaces a clock already held; a player with no clock yet starts on it.
+  - Scheduled fades are moved ahead by the output delay the browser reports ([`getOutputTimestamp`](https://webaudio.github.io/web-audio-api/#dom-audiocontext-getoutputtimestamp)), so they are heard on time. The deck positions follow the same way: at the next start or seek, and through drift correction. A browser that gives no usable timestamp is played as if it had no delay, or with the last good reading. `clocks.outputMaxLatencyMs` caps it; 0 switches it off. The DJ's desk, pads and replays are not corrected. How accurate any browser's reading is, on speakers, is UNKNOWN until measured on real devices.
+  - Clock resync at once when the tab wakes (`visibilitychange`) or the network returns (`online`); readings from before are dropped when the first good new one arrives.
 - **Dual-Deck Playback & Automix:**
   - Gapless dual-deck playback and crossfades at cue points. All planning data comes from the Admin's `Prepare` step: listeners run no ML and decode no full tracks to plan a fade.
+  - A track with no lead-in starts exactly: its first seconds are fetched and decoded while it preloads and played on the audio clock, then the audio element takes over. Full and visual-trim tiers only; otherwise it starts by timer. Not yet tried on real devices ([ADR 0001](decisions/0001-core-broadcast-architecture.md), decision 6).
   - Tempo matching is built but not yet checked on real devices ([ADR 0001](decisions/0001-core-broadcast-architecture.md), decision 9).
   - Absolute EBU R128 loudness leveling against a configurable station target LUFS.
   - Drift correction with browser-specific guards (WebKit premature seeks, coarse rate nudging on Firefox).

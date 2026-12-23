@@ -13,6 +13,7 @@ export const LIVEKIT_VOICE_PROVIDER = "livekit";
  */
 export const LIVEKIT_USAGE_SOURCES: readonly UsageSource[] = [
   { provider: LIVEKIT_VOICE_PROVIDER, metric: "voice.minutes", unit: "minutes", window: "month", label: "Voice minutes" },
+  { provider: LIVEKIT_VOICE_PROVIDER, metric: "voice.egress_bytes", unit: "bytes", window: "month", label: "Voice data" },
   { provider: LIVEKIT_VOICE_PROVIDER, metric: "voice.peak_participants", unit: "people", window: "day", label: "Most people in voice at once" },
 ];
 

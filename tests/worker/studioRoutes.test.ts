@@ -62,6 +62,7 @@ function build() {
       list: async (query: Parameters<typeof library.list>[0] extends infer Q ? Omit<Q, "limit"> : never) => ({ tracks: await library.list({ ...query, limit: 10 }), more: false }),
       edit: () => Promise.resolve("done" as const),
       remove: () => Promise.resolve(),
+      putBack: () => Promise.resolve(false),
       audioUrl: () => Promise.resolve("not_found" as const),
       track: (id: string) => library.get(id),
       audioUrls: (ids: readonly string[]) => Promise.resolve(new Map(ids.map((id) => [id, `https://cdn.test/${id}`]))),

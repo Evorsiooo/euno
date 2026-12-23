@@ -95,6 +95,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
   - `npm run dev` (`vite`) — Start local Vite + Cloudflare Workers (`workerd`) dev server.
   - `npm run build:node` (`node scripts/build-node.mjs`) — Bundle the Node host into `dist/node/server.mjs` (the Dockerfile runs it); `npm run start:node` runs it.
   - `npm run build` (`vite build`) / `npm run build:no-modules` (`node scripts/build-no-modules.mjs`) — Build client + Worker bundles with optional modules enabled or stripped.
+  - `npm run check:bundles` (`node scripts/check-listener-bundles.mjs`) — Fails if a listener bundle holds Studio or Admin code.
   - `npm run typecheck` (`tsc --noEmit && tsc -p tsconfig.core.json --noEmit`) — Typecheck full workspace and DOM-free `core/`.
   - `npm run lint` (`eslint .`) — Enforce TypeScript strictness, complexity/length caps, `boundaries/dependencies`, and raw Hono route bans.
   - `npm run lint:styles` (`stylelint "**/*.css" --allow-empty-input`) — Enforce semantic token usage, compositor-only transitions, and no-layout `@keyframes`.
@@ -104,7 +105,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
   - `npm run test:e2e` (`node scripts/run-e2e.mjs`) — Playwright Chromium + WebKit real-browser audio, network and chaos tests, plus screen specs (geometry, stress text, keyboard: `e2e/phase3-*.spec.ts` and later).
   - `npm run deploy:dry-run` (`wrangler deploy --dry-run`) — Verify built Worker + Static Assets + D1/R2/SQLite DO packaging.
   - CI:
-    - `.github/workflows/ci.yml` runs typecheck, lint, styles, unit and workerd tests, the builds (with modules, without modules, client, Node), the deploy dry-run and the browser tests, on pull requests and pushes to `main`. A pull request that changes only docs skips these jobs.
+    - `.github/workflows/ci.yml` runs typecheck, lint, styles, unit and workerd tests, the builds (with modules, without modules, client, Node), the listener-bundle check, the deploy dry-run and the browser tests, and the checks again with every optional module removed, on pull requests and pushes to `main`. A pull request that changes only docs skips these jobs.
     - `mutation.yml` runs weekly, on demand, and on pushes to `main` that touch mutated code or its tests.
     - `cla.yml` checks that contributors accepted the CLA.
     - A phase exit gate needs a passing CI run.
@@ -255,7 +256,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
   - Derive test fixtures from real schemas/contracts rather than inventing loose ad-hoc mock objects.
   - Never compute expected test results using shared production helper logic (self-validating tests prove nothing).
   - Test against real module boundaries and contracts wherever feasible rather than mocking away the behavior under test.
-- **Test all critical paths & negative security matrix:** Every meaningful feature or state machine must verify not only happy paths, but also **empty inputs, invalid inputs, timeouts, failure/error paths, concurrent/race edge cases, and resource cleanup**, plus automated `401`/`403` authorization checks across all non-public routes and a clean build/test pass with optional modules disabled (CI checks only the build with modules off; a CI test run with modules off is not built yet, see roadmap).
+- **Test all critical paths & negative security matrix:** Every meaningful feature or state machine must verify not only happy paths, but also **empty inputs, invalid inputs, timeouts, failure/error paths, concurrent/race edge cases, and resource cleanup**, plus automated `401`/`403` authorization checks across all non-public routes and a clean build/test pass with optional modules disabled (CI runs the tests with the modules removed).
 - **Property fuzzing & mutation testing (`core/` and backend invariants):** Use `fast-check` property tests for clock sync, DST schedules, integer timeline slots, step-down hysteresis, and sanitizers, and verify test-suite strength with `StrykerJS` mutation testing rather than relying on coverage numbers alone.
 - **Real runtime, chaos & browser geometry verification:** Static checks and unit tests do not catch layout overflow, unwanted scrollbars, misalignment, keyboard/focus traps, audio stalls, or browser quirks. Verify layout (`scrollWidth <= clientWidth`, `boundingBox()` alignment/overlap across `320px/375px/768px/1280px` under 3-char to 60-char stress text), accessibility, playback behavior, and **chaos fault injection** (`AudioContext` suspend/interrupt, network throttling/offline drops, tab hide/wake, concurrent race collisions) in real Chromium and WebKit engines.
 - **Isolated adversarial review (no self-grading):** Do not rely on the implementing session alone to certify compliance. After each major slice or phase, run a fresh, read-only adversarial reviewer subagent (with zero writer chat history) given only the spec, `AGENTS.md`, `docs/features.md`, `docs/decisions/`, and the `git diff` to actively falsify correctness before marking work done.

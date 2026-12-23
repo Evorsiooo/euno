@@ -29,6 +29,13 @@ describe("the headless client's public reads", () => {
     ]);
   });
 
+  it("make file addresses given as paths whole, so they do not resolve against this website", async () => {
+    const answer = { ok: true, nowPlaying: { track: { coverUrl: "/media/c.webp" } } };
+    await expect(client(answer).getNowPlaying()).resolves.toMatchObject({ nowPlaying: { track: { coverUrl: "https://radio.example.com/media/c.webp" } } });
+    const settings = { ok: true, settings: {}, logoUrl: "/media/logo.png" };
+    await expect(client(settings).getStationSettings()).resolves.toMatchObject({ logoUrl: "https://radio.example.com/media/logo.png" });
+  });
+
   it("refuse an answer of the wrong shape", async () => {
     await expect(client({ ok: true, shows: {} }).getSchedule()).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
     await expect(client({ ok: false }).getNowPlaying()).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
