@@ -32,7 +32,7 @@ export function listedSongs(show: ReplayShow): readonly ReplayTrack[] {
     return atMs === null ? [] : [{ ...track, atMs }];
   });
   if (show.desk === undefined) return scheduled;
-  const fromDesk = deskHeard(show.desk).map(({ atMs, track }) => ({ atMs, durationMs: track.durationMs, title: track.title, artist: track.artist, isJingle: false, url: track.url }));
+  const fromDesk = deskHeard(show.desk).map(({ atMs, track }) => ({ atMs, durationMs: track.durationMs, title: track.title, artist: track.artist, coverUrl: track.coverUrl ?? null, isJingle: false, url: track.url }));
   return [...scheduled, ...fromDesk].sort((a, b) => a.atMs - b.atMs);
 }
 
@@ -61,7 +61,7 @@ export function onDesk(show: ReplayShow, positionMs: number): boolean {
 export function trackAt(show: ReplayShow, positionMs: number): ReplayTrack | null {
   if (show.desk !== undefined && onDesk(show, positionMs)) {
     const heard = deskTrackAt(show.desk, positionMs);
-    return heard === null ? null : { atMs: positionMs, durationMs: heard.durationMs, title: heard.title, artist: heard.artist, isJingle: false, url: heard.url };
+    return heard === null ? null : { atMs: positionMs, durationMs: heard.durationMs, title: heard.title, artist: heard.artist, coverUrl: heard.coverUrl ?? null, isJingle: false, url: heard.url };
   }
   let found: ReplayTrack | null = null;
   for (const track of show.tracks) {
