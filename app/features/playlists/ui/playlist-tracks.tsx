@@ -71,6 +71,7 @@ function AddTracks({ playlist, say, onAdded }: { playlist: PlaylistRow; say: Say
           <ul aria-label="Found tracks" className="flex max-h-96 min-w-0 flex-col overflow-y-auto">
             {state.tracks.map((track) => (
               <li key={track.id} className="flex min-w-0 items-center gap-3 border-b border-line px-3 py-1.5 last:border-b-0">
+                <Cover url={track.coverUrl} />
                 <SongText title={track.title} artist={track.artist} meta={clock(track.durationMs)} />
                 <IconButton icon="plus" label={`Add ${trackLine(track)}`} disabled={change.pending} focusableWhenDisabled onClick={() => add(track)} />
               </li>
