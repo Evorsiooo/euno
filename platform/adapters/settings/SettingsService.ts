@@ -1,5 +1,5 @@
 import type { Database } from "../../contracts";
-import { SETTINGS_GROUPS, SETTINGS_GROUP_KEYS, type SettingsGroupKey, type SettingsOf } from "../../settings";
+import { SETTINGS_GROUPS, SETTINGS_GROUP_KEYS, type SettingsGroup, type SettingsGroupKey, type SettingsOf } from "../../settings";
 
 /** Thrown by `save` when the values are not acceptable. The detail is for server logs only. */
 export class SettingsValidationError extends Error {
@@ -43,6 +43,8 @@ export function defaultsSnapshot(): Snapshot {
  */
 export class SettingsService {
   private snapshot: Snapshot = defaultsSnapshot();
+  /** The stored rows as read, for groups that are not built in (optional modules). */
+  private stored: ReadonlyMap<string, string> = new Map();
   private loadedAtMs: number | null = null;
   private loading: Promise<void> | null = null;
   private generation = 0;
@@ -85,25 +87,41 @@ export class SettingsService {
   }
 
   /**
+   * The current values of a group that is not one of the built-in ones (an optional module's own
+   * settings). Same rules: missing or damaged values give the group's seed defaults.
+   */
+  async read<T>(group: SettingsGroup<T>): Promise<T> {
+    await this.ensureFresh();
+    return this.parseGroup(group, this.stored.get(KEY_PREFIX + group.key));
+  }
+
+  /**
    * Checks `input` against the group's rules and stores it. Throws
    * `SettingsValidationError` without writing anything when it is not acceptable.
    * `input` replaces the whole group, so it must name every field.
    */
   async save<K extends SettingsGroupKey>(key: K, input: unknown): Promise<SettingsOf<K>> {
-    const group = SETTINGS_GROUPS[key];
+    const saved = await this.write(SETTINGS_GROUPS[key] as unknown as SettingsGroup<SettingsOf<K>>, input);
+    // This instance shows the new value at once (even to `peek`); others catch up when their cache expires.
+    this.snapshot = { ...this.snapshot, [key]: saved };
+    return saved;
+  }
+
+  /** `save` for a group that is not built in (see `read`). */
+  async write<T>(group: SettingsGroup<T>, input: unknown): Promise<T> {
     const parsed = group.schema.safeParse(input);
     if (!parsed.success) {
-      throw new SettingsValidationError(`${key}: ${parsed.error.issues.map((i) => i.path.join(".") || "value").join(", ")}`);
+      throw new SettingsValidationError(`${group.key}: ${parsed.error.issues.map((i) => i.path.join(".") || "value").join(", ")}`);
     }
+    const json = JSON.stringify(parsed.data);
     await this.db.execute(
       `INSERT INTO app_settings (key, value_json, updated_at_utc_ms) VALUES (?, ?, ?)
        ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at_utc_ms = excluded.updated_at_utc_ms`,
-      [KEY_PREFIX + key, JSON.stringify(parsed.data), Math.trunc(this.nowFn())],
+      [KEY_PREFIX + group.key, json, Math.trunc(this.nowFn())],
     );
-    // This instance shows the new value at once (even to `peek`); others catch up when their cache expires.
-    this.snapshot = { ...this.snapshot, [key]: parsed.data };
+    this.stored = new Map(this.stored).set(KEY_PREFIX + group.key, json);
     this.invalidate();
-    return parsed.data as SettingsOf<K>;
+    return parsed.data;
   }
 
   private cacheMs(): number {
@@ -149,29 +167,28 @@ export class SettingsService {
   }
 
   private parseRows(rows: readonly SettingsRow[]): Snapshot {
-    const stored = new Map(rows.map((row) => [row.key, row.value_json] as const));
+    this.stored = new Map(rows.map((row) => [row.key, row.value_json] as const));
     const next: Record<string, unknown> = {};
     for (const key of SETTINGS_GROUP_KEYS) {
-      next[key] = this.parseGroup(key, stored.get(KEY_PREFIX + key));
+      next[key] = this.parseGroup<unknown>(SETTINGS_GROUPS[key], this.stored.get(KEY_PREFIX + key));
     }
     return next as unknown as Snapshot;
   }
 
-  private parseGroup<K extends SettingsGroupKey>(key: K, json: string | undefined): SettingsOf<K> {
-    const group = SETTINGS_GROUPS[key];
+  private parseGroup<T>(group: SettingsGroup<T>, json: string | undefined): T {
     if (json === undefined) {
-      return group.defaults as SettingsOf<K>;
+      return group.defaults;
     }
     try {
-      const merged = { ...group.defaults, ...(JSON.parse(json) as Record<string, unknown>) };
+      const merged = { ...(group.defaults as object), ...(JSON.parse(json) as Record<string, unknown>) };
       const parsed = group.schema.safeParse(merged);
       if (parsed.success) {
-        return parsed.data as SettingsOf<K>;
+        return parsed.data;
       }
     } catch {
       // Falls through to the log line and the defaults below.
     }
-    this.log(`saved ${key} settings are damaged; using the defaults`);
-    return group.defaults as SettingsOf<K>;
+    this.log(`saved ${group.key} settings are damaged; using the defaults`);
+    return group.defaults;
   }
 }

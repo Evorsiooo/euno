@@ -41,6 +41,9 @@ import { registerRoutes, type ResponseCache, type RouteRuntimeDeps } from "./htt
 
 export type { ResponseCache };
 import { createApiRoutes } from "./routes";
+import { SERVER_MODULES } from "../modules/server";
+import type { ServerModule } from "../modules/serverTypes";
+import { createModuleRoutes, moduleLimit } from "./modules";
 import type { UsageRuntime } from "./services";
 import type { StudioSessionService } from "./studioSessions";
 import type { VoiceShowService } from "./voiceShows";
@@ -163,6 +166,7 @@ export function createRuntimeDeps(
   config: AppConfig,
   // `createApp` passes the provider it already built, so the start-up log line appears once.
   auth: WebCryptoAuthProvider | null = createAuth(config, services.settings ?? null),
+  modules: readonly ServerModule[] = SERVER_MODULES,
 ): RouteRuntimeDeps<AppBindings> {
   const accounts = createAccountRuntime(services, config, auth);
   const audit = createAuditRuntime(services, (id) => accounts?.service.describeAccount(id) ?? Promise.resolve(null));
@@ -205,7 +209,7 @@ export function createRuntimeDeps(
     resolveRateLimit: async (scope, seed) => {
       try {
         const table: Readonly<Record<string, typeof seed>> | undefined = await services.settings?.get("rateLimits");
-        return table?.[scope] ?? seed;
+        return table?.[scope] ?? (await moduleLimit(services, modules, scope)) ?? seed;
       } catch {
         // A settings failure must not close the routes: the route's own seed limit applies.
         return seed;
@@ -244,7 +248,11 @@ export function createRuntimeDeps(
  * The one shared app: routes, rules and error handling for every host.
  * Fails at start (throws) on a weak secret; never on a listener request.
  */
-export function createApp(services: AppServices, config: AppConfig): Hono<{ Bindings: AppBindings }> {
+export function createApp(
+  services: AppServices,
+  config: AppConfig,
+  modules: readonly ServerModule[] = SERVER_MODULES,
+): Hono<{ Bindings: AppBindings }> {
   const app = new Hono<{ Bindings: AppBindings }>();
   const { cleanup } = services;
   const auth = createAuth(config, services.settings ?? null);
@@ -303,6 +311,6 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
     resolveCleanupAdmin: () =>
       cleanup === null ? null : { settingsStore: cleanup.settingsStore, invalidate: cleanup.invalidate },
   });
-  registerRoutes(app, routes, createRuntimeDeps(services, config, auth));
+  registerRoutes(app, [...routes, ...createModuleRoutes<AppBindings>(services, modules)], createRuntimeDeps(services, config, auth, modules));
   return app;
 }

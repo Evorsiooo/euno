@@ -35,7 +35,8 @@ const StudioDefaultsScreen = later(() => import("./features/advanced-settings/ui
 const HistoryScreen = later(() => import("./features/history/ui/history-screen").then((m) => m.HistoryScreen));
 const LimitsScreen = later(() => import("./features/limits/ui/limits-screen").then((m) => m.LimitsScreen));
 const StorageScreen = later(() => import("./features/storage/ui/storage-screen").then((m) => m.StorageScreen));
-const ModulesScreen = later(() => import("./features/modules-page/ui/modules-screen").then((m) => m.ModulesScreen));
+const ModulesPage = later(() => import("./widgets/modules-page").then((m) => m.ModulesPage));
+const ListenersPage = later(() => import("./widgets/listeners-page").then((m) => m.ListenersPage));
 const AudioCheckScreen = later(() => import("./features/studio/ui/audio-check-screen").then((m) => m.AudioCheckScreen));
 const ReplaysScreen = later(() => import("./features/studio/ui/replays-screen").then((m) => m.ReplaysScreen));
 const AuditScreen = later(() => import("./features/audit/ui/audit-screen").then((m) => m.AuditScreen));
@@ -108,7 +109,8 @@ const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/admin/settings/audit-log": () => <AuditRoute />,
   "/admin/settings/advanced": () => <AdvancedScreen />,
   "/admin/settings/studio-defaults": () => <StudioDefaultsScreen />,
-  "/admin/settings/modules": () => <ModulesScreen />,
+  "/admin/settings/modules": () => <ModulesPage />,
+  "/admin/listeners": () => <ListenersPage />,
   "/admin/settings/storage": () => <StorageScreen />,
   "/admin/settings/limits": () => <LimitsScreen />,
 };

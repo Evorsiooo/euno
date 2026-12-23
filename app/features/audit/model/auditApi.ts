@@ -60,6 +60,7 @@ const SENTENCES: Readonly<Record<AuditAction, (target: string | null) => string>
   "library.track_delete": (t) => `Deleted ${t ?? "some"} ${t === "1" ? "track" : "tracks"}`,
   "picture.set": (t) => `Changed ${pictureOf(t)}`,
   "picture.remove": (t) => `Removed ${pictureOf(t)}`,
+  "module.change": (t) => `Changed ${t ?? "a module"}`,
 };
 
 /** One plain sentence for an entry. Unknown kinds get a general one, never the raw code. */

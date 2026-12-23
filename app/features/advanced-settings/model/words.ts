@@ -34,7 +34,7 @@ export const GROUPS: Readonly<Record<string, readonly [title: string, about: str
 };
 
 /** Groups with a page of their own. */
-export const OWN_PAGE: ReadonlySet<string> = new Set(["station", "appearance", "homepage", "rotation", "updates", "studioDefaults"]);
+export const OWN_PAGE: ReadonlySet<string> = new Set(["station", "appearance", "homepage", "rotation", "updates", "studioDefaults", "modules"]);
 
 const LABELS: Readonly<Record<string, string>> = {
   defaultTtlSeconds: "Time a DJ has to reconnect (seconds)",

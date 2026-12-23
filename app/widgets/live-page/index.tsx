@@ -3,6 +3,7 @@ import { useSession } from "../../features/account/model/sessionStore";
 import { LiveScreen } from "../../features/studio/ui/live-screen";
 import { PastShows } from "../../features/studio/ui/replays-screen";
 import type { Addressed } from "../../shared/ui/address";
+import { ModuleSlot } from "../module-slot";
 import { StudioSchedule } from "../studio-schedule";
 
 export function LivePage({ search, onNavigate }: Addressed) {
@@ -10,6 +11,7 @@ export function LivePage({ search, onNavigate }: Addressed) {
   const signedIn = session.status === "signed-in" ? session : null;
   return <LiveScreen isAdmin={signedIn?.role === "admin"} name={signedIn?.username ?? "You"} schedule={
         <>
+          <ModuleSlot id="studio.panel" />
           <StudioSchedule onNavigate={onNavigate} />
           <PastShows path="/studio" search={search} onNavigate={onNavigate} />
         </>

@@ -40,6 +40,7 @@ import { AUTO_DJ_GROUP } from "./autoDjGroup";
 import { STATION_GROUP } from "./stationGroup";
 import { LISTENER_VOICE_GROUP } from "./listenerVoiceGroup";
 import { UPDATES_GROUP } from "./updatesGroup";
+import { MODULES_GROUP } from "./modulesGroup";
 import { RATE_LIMITS_GROUP } from "./rateLimitsGroup";
 export { RATE_LIMITS_GROUP };
 import { HISTORY_GROUP } from "./historyGroup";
@@ -349,6 +350,7 @@ export const SETTINGS_GROUPS = {
   history: HISTORY_GROUP,
   replays: REPLAYS_GROUP,
   screenTiming: SCREEN_TIMING_GROUP,
+  modules: MODULES_GROUP,
 } as const;
 
 export { publicCacheControl, type ServerSettings } from "./cacheControl";

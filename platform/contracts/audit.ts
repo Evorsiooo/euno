@@ -28,7 +28,9 @@ export type AuditAction =
   | "schedule.show_save"
   | "schedule.show_delete"
   | "picture.set"
-  | "picture.remove";
+  | "picture.remove"
+  /** An admin change made through an optional module; the target says which and what. */
+  | "module.change";
 
 /** `ai` is for entries made through an AI tool (the Phase 5 MCP module); nothing writes it before that. */
 export type AuditActorKind = "user" | "ai";

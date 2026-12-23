@@ -7,6 +7,7 @@ import { useHeardTrack } from "../../features/player/model/heard";
 import { setPagePreview, usePlayerAvailable, usePlayerChecking, usePlayerSnapshot } from "../../features/player/model/runtime";
 import { showsPause } from "../../features/player/model/wording";
 import { Button } from "../../shared/ui/button";
+import { ModuleSlot } from "../module-slot";
 
 function HeroPlay() {
   const { status, wantsPlay } = usePlayerSnapshot();
@@ -44,5 +45,5 @@ function tellBar(track: { title: string | null; artist: string | null; coverUrl:
 export function Home({ onNavigate }: { onNavigate: (path: string) => void }) {
   // The card names the track the bar names: the page's own read is up to half a minute behind it.
   const heard = useHeardTrack();
-  return <HomeScreen heard={heard} onRead={tellBar} play={<HeroPlay />} scheduleLink={<ScheduleLink onNavigate={onNavigate} />} />;
+  return <HomeScreen heard={heard} onRead={tellBar} below={<ModuleSlot id="station.homeBlock" />} play={<HeroPlay />} scheduleLink={<ScheduleLink onNavigate={onNavigate} />} />;
 }

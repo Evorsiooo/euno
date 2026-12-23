@@ -1,0 +1,52 @@
+import type { Coordinator, Database, ObjectStorage } from "../platform/contracts";
+import type { RateLimitValue, SettingsGroup } from "../platform/settings/fields";
+import type { CoordinatorRateLimitPolicy, RegisteredRoute } from "../worker/http/defineRoute";
+import type { ModuleManifest } from "./types";
+
+/** What the app hands a module's routes. A module reaches nothing else. */
+export interface ModuleContext {
+  readonly database: Database;
+  readonly coordinator: Coordinator;
+  /** Null when the host has no object storage. */
+  readonly storage: ObjectStorage | null;
+  /** The saved values of one of the module's own settings groups, or its defaults. */
+  readonly readSettings: <T>(group: SettingsGroup<T>) => Promise<T>;
+}
+
+export interface ModuleMigration {
+  /** `<module id>/<number>_<name>`, for example `reactions/0001_create`. Each module numbers its own. */
+  readonly tag: string;
+  /** One or more statements, separated by `--> statement-breakpoint`. */
+  readonly sql: string;
+}
+
+export interface ServerModule {
+  readonly manifest: ModuleManifest;
+  /**
+   * The module's tables, oldest first. Never edit a released one; add the next. Tables are named
+   * after the module (`reactions_...`) and stay in place when the module is switched off.
+   */
+  readonly migrations?: readonly ModuleMigration[];
+  /**
+   * Every number an admin may tune, request limits included. Its key is `module-<id>`. The app
+   * gives it admin read and save routes and a form on the Modules page.
+   */
+  readonly settings?: SettingsGroup<object>;
+  /**
+   * Built with `defineRoute`, every path under `manifest.apiPrefix`. They answer "Not found"
+   * while the module is off.
+   */
+  routes?<TBindings>(context: ModuleContext): readonly RegisteredRoute<TBindings>[];
+}
+
+/**
+ * The request limit of a module route: `field` is a `rate()` field of the module's settings group,
+ * so the admin can change it like any other.
+ */
+export function moduleRateLimit<F extends string>(
+  moduleId: string,
+  group: SettingsGroup<Readonly<Record<F, RateLimitValue>>>,
+  field: F,
+): CoordinatorRateLimitPolicy {
+  return { mode: "coordinator", scope: `module:${moduleId}:${field}`, ...group.defaults[field] };
+}

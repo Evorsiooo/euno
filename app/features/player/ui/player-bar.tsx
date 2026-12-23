@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import type { TimelineItem } from "../../../../core";
 import { useStation } from "../../../entities/station/station";
 import { Button, IconButton } from "../../../shared/ui/button";
@@ -127,7 +127,7 @@ function useView(stationName: string): { view: PlayerView; media: MediaInfo | nu
 }
 
 /** The persistent player for the Public frame: the bar, the Now playing dialog, the idle question, the system media controls. */
-export function PlayerBar({ voice = NO_VOICE, isAdmin = false, live = false }: { voice?: VoiceControls; isAdmin?: boolean; live?: boolean }) {
+export function PlayerBar({ voice = NO_VOICE, isAdmin = false, live = false, below }: { voice?: VoiceControls; isAdmin?: boolean; live?: boolean; below?: ReactNode }) {
   const { name } = useStation();
   const { view: heard, media: info } = useView(name);
   // While a DJ is live the station's music is part of their show, so it is not called Auto-DJ.
@@ -162,6 +162,7 @@ export function PlayerBar({ voice = NO_VOICE, isAdmin = false, live = false }: {
       </VisuallyHidden>
       <Dialog open={open} onOpenChange={setOpen} title="Now playing" closeLabel="Close">
         <NowPlayingView view={view} voice={voice} volume={volume} onVolume={setPlayerVolume} onMute={toggleMute} onToggle={onToggle} quality={quality} onQuality={setPlayerQuality} />
+        {below}
       </Dialog>
       <Dialog open={snap.idlePrompt} onOpenChange={(next) => { if (!next) currentSession()?.pause(); }} title="Are you still listening?" closeLabel="Stop">
         <Button variant="primary" size="primary" onClick={() => currentSession()?.confirmListening()}>

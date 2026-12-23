@@ -15,6 +15,7 @@ import { ReplayBar } from "../../features/replays/ui/replay-bar";
 import { titleOf } from "../../features/replays/ui/words";
 import { loadListenerDriver } from "../../features/voice-listener/model/drivers";
 import { useListenerVoice } from "../../features/voice-listener/model/useListenerVoice";
+import { ModuleSlot } from "../module-slot";
 
 /** Closes the replay and plays the station. Call from a press. */
 export function backToLive(): void {
@@ -78,5 +79,5 @@ export function PlayerBar({ onNavigate }: { onNavigate: (path: string) => void }
   // Asked only of a browser that signed in before, so a visitor's page makes no extra request.
   const session = useSession({ onlyIfHinted: true });
   if (replay.show !== null) return <ReplayBar onBackToLive={backToLive} onOpen={onNavigate} />;
-  return <Bar voice={voice} live={live} isAdmin={session.status === "signed-in" && session.role === "admin"} />;
+  return <Bar below={<ModuleSlot id="player.belowControls" />} voice={voice} live={live} isAdmin={session.status === "signed-in" && session.role === "admin"} />;
 }

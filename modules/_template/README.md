@@ -1,0 +1,18 @@
+# Writing a module
+
+Copy this folder to `modules/<id>/` and change the id everywhere. Then add one line to `modules/server.ts` and one to `modules/client.ts`.
+
+| File | Holds |
+|---|---|
+| `manifest.ts` | id, name, what it needs, which slots it fills |
+| `server/index.ts` | tables (migrations), routes, settings group |
+| `server/settings.ts` | every number an admin may tune, request limits included |
+| `ui/index.ts` | loaders for the components that fill its slots |
+
+Rules:
+- Code outside `modules/` never imports a module. A module imports only what the lint rules allow.
+- A module switched off answers "Not found" on all its routes and shows nothing. Its tables stay.
+- Table names start with the module's id. Migration tags are `<id>/0001_name`; each module counts its own, so two modules never clash. Never edit a released migration.
+- Where screens go is in [docs/ux-spec.md](../../docs/ux-spec.md) section 9.
+- Delete data you keep for a limited time when you write (as the audit log does); there is no timer.
+- A module that needs to hear about something in the app (a track starting, a show ending) adds that to `ModuleContext` in `modules/serverTypes.ts`.
