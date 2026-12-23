@@ -5,6 +5,7 @@ import { z } from "zod";
 import { defineRoute, registerRoutes, type ResponseCache, type RouteRuntimeDeps } from "../../worker/http/defineRoute";
 import type { HttpPolicy } from "../../worker/http/httpPolicy";
 import { cacheKeyOf } from "../../worker/http/routeSteps";
+import { createHealthRoute } from "../../worker/routes/health";
 
 type B = Record<string, never>;
 const POLICY: HttpPolicy = { allowedOrigins: ["https://a.test", "https://b.test"], maxBodyBytes: 4_096, preflightMaxAgeSeconds: 120 };
@@ -80,5 +81,26 @@ describe("shared answer store for public reads", () => {
     expect(first.headers.get("access-control-allow-origin")).toBe("*");
     expect(second.headers.get("access-control-allow-origin")).toBe("*");
     expect([...t.store.values()][0]?.headers.get("access-control-allow-origin")).toBeNull();
+  });
+});
+
+describe("the health check's stored answer", () => {
+  it("is the same one whatever channel id, or anything else, the caller puts in the address", async () => {
+    const route = createHealthRoute<B>();
+    const keys = new Set<string>();
+    const stored = new Map<string, Response>();
+    const app = new Hono<{ Bindings: B }>();
+    registerRoutes(app, [route], {
+      authenticate: async () => ({ authenticated: false, principal: null }),
+      checkRateLimit: async () => ({ allowed: true, remaining: 1, resetAtUtcMs: Date.now() }),
+      recheckPrincipal: async (p) => p, resolveHttpPolicy: async () => POLICY, deriveActorKey: async () => "k",
+      responseCache: { match: async (k) => { keys.add(k); return stored.get(k)?.clone() ?? null; }, put: async (k, r) => { stored.set(k, r); } },
+    });
+    for (const query of ["", "?channelId=a", "?channelId=b", "?channelId=not/valid!", `?channelId=${"x".repeat(500)}`, "?junk=1"]) {
+      const response = await app.request(`http://localhost/api/health${query}`);
+      expect(response.status).toBe(200);
+      expect(await response.json()).not.toHaveProperty("channelId");
+    }
+    expect([...keys]).toEqual(["http://localhost/api/health"]);
   });
 });

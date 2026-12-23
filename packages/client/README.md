@@ -28,7 +28,7 @@ Reads a station. Works in browsers and in Node.
 | `getReplays(before?)`, `getReplay(id)` | published replays; `before` is the `next` of the previous answer |
 | `getStationSettings()` | the station's playback and sound settings |
 | `getClock()`, `syncClock()` | server time; `syncClock` gives the best offset or `null` |
-| `getHealth()` | whether the station answers |
+| `getHealth()` | whether the station answers (one answer for the whole station; `channelId` does not apply) |
 
 Each takes an optional `AbortSignal` as its last argument. A failure throws `EunoClientError` with `code` (`TIMEOUT`, `ABORTED`, `NETWORK`, `HTTP`, `INVALID_RESPONSE`) and `status` (or `null`). The exception is `syncClock`, which skips failed readings.
 

@@ -42,7 +42,6 @@ export const DEFAULT_CLIENT_CLOCK_SAMPLES = 3;
 export interface HealthStatusPayload {
   readonly ok: true;
   readonly service: "euno";
-  readonly channelId: string;
   readonly serverTimeUtcMs: number;
 }
 
@@ -105,7 +104,6 @@ function isHealthPayload(value: unknown): value is HealthStatusPayload {
   return (
     fields.get("ok") === true &&
     fields.get("service") === "euno" &&
-    typeof fields.get("channelId") === "string" &&
     typeof serverTimeUtcMs === "number" &&
     Number.isFinite(serverTimeUtcMs)
   );
@@ -222,8 +220,7 @@ export function createEunoClient(config: EunoClientConfig): EunoClient {
   }
 
   function getHealth(externalSignal?: AbortSignal): Promise<HealthStatusPayload> {
-    const url = `${normalizedBaseUrl}/api/health?channelId=${encodeURIComponent(channelId)}`;
-    return fetchValidatedJson(url, "Health", isHealthPayload, externalSignal);
+    return fetchValidatedJson(`${normalizedBaseUrl}/api/health`, "Health", isHealthPayload, externalSignal);
   }
 
   function getClock(externalSignal?: AbortSignal): Promise<ClockPayload> {
