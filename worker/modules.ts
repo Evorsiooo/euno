@@ -1,12 +1,15 @@
 import { z } from "zod";
-import type { ServerModule, ModuleApi, ModuleContext, ModuleIngest, ModuleQueue, ModuleSignals, ModuleVault } from "../modules/serverTypes";
+import type { AutoDjAdjustment, ServerModule, ModuleApi, ModuleContext, ModuleIngest, ModuleQueue, ModuleSignals, ModuleVault } from "../modules/serverTypes";
 import { activeModules } from "../modules/registry";
+import { SqlPlayHistoryStore } from "../platform/adapters/history";
+import { SqlLibraryStore } from "../platform/adapters/library/SqlLibraryStore";
 import type { Migration } from "../platform/db/migrator";
 import { hasPermission, sha256Hex } from "../platform/contracts";
 import type { SettingsGroup } from "../platform/settings";
 import type { AppServices } from "./app";
 import { seal, unseal } from "../platform/adapters/storage";
 import { usageGate } from "./usageGate";
+import { logError } from "./http/log";
 import { defineRoute, jsonError, type RegisteredRoute } from "./http/defineRoute";
 import { routeRateLimit } from "./routes/rateLimitSeed";
 
@@ -67,6 +70,22 @@ function voiceFor(services: AppServices): ModuleContext["voice"] {
   };
 }
 
+/** How the switched-on modules change the Auto-DJ's picking. A module that fails changes nothing: the music goes on. */
+export async function moduleAdjustments(services: AppServices, modules: readonly ServerModule[], nowUtcMs: number): Promise<readonly AutoDjAdjustment[]> {
+  const context = moduleContext(services, modules);
+  const found = await Promise.all(
+    (await onNow(services, modules)).map(async (module) => {
+      try {
+        return (await module.autoDj?.(context, nowUtcMs)) ?? null;
+      } catch (error) {
+        logError("module_auto_dj_error", error);
+        return null;
+      }
+    }),
+  );
+  return found.filter((adjustment) => adjustment !== null);
+}
+
 /**
  * Starts the after-request work of the modules that watch this path. Each module's runner is made once, so it can
  * remember when it last looked.
@@ -112,10 +131,14 @@ export interface ModuleHost {
   readonly ingest?: ModuleIngest;
   readonly vault?: ModuleVault;
   readonly app?: ModuleApi;
+  /** Takes these tracks out of what is about to play. */
+  readonly dropFromTimeline?: (trackIds: readonly string[]) => Promise<void>;
 }
 
 export function moduleContext(services: AppServices, modules: readonly ServerModule[], senderKey = noSender, host: ModuleHost = {}): ModuleContext {
-  const { queue = NO_QUEUE, coverUrls = NO_COVERS, ingest = NO_INGEST, vault = vaultOf(null), app = NO_API } = host;
+  const { queue = NO_QUEUE, coverUrls = NO_COVERS, ingest = NO_INGEST, vault = vaultOf(null), app = NO_API, dropFromTimeline } = host;
+  const library = new SqlLibraryStore(services.usage.database);
+  const history = new SqlPlayHistoryStore(services.usage.database);
   const context: ModuleContext = {
     senderKey,
     voice: voiceFor(services),
@@ -144,6 +167,19 @@ export function moduleContext(services: AppServices, modules: readonly ServerMod
     coverUrls,
     app,
     ingest,
+    library: {
+      tracks: (ids) => library.brief(ids),
+      setBlocked: async (id, blocked) => {
+        if (!(await library.setBlocked(id, blocked))) return false;
+        if (blocked) await dropFromTimeline?.([id]).catch((error: unknown) => logError("module_drop_error", error));
+        return true;
+      },
+    },
+    writeSettings: async (group, value) => {
+      if (services.settings === undefined || services.settings === null) throw new Error("settings are unavailable");
+      await services.settings.write(group, value);
+    },
+    played: (channelId, fromUtcMs, beforeUtcMs, limit) => history.list({ channelId, includeJingles: false, fromUtcMs, beforeUtcMs, limit }),
     database: services.usage.database,
     coordinator: services.coordinator,
     storage: services.storage ?? null,

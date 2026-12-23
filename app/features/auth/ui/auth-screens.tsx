@@ -30,7 +30,7 @@ function ScreenLink({ label, path, onNavigate }: { label: string; path: string; 
     onNavigate(path);
   };
   return (
-    <a href={path} onClick={go} className="inline-flex min-h-touch max-w-full items-center self-start rounded-control px-4 font-semibold break-anywhere text-fg-muted hover:bg-control-hover hover:text-fg motion-press">
+    <a href={path} onClick={go} className="inline-flex min-h-touch max-w-full items-center self-center rounded-control px-4 font-semibold break-anywhere text-fg-muted hover:bg-control-hover hover:text-fg motion-press">
       {label}
     </a>
   );

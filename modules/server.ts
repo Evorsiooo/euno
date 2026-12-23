@@ -9,6 +9,7 @@ import { chatServerModule } from "./chat/server";
 import { reportsServerModule } from "./reports/server";
 import type { ServerModule } from "./serverTypes";
 import { analyticsServerModule } from "./analytics/server";
+import { complianceServerModule } from "./compliance/server";
 import { importersServerModule } from "./importers/server";
 
 declare const __EUNO_MODULES_ENABLED__: boolean | undefined;
@@ -17,4 +18,4 @@ declare const __EUNO_MODULES_ENABLED__: boolean | undefined;
 const included = typeof __EUNO_MODULES_ENABLED__ === "boolean" ? __EUNO_MODULES_ENABLED__ : true;
 
 /** The server part of every module in this version. Add a module here and in `client.ts`; a module it needs comes first. */
-export const SERVER_MODULES: readonly ServerModule[] = checkModules(included ? [analyticsServerModule, reactionsServerModule, requestsServerModule, chatServerModule, reportsServerModule, lyricsServerModule, webhooksServerModule, importersServerModule, callInsServerModule, mcpServerModule] : []);
+export const SERVER_MODULES: readonly ServerModule[] = checkModules(included ? [analyticsServerModule, complianceServerModule, reactionsServerModule, requestsServerModule, chatServerModule, reportsServerModule, lyricsServerModule, webhooksServerModule, importersServerModule, callInsServerModule, mcpServerModule] : []);

@@ -148,6 +148,7 @@ export function EditTrackPane({ track, maxTagLength, onClose, onSaved, onDirty, 
             </div>
             <Preview trackId={track.id} title={track.title} />
             {track.playlists.length === 0 ? null : <p className="text-caption break-anywhere text-fg-muted">In {track.playlists.join(", ")}</p>}
+            {track.blocked === true ? <p className="text-caption font-semibold break-anywhere text-warn">Off the air. The Legal module puts it back.</p> : null}
             {track.inShow ? <Notice tone="info">A scheduled show plays a playlist with this track.</Notice> : null}
             <Form key={track.id} track={track} maxTagLength={maxTagLength} onSaved={onSaved} onDirty={onDirty} />
             {below?.(track.id)}

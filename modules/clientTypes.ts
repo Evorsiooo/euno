@@ -7,6 +7,8 @@ export type ModuleSlotProps = {
   readonly trackId?: string | null;
   /** The replay the slot is on, on a replay's page. */
   readonly replayId?: string | null;
+  /** For a part on the Modules page: the module changed its own settings, so the form reads them again. */
+  readonly onSettingsChanged?: () => void;
   /**
    * Where the track is now, from its start, or null when that is not known. Given only where the screen follows
    * the song: the Now playing dialog at full quality.
