@@ -153,13 +153,24 @@ export async function checkPullRequest({ api, repository, number, now = () => ne
   return { state, missing };
 }
 
+/** The pull requests an event is about: the commented one, or those open from the branch CI ran for. */
+export async function pullNumbers(api, event) {
+  if (event.issue) return [event.issue.number];
+  const run = event.workflow_run;
+  // A pull request from a fork is not listed in the event itself, so it is looked up by its branch.
+  const head = encodeURIComponent(`${run.head_repository.owner.login}:${run.head_branch}`);
+  const pulls = await api("GET", `/pulls?state=open&head=${head}&per_page=100`);
+  return (pulls ?? []).map((pull) => pull.number);
+}
+
 async function main() {
   const { GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_EVENT_PATH } = process.env;
   const event = JSON.parse(readFileSync(GITHUB_EVENT_PATH, "utf8"));
-  const number = event.pull_request?.number ?? event.issue?.number;
   const api = githubApi(GITHUB_TOKEN, GITHUB_REPOSITORY);
-  const result = await checkPullRequest({ api, repository: GITHUB_REPOSITORY, number });
-  console.log(`Contributor agreement: ${result.state} ${result.missing.join(" ")}`.trim());
+  for (const number of await pullNumbers(api, event)) {
+    const result = await checkPullRequest({ api, repository: GITHUB_REPOSITORY, number });
+    console.log(`Contributor agreement, #${number}: ${result.state} ${result.missing.join(" ")}`.trim());
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

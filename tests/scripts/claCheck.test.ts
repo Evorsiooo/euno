@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BRANCH, CONTEXT, SENTENCE, checkPullRequest, githubApi, type Api } from "../../scripts/cla-check.mjs";
+import { BRANCH, CONTEXT, SENTENCE, checkPullRequest, githubApi, pullNumbers, type Api } from "../../scripts/cla-check.mjs";
 
 const OWNER = { id: 1, login: "owner", type: "User" };
 const ANA = { id: 2, login: "ana", type: "User" };
@@ -117,6 +117,18 @@ describe("contributor agreement check", () => {
   it("fails when a commit cannot be tied to an account", async () => {
     const github = fakeGitHub({ author: OWNER, commitAuthors: [null] });
     await expect(github.run()).resolves.toMatchObject({ state: "failure" });
+  });
+
+  it("finds the pull request of a CI run by its branch, or takes the commented one", async () => {
+    const asked: string[] = [];
+    const api: Api = async (_method, path) => {
+      asked.push(path);
+      return [{ number: 7 }];
+    };
+    const run = { workflow_run: { head_branch: "a&b", head_repository: { owner: { login: "ana" } } } };
+    await expect(pullNumbers(api, run)).resolves.toEqual([7]);
+    expect(asked).toEqual(["/pulls?state=open&head=ana%3Aa%26b&per_page=100"]);
+    await expect(pullNumbers(api, { issue: { number: 3 } })).resolves.toEqual([3]);
   });
 
   it("the client reads a 404 as nothing and reports other failures", async () => {
