@@ -26,7 +26,7 @@ export function useShowFollow(listening: boolean, channelId: string, voice: { re
     const desk = followDesk({
       session: currentSession,
       context: playerDuck.context,
-      onTrack: (track) => setDeskTrack(track === null ? null : { title: track.title, artist: track.artist, album: "", coverUrl: null }),
+      onTrack: (track, trackId) => setDeskTrack(track === null ? null : { title: track.title, artist: track.artist, album: "", coverUrl: null, trackId }),
     });
     const stop = followShow({
       channelId,

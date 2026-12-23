@@ -9,5 +9,5 @@ export function Replays({ search, onNavigate }: { search: string; onNavigate: (p
   const id = new URLSearchParams(search).get("show");
   const volume = usePlayerVolume();
   if (id === null || id === "") return <ReplayListPage onOpen={(show) => onNavigate(`/replays?show=${encodeURIComponent(show)}`)} />;
-  return <ReplayShowPage key={id} below={<ModuleSlot id="replay.details" />} id={id} volume={volume} onVolume={setPlayerVolume} onBackToLive={backToLive} onBack={() => onNavigate("/replays")} />;
+  return <ReplayShowPage key={id} below={<ModuleSlot id="replay.details" replayId={id} />} id={id} volume={volume} onVolume={setPlayerVolume} onBackToLive={backToLive} onBack={() => onNavigate("/replays")} />;
 }

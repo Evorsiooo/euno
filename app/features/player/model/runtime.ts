@@ -14,6 +14,8 @@ export type TrackInfo = {
   readonly artist: string;
   readonly album: string;
   readonly coverUrl: string | null;
+  /** Set for a track on the DJ's decks, where the schedule does not name it. */
+  readonly trackId?: string | null;
 };
 
 type Config = {

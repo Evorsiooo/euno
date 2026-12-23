@@ -156,6 +156,21 @@ function botCheckFor(services: AppServices, config: AppConfig): () => Promise<Bo
   };
 }
 
+/** The hashed, daily-changing key of an anonymous visitor (ADR 0004: no raw address is stored or logged). */
+function createSenderKey(services: AppServices, config: AppConfig): (request: Request) => Promise<string> {
+  // Every app instance must derive the same key for the same visitor, or each instance would
+  // count separately and a limit would not hold. So without `IP_HASH_SALT` the salt comes from the
+  // session secret (never stored or logged; only a hash of it with the address is used). Only an
+  // app with neither gets a random salt per start, which makes its limits per instance.
+  const salt = config.ipHashSalt ?? (config.session.secret === null ? crypto.randomUUID() : `euno-visitor-key:${config.session.secret}`);
+  return async (request) => {
+    const address = services.clientAddress(request) ?? "anonymous";
+    const dayBucket = new Date().toISOString().slice(0, 10);
+    const digest = await sha256Hex(`${salt}:${dayBucket}:${address}`);
+    return `anon:${digest.slice(0, 16)}`;
+  };
+}
+
 /**
  * The route layer's runtime dependencies: cookie or bearer authentication, the
  * coordinator's rate limit, and a daily-rotating hashed key for anonymous
@@ -170,11 +185,7 @@ export function createRuntimeDeps(
 ): RouteRuntimeDeps<AppBindings> {
   const accounts = createAccountRuntime(services, config, auth);
   const audit = createAuditRuntime(services, (id) => accounts?.service.describeAccount(id) ?? Promise.resolve(null));
-  // Every app instance must derive the same key for the same visitor, or each instance would
-  // count separately and a limit would not hold. So without `IP_HASH_SALT` the salt comes from the
-  // session secret (never stored or logged; only a hash of it with the address is used). Only an
-  // app with neither gets a random salt per start, which makes its limits per instance.
-  const salt = config.ipHashSalt ?? (config.session.secret === null ? crypto.randomUUID() : `euno-visitor-key:${config.session.secret}`);
+  const senderKey = createSenderKey(services, config);
   return {
     authenticate: async (request): Promise<AuthVerificationResult> => {
       if (auth === null) {
@@ -232,15 +243,8 @@ export function createRuntimeDeps(
         await services.cleanup.poke();
       }
     },
-    deriveActorKey: async (request: Request, principal: SessionPrincipal | null): Promise<string> => {
-      if (principal !== null) {
-        return `user:${principal.userId}`;
-      }
-      const address = services.clientAddress(request) ?? "anonymous";
-      const dayBucket = new Date().toISOString().slice(0, 10);
-      const digest = await sha256Hex(`${salt}:${dayBucket}:${address}`);
-      return `anon:${digest.slice(0, 16)}`;
-    },
+    deriveActorKey: async (request: Request, principal: SessionPrincipal | null): Promise<string> =>
+      principal === null ? senderKey(request) : `user:${principal.userId}`,
   };
 }
 
@@ -311,6 +315,6 @@ export function createApp(
     resolveCleanupAdmin: () =>
       cleanup === null ? null : { settingsStore: cleanup.settingsStore, invalidate: cleanup.invalidate },
   });
-  registerRoutes(app, [...routes, ...createModuleRoutes<AppBindings>(services, modules)], createRuntimeDeps(services, config, auth, modules));
+  registerRoutes(app, [...routes, ...createModuleRoutes<AppBindings>(services, modules, createSenderKey(services, config))], createRuntimeDeps(services, config, auth, modules));
   return app;
 }

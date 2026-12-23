@@ -19,8 +19,10 @@ export type DeskFollowOptions = {
   /** Whether the desk is what the listener hears, so the station's music is silenced. */
   readonly hold: (on: boolean) => void;
   /** The track the listener mostly hears from the desk, or `null`. */
-  readonly onTrack: (track: DeskTrack | null) => void;
+  readonly onTrack: (track: DeskTrack | null, trackId: string | null) => void;
 };
+
+const SILENT = { track: null, trackId: null };
 
 export function createDeskFollower(o: DeskFollowOptions) {
   let session: string | null = null;
@@ -36,9 +38,9 @@ export function createDeskFollower(o: DeskFollowOptions) {
   let shown: DeskTrack | null = null;
   let timer: ReturnType<typeof setInterval> | undefined;
 
-  const show = (hold: boolean, track: DeskTrack | null): void => {
+  const show = (hold: boolean, track: DeskTrack | null, trackId: string | null = null): void => {
     if (hold !== held) o.hold((held = hold));
-    if (track !== shown) o.onTrack((shown = track));
+    if (track !== shown) o.onTrack((shown = track), trackId);
   };
 
   const stop = (): void => {
@@ -52,11 +54,11 @@ export function createDeskFollower(o: DeskFollowOptions) {
     show(false, null);
   };
 
-  const mostHeard = (): DeskTrack | null => {
+  const mostHeard = (): { readonly track: DeskTrack | null; readonly trackId: string | null } => {
     const fader = computeCrossfaderGains(state.crossfader.position, state.crossfader.curve);
     const { A, B } = state.decks;
     const first = A.playing && (!B.playing || fader.deckAGain >= fader.deckBGain) && fader.deckAGain > 0.001 ? A : B;
-    return first.trackId === null ? null : (tracks[first.trackId] ?? null);
+    return { track: first.trackId === null ? null : (tracks[first.trackId] ?? null), trackId: first.trackId };
   };
 
   const look = (): void => {
@@ -71,7 +73,8 @@ export function createDeskFollower(o: DeskFollowOptions) {
     const sounding = o.mix.update(state, tracks, now, o.level());
     if (sounding) lastSoundAt = now;
     const inCharge = sounding || (lastSoundAt !== null && (holdMs === null || now - lastSoundAt < holdMs));
-    show(inCharge, inCharge ? mostHeard() : null);
+    const heard = inCharge ? mostHeard() : SILENT;
+    show(inCharge, heard.track, heard.trackId);
   };
 
   /** Takes in one answer of the live show: its desk commands wait for their time; the rest of its picture is kept. */
