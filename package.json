@@ -15,6 +15,7 @@
     "lint": "eslint .",
     "lint:styles": "stylelint \"**/*.css\" --allow-empty-input",
     "test": "vitest run",
+    "test:workerd": "vitest run -c vitest.workerd.config.ts",
     "test:mutation": "node scripts/run-mutation.mjs",
     "test:e2e": "node scripts/run-e2e.mjs",
     "db:bundle": "node scripts/bundle-migrations.mjs",
