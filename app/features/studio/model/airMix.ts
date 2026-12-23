@@ -1,3 +1,4 @@
+import { screenTimings } from "../../../entities/station/timings";
 /**
  * What the DJ's voice sends: the microphone and the jingle pads mixed in the browser, so a pad is heard in time with
  * the talking. Muting the microphone leaves the pads audible. A second copy of the mix is kept for the replay, where the
@@ -58,9 +59,6 @@ function holdable(context: AudioContext, from: AudioNode, to: readonly AudioNode
   return hold;
 }
 
-/** The longest the microphone waits for the browser to start audio. */
-const RESUME_WAIT_MS = 500;
-
 export function createAirMix(makeContext: () => AudioContext = () => new AudioContext()) {
   let context: AudioContext | null = null;
   let air: { hold: (seconds: number) => void; pads: AudioNode; mic: GainNode; source: AudioNode; out: MediaStreamAudioDestinationNode; heard: GainNode; record: MediaStreamAudioDestinationNode } | null = null;
@@ -93,7 +91,7 @@ export function createAirMix(makeContext: () => AudioContext = () => new AudioCo
         });
       }
       // A browser that wants a press may leave the answer pending for good.
-      return Promise.race([context.resume().catch(() => undefined), new Promise<void>((resolve) => setTimeout(resolve, RESUME_WAIT_MS))]);
+      return Promise.race([context.resume().catch(() => undefined), new Promise<void>((resolve) => setTimeout(resolve, screenTimings().audioResumeWaitMs))]);
     } catch {
       context = null;
       return Promise.resolve();

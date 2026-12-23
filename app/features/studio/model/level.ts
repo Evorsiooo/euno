@@ -1,3 +1,4 @@
+import { screenTimings } from "../../../entities/station/timings";
 /** The loudness of a microphone right now, in dB under full scale: the average (`rms`) and the loudest sample (`peak`). */
 export type Level = { readonly rmsDb: number; readonly peakDb: number };
 /** `read` gives null while the browser has not started measuring, which is unknown, not silence. */
@@ -40,11 +41,8 @@ export function readLevel(track: MediaStreamTrack): LevelReader {
   };
 }
 
-/** How long a meter holds still when the person asks for less motion: the eye gets a reading, not a flicker. */
-const STILL_MS = 1_000;
-
 /** Of the readings taken every `readMs`, which is worth drawing: every one, or one a second with reduced motion. */
 export function drawEvery(readMs: number): number {
   const still = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
-  return still ? Math.ceil(STILL_MS / readMs) : 1;
+  return still ? Math.ceil(screenTimings().stillMeterMs / readMs) : 1;
 }

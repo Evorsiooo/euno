@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStudioSnapshot, type StudioSnapshot } from "../../core/studio/snapshot";
 import type { StudioCommand } from "../../core/studio/protocolTypes";
 import type { DeskMix, DeskState, DeskTrack } from "../../app/entities/desk/deskMix";
-import { createDeskFollower, DESK_LOOK_MS } from "../../app/features/player/model/deskFollow";
+import { SCREEN_TIMING_SEEDS } from "../../core";
+import { createDeskFollower } from "../../app/features/player/model/deskFollow";
 
 const T0 = 1_000_000;
 const track: DeskTrack = { url: "https://cdn.test/a", title: "A song", artist: "Someone", durationMs: 60_000, gainDb: 0 };
@@ -48,7 +49,7 @@ describe("following the DJ's decks", () => {
     t.follower.heard(answer(4, paused, [command(3, "deck.play", { deckId: "A", positionMs: 0 }, T0 + 2_000), command(4, "deck.pause", { deckId: "A", positionMs: 4_000 }, T0 + 6_000)]));
     // The server's picture already says paused; the listener has not got there yet.
     expect(t.last()?.decks.A.playing).toBe(false);
-    vi.advanceTimersByTime(2_000 + DESK_LOOK_MS);
+    vi.advanceTimersByTime(2_000 + SCREEN_TIMING_SEEDS.deskFollowLookMs);
     expect(t.last()?.decks.A.playing).toBe(true);
     expect(t.holds).toEqual([true]);
     expect(t.titles).toEqual(["A song"]);
@@ -83,7 +84,7 @@ describe("following the DJ's decks", () => {
     expect(t.last()).toBeUndefined();
     t.follower.heard(answer(5, deck({ playing: true, positionAtUtcMs: T0 })));
     t.follower.heard(answer(3, deck({ playing: false })));
-    vi.advanceTimersByTime(DESK_LOOK_MS);
+    vi.advanceTimersByTime(SCREEN_TIMING_SEEDS.deskFollowLookMs);
     expect(t.last()?.decks.A.playing).toBe(true);
   });
 });

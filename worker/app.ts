@@ -1,3 +1,4 @@
+import { sha256Hex } from "../platform/contracts";
 import { logError } from "./http/log";
 import { createBotGuard } from "./services";
 import type { BotCheck } from "./http/botCheck";
@@ -97,11 +98,6 @@ function extractBearerToken(headerValue: string | null): string | null {
   }
   const token = headerValue.slice(7).trim();
   return token.length > 0 ? token : null;
-}
-
-async function sha256Hex(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /**

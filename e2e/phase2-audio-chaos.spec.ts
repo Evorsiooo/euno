@@ -8,7 +8,7 @@ type ClientModule = typeof ClientModuleNs;
 const CORE_URL = "/core/index.ts";
 const CLIENT_URL = "/packages/client/src/index.ts";
 
-test("live /api/clock RTT sync, visibilitychange wake resync, and offline/online recovery", async ({ browserName, context, page }) => {
+test("live /api/clock RTT sync, and resync on the browser's own online event", async ({ browserName, context, page }) => {
   const pageErrors: string[] = [];
   page.on("pageerror", (err) => pageErrors.push(err.message));
   await page.goto("/");
@@ -58,28 +58,28 @@ test("live /api/clock RTT sync, visibilitychange wake resync, and offline/online
     }, handle);
     expect(offlineCheck).toEqual({ failed: true, code: "NETWORK" });
 
+    // The wake signal is the browser's own: nothing here sends an event the browser would not send by itself.
+    const recovery = await page.evaluateHandle((state) => {
+      const seen = { wakeEvents: 0 };
+      window.addEventListener("online", () => { seen.wakeEvents += 1; state.tracker.markWakeOrNetworkRecovery(); });
+      return seen;
+    }, handle);
     await context.setOffline(false);
+    await expect.poll(() => recovery.evaluate((seen) => seen.wakeEvents)).toBeGreaterThan(0);
     const recoveryCheck = await page.evaluate(async (state) => {
       const { client, tracker, toPingSample } = state;
-      let wakeEvents = 0;
-      const onWake = (): void => { wakeEvents += 1; tracker.markWakeOrNetworkRecovery(); };
-      window.addEventListener("online", onWake);
-      document.addEventListener("visibilitychange", onWake);
-      try {
-        window.dispatchEvent(new Event("online"));
-        document.dispatchEvent(new Event("visibilitychange"));
-        const [flaggedResync, staleOnWake] = [tracker.needsImmediateResync, tracker.isClockStale(Math.trunc(performance.now()))];
-        const resynced = await client.syncClock(3);
-        if (resynced !== null) tracker.recordSample(toPingSample(resynced));
-        return {
-          wakeEvents, flaggedResync, staleOnWake, resyncedOk: resynced !== null,
-          clearedResyncFlag: !tracker.needsImmediateResync, staleAfterResync: tracker.isClockStale(Math.trunc(performance.now())),
-        };
-      } finally { window.removeEventListener("online", onWake); document.removeEventListener("visibilitychange", onWake); }
+      const [flaggedResync, staleOnWake] = [tracker.needsImmediateResync, tracker.isClockStale(Math.trunc(performance.now()))];
+      const resynced = await client.syncClock(3);
+      if (resynced !== null) tracker.recordSample(toPingSample(resynced));
+      return {
+        flaggedResync, staleOnWake, resyncedOk: resynced !== null,
+        clearedResyncFlag: !tracker.needsImmediateResync, staleAfterResync: tracker.isClockStale(Math.trunc(performance.now())),
+      };
     }, handle);
     expect(recoveryCheck).toEqual({
-      wakeEvents: 2, flaggedResync: true, staleOnWake: true, resyncedOk: true, clearedResyncFlag: true, staleAfterResync: false,
+      flaggedResync: true, staleOnWake: true, resyncedOk: true, clearedResyncFlag: true, staleAfterResync: false,
     });
+    await recovery.dispose();
   } finally {
     await page.evaluate(async (s) => { if (s.audioCtx && s.audioCtx.state !== "closed") await s.audioCtx.close(); }, handle);
     await handle.dispose();

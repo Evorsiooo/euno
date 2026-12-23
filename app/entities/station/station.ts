@@ -15,6 +15,7 @@ import {
 } from "../../../core";
 import { field } from "../session/json";
 import { requestLimit } from "../session/requestLimit";
+import { applyScreenTimings } from "./timings";
 
 /** The station's public look and the browser's request time limit, from the public settings read. */
 export type StationSettings = {
@@ -71,6 +72,12 @@ export function stationFromAnswer(body: unknown): StationSettings {
   };
 }
 
+/** One public settings answer: the station's look, and the screen timings that come with it. */
+function readAnswer(body: unknown): StationSettings {
+  applyScreenTimings(body);
+  return stationFromAnswer(body);
+}
+
 let current: StationSettings = STATION_FALLBACK;
 let started = false;
 let running: AbortController | null = null;
@@ -87,7 +94,7 @@ function load(fresh: boolean): void {
   running = controller;
   const limit = requestLimit(controller.signal, current.requestTimeoutSeconds);
   fetch("/api/station-settings", { credentials: "same-origin", signal: limit.signal, ...(fresh ? { cache: "reload" as const } : {}) })
-    .then(async (response) => (response.status === 200 ? stationFromAnswer(await response.json().catch(() => null)) : null))
+    .then(async (response) => (response.status === 200 ? readAnswer(await response.json().catch(() => null)) : null))
     .then((next) => {
       if (next === null || controller.signal.aborted) return;
       current = next;

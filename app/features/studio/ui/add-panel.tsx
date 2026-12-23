@@ -7,12 +7,11 @@ import { EmptyState, ErrorState } from "../../../shared/ui/states";
 import { Panel } from "../../../shared/ui/workspace";
 import type { FoundTrack } from "../model/queueApi";
 import { clockText, studioQueue } from "../model/show";
+import { screenTimings } from "../../../entities/station/timings";
 
 type Found = { readonly status: "loading" } | { readonly status: "failed" } | { readonly status: "ready"; readonly tracks: readonly FoundTrack[] };
 
 const nameOf = (track: FoundTrack): string => (track.artist === "" ? track.title : `${track.artist}, ${track.title}`);
-
-const WAIT_MS = 250;
 
 function Results({ found, actions, retry }: { found: Found; actions: (track: FoundTrack) => ReactNode; retry: () => void }) {
   if (found.status === "loading") return <Spinner label="Searching" />;
@@ -50,7 +49,7 @@ function Search({ actions, said }: { actions: (track: FoundTrack) => ReactNode; 
     if (mine === latest.current) setFound(tracks === null ? { status: "failed" } : { status: "ready", tracks });
   }, []);
   useEffect(() => {
-    const wait = setTimeout(() => void search(term), term === "" ? 0 : WAIT_MS);
+    const wait = setTimeout(() => void search(term), term === "" ? 0 : screenTimings().searchPauseMs);
     return () => clearTimeout(wait);
   }, [term, search]);
 

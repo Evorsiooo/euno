@@ -91,6 +91,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
   - `npm run lint` (`eslint .`) — Enforce TypeScript strictness, complexity/length caps, `boundaries/dependencies`, and raw Hono route bans.
   - `npm run lint:styles` (`stylelint "**/*.css" --allow-empty-input`) — Enforce semantic token usage, compositor-only transitions, and no-layout `@keyframes`.
   - `npm run test` (`vitest run`) — Unit, `fast-check` property fuzzing, `401`/`403` negative AuthZ matrix, and firewall tests.
+  - `npm run test:workerd` — the Cloudflare host in the real Workers runtime (`tests/workerd/`); no account needed.
   - `npm run test:mutation` (`node scripts/run-mutation.mjs`) — StrykerJS mutation testing over the files listed in `stryker.config.mjs` (`core/`, `worker/http/defineRoute.ts`, permissions, `SqlUserStore`, `AccountService`, `SqlResetCodeStore`, usage files, the object-key rule, the coordinator SQL, the cleanup claim, the voice files; pass mark 70%).
   - `npm run test:e2e` (`node scripts/run-e2e.mjs`) — Playwright Chromium + WebKit real-browser audio, network and chaos tests, plus the Phase 3 geometry, stress-text and keyboard specs (`e2e/phase3-*.spec.ts`).
   - `npm run deploy:dry-run` (`wrangler deploy --dry-run`) — Verify built Worker + Static Assets + D1/R2/SQLite DO packaging.

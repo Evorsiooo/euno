@@ -1,3 +1,4 @@
+import { sha256Hex } from "../../contracts";
 import type {
   JoinDescriptor,
   JoinRequest,
@@ -25,11 +26,6 @@ export interface DailyVoiceTransportOptions {
   readonly tuning?: ProviderTuningSource;
   readonly fetchFn?: typeof fetch;
   readonly nowFn?: () => number;
-}
-
-async function sha256Hex(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /** Daily's `user_id` is at most 36 characters; a longer id becomes a hash of itself so two people never share one. */

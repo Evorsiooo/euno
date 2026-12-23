@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { drawEvery, readLevel } from "./level";
 import { openInput, readMicChoice, saveMicChoice, type MicChoice } from "./micChoice";
+import { screenTimings } from "../../../entities/station/timings";
 
 export type Input = { readonly id: string; readonly name: string };
 
@@ -9,8 +10,6 @@ export type Check =
   | { readonly status: "looking" | "none" | "refused" | "busy" }
   | { readonly status: "ready"; readonly inputs: readonly Input[]; readonly inputId: string; readonly rmsDb: number | null; readonly peakDb: number | null };
 
-/** How often the microphone is read (each reading is drawn, unless less motion is asked for), and how many readings the loudest moment is remembered for (about two seconds). */
-const DRAW_MS = 100;
 const HELD = 20;
 
 async function inputsOf(): Promise<Input[]> {
@@ -43,7 +42,7 @@ export function useAudioCheck() {
       const reader = readLevel(track);
       const peaks: number[] = [];
       setCheck({ status: "ready", inputs, inputId, rmsDb: null, peakDb: null });
-      const every = drawEvery(DRAW_MS);
+      const every = drawEvery(screenTimings().audioCheckDrawMs);
       let taken = 0;
       let loudest = -Infinity;
       const timer = setInterval(() => {
@@ -56,7 +55,7 @@ export function useAudioCheck() {
         if ((taken += 1) % every !== 0) return;
         setCheck({ status: "ready", inputs, inputId, rmsDb: loudest, peakDb: Math.max(...peaks) });
         loudest = -Infinity;
-      }, DRAW_MS);
+      }, screenTimings().audioCheckDrawMs);
       stop = () => {
         clearInterval(timer);
         reader.close();

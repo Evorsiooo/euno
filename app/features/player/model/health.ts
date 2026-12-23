@@ -1,7 +1,5 @@
 import type { DeviceHealthSample } from "../../../../core";
-
-/** How long one look at the screen's frames lasts. */
-const FRAME_WINDOW_MS = 500;
+import { screenTimings } from "../../../entities/station/timings";
 
 export type HealthPage = {
   readonly setTimeout: (run: () => void, ms: number) => number;
@@ -38,7 +36,7 @@ export function watchHealth(page: HealthPage, intervalMs: () => number, glitches
     const frame = (at: number): void => {
       if (stopped) return;
       times.push(at);
-      if (at - (times[0] ?? at) < FRAME_WINDOW_MS) next(frame);
+      if (at - (times[0] ?? at) < screenTimings().healthFrameWindowMs) next(frame);
       else done(droppedShare(times));
     };
     next(frame);

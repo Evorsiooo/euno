@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { derivePlaybackStatus, mediaMs, monoMs, parseScheduledTimeline, utcMs, type PlaybackCommand } from "../../core";
+import { derivePlaybackStatus, mediaMs, monoMs, parseScheduledTimeline, utcMs, type PlaybackCommand, type PlaybackMachineConfig } from "../../core";
 import { makeItem, Sim, SERVER_OFFSET_MS } from "./support/playbackSim";
+import { Rig } from "./support/rig";
+
+const FAR: PlaybackMachineConfig = { suspendGapMs: 1e9, driftCheckIntervalMs: 1e9, clockStaleAfterMs: 1e9, stallThresholdMs: 1e9, loadTimeoutMs: 1e9, timelineRefreshLeadMs: 0, preloadLeadMs: 0 };
 
 function commandsOf<T extends PlaybackCommand["type"]>(sim: Sim, type: T): Extract<PlaybackCommand, { type: T }>[] {
   return sim.commands.filter((c): c is Extract<PlaybackCommand, { type: T }> => c.type === type);
@@ -236,5 +239,35 @@ describe("playback machine: schedule changes, live and idle pause", () => {
     expect(sim.state.decks.A.slot).toBeNull();
     sim.send((now) => ({ type: "wake", now, randomUnit: 0.5 }));
     expect(commandsOf(sim, "load_deck")).toHaveLength(1);
+  });
+});
+
+describe("playback machine: the last slow retry", () => {
+  const fail = (sim: Rig, at: number) =>
+    sim.send({ type: "deck_error", now: monoMs(at), deck: "A", generation: sim.state.decks.A.slot?.generation ?? 0, code: "network", randomUnit: 0.5 });
+  const rig = (lastRetryDelayMs: number) => {
+    const sim = new Rig({ ...FAR, maxReconnectAttempts: 1, reconnectBaseDelayMs: 1_000, lastRetryDelayMs });
+    sim.start([makeItem("t1", 0, 600_000)]);
+    return sim;
+  };
+
+  it("waits much longer once, then gives up and says so", () => {
+    const sim = rig(60_000);
+    fail(sim, 2_000);
+    sim.send({ type: "wake", now: monoMs(3_000), randomUnit: 0.5 });
+    fail(sim, 4_000);
+    expect(sim.state.transport).toEqual({ kind: "recovering", retryAtMono: 64_000, code: "network" });
+    sim.send({ type: "wake", now: monoMs(64_000), randomUnit: 0.5 });
+    const last = fail(sim, 65_000);
+    expect(sim.state.transport).toEqual({ kind: "failed", code: "network" });
+    expect(last.commands).toContainEqual({ type: "report_failure", code: "network", attempts: 2 });
+  });
+
+  it("can be turned off", () => {
+    const sim = rig(0);
+    fail(sim, 2_000);
+    sim.send({ type: "wake", now: monoMs(3_000), randomUnit: 0.5 });
+    fail(sim, 4_000);
+    expect(sim.state.transport.kind).toBe("failed");
   });
 });

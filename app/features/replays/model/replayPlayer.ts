@@ -10,10 +10,7 @@ import { createReplayMixer } from "./mixer";
 import type { ReplayShow } from "./replayData";
 import { field } from "../../../entities/session/json";
 import { onDesk, PRELOAD_MS, soundsAt } from "./timeline";
-
-/** How often the files are put in step with the show's clock, and the voice's level is looked at. */
-const STEP_MS = 250;
-const LISTEN_MS = 50;
+import { screenTimings } from "../../../entities/station/timings";
 
 export type ReplayState = { readonly show: ReplayShow | null; readonly playing: boolean; readonly positionMs: number; readonly failed: boolean };
 
@@ -110,7 +107,7 @@ export function createReplayPlayer({ makeContext, makeMixer = createReplayMixer,
     mixer.setVolume(volume * fade);
     anchor = { positionMs, atMs: now() };
     set({ playing: true, positionMs });
-    timers = [setInterval(step, STEP_MS), setInterval(() => mixer?.listen(now()), LISTEN_MS)];
+    timers = [setInterval(step, screenTimings().replayLookMs), setInterval(() => mixer?.listen(now()), screenTimings().replayListenMs)];
     step();
   };
 

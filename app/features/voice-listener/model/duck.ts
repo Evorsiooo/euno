@@ -5,9 +5,7 @@
  */
 import { createTalkDetectorState, evaluateTalkDetector, type TalkDetectorState } from "../../../../core";
 import type { DuckSettings } from "../../../entities/voice/duck";
-
-/** How often the level is looked at. */
-const LOOK_MS = 50;
+import { screenTimings } from "../../../entities/station/timings";
 
 export type VoiceDuckerDeps = {
   readonly tracks: () => readonly MediaStreamTrack[];
@@ -101,7 +99,7 @@ export function startVoiceDucker(deps: VoiceDuckerDeps): () => void {
     }
   };
 
-  const timer = setInterval(look, LOOK_MS);
+  const timer = setInterval(look, screenTimings().duckLookMs);
   return () => {
     clearInterval(timer);
     give(1);

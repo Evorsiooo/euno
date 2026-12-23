@@ -1,9 +1,7 @@
 import type { LevelReader } from "./level";
+import { screenTimings } from "../../../entities/station/timings";
 
 export type DeadAirRules = { readonly deadAirEnabled: boolean; readonly deadAirSeconds: number; readonly deadAirLevelDb: number };
-
-/** How often the level is looked at. Sampling detail, not a rule: the rules are the admin's. */
-const LOOK_MS = 250;
 
 export type WatchDeps = {
   readonly rules: () => DeadAirRules;
@@ -33,7 +31,7 @@ export function createDeadAirWatch({ rules, read, now = Date.now, every = defaul
       if (now() - quietSince < deadAirSeconds * 1000) return;
       quietSince = null;
       onSilent();
-    }, LOOK_MS);
+    }, screenTimings().deadAirLookMs);
     return () => {
       stop();
       level.close();

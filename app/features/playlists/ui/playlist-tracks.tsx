@@ -7,6 +7,7 @@ import { Notice } from "../../../shared/ui/notice";
 import { EmptyState, ErrorState } from "../../../shared/ui/states";
 import { clock, failureText, type Limits, type PlaylistRow, type TrackRow } from "../model/playlistsApi";
 import { useChange, usePagedTracks, type PagedState } from "../model/usePlaylists";
+import { screenTimings } from "../../../entities/station/timings";
 
 type Say = (text: string, tone?: "synced" | "error") => void;
 
@@ -36,15 +37,12 @@ function trackLine(track: TrackRow): string {
   return track.artist === "" ? track.title : `${track.title} by ${track.artist}`;
 }
 
-/** How long typing rests before the Library is asked. */
-const SEARCH_PAUSE_MS = 250;
-
 /** Search the Library and add tracks to the playlist, in place. Each Add happens at once. */
 function AddTracks({ playlist, say, onAdded }: { playlist: PlaylistRow; say: Say; onAdded: () => void }) {
   const [term, setTerm] = useState("");
   const [shown, setShown] = useState("");
   useEffect(() => {
-    const timer = window.setTimeout(() => setShown(term.trim()), SEARCH_PAUSE_MS);
+    const timer = window.setTimeout(() => setShown(term.trim()), screenTimings().searchPauseMs);
     return () => window.clearTimeout(timer);
   }, [term]);
   const { state, reload, more } = usePagedTracks(shown === "" ? null : `/api/admin/library?search=${encodeURIComponent(shown)}`);

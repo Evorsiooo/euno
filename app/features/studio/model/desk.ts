@@ -7,9 +7,8 @@ import type { StudioCommand, StudioDeckId } from "../../../../core/studio/protoc
 import type { DeskMix, DeskTrack, DeskTracks } from "../../../entities/desk/deskMix";
 import { field } from "../../../entities/session/json";
 import type { CommandBody } from "./api";
+import { screenTimings } from "../../../entities/station/timings";
 
-/** How often the decks are looked at, and the least time between two sends of one fader. Sampling details, not rules. */
-const LOOK_MS = 200;
 export const SEND_EVERY_MS = 500;
 
 export type DeskView = { readonly on: boolean; /** The decks are stopped and listeners are getting the last of the show. */ readonly ending: boolean; readonly state: StudioSnapshot; readonly tracks: DeskTracks; readonly positions: Readonly<Record<StudioDeckId, number>> };
@@ -98,7 +97,7 @@ export function createDesk(deps: DeskDeps) {
   };
 
   const run = (on: boolean): void => {
-    if (on) timer ??= setInterval(look, LOOK_MS);
+    if (on) timer ??= setInterval(look, screenTimings().deskLookMs);
     else {
       if (timer !== undefined) clearInterval(timer);
       timer = undefined;

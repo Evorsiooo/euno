@@ -225,6 +225,7 @@ export class Sim {
         this.schedule(this.now + 50, () => this.send((now) => ({ type: "clock_synced", now, serverNowUtcMs: utcMs(this.serverNow()) })));
         break;
       case "cancel_transition":
+      case "report_failure":
         break;
       default:
         this.executeSpeed(command);
