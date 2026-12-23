@@ -5,6 +5,8 @@ import type { ModuleManifest } from "./types";
 export type ModuleSlotProps = {
   /** The track the slot is about, where the screen knows it. */
   readonly trackId?: string | null;
+  /** The replay the slot is on, on a replay's page. */
+  readonly replayId?: string | null;
 };
 
 export interface ClientModule {

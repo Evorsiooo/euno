@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { defineRoute } from "../../worker/http/defineRoute";
 import { describe, expect, it } from "vitest";
 import { switchModule } from "../../app/features/modules-page/model/switching";
 import { stationFromAnswer } from "../../app/entities/station/station";
@@ -16,6 +18,7 @@ import { createModuleRoutes, moduleMigrations } from "../../worker/modules";
 import { makeServices } from "../worker/support/services";
 
 const ORIGIN = "https://euno.test";
+const sender = () => Promise.resolve("anon:test");
 const SESSION = "euno-session-secret-0123456789abcdef";
 
 const listed = (id: string, requires: readonly string[] = [], over: Partial<ModuleManifest> = {}) => ({
@@ -103,7 +106,7 @@ describe("a module on the server", () => {
 
   it("keeps its settings routes for admins, on or off", async () => {
     const t = await station();
-    const routes = createModuleRoutes(t.services, [templateServerModule]).filter((route) => route.auth.mode === "required");
+    const routes = createModuleRoutes(t.services, [templateServerModule], sender).filter((route) => route.auth.mode === "required");
     expect(routes.map((route) => route.method).sort()).toEqual(["GET", "PUT"]);
     for (const route of routes) {
       expect(await route.admits(null, "default")).toBe(false);
@@ -114,14 +117,50 @@ describe("a module on the server", () => {
   it("refuses a route outside its prefix, a stray migration tag and a badly named settings group", () => {
     const services = makeServices();
     const stray: ServerModule = { ...templateServerModule, manifest: { ...templateModuleManifest, id: "other", apiPrefix: "/api/modules/other" } };
-    expect(() => createModuleRoutes(services, [stray])).toThrow(/settings module-other/);
-    expect(() => createModuleRoutes(services, [{ ...stray, settings: undefined }])).toThrow(/outside/);
+    expect(() => createModuleRoutes(services, [stray], sender)).toThrow(/settings module-other/);
+    expect(() => createModuleRoutes(services, [{ ...stray, settings: undefined }], sender)).toThrow(/outside/);
     expect(() => moduleMigrations([stray])).toThrow(/tagged/);
   });
 
   it("builds with every module that ships, and each has a browser part", async () => {
     const { CLIENT_MODULES } = await import("../../modules/client");
     expect(CLIENT_MODULES.map((m) => m.manifest)).toEqual(SERVER_MODULES.map((m) => m.manifest));
-    expect(() => createModuleRoutes(makeServices(), SERVER_MODULES)).not.toThrow();
+    expect(() => createModuleRoutes(makeServices(), SERVER_MODULES, sender)).not.toThrow();
+  });
+});
+
+describe("who sent a request", () => {
+  it("gives a module a hashed key that is the same for one address and never the address", async () => {
+    let address = "203.0.113.7";
+    const keys: string[] = [];
+    const spy: ServerModule = {
+      ...templateServerModule,
+      routes: <TBindings,>(context: Parameters<NonNullable<ServerModule["routes"]>>[0]) => [
+        defineRoute<TBindings, "POST", { mode: "public" }, object>({
+          method: "POST",
+          path: "/api/modules/template/who",
+          auth: { mode: "public" },
+          authorize: () => true,
+          rateLimit: { mode: "coordinator", scope: "test:who", maxRequests: 100, windowSeconds: 60 },
+          inputSchema: z.object({}),
+          handler: async ({ request }) => {
+            keys.push(await context.senderKey(request));
+            return Response.json({ ok: true });
+          },
+        }),
+      ],
+    };
+    const services = makeServices({ clientAddress: () => address });
+    await applyMigrations(services.usage.database, moduleMigrations([spy]));
+    await services.settings.save("modules", { enabled: ["template"] });
+    const app = createApp(services, parseAppConfig({ SESSION_SECRET: SESSION }), [spy]);
+    const ask = () => app.request(`${ORIGIN}/api/modules/template/who`, { method: "POST", headers: { "content-type": "application/json", origin: ORIGIN }, body: "{}" });
+    await ask();
+    await ask();
+    address = "203.0.113.8";
+    await ask();
+    expect(keys[0]).toBe(keys[1]);
+    expect(keys[2]).not.toBe(keys[0]);
+    expect(keys.join()).not.toContain("203.0.113");
   });
 });

@@ -12,7 +12,7 @@ import { makeServices } from "./support/services";
 type Bindings = Record<string, never>;
 
 // The modules that ship, and the template as a stand-in while there are none.
-const modules = createModuleRoutes<Bindings>(makeServices(), [templateServerModule, ...SERVER_MODULES]);
+const modules = createModuleRoutes<Bindings>(makeServices(), [templateServerModule, ...SERVER_MODULES], () => Promise.resolve("anon:test"));
 const nonPublic = [...createApiRoutes<Bindings>(), ...modules].filter((route) => route.auth.mode === "required");
 
 /** Routes a signed-in account of any role uses on itself. */
