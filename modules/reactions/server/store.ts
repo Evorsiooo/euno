@@ -61,3 +61,13 @@ export async function countVotes(db: Database, target: Target): Promise<Counts> 
   );
   return { likes: rows[0]?.likes ?? 0, dislikes: rows[0]?.dislikes ?? 0 };
 }
+
+/** The counts of many tracks in one statement, however many are asked about. Tracks nobody voted on are absent. */
+export async function trackScores(db: Database, trackIds: readonly string[]): Promise<ReadonlyMap<string, Counts>> {
+  const { rows } = await db.query<{ id: string } & Counts>(
+    `SELECT target_id AS id, SUM(value = 1) AS likes, SUM(value = -1) AS dislikes FROM reactions_votes
+     WHERE target_kind = 'track' AND target_id IN (SELECT value FROM json_each(?)) GROUP BY target_id`,
+    [JSON.stringify(trackIds)],
+  );
+  return new Map(rows.map(({ id, likes, dislikes }) => [id, { likes, dislikes }]));
+}

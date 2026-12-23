@@ -1,10 +1,11 @@
 import { z } from "zod";
-import type { ServerModule, ModuleContext, ModuleQueue } from "../modules/serverTypes";
+import type { ServerModule, ModuleContext, ModuleQueue, ModuleSignals } from "../modules/serverTypes";
 import { activeModules } from "../modules/registry";
 import type { Migration } from "../platform/db/migrator";
 import { hasPermission } from "../platform/contracts";
 import type { SettingsGroup } from "../platform/settings";
 import type { AppServices } from "./app";
+import { usageGate } from "./usageGate";
 import { defineRoute, jsonError, type RegisteredRoute } from "./http/defineRoute";
 import { routeRateLimit } from "./routes/rateLimitSeed";
 
@@ -21,14 +22,18 @@ export function moduleMigrations(modules: readonly ServerModule[]): readonly Mig
   });
 }
 
-async function isOn(services: AppServices, modules: readonly ServerModule[], id: string): Promise<boolean> {
+async function onNow(services: AppServices, modules: readonly ServerModule[]): Promise<readonly ServerModule[]> {
   try {
     const switched = (await services.settings?.get("modules"))?.enabled ?? [];
-    return activeModules(modules, switched).some((module) => module.manifest.id === id);
+    return activeModules(modules, switched);
   } catch {
     // Settings that cannot be read leave optional modules off.
-    return false;
+    return [];
   }
+}
+
+async function isOn(services: AppServices, modules: readonly ServerModule[], id: string): Promise<boolean> {
+  return (await onNow(services, modules)).some((module) => module.manifest.id === id);
 }
 
 /** The saved limit of a `module:<id>:<field>` scope, or null for any other scope. */
@@ -45,8 +50,16 @@ export async function moduleLimit(
   return (values[field] as { maxRequests: number; windowSeconds: number } | undefined) ?? null;
 }
 
-function contextFor(services: AppServices, senderKey: ModuleContext["senderKey"], queue: ModuleQueue, coverUrls: ModuleContext["coverUrls"]): ModuleContext {
-  return {
+/** A context asked for outside a request has no sender to name. */
+const noSender: ModuleContext["senderKey"] = () => Promise.reject(new Error("no request to take a sender from"));
+
+/** A host that wires no running order: nothing is live and nothing can be added. */
+const NO_QUEUE: ModuleQueue = { show: () => Promise.resolve(null), append: () => Promise.resolve(false), playNext: () => Promise.resolve("unavailable") };
+
+const NO_COVERS: ModuleContext["coverUrls"] = () => Promise.resolve(new Map());
+
+export function moduleContext(services: AppServices, modules: readonly ServerModule[], senderKey = noSender, queue = NO_QUEUE, coverUrls = NO_COVERS): ModuleContext {
+  const context: ModuleContext = {
     senderKey,
     queue,
     coverUrls,
@@ -54,13 +67,14 @@ function contextFor(services: AppServices, senderKey: ModuleContext["senderKey"]
     coordinator: services.coordinator,
     storage: services.storage ?? null,
     readSettings: <T>(group: SettingsGroup<T>) => (services.settings === undefined || services.settings === null ? Promise.resolve(group.defaults) : services.settings.read(group)),
+    busy: usageGate(services.usage),
+    signals: async () => {
+      const offered = (await onNow(services, modules)).map((module) => module.signals?.(context));
+      return Object.assign({}, ...offered) as ModuleSignals;
+    },
   };
+  return context;
 }
-
-/** A host that wires no running order: nothing is live and nothing can be added. */
-const NO_QUEUE: ModuleQueue = { show: () => Promise.resolve(null), append: () => Promise.resolve(false), playNext: () => Promise.resolve("unavailable") };
-
-const NO_COVERS: ModuleContext["coverUrls"] = () => Promise.resolve(new Map());
 
 const unavailable = (): Response => jsonError(503, "SERVICE_UNAVAILABLE", "Service unavailable");
 
@@ -105,7 +119,7 @@ function settingsRoutes<TBindings>(services: AppServices, id: string, group: Set
 /** The module's own routes, each behind the switch. A path outside the module's prefix stops the start. */
 function ownRoutes<TBindings>(services: AppServices, modules: readonly ServerModule[], module: ServerModule, senderKey: ModuleContext["senderKey"], queue: ModuleQueue, coverUrls: ModuleContext["coverUrls"]): readonly RegisteredRoute<TBindings>[] {
   const { id, apiPrefix } = module.manifest;
-  return (module.routes?.<TBindings>(contextFor(services, senderKey, queue, coverUrls)) ?? []).map((route) => {
+  return (module.routes?.<TBindings>(moduleContext(services, modules, senderKey, queue, coverUrls)) ?? []).map((route) => {
     if (!route.path.startsWith(`${apiPrefix}/`)) throw new Error(`Module ${id} has a route outside ${apiPrefix}: ${route.path}`);
     return {
       ...route,

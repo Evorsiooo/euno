@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { SERVER_MODULES } from "../../modules/server";
+import { moduleContext } from "../../worker/modules";
 import { pressed, rememberedVote, rememberVote, REMEMBERED, voterId } from "../../modules/reactions/model/voting";
 import { reactionsSettings } from "../../modules/reactions/server/settings";
 import { station } from "./support";
@@ -26,6 +28,15 @@ describe("likes on the server", () => {
     expect(await t.counts()).toMatchObject({ likes: 0, dislikes: 1 });
     await t.vote({ voter: voter(1), value: 0 });
     expect(await t.counts()).toMatchObject({ likes: 0, dislikes: 0 });
+  });
+
+  it("offers other modules the counts of the tracks that have any", async () => {
+    const t = await likes();
+    await t.vote({ voter: voter(1), value: 1 });
+    await t.vote({ voter: voter(2), value: -1 });
+    const signals = await moduleContext(t.services, SERVER_MODULES).signals();
+    const unvoted = await t.addTrack(2);
+    expect([...(await signals.trackScores!([t.track, unvoted]))]).toEqual([[t.track, { likes: 1, dislikes: 1 }]]);
   });
 
   it("stops one address piling up votes under made-up browsers, and lets another address vote", async () => {

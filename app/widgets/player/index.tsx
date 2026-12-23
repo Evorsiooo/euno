@@ -15,7 +15,7 @@ import { ReplayBar } from "../../features/replays/ui/replay-bar";
 import { titleOf } from "../../features/replays/ui/words";
 import { loadListenerDriver } from "../../features/voice-listener/model/drivers";
 import { useListenerVoice } from "../../features/voice-listener/model/useListenerVoice";
-import { ModuleSlot } from "../module-slot";
+import { ModuleSlot, useModuleListening } from "../module-slot";
 
 /** Closes the replay and plays the station. Call from a press. */
 export function backToLive(): void {
@@ -55,7 +55,8 @@ function useReplayLikeThePlayer(): void {
 
 export function PlayerBar({ onNavigate }: { onNavigate: (path: string) => void }) {
   useStationPlayer();
-  const { wantsPlay, current } = usePlayerSnapshot();
+  const { wantsPlay, status, current } = usePlayerSnapshot();
+  useModuleListening(wantsPlay, status === "playing" || status === "crossfading");
   // The track heard now, which is the DJ's own while their decks are on air.
   const desk = useDeskTrack();
   // A station jingle is not something to like or report.

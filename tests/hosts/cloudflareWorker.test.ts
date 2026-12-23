@@ -6,10 +6,10 @@ vi.mock("cloudflare:workers", () => ({
   },
 }));
 
-import { AuthConfigError, WebCryptoAuthProvider } from "../../platform/adapters/auth";
-import { ConfigError } from "../../worker/config";
 import { SERVER_MODULES } from "../../modules/server";
 import { moduleMigrations } from "../../worker/modules";
+import { AuthConfigError, WebCryptoAuthProvider } from "../../platform/adapters/auth";
+import { ConfigError } from "../../worker/config";
 import { BUNDLED_MIGRATIONS } from "../../platform/db/bundledMigrations";
 import { FakeD1 } from "./fakeD1";
 import host from "../../hosts/cloudflare/worker";

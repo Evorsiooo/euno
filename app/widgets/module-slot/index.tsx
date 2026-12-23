@@ -2,7 +2,7 @@
  * Where optional modules appear on a screen (ux-spec 9). A slot with nothing switched on draws nothing.
  * A module's code is fetched only when its slot is on screen.
  */
-import { Component, lazy, Suspense, type ComponentType, type LazyExoticComponent, type ReactNode } from "react";
+import { Component, lazy, Suspense, useEffect, useRef, type ComponentType, type LazyExoticComponent, type ReactNode } from "react";
 import { CLIENT_MODULES } from "../../../modules/client";
 import type { ClientModule, ModuleSlotProps } from "../../../modules/clientTypes";
 import { activeModules, slotItems } from "../../../modules/registry";
@@ -42,6 +42,35 @@ function componentOf(modules: readonly ClientModule[], moduleId: string, compone
 export function useFilledSlots(): ReadonlySet<UiSlotId> {
   const { modules } = useStation();
   return new Set(activeModules(CLIENT_MODULES, modules).flatMap((module) => module.manifest.uiSlots.map((slot) => slot.slotId)));
+}
+
+/** Tells the switched-on modules that ask that a player wants sound (`ClientModule.listening`). */
+export function useModuleListening(wantsSound: boolean, heard: boolean): void {
+  const { modules } = useStation();
+  const now = useRef(heard);
+  now.current = heard;
+  const ids = activeModules(CLIENT_MODULES, modules)
+    .filter((module) => module.listening !== undefined)
+    .map((module) => module.manifest.id)
+    .join(",");
+  useEffect(() => {
+    if (!wantsSound || ids === "") return;
+    let stopped = false;
+    const stops: (() => void)[] = [];
+    for (const module of CLIENT_MODULES.filter((entry) => ids.split(",").includes(entry.manifest.id))) {
+      module.listening?.().then(
+        (start) => {
+          if (!stopped) stops.push(start(() => now.current));
+        },
+        // A module that cannot load must not disturb the music.
+        () => undefined,
+      );
+    }
+    return () => {
+      stopped = true;
+      stops.forEach((stop) => stop());
+    };
+  }, [wantsSound, ids]);
 }
 
 type Props = ModuleSlotProps & {

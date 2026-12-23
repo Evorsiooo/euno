@@ -11,11 +11,12 @@ import { makeServices } from "./support/services";
 
 type Bindings = Record<string, never>;
 
-// The modules that ship, and the template. All switched on: a module that is off answers "Not found" to everyone.
-const listed = [templateServerModule, ...SERVER_MODULES];
+// The modules that ship, and the template as a stand-in while there are none.
+// All switched on: a module that is off answers "Not found" to everyone, which says nothing about its sign-in rules.
+const shipped = [templateServerModule, ...SERVER_MODULES];
 const services = makeServices();
-await services.settings.save("modules", { enabled: listed.map((module) => module.manifest.id) });
-const modules = createModuleRoutes<Bindings>(services, listed, () => Promise.resolve("anon:test"));
+await services.settings.save("modules", { enabled: shipped.map((module) => module.manifest.id) });
+const modules = createModuleRoutes<Bindings>(services, shipped, () => Promise.resolve("anon:test"));
 const nonPublic = [...createApiRoutes<Bindings>(), ...modules].filter((route) => route.auth.mode === "required");
 
 /** Routes a signed-in account of any role uses on itself. */

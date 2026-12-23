@@ -4,7 +4,7 @@ import { defineRoute, jsonError, type RegisteredRoute } from "../../../worker/ht
 import { moduleRateLimit, type ModuleContext, type ServerModule } from "../../serverTypes";
 import { reactionsManifest as manifest } from "../manifest";
 import { reactionsSettings } from "./settings";
-import { countVotes, MIGRATIONS, removeVote, saveVote } from "./store";
+import { countVotes, MIGRATIONS, removeVote, saveVote, trackScores } from "./store";
 
 const target = {
   kind: z.enum(["track", "replay"]),
@@ -55,4 +55,5 @@ export const reactionsServerModule: ServerModule = {
   settings: reactionsSettings,
   migrations: MIGRATIONS,
   routes,
+  signals: (context) => ({ trackScores: (trackIds) => trackScores(context.database, trackIds) }),
 };
