@@ -66,6 +66,9 @@ const MODULE_LABELS: Readonly<Record<string, string>> = {
 
 const LABELS: Readonly<Record<string, string>> = {
   requestTimeoutSeconds: "Request time limit (seconds)",
+  answerCacheMaxEntries: "Public answers kept in memory (Node host)",
+  answerCacheMaxBytes: "Memory those answers may take (bytes)",
+  localMediaCacheSeconds: "Reuse files served from this server for (seconds)",
   defaultTtlSeconds: "Time a DJ has to reconnect (seconds)",
   deadAirEnabled: "Watch for dead air",
   deadAirSeconds: "Silence that counts as dead air (seconds)",

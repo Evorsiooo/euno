@@ -63,11 +63,89 @@ describe("Node host runtime", { timeout: 30_000 }, () => {
     expect(lease.acquired).toBe(true);
   });
 
-  it("starts without storage set at install: there is none to write to until an admin adds one", async () => {
-    const runtime = await start();
-    expect(await runtime.services.storage?.listTargets()).toEqual([]);
-    // Cleanup runs all the same: storage added from the page needs it, and with none there is nothing it can delete.
+  it("keeps files on its own disk, beside the database, when no S3 storage is set", async () => {
+    const url = freshDatabaseUrl();
+    const runtime = await start({ DATABASE_URL: url });
+    expect((await runtime.services.storage?.listTargets())?.map((t) => [t.targetId, t.provider, t.enabled])).toEqual([["local", "local", true]]);
+    expect(fs.existsSync(path.join(path.dirname(url.slice("file:".length)), "media", "objects"))).toBe(true);
+    expect(runtime.media).not.toBeNull();
     expect(runtime.services.cleanup).not.toBeNull();
+  });
+
+  it("takes an upload through the storage contract, and follows the admin's storage and cache settings", async () => {
+    const runtime = await start();
+    const storage = runtime.services.storage;
+    const media = runtime.media;
+    if (!storage || media === null) throw new Error("storage expected");
+    const link = await storage.createPresignedPut({ targetId: "local", key: "a/b.mp3", contentType: "audio/mpeg", maxBytes: 3, expiresInSeconds: 60, ifNoneMatchStar: true });
+    expect(link.uploadUrl.startsWith("/media/a/b.mp3?")).toBe(true);
+    // The Storage page's check sends to its own link without going over the network.
+    expect((await runtime.services.storageFetch?.(link.uploadUrl, { method: "PUT", headers: { "content-type": "audio/mpeg", "if-none-match": "*" }, body: "abc" }))?.status).toBe(200);
+    expect(await storage.head("local", "a/b.mp3")).toMatchObject({ targetId: "local", key: "a/b.mp3", bytes: 3, contentType: "audio/mpeg" });
+    expect(new TextDecoder().decode(await storage.readRange("local", "a/b.mp3", { startByte: 1, endByte: 2 }))).toBe("bc");
+    expect(storage.getPublicUrl("local", "a/b.mp3")).toBe("/media/a/b.mp3");
+    const settings = runtime.services.usage.settings;
+    await settings.save("server", { ...(await settings.get("server")), localMediaCacheSeconds: 7 });
+    expect((await media(new Request("http://x/media/a/b.mp3"))).headers.get("cache-control")).toBe("public, max-age=7, immutable");
+    await storage.delete("local", "a/b.mp3");
+    expect(await storage.head("local", "a/b.mp3")).toBeNull();
+    await settings.save("storage", { ...(await settings.get("storage")), primarySoftCapBytes: 2 });
+    await expect(storage.selectWritableTarget(3)).rejects.toThrow();
+    await settings.save("storage", { ...(await settings.get("storage")), primarySoftCapBytes: 100, primaryEnabled: false });
+    await expect(storage.selectWritableTarget(3)).rejects.toThrow();
+  });
+
+  it("writes whole addresses when PUBLIC_URL is set, and takes its own links without the network", async () => {
+    const runtime = await start({ PUBLIC_URL: "https://radio.example.test/" });
+    const storage = runtime.services.storage;
+    if (!storage) throw new Error("storage expected");
+    expect(storage.getPublicUrl("local", "a b.mp3")).toBe("https://radio.example.test/media/a%20b.mp3");
+    const link = await storage.createPresignedPut({ targetId: "local", key: "c", contentType: "text/plain", maxBytes: 2, expiresInSeconds: 60, ifNoneMatchStar: false });
+    expect((await runtime.services.storageFetch?.(link.uploadUrl, { method: "PUT", headers: { "content-type": "text/plain" }, body: "ok" }))?.status).toBe(200);
+    for (const bad of ["radio.example.test", "ftp://x", "https://x.test/radio", "https://x.test/?a=1"]) {
+      await expect(buildNodeRuntime({ DATABASE_URL: freshDatabaseUrl(), PUBLIC_URL: bad })).rejects.toThrow(/PUBLIC_URL/);
+    }
+  });
+
+  it("once S3 storage is set, still serves what is on disk and sends nothing new there", async () => {
+    const url = freshDatabaseUrl();
+    const before = await start({ DATABASE_URL: url });
+    const link = await before.services.storage?.createPresignedPut({ targetId: "local", key: "old.mp3", contentType: "audio/mpeg", maxBytes: 3, expiresInSeconds: 60, ifNoneMatchStar: true });
+    await before.services.storageFetch?.(link?.uploadUrl ?? "", { method: "PUT", headers: { "content-type": "audio/mpeg", "if-none-match": "*" }, body: "abc" });
+
+    const after = await start({ DATABASE_URL: url, ...S3_SETTINGS });
+    const storage = after.services.storage;
+    if (!storage || after.media === null) throw new Error("storage expected");
+    expect((await storage.listTargets()).map((t) => t.targetId)).toEqual(["primary"]);
+    expect((await storage.selectWritableTarget(1)).targetId).toBe("primary");
+    expect(await storage.head("local", "old.mp3")).toMatchObject({ bytes: 3 });
+    expect(storage.getPublicUrl("local", "old.mp3")).toBe("/media/old.mp3");
+    expect((await after.media(new Request("http://x/media/old.mp3"))).status).toBe(200);
+    await expect(storage.createPresignedPut({ targetId: "local", key: "new.mp3", contentType: "audio/mpeg", maxBytes: 3, expiresInSeconds: 60, ifNoneMatchStar: true })).rejects.toThrow(/disabled/);
+    await expect(buildNodeRuntime({ DATABASE_URL: url, ...S3_SETTINGS, S3_TARGET_ID: "local" })).rejects.toThrow(/S3_TARGET_ID/);
+
+    const clean = await start(S3_SETTINGS);
+    expect(clean.media).toBeNull();
+  });
+
+  it("refuses several instances on a SQLite file or on this server's disk", async () => {
+    const file = freshDatabaseUrl();
+    await expect(buildNodeRuntime({ DATABASE_URL: file, INSTANCE_COUNT: "2", ...S3_SETTINGS })).rejects.toThrow(/file: database cannot be shared/);
+    await expect(buildNodeRuntime({ INSTANCE_COUNT: "2", ...S3_SETTINGS })).rejects.toThrow(/file: database cannot be shared/);
+    await expect(buildNodeRuntime({ DATABASE_URL: "libsql://db.example.test", INSTANCE_COUNT: "2" })).rejects.toThrow(/disk cannot be shared/);
+    for (const bad of ["0", "-1", "two", "1.5"]) {
+      await expect(buildNodeRuntime({ DATABASE_URL: file, INSTANCE_COUNT: bad })).rejects.toThrow(/INSTANCE_COUNT must be/);
+    }
+    await start({ INSTANCE_COUNT: "1" });
+  });
+
+  it("keeps public answers for a short while", async () => {
+    const runtime = await start();
+    const ask = () => runtime.app.fetch(new Request("https://euno.test/api/station-settings?junk=1"));
+    expect((await ask()).headers.get("age")).toBeNull();
+    expect((await ask()).headers.get("age")).not.toBeNull();
+    // Private answers are never kept.
+    expect((await runtime.app.fetch(new Request("https://euno.test/api/clock"))).headers.get("age")).toBeNull();
   });
 
   it("fails at start with a plain message on a bad database address or half-set storage", async () => {

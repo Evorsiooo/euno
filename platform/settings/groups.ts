@@ -255,6 +255,14 @@ export const SERVER_GROUP = defineGroup(
     /** How long browsers and the CDN may reuse public read answers (health, station settings). */
     publicCacheMaxAgeSeconds: int(5, 0, 86_400),
     publicCacheStaleSeconds: int(10, 0, 86_400),
+    /**
+     * The Node host's in-memory store of public answers: most answers kept, and most bytes they may take together.
+     * `0` in either stores nothing. Each instance keeps its own. Cloudflare uses its own cache instead.
+     */
+    answerCacheMaxEntries: int(500, 0, 100_000),
+    answerCacheMaxBytes: int(8_000_000, 0, 500_000_000),
+    /** How long browsers and CDNs may reuse a file served from the Node host's disk. Such a file never changes. */
+    localMediaCacheSeconds: int(31_536_000, 0, 31_536_000),
     /** How far a session or sign-in token's clock may differ from ours. */
     tokenClockSkewSeconds: int(30, 0, 3_600),
   },

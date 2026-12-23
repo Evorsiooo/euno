@@ -30,7 +30,7 @@ Something that breaks playback, scheduling, uploading, the live studio, sign-in 
 ## Data and control
 
 - **Data (large, cacheable):** audio and pictures go straight between storage and the browser. Listening never costs a database write or a server proxy per listener.
-- **Control (small, consistent):** the schedule, the timeline and the live show are stored in the database and written only when they change. Everyone reads the same answers, with cache headers. The Cloudflare host also keeps public answers in Cloudflare's cache; the Node host has no shared cache.
+- **Control (small, consistent):** the schedule, the timeline and the live show are stored in the database and written only when they change. Everyone reads the same answers, with cache headers. The Cloudflare host also keeps public answers in Cloudflare's cache; the Node host keeps them in memory, for as long as each says.
 - **Live:** chat and studio control are polled, not pushed. During a show listeners' players copy the DJ's desk from polled commands; only the voice travels live, through a voice provider ([ADR 0001](decisions/0001-core-broadcast-architecture.md)).
 - **Media work** (checking, measuring and converting audio) happens in the admin's browser.
 

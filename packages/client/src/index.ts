@@ -4,6 +4,7 @@ import {
   type ClockPingSample,
   type ClockSyncSnapshot,
 } from "../../../core";
+import { withWholeAddresses } from "./stationFetch";
 import { createPublicReads, readObjectFields, type PublicReads } from "./reads";
 
 export type * from "./reads";
@@ -209,7 +210,9 @@ export function createEunoClient(config: EunoClientConfig): EunoClient {
         cache: "no-store",
         signal: controller.signal,
       });
-      return await parseValidatedJson(response, label, guard);
+      const answer = await parseValidatedJson(response, label, guard);
+      // A station that keeps files itself names them by path; another website needs the whole address.
+      return JSON.parse(withWholeAddresses(JSON.stringify(answer), normalizedBaseUrl)) as T;
     } catch (error) {
       throw classifyFetchError(error, label, timedOut, controller.signal.aborted, timeoutMs);
     } finally {

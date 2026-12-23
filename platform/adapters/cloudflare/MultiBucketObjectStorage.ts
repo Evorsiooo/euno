@@ -8,15 +8,11 @@ import { SERVER_GROUP } from "../../settings";
 import { assertValidRangeResponse, readBoundedResponseBytes } from "./s3Response";
 import {
   createSigV4PresignedPut, encodeS3Path,
-  signSigV4HeaderRequest, validateS3Config, type S3SigV4Config,
+  signSigV4HeaderRequest, type S3SigV4Config,
 } from "./sigV4";
+import { validateTargetBinding, type StorageTargetBinding } from "./targetBinding";
 
-/** Storage target wiring binding a `StorageTargetConfig` to an R2 binding and/or S3 SigV4 config. */
-export interface StorageTargetBinding {
-  readonly config: StorageTargetConfig;
-  readonly bucket?: R2Bucket;
-  readonly s3?: S3SigV4Config;
-}
+export type { StorageTargetBinding };
 
 /** Configuration options for `MultiBucketObjectStorage`. */
 export interface MultiBucketObjectStorageOptions {
@@ -61,29 +57,6 @@ function definedOnly(tuning: StorageTargetTuning | undefined): StorageTargetTuni
     ...(tuning.priority === undefined ? {} : { priority: tuning.priority }),
     ...(tuning.softCapBytes === undefined ? {} : { softCapBytes: tuning.softCapBytes }),
   };
-}
-
-function validateTargetBinding(binding: StorageTargetBinding): void {
-  const { config, bucket, s3 } = binding;
-  if (config.targetId.trim().length === 0) {
-    throw new Error("StorageTargetConfig.targetId must be non-empty");
-  }
-  if (!Number.isFinite(config.softCapBytes) || config.softCapBytes < 0) {
-    throw new RangeError(`softCapBytes for "${config.targetId}" must be non-negative`);
-  }
-  if (!Number.isFinite(config.priority)) {
-    throw new RangeError(`priority for "${config.targetId}" must be finite`);
-  }
-  const publicUrl = new URL(config.publicBaseUrl);
-  if (publicUrl.protocol !== "https:" && publicUrl.protocol !== "http:") {
-    throw new Error(`publicBaseUrl for "${config.targetId}" must use http or https`);
-  }
-  if (!bucket && !s3) {
-    throw new Error(`Storage target "${config.targetId}" requires an R2Bucket binding or s3 config`);
-  }
-  if (s3 !== undefined) {
-    validateS3Config(s3);
-  }
 }
 
 /**
@@ -153,7 +126,7 @@ export class MultiBucketObjectStorage implements ObjectStorage {
   }
 
   async listTargets(): Promise<readonly StorageTargetConfig[]> {
-    return this.effectiveConfigs();
+    return (await this.effectiveConfigs()).filter((config) => this.targets.get(config.targetId)?.readOnly !== true);
   }
 
   private async effectiveConfigs(): Promise<StorageTargetConfig[]> {
@@ -171,7 +144,7 @@ export class MultiBucketObjectStorage implements ObjectStorage {
     if (!Number.isFinite(incomingBytes) || incomingBytes < 0) {
       throw new RangeError("incomingBytes must be a non-negative finite number");
     }
-    const candidates = (await this.effectiveConfigs())
+    const candidates = (await this.listTargets())
       .filter((config) => config.enabled)
       .sort((a, b) => a.priority - b.priority || a.targetId.localeCompare(b.targetId));
 
@@ -192,10 +165,10 @@ export class MultiBucketObjectStorage implements ObjectStorage {
     validatePresignRequest(request);
     const effective = (await this.effectiveConfigs()).find((config) => config.targetId === request.targetId);
     const binding = this.requireTarget(request.targetId);
-    if (effective?.enabled !== true) {
+    if (effective?.enabled !== true || binding.readOnly === true) {
       throw new Error(`Storage target "${request.targetId}" is disabled`);
     }
-    if (!binding.s3) {
+    if (!binding.s3 && !binding.backend) {
       throw new Error(
         `Storage target "${request.targetId}" lacks S3 SigV4 credentials required for presigned PUT`,
       );
@@ -203,8 +176,12 @@ export class MultiBucketObjectStorage implements ObjectStorage {
     const safeKey = sanitizeObjectKey(request.key);
     const nowUtcMs = Math.trunc(this.nowFn());
     this.onOperation("write");
+    if (binding.backend) {
+      const link = await binding.backend.presignPut({ ...request, key: safeKey }, nowUtcMs);
+      return { targetId: binding.config.targetId, key: safeKey, ...link };
+    }
     const uploadUrl = await createSigV4PresignedPut({
-      config: binding.s3,
+      config: this.requireS3(binding),
       key: safeKey,
       contentType: request.contentType,
       contentLength: request.maxBytes,
@@ -225,6 +202,10 @@ export class MultiBucketObjectStorage implements ObjectStorage {
     const safeKey = sanitizeObjectKey(key);
     await this.refresh([targetId]);
     const binding = this.requireTarget(targetId);
+    if (binding.backend) {
+      const found = await binding.backend.head(safeKey);
+      return found === null ? null : { targetId, key: safeKey, ...found };
+    }
     if (binding.bucket) {
       const obj = await binding.bucket.head(safeKey);
       if (obj === null) {
@@ -247,6 +228,7 @@ export class MultiBucketObjectStorage implements ObjectStorage {
     const { startByte, endByte, length } = validateByteRange(range);
     await this.refresh([targetId]);
     const binding = this.requireTarget(targetId);
+    if (binding.backend) return binding.backend.readRange(safeKey, range);
     if (binding.bucket) {
       const obj = await binding.bucket.get(safeKey, {
         range: { offset: startByte, length },
@@ -272,6 +254,10 @@ export class MultiBucketObjectStorage implements ObjectStorage {
   private async erase(targetId: StorageTargetId, key: string): Promise<void> {
     const safeKey = sanitizeObjectKey(key);
     const binding = this.requireTarget(targetId);
+    if (binding.backend) {
+      await binding.backend.delete(safeKey);
+      return;
+    }
     if (binding.bucket) {
       await binding.bucket.delete(safeKey);
       return;

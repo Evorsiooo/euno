@@ -7,7 +7,7 @@ import { SettingsService } from "../platform/adapters/settings";
 import { RealtimeKitVoiceTransport } from "../platform/adapters/cloudflare/RealtimeKitVoiceTransport";
 import { createTargetUsedBytes } from "../platform/adapters/storage";
 import { addedStorageTargets } from "./addedStorage";
-import { MultiBucketObjectStorage } from "../platform/adapters/cloudflare/MultiBucketObjectStorage";
+import { MultiBucketObjectStorage, type StorageTargetBinding } from "../platform/adapters/cloudflare/MultiBucketObjectStorage";
 import { TurnstileBotGuard } from "../platform/adapters/cloudflare/TurnstileBotGuard";
 import { DailyVoiceTransport } from "../platform/adapters/daily";
 import { LiveKitVoiceTransport } from "../platform/adapters/livekit";
@@ -219,6 +219,11 @@ export function createCleanupServices(options: CleanupRuntimeOptions): CleanupSe
 export interface ObjectStorageRuntimeOptions {
   /** The storage set at install, or `null` when there is none. */
   readonly target: S3TargetSettings | null;
+  /**
+   * Files kept by the host itself. Where there is no `target` this is the storage set at install; beside one it
+   * should be `readOnly`, so files stored before the change stay reachable.
+   */
+  readonly own?: StorageTargetBinding | null;
   /** The session secret, which opens the keys of the storages the admin added. */
   readonly secret: string | null;
   readonly usage: UsageRuntime;
@@ -233,8 +238,10 @@ export interface ObjectStorageRuntimeOptions {
  */
 export function createObjectStorage(options: ObjectStorageRuntimeOptions): ObjectStorage {
   const { target, usage } = options;
+  const own = options.own ?? null;
+  const installed: StorageTargetBinding | null = target === null ? own : { config: target.config, s3: target.s3 };
   return new MultiBucketObjectStorage({
-    targets: target === null ? [] : [{ config: target.config, s3: target.s3 }],
+    targets: [installed, target === null ? null : own].filter((binding) => binding !== null),
     addedTargets: addedStorageTargets(usage.database, options.secret),
     getTargetUsedBytes: createTargetUsedBytes(usage.database),
     onOperation: (kind) => {
@@ -245,9 +252,9 @@ export function createObjectStorage(options: ObjectStorageRuntimeOptions): Objec
     addedCacheMsFn: async () => (await usage.settings.get("server")).storageListCacheSeconds * 1_000,
     timeoutMsFn: async () => (await usage.settings.get("server")).storageRequestTimeoutMs,
     tuningFn: async () => {
-      if (target === null) return {};
+      if (installed === null) return {};
       const storage = await usage.settings.get("storage");
-      return { [target.config.targetId]: { enabled: storage.primaryEnabled, priority: storage.primaryPriority, softCapBytes: storage.primarySoftCapBytes } };
+      return { [installed.config.targetId]: { enabled: storage.primaryEnabled, priority: storage.primaryPriority, softCapBytes: storage.primarySoftCapBytes } };
     },
     ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
   });
