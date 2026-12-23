@@ -67,12 +67,15 @@ describe("public replays", () => {
     const store = new SqlReplayStore(t.services.usage.database);
     await t.show("desk", 0, true);
     const load = { atMs: 1_000, type: "deck.load", payload: { deckId: "A", trackId: "gone" }, track: { title: "Deck song", artist: "Band", durationMs: 30_000, integratedLufs: null } };
-    await store.addDesk("desk", 3, load, 2);
-    await store.addDesk("desk", 4, { atMs: 2_000, type: "deck.play", payload: { deckId: "A" } }, 2);
-    // Past the admin's number of moves nothing more is kept.
-    await store.addDesk("desk", 5, { atMs: 3_000, type: "deck.pause", payload: { deckId: "A" } }, 2);
-    // The track is not in the Library, so it has no address and no entry; the moves stay.
-    expect((await t.get("/api/replays/show?id=desk")).body).toMatchObject({ replay: { desk: { events: [{ atMs: 1_000, type: "deck.load" }, { atMs: 2_000, type: "deck.play" }], tracks: {}, holdMs: 8_000 } } });
+    await store.addDesk("desk", 3, load, 4);
+    await store.addDesk("desk", 4, { atMs: 2_000, type: "deck.play", payload: { deckId: "A" } }, 4);
+    // Past the admin's number of commands only one stop for the decks is kept.
+    await store.addDesk("desk", 5, { atMs: 3_000, type: "deck.pause", payload: { deckId: "A" } }, 4);
+    await store.addDesk("desk", 6, { atMs: 4_000, type: "deck.play", payload: { deckId: "A" } }, 4);
+    // The track is not in the Library: it keeps its name and has no file.
+    expect((await t.get("/api/replays/show?id=desk")).body).toMatchObject({
+      replay: { desk: { events: [{ atMs: 1_000, type: "deck.load" }, { atMs: 2_000, type: "deck.play" }, { atMs: 3_000, type: "broadcast.end" }], tracks: { gone: { title: "Deck song", url: "" } }, holdMs: 8_000 } },
+    });
     await store.remove("desk");
     expect(await store.desk("desk")).toEqual([]);
   });

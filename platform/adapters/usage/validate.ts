@@ -1,17 +1,11 @@
-import { SAFE_DATABASE_BATCH_SIZE, USAGE_SETTING_BOUNDS, type UsageIncrement, type UsageLimit, type UsageSettings } from "../../contracts";
+import { DEFAULT_USAGE_SETTINGS, SAFE_DATABASE_BATCH_SIZE, USAGE_SETTING_BOUNDS, type UsageIncrement, type UsageLimit, type UsageSettings } from "../../contracts";
 
 /** One settings change must fit one database batch (a larger batch is rejected by the `Database` contract), so it stays atomic. */
 export const MAX_SETTINGS_CHANGE_STATEMENTS = SAFE_DATABASE_BATCH_SIZE;
 const MAX_SECONDS = USAGE_SETTING_BOUNDS.cacheSeconds.max;
 const MAX_LIMIT = USAGE_SETTING_BOUNDS.limitValueMax;
 
-/** Defaults when an admin has never saved settings. Limits themselves ship empty. */
-export const DEFAULT_USAGE_SETTINGS: UsageSettings = {
-  limitsEnabled: true,
-  protectionEnabled: true,
-  cacheSeconds: 30,
-  flushIntervalSeconds: 10,
-};
+export { DEFAULT_USAGE_SETTINGS };
 
 function assertSeconds(name: string, value: number, min: number): void {
   if (!Number.isInteger(value) || value < min || value > MAX_SECONDS) {

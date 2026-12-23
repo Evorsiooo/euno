@@ -16,7 +16,9 @@ export type Boxes = { readonly soft: string; readonly hard: string; readonly on:
 export type Switches = { readonly limitsEnabled: boolean; readonly protectionEnabled: boolean; readonly cacheSeconds: string; readonly flushIntervalSeconds: string };
 export type Draft = { readonly switches: Switches; readonly rows: Readonly<Record<string, Boxes>> };
 export type Preset = { readonly id: string; readonly name: string; readonly checkedOn: string; readonly sourceUrl: string };
-export type Usage = { readonly rows: readonly Row[]; readonly presets: readonly Preset[]; readonly draft: Draft };
+type Bounds = { readonly min?: number; readonly max?: number };
+export type Ranges = { readonly cacheSeconds: Bounds | undefined; readonly flushIntervalSeconds: Bounds | undefined };
+export type Usage = { readonly rows: readonly Row[]; readonly presets: readonly Preset[]; readonly draft: Draft; readonly shipped: Switches | null; readonly ranges: Ranges };
 
 /** The scope limits are saved under when none is stored yet (the one the presets use). */
 const SCOPE = "site";
@@ -56,6 +58,18 @@ function rowOf(entry: unknown, stored: ReadonlyMap<string, unknown>): Row {
 
 const boxesOf = (limit: unknown): Boxes => ({ soft: box(field(limit, "softLimit")), hard: box(field(limit, "hardLimit")), on: field(limit, "enabled") !== false });
 
+const switchesOf = (settings: unknown): Switches => ({
+  limitsEnabled: field(settings, "limitsEnabled") === true,
+  protectionEnabled: field(settings, "protectionEnabled") === true,
+  cacheSeconds: box(field(settings, "cacheSeconds")),
+  flushIntervalSeconds: box(field(settings, "flushIntervalSeconds")),
+});
+
+function boundsOf(range: unknown): Bounds | undefined {
+  const [min, max] = [field(range, "min"), field(range, "max")];
+  return typeof min === "number" && typeof max === "number" ? { min, max } : undefined;
+}
+
 /** Reads `GET /api/admin/usage`; null when the answer has another shape. */
 export function parseUsage(body: unknown): Usage | null {
   const rows = field(body, "overview", "rows");
@@ -64,13 +78,9 @@ export function parseUsage(body: unknown): Usage | null {
   const stored = new Map(list(field(body, "limits")).map((limit) => [idOf({ provider: text(field(limit, "provider")), metric: text(field(limit, "metric")) }), limit]));
   const parsed = rows.map((entry: unknown) => rowOf(entry, stored));
   const presets = list(field(body, "presets")).map((p) => ({ id: text(field(p, "id")), name: text(field(p, "name")), checkedOn: text(field(p, "checkedOn")), sourceUrl: text(field(p, "sourceUrl")) }));
-  const switches = {
-    limitsEnabled: field(settings, "limitsEnabled") === true,
-    protectionEnabled: field(settings, "protectionEnabled") === true,
-    cacheSeconds: box(field(settings, "cacheSeconds")),
-    flushIntervalSeconds: box(field(settings, "flushIntervalSeconds")),
-  };
-  return { rows: parsed, presets, draft: { switches, rows: Object.fromEntries(parsed.map((row) => [idOf(row), boxesOf(stored.get(idOf(row)))])) } };
+  const shipped = field(body, "defaults");
+  const ranges = { cacheSeconds: boundsOf(field(body, "ranges", "cacheSeconds")), flushIntervalSeconds: boundsOf(field(body, "ranges", "flushIntervalSeconds")) };
+  return { rows: parsed, presets, ranges, shipped: shipped === undefined ? null : switchesOf(shipped), draft: { switches: switchesOf(settings), rows: Object.fromEntries(parsed.map((row) => [idOf(row), boxesOf(stored.get(idOf(row)))])) } };
 }
 
 /** A whole number from 0, `null` for an empty box, `undefined` for anything else. */

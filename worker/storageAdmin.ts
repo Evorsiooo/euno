@@ -1,3 +1,4 @@
+import { logError } from "./http/log";
 import { createTargetUsedBytes, seal, SqlStorageTargetStore, unseal } from "../platform/adapters/storage";
 import type { ObjectStorage, StorageTargetId, StorageTargetStore } from "../platform/contracts";
 import { SETTINGS_GROUPS } from "../platform/settings";
@@ -115,6 +116,6 @@ export function createStorageAdmin(services: AppServices, secret: string | null)
     usedBytes: createTargetUsedBytes(services.usage.database),
     fetchFn: (url, init) => fetch(url, init),
     newId: () => crypto.randomUUID(),
-    log: (detail) => console.error(`euno: ${detail}`),
+    log: (detail) => logError("storage_error", detail),
   });
 }

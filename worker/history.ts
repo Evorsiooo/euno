@@ -1,3 +1,4 @@
+import { logError } from "./http/log";
 import { SqlPlayHistoryStore } from "../platform/adapters/history";
 import type { PlayedTrack, PlayHistoryStore } from "../platform/contracts";
 import { SETTINGS_GROUPS } from "../platform/settings";
@@ -11,6 +12,10 @@ export interface PlayHistory extends HistoryRuntime {
   record(channelId: string, tracks: readonly PlayedTrack[]): Promise<void>;
   /** Notes what now comes after `afterUtcMs`, in place of what was noted before. Never throws. */
   replaceAfter(channelId: string, afterUtcMs: number, tracks: readonly PlayedTrack[]): Promise<void>;
+  /** Notes a track the live desk made heard, once. Never throws. */
+  heard(channelId: string, track: PlayedTrack): Promise<void>;
+  /** Forgets the Auto-DJ tracks of a time the live desk covered. Never throws. */
+  dropUnheard(channelId: string, fromUtcMs: number, toUtcMs: number): Promise<void>;
 }
 
 interface HistoryDeps {
@@ -26,14 +31,28 @@ export function makePlayHistory(deps: HistoryDeps): PlayHistory {
         const { retentionDays } = await deps.settings();
         await deps.store.record(channelId, tracks, deps.now() - retentionDays * DAY_MS);
       } catch (error) {
-        console.error(JSON.stringify({ event: "history_record_error", error: error instanceof Error ? error.message : "unknown_error" }));
+        logError("history_record_error", error);
       }
     },
     async replaceAfter(channelId, afterUtcMs, tracks) {
       try {
         await deps.store.replaceAfter(channelId, afterUtcMs, tracks);
       } catch (error) {
-        console.error(JSON.stringify({ event: "history_record_error", error: error instanceof Error ? error.message : "unknown_error" }));
+        logError("history_record_error", error);
+      }
+    },
+    async heard(channelId, track) {
+      try {
+        await deps.store.recordHeard(channelId, track);
+      } catch (error) {
+        logError("history_record_error", error);
+      }
+    },
+    async dropUnheard(channelId, fromUtcMs, toUtcMs) {
+      try {
+        await deps.store.dropUnheard(channelId, fromUtcMs, toUtcMs);
+      } catch (error) {
+        logError("history_record_error", error);
       }
     },
     async recent(channelId) {

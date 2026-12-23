@@ -54,7 +54,7 @@ How to apply these rules (checklist, wording, accessibility numbers, density per
 - Do not submit happy-path-only tests or ad-hoc mocks divorced from real contracts, and never derive expected test outputs using shared production logic.
 - Test **empty, invalid, timeout, failure/error, concurrency, and teardown** paths, negative `401`/`403` authorization checks across non-public routes, and a clean build/test pass with optional modules disabled.
 - Cover `core/` and backend math/state invariants with **property-based tests (`fast-check`)** and verify test strength via **`StrykerJS` mutation testing**.
-- Once UI exists (Phase 3), verify UI geometry (`scrollWidth <= clientWidth`, `boundingBox()` alignment and zero overlap across `320px/375px/768px/1280px`), keyboard navigation, audio playback, and **chaos fault injection** (`AudioContext` suspension, offline/throttled network drops, tab wake, concurrent races) in real Chromium and WebKit engines rather than relying solely on unit tests.
+- For any UI change, verify geometry (`scrollWidth <= clientWidth`, `boundingBox()` alignment and zero overlap across `320px/375px/768px/1280px`), keyboard navigation, audio playback, and **chaos fault injection** (`AudioContext` suspension, offline/throttled network drops, tab wake, concurrent races) in real Chromium and WebKit engines rather than relying solely on unit tests.
 
 ### Continuous integration
 

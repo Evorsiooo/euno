@@ -40,6 +40,32 @@ GET https://radio.example.com/api/schedule
 
 It answers with JSON: `timeZone`, `serverTimeUtcMs`, and `shows`, the shows from today for the next days in start order. Each has `showId`, `title`, `description`, `hosts`, `artworkUrl`, `startUtcMs` and `endUtcMs`. The first show whose `startUtcMs` is later than now is the next one. It is public, cached and open to every website. Read it once when your page loads, not on a timer.
 
+## Building your own player
+
+You can play the station in your own page or app with the same public reads the built-in player uses. None needs a sign-in, and any website may call them.
+
+| Read | What it gives |
+|---|---|
+| `GET /api/timeline` | `serverTimeUtcMs`, `paused`, `items` and `tracks` |
+| `GET /api/clock` | `serverTimeUtcMs`, never cached |
+| `GET /api/studio/sync?channelId=default` | what a live DJ is doing: see below |
+| `GET /api/history/recent` | `entries`: the last tracks played, each `startedAtUtcMs`, `title`, `artist` |
+| `GET /api/replays` and `GET /api/replays/show?id=` | published shows |
+
+**Playing in time with everyone else.**
+
+1. Work out the server's clock. Read `/api/clock` a few times, note your own time when you send and when the answer arrives, and keep the reading with the shortest round trip: `offset = serverTimeUtcMs - (sent + received) / 2`. Measure your own times with a clock that does not jump (`performance.now()` in a browser).
+2. Read `/api/timeline`. Each item has `itemId`, `trackId`, `mediaUrl`, `startUtcMs`, `durationMs` and `cueInMs`. `tracks[trackId]` has what you may show (`title`, `artist`, `album`, `coverUrl`); a track left out of `tracks` is a hidden jingle.
+3. The item on air is the last one whose `startUtcMs` is not later than server time now. Play its `mediaUrl` from `cueInMs + (server time now - startUtcMs)` milliseconds.
+4. Each next item starts at its own `startUtcMs`. It may overlap the one before: crossfade across the overlap (`isJingle` items cut in without one). `integratedLufs` lets you even out loudness.
+5. Read the timeline again before the items run out, and no more often than you need. An empty `items` means off air, unless `paused` is true: a DJ paused the music and the station is still on.
+
+**Live shows.** While a DJ is live, `/api/studio/sync` answers `live: true` with a `snapshot` and recent `commands`, and `nextPollSeconds`: wait that long before asking again. A queue change shows as a higher `snapshot.queueSeq`: read the timeline again. The DJ desk (decks and crossfader in the snapshot, files in `deskTracks`) takes real work to copy; a simple player can ignore it and stays on the timeline, which is then not what the other listeners hear.
+
+**The DJ's voice** is carried by whichever voice provider the station uses, so it needs that provider's browser library. A player of your own plays the music without it; use the iframe player where voice matters. A headless toolkit that does this for you is not built yet.
+
+Be gentle: cached answers are cheap, but every request that reaches the station counts against a free hosting plan. Do not add made-up query strings, and stop asking while your page is hidden.
+
 ## What is not settled yet (UNKNOWN until a real run)
 
 - Whether your host lets other sites frame `/embed`. This repository sets no frame-blocking header; a host or proxy in front of the station may add one.

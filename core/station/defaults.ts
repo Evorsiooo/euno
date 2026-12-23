@@ -23,6 +23,8 @@ export const DEFAULT_LISTENER_VOICE_RETRY_MAX_MS = 60_000;
 export const DEFAULT_LISTENER_VOICE_RECHECK_MS = 60_000;
 /** How much a wait is randomly shortened (0.5: a wait lands between half and all of its length), so listeners do not return together. */
 export const DEFAULT_LISTENER_VOICE_RETRY_JITTER = 0.5;
+/** On a provider switch, how long the old room fades out while the new one fades in, in ms. 0 switches at once. */
+export const DEFAULT_LISTENER_VOICE_SWITCH_FADE_MS = 800;
 /** The safe range of each listener-voice setting. The server checks against it and the browser clamps to it. */
 export const LISTENER_VOICE_BOUNDS = {
   heartbeatIntervalMs: { min: 10_000, max: 600_000 },
@@ -31,4 +33,5 @@ export const LISTENER_VOICE_BOUNDS = {
   retryMaxMs: { min: 100, max: 3_600_000 },
   recheckMs: { min: 5_000, max: 3_600_000 },
   retryJitterRatio: { min: 0, max: 1 },
+  switchFadeMs: { min: 0, max: 5_000 },
 } as const;

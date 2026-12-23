@@ -5,6 +5,7 @@ import {
   DEFAULT_LISTENER_VOICE_RETRY_BASE_MS,
   DEFAULT_LISTENER_VOICE_RETRY_JITTER,
   DEFAULT_LISTENER_VOICE_RETRY_MAX_MS,
+  DEFAULT_LISTENER_VOICE_SWITCH_FADE_MS,
   LISTENER_VOICE_BOUNDS as B,
 } from "../../../core";
 import { field } from "../session/json";
@@ -16,6 +17,7 @@ export type ListenerVoiceSettings = {
   readonly retryMaxMs: number;
   readonly recheckMs: number;
   readonly retryJitterRatio: number;
+  readonly switchFadeMs: number;
 };
 
 /** Used until the public read answers, and for any value that is missing or outside the server's range. The same seeds the server starts from. */
@@ -26,6 +28,7 @@ export const LISTENER_VOICE_FALLBACK: ListenerVoiceSettings = {
   retryMaxMs: DEFAULT_LISTENER_VOICE_RETRY_MAX_MS,
   recheckMs: DEFAULT_LISTENER_VOICE_RECHECK_MS,
   retryJitterRatio: DEFAULT_LISTENER_VOICE_RETRY_JITTER,
+  switchFadeMs: DEFAULT_LISTENER_VOICE_SWITCH_FADE_MS,
 };
 
 function inRange(value: unknown, range: { readonly min: number; readonly max: number }, fallback: number): number {
@@ -44,5 +47,6 @@ export function listenerVoiceFromAnswer(body: unknown): ListenerVoiceSettings {
     retryMaxMs: Math.max(retryBaseMs, inRange(field(g, "retryMaxMs"), B.retryMaxMs, base.retryMaxMs)),
     recheckMs: inRange(field(g, "recheckMs"), B.recheckMs, base.recheckMs),
     retryJitterRatio: inRange(field(g, "retryJitterRatio"), B.retryJitterRatio, base.retryJitterRatio),
+    switchFadeMs: inRange(field(g, "switchFadeMs"), B.switchFadeMs, base.switchFadeMs),
   };
 }

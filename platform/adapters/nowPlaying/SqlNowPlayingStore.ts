@@ -49,8 +49,16 @@ export class SqlNowPlayingStore implements NowPlayingStore {
   }
 
   async write(channelId: string, snapshot: NowPlayingSnapshot, nowUtcMs: number): Promise<void> {
+    await this.upsert(channelId, snapshot, nowUtcMs, "");
+  }
+
+  async writeUnlessLive(channelId: string, snapshot: NowPlayingSnapshot, nowUtcMs: number): Promise<void> {
+    await this.upsert(channelId, snapshot, nowUtcMs, " WHERE json_extract(now_playing.payload_json, '$.mode') IS NOT 'live'");
+  }
+
+  private async upsert(channelId: string, snapshot: NowPlayingSnapshot, nowUtcMs: number, condition: string): Promise<void> {
     await this.db.execute(
-      "INSERT INTO now_playing (channel_id, payload_json, updated_at_utc_ms) VALUES (?, ?, ?) ON CONFLICT (channel_id) DO UPDATE SET payload_json = excluded.payload_json, updated_at_utc_ms = excluded.updated_at_utc_ms",
+      `INSERT INTO now_playing (channel_id, payload_json, updated_at_utc_ms) VALUES (?, ?, ?) ON CONFLICT (channel_id) DO UPDATE SET payload_json = excluded.payload_json, updated_at_utc_ms = excluded.updated_at_utc_ms${condition}`,
       [channelId, JSON.stringify(snapshot), nowUtcMs],
     );
   }

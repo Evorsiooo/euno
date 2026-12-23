@@ -8,7 +8,8 @@ import { currentStation } from "../../../entities/station/station";
 import { DUCK_FALLBACK, duckSettingsFromAnswer, type DuckSettings } from "../../../entities/voice/duck";
 import { createReplayMixer } from "./mixer";
 import type { ReplayShow } from "./replayData";
-import { onDesk, soundsAt } from "./timeline";
+import { field } from "../../../entities/session/json";
+import { onDesk, PRELOAD_MS, soundsAt } from "./timeline";
 
 /** How often the files are put in step with the show's clock, and the voice's level is looked at. */
 const STEP_MS = 250;
@@ -23,11 +24,25 @@ export type ReplayDeps = {
   readonly now?: () => number;
 };
 
+// The station's own timings, read with the ducking rules. Until then, the server's starting values.
+let preloadMs = PRELOAD_MS;
+let driftMs = 350;
+
+function takeTimings(body: unknown): void {
+  const preload = field(body, "settings", "player", "replayPreloadMs");
+  const drift = field(body, "settings", "player", "replayDriftMs");
+  if (typeof preload === "number" && preload > 0) preloadMs = preload;
+  if (typeof drift === "number" && drift > 0) driftMs = drift;
+}
+
 async function stationDuck(): Promise<DuckSettings> {
   const limit = requestLimit(undefined, currentStation().requestTimeoutSeconds);
   try {
     const response = await fetch("/api/station-settings", { credentials: "omit", signal: limit.signal });
-    return response.ok ? duckSettingsFromAnswer(await response.json()) : DUCK_FALLBACK;
+    if (!response.ok) return DUCK_FALLBACK;
+    const body: unknown = await response.json();
+    takeTimings(body);
+    return duckSettingsFromAnswer(body);
   } catch {
     return DUCK_FALLBACK;
   } finally {
@@ -70,7 +85,7 @@ export function createReplayPlayer({ makeContext, makeMixer = createReplayMixer,
       set({ playing: false, positionMs: show.durationMs });
       return;
     }
-    mixer.keep(soundsAt(show, positionMs));
+    mixer.keep(soundsAt(show, positionMs, preloadMs));
     if (show.desk !== undefined) mixer.keepDesk(onDesk(show, positionMs) ? show.desk : null, positionMs);
     set({ positionMs });
   };
@@ -91,7 +106,7 @@ export function createReplayPlayer({ makeContext, makeMixer = createReplayMixer,
       asked = true;
       void readDuck().then((read) => (duck = read));
     }
-    mixer ??= makeMixer({ context, duck: () => duck, onFailed: () => set({ failed: true }), onPlaying: () => set({ failed: false }), onBlocked: pause });
+    mixer ??= makeMixer({ context, duck: () => duck, driftMs: () => driftMs, onFailed: () => set({ failed: true }), onPlaying: () => set({ failed: false }), onBlocked: pause });
     mixer.setVolume(volume * fade);
     anchor = { positionMs, atMs: now() };
     set({ playing: true, positionMs });
@@ -151,11 +166,4 @@ export function useReplayPlayer(): ReplayState {
   return useSyncExternalStore(replayPlayer.subscribe, replayPlayer.state, replayPlayer.state);
 }
 
-/** 0:25, 12:04, 1:02:03. */
-export function lengthText(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  const two = (value: number) => String(value).padStart(2, "0");
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.floor(total / 60) % 60;
-  return hours === 0 ? `${minutes}:${two(total % 60)}` : `${hours}:${two(minutes)}:${two(total % 60)}`;
-}
+export { clockText as lengthText } from "../../../shared/ui/time";

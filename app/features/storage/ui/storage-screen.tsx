@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useGroup } from "../../../entities/settings/useGroup";
 import { field } from "../../../entities/session/json";
 import { Button } from "../../../shared/ui/button";
-import { TextField } from "../../../shared/ui/field";
 import { Skeleton } from "../../../shared/ui/loading";
 import { Notice } from "../../../shared/ui/notice";
 import { ProgressBar } from "../../../shared/ui/progress";
@@ -11,9 +10,11 @@ import { Section } from "../../../shared/ui/section";
 import { EmptyState, ErrorState } from "../../../shared/ui/states";
 import { Switch } from "../../../shared/ui/toggle";
 import { TopBar } from "../../../shared/ui/top-bar";
-import { useUnsaved } from "../../../shared/ui/use-unsaved";
 import { bytesFromGb, gbText, sizeText } from "../../../entities/storage/size";
 import type { Target } from "../../../entities/storage/targets";
+import { useGroupRules, type GroupRules } from "../../../entities/settings/useDescribed";
+import { NumberField } from "../../../shared/ui/number-field";
+import { ResetDefaults } from "../../../shared/ui/reset-defaults";
 import { useStorage, type TestState } from "../model/useStorage";
 import { AddStorage, AddedControls } from "./added-storage";
 
@@ -51,7 +52,7 @@ function TargetBlock({ target, state, onTest, children }: { target: Target; stat
   );
 }
 
-function CapForm({ initial, saver, onDirty }: { initial: Saved; saver: ReturnType<typeof useGroup<Saved>>; onDirty: (dirty: boolean) => void }) {
+function CapForm({ initial, rules, saver }: { rules: GroupRules; initial: Saved; saver: ReturnType<typeof useGroup<Saved>> }) {
   const [saved, setSaved] = useState(initial);
   const [on, setOn] = useState(initial.primaryEnabled);
   const [cap, setCap] = useState(() => gbText(initial.primarySoftCapBytes));
@@ -62,7 +63,6 @@ function CapForm({ initial, saver, onDirty }: { initial: Saved; saver: ReturnTyp
     if (saver.result === "saved") setSaved(sent.current);
   }, [saver.result]);
   const dirty = on !== saved.primaryEnabled || cap !== gbText(saved.primarySoftCapBytes) || most !== String(saved.maxAddedTargets);
-  useEffect(() => onDirty(dirty), [dirty, onDirty]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const bytes = bytesFromGb(cap);
@@ -73,19 +73,33 @@ function CapForm({ initial, saver, onDirty }: { initial: Saved; saver: ReturnTyp
     saver.save(sent.current);
   };
   const edit = () => saver.clearResult();
+  const defaults = parseSettings(rules.defaults);
   return (
     <form onSubmit={submit} noValidate aria-label="Storage limits" className="flex min-w-0 flex-col gap-3">
       <Switch label="Take new uploads" checked={on} onCheckedChange={(next) => (edit(), setOn(next))} />
-      <TextField
+      <NumberField
         label="Stop uploading at (GB)"
         name="storage-cap"
-        inputMode="decimal"
+        range={{ min: 0 }}
+        whole={false}
+        checked={bad}
         hint="1 GB is 1,000,000,000 bytes. Files already stored stay."
         value={cap}
         onChange={(e) => (edit(), setCap(e.target.value))}
-        {...(bad ? { error: "Enter a number from 0." } : {})}
       />
-      <TextField label="Most storages that can be added" name="storage-most" inputMode="numeric" value={most} onChange={(e) => (edit(), setMost(e.target.value))} />
+      <NumberField label="Most storages that can be added" name="storage-most" range={rules.range("maxAddedTargets")} value={most} onChange={(e) => (edit(), setMost(e.target.value))} />
+      {defaults === null ? null : (
+        <ResetDefaults
+          page="storage"
+          onReset={() => {
+            edit();
+            setBad(false);
+            setOn(defaults.primaryEnabled);
+            setCap(gbText(defaults.primarySoftCapBytes));
+            setMost(String(defaults.maxAddedTargets));
+          }}
+        />
+      )}
       <SaveBar result={saver.result}
         dirty={dirty}
         saving={saver.saving}
@@ -113,8 +127,7 @@ function Loading() {
 function Body() {
   const storage = useStorage();
   const saver = useGroup("storage", parseSettings);
-  const { setDirty, question } = useUnsaved();
-  const report = useCallback((dirty: boolean) => setDirty("storage", dirty), [setDirty]);
+  const rules = useGroupRules("storage");
   const { reload } = storage;
   // New numbers after a save: the cap and the on/off switch change what the list shows.
   useEffect(() => {
@@ -142,12 +155,11 @@ function Body() {
       ) : (
         targets.map((target) => (
           <TargetBlock key={target.id} target={target} state={storage.tests[target.id]} onTest={() => void storage.test(target.id)}>
-            {target.name === null ? <CapForm initial={limits} saver={saver} onDirty={report} /> : <AddedControls target={target} onChanged={reload} onDirty={setDirty} />}
+            {target.name === null ? <CapForm initial={limits} rules={rules} saver={saver} /> : <AddedControls target={target} onChanged={reload} />}
           </TargetBlock>
         ))
       )}
-      <AddStorage onAdded={reload} onDirty={setDirty} />
-      {question}
+      <AddStorage onAdded={reload} />
     </div>
   );
 }

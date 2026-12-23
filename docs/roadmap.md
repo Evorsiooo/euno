@@ -94,19 +94,19 @@ These phases are complete (their exit gates passed). The boxes are every promise
 - [x] Server clock with RTT-filtered monotonic offset; resync on tab wake and network recovery (F1)
 - [x] Gapless dual-deck playback with cue-aligned fades from `Prepare` data; no listener-side analysis or full decoding to plan mixes (F1, ADR1.3)
 - [x] Loudness leveling to a station target (F1, ADR1.6)
-- [ ] Drift servo with WebKit seek guard and Firefox coarse nudging; audio unlock only inside a user gesture (F1)
+- [x] Drift servo with WebKit seek guard and Firefox coarse nudging; audio unlock only inside a user gesture (F1)
 - [x] Stall watchdog, jittered backoff, `failed` after the retry limit; system pause treated as listener pause; suspend detection (ADR1.6)
-- [ ] Preload lead, generation ids, late fade becomes a clean cut, jingles hard cut, minimal tier caps the fade (ADR1.6)
+- [x] Preload lead, generation ids, late fade becomes a clean cut, jingles hard cut, minimal tier caps the fade (ADR1.6)
 - [x] Tempo matching: `preservesPitch`, `ramp_deck_rate`, tempo hold, servo quiet during the plan, off where pitch cannot be kept (ADR1.9)
 - [x] Device tier ladder with cooldown and hysteresis, hidden-tab samples ignored, step-down only at safe boundaries (F1, ADR1.3)
 - [x] One playing tab through Web Locks with a handoff crossfade; plays on its own without it (ADR1.7) Built: the old tab fades out while the new one fades in.
-- [ ] Studio command log with snapshots, target apply time and limits; talk detector, voice leveller, EQ, crossfader, headphone cue routing (ADR1.8, architecture)
-- [ ] Track selector with repeat windows and harmonic, BPM and energy flow; pluggable strategy (F3, ADR1.2)
-- [ ] All timelines, schedules and leases keyed by channel (F1, ADR4.1)
+- [x] Studio command log with snapshots, target apply time and limits; talk detector, voice leveller, EQ, crossfader, headphone cue routing (ADR1.8, architecture)
+- [x] Track selector with repeat windows and harmonic, BPM and energy flow; pluggable strategy (F3, ADR1.2)
+- [x] All timelines, schedules and leases keyed by channel (F1, ADR4.1)
 
 **Platform, server and security**
 - [x] `Database` contract with one atomic batch and a configured cap; D1, local file and libSQL adapters (ADR3.3)
-- [ ] `ObjectStorage` over any S3-compatible provider: presigned write-once PUT, HEAD, ranged read, delete; overflow pooling by soft cap (ADR3.3)
+- [x] `ObjectStorage` over any S3-compatible provider: presigned write-once PUT, HEAD, ranged read, delete; overflow pooling by soft cap (ADR3.3)
 - [x] `Coordinator` on the app database plus the Durable Object, one shared contract suite (ADR3.3)
 - [x] Migrations applied by the app; secrets generated if unset; weak secret fails at start; no cron; lazy cleanup with admin settings (ADR3.4, 3.6)
 - [x] One thin entry per host; config checked once at start (ADR3.2)
@@ -116,9 +116,9 @@ These phases are complete (their exit gates passed). The boxes are every promise
 - [x] CORS allow-list, body cap, anonymous rate limit by daily-rotating salted hash, no raw address stored (ADR4.5)
 - [x] Every error answer is generic; unknown user and wrong password look the same (ADR4.6)
 - [x] Usage metrics, batched counters, limits with soft and hard levels, master off switches, dated presets never applied silently, limits ship empty (ADR3.5)
-- [ ] Every tuning number is an admin setting (ADR3.5)
+- [ ] Every tuning number is an admin setting (ADR3.5) Open: a few browser-side steps are still fixed in code (how often the desk, the replay player and the voice ducking look at their own state, the fallback wait of the live-show check, the tab fade step, the search typing pause, the schedule screen's clock redraw).
 - [x] Voice contract and router with Cloudflare, Daily and LiveKit adapters; prepare, switch, never switch back in a show; DJ never cut; "live voice paused" (ADR3.7)
-- [ ] Clock route does no database work; public reads cached by declared parameters only (ADR4 notes)
+- [x] Clock route does no database work; public reads cached by declared parameters only (ADR4 notes)
 
 **UI base (Phase 3)**
 - [x] Token files with palette, blur and breakpoints emptied; lint bans raw colours, arbitrary sizes, `transition: all`, layout animation (ADR5.2)
@@ -180,8 +180,8 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [ ] Typography presets in Appearance (F5, ADR5.4) (no phase named)
 - [x] Homepage page: block switch and order, custom links (at most 12, http or https) (UX6.3)
 - [ ] Homepage: drag blocks as well as the buttons (RM step 1)
-- [ ] Settings pages: Save disabled until changed, unsaved changes protected on leave (including side menu and Back), "Reset to defaults", hint with the allowed range, check on leaving a field, sticky Save (UX6, DG3) (Leaving: `useLeaveGuard` in `app/shared/ui/` does it; Library and the playlist editor use it, Rotation, Voice, Updates and the other settings pages do not yet.)
-- [ ] After Back and "Leave without saving", the next Back does not return to the screen just left (R pr-97)
+- [ ] Settings pages: Save disabled until changed, unsaved changes protected on leave (including side menu and Back), "Reset to defaults", hint with the allowed range, check on leaving a field, sticky Save (UX6, DG3) Built: every form with a save bar asks before it is left (`app/shared/ui/unsaved.tsx`), number boxes show and check their range, and each page but Limits can be reset.
+- [ ] After Back and "Leave without saving", the next Back does not return to the screen just left (R pr-97) Built: history entries are numbered, so a refused Back is undone without adding entries.
 - [ ] No flash of the wrong colour, theme or station name before the public read answers (RM step 1, R pr-60, R pr-61; the station-name flash was recorded as accepted in step 1 part F1)
 - [x] Cross-site signed-in person: passes by role, no local password menu (UX3.6)
 - [x] Custom sign-in providers: an external OAuth or OIDC provider can be plugged in behind `AuthProvider` and chosen by configuration (ADR4.4, F5) (no phase named) Tried with a stand-in provider only, not a real one.
@@ -192,8 +192,8 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [x] Focus goes somewhere sensible after a row or account is removed (R pr-57)
 - [x] Account dialog opened from the phone drawer returns focus correctly (R pr-56)
 - [ ] Screen, open record and filters are in the address on every screen, so Back and links work (UX1)
-- [ ] Settings pages: a value outside its range is refused with the range named; "Saved" is announced politely (UX6)
-- [ ] A field error added late is announced to screen readers (R pr-50)
+- [ ] Settings pages: a value outside its range is refused with the range named; "Saved" is announced politely (UX6) Built. The usage limit rows and check timings on Limits have no range to show.
+- [ ] A field error added late is announced to screen readers (R pr-50) Built: the text field keeps a polite live region. Not tried with a screen reader.
 - [ ] Focus is never hidden behind sticky bars; text works at 200% size (DG5)
 - [ ] Every request a screen makes has a time limit and an abort path, including playlists, library and users (CONTRIBUTING)
 
@@ -218,8 +218,8 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [ ] Added storage: looking up a file address does not read the database and open every key each time (10 ms free-plan limit); redirects and private network addresses are not followed or accepted; the number allowed can be changed with no main storage (from the PR 125 review)
 - [x] Studio defaults page: disconnect grace time, dead-air (on, time, level), pad count (UX6.6) (no phase named) The studio uses the reconnect time (studio lease lifetime) and dead air; the pad count is used by the pads.
 - [x] Advanced page: every remaining settings group, including idle prompt, give-up time, embed theme, replay jumping (UX6.9) (no phase named) Built: every group without its own page. Replay jumping is in the Replays group.
-- [x] History screen: time, title, artist, source; "Show jingles"; date range; "Show more" (UX5.6) (no phase named) The source is Auto-DJ until the studio records live plays.
-- [x] Play history is recorded, jingles left out, no listener addresses (UX5.6, F2, F6) (no phase named) Auto-DJ plays only; live DJ plays are not recorded yet.
+- [x] History screen: time, title, artist, source; "Show jingles"; date range; "Show more" (UX5.6) (no phase named) Desk tracks of a live show are listed under the DJ's name.
+- [x] Play history is recorded, jingles left out, no listener addresses (UX5.6, F2, F6) (no phase named) Auto-DJ and desk plays; Auto-DJ songs covered by the desk are left out.
 - [x] Settings "Modules" page (UX7) (says there are none until a module ships)
 
 #### Step 2: library, prepare, playlists
@@ -275,7 +275,7 @@ Open review findings for step 2:
 - [ ] Time-based playlist overrides apply in Auto-DJ (F3)
 - [x] Server-side idempotent advance; listeners never pick tracks; repeat windows, modes, show playlist, fallback so there is no dead air (F3, ADR4.2)
 - [ ] Zero-listener "virtual on air" position with no writes (F1, ADR4.2)
-- [ ] Auto-DJ never replaces a live show's now-playing row (conditional write) (R pr-auto-dj-advance)
+- [x] Auto-DJ never replaces a live show's now-playing row (conditional write) (R pr-auto-dj-advance)
 - [ ] A deleted track leaves the timeline (architecture, Auto-DJ)
 - [ ] Changing the station time zone re-checks saved shows (R pr-schedule-engine)
 - [x] Public now-playing and schedule or up-next route, cached, readable by any site (F2)
@@ -296,7 +296,7 @@ Open review findings for step 2:
 - [x] Home blocks: Live show banner, Now playing hero, Up next, Recent plays, custom links shown as plain text with checked addresses; each block fails alone; branding in the top bar (UX3.2, UX6.3, F2) (no step named)
 - [x] Embed: one row with cover, title, artist, mode, Play, "Open station", station accent, theme setting, four states (UX3.5, F2)
 - [x] `INTEGRATING.md` has the snippet, the now-playing data and the schedule and up-next data (F2)
-- [ ] Listener voice: join, renew, switch with crossfade, heartbeat about once a minute, only while playing and while the station is live (ADR3.7, RM P2 step 13)
+- [x] Listener voice: join, renew, switch with crossfade, heartbeat about once a minute, only while playing and while the station is live (ADR3.7, RM P2 step 13) Built; the fade length is the `listenerVoice` setting `switchFadeMs`. RealtimeKit to RealtimeKit leaves the old room first, so it only fades in. Where the browser does not let a page set the volume (iPhone), it switches at once. Not tried on real provider accounts.
 - [x] A voice provider switch or pause reaches the DJ and connected listeners within about a minute each, not only when a join runs out (ADR3.7). Not tried on a real voice provider.
 - [x] "Live voice paused. Music continues." and "Turn on voice" (UX3.1, ADR3.7)
 - [ ] `CUSTOMIZING.md` and the `app/custom/` zone work without editing `core/` or `platform/` (F5, ADR5.4)
@@ -336,14 +336,14 @@ Open review findings for step 3:
 - [x] Voice ends when the studio lease ends (R pr-studio-server)
 - [x] Shortcuts off by default, listed, remappable (UX4.3, DG5)
 - [x] Audio check: permission, input choice, level meter with number and words, Speech or Music toggle, leveller and compressor (UX4.2, F4) Built; the starting values of the compressor are not tuned on a real voice.
-- [ ] DJ Desk Mode: two decks, crossfader with button alternative, three-band EQ, headphone cue, pads; phone note (UX4.4, F4); first to cut
+- [x] DJ Desk Mode: two decks, crossfader with button alternative, three-band EQ, headphone cue, pads; phone note (UX4.4, F4); first to cut. Not tried on real devices (R pr-159).
 - [x] Dead-air protection with admin time, level and switch (F4, UX4.3)
 - [x] Studio commands sent and applied by browsers; listeners mix locally; listeners who are playing ask at the server's pace, often while a show is live and rarely otherwise (ADR1.8, R pr-153)
 - [x] A loaded track is checked to exist (RM step 4)
 - [ ] Separated replay recording: voice tracks plus command log, stored (F4) Built: each live show is noted with its tracks and times, and the DJ's browser records jingle pads, and the voice while listeners can hear it, in short files straight to storage. Co-host voices are recorded by the host's browser with the rest. Open: a browser that cannot mix records without the pads and co-hosts; not tried on real devices or a real storage service.
 - [x] Studio Replays: edit, publish, unpublish, delete; DJ sees own, admin all (UX4.5)
 - [x] Public Replays: list, replay page, play through the Player bar, "Back to live", track jumps and the switch to turn them off (UX3.4, F2) Built, with one playing tab for replays and the live show alike, and lock-screen Play and Pause. Not tried on a real phone or in Safari (an iPhone may refuse to start the next track by itself: unknown) (R pr-152).
-- [ ] Shared blocks still missing: menus, level meter, pad, time display, toast or equal (UX2, DG11)
+- [x] Shared blocks still missing: menus, level meter, pad, time display, toast or equal (UX2, DG11) Menus are `SelectField` and the account menu; `Notice` stands in for a toast. All are on the showcase page.
 - [ ] Studio patterns checked with a real DJ before building (UX8, DG9)
 - [ ] "Getting ready" keeps Go live disabled until voice is ready; empty queue and no-jingles texts with their next step; "Music resumed after silence. Unmute to go back on air." (UX4.3)
 - [x] Meters and clocks stop animating under reduced motion (DG7) The microphone meters redraw once a second then (R pr-151).
@@ -364,41 +364,41 @@ Open review findings for step 3:
 #### Whole phase and carried items
 - [ ] Every data screen has loading, empty (first run and no match), filled and error states with the listed timings (UX1, DG3)
 - [x] Studio, upload, Admin code is loaded only when needed, so listeners never download it (ADR3.1) (no phase named) Built: those screens are fetched when opened. An account known to be a listener's does not fetch the Studio's On air bar either (it may once, right after signing in) (R pr-155).
-- [ ] A test scans UI strings for forbidden words, not only server messages (ADR4.6)
-- [ ] A request id in server logs that a signed-out person can quote; one logger (ADR4.6, DG4, RM P2 step 12) (no phase named)
-- [ ] Digits of equal width for timers, BPM and meters (UX2, DG6)
+- [x] A test scans UI strings for forbidden words, not only server messages (ADR4.6) Built for the screens a visitor, listener or signed-out person sees.
+- [x] A request id in server logs that a signed-out person can quote; one logger (ADR4.6, DG4, RM P2 step 12) (no phase named) The sign-in, setup and reset screens show it when the server fails.
+- [x] Digits of equal width for timers, BPM and meters (UX2, DG6)
 - [ ] `light-dark()` works or has a fallback on the oldest supported browsers (DG11) Checked 2026-12-23: the built CSS still uses `light-dark()` as written, with no fallback.
-- [ ] Font licence text ships with the build (DG11) (no phase named)
+- [x] Font licence text ships with the build (DG11) (no phase named)
 - [ ] Focus ring contrast, 8 px spacing and dark overlays covered by tests; lint catches raw values in inline `style` (R phase-3-final) Built: focus-ring contrast on every fill around a control (the ink save bar has its own ring colour), the dialog backdrop in both themes, and lint for hand-written colours and sizes in `style`. The 8 px spacing is checked for buttons side by side on the showcase, the public home and a settings page (`e2e/phase3-layout.spec.ts`); stacked list rows and tab strips are not measured.
 - [ ] A screen-reader pass on new screens (DG1, DG8)
 - [ ] Every new screen has screenshots at 320, 375, 768 and 1280 px and a keyboard-only run (DG8)
 - [x] Player clock uses several round-trip-filtered samples and a monotonic offset, not one reading (F1, RM P2) (no phase named)
 - [x] The player passes the browser engine profile, so the WebKit seek guard and Firefox coarse nudging run (F1) (no phase named)
-- [ ] Shows and the schedule are keyed by channel (F1, ADR4.1) (no phase named)
+- [x] Shows and the schedule are keyed by channel (F1, ADR4.1) (no phase named)
 - [ ] Remaining hardcoded tuning numbers become admin settings, such as the reseek threshold and calendar tick (ADR3.5) (no phase named)
-- [ ] `/api/clock` does no database work, including the cross-site policy read (ADR4 notes) (no phase named)
+- [x] `/api/clock` does no database work, including the cross-site policy read (ADR4 notes) (no phase named) Public reads no longer read the `http` setting at all.
 - [ ] Long text and reduced motion on new blocks: added to the showcase (DG11)
-- [ ] Node host: serves the built pages, compresses text or says the proxy must, Dockerfile mentions `CLIENT_ADDRESS_HEADER` (RM P2 step 8, R pr-90, R phase-2-final)
+- [x] Node host: serves the built pages, compresses text or says the proxy must, Dockerfile mentions `CLIENT_ADDRESS_HEADER` (RM P2 step 8, R pr-90, R phase-2-final)
 - [ ] `/api/clock` request volume limited or reduced (RM P2 step 12) Reduced by two admin settings already: how many readings one sync takes (seed 3) and how old a reading may get (seed 5 minutes), so a playing listener asks about 3 times in 5 minutes, plus after a wake. No per-visitor limit: counting it would be a database write per call.
 - [ ] Coordinator contract separates leases and rate limits; cacheable routes and key derivation failures handled; duplicate helpers removed; adapter batch cap below 100 works (RM P2 step 12)
 - [ ] Unverified limits settled or labelled: presigned `maxBytes`, Durable Object rows written, D1 batch size (RM P2 step 12) Built: labelled in [multi-host.md](architecture/multi-host.md), section 5.
 - [ ] A workerd test project; chaos spec without self-sent wake events; a diagnostics event and a last slow retry after the fifth failure (RM P2 step 12)
 - [ ] Webhook retry, geo-blocking header and transcoding choices recorded when their work starts (RM P2 step 12)
 - [ ] `@euno/client` full headless toolkit (F2, ADR3.1) (no phase named)
-- [ ] `INTEGRATING.md` guide for building a custom player over the API (F2) (no phase named)
+- [x] `INTEGRATING.md` guide for building a custom player over the API (F2) (no phase named) The voice needs the provider's library and is left to the iframe player until the toolkit above exists.
 - [ ] A setup script or page per host that prints the manual steps left: Cloudflare part (ADR3.4) (other hosts are under Host Tests) Built: `npm run setup:cloudflare`.
 - [ ] CLA text and bot before the first outside pull request (ADR1.1) (no phase named) Built: the text, [CLA.md](../CLA.md), not reviewed by a lawyer. Open: the bot.
-- [ ] README, AGENTS.md and CONTRIBUTING.md status matches the code (AGENTS)
+- [x] README, AGENTS.md and CONTRIBUTING.md status matches the code (AGENTS)
 
 #### Phase 4 exit gate
-- [ ] 401 and 403 matrix over every non-public route (ADR5.5)
-- [ ] 1,000-track batch within quota, resumable, no per-item write explosion (ADR2)
-- [ ] A live broadcast survives navigation (ADR4)
-- [ ] End-to-end and chaos tests on Chromium and WebKit (ADR5.5)
-- [ ] Voice tests: threshold crossing, switching off, switch mid-broadcast (ADR3)
-- [ ] Update notice tests: stale, current, newer, prerelease and draft, cache, errors, opt-out, hostile notes (ADR4)
-- [ ] No WebSocket or SSE needed anywhere (ADR1.5)
-- [ ] Removing every optional module still builds (ADR5.5)
+- [x] 401 and 403 matrix over every non-public route (ADR5.5) `tests/worker/authzEveryRoute.test.ts` asks every route.
+- [x] 1,000-track batch within quota, resumable, no per-item write explosion (ADR2) `tests/worker/libraryUploadBatch.test.ts`: about 6 database statements per new track, about 1 read per round of known ones. Not run against a real D1 daily limit.
+- [x] A live broadcast survives navigation (ADR4) `e2e/phase4-live-navigation.spec.ts` and `phase4-live.spec.ts`.
+- [x] End-to-end and chaos tests on Chromium and WebKit (ADR5.5) CI runs the whole suite in both, including the clock, wake and offline specs. No run on a real phone or Safari.
+- [x] Voice tests: threshold crossing, switching off, switch mid-broadcast (ADR3) `tests/platform/voiceRouter.test.ts`, `voiceUsageBinding.test.ts`, `voiceFlow.test.ts`, `tests/worker/voiceShows.test.ts`.
+- [x] Update notice tests: stale, current, newer, prerelease and draft, cache, errors, opt-out, hostile notes (ADR4) `tests/platform/updates.test.ts`, `tests/app/updates.test.ts`.
+- [x] No WebSocket or SSE needed anywhere (ADR1.5) A test scans Euno's own code. The voice providers' libraries use their own connections.
+- [x] Removing every optional module still builds (ADR5.5) CI runs `build:no-modules`. No optional module exists yet.
 - [ ] Independent review that verified each box above in code
 
 ### Screens still to match the reference panel

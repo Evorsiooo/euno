@@ -1,3 +1,4 @@
+import { logError, newReference, REFERENCE_HEADER } from "./log";
 import { throughGates, type BotCheck } from "./botCheck";
 import type { Context, Hono } from "hono";
 import type { z } from "zod";
@@ -8,7 +9,7 @@ import type {
   RateLimitResult,
   SessionPrincipal,
 } from "../../platform/contracts";
-import { declaredBodyTooLarge, preflightResponse, withCors, type HttpPolicy } from "./httpPolicy";
+import { declaredBodyTooLarge, NO_STORED_POLICY, preflightResponse, withCors, type CorsRouteInfo, type HttpPolicy } from "./httpPolicy";
 import {
   currentHttpPolicy,
   enforceRateLimit,
@@ -104,6 +105,11 @@ export interface RouteDefinition<
   readonly botCheck?: true | ((ctx: { readonly bindings: TBindings; readonly body: unknown }) => Promise<boolean>);
   readonly handler: (ctx: RouteHandlerContext<TBindings, TInput>) => Response | Promise<Response>;
   /**
+   * For a public `GET` whose answer needs nothing stored (the server clock): no settings are read (the body cap and the
+   * list of allowed sites do not apply to it) and nobody is signed in, even with a cookie.
+   */
+  readonly noDatabase?: true;
+  /**
    * Names the audit entry for this route (ADR 0004). Used only when the route answered below 400
    * and someone was signed in. Return null to record nothing for this request.
    */
@@ -122,10 +128,15 @@ export interface RegisteredRoute<TBindings> {
   readonly path: `/${string}`;
   readonly auth: AuthPolicy;
   readonly rateLimit: CoordinatorRateLimitPolicy | CacheableReadRateLimitPolicy;
+  readonly noDatabase?: true;
+  /** The route's own role check for a request naming `channelId`, so a test can ask it of every route. */
+  readonly admits: (principal: SessionPrincipal | null, channelId: string) => Promise<boolean>;
   readonly dispatch: (
     bindings: TBindings,
     request: Request,
     deps: RouteRuntimeDeps<TBindings>,
+    /** The request's reference number, for the log line of a failure. */
+    ref?: string,
   ) => Promise<Response>;
 }
 
@@ -193,14 +204,17 @@ export function defineRoute<
     path: definition.path,
     auth: definition.auth,
     rateLimit: definition.rateLimit,
-    dispatch: async (bindings, request, deps) => {
+    ...(definition.noDatabase === undefined ? {} : { noDatabase: definition.noDatabase }),
+    admits: async (principal, channelId) =>
+      definition.authorize({ principal, input: { channelId } as TInput, request: new Request("http://localhost/") }),
+    dispatch: async (bindings, request, deps, ref = newReference()) => {
       try {
         // The body cap is checked first: an oversized request costs nothing else.
-        const policy = await currentHttpPolicy(deps);
+        const { policy, who } = await readFor(definition, deps);
         if (declaredBodyTooLarge(definition.method, request, policy.maxBodyBytes)) {
           return jsonError(413, "PAYLOAD_TOO_LARGE", "Request too large");
         }
-        const principal = await resolvePrincipal(request, bindings, definition.auth.mode, deps);
+        const principal = await who(request, bindings, definition.auth.mode);
 
         if (definition.auth.mode === "required" && principal === null) {
           return jsonError(401, "UNAUTHORIZED", "Authentication required");
@@ -251,15 +265,8 @@ export function defineRoute<
         await storeAnswer(deps, cacheKey, answer);
         return answer;
       } catch (error) {
-        console.error(
-          JSON.stringify({
-            event: "route_dispatch_error",
-            method: definition.method,
-            path: definition.path,
-            error: error instanceof Error ? error.message : "unknown_error",
-          }),
-        );
-        return jsonError(500, "INTERNAL_ERROR", "An unexpected error occurred");
+        logError("route_dispatch_error", error, { method: definition.method, path: definition.path, ref });
+        return jsonError(500, "INTERNAL_ERROR", "An unexpected error occurred", { [REFERENCE_HEADER]: ref });
       }
     },
   };
@@ -292,7 +299,7 @@ async function auditChange<TBindings, TInput>(
     const audit = definition.audit({ input });
     if (audit !== null) await deps.recordAudit(principal, audit);
   } catch (error) {
-    console.error(JSON.stringify({ event: "audit_error", error: error instanceof Error ? error.message : "unknown_error" }));
+    logError("audit_error", error);
   }
 }
 
@@ -315,17 +322,37 @@ function startAfterRoute(
   try {
     runInBackground(c, afterRoute(event));
   } catch (error) {
-    console.error(JSON.stringify({ event: "after_route_error", error: error instanceof Error ? error.message : "unknown_error" }));
+    logError("after_route_error", error);
   }
 }
 
+/** A failed request gets a reference number that a visitor can quote, and a log line that carries it. */
+function named(response: Response, route: { readonly method: string; readonly path: string }, ref: string): Response {
+  if (response.status < 500) return response;
+  logError("request_failed", undefined, { method: route.method, path: route.path, status: response.status, ref });
+  const headers = new Headers(response.headers);
+  headers.set(REFERENCE_HEADER, ref);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
+/** The `http` settings and the sign-in check for a route, or neither when it must not read the database. */
+async function readFor<TBindings>(route: CorsRouteInfo & { readonly noDatabase?: true }, deps: RouteRuntimeDeps<TBindings>) {
+  if (route.noDatabase === true) {
+    return { policy: NO_STORED_POLICY, who: (): Promise<null> => Promise.resolve(null) };
+  }
+  return {
+    policy: await currentHttpPolicy(deps, route),
+    who: (request: Request, bindings: TBindings, mode: AuthPolicy["mode"]) => resolvePrincipal(request, bindings, mode, deps),
+  };
+}
+
 /** Same as `currentHttpPolicy`, but a failing reader gives the closed policy (no other site allowed). */
-async function safeHttpPolicy<TBindings>(deps: RouteRuntimeDeps<TBindings>): Promise<HttpPolicy> {
+async function safeHttpPolicy<TBindings>(deps: RouteRuntimeDeps<TBindings>, route?: CorsRouteInfo): Promise<HttpPolicy> {
   try {
-    return await currentHttpPolicy(deps);
+    return await currentHttpPolicy(deps, route);
   } catch {
     // Only the empty allow-list matters here: this policy is used for response headers, never for the body cap.
-    return { allowedOrigins: [], maxBodyBytes: 0, preflightMaxAgeSeconds: 0 };
+    return NO_STORED_POLICY;
   }
 }
 
@@ -349,8 +376,9 @@ export function registerRoutes<TBindings extends object>(
     byPath.set(route.path, [...(byPath.get(route.path) ?? []), route]);
 
     app.on(route.method, route.path, async (c) => {
-      const response = await route.dispatch(c.env, c.req.raw, deps);
-      const withHeaders = withCors(response, route, c.req.header("origin") ?? null, await safeHttpPolicy(deps));
+      const ref = newReference();
+      const response = named(await route.dispatch(c.env, c.req.raw, deps, ref), route, ref);
+      const withHeaders = withCors(response, route, c.req.header("origin") ?? null, await safeHttpPolicy(deps, route));
       if (deps.afterRoute !== undefined) {
         startAfterRoute(c, deps.afterRoute, { path: route.path, status: withHeaders.status });
       }

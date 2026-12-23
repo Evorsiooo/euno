@@ -1,5 +1,12 @@
 # PR 165 review: button spacing test, limit labels, setup steps, contributor agreement
 
+## Re-check: head `79981c6`: PASS (merge once CI is green)
+
+The setup script now prints the CORS rule with `content-type` and `if-none-match` (VERIFIED by running it; not tried on a real bucket). Merges cleanly with main. CI unit and build passed; lint and E2E were still running. The upload bug below is still open on main and is being fixed apart from this PR.
+
+---
+
+## First review
 Head `e34be9b60efa78d5fa7d833000e447fb4a94006a`. Read-only review.
 
 ## Verdict: BLOCK (one fix in the setup script)

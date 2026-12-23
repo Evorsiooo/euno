@@ -29,7 +29,7 @@ Required bindings declared in [wrangler.jsonc](wrangler.jsonc):
 - `COORDINATOR` — SQLite-backed Durable Object (`ChannelCoordinator`, `new_sqlite_classes` Free-plan migration)
 - `ASSETS` — Workers Static Assets (`dist/client`, SPA fallback)
 - The app applies its own migrations on the first request (ADR 0003); you run no migration command. Do not mix: running `wrangler d1 migrations apply` on a database the app has already migrated fails with "table exists".
-- Current deploy scope: the Phase 4 screens are being added (see the [roadmap](docs/roadmap.md) checklist); sign-in needs only the setup code below.
+- Current deploy scope: the Phase 4 screens are built or being finished (see the [roadmap](docs/roadmap.md) checklist); sign-in needs only the setup code below.
 - `npm run setup:cloudflare` prints the steps left to do by hand after a deploy.
 - Secrets (`npx wrangler secret put <NAME>`):
   - `SESSION_SECRET` (optional, minimum 32 characters; if unset the app makes one and keeps it in its database, see ADR 0004)
@@ -43,7 +43,7 @@ Required bindings declared in [wrangler.jsonc](wrangler.jsonc):
 
 ## Updating
 
-The deploy button creates your own copy of the repository, so `euno` never updates your site by itself. Once the Phase 4 Admin console ships, it will show an **Update available** notice (with release notes) when a newer release exists, and link to a "sync your repo" guide: sync your copy with upstream, re-check your `app/custom/` changes, apply any new migrations if your host needs it, and redeploy. The check is a cached, unauthenticated request to GitHub's public Releases API that sends no station data and can be turned off. See [ADR 0004](docs/decisions/0004-control-plane-concurrency-and-auth.md).
+The deploy button creates your own copy of the repository, so `euno` never updates your site by itself. The Admin console shows an **Update available** notice (with release notes) when a newer release exists, and link to a "sync your repo" guide: sync your copy with upstream, re-check your `app/custom/` changes, apply any new migrations if your host needs it, and redeploy. The check is a cached, unauthenticated request to GitHub's public Releases API that sends no station data and can be turned off. See [ADR 0004](docs/decisions/0004-control-plane-concurrency-and-auth.md).
 
 ## Goals
 

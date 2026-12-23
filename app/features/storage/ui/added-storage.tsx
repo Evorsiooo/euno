@@ -1,15 +1,15 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { bytesFromGb, gbText } from "../../../entities/storage/size";
 import type { Target } from "../../../entities/storage/targets";
 import { Button } from "../../../shared/ui/button";
 import { ConfirmDialog } from "../../../shared/ui/dialog";
 import { TextField } from "../../../shared/ui/field";
 import { Notice } from "../../../shared/ui/notice";
+import { NumberField } from "../../../shared/ui/number-field";
 import { Section } from "../../../shared/ui/section";
 import { Switch } from "../../../shared/ui/toggle";
+import { useUnsavedForm } from "../../../shared/ui/unsaved";
 import { useStorageWrite, type WriteResult } from "../model/useStorageWrite";
-
-type Dirty = (key: string, dirty: boolean) => void;
 
 const WORDS: Record<Exclude<WriteResult, null>, string> = {
   saved: "Saved.",
@@ -24,7 +24,7 @@ function WriteNotice({ result }: { result: WriteResult }) {
 }
 
 /** The cap, the upload switch, a new key and removal for one added storage. */
-export function AddedControls({ target, onChanged, onDirty }: { target: Target; onChanged: () => void; onDirty: Dirty }) {
+export function AddedControls({ target, onChanged }: { target: Target; onChanged: () => void }) {
   const writer = useStorageWrite(onChanged);
   const [cap, setCap] = useState(() => gbText(target.softCapBytes));
   const [on, setOn] = useState(target.enabled);
@@ -32,8 +32,7 @@ export function AddedControls({ target, onChanged, onDirty }: { target: Target; 
   const [secret, setSecret] = useState("");
   const [bad, setBad] = useState(false);
   const dirty = cap !== gbText(target.softCapBytes) || on !== target.enabled || keyId !== "" || secret !== "";
-  useEffect(() => onDirty(target.id, dirty), [dirty, onDirty, target.id]);
-  useEffect(() => () => onDirty(target.id, false), [onDirty, target.id]);
+  useUnsavedForm(dirty);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -49,7 +48,7 @@ export function AddedControls({ target, onChanged, onDirty }: { target: Target; 
   return (
     <form onSubmit={(event) => void submit(event)} noValidate aria-label={`Settings for ${target.name ?? ""}`} className="flex min-w-0 flex-col gap-3">
       <Switch label="Take new uploads" checked={on} onCheckedChange={(next) => (writer.clear(), setOn(next))} />
-      <TextField label="Stop uploading at (GB)" name={`cap-${target.id}`} inputMode="decimal" value={cap} onChange={(e) => (writer.clear(), setCap(e.target.value))} {...(bad ? { error: "Enter a number from 0." } : {})} />
+      <NumberField label="Stop uploading at (GB)" name={`cap-${target.id}`} range={{ min: 0 }} whole={false} checked={bad} value={cap} onChange={(e) => (writer.clear(), setCap(e.target.value))} />
       <TextField label="New access key ID" name={`key-${target.id}`} autoComplete="off" hint="Leave both key fields empty to keep the current key." value={keyId} onChange={(e) => (writer.clear(), setKeyId(e.target.value))} />
       <TextField label="New secret access key" name={`secret-${target.id}`} type="password" autoComplete="new-password" value={secret} onChange={(e) => (writer.clear(), setSecret(e.target.value))} />
       <WriteNotice result={writer.result} />
@@ -83,13 +82,13 @@ const FIELDS = [
 type FieldKey = (typeof FIELDS)[number]["key"];
 const EMPTY: Record<FieldKey, string> = { name: "", endpointUrl: "", region: "", bucket: "", publicUrl: "", accessKeyId: "", secretAccessKey: "" };
 
-export function AddStorage({ onAdded, onDirty }: { onAdded: () => void; onDirty: Dirty }) {
+export function AddStorage({ onAdded }: { onAdded: () => void }) {
   const writer = useStorageWrite(onAdded);
   const [form, setForm] = useState(EMPTY);
   const [cap, setCap] = useState("10");
   const [missing, setMissing] = useState(false);
   const dirty = Object.values(form).some((value) => value !== "");
-  useEffect(() => onDirty("add", dirty), [dirty, onDirty]);
+  useUnsavedForm(dirty);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -120,7 +119,7 @@ export function AddStorage({ onAdded, onDirty }: { onAdded: () => void; onDirty:
             }}
           />
         ))}
-        <TextField label="Most it may hold (GB)" name="add-cap" inputMode="decimal" value={cap} onChange={(e) => setCap(e.target.value)} />
+        <NumberField label="Most it may hold (GB)" name="add-cap" range={{ min: 0 }} whole={false} checked={missing} value={cap} onChange={(e) => setCap(e.target.value)} />
         {missing ? <Notice tone="error">Fill in every field.</Notice> : null}
         <WriteNotice result={writer.result} />
         <Button type="submit" disabled={writer.busy} focusableWhenDisabled className="self-start">

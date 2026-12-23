@@ -1,6 +1,7 @@
 # Dependencies & build output
 node_modules/
 dist/
+*.tsbuildinfo
 .wrangler/
 
 # Local secrets & environment files
@@ -20,3 +21,6 @@ reports/
 .DS_Store
 Thumbs.db
 *.log
+
+# A local Playwright override, never committed.
+pw.local.config.ts

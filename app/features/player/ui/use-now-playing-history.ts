@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { entryIndex, pushEntry } from "../../../shared/ui/history-entry";
 
 const MARK = "nowPlaying";
 const onTop = (): boolean => typeof window.history.state === "object" && window.history.state !== null && MARK in window.history.state;
@@ -12,11 +13,11 @@ export function useNowPlayingHistory(): readonly [boolean, (open: boolean) => vo
     return () => window.removeEventListener("popstate", onPop);
   }, []);
   const change = useCallback((next: boolean) => {
-    if (next && !onTop()) window.history.pushState({ [MARK]: true }, "");
+    if (next && !onTop()) pushEntry(window.location.href, { [MARK]: true });
     setOpen(next);
     // Closing by the button takes the entry out again. The mark goes first, so a second click cannot step back twice.
     if (!next && onTop()) {
-      window.history.replaceState(null, "");
+      window.history.replaceState({ eunoAt: entryIndex() }, "");
       window.history.back();
     }
   }, []);
