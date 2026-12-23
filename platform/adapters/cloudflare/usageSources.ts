@@ -36,6 +36,13 @@ export const CLOUDFLARE_USAGE_SOURCES: readonly UsageSource[] = [
     window: "month",
     label: "Voice minutes",
   },
+  {
+    provider: CLOUDFLARE_VOICE_PROVIDER,
+    metric: "voice.egress_bytes",
+    unit: "bytes",
+    window: "month",
+    label: "Voice data",
+  },
 ];
 
 /** Declares what the Cloudflare adapters count. Call once per registry. */

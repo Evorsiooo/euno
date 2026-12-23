@@ -66,6 +66,7 @@ const MODULE_LABELS: Readonly<Record<string, string>> = {
 };
 
 const LABELS: Readonly<Record<string, string>> = {
+  participantMinuteKb: "Voice data per participant minute (KB, estimate)",
   requestTimeoutSeconds: "Request time limit (seconds)",
   answerCacheMaxEntries: "Public answers kept in memory (Node host)",
   answerCacheMaxBytes: "Memory those answers may take (bytes)",

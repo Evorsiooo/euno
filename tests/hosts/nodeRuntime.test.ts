@@ -154,6 +154,19 @@ describe("Node host runtime", { timeout: 30_000 }, () => {
     await expect(buildNodeRuntime({ DATABASE_URL: "file:./x.db", ...S3_SETTINGS, S3_ENDPOINT_URL: "ftp://x" })).rejects.toThrow(ConfigError);
   });
 
+  it("shows stored bytes per storage and voice data among the usage sources", async () => {
+    const runtime = await start(S3_SETTINGS);
+    const rows = (await runtime.services.usage.evaluator.overview()).rows;
+    expect(rows.filter((row) => row.source.metric === "storage.bytes").map((row) => [row.source.provider, row.source.window, row.decision.used])).toEqual([["primary", "current", 0]]);
+    expect(rows.filter((row) => row.source.metric === "voice.egress_bytes").map((row) => row.source.provider).sort()).toEqual(["cloudflare", "daily", "livekit"]);
+  });
+
+  it("fails at start with a plain message on a bad database address or half-set storage", async () => {
+    await expect(buildNodeRuntime({ DATABASE_URL: "postgres://x" })).rejects.toThrow(ConfigError);
+    await expect(buildNodeRuntime({ DATABASE_URL: "file:./x.db", S3_BUCKET: "media" })).rejects.toThrow(/Storage is partly set up; also set: S3_ENDPOINT_URL/);
+    await expect(buildNodeRuntime({ DATABASE_URL: "file:./x.db", ...S3_SETTINGS, S3_ENDPOINT_URL: "ftp://x" })).rejects.toThrow(ConfigError);
+  });
+
   it("reads the storage and Turnstile timeouts from the admin settings on every call", async () => {
     const runtime = await start();
     const usage = runtime.services.usage;

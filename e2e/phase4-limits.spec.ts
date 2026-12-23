@@ -85,3 +85,28 @@ for (const theme of THEMES) {
     });
   }
 }
+
+test("stored bytes are a current total, and byte limits are typed in GB", async ({ page }) => {
+  const sent: unknown[] = [];
+  const rows = [row("primary", "storage.bytes", "Stored files: main storage", "bytes", "current", 2_500_000_000), row("cloudflare", "voice.egress_bytes", "Voice data", "bytes", "month", 450_000_000)];
+  const limits = [{ scope: "site", provider: "primary", metric: "storage.bytes", softLimit: 8_000_000_000, hardLimit: null, enabled: true }];
+  await mock(page);
+  await page.route("**/api/admin/usage", (route) => {
+    if (route.request().method() !== "PUT") return json(route, { ...usage, overview: { ...usage.overview, rows }, limits });
+    sent.push(route.request().postDataJSON());
+    return json(route, { ok: true });
+  });
+  await openPage(page, "/admin/settings/limits", { width: 375 }, "light");
+  const stored = page.getByRole("group", { name: "Stored files: main storage" });
+  await expect(stored.getByText("2.5 GB stored now, estimated by Euno.")).toBeVisible();
+  await expect(page.getByText("450 MB used this month, estimated by Euno.")).toBeVisible();
+  await expect(stored.getByLabel("Warn at (GB)")).toHaveValue("8");
+  await stored.getByLabel("Stop at (GB)").fill("-1");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(stored.getByText("Enter numbers, or leave a box empty for no limit.")).toBeVisible();
+  expect(sent).toEqual([]);
+  await stored.getByLabel("Stop at (GB)").fill("9.5");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  expect(sent).toEqual([{ settings: usage.overview.settings, upsertLimits: [{ scope: "site", provider: "primary", metric: "storage.bytes", softLimit: 8_000_000_000, hardLimit: 9_500_000_000, enabled: true }] }]);
+});

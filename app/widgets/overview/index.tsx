@@ -6,7 +6,7 @@ import { parseTargets } from "../../entities/storage/targets";
 import { useStation } from "../../entities/station/station";
 import { HOME_FALLBACK, homeFromAnswer, nowFromAnswer, recentFromAnswer, upNextFromAnswer, type OnAirNow } from "../../features/home/model/homeModel";
 import { useVisibleRead, type Read } from "../../features/home/model/useVisibleRead";
-import { idOf, parseUsage, providerName } from "../../features/limits/model/limits";
+import { idOf, parseUsage, titleOf } from "../../features/limits/model/limits";
 import { Button } from "../../shared/ui/button";
 import { Group, Row, Rows, type RowLink } from "../../shared/ui/group";
 import { Skeleton } from "../../shared/ui/loading";
@@ -138,8 +138,10 @@ function storageNeeds(targets: Targets, warnAt: unknown): readonly Need[] {
 
 /** Listeners lose live voice once no provider has any of its allowance left, unless the admin chose not to pause them. */
 function voiceNeeds(usage: Usage, pauses: unknown): readonly Need[] {
-  const voice = usage.rows.filter((row) => row.metric === "voice.minutes");
-  const paused = pauses === true && voice.length > 0 && voice.every((row) => row.state === "hard");
+  const voice = usage.rows.filter((row) => row.metric.startsWith("voice."));
+  // A provider is used up when any one of its allowances is.
+  const providers = [...new Set(voice.map((row) => row.provider))];
+  const paused = pauses === true && providers.length > 0 && providers.every((provider) => voice.some((row) => row.provider === provider && row.state === "hard"));
   return paused ? [{ id: "voice", title: "Live voice is paused for listeners", detail: "The voice allowance is used up. Music continues.", path: "/admin/settings/voice" }] : [];
 }
 
@@ -155,7 +157,7 @@ function overlapNeeds(schedule: unknown): readonly Need[] {
 function limitNeeds(usage: Usage): readonly Need[] {
   return usage.rows
     .filter((row) => row.state !== "ok")
-    .map((row) => ({ id: idOf(row), title: `${row.label} (${providerName(row.provider)})`, detail: row.state === "hard" ? "At the limit" : "Near the limit", path: "/admin/settings/limits" }));
+    .map((row) => ({ id: idOf(row), title: titleOf(row), detail: row.state === "hard" ? "At the limit" : "Near the limit", path: "/admin/settings/limits" }));
 }
 
 /** What the server itself says needs a person. The thresholds are the admin's own settings. */

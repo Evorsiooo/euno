@@ -102,6 +102,12 @@ export const VOICE_GROUP = defineGroup("voice", "admin", {
   listenerHeartbeatMinutes: int(1, 1, 60),
   /** A show with no join for this long is over; the next DJ join starts a new show on the best provider. UNVALIDATED. */
   sessionIdleSeconds: int(6 * 60 * 60, 60, 7 * 86_400),
+  /**
+   * Data one person in live voice is sent in a minute, in KB (1,000 bytes). `voice.egress_bytes` is minutes times
+   * this. UNVALIDATED: 40 kbit/s of Opus (the top of RFC 7587 section 3.1.1 for full-band speech) plus about
+   * 20 kbit/s of packet headers (50 packets a second of about 50 bytes), 60 kbit/s in all. No provider was measured.
+   */
+  participantMinuteKb: int(450, 1, 100_000),
   /** How many times a join retries when another request changed the same show at the same moment. UNVALIDATED. */
   saveAttempts: int(3, 1, 10),
   /** How many co-hosts may be in one show besides its DJ. 0 turns co-hosting off. */

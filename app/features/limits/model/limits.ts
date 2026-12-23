@@ -1,4 +1,5 @@
 import { field } from "../../../entities/session/json";
+import { bytesFromGb, gbText } from "../../../entities/storage/size";
 
 export type Row = {
   readonly scope: string;
@@ -6,7 +7,8 @@ export type Row = {
   readonly metric: string;
   readonly label: string;
   readonly unit: string;
-  readonly window: "day" | "month";
+  /** `current`: what is stored now, not a count of a day or month. */
+  readonly window: "day" | "month" | "current";
   readonly used: number;
   readonly state: "ok" | "soft" | "hard";
 };
@@ -35,6 +37,11 @@ const PROVIDERS: Readonly<Record<string, string>> = {
 };
 export const providerName = (id: string): string => PROVIDERS[id] ?? id;
 
+/** A current total already says whose it is in its label; its provider id means nothing to a person. */
+export const titleOf = (row: Row): string => (row.window === "current" ? row.label : `${row.label} (${providerName(row.provider)})`);
+
+const windowOf = (value: unknown): Row["window"] => (value === "month" || value === "current" ? value : "day");
+
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 const count = (value: unknown): number => (typeof value === "number" ? value : 0);
 const box = (value: unknown): string => (typeof value === "number" ? String(value) : "");
@@ -50,13 +57,19 @@ function rowOf(entry: unknown, stored: ReadonlyMap<string, unknown>): Row {
     metric,
     label: text(field(source, "label")),
     unit: text(field(source, "unit")),
-    window: field(source, "window") === "month" ? "month" : "day",
+    window: windowOf(field(source, "window")),
     used: count(field(entry, "decision", "used")),
     state: state === "soft" || state === "hard" ? state : "ok",
   };
 }
 
-const boxesOf = (limit: unknown): Boxes => ({ soft: box(field(limit, "softLimit")), hard: box(field(limit, "hardLimit")), on: field(limit, "enabled") !== false });
+/** Byte limits are saved in bytes and typed in GB. */
+const inBytes = (row: Row | undefined): boolean => row?.unit === "bytes";
+
+function boxesOf(limit: unknown, row: Row): Boxes {
+  const shown = (value: unknown): string => (inBytes(row) && typeof value === "number" ? gbText(value) : box(value));
+  return { soft: shown(field(limit, "softLimit")), hard: shown(field(limit, "hardLimit")), on: field(limit, "enabled") !== false };
+}
 
 const switchesOf = (settings: unknown): Switches => ({
   limitsEnabled: field(settings, "limitsEnabled") === true,
@@ -80,7 +93,7 @@ export function parseUsage(body: unknown): Usage | null {
   const presets = list(field(body, "presets")).map((p) => ({ id: text(field(p, "id")), name: text(field(p, "name")), checkedOn: text(field(p, "checkedOn")), sourceUrl: text(field(p, "sourceUrl")) }));
   const shipped = field(body, "defaults");
   const ranges = { cacheSeconds: boundsOf(field(body, "ranges", "cacheSeconds")), flushIntervalSeconds: boundsOf(field(body, "ranges", "flushIntervalSeconds")) };
-  return { rows: parsed, presets, ranges, shipped: shipped === undefined ? null : switchesOf(shipped), draft: { switches: switchesOf(settings), rows: Object.fromEntries(parsed.map((row) => [idOf(row), boxesOf(stored.get(idOf(row)))])) } };
+  return { rows: parsed, presets, ranges, shipped: shipped === undefined ? null : switchesOf(shipped), draft: { switches: switchesOf(settings), rows: Object.fromEntries(parsed.map((row) => [idOf(row), boxesOf(stored.get(idOf(row)), row)])) } };
 }
 
 /** A whole number from 0, `null` for an empty box, `undefined` for anything else. */
@@ -92,9 +105,16 @@ function whole(value: string): number | null | undefined {
 
 export type Problems = Readonly<Record<string, string>>;
 
-function limitsOf(boxes: Boxes): { readonly softLimit: number | null; readonly hardLimit: number | null } | string {
-  const [softLimit, hardLimit] = [whole(boxes.soft), whole(boxes.hard)];
-  if (softLimit === undefined || hardLimit === undefined) return "Enter whole numbers, or leave a box empty for no limit.";
+/** A number of GB as bytes, `null` for an empty box, `undefined` for anything else. */
+function gigabytes(value: string): number | null | undefined {
+  if (value.trim() === "") return null;
+  return bytesFromGb(value) ?? undefined;
+}
+
+function limitsOf(boxes: Boxes, row: Row): { readonly softLimit: number | null; readonly hardLimit: number | null } | string {
+  const read = inBytes(row) ? gigabytes : whole;
+  const [softLimit, hardLimit] = [read(boxes.soft), read(boxes.hard)];
+  if (softLimit === undefined || hardLimit === undefined) return `Enter ${inBytes(row) ? "numbers" : "whole numbers"}, or leave a box empty for no limit.`;
   if (softLimit !== null && hardLimit !== null && softLimit > hardLimit) return "The first number must not be higher than the stop number.";
   return { softLimit, hardLimit };
 }
@@ -112,7 +132,7 @@ export function bodyOf(rows: readonly Row[], draft: Draft, saved: Draft): { read
   const upsertLimits = rows.flatMap((row) => {
     const boxes = draft.rows[idOf(row)];
     if (boxes === undefined || sameBoxes(boxes, saved.rows[idOf(row)])) return [];
-    const limits = limitsOf(boxes);
+    const limits = limitsOf(boxes, row);
     if (typeof limits === "string") {
       problems[idOf(row)] = limits;
       return [];

@@ -75,6 +75,8 @@ export interface R2StorageOptions {
   readonly secret: string | null;
   readonly database: Database;
   readonly settings: SettingsService;
+  /** The admin's usage limit on stored bytes (`storageLimitGate`). */
+  readonly mayTake?: (targetId: string, incomingBytes: number) => Promise<boolean>;
 }
 
 /**
@@ -103,6 +105,7 @@ export function createR2Storage(options: R2StorageOptions): MultiBucketObjectSto
               ...(config.s3 === null ? {} : { s3: config.s3 }),
             },
           ],
+    ...(options.mayTake === undefined ? {} : { mayTake: options.mayTake }),
     addedTargets: addedStorageTargets(options.database, options.secret),
     getTargetUsedBytes: createTargetUsedBytes(options.database),
     timeoutMsFn: async () => (await options.settings.get("server")).storageRequestTimeoutMs,

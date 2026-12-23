@@ -251,6 +251,6 @@ describe("LiveKitVoiceTransport", () => {
   });
 
   it("declares both its allowances: minutes and people at once", () => {
-    expect(livekit().capabilities).toEqual({ audioOnly: true, maxParticipants: null, usageMetric: "voice.minutes", alsoMeasuredIn: ["voice.peak_participants"] });
+    expect(livekit().capabilities).toEqual({ audioOnly: true, maxParticipants: null, usageMetric: "voice.minutes", alsoMeasuredIn: ["voice.peak_participants", "voice.egress_bytes"] });
   });
 });

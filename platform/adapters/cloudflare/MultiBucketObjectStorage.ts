@@ -39,6 +39,8 @@ export interface MultiBucketObjectStorageOptions {
   readonly addedCacheMsFn?: () => Promise<number>;
   /** Told about each upload link and each read, so the host can count them. */
   readonly onOperation?: (kind: "read" | "write") => void;
+  /** Asked before a target takes new bytes, besides its own cap: the admin's usage limit. Left out: always yes. */
+  readonly mayTake?: (targetId: StorageTargetId, incomingBytes: number) => Promise<boolean>;
 }
 
 /** The parts of a target the admin may change after start. */
@@ -80,6 +82,7 @@ export class MultiBucketObjectStorage implements ObjectStorage {
   private readonly addedCacheMsFn: (() => Promise<number>) | undefined;
   private addedReadAt: number | null = null;
   private readonly onOperation: (kind: "read" | "write") => void;
+  private readonly mayTake: MultiBucketObjectStorageOptions["mayTake"];
 
   constructor(options: MultiBucketObjectStorageOptions) {
     if (options.targets.length === 0 && options.addedTargets === undefined) {
@@ -104,6 +107,7 @@ export class MultiBucketObjectStorage implements ObjectStorage {
     this.addedFn = options.addedTargets;
     this.addedCacheMsFn = options.addedCacheMsFn;
     this.onOperation = options.onOperation ?? (() => undefined);
+    this.mayTake = options.mayTake;
   }
 
   /** Reads the added storages again when the kept list is too old or misses one asked for; `true`: always. */
@@ -150,7 +154,7 @@ export class MultiBucketObjectStorage implements ObjectStorage {
 
     for (const candidate of candidates) {
       const usedBytes = await this.getTargetUsedBytes(candidate.targetId);
-      if (usedBytes + incomingBytes <= candidate.softCapBytes) {
+      if (usedBytes + incomingBytes <= candidate.softCapBytes && (await this.mayTake?.(candidate.targetId, incomingBytes)) !== false) {
         return candidate;
       }
     }

@@ -20,6 +20,7 @@ const server = createTestHarness({
         main: "./hosts/cloudflare/worker.ts",
         compatibility_date: "2026-11-23",
         compatibility_flags: ["nodejs_compat"],
+        vars: { R2_PUBLIC_URL: "https://files.example.test", SETUP_CODE: "a setup code" },
         define: { __EUNO_MODULES_ENABLED__: "true" },
         assets: { directory: assets, binding: "ASSETS", run_worker_first: ["/api/*"] },
         d1_databases: [{ binding: "DB", database_name: "euno-test", database_id: "00000000-0000-0000-0000-000000000000" }],
@@ -51,6 +52,19 @@ describe("Cloudflare host in workerd", () => {
     const response = await server.fetch("/api/clock");
     expect(response.status).toBe(200);
   });
+
+  it("shows the bytes the main bucket holds among the usage sources", async () => {
+    const setup = await server.fetch("/api/auth/setup", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "http://localhost" },
+      body: JSON.stringify({ setupCode: "a setup code", username: "admin", password: "a long enough password" }),
+    });
+    const cookie = (setup.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+    const response = await server.fetch("/api/admin/usage", { headers: { cookie } });
+    expect(response.status).toBe(200);
+    const { overview } = (await response.json()) as { overview: { rows: { source: { provider: string; metric: string; window: string }; decision: { used: number } }[] } };
+    expect(overview.rows.filter((row) => row.source.metric === "storage.bytes").map((row) => [row.source.provider, row.source.window, row.decision.used])).toEqual([["r2-primary", "current", 0]]);
+  }, 60_000);
 
   it("refuses a sign-in that does not exist without saying why", async () => {
     const response = await server.fetch("/api/auth/sign-in", {

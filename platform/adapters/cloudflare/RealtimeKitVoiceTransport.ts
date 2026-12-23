@@ -72,6 +72,7 @@ export class RealtimeKitVoiceTransport implements VoiceTransport {
     audioOnly: true,
     maxParticipants: null,
     usageMetric: "voice.minutes",
+    alsoMeasuredIn: ["voice.egress_bytes"],
   };
 
   private readonly meetingsUrl: string;

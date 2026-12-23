@@ -30,6 +30,7 @@ import type { UsageAdminServices } from "./routes";
 import type { S3TargetSettings } from "./storageConfig";
 import { SqlStudioSessionStore } from "../platform/adapters/studio";
 import { SqlLibraryStore } from "../platform/adapters/library";
+import { countStorageBytes, storageLimitGate } from "./storageUsage";
 import { StudioSessionService } from "./studioSessions";
 import { VoiceShowService } from "./voiceShows";
 
@@ -240,7 +241,8 @@ export function createObjectStorage(options: ObjectStorageRuntimeOptions): Objec
   const { target, usage } = options;
   const own = options.own ?? null;
   const installed: StorageTargetBinding | null = target === null ? own : { config: target.config, s3: target.s3 };
-  return new MultiBucketObjectStorage({
+  const storage = new MultiBucketObjectStorage({
+    mayTake: storageLimitGate(usage),
     targets: [installed, target === null ? null : own].filter((binding) => binding !== null),
     addedTargets: addedStorageTargets(usage.database, options.secret),
     getTargetUsedBytes: createTargetUsedBytes(usage.database),
@@ -258,6 +260,8 @@ export function createObjectStorage(options: ObjectStorageRuntimeOptions): Objec
     },
     ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
   });
+  countStorageBytes(usage, storage);
+  return storage;
 }
 
 export interface BotGuardRuntimeOptions {
