@@ -228,7 +228,7 @@ test.describe("phone menu (drawer)", () => {
       await expect.poll(() => focusPlace(drawer)).toBe("inside");
       for (let i = 0; i < 25; i += 1) {
         await page.keyboard.press("Tab");
-        await expect.poll(() => focusInside(drawer), { message: `Tab ${i + 1} stays inside`, timeout: 2000 }).toBe(true);
+        await expect.poll(() => focusPlace(drawer), { message: `Tab ${i + 1} stays inside`, timeout: 2000 }).toBe("inside");
       }
       await page.keyboard.press("Escape");
       await expect(drawer).toBeHidden();
@@ -288,7 +288,7 @@ test.describe("phone menu (drawer)", () => {
     await expect(drawer).toBeVisible();
     for (let i = 0; i < 12; i += 1) {
       await page.keyboard.press("Tab");
-      await expect.poll(() => focusInside(drawer), { message: `Tab ${i + 1} stays inside`, timeout: 2000 }).toBe(true);
+      await expect.poll(() => focusPlace(drawer), { message: `Tab ${i + 1} stays inside`, timeout: 2000 }).toBe("inside");
       expect(await page.evaluate(() => document.activeElement?.closest("main") === null)).toBe(true);
     }
   });
