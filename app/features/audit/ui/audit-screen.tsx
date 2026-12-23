@@ -1,3 +1,4 @@
+import { dateTimeText } from "../../../shared/ui/time";
 import { useMemo, useState, type FormEvent } from "react";
 import { withQuery, type Addressed } from "../../../shared/ui/address";
 import { Button } from "../../../shared/ui/button";
@@ -22,7 +23,7 @@ function Rows({ rows }: { rows: readonly AuditRow[] }) {
       </TableHead>
       <TableBody>
         {rows.map((row, index) => {
-          const when = <time dateTime={new Date(row.atUtcMs).toISOString()}>{new Date(row.atUtcMs).toLocaleString()}</time>;
+          const when = <time dateTime={new Date(row.atUtcMs).toISOString()}>{dateTimeText(row.atUtcMs)}</time>;
           return (
             <TableRow key={`${row.atUtcMs}-${index}`}>
               <TableCell className="hidden text-fg-muted desktop:table-cell">{when}</TableCell>

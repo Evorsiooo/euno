@@ -102,7 +102,7 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
             </div>
           ) : (
             <Slot id="shell.account" className="border-t border-line p-2">
-              <AccountMenu onNavigate={navigate} />
+              <AccountMenu onNavigate={navigate} current={view} />
             </Slot>
           )}
         </aside>
@@ -111,7 +111,7 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
             <Drawer trigger={<IconButton label="Open menu" icon="menu" variant="quiet" />} title={stationName} closeLabel="Close menu" open={menuOpen} onOpenChange={setMenuOpen}>
               <ShellNav shell={view} pathname={pathname} children onNavigate={() => setMenuOpen(false)} />
               <div className="border-t border-line p-3">
-                <AccountMenu onNavigate={(path) => { setMenuOpen(false); navigate(path); }} compact={view === "public"} />
+                <AccountMenu onNavigate={(path) => { setMenuOpen(false); navigate(path); }} compact={view === "public"} current={view} />
               </div>
             </Drawer>
             <StationLogo url={logoUrl} />

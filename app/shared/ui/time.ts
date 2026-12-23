@@ -14,3 +14,16 @@ export const clockText = (ms: number): string => written(seconds(ms, Math.floor)
 
 /** How long something is, to the nearest second. */
 export const lengthText = (ms: number): string => written(seconds(ms, Math.round));
+
+/* Dates and times of day, written one way everywhere: "23 Dec 2026", "09:42", "23 Dec 2026, 09:42", in the viewer's time zone. */
+
+const DATE: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" };
+const TIME: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
+
+export const dateText = (ms: number): string => new Intl.DateTimeFormat("en-GB", DATE).format(ms);
+
+export const dateTimeText = (ms: number): string => new Intl.DateTimeFormat("en-GB", { ...DATE, ...TIME }).format(ms);
+
+/** A time of day, with the short weekday in front when it is not today. */
+export const timeOfDayText = (ms: number): string =>
+  new Intl.DateTimeFormat("en-GB", { ...TIME, ...(new Date(ms).toDateString() === new Date().toDateString() ? {} : { weekday: "short" }) }).format(ms);

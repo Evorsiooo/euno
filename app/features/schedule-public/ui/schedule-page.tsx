@@ -38,7 +38,7 @@ function ShowRow({ show, day, nowMs, timeZone }: { show: PublicShow; day: number
       <span aria-hidden="true" className="w-0.75 shrink-0 self-stretch rounded-pill bg-accent" />
       <span className="flex min-w-0 flex-1 flex-col items-start">
         <span className="font-semibold break-anywhere">{show.title}</span>
-        {onNow ? <StatusBadge signal="synced" className="whitespace-nowrap">On now</StatusBadge> : null}
+        {onNow ? <StatusBadge signal="synced" icon="on-air" className="whitespace-nowrap">On now</StatusBadge> : null}
         {show.hosts.length === 0 ? null : <span className="text-caption break-anywhere text-fg-muted">With {show.hosts.join(", ")}</span>}
         {show.description === "" ? null : <span className="text-caption break-anywhere">{show.description}</span>}
       </span>
@@ -95,6 +95,7 @@ function WideWeek({ days, shows, nowMs, timeZone, search, onNavigate }: { days: 
         lengthMin: (show.endUtcMs - show.startUtcMs) / 60_000,
         title: show.title,
         detail: timeText(show, timeZone, day),
+        detailNow: "",
         name: `${show.title}, ${label(day, "long")}, ${timeText(show, timeZone, day)}${current ? ", on now" : ""}`,
         tone: "accent",
         current,

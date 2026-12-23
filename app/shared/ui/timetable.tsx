@@ -10,6 +10,8 @@ export type TimetableBlock = {
   readonly lengthMin: number;
   readonly title: string;
   readonly detail: string;
+  /** What follows "On now" while it is on, in place of `detail`: the grid already shows the time. */
+  readonly detailNow?: string;
   /** Said by a screen reader in place of the visible words. */
   readonly name: string;
   readonly tone: "accent" | "quiet";
@@ -74,7 +76,7 @@ function Block({ block, hours }: { block: TimetableBlock; hours: Hours }) {
         {block.warn ? <Icon name="warn" className="size-3 shrink-0 text-warn" /> : null}
         <span className="truncate">{oneLine && state !== "" ? `${state} · ${block.title}` : block.title}</span>
       </span>
-      {oneLine ? null : <span className="truncate">{state === "" ? block.detail : `${state} · ${block.detail}`}</span>}
+      {oneLine ? null : <span className="truncate">{state === "" ? block.detail : [state, block.detailNow ?? block.detail].filter(Boolean).join(" · ")}</span>}
     </button>
   );
 }
