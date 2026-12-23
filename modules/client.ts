@@ -7,10 +7,11 @@ import { lyricsClientModule } from "./lyrics/ui";
 import { analyticsClientModule } from "./analytics/ui";
 import { chatClientModule } from "./chat/ui";
 import { reportsClientModule } from "./reports/ui";
+import { importersClientModule } from "./importers/ui";
 
 declare const __EUNO_MODULES_ENABLED__: boolean | undefined;
 
 const included = typeof __EUNO_MODULES_ENABLED__ === "boolean" ? __EUNO_MODULES_ENABLED__ : true;
 
 /** The browser part of every module in this version, in the same order as `server.ts`. */
-export const CLIENT_MODULES: readonly ClientModule[] = checkModules(included ? [analyticsClientModule, reactionsClientModule, requestsClientModule, chatClientModule, reportsClientModule, lyricsClientModule, webhooksClientModule] : []);
+export const CLIENT_MODULES: readonly ClientModule[] = checkModules(included ? [analyticsClientModule, reactionsClientModule, requestsClientModule, chatClientModule, reportsClientModule, lyricsClientModule, webhooksClientModule, importersClientModule] : []);
