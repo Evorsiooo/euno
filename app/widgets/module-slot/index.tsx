@@ -62,7 +62,8 @@ export function ModuleSlot({ id, only, empty = null, ...props }: Props) {
       {items.map((item) => {
         const Part = componentOf(shown, item.moduleId, item.componentId);
         return Part === null ? null : (
-          <Section key={`${item.moduleId}/${item.componentId}`} title={item.title}>
+          // A part with nothing to show marks itself `data-module-empty`, and its heading goes with it.
+          <Section key={`${item.moduleId}/${item.componentId}`} title={item.title} className="has-data-module-empty:hidden">
             <Contain>
               <Suspense fallback={<Skeleton className="h-touch w-full" />}>
                 <Part {...props} />

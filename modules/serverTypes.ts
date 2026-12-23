@@ -3,6 +3,16 @@ import type { RateLimitValue, SettingsGroup } from "../platform/settings/fields"
 import type { CoordinatorRateLimitPolicy, RegisteredRoute } from "../worker/http/defineRoute";
 import type { ModuleManifest } from "./types";
 
+/** The station's running order, for a module that puts songs on it. */
+export interface ModuleQueue {
+  /** Whether a DJ's show is live on the channel. */
+  isLive(channelId: string): Promise<boolean>;
+  /** Adds a library song after the music already planned, so nothing a listener has heard of moves. False when it could not. */
+  append(channelId: string, trackId: string): Promise<boolean>;
+  /** The DJ on air puts a song next. `not_yours`: somebody else holds the show. */
+  playNext(channelId: string, trackId: string, userId: string): Promise<"ok" | "not_yours" | "unavailable">;
+}
+
 /** What the app hands a module's routes. A module reaches nothing else. */
 export interface ModuleContext {
   readonly database: Database;
@@ -17,6 +27,7 @@ export interface ModuleContext {
   readonly senderKey: (request: Request) => Promise<string>;
   /** The saved values of one of the module's own settings groups, or its defaults. */
   readonly readSettings: <T>(group: SettingsGroup<T>) => Promise<T>;
+  readonly queue: ModuleQueue;
 }
 
 export interface ModuleMigration {

@@ -58,7 +58,8 @@ export function PlayerBar({ onNavigate }: { onNavigate: (path: string) => void }
   const { wantsPlay, current } = usePlayerSnapshot();
   // The track heard now, which is the DJ's own while their decks are on air.
   const desk = useDeskTrack();
-  const trackId = desk === null ? (current?.trackId ?? null) : (desk.trackId ?? null);
+  // A station jingle is not something to like or report.
+  const trackId = desk === null ? (current === null || current.isJingle ? null : current.trackId) : (desk.trackId ?? null);
   const volume = usePlayerVolume();
   // Voice runs only while the listener is playing and a DJ is live, so nobody else uses the voice allowance.
   // While a DJ is live their skips and queue changes reach this player within seconds.
