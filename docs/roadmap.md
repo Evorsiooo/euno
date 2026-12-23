@@ -370,8 +370,8 @@ Open review findings for step 3:
 - [ ] `light-dark()` works or has a fallback on the oldest supported browsers (DG11) Checked 2026-12-23: the built CSS still uses `light-dark()` as written, with no fallback.
 - [x] Font licence text ships with the build (DG11) (no phase named)
 - [ ] Focus ring contrast, 8 px spacing and dark overlays covered by tests; lint catches raw values in inline `style` (R phase-3-final) Built: focus-ring contrast on every fill around a control (the ink save bar has its own ring colour), the dialog backdrop in both themes, and lint for hand-written colours and sizes in `style`. The 8 px spacing is checked for buttons side by side on the showcase, the public home and a settings page (`e2e/phase3-layout.spec.ts`); stacked list rows and tab strips are not measured.
-- [ ] A screen-reader pass on new screens (DG1, DG8)
-- [ ] Every new screen has screenshots at 320, 375, 768 and 1280 px and a keyboard-only run (DG8)
+- [ ] A screen-reader pass on new screens (DG1, DG8) Checked so far without a real screen reader (2026-12-23): in Chromium, every screen state the Phase 4 browser tests reach was scanned for controls, dialogs, images and tables without names, and for a main landmark and a heading. One gap (the embed frame had no main landmark) is fixed. Open: a pass with a real screen reader.
+- [ ] Every new screen has screenshots at 320, 375, 768 and 1280 px and a keyboard-only run (DG8) Built: a keyboard-only Tab walk ran over the same states (2026-12-23) and found no control it could not reach and no missing focus ring of the app's own (date and audio fields draw the browser's). Screenshots at the four widths were taken from the layout tests. To be checked by a reviewer.
 - [x] Player clock uses several round-trip-filtered samples and a monotonic offset, not one reading (F1, RM P2) (no phase named)
 - [x] The player passes the browser engine profile, so the WebKit seek guard and Firefox coarse nudging run (F1) (no phase named)
 - [x] Shows and the schedule are keyed by channel (F1, ADR4.1) (no phase named)

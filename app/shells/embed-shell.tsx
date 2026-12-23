@@ -7,7 +7,7 @@ import { Slot } from "./slot";
  */
 export function EmbedShell() {
   return (
-    <div className="flex min-h-dvh min-w-0 items-center bg-canvas p-3">
+    <main className="flex min-h-dvh min-w-0 items-center bg-canvas p-3">
       <div className="min-w-0 flex-1">
         <EmbedFrame
           play={
@@ -17,6 +17,6 @@ export function EmbedShell() {
           }
         />
       </div>
-    </div>
+    </main>
   );
 }
