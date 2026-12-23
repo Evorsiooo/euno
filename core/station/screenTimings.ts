@@ -37,10 +37,14 @@ export const SCREEN_TIMINGS = {
   cohostLookSeconds: { seed: 15, min: 3, max: 300 },
   /** The first wait before a voice recording piece is sent again; later waits are longer. */
   recordRetryMs: { seed: 3_000, min: 500, max: 60_000 },
+  /** How many times one voice recording piece, or the question whether to record, is tried. A count, not a time. */
+  recordTries: { seed: 4, min: 1, max: 20 },
   /** The longest one recording request may take. */
   recordRequestMs: { seed: 30_000, min: 5_000, max: 300_000 },
   /** How long going live waits for the browser to allow sound. */
   audioResumeWaitMs: { seed: 500, min: 100, max: 10_000 },
+  /** How long adding files runs before the time left is shown. */
+  uploadEstimateAfterMs: { seed: 10_000, min: 1_000, max: 120_000 },
 } as const;
 
 export type ScreenTimingKey = keyof typeof SCREEN_TIMINGS;

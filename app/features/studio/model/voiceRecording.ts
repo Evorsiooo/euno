@@ -14,7 +14,6 @@ type Segment = { readonly data: Blob; readonly startedMs: number; readonly durat
 /** AAC first, which every browser plays; then WebM. */
 const PREFERRED = ["audio/mp4;codecs=mp4a.40.2", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"];
 /** A file that will not send is tried this often, then given up. */
-const TRIES = 4;
 export type RecorderDeps = {
   readonly channelId: string;
   readonly send?: typeof sendRequest;
@@ -72,7 +71,7 @@ export function createVoiceRecording(deps: RecorderDeps) {
   }
 
   async function upload(replayId: string, segment: Segment): Promise<void> {
-    for (let tried = 1; !(await attempt(replayId, segment)) && tried < TRIES; tried += 1) await wait(screenTimings().recordRetryMs * tried);
+    for (let tried = 1; !(await attempt(replayId, segment)) && tried < screenTimings().recordTries; tried += 1) await wait(screenTimings().recordRetryMs * tried);
   }
 
   /** Records one file; the next begins before this one ends, so nothing is lost between them. */
@@ -116,7 +115,7 @@ export function createVoiceRecording(deps: RecorderDeps) {
     async start(track: MediaStreamTrack): Promise<void> {
       stop();
       const mine = wanted;
-      for (let tried = 1; tried <= TRIES && mine === wanted; tried += 1) {
+      for (let tried = 1; tried <= screenTimings().recordTries && mine === wanted; tried += 1) {
         const reply = await call("GET", `/api/studio/replays/voice?channelId=${encodeURIComponent(channelId)}`, undefined);
         if (reply?.status === 200) {
           const show = recordingFrom(reply.body);
