@@ -6,6 +6,7 @@ describe("removing many pictures", () => {
   it("asks the database once, however many owners are named", async () => {
     const trips: Parameters<Database["batch"]>[0][] = [];
     const db = {
+      maxBatchSize: 100,
       batch: (statements: Parameters<Database["batch"]>[0]) => {
         trips.push(statements);
         return Promise.resolve([]);

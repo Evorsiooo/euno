@@ -1,3 +1,4 @@
+import { batchInParts } from "../../db/batchInParts";
 import { isPlaylistMode, type Database, type Playlist, type PlaylistDraft, type PlaylistStore, type PlaylistTrack } from "../../contracts";
 import { parsePlayHours } from "./playHoursColumn";
 
@@ -126,7 +127,9 @@ export class SqlPlaylistStore implements PlaylistStore {
 
   async addTracks(id: string, trackIds: readonly string[]): Promise<number> {
     if (trackIds.length === 0) return 0;
-    const results = await this.db.batch(
+    // A long list may go in parts: adding the same tracks again only adds the missing ones.
+    const results = await batchInParts(
+      this.db,
       trackIds.map((trackId) => ({
         // One statement per track, so each one sees the positions the one before it took.
         sql: "INSERT OR IGNORE INTO playlist_tracks (playlist_id, track_id, position) SELECT ?, t.id, COALESCE((SELECT MAX(position) FROM playlist_tracks WHERE playlist_id = ?), 0) + 1 FROM tracks t WHERE t.id = ? AND EXISTS (SELECT 1 FROM playlists WHERE id = ?)",

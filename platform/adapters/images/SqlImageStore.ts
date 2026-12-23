@@ -1,3 +1,4 @@
+import { batchInParts } from "../../db/batchInParts";
 import type { Database, ImageStore, PictureObject, PictureOwnerKind } from "../../contracts";
 
 interface ObjectRow extends Record<string, unknown> {
@@ -51,7 +52,7 @@ export class SqlImageStore implements ImageStore {
       const part = ownerIds.slice(start, start + CHUNK);
       parts.push({ sql: `DELETE FROM image_refs WHERE owner_kind = ? AND owner_id IN (${part.map(() => "?").join(", ")})`, params: [ownerKind, ...part] });
     }
-    if (parts.length > 0) await this.db.batch(parts);
+    await batchInParts(this.db, parts);
   }
 
   async forOwners(ownerKind: PictureOwnerKind, ownerIds: readonly string[]): Promise<ReadonlyMap<string, PictureObject>> {

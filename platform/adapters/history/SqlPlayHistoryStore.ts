@@ -1,3 +1,4 @@
+import { batchInParts } from "../../db/batchInParts";
 import type { Database, SqlStatement, PlayedTrack, PlayHistoryQuery, PlayHistoryStore } from "../../contracts";
 
 interface Row extends Record<string, unknown> {
@@ -20,14 +21,15 @@ export class SqlPlayHistoryStore implements PlayHistoryStore {
 
   async record(channelId: string, tracks: readonly PlayedTrack[], keepFromUtcMs: number): Promise<void> {
     if (tracks.length === 0) return;
-    await this.db.batch([
+    await batchInParts(this.db, [
       ...tracks.map((track) => insert(channelId, track)),
       { sql: "DELETE FROM play_history WHERE channel_id = ? AND started_at_utc_ms < ?", params: [channelId, Math.trunc(keepFromUtcMs)] },
     ]);
   }
 
   async replaceAfter(channelId: string, afterUtcMs: number, tracks: readonly PlayedTrack[]): Promise<void> {
-    await this.db.batch([
+    // In parts if the list is long: the next look at the schedule writes whatever is missing.
+    await batchInParts(this.db, [
       { sql: "DELETE FROM play_history WHERE channel_id = ? AND started_at_utc_ms > ?", params: [channelId, Math.trunc(afterUtcMs)] },
       ...tracks.map((track) => insert(channelId, track)),
     ]);

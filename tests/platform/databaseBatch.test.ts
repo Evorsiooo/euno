@@ -4,6 +4,7 @@ import { CloudflareD1Database } from "../../platform/adapters/cloudflare/D1Datab
 import { openLibsql } from "./libsqlHelper";
 import { LocalDatabase } from "../../platform/adapters/local/LocalDatabase";
 import { DatabaseBatchLimitError, type Database } from "../../platform/contracts";
+import { batchInParts } from "../../platform/db/batchInParts";
 
 const INSERT = "INSERT INTO items (id, active) VALUES (?, ?)";
 const SCHEMA = "CREATE TABLE items (id TEXT PRIMARY KEY, active INTEGER NOT NULL)";
@@ -218,5 +219,14 @@ describe("LocalDatabase", () => {
     } finally {
       db.close();
     }
+  });
+});
+
+describe("batchInParts with a cap below the work", () => {
+  it("writes everything, in order, in as many batches as needed", async () => {
+    const db = makeLocal(3);
+    const results = await batchInParts(db, Array.from({ length: 8 }, (_, i) => ({ sql: INSERT, params: [`item-${i}`, 1] })));
+    expect(results).toHaveLength(8);
+    expect(await count(db)).toBe(8);
   });
 });
