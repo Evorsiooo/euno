@@ -72,5 +72,5 @@ export async function joinFor(context: ModuleContext, caller: Caller, now: numbe
   const { renewBeforeSeconds, goneSeconds } = await context.readSettings(settings);
   const held = stillGood(caller, providerId, renewBeforeSeconds * 1_000, now);
   if (held !== null) return held;
-  return (await claimJoin(context.database, caller.id, now - goneSeconds * 1_000, now)) ? freshJoin(context, caller) : null;
+  return (await claimJoin(context.database, caller.id, caller.join, now - goneSeconds * 1_000, now)) ? freshJoin(context, caller) : null;
 }

@@ -44,10 +44,10 @@ for (const theme of THEMES) {
   }
 }
 
-for (const width of [375, 1280]) {
+for (const width of [375, 768, 1280]) {
   test(`on the live desk a waiting caller sits under On air, above the pads and the music, at ${width}px`, async ({ page }) => {
     const mock = fresh();
-    await page.route("**/api/modules/call-ins/desk", (route) => json(route, { ok: true, live: true, open: true, callers: [{ id: "c1", name: "Mina", status: "waiting", muted: false }], deskPollSeconds: 5 }));
+    await page.route("**/api/modules/call-ins/desk", (route) => json(route, { ok: true, live: true, open: true, callers: [{ id: "c1", name: "Mina", status: "waiting", muted: false }, { id: "c2", name: "Averyveryverylongnamewith", status: "air", muted: true }], deskPollSeconds: 5 }));
     await open(page, mock, width);
     // Registered after the desk's own stand-ins, so it answers first.
     await page.route("**/api/station-settings", (route) => json(route, settings));
@@ -59,6 +59,8 @@ for (const width of [375, 1280]) {
     expect(await top("On air")).toBeLessThan(await top("Calls"));
     expect(await top("Calls")).toBeLessThan(await top("Jingle pads"));
     await expect(call).toBeInViewport();
+    // A badge squashed by the buttons beside it grows tall.
+    expect((await page.getByText("Muted", { exact: true }).boundingBox())?.height ?? 99).toBeLessThan(32);
     await noSideways(page);
   });
 }

@@ -36,7 +36,7 @@ type Act = (action: "take" | "air" | "mute" | "end", body: unknown) => void;
 function Row({ caller, act }: { caller: DeskCaller; act: Act }) {
   return (
     <li className="flex min-w-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2 last:border-b-0">
-      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+      <span className="flex min-w-0 flex-1 basis-40 flex-wrap items-center gap-2">
         <span className="font-semibold break-anywhere">{caller.name}</span>
         {caller.status === "air" ? <StatusBadge signal="on-air">On air</StatusBadge> : null}
         {caller.muted ? <StatusBadge signal="warn">Muted</StatusBadge> : null}

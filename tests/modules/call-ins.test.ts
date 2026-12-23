@@ -143,6 +143,18 @@ describe("call-ins", () => {
     expect(t.removed).toHaveBeenCalledWith("a", expect.any(String), { participantId: lee.id, memberId: null });
   });
 
+  it("gives one join to requests sent together", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+    const t = await station();
+    await t.goLive();
+    const mina = await t.ask("Mina");
+    await t.dj("air", { id: mina.id });
+    const joins = vi.spyOn(t.service, "joinAsCaller");
+    const answers = await Promise.all(Array.from({ length: 10 }, async () => t.call("join", { id: mina.id, key: mina.key })));
+    expect(joins).toHaveBeenCalledTimes(1);
+    expect(answers.map((res) => res.status).filter((status) => status === 200).length).toBeGreaterThanOrEqual(1);
+  });
+
   it("ends every call with the show, and the next show starts with calls off", async () => {
     const t = await station();
     await t.goLive();

@@ -105,9 +105,12 @@ export async function muteCaller(database: Database, id: string, muted: boolean)
   return rowsWritten > 0;
 }
 
-/** Takes the right to fetch a join, so requests sent together get one between them. */
-export async function claimJoin(database: Database, id: string, staleBefore: number, now: number): Promise<boolean> {
-  const { rowsWritten } = await database.execute("UPDATE call_ins_callers SET claimed_ms = ? WHERE id = ? AND status = 'air' AND claimed_ms <= ?", [now, id, staleBefore]);
+/**
+ * Takes the right to fetch a join, so requests sent together get one between them. `had` is the join the request saw:
+ * a request that looked before another saved a newer one is refused.
+ */
+export async function claimJoin(database: Database, id: string, had: JoinDescriptor | null, staleBefore: number, now: number): Promise<boolean> {
+  const { rowsWritten } = await database.execute("UPDATE call_ins_callers SET claimed_ms = ? WHERE id = ? AND status = 'air' AND claimed_ms <= ? AND join_json IS ?", [now, id, staleBefore, had === null ? null : JSON.stringify(had)]);
   return rowsWritten > 0;
 }
 

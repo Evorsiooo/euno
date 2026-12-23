@@ -13,6 +13,18 @@ export function setPlayerLook(tier: DeviceTier, root: { toggleAttribute(name: st
   for (const listener of [...listeners]) listener();
 }
 
+/** `true` on the full level: the only one that follows lyrics line by line (ADR 0001). */
+export function useFullLook(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => current === "full",
+    () => true,
+  );
+}
+
 /** `true` on the lightest level, where the screen is not redrawn as time passes. */
 export function useStillScreen(): boolean {
   return useSyncExternalStore(
