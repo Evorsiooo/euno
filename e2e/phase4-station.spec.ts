@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { openPage, THEMES, WIDTHS } from "./uiHelpers";
-import { signedIn } from "./sessionMock";
+import { signedIn, signedOut } from "./sessionMock";
 
 test.beforeEach(({ page }) => signedIn(page));
 
@@ -33,6 +33,7 @@ test.describe("station name", () => {
     await open(page, fresh(), "/admin/users");
     await expect(page.getByText("Radio Test", { exact: true }).first()).toBeVisible();
     await expect(page).toHaveTitle(/Radio Test/);
+    await signedOut(page);
     await page.goto("/sign-in");
     await expect(page.getByText("Radio Test", { exact: true })).toBeVisible();
   });

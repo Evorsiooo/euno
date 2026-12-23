@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openPage, THEMES, WIDTHS } from "./uiHelpers";
-import { signedIn } from "./sessionMock";
+import { signedIn, signedOut } from "./sessionMock";
 
 test.beforeEach(({ page }) => signedIn(page));
 
@@ -35,8 +35,7 @@ test.describe("sign in", () => {
 
     await page.unroute("**/api/auth/sign-in");
     await answerWith(page, "/api/auth/sign-in", OK_DJ);
-    // As after signing out: a remembered sign-in would be sent straight on.
-    await page.evaluate(() => window.localStorage.clear());
+    await signedOut(page);
     await openPage(page, "/sign-in", { width: 375 }, "light");
     await fill(page, "Username", "dj");
     await fill(page, "Password", "a long enough password");
