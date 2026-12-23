@@ -28,4 +28,5 @@ export const BUNDLED_MIGRATIONS: readonly Migration[] = [
   { tag: "0023_nosy_sasquatch", sql: "ALTER TABLE `shows` ADD `channel_id` text DEFAULT 'default' NOT NULL;" },
   { tag: "0024_bent_susan_delgado", sql: "ALTER TABLE `tracks` ADD `beat_offset_ms` integer;" },
   { tag: "0025_blocked_tracks", sql: "ALTER TABLE `tracks` ADD `blocked` integer DEFAULT 0 NOT NULL;" },
+  { tag: "0026_classy_magus", sql: "ALTER TABLE `studio_cohosts` ADD `voice_rooms` text;" },
 ];

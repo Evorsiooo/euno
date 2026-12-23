@@ -66,7 +66,9 @@ async function answers(page: Page, role: "admin" | "dj" | "out"): Promise<void> 
   await get("**/api/admin/library**", { ok: true, tracks: tracks(), next: null });
   await get("**/api/admin/playlists/tracks**", { ok: true, tracks: SONGS.map((s, position) => ({ ...s, album: "", position })), next: null });
   await get("**/api/admin/playlists", { ok: true, playlists: [{ id: uuid(50), name: "Morning mix", mode: "general", interval: null, weight: 1, jingleMode: false, enabled: true, trackCount: SONGS.length, totalDurationMs: 600_000, hours: null }], limits: { maxPlaylists: 200, maxNameLength: 100, maxOncePerSongs: 100, maxOncePerMinutes: 1440, maxWeight: 100, maxTracksPerChange: 50, maxTracksPerPlaylist: 5000, trackPageSize: 50, maxPlayWindows: 10 } });
-  await get("**/api/admin/schedule**", { ok: true, timeZone: "UTC", shows: [] });
+  const weekly = { id: "s1", title: "Friday Night", description: "", djs: [{ id: uuid(2), username: "sam" }], startDate: "2026-01-02", startTime: "20:00", durationMinutes: 60, repeat: "weekly", untilDate: null, skipDates: [], playlistId: null };
+  await get("**/api/admin/schedule**", { ok: true, timeZone: "UTC", shows: [weekly] });
+  await get("**/api/modules/mcp/request**", { ok: true, app: "Claude", returnsTo: "ai.example.com", scopes: ["radio:read", "library:write"] });
   await get("**/api/admin/users**", { ok: true, users: [{ id: uuid(2), username: "anna", role: "dj", createdAtUtcMs: at, you: false }], next: null });
   await get("**/api/admin/history*", { ok: true, entries: [{ startedAtUtcMs: at, title: "Night Drive", artist: "Band", isJingle: false, djName: null }], next: null });
   await get("**/api/modules/reports/list**", { ok: true, reports: [{ id: "r1", atUtcMs: at, reason: "sound", note: "It crackles", subject: "Night Drive by Band", done: false, muted: false }], next: null });
@@ -74,7 +76,7 @@ async function answers(page: Page, role: "admin" | "dj" | "out"): Promise<void> 
   await get("**/api/modules/chat/messages", { ok: true, messages: [{ id: 1, atUtcMs: at, name: "Mina", text: "Hello", staff: false }], pollSeconds: 600, quietPollSeconds: 600, quietAfterLooks: 3, retryMaxSeconds: 600, retrySpreadPercent: 0, cacheSeconds: 0, nameMaxLength: 30, messageMaxLength: 200 });
 }
 
-export type Screen = { readonly path: string; readonly role: "admin" | "dj" | "out"; readonly shows: string | RegExp };
+export type Screen = { readonly path: string; readonly role: "admin" | "dj" | "out"; readonly shows: string | RegExp; readonly microphone?: boolean };
 const admin = (path: string, shows: string | RegExp): Screen => ({ path, role: "admin", shows });
 const open = (path: string, shows: string | RegExp): Screen => ({ path, role: "out", shows });
 
@@ -88,14 +90,14 @@ export const SCREENS: readonly Screen[] = [
   open("/embed", "Slow Morning"),
   open("/no-such-page", "Page not found"),
   open("/sign-in/sso#token=abc", "You were sent here to sign in."),
-  admin("/connect-ai?client_id=a&redirect_uri=https%3A%2F%2Fai.example.com%2Fback", /AI|allow/i),
+  admin("/connect-ai?client_id=a&redirect_uri=https%3A%2F%2Fai.example.com%2Fback", "wants to use this station"),
   { path: "/studio", role: "dj", shows: "OFF AIR" },
-  { path: "/studio/audio-check", role: "dj", shows: "Microphone" },
+  { path: "/studio/audio-check", role: "dj", shows: "Level", microphone: true },
   { path: "/studio/replays", role: "dj", shows: "Friday Night" },
   admin("/admin", "Recently played"),
   admin("/admin/library", tracks()[0]!.title),
   admin("/admin/playlists", "Morning mix"),
-  admin("/admin/schedule", "Schedule"),
+  admin("/admin/schedule", "Friday Night"),
   admin("/admin/users", "anna"),
   admin("/admin/listeners", "It crackles"),
   admin("/admin/history", "Night Drive"),
@@ -113,10 +115,26 @@ export const SCREENS: readonly Screen[] = [
   admin("/admin/settings/modules", "Song requests"),
 ];
 
+/** A silent microphone, so the audio check is looked at as it is when it works. */
+const fakeMicrophone = (page: Page) =>
+  page.addInitScript(() => {
+    const track = () => ({ enabled: true, kind: "audio", stop: () => {}, clone: track, addEventListener: () => {}, getSettings: () => ({ deviceId: "desk" }) });
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        enumerateDevices: () => Promise.resolve([{ kind: "audioinput", deviceId: "desk", label: "Desk microphone" }]),
+        getUserMedia: () => Promise.resolve({ getAudioTracks: () => [track()], getTracks: () => [track()] }),
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      },
+    });
+  });
+
 export async function show(page: Page, screen: Screen, width: number, theme: Theme, reducedMotion = false): Promise<void> {
   refused.length = 0;
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await answers(page, screen.role);
+  if (screen.microphone === true) await fakeMicrophone(page);
   await openPage(page, screen.path, { width, height: 800 }, theme, reducedMotion);
   await expect(page.locator("#root").getByText(screen.shows).locator("visible=true").first()).toBeVisible();
   await page.waitForLoadState("networkidle");

@@ -257,6 +257,11 @@ export class VoiceShowService {
     });
   }
 
+  /** The voice providers that are set up on this host. */
+  providerIds(): readonly string[] {
+    return this.options.router.providerIds();
+  }
+
   /** Puts someone out of one of the show's rooms. Never throws for a provider that cannot. */
   removeFrom(providerId: string, roomRef: string, member: RoomMember): Promise<void> {
     return this.logged("remove", () => this.options.router.remove(providerId, roomRef, member));

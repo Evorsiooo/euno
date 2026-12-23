@@ -28,6 +28,8 @@ export interface UsageAdminServices {
   readonly listPresets: () => readonly UsagePresetInfo[];
   /** Limits a preset would set, or `null` for an unknown preset id. */
   readonly presetLimits: (presetId: string) => readonly UsageLimit[] | null;
+  /** The voice providers set up on this host. Every provider is counted; only these can be used. */
+  readonly voiceProviders?: readonly string[];
 }
 
 /** Service resolver for the admin usage and limits routes. */
@@ -98,7 +100,7 @@ export function createAdminUsageRoutes<TBindings>(
           return unavailable();
         }
         const [overview, limits] = await Promise.all([admin.evaluator.overview(), admin.settingsStore.listLimits()]);
-        return Response.json({ ok: true, overview, limits, presets: admin.listPresets(), defaults: DEFAULT_USAGE_SETTINGS, ranges: USAGE_SETTING_BOUNDS });
+        return Response.json({ ok: true, overview, limits, presets: admin.listPresets(), defaults: DEFAULT_USAGE_SETTINGS, ranges: USAGE_SETTING_BOUNDS, ...(admin.voiceProviders === undefined ? {} : { voiceProviders: admin.voiceProviders }) });
       },
     }),
     defineRoute({

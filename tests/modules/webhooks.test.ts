@@ -68,6 +68,18 @@ describe("webhooks", () => {
     expect(t.events()).toEqual(["track.changed", "track.added"]);
   });
 
+  it("leave out a song that is a jingle because of its playlist", async () => {
+    const t = await webhooks();
+    await t.add({});
+    await t.look();
+    vi.setSystemTime(NOW + 1_000);
+    await t.addTrack(Date.now());
+    await t.db.execute("INSERT INTO playlists (id, name, mode, weight, jingle_mode, enabled, created_at_utc_ms) VALUES ('j', 'Idents', 'general', 1, 1, 1, 1)");
+    await t.db.execute("INSERT INTO playlist_tracks (playlist_id, track_id, position) SELECT 'j', id, 0 FROM tracks");
+    await t.look();
+    expect(t.sent).toHaveLength(0);
+  });
+
   it("sign messages for other services", async () => {
     const t = await webhooks();
     const { secret } = await (await t.add({})).json<{ secret: string }>();

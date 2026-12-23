@@ -39,6 +39,29 @@ test("Modules lists what the app ships with, switched off", async ({ page }) => 
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
+test("the open playlists save only when changed, and unsaved ticks are asked about", async ({ page }) => {
+  await signedIn(page);
+  await stub(page, ["requests"]);
+  await page.route("**/api/modules/requests/playlists", (route) => route.fulfill({ json: { ok: true, playlists: [{ id: "p1", name: "Morning mix", open: false }] } }));
+  await openPage(page, "/admin/settings/modules", { width: 1280 }, "light");
+  await page.getByText("Song requests settings").click();
+  const save = page.getByRole("button", { name: "Save playlists" });
+  await expect(save).toBeDisabled();
+  await page.getByRole("checkbox", { name: "Morning mix" }).click();
+  await expect(save).toBeEnabled();
+  await page.getByRole("navigation", { name: "Main" }).first().getByRole("link", { name: "Overview" }).click();
+  await expect(page.getByRole("dialog", { name: "Leave without saving?" })).toBeVisible();
+});
+
+test("the module switches go back to the shipped state, all off", async ({ page }) => {
+  await signedIn(page);
+  await stub(page, ["requests"]);
+  await openPage(page, "/admin/settings/modules", { width: 1280 }, "light");
+  await page.getByRole("button", { name: "Reset modules to defaults" }).click();
+  await expect(page.getByRole("switch", { name: "Song requests" })).not.toBeChecked();
+  await expect(page.getByRole("button", { name: "Save changes" })).toBeVisible();
+});
+
 test("a module that is switched on appears, and one that is off shows nothing", async ({ page }) => {
   await signedIn(page);
   const station = await stub(page);

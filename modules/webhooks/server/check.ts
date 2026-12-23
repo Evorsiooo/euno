@@ -43,7 +43,8 @@ async function newSongs(context: ModuleContext, rules: WebhookRules, seen: Seen,
   const [at = "0", id = ""] = last.split("|");
   const { rows } = await context.database.query<{ id: string; at: number; title: string; artist: string }>(
     `SELECT id, created_at_utc_ms AS at, title, artist FROM tracks
-     WHERE is_jingle = 0 AND (created_at_utc_ms > ? OR (created_at_utc_ms = ? AND id > ?)) ORDER BY created_at_utc_ms, id LIMIT ?`,
+     WHERE is_jingle = 0 AND NOT EXISTS (SELECT 1 FROM playlist_tracks j JOIN playlists p ON p.id = j.playlist_id WHERE j.track_id = tracks.id AND p.jingle_mode = 1)
+       AND (created_at_utc_ms > ? OR (created_at_utc_ms = ? AND id > ?)) ORDER BY created_at_utc_ms, id LIMIT ?`,
     [Number(at), Number(at), id, rules.newSongsPerCheck],
   );
   for (const song of rows) noted.happenings.push({ event: "track.added", data: { title: song.title, artist: song.artist } });

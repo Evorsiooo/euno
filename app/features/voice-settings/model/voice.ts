@@ -79,6 +79,9 @@ export type ProviderUsage = {
 const isCount = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= 0;
 
+/** Usage is counted for every provider Euno knows; only those set up on the host are listed. */
+const onlySetUp = <T extends { readonly id: string }>(providers: readonly T[], setUp: unknown): readonly T[] => (Array.isArray(setUp) ? providers.filter((p) => setUp.includes(p.id)) : providers);
+
 /** Reads the admin usage answer: every provider that counts voice minutes, with its current limit. Null when the shape is wrong. */
 export function providersFromUsage(
   answer: unknown,
@@ -112,7 +115,7 @@ export function providersFromUsage(
       enabled: typeof enabled === "boolean" ? enabled : true,
     });
   }
-  return out;
+  return onlySetUp(out, field(answer, "voiceProviders"));
 }
 
 /** The providers in the order the admin set, then any provider not in that list (those are tried last). */

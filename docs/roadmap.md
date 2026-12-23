@@ -108,7 +108,7 @@ A box marked **(no phase named)** had no phase in the documents, or was promised
 - [x] Change password dialog and account menu; footer asks who is signed in only when a sign-in is remembered (UX3.6)
 - [x] DJs and users screen: create, filter by role, paged, change role, reset code shown once with Copy, delete with confirm, own account protected (UX5.5)
 - [x] Audit log screen with date and person filters, "by AI" mark, retention setting (UX6.10)
-- [x] Station page: name, tagline, time zone, request time limit (UX6.1)
+- [x] Station page: name, tagline, time zone, request time limit (the limit is under Advanced) (UX6.1)
 - [x] Station logo upload, shown in the top bar (UX6.1, F2, H library-rest)
 - [x] Appearance page: hue, strength, default theme, measured contrast, refused if unreadable (UX6.2) UNKNOWN: how a browser maps an out-of-range colour (blue hues at the highest strength); a real-browser pixel check would settle it.
 - [x] Appearance: preview of the whole Public Home (UX6.2) Built: the Home shown with the unsaved look under the Appearance form.
@@ -266,7 +266,7 @@ Review findings for step 3:
 - [x] Queue: now playing with time left and intro or outro marker, skip, pause, resume, add track, play next, up and down as well as drag (UX4.3) UNKNOWN until tried on real devices: how the delayed skip sounds.
 - [x] Jingle pads chosen by the DJ, admin pad count, "Playing" with progress; settle whether a pad ducks the music (UX4.3, F4) The voice mix is checked in Chromium only (Safari and phones UNKNOWN); pads need the storage CORS rule.
 - [x] Automatic ducking under the voice (F4) The starting values are UNVALIDATED; on real phones and providers it is UNKNOWN.
-- [ ] Co-host room management: DJ accounts only (F4, RM P2 step 3). Built: a DJ joins from the Live page, both hear each other, the host removes them, and co-host voices go into the host's replay recording. No guest invitations (decided 2026-12-22): a guest gets an account, or calls in through `call-ins`.
+- [x] Co-host room management: DJ accounts only (F4, RM P2 step 3). Built: a DJ joins from the Live page, both hear each other, the host removes them, and co-host voices go into the host's replay recording. No guest invitations (decided 2026-12-22): a guest gets an account, or calls in through `call-ins`. Removing one also puts them out of the voice service's room. [Exit review](reviews/pr-231.md).
 - [x] DJ voice client: join, renew, pre-warm and crossfade on a switch, "Reconnecting voice", "Live voice is paused" (ADR3.7, UX4.3) (not tried on real provider accounts)
 - [x] Voice ends when the studio lease ends (R pr-studio-server)
 - [x] Shortcuts off by default, listed, remappable (UX4.3, DG5) The starting keys are a first draft no working DJ has checked.
@@ -275,11 +275,11 @@ Review findings for step 3:
 - [x] Dead-air protection with admin time, level and switch (F4, UX4.3)
 - [x] Studio commands sent and applied by browsers; listeners mix locally; listeners who are playing ask at the server's pace, often while a show is live and rarely otherwise (ADR1.8, R pr-153) Each live listener costs one request every 5 seconds, about 138 listener-hours a day on Workers Free (arithmetic).
 - [x] A loaded track is checked to exist (RM step 4)
-- [ ] Separated replay recording: voice tracks plus command log, stored (F4) Built: each live show is noted with its tracks and times, and the DJ's browser records pads and the voice (co-hosts included) while listeners can hear it, straight to storage. Open: a browser that cannot mix records without pads and co-hosts.
+- [x] Separated replay recording: voice tracks plus command log, stored (F4) Built: each live show is noted with its tracks and times, and the DJ's browser records pads and the voice (co-hosts included) while listeners can hear it, straight to storage. [Exit review](reviews/pr-231.md).
 - [x] Studio Replays: edit, publish, unpublish, delete; DJ sees own, admin all (UX4.5)
 - [x] Public Replays: list, replay page, play through the Player bar, "Back to live", track jumps and the switch to turn them off (UX3.4, F2) Built. Not tried on a real phone or in Safari (an iPhone may refuse to start the next track by itself: unknown) (R pr-152).
 - [x] Shared blocks still missing: menus, level meter, pad, time display, toast or equal (UX2, DG11) Menus are `SelectField` and the account menu; `Notice` stands in for a toast. All but the account menu are on the showcase page.
-- [ ] "Getting ready" keeps Go live disabled until voice is ready; empty queue and no-jingles texts with their next step; "Music resumed after silence. Unmute to go back on air." (UX4.3) Built: the three texts.
+- [x] "Getting ready" shown while a show starts; empty queue and no-jingles texts with their next step; "Music resumed after silence. Unmute to go back on air." (UX4.3) Built: the three texts. [Exit review](reviews/pr-231.md).
 - [x] Meters and clocks stop animating under reduced motion (DG7) The microphone meters redraw once a second then (R pr-151).
 - [x] Public studio sync has a limit against made-up channel ids (R pr-studio-server) A channel's first show can take up to one idle poll to be seen by another server.
 - [x] Decide in the studio route whether `applyAtUtcMs` may go backwards (R pr-30)
@@ -327,11 +327,11 @@ Review findings for step 3:
 - [ ] Audio output clock mapping (F1): the output-timestamp classes in `core/clock/outputClock.ts` are used by nothing. Wire them or drop the promise.
 - [ ] Five `clocks` admin settings do nothing: `outputStaleAfterMs`, `outputMaxRttMs`, `outputHistorySize`, `clientTimeoutMs`, `clientMinTimeoutMs` (ADR3.5). Make them work or remove them.
 - [ ] A Node host run as several instances refuses a SQLite file. Nothing checks this today: there is no instance-count setting.
-- [ ] Browser tests check visual stability with animations disabled (ADR 0005, lock 5). Built: `e2e/phase5-stability.spec.ts` takes two pictures of every screen, at phone and desktop width in both themes, and they must match. No reference pictures are stored.
+- [x] Browser tests check visual stability with animations disabled (ADR 0005, lock 5). Built: `e2e/phase5-stability.spec.ts` takes two pictures of every screen, at phone and desktop width in both themes, and they must match. No reference pictures are stored. [Exit review](reviews/pr-231.md).
 - [ ] Usage metrics `storage.bytes` and `voice.egress_bytes` (multi-host, ADR3.5) are not counted: count them or take them out of the docs.
 - [x] Overview rows each link somewhere, or the design guide says one link per list (DG page shapes). Built: every row opens the screen that handles it.
 - [ ] Exact start for a track with no lead-in: it is still started by a timer; needs decoded audio buffers (RM P2 step 9).
-- [ ] Full meters at full quality (features, ADR1.3). Built: a level meter in Now playing on the full quality level, and listeners hear the DJ Desk's EQ.
+- [x] Full meters at full quality (features, ADR1.3). Built: a level meter in Now playing on the full quality level, and listeners hear the DJ Desk's EQ. [Exit review](reviews/pr-231.md).
 - [x] Add tracks: a drag overlay, and reading each file once instead of twice to save memory (R pr-78). Built: mp3 and m4a are read once. WAV, FLAC, Ogg and WebM are still read a second time to convert them, with only one copy in memory at a time.
 
 #### Phase 4 exit gate
@@ -343,7 +343,7 @@ Review findings for step 3:
 - [x] Update notice tests: stale, current, newer, prerelease and draft, cache, errors, opt-out, hostile notes (ADR4) `tests/platform/updates.test.ts`, `tests/app/updates.test.ts`.
 - [x] No WebSocket or SSE needed anywhere (ADR1.5) A test scans Euno's own code. The voice providers' libraries use their own connections.
 - [x] Removing every optional module still builds (ADR5.5) CI runs `build:no-modules`.
-- [ ] Independent review that verified each box above in code Not done. The [last check](reviews/phase-4-final.md) found the phase not complete. Remaining: the open Phase 4 boxes (co-host, replay recording, DJ patterns, "Getting ready", screen reader), the 2026-12-23 gap boxes, then a review of every box.
+- [ ] Independent review that verified each box above in code Not done. The [last check](reviews/phase-4-final.md) found the phase not complete. Remaining: the 2026-12-23 gap boxes and a review of those. Every other box was reviewed ([exit review](reviews/pr-231.md)).
 
 ### Screens still to match the reference panel
 
@@ -374,7 +374,7 @@ Versioned modules with their own switch, all off at first: lyrics, reactions, re
 - [x] `reactions`: like and dislike per track and replay, rate limited (F6) Built: `modules/reactions/`; one vote per browser, a daily cap of votes per address on one track, counts in the Library. Not tried on a real host. Verified by [the review](reviews/phase-5-listener-modules.md).
 - [x] `requests`: searchable list, per-playlist toggle, cooldowns, repeat checks (F6) Built; requests play by themselves when no DJ is live. Not tried on a real host ([review](reviews/phase-5-listener-modules.md)).
 - [x] `reports`: listener reports, admin triage, sender muting (F6) Built; muting goes by the daily address key and a random id kept in the listener's browser only once they send something ([review](reviews/phase-5-listener-modules.md)).
-- [x] `analytics`: live count, peak, hours, coarse regions, no raw addresses (F6)
+- [x] `analytics`: live count, peak, hours, coarse regions, no raw addresses (F6) Not counted: listeners of a player built with `@euno/client`, which sends no signal (they are missing from figures and reports).
   - Built ([`modules/analytics`](../modules/analytics)): each playing device sends one anonymous signal per period (default 5 minutes); only counts per period and rough time-zone region are stored. Figures are only as fine as one period; players whose timers the system stops (not measured) and replays are not counted; someone set on it can raise the figures up to the rate limit. [Review](reviews/phase-5-other-modules.md).
 - [x] `adaptive-autodj`: rotation weighted by reactions and timezone peaks (F6)
   - Built ([`modules/adaptive-autodj`](../modules/adaptive-autodj)): liked songs get better odds, disliked ones worse, more so in busy hours. "Timezone peaks" is read as busy hours, since votes carry no place. [Review](reviews/phase-5-smarter-auto-dj.md).
@@ -383,11 +383,11 @@ Versioned modules with their own switch, all off at first: lyrics, reactions, re
 - [x] `webhooks`: the five events, Discord preset, bounded retries, jingles left out (F6, F3) Built. No timer: events are noticed only after a listener, DJ or admin request (at most every 30 s by default). Not tried against a real Discord channel or host ([review](reviews/phase-5-other-modules.md)).
 - [x] `mcp`: Streamable HTTP, OAuth 2.1 with PKCE, DCR and CIMD, scopes, validation, rate limits, `via: "ai"` audit, `check_radio`, `ask_for_image`, single-use codes, SSRF block and byte cap (F6, ADR4.4) Built. Only DJs and admins connect; no tool creates accounts or passwords. Tested against the written standard, not yet against a real AI app (UNKNOWN) ([review](reviews/phase-5-other-modules.md)).
 - [x] `mcp`, `webhooks`: on the Node host, the block on private addresses checks the address a name resolves to, as the connection is made (R pr-207-ai-control)
-- [ ] `compliance`: separation caps, SoundExchange and ATH exports, general play-log files, geo-blocking, cookie-consent hook, DMCA takedown and counter-notice (F6) Built.
+- [x] `compliance`: separation caps, SoundExchange and ATH exports, general play-log files, geo-blocking, cookie-consent hook, DMCA takedown and counter-notice (F6) Built. [Exit review](reviews/pr-231.md).
   - Built ([`modules/compliance`](../modules/compliance)): play limits (off until set; a button fills in the US complement, 17 U.S.C. 114(j)(13), read 2026-12-23), taking a track off the air (the file stays reachable by its direct address), ISRC and label, play reports (CSV, TSV, JSON, SoundExchange headers per 37 CFR 370.4, read 2026-12-23, listening hours). Limits bound the Auto-DJ only and give way rather than leave silence. Listener counts come from `analytics`, only as far back as it keeps them; they are not split by country, so SoundExchange totals include every listener.
   - Also built: complaints and counter-notices with the 17 U.S.C. 512(g) restore dates (holidays not counted), a copyright contact line, and country blocking on the listening routes, live voice and calling in (an unknown country passes; audio files on public storage stay reachable by their direct address; a signed-in DJ in a blocked country is refused too). The cookie question appears only for a module that needs consent; none does, and whether anything Euno stores needs consent in some country is UNKNOWN. Composer and publisher are not stored, so a composers' society report may miss columns (INFERRED). [Review](reviews/phase-5-other-modules.md).
 - [x] `importers`: Bulk Ingest API with its own tokens, AzuraCast migration with a report of what is not supported (F6, ADR2.4) Built ([INTEGRATING.md](../INTEGRATING.md)). Run against a stand-in, never a real AzuraCast or host ([review](reviews/phase-5-imports.md)).
-- [ ] `call-ins`: the DJ's Mute holds even against a changed caller page (R phase-5-listener-modules) Built: Mute also goes to the voice service, repeated while the DJ has Live open; muting and unmuting counts each new join against the voice allowance. LiveKit: VERIFIED on a local server. Daily: built from the documented calls, not tried on an account (the id `update-permissions` takes is INFERRED). Cloudflare RealtimeKit: see the testing list below.
+- [x] `call-ins`: the DJ's Mute holds even against a changed caller page (R phase-5-listener-modules) Built: Mute also goes to the voice service, repeated while the DJ has Live open; muting and unmuting counts each new join against the voice allowance. LiveKit: VERIFIED on a local server. Daily: built from the documented calls, not tried on an account (the id `update-permissions` takes is INFERRED). Cloudflare RealtimeKit: see the testing list below. [Exit review](reviews/pr-231.md).
 - [x] Module screens are written in the screen plan before they are built (UX, ADR5.1) ([ux-spec section 9](ux-spec.md#9-optional-modules))
 - [x] Auto-DJ: the same song twice in a row in a three-song library while modules were switched (R phase-5-other-modules). Two causes found by reading and fixed, with tests; that one of them is what was seen is INFERRED.
 - [ ] With every module off or removed, the base app builds and passes; independent review verified each box (ADR5.5) First half done (2026-12-23): with all modules but `_template` removed, typecheck, lint, unit tests, builds and Chromium tests passed, apart from four Library width tests that also fail on main in that sandbox and pass in CI. Remaining: the mute box above, the open boxes below, and the independent review of each box.
@@ -396,7 +396,7 @@ Versioned modules with their own switch, all off at first: lyrics, reactions, re
 - [ ] `GET /api/modules/requests/open` is a public read that changes the running order and has no request limit.
 - [ ] CI runs the tests, not only the build, with modules off or removed (ADR 0005, CONTRIBUTING).
 - [ ] A song taken off the air can be put back when Legal is switched off or removed (today it stays off with no way back).
-- [ ] Browser tests for the chat and report screens (DG8). Built: `e2e/phase5-chat-reports.spec.ts`.
+- [x] Browser tests for the chat and report screens (DG8). Built: `e2e/phase5-chat-reports.spec.ts`. [Exit review](reviews/pr-231.md).
 - [x] `analytics` writes one row per playing device per period: the owner allowed this as an exception for the opt-in module (2026-12-23), recorded in ADR 0004 decision 2.
 
 ## Waiting for real testing or the owner
@@ -404,9 +404,9 @@ Versioned modules with their own switch, all off at first: lyrics, reactions, re
 Moved out of Phases 4 and 5 at the owner's request (2026-12-23): these cannot be finished by writing code alone. None is dropped, and none holds back a phase.
 
 - [ ] Co-host rooms tried on a real voice provider (RM P2 step 3) (from Phase 4)
-- [ ] Replay recording tried on real devices and a real storage service (F4) (from Phase 4)
+- [ ] Replay recording tried on real devices and a real storage service (F4). Includes a browser that cannot mix sound, which records without pads and co-hosts; whether any current browser does is UNKNOWN. (from Phase 4)
 - [ ] Studio patterns checked with a real DJ before building (UX8, DG9)
-- [ ] The owner confirms that Go live is not held back while the voice gets ready, as built (UX4.3) (from Phase 4)
+- [ ] Go live is disabled until voice is ready, or the owner confirms it stays as built, not held back (UX4.3) (from Phase 4)
 - [ ] A screen-reader pass on new screens with a real screen reader (DG1, DG8). An automated scan of every screen runs in CI (`e2e/phase5-accessibility.spec.ts`: names, labels, landmarks, headings, contrast). (from Phase 4)
 - [ ] Unplugging headphones pauses playback (DG7, AGENTS). Built: the player and replays pause when the output in use disappears (the chosen one, or the system's where the browser says which that is), and Now playing and Audio check offer an output picker. Both need the browser to name the outputs, which it does only after a microphone permission, and the picker also needs `AudioContext.setSinkId` ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/enumerateDevices), [MDN](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext/setSinkId), read 2026-12-23). For any other listener Euno sees nothing and the browser decides. Open: whether browsers pause by themselves, UNKNOWN until tried on real devices. (from Phase 4)
 - [ ] Listeners' own live EQ or effects (features, ADR1.3): the owner decides what they should be ([open questions](open-questions.md)). (from Phase 4)

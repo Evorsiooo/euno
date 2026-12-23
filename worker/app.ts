@@ -289,7 +289,7 @@ export function createApp(
     ...library,
     async remove(ids: readonly string[]) {
       await library.remove(ids);
-      await autoDj.drop?.(ids).catch((error: unknown) => console.error("euno: could not take deleted tracks off the timeline", error));
+      await autoDj.drop?.(ids).catch((error: unknown) => logError("timeline_drop_failed", error));
     },
   };
   const upload = createUploadRuntime(services);
@@ -321,7 +321,7 @@ export function createApp(
     resolveVoice: () => services.voiceShows ?? null,
     resolveStudioSessions: () => services.studioSessions ?? null,
     resolveStationBroadcast: () => services.studioSessions ?? null,
-    resolveUsageAdmin: () => services.usage.admin,
+    resolveUsageAdmin: () => (services.usage.admin === null ? null : { ...services.usage.admin, voiceProviders: services.voiceShows?.providerIds() ?? [] }),
     resolveCleanupAdmin: () =>
       cleanup === null ? null : { settingsStore: cleanup.settingsStore, invalidate: cleanup.invalidate },
   });

@@ -39,6 +39,9 @@ describe("usage answer", () => {
       { id: "daily", used: 120, allowance: 10000, switchAt: 8000, enabled: true, window: "month" as const },
       { id: "cloudflare", used: 0, allowance: null, switchAt: null, enabled: true, window: "month" as const },
     ]);
+    // Only the providers set up on the host are listed.
+    expect(providersFromUsage({ ...answer, voiceProviders: ["daily"] })?.map((p) => p.id)).toEqual(["daily"]);
+    expect(providersFromUsage({ ...answer, voiceProviders: [] })).toEqual([]);
   });
 
   it("keeps whether a stored limit is switched on, and refuses another shape", () => {

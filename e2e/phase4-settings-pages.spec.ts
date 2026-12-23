@@ -138,3 +138,15 @@ test("the Settings menu entry opens Station, and Back does not return to it", as
   await page.goBack();
   await expect(page).toHaveURL(/\/admin$/);
 });
+
+test("a request limit names the range of each of its boxes", async ({ page }) => {
+  const saved = await mock(page);
+  await openPage(page, "/admin/settings/advanced", { width: 1280 }, "light");
+  for (const group of await page.locator("details").all()) await group.evaluate((element) => ((element as HTMLDetailsElement).open = true));
+  const box = page.locator('input[name$=":windowSeconds"]').first();
+  await expect(box).toHaveAccessibleDescription(/From \d+ to \d+\./);
+  await box.fill("9999999");
+  await box.blur();
+  await expect(box).toHaveAccessibleDescription(/Enter a number from \d+ to \d+\./);
+  expect(saved).toEqual([]);
+});

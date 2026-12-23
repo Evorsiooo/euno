@@ -26,7 +26,12 @@ export function createStudioCohosts(services: AppServices, now: () => number = D
       try {
         const outcome = await voice.joinAsCohost(channelId, userId);
         joined = outcome.status === "joined";
-        return outcome;
+        if (outcome.status !== "joined") return outcome;
+        const { providerId, roomRef, memberId = null } = outcome.join;
+        if (await store.noteRoom(channelId, userId, show.epoch, { providerId, roomRef, memberId })) return outcome;
+        // The DJ removed them while the join was being made.
+        await voice.removeFrom(providerId, roomRef, { participantId: userId, memberId });
+        return { status: "refused" };
       } finally {
         if (!joined && !already) await store.leave(channelId, userId);
       }
@@ -49,6 +54,11 @@ export function createStudioCohosts(services: AppServices, now: () => number = D
       const show = await lease(channelId);
       if (show === null || show.holderId !== holderId) return false;
       await store.remove(channelId, userId, show.epoch);
+      const voice = services.voiceShows ?? null;
+      // Put out at the provider too, so it does not rest on their own page leaving.
+      for (const room of await store.rooms(channelId, userId, show.epoch)) {
+        await voice?.removeFrom(room.providerId, room.roomRef, { participantId: userId, memberId: room.memberId });
+      }
       return true;
     },
   };

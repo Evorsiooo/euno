@@ -1,5 +1,12 @@
 import type { Database } from "../../contracts";
 
+/** One provider room a co-host was let into, with the provider's own id for them where it gives one. */
+export interface CohostRoom {
+  readonly providerId: string;
+  readonly roomRef: string;
+  readonly memberId: string | null;
+}
+
 export interface StudioCohost {
   readonly userId: string;
   /** The account's name, or null when it has no account here (signed in from outside). */
@@ -52,6 +59,28 @@ export class SqlStudioCohostStore {
   /** Takes them out of this show and keeps them out of it. */
   async remove(channelId: string, userId: string, leaseEpoch: number): Promise<void> {
     await this.db.execute("UPDATE studio_cohosts SET removed = 1 WHERE channel_id = ? AND user_id = ? AND lease_epoch = ?", [channelId, userId, leaseEpoch]);
+  }
+
+  /** Where a co-host has been let in. */
+  async rooms(channelId: string, userId: string, leaseEpoch: number): Promise<readonly CohostRoom[]> {
+    const result = await this.db.query<{ voice_rooms: string | null } & Record<string, unknown>>(
+      "SELECT voice_rooms FROM studio_cohosts WHERE channel_id = ? AND user_id = ? AND lease_epoch = ?",
+      [channelId, userId, leaseEpoch],
+    );
+    const stored = result.rows[0]?.voice_rooms;
+    return stored === null || stored === undefined ? [] : (JSON.parse(stored) as CohostRoom[]);
+  }
+
+  /** Keeps the room of a join just given. False when they were removed in the meantime. */
+  async noteRoom(channelId: string, userId: string, leaseEpoch: number, room: CohostRoom): Promise<boolean> {
+    const others = (await this.rooms(channelId, userId, leaseEpoch)).filter((old) => old.providerId !== room.providerId);
+    const result = await this.db.execute("UPDATE studio_cohosts SET voice_rooms = ? WHERE channel_id = ? AND user_id = ? AND lease_epoch = ? AND removed = 0", [
+      JSON.stringify([...others, room]),
+      channelId,
+      userId,
+      leaseEpoch,
+    ]);
+    return result.rowsWritten > 0;
   }
 
   /** The co-host left by themselves and may come back. */

@@ -87,8 +87,11 @@ for (const theme of THEMES) {
   for (const width of WIDTHS) {
     test(`chat with a long unbroken message fits at ${width}px, ${theme}`, async ({ page }) => {
       const { block } = await listenerChat(page, [message(1, LONG.slice(0, 20), LONG)], width, theme);
-      await expect(block.getByRole("log")).toContainText(LONG);
+      const log = block.getByRole("log");
+      await expect(log).toContainText(LONG);
       await noSideways(page);
+      // The log scrolls by itself, so a word that does not wrap would show there and not on the page.
+      expect(await log.evaluate((box) => box.scrollWidth - box.clientWidth)).toBeLessThanOrEqual(0);
     });
   }
 }
@@ -184,6 +187,7 @@ for (const theme of THEMES) {
       await listeners(page, [report("r1", { note: LONG, subject: LONG })], [{ id: "m1", name: LONG.slice(0, 40), atUtcMs: 1 }], width, theme);
       await expect(page.getByText("Sender muted")).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Mark done" })).toBeVisible();
+      await expect(page.getByText(LONG.slice(0, 40), { exact: true })).toBeVisible();
       await noSideways(page);
     });
   }

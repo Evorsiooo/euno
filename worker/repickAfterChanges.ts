@@ -1,6 +1,7 @@
 import type { PlaylistRuntime } from "./routes/playlists";
 import type { ScheduleRuntime } from "./routes/schedule";
 import type { AutoDjRuntime } from "./routes/timeline";
+import { logError } from "./http/log";
 
 /**
  * The playlist and schedule changes, each followed by a new pick of what the Auto-DJ had lined up, so a change is heard
@@ -9,7 +10,7 @@ import type { AutoDjRuntime } from "./routes/timeline";
 export function repickingAfterChanges<P extends PlaylistRuntime, S extends ScheduleRuntime>(autoDj: Pick<AutoDjRuntime, "repick">, playlists: P, schedule: S): { playlists: P; schedule: S } {
   // The change is saved by now: failing to re-pick only means it is heard after the lined-up songs.
   const after = async <T>(outcome: T, changed: (outcome: T) => boolean): Promise<T> => {
-    if (changed(outcome)) await autoDj.repick?.().catch((error: unknown) => console.error("euno: could not pick the lined-up songs again", error));
+    if (changed(outcome)) await autoDj.repick?.().catch((error: unknown) => logError("repick_failed", error));
     return outcome;
   };
   return {

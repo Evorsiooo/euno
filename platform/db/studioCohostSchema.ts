@@ -9,6 +9,8 @@ export const studioCohosts = sqliteTable(
     leaseEpoch: integer("lease_epoch").notNull(),
     seenAtUtcMs: integer("seen_at_utc_ms").notNull(),
     removed: integer("removed", { mode: "boolean" }).notNull().default(false),
+    /** Where their voice was let in, so removing them can put them out there too: JSON, one entry per provider. */
+    voiceRooms: text("voice_rooms"),
   },
   (table) => [primaryKey({ columns: [table.channelId, table.userId] })],
 );

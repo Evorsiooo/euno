@@ -137,8 +137,9 @@ function storageNeeds(targets: Targets, warnAt: unknown): readonly Need[] {
 }
 
 /** Listeners lose live voice once no provider has any of its allowance left, unless the admin chose not to pause them. */
-function voiceNeeds(usage: Usage, pauses: unknown): readonly Need[] {
-  const voice = usage.rows.filter((row) => row.metric === "voice.minutes");
+function voiceNeeds(usage: Usage, pauses: unknown, setUp: unknown): readonly Need[] {
+  // Every provider is counted, but only the ones set up on the host can run out.
+  const voice = usage.rows.filter((row) => row.metric === "voice.minutes" && (!Array.isArray(setUp) || setUp.includes(row.provider)));
   const paused = pauses === true && voice.length > 0 && voice.every((row) => row.state === "hard");
   return paused ? [{ id: "voice", title: "Live voice is paused for listeners", detail: "The voice allowance is used up. Music continues.", path: "/admin/settings/voice" }] : [];
 }
@@ -168,7 +169,7 @@ async function readNeeds(signal: AbortSignal): Promise<readonly Need[] | null> {
   if (usage === null || targets === null) return null;
   return [
     ...storageNeeds(targets, field(warnReply?.body, "settings", "warnAtPercent")),
-    ...voiceNeeds(usage, field(voiceReply?.body, "settings", "pauseListenersWhenExhausted")),
+    ...voiceNeeds(usage, field(voiceReply?.body, "settings", "pauseListenersWhenExhausted"), field(usageReply?.body, "voiceProviders")),
     ...limitNeeds(usage),
     ...overlapNeeds(scheduleReply?.body),
   ];
