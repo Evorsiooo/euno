@@ -122,6 +122,8 @@ export interface KnownObject {
   readonly targetId: string;
   readonly objectKey: string;
   readonly hash: string;
+  /** The oldest track that uses it, when there is one. */
+  readonly trackId?: string | null;
 }
 
 /** A stored object that `finalize` adds together with its first track. */

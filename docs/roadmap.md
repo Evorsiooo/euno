@@ -441,6 +441,7 @@ The reference's song ratings and reports pages have no Euno screen: they belong 
 - [ ] `compliance`: separation caps, SoundExchange, PRO, PPL, SACEM and ATH exports, geo-blocking, cookie-consent hook, DMCA takedown and counter-notice (F6)
   - Part 1 built, waiting for the reviewer's check ([`modules/compliance`](../modules/compliance)): play limits per album and artist (all 0 = off until set; a button fills in the US sound recording performance complement, 17 U.S.C. 114(j)(13), read 2026-12-23), taking a track off the air (Auto-DJ, studio, listener requests and replays stop playing it; the Library marks it; the file stays in storage and stays reachable by its direct address), ISRC and label per track, and play reports made in the browser from pages of rows (CSV, TSV, JSON, SoundExchange with headers, 37 CFR 370.4, read 2026-12-23). The limits bound what the Auto-DJ picks, not what a DJ plays or listeners request, and give way rather than leave silence. Listener counts come from `analytics`, reach back only as far as it keeps them, and are not split by country, so the SoundExchange totals include every listener. SACEM, SPRE, ASCAP and BMI file layouts are UNKNOWN: use the general files. Part 2 (complaints and counter-notices, blocking countries, cookie question, agent contact) is not built.
 - [ ] `importers`: Bulk Ingest API with its own tokens, AzuraCast migration with a report of what is not supported (F6, ADR2.4)
+  - Upload service with access keys built (`modules/importers`, not ticked until the independent review). Not tried on a real host or by a real outside program. AzuraCast migration not built yet.
 - [x] Module screens are written in the screen plan before they are built (UX, ADR5.1) ([ux-spec section 9](ux-spec.md#9-optional-modules))
 - [ ] With every module off or removed, the base app builds and passes; independent review verified each box (ADR5.5)
 
@@ -489,3 +490,4 @@ Cloudflare is the main test target for the whole site; other hosts are tested on
 - [ ] **Multi-station switcher UI** (decided 2026-12-04: not scheduled). The backend schemas already key by `stationId` and `channelId`; no UI or phase is planned yet. Listed in [features.md](features.md) as out of V1.
 - [ ] Voice tracking (pre-recorded links): out of V1 (F7)
 - [ ] Per-channel accounts (UX5.5)
+- [ ] **Practice station for DJs** (asked 2026-12-23; no urgency): a place where DJs can try the studio and get familiar with it without going on air, as an optional module.

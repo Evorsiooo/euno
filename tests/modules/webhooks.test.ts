@@ -38,7 +38,7 @@ async function webhooks() {
   const s = await station();
   const add = (body: Record<string, unknown>, as = "admin") =>
     s.call("/api/modules/webhooks/addresses", { method: "POST", as, body: { url: "https://hooks.example/x/secret-token", kind: "json", events: ["track.changed", "track.added"], ...body } });
-  const context = moduleContext(s.services, SERVER_MODULES, undefined, undefined, undefined, vaultOf("euno-session-secret-0123456789abcdef"));
+  const context = moduleContext(s.services, SERVER_MODULES, undefined, { vault: vaultOf("euno-session-secret-0123456789abcdef") });
   const look = (rules: Partial<typeof webhooksSettings.defaults> = {}) => check(context, fetcher, { ...webhooksSettings.defaults, ...rules }, () => 0);
   const events = () => sent.map((each) => (JSON.parse(each.init.body as string) as { event: string }).event);
   const play = (at: number, title: string, jingle = 0) =>

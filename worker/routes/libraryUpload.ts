@@ -1,63 +1,9 @@
-import { z } from "zod";
-import { SHA256_HEX } from "../../core";
-import { hasPermission } from "../../platform/contracts";
+import { hasPermission, type FinishItem, type FinishResult, type StartFile, type StartResult } from "../../platform/contracts";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
 import { routeRateLimit } from "./rateLimitSeed";
+import { finishSchema, startSchema } from "../http/uploadSchemas";
 
-export interface StartFile {
-  readonly hash: string;
-  readonly bytes: number;
-  readonly kind: "mp3" | "m4a";
-}
-
-export type StartResult =
-  | { readonly hash: string; readonly status: "exists" }
-  | {
-      readonly hash: string;
-      readonly status: "upload";
-      readonly uploadId: string;
-      readonly uploadUrl: string;
-      readonly contentType: string;
-      readonly expiresAtUtcMs: number;
-    }
-  | {
-      readonly hash: string;
-      readonly status: "refused";
-      readonly reason: "too_big" | "storage_full" | "busy" | "invalid" | "duplicate" | "unavailable";
-    };
-
-export interface FinishItem {
-  readonly uploadId: string;
-  readonly title: string;
-  readonly artist: string;
-  readonly album: string;
-  readonly durationMs: number;
-  readonly bpm: number | null;
-  readonly energy: number | null;
-  readonly camelotKey: string | null;
-  readonly beatOffsetMs: number | null;
-  readonly integratedLufs: number | null;
-  readonly cues: {
-    readonly startMs: number | null;
-    readonly introMs: number | null;
-    readonly outroMs: number | null;
-    readonly endMs: number | null;
-  };
-  readonly isJingle: boolean;
-  readonly allowLoopMix: boolean;
-}
-
-export type FinishResult =
-  | {
-      readonly uploadId: string;
-      readonly status: "added";
-      readonly trackId: string;
-    }
-  | {
-      readonly uploadId: string;
-      readonly status: "failed";
-      readonly reason: "not_found" | "invalid" | "missing" | "size" | "format" | "retry";
-    };
+export type { FinishItem, FinishResult, StartFile, StartResult };
 
 /** What the upload routes need from the host (built in `worker/libraryUpload.ts`). */
 export interface UploadRuntime {
@@ -79,58 +25,6 @@ export interface UploadRuntime {
 export interface UploadRouteServices<TBindings> {
   readonly resolveUpload?: (bindings: TBindings) => UploadRuntime | null;
 }
-
-const OUTER_MAX_FILES = 500;
-const nullableCue = z.number().int().min(0).nullable();
-const startSchema = z
-  .object({
-    files: z
-      .array(
-        z
-          .object({
-            hash: z.string().regex(SHA256_HEX),
-            bytes: z.number().int().min(1),
-            kind: z.enum(["mp3", "m4a"]),
-          })
-          .strict(),
-      )
-      .min(1)
-      .max(OUTER_MAX_FILES),
-  })
-  .strict();
-const finishSchema = z
-  .object({
-    items: z
-      .array(
-        z
-          .object({
-            uploadId: z.string().regex(/^[0-9a-f-]{36}$/),
-            title: z.string().max(5_000),
-            artist: z.string().max(5_000),
-            album: z.string().max(5_000),
-            durationMs: z.number().int(),
-            bpm: z.number().nullable(),
-            energy: z.number().nullable(),
-            camelotKey: z.string().max(8).nullable(),
-            beatOffsetMs: z.number().int().nullable(),
-            integratedLufs: z.number().nullable(),
-            cues: z
-              .object({
-                startMs: nullableCue,
-                introMs: nullableCue,
-                outroMs: nullableCue,
-                endMs: nullableCue,
-              })
-              .strict(),
-            isJingle: z.boolean(),
-            allowLoopMix: z.boolean(),
-          })
-          .strict(),
-      )
-      .min(1)
-      .max(OUTER_MAX_FILES),
-  })
-  .strict();
 
 function noStore(response: Response): Response {
   response.headers.set("cache-control", "no-store");
