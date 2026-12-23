@@ -1,6 +1,7 @@
 import type {
   JoinDescriptor,
   ParticipantRole,
+  RoomMember,
   VoiceBudgetState,
   VoiceBudgetView,
   VoiceProviderId,
@@ -276,6 +277,15 @@ export class VoiceRouter {
         }
       }),
     );
+  }
+
+  /** Puts someone out of a room. A provider that fails or cannot is logged: their join still runs out by itself. */
+  async remove(providerId: VoiceProviderId, roomRef: string, member: RoomMember): Promise<void> {
+    try {
+      await this.byId.get(providerId)?.removeParticipant?.(roomRef, member);
+    } catch (err) {
+      this.options.log?.(`removing someone on ${providerId} failed: ${err instanceof VoiceTransportError ? err.detail : "error"}`);
+    }
   }
 
   private async budgetOf(providerId: VoiceProviderId): Promise<VoiceBudgetState> {

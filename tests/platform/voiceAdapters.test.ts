@@ -87,6 +87,20 @@ describe("RealtimeKitVoiceTransport", () => {
       token: "auth-token-1",
       expiresAtUtcMs: NOW + 120_000,
       roomRef,
+      memberId: "182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e",
+    });
+  });
+
+  it("kicks a participant by the id it gave them, and does nothing without one", async () => {
+    const calls: Call[] = [];
+    const t = cloudflare(documentedFetch(calls));
+    await t.removeParticipant("meeting-1", { participantId: "g-1", memberId: null });
+    expect(calls).toEqual([]);
+    await t.removeParticipant("meeting-1", { participantId: "g-1", memberId: "member-9" });
+    expect(calls[0]).toMatchObject({
+      url: "https://api.cloudflare.com/client/v4/accounts/acct/realtime/kit/app/meetings/meeting-1/active-session/kick",
+      method: "POST",
+      body: { participant_ids: ["member-9"] },
     });
   });
 

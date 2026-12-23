@@ -9,7 +9,7 @@ import { createCohost, type Cohost } from "./cohost";
 import { cohostApi } from "./cohostApi";
 import { openMic } from "./mic";
 import { readMicChoice } from "./micChoice";
-import { loadPublisher } from "./publish";
+import { loadPublisher } from "../../../entities/voice/publish";
 import { airMix } from "./show";
 import { readStudioSettings, studioSettings } from "./studioSettings";
 import { createDjVoice, type DjVoice } from "./voice";

@@ -1,5 +1,5 @@
-import { roomVoices } from "../../../../entities/voice/roomVoices";
-import type { VoiceJoin } from "../../../../entities/voice/join";
+import { roomVoices } from "../roomVoices";
+import type { VoiceJoin } from "../join";
 
 /** Where the elements that play the others in the room are put. */
 export type AudioHost = { append(element: HTMLMediaElement): void; heard?(track: MediaStreamTrack): () => void };

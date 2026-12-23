@@ -1,5 +1,5 @@
-import type { VoiceJoin } from "../../../../entities/voice/join";
-import { createTrackAudio } from "../../../../entities/voice/trackAudio";
+import type { VoiceJoin } from "../join";
+import { createTrackAudio } from "../trackAudio";
 import { pageAudio, type AudioHost, type Publisher } from "./types";
 
 /**

@@ -10,7 +10,7 @@ import { createDeadAirWatch } from "./deadAir";
 import { drawEvery, readLevel } from "./level";
 import { readStudioSettings, studioSettings } from "./studioSettings";
 import { createMicControl, openMic, type MicState } from "./mic";
-import { loadPublisher } from "./publish";
+import { loadPublisher } from "../../../entities/voice/publish";
 import { queueApi } from "./queueApi";
 import { createDjVoice, type DjVoice } from "./voice";
 import { createRecordFeed } from "./recordFeed";
