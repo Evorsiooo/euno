@@ -17,8 +17,9 @@ let asker: ((carryOn: () => void) => void) | null = null;
 
 /** For an action that throws unsaved changes away without changing screen first (Sign out): asks, then runs it. */
 export function askToLeave(carryOn: () => void): void {
-  if (forms.size === 0 || asker === null) carryOn();
-  else asker(carryOn);
+  if (forms.size > 0 && asker !== null) asker(carryOn);
+  // Other guards, such as running uploads, hear the same question a change of screen asks, and may hold it.
+  else if (window.dispatchEvent(new CustomEvent("euno:leave", { detail: carryOn, cancelable: true }))) carryOn();
 }
 
 /** While `dirty`, this form counts as unsaved: `UnsavedPrompt` asks before the screen is left or the tab closed. */

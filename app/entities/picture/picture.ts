@@ -18,7 +18,7 @@ async function limits(signal: AbortSignal): Promise<(PictureLimits & { readonly 
 /** Sends the bytes straight to storage with the one-time link. */
 async function put(url: string, blob: Blob, contentType: string, signal: AbortSignal, seconds: number | undefined): Promise<boolean> {
   try {
-    const response = await timedFetch(url, { method: "PUT", headers: { "content-type": contentType }, body: blob, signal }, seconds);
+    const response = await timedFetch(url, { method: "PUT", headers: { "content-type": contentType, "if-none-match": "*" }, body: blob, signal }, seconds);
     // 412: an earlier try already stored this file (the link never overwrites). The server checks it on attach.
     return response.ok || response.status === 412;
   } catch (error) {

@@ -262,7 +262,7 @@ Open review findings for step 2:
 - [ ] Import: retried files are added, Clear does not hide the report, playlist requests have a time limit, batch waiting is unit tested (R pr-81)
 - [ ] Import: names in other Unicode forms match; unusual playlist dialects (R pr-playlist-import)
 - [ ] Rotation page error names the allowed range (R pr-rotation-page, UX6)
-- [ ] The bucket CORS rule also allows the browser's upload `PUT`, and the setup steps say so (R pr-78, RM step 2)
+- [ ] The bucket CORS rule also allows the browser's upload `PUT`, and the setup steps say so (R pr-78, RM step 2) The Cloudflare setup steps say so (`npm run setup:cloudflare`); not tried on a real bucket.
 
 #### Step 3: schedule, Auto-DJ, public player, embed
 - [x] Weekly, biweekly, one-off shows with skip dates and last date, correct across clock changes (F3)
@@ -369,7 +369,7 @@ Open review findings for step 3:
 - [x] Digits of equal width for timers, BPM and meters (UX2, DG6)
 - [ ] `light-dark()` works or has a fallback on the oldest supported browsers (DG11) Checked 2026-12-23: the built CSS still uses `light-dark()` as written, with no fallback.
 - [x] Font licence text ships with the build (DG11) (no phase named)
-- [ ] Focus ring contrast, 8 px spacing and dark overlays covered by tests; lint catches raw values in inline `style` (R phase-3-final) Built: focus-ring contrast on every fill around a control (the ink save bar has its own ring colour), the dialog backdrop in both themes, and lint for hand-written colours and sizes in `style`. Open: the 8 px spacing check.
+- [ ] Focus ring contrast, 8 px spacing and dark overlays covered by tests; lint catches raw values in inline `style` (R phase-3-final) Built: focus-ring contrast on every fill around a control (the ink save bar has its own ring colour), the dialog backdrop in both themes, and lint for hand-written colours and sizes in `style`. The 8 px spacing is checked for buttons side by side on the showcase, the public home and a settings page (`e2e/phase3-layout.spec.ts`); stacked list rows and tab strips are not measured.
 - [ ] A screen-reader pass on new screens (DG1, DG8)
 - [ ] Every new screen has screenshots at 320, 375, 768 and 1280 px and a keyboard-only run (DG8)
 - [x] Player clock uses several round-trip-filtered samples and a monotonic offset, not one reading (F1, RM P2) (no phase named)
@@ -381,13 +381,13 @@ Open review findings for step 3:
 - [x] Node host: serves the built pages, compresses text or says the proxy must, Dockerfile mentions `CLIENT_ADDRESS_HEADER` (RM P2 step 8, R pr-90, R phase-2-final)
 - [ ] `/api/clock` request volume limited or reduced (RM P2 step 12) Reduced by two admin settings already: how many readings one sync takes (seed 3) and how old a reading may get (seed 5 minutes), so a playing listener asks about 3 times in 5 minutes, plus after a wake. No per-visitor limit: counting it would be a database write per call.
 - [ ] Coordinator contract separates leases and rate limits; cacheable routes and key derivation failures handled; duplicate helpers removed; adapter batch cap below 100 works (RM P2 step 12)
-- [ ] Unverified limits settled or labelled: presigned `maxBytes`, Durable Object rows written, D1 batch size (RM P2 step 12)
+- [ ] Unverified limits settled or labelled: presigned `maxBytes`, Durable Object rows written, D1 batch size (RM P2 step 12) Built: labelled in [multi-host.md](architecture/multi-host.md), section 5.
 - [ ] A workerd test project; chaos spec without self-sent wake events; a diagnostics event and a last slow retry after the fifth failure (RM P2 step 12)
 - [ ] Webhook retry, geo-blocking header and transcoding choices recorded when their work starts (RM P2 step 12)
 - [ ] `@euno/client` full headless toolkit (F2, ADR3.1) (no phase named)
 - [x] `INTEGRATING.md` guide for building a custom player over the API (F2) (no phase named) The voice needs the provider's library and is left to the iframe player until the toolkit above exists.
-- [ ] A setup script or page per host that prints the manual steps left: Cloudflare part (ADR3.4) (other hosts are under Host Tests)
-- [ ] CLA text and bot before the first outside pull request (ADR1.1) (no phase named)
+- [ ] A setup script or page per host that prints the manual steps left: Cloudflare part (ADR3.4) (other hosts are under Host Tests) Built: `npm run setup:cloudflare`.
+- [ ] CLA text and bot before the first outside pull request (ADR1.1) (no phase named) Built: the text, [CLA.md](../CLA.md), not reviewed by a lawyer. Open: the bot.
 - [x] README, AGENTS.md and CONTRIBUTING.md status matches the code (AGENTS)
 
 #### Phase 4 exit gate

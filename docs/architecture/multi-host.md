@@ -234,6 +234,11 @@ Listener count drives voice usage (ADR 0001). When the budget runs out, see the 
 
 **Honesty rule.** Euno counts its own calls; that is an estimate of what the provider bills. Admin shows it labelled "estimated by Euno". Reading provider analytics APIs is a later optional addition (ADR 0003 allows it). **Wired today (VERIFIED by tests):** Worker requests (`http.requests`) and D1 rows read and written. **Not wired:** storage, Durable Object, Turso counters, and any caller that sheds or refuses on a limit (ADR 0003, ADR 0005). Voice (built; counted only with fake providers so far): the voice routes report each issued join to the router, which counts it in the provider's own source (`voice.minutes` for Cloudflare and Daily, `voice.peak_participants` for LiveKit) through the usage sink; the budget view reads the same sources. These counts are estimates (section 4).
 
+**Three limits the code leans on** (Cloudflare pages read 2026-12-22):
+- **D1 batch size:** VERIFIED that the [D1 limits page](https://developers.cloudflare.com/d1/platform/limits/) sets no cap on statements in one `batch()`. Each statement keeps the single-query limits (100 bound parameters, 100 KB of SQL), and a batch counts as one query against the per-request limit (50 free, 1,000 paid). Euno's own cap on a batch is a choice, not a D1 rule.
+- **Durable Object rows written:** VERIFIED that the free plan allows 100,000 a day for SQLite-backed objects, and that deletes and each `setAlarm()` count ([pricing page](https://developers.cloudflare.com/durable-objects/platform/pricing/)). Euno does not count these yet, so no limit of its own watches them.
+- **`maxBytes` on an upload link:** VERIFIED in the code that the link signs `content-length` with that value, so it asks for exactly that length, not at most. Whether R2 or another provider refuses a different length is UNKNOWN until a real upload is tried.
+
 ---
 
 ## 6. What changes in code and docs, in order

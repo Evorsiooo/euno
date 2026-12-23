@@ -1,5 +1,5 @@
 import { logError } from "./http/log";
-import { AUDIO_CONTENT_TYPES, AUDIO_HEAD_BYTES, SHA256_HEX, audioKindOf, audioKindOfContentType, audioObjectKey, hashOfAudioKey } from "../core";
+import { AUDIO_CONTENT_TYPES, AUDIO_HEAD_BYTES, SHA256_HEX, audioKindOf, audioKindOfContentType, audioObjectKey, hasAudioStructure, hashOfAudioKey } from "../core";
 import { SqlUploadStore } from "../platform/adapters/library";
 import type { MetricRegistry } from "../platform/adapters/usage/registry";
 import type { NewStoredObject, ObjectStorage, UploadStore, UsageCheckRequest, UsageDecision } from "../platform/contracts";
@@ -171,6 +171,8 @@ export function makeUploadRuntime(deps: UploadDeps): UploadRuntime {
     if (kind === null || kind !== audioKindOfContentType(pending.contentType)) {
       return { reason: "format" };
     }
+    const read = (at: number, length: number) => deps.storage.readRange(pending.targetId, pending.objectKey, { startByte: at, endByte: at + length - 1 });
+    if (!(await hasAudioStructure(kind, head.bytes, read))) return { reason: "format" };
     const id = deps.newId();
     return { storedObjectId: id, object: { id, targetId: pending.targetId, objectKey: pending.objectKey, hash, bytes: head.bytes, contentType: pending.contentType, createdAtUtcMs: deps.now() } };
   }

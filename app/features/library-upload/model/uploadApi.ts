@@ -80,11 +80,14 @@ export const putBytes: PutBytes = (url, body, contentType, signal, onProgress, s
     const onAbort = (): void => request.abort();
     request.open("PUT", url);
     request.setRequestHeader("content-type", contentType);
+    // The link is write-once: this header is part of its signature, so storage refuses the PUT without it.
+    request.setRequestHeader("if-none-match", "*");
     request.upload.onprogress = (event) => {
       arm();
       if (event.lengthComputable && event.total > 0) onProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
     };
-    request.onload = () => end(request.status >= 200 && request.status < 300);
+    // 412: an earlier try already stored this file. The finish request checks what is there.
+    request.onload = () => end((request.status >= 200 && request.status < 300) || request.status === 412);
     request.onerror = () => end(false);
     request.onabort = () => end(false);
     signal.addEventListener("abort", onAbort, { once: true });

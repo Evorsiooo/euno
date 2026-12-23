@@ -41,27 +41,62 @@ export const be32 = (b: Uint8Array, at: number): number => (((b[at] ?? 0) << 24)
 const ID3_FIELDS: Readonly<Record<string, keyof Tags>> = { TIT2: "title", TPE1: "artist", TALB: "album", TT2: "title", TP1: "artist", TAL: "album" };
 
 /** Size of the frame whose header starts at `at`, for the tag version. */
-export function frameSize(bytes: Uint8Array, at: number, version: number): number {
+function frameSize(bytes: Uint8Array, at: number, version: number): number {
   if (version === 2) return ((bytes[at + 3] ?? 0) << 16) | ((bytes[at + 4] ?? 0) << 8) | (bytes[at + 5] ?? 0);
   return version === 4 ? syncsafe(bytes, at + 4) : be32(bytes, at + 4);
 }
 
-/** Reads title, artist and album from an ID3v2 tag at the start of an mp3 (versions 2.2, 2.3 and 2.4). */
-export function readId3(bytes: Uint8Array): Tags {
-  if (bytes.length < 10 || latin1(bytes.subarray(0, 3)) !== "ID3") return NONE;
+/** Undoes ID3 "unsynchronisation": a zero written after each 0xFF byte is taken out again. */
+function resync(bytes: Uint8Array): Uint8Array {
+  return bytes.filter((byte, i) => !(byte === 0 && bytes[i - 1] === 0xff));
+}
+
+/** The frames' area of a tag: without the extended header, and resynchronised where the whole tag was (2.2 and 2.3). */
+function frameArea(bytes: Uint8Array, version: number): Uint8Array {
+  const flags = bytes[5] ?? 0;
+  // Bit 6 means "compressed" in 2.2, which no reader can undo.
+  if (version === 2 && (flags & 0x40) !== 0) return new Uint8Array();
+  let area = bytes.subarray(10, Math.min(bytes.length, 10 + syncsafe(bytes, 6)));
+  if (version < 4 && (flags & 0x80) !== 0) area = resync(area);
+  if (version > 2 && (flags & 0x40) !== 0) area = area.subarray(version === 4 ? syncsafe(area, 0) : 4 + be32(area, 0));
+  return area;
+}
+
+/** A frame's content without the bytes its flags add; null when it is compressed or encrypted. */
+function frameBody(body: Uint8Array, flags: number, version: number, unsynced: boolean): Uint8Array | null {
+  if (version === 2) return body;
+  if (version === 3) return (flags & 0xc0) !== 0 ? null : body.subarray((flags & 0x20) !== 0 ? 1 : 0);
+  if ((flags & 0x0c) !== 0) return null;
+  const extra = ((flags & 0x40) !== 0 ? 1 : 0) + ((flags & 0x01) !== 0 ? 4 : 0);
+  const rest = body.subarray(extra);
+  return unsynced || (flags & 0x02) !== 0 ? resync(rest) : rest;
+}
+
+/** The frames of an ID3v2 tag (2.2, 2.3 or 2.4) at the start of the bytes, in order. Stops at padding or a cut frame. */
+export function* id3Frames(bytes: Uint8Array): Generator<{ id: string; body: Uint8Array; version: number }> {
+  if (bytes.length < 10 || latin1(bytes.subarray(0, 3)) !== "ID3") return;
   const version = bytes[3] ?? 0;
-  const end = Math.min(bytes.length, 10 + syncsafe(bytes, 6));
+  const unsynced = ((bytes[5] ?? 0) & 0x80) !== 0;
+  const area = frameArea(bytes, version);
   const idLength = version === 2 ? 3 : 4;
   const headLength = version === 2 ? 6 : 10;
-  const found = { title: "", artist: "", album: "" };
-  let at = 10;
-  while (at + headLength <= end && (bytes[at] ?? 0) !== 0) {
-    const size = frameSize(bytes, at, version);
+  let at = 0;
+  while (at + headLength <= area.length && area[at] !== 0) {
+    const size = frameSize(area, at, version);
     const bodyAt = at + headLength;
-    if (bodyAt + size > end) break;
-    const key = ID3_FIELDS[latin1(bytes.subarray(at, at + idLength))];
-    if (key !== undefined && found[key] === "") found[key] = id3Text(bytes.subarray(bodyAt, bodyAt + size));
+    if (bodyAt + size > area.length) return;
+    const body = frameBody(area.subarray(bodyAt, bodyAt + size), area[at + 9] ?? 0, version, unsynced);
+    if (body !== null) yield { id: latin1(area.subarray(at, at + idLength)), body, version };
     at = bodyAt + size;
+  }
+}
+
+/** Reads title, artist and album from an ID3v2 tag at the start of an mp3. */
+export function readId3(bytes: Uint8Array): Tags {
+  const found = { title: "", artist: "", album: "" };
+  for (const frame of id3Frames(bytes)) {
+    const key = ID3_FIELDS[frame.id];
+    if (key !== undefined && found[key] === "") found[key] = id3Text(frame.body);
   }
   return found;
 }

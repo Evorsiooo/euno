@@ -12,15 +12,17 @@ if (typeof window !== "undefined") window.addEventListener("popstate", (event) =
 
 /**
  * While `dirty`, leaving this screen (a menu link, Back or Forward) calls `ask` with the way to carry on, and closing
- * or reloading the tab shows the browser's own warning.
+ * or reloading the tab shows the browser's own warning (unless `stillDirty` says the change is saved by now). While only
+ * `running` (work that carries on as long as the screen is open), moves that stay on this screen pass.
  */
-export function useLeaveGuard(dirty: boolean, ask: (leave: () => void) => void, stillDirty: () => boolean = () => true): void {
+export function useLeaveGuard(dirty: boolean, ask: (leave: () => void) => void, stillDirty: () => boolean = () => true, running = false): void {
   const latest = useRef(ask);
   latest.current = ask;
   const now = useRef(stillDirty);
   now.current = stillDirty;
   useEffect(() => {
-    if (!dirty) return undefined;
+    if (!dirty && !running) return undefined;
+    const stays = (target: string) => !dirty && new URL(target, window.location.origin).pathname === new URL(shown, window.location.origin).pathname;
     const address = () => window.location.pathname + window.location.search;
     // The query too: it names the open record on some screens.
     let shown = address();
@@ -37,7 +39,9 @@ export function useLeaveGuard(dirty: boolean, ask: (leave: () => void) => void, 
       window.removeEventListener("beforeunload", warn);
     };
     const hold = (event: Event) => {
-      const carryOn = (event as CustomEvent<() => void>).detail;
+      const carryOn = (event as CustomEvent<(() => void) & { to?: string }>).detail;
+      // A move that stays here passes; `moved` notes where it went.
+      if (carryOn.to !== undefined && stays(carryOn.to)) return;
       event.preventDefault();
       latest.current(() => {
         stop();
@@ -48,6 +52,11 @@ export function useLeaveGuard(dirty: boolean, ask: (leave: () => void) => void, 
     const back = (event: PopStateEvent) => {
       const target = address();
       if (target === shown) return;
+      // Back within the screen: remember where it now is.
+      if (stays(target)) {
+        moved();
+        return;
+      }
       event.stopImmediatePropagation();
       const targetAt = entryIndex();
       if (shownAt !== null && targetAt !== null) {
@@ -69,12 +78,12 @@ export function useLeaveGuard(dirty: boolean, ask: (leave: () => void) => void, 
       });
     };
     const warn = (event: BeforeUnloadEvent) => {
-      if (now.current()) event.preventDefault();
+      if (running || now.current()) event.preventDefault();
     };
     window.addEventListener(LEAVE, hold);
     window.addEventListener(CHANGE, moved);
     onBack = back;
     window.addEventListener("beforeunload", warn);
     return stop;
-  }, [dirty]);
+  }, [dirty, running]);
 }

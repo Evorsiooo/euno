@@ -19,13 +19,14 @@ export function audioKindOfContentType(contentType: string): AudioKind | null {
 }
 
 /**
- * The kind of audio the leading bytes show, or null. mp3: an ID3 tag, or an MPEG frame header (eleven set bits).
+ * The kind of audio the leading bytes show, or null. mp3: an ID3 tag, or an MPEG layer III frame header.
  * m4a: an MP4 `ftyp` box at byte 4. A match says the file starts like that kind, not that all of it plays.
  */
 export function audioKindOf(head: Uint8Array): AudioKind | null {
   const at = (index: number): number => head[index] ?? -1;
   const id3 = at(0) === 0x49 && at(1) === 0x44 && at(2) === 0x33;
-  const frame = at(0) === 0xff && (at(1) & 0xe0) === 0xe0;
+  // Layer III only: AAC in its raw (ADTS) form starts with the same sync bits and is not an mp3.
+  const frame = at(0) === 0xff && (at(1) & 0xe0) === 0xe0 && (at(1) & 0x06) === 0x02;
   if (id3 || frame) return "mp3";
   const ftyp = at(4) === 0x66 && at(5) === 0x74 && at(6) === 0x79 && at(7) === 0x70;
   return ftyp ? "m4a" : null;
