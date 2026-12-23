@@ -1,5 +1,5 @@
 import type { MouseEvent } from "react";
-import { shellsFor, type UserRole } from "../../../entities/session/roles";
+import { SHELL_HOMES, shellsFor, type UserRole } from "../../../entities/session/roles";
 import { Button, IconButton } from "../../../shared/ui/button";
 import { askToLeave } from "../../../shared/ui/unsaved";
 import { NavItem } from "../../../shared/ui/nav-item";
@@ -26,7 +26,7 @@ function Link({ label, path, onNavigate }: { label: string; path: string; onNavi
  * The account menu (ux-spec section 1): who is signed in, the other shells that role may open, Change password and Sign out.
  * Signed out, it is one "Sign in" link. `compact` is the foot of the Public side menu: the other shells and Sign out, plus Change password for a listener. The server checks every request; what shows here is only a convenience.
  */
-export function AccountMenu({ onNavigate, compact = false }: { onNavigate: (path: string) => void; compact?: boolean }) {
+export function AccountMenu({ onNavigate, compact = false, current = "public" }: { onNavigate: (path: string) => void; compact?: boolean; current?: keyof typeof SHELL_HOMES }) {
   const session = useSession({ onlyIfHinted: compact });
   if (session.status === "unknown") {
     return <Skeleton className="h-touch w-full" />;
@@ -41,14 +41,14 @@ export function AccountMenu({ onNavigate, compact = false }: { onNavigate: (path
   const leave = () => {
     askToLeave(() => void signOut().then(() => onNavigate("/sign-in")));
   };
+  // A link to the part of the site the person is already in would go nowhere new.
+  const others = shellsFor(session.role).filter((shell) => shell.path !== SHELL_HOMES[current]);
   if (compact) {
     return (
       <nav aria-label="Account" className="flex min-w-0 flex-col items-stretch gap-0.5">
-        {shellsFor(session.role)
-          .filter((shell) => shell.path !== "/")
-          .map((shell) => (
-            <Link key={shell.path} label={shell.label} path={shell.path} onNavigate={onNavigate} />
-          ))}
+        {others.map((shell) => (
+          <Link key={shell.path} label={shell.label} path={shell.path} onNavigate={onNavigate} />
+        ))}
         {/* A listener has no other menu to change it from. */}
         {session.role === "listener" && session.username !== null ? <ChangePasswordDialog labelled /> : null}
         <Button variant="quiet" className="!justify-start !px-3" onClick={leave}>
@@ -60,7 +60,7 @@ export function AccountMenu({ onNavigate, compact = false }: { onNavigate: (path
   const name = session.username ?? "Signed in";
   return (
     <nav aria-label="Account" className="flex min-w-0 flex-col gap-0.5">
-      {shellsFor(session.role).map((shell) => (
+      {others.map((shell) => (
         <Link key={shell.path} label={shell.label} path={shell.path} onNavigate={onNavigate} />
       ))}
       <div className="flex min-w-0 items-center gap-2 px-1 pt-2">

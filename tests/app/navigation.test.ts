@@ -84,6 +84,6 @@ describe("closed navigation registry", () => {
 
   it("places every frame slot and every module slot", () => {
     expect(Object.keys(FRAME_SLOTS).sort()).toEqual(["embed.player", "player.bar", "shell.account", "studio.session"]);
-    expect(Object.keys(MODULE_SLOT_HOSTS).sort()).toEqual(["admin.listeners", "admin.tab", "library.track", "player.belowControls", "replay.details", "station.homeBlock", "studio.onair", "studio.panel"]);
+    expect(Object.keys(MODULE_SLOT_HOSTS).sort()).toEqual(["admin.listeners", "admin.tab", "connect.screen", "library.track", "player.belowControls", "replay.details", "station.homeBlock", "studio.onair", "studio.panel"]);
   });
 });

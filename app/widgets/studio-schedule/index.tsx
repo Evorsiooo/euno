@@ -1,3 +1,4 @@
+import { timeOfDayText } from "../../shared/ui/time";
 import { usePublicSchedule } from "../../features/schedule-public/model/publicSchedule";
 import { Button } from "../../shared/ui/button";
 import { Group, Row, Rows } from "../../shared/ui/group";
@@ -7,8 +8,7 @@ import { Cover } from "../../shared/ui/media";
 
 const SHOWN = 3;
 
-const clock = (ms: number) =>
-  new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", ...(new Date(ms).toDateString() === new Date().toDateString() ? {} : { weekday: "short" }) }).format(ms);
+const clock = timeOfDayText;
 
 /** Nothing is drawn until there is a show to name: going live never depends on the schedule. */
 export function StudioSchedule({ onNavigate }: { onNavigate: (path: string) => void }) {

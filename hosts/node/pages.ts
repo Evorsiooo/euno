@@ -1,3 +1,4 @@
+import { isServerPath } from "../../core/net/serverPath";
 import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, resolve, sep } from "node:path";
@@ -99,7 +100,7 @@ export function withPages(webRoot: string, api: Api): Api {
   const root = resolve(webRoot);
   return async (request) => {
     const { pathname } = new URL(request.url);
-    if (pathname === "/api" || pathname.startsWith("/api/")) return api(request);
+    if (isServerPath(pathname)) return api(request);
     if (request.method !== "GET" && request.method !== "HEAD") return api(request);
     const index = join(root, "index.html");
     if ((await stat(index).catch(() => null)) === null) return api(request);

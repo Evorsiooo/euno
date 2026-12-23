@@ -1,3 +1,4 @@
+import { dateTimeText } from "../../../app/shared/ui/time";
 import { useEffect, useState } from "react";
 import { field } from "../../../app/entities/session/json";
 import { sessionFetch } from "../../../app/entities/session/sessionFetch";
@@ -51,7 +52,7 @@ function EventChoices({ chosen, onChange, milestones }: { chosen: ReadonlySet<We
 
 function lastResult({ lastOk, lastStatus, lastAtUtcMs }: Address): string {
   if (lastOk === null || lastAtUtcMs === null) return "Nothing sent yet.";
-  const when = new Date(lastAtUtcMs).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  const when = dateTimeText(lastAtUtcMs);
   if (lastOk) return `Last message arrived, ${when}.`;
   return lastStatus === 0 ? `Last message got no answer, ${when}.` : `Last message was refused (${lastStatus}), ${when}.`;
 }

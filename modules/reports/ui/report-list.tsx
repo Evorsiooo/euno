@@ -1,3 +1,4 @@
+import { dateTimeText } from "../../../app/shared/ui/time";
 import { useState } from "react";
 import { Button } from "../../../app/shared/ui/button";
 import { Skeleton } from "../../../app/shared/ui/loading";
@@ -31,7 +32,7 @@ function Row({ row, busy, change }: { row: ReportRow; busy: boolean; change: Cha
         {row.note === "" ? null : <p className="break-anywhere">{row.note}</p>}
         <p className="text-caption break-anywhere text-fg-muted">
           {row.subject === "" ? null : `${row.subject} · `}
-          <time dateTime={new Date(row.atUtcMs).toISOString()}>{new Date(row.atUtcMs).toLocaleString()}</time>
+          <time dateTime={new Date(row.atUtcMs).toISOString()}>{dateTimeText(row.atUtcMs)}</time>
         </p>
         </div>
       </div>

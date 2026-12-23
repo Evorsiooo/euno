@@ -37,13 +37,14 @@ import {
   type SessionPrincipal,
 } from "../platform/contracts";
 import type { AppConfig } from "./config";
-import { registerRoutes, type ResponseCache, type RouteRuntimeDeps } from "./http/defineRoute";
+import { registerRoutes, type RegisteredRoute, type ResponseCache, type RouteRuntimeDeps } from "./http/defineRoute";
 
 export type { ResponseCache };
 import { createApiRoutes } from "./routes";
 import { SERVER_MODULES } from "../modules/server";
 import type { ServerModule } from "../modules/serverTypes";
 import { createModuleRoutes, listeningGated, moduleAdjustments, moduleBackground, moduleLimit, vaultOf } from "./modules";
+import { createModuleApi } from "./moduleApi";
 import { createModuleIngest } from "./moduleIngest";
 import { createModuleQueue } from "./moduleQueue";
 import type { UsageRuntime } from "./services";
@@ -320,7 +321,11 @@ export function createApp(
       cleanup === null ? null : { settingsStore: cleanup.settingsStore, invalidate: cleanup.invalidate },
   });
   const host = { queue: createModuleQueue(services, autoDj), vault: vaultOf(config.session.secret) };
-  const moduleRoutes = createModuleRoutes<AppBindings>(services, modules, createSenderKey(services, config), { ...host, coverUrls: async (ids) => (await library.coverUrls?.(ids)) ?? new Map<string, string>(), ingest: createModuleIngest(services, upload, playlists, audit), dropFromTimeline: async (ids) => autoDj.drop?.(ids) });
-  registerRoutes(app, listeningGated(services, modules, [...routes, ...moduleRoutes]), createRuntimeDeps(services, config, auth, modules, moduleBackground(services, modules, host.queue, host.vault)));
+  const deps = createRuntimeDeps(services, config, auth, modules, moduleBackground(services, modules, host.queue, host.vault));
+  const all: RegisteredRoute<AppBindings>[] = [...routes];
+  const moduleApi = createModuleApi(() => all, deps, audit === null ? null : (principal, entry) => audit.record(principal, entry, "ai"), deps.recordAudit ?? null);
+  const coverUrls = async (ids: readonly string[]) => (await library.coverUrls?.(ids)) ?? new Map<string, string>();
+  all.push(...createModuleRoutes<AppBindings>(services, modules, createSenderKey(services, config), { ...host, coverUrls, ingest: createModuleIngest(services, upload, playlists, audit), app: moduleApi, dropFromTimeline: async (ids) => autoDj.drop?.(ids) }));
+  registerRoutes(app, listeningGated(services, modules, all), deps);
   return app;
 }

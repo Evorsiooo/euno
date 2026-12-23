@@ -1,3 +1,4 @@
+import { dateText } from "../../../shared/ui/time";
 import { Button } from "../../../shared/ui/button";
 import { Cover } from "../../../shared/ui/media";
 import { cx } from "../../../shared/ui/cx";
@@ -10,7 +11,7 @@ import type { TrackRow } from "../model/libraryApi";
 import type { LibraryListState } from "../model/useLibrary";
 
 /** The Library's table with its loading, empty and error states. */
-const addedText = (ms: number): string => (ms === 0 ? "" : new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }));
+const addedText = (ms: number): string => (ms === 0 ? "" : dateText(ms));
 
 type RowsProps = { tracks: readonly TrackRow[]; selected: ReadonlySet<string>; onToggle: (id: string) => void; onToggleAll: () => void; onEdit: (track: TrackRow) => void; openId: string | null };
 
