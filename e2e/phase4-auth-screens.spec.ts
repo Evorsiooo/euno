@@ -35,6 +35,8 @@ test.describe("sign in", () => {
 
     await page.unroute("**/api/auth/sign-in");
     await answerWith(page, "/api/auth/sign-in", OK_DJ);
+    // As after signing out: a remembered sign-in would be sent straight on.
+    await page.evaluate(() => window.localStorage.clear());
     await openPage(page, "/sign-in", { width: 375 }, "light");
     await fill(page, "Username", "dj");
     await fill(page, "Password", "a long enough password");
