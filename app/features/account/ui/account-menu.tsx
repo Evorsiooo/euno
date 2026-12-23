@@ -50,7 +50,7 @@ export function AccountMenu({ onNavigate, compact = false }: { onNavigate: (path
             <Link key={shell.path} label={shell.label} path={shell.path} onNavigate={onNavigate} />
           ))}
         {/* A listener has no other menu to change it from. */}
-        {session.role === "listener" && session.username !== null ? <ChangePasswordDialog /> : null}
+        {session.role === "listener" && session.username !== null ? <ChangePasswordDialog labelled /> : null}
         <Button variant="quiet" onClick={leave}>
           Sign out
         </Button>
