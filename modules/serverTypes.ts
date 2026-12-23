@@ -30,6 +30,13 @@ export interface ModuleIngest {
   addTracks(playlistId: string, trackIds: readonly string[]): Promise<{ readonly result: "done"; readonly added: number } | { readonly result: "invalid" | "limit" | "not_found" }>;
 }
 
+/** Keeps a secret a module must store, such as an address with a token in it, unreadable in the database. */
+export interface ModuleVault {
+  seal(value: string): Promise<string>;
+  /** Null when it cannot be opened, for example after the server's secret changed. */
+  unseal(sealed: string): Promise<string | null>;
+}
+
 /** What the app hands a module's routes. A module reaches nothing else. */
 export interface ModuleContext {
   readonly database: Database;
@@ -50,6 +57,7 @@ export interface ModuleContext {
   readonly readSettings: <T>(group: SettingsGroup<T>) => Promise<T>;
   readonly queue: ModuleQueue;
   readonly ingest: ModuleIngest;
+  readonly vault: ModuleVault;
   /** The cover pictures of Library tracks. A track without one is left out. */
   readonly coverUrls: (ids: readonly string[]) => Promise<ReadonlyMap<string, string>>;
   /** True when optional writes of this size should be skipped: the database is near a usage limit. */
@@ -101,6 +109,15 @@ export interface ServerModule {
    * while the module is off.
    */
   routes?<TBindings>(context: ModuleContext): readonly RegisteredRoute<TBindings>[];
+  /**
+   * Work that nothing asks for by name, such as noticing that the song changed. There is no timer: it runs, after
+   * the answer, when a request under one of these paths has been answered while the module is on. It must keep
+   * itself cheap and rare, and must not throw.
+   */
+  readonly background?: {
+    readonly paths: readonly string[];
+    create(context: ModuleContext): () => Promise<void>;
+  };
   /** What this module offers to other modules while it is on. */
   signals?(context: ModuleContext): ModuleSignals;
 }

@@ -1,10 +1,11 @@
 import { z } from "zod";
-import type { ServerModule, ModuleContext, ModuleIngest, ModuleQueue, ModuleSignals } from "../modules/serverTypes";
+import type { ServerModule, ModuleContext, ModuleIngest, ModuleQueue, ModuleSignals, ModuleVault } from "../modules/serverTypes";
 import { activeModules } from "../modules/registry";
 import type { Migration } from "../platform/db/migrator";
 import { hasPermission } from "../platform/contracts";
 import type { SettingsGroup } from "../platform/settings";
 import type { AppServices } from "./app";
+import { seal, unseal } from "../platform/adapters/storage";
 import { usageGate } from "./usageGate";
 import { defineRoute, jsonError, type RegisteredRoute } from "./http/defineRoute";
 import { routeRateLimit } from "./routes/rateLimitSeed";
@@ -50,6 +51,25 @@ export async function moduleLimit(
   return (values[field] as { maxRequests: number; windowSeconds: number } | undefined) ?? null;
 }
 
+/**
+ * Starts the after-request work of the modules that watch this path. Each module's runner is made once, so it can
+ * remember when it last looked.
+ */
+export function moduleBackground(services: AppServices, modules: readonly ServerModule[], queue: ModuleQueue, vault: ModuleVault): (path: string) => Promise<void> {
+  const runners = new Map<string, () => Promise<void>>();
+  return async (path) => {
+    const due = modules.filter((module) => module.background?.paths.some((prefix) => path.startsWith(prefix)));
+    if (due.length === 0) return;
+    const on = new Set((await onNow(services, modules)).map((module) => module.manifest.id));
+    for (const { manifest, background } of due) {
+      if (background === undefined || !on.has(manifest.id)) continue;
+      let run = runners.get(manifest.id);
+      if (run === undefined) runners.set(manifest.id, (run = background.create(moduleContext(services, modules, undefined, { queue, vault }))));
+      await run().catch((error: unknown) => console.error(`euno: module ${manifest.id} background work failed`, error instanceof Error ? error.message : "unknown_error"));
+    }
+  };
+}
+
 /** A context asked for outside a request has no sender to name. */
 const noSender: ModuleContext["senderKey"] = () => Promise.reject(new Error("no request to take a sender from"));
 
@@ -57,6 +77,12 @@ const noSender: ModuleContext["senderKey"] = () => Promise.reject(new Error("no 
 const NO_QUEUE: ModuleQueue = { show: () => Promise.resolve(null), append: () => Promise.resolve(false), playNext: () => Promise.resolve("unavailable") };
 
 const NO_COVERS: ModuleContext["coverUrls"] = () => Promise.resolve(new Map());
+
+/** Seals with the server's secret. Without one nobody can sign in, so nothing secret can be handed in either. */
+export const vaultOf = (secret: string | null): ModuleVault => ({
+  seal: (value) => (secret === null ? Promise.reject(new Error("no server secret to seal with")) : seal(secret, value)),
+  unseal: (sealed) => (secret === null ? Promise.resolve(null) : unseal(secret, sealed)),
+});
 
 const unwired = () => Promise.reject(new Error("this host wires no way to add music"));
 const NO_INGEST: ModuleIngest = { isAdmin: unwired, record: unwired, isLocalAccount: unwired, limits: unwired, start: unwired, finish: unwired, playlists: unwired, createPlaylist: unwired, addTracks: unwired };
@@ -66,10 +92,11 @@ export interface ModuleHost {
   readonly queue?: ModuleQueue;
   readonly coverUrls?: ModuleContext["coverUrls"];
   readonly ingest?: ModuleIngest;
+  readonly vault?: ModuleVault;
 }
 
 export function moduleContext(services: AppServices, modules: readonly ServerModule[], senderKey = noSender, host: ModuleHost = {}): ModuleContext {
-  const { queue = NO_QUEUE, coverUrls = NO_COVERS, ingest = NO_INGEST } = host;
+  const { queue = NO_QUEUE, coverUrls = NO_COVERS, ingest = NO_INGEST, vault = vaultOf(null) } = host;
   const context: ModuleContext = {
     senderKey,
     describeTracks: async (ids) => {
@@ -85,6 +112,7 @@ export function moduleContext(services: AppServices, modules: readonly ServerMod
       return rows[0]?.title ?? null;
     },
     queue,
+    vault,
     coverUrls,
     ingest,
     database: services.usage.database,
