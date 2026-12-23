@@ -24,3 +24,7 @@ The builder's Listeners screenshots at 1280 and 375, light and dark: nothing bro
 1. The totals are read on opening the page and on changing the period; only "Listening now" is read again, from its own small route.
 2. How often it is read again is the module setting `refreshSeconds` (starting value 60 seconds).
 The page and the docs now say that replays are not counted.
+
+## Re-checks by the same independent reviewer
+- At 22a9f15: **PASS**. Both blockers fixed. Note: if the first "Listening now" read fails, the figure stays "–" until a reload.
+- At 999d03e (merge with main, and the Modules page browser test now expecting the shipped module): **PASS**, merge once both browser runs are green.
