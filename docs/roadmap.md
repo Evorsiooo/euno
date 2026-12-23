@@ -362,22 +362,22 @@ Open review findings for step 3:
 - [x] Overview shows the "Update available" notice (UX5.1)
 
 #### Whole phase and carried items
-- [ ] Every data screen has loading, empty (first run and no match), filled and error states with the listed timings (UX1, DG3)
+- [ ] Every data screen has loading, empty (first run and no match), filled and error states with the listed timings (UX1, DG3) Built: the data screens use the shared loading, empty and error blocks, which show nothing for the first second; the failure texts that had no browser test have one (`e2e/phase4-states.spec.ts`). To be checked screen by screen by a reviewer.
 - [x] Studio, upload, Admin code is loaded only when needed, so listeners never download it (ADR3.1) (no phase named) Built: those screens are fetched when opened. An account known to be a listener's does not fetch the Studio's On air bar either (it may once, right after signing in) (R pr-155).
 - [x] A test scans UI strings for forbidden words, not only server messages (ADR4.6) Built for the screens a visitor, listener or signed-out person sees.
 - [x] A request id in server logs that a signed-out person can quote; one logger (ADR4.6, DG4, RM P2 step 12) (no phase named) The sign-in, setup and reset screens show it when the server fails.
 - [x] Digits of equal width for timers, BPM and meters (UX2, DG6)
-- [ ] `light-dark()` works or has a fallback on the oldest supported browsers (DG11) Checked 2026-12-23: the built CSS still uses `light-dark()` as written, with no fallback.
+- [ ] `light-dark()` works or has a fallback on the oldest supported browsers (DG11) Built: the production build rewrites it for browsers from Chrome 111, Safari 16.4 and Firefox 128, checked in CI. Not tried on a real old browser.
 - [x] Font licence text ships with the build (DG11) (no phase named)
 - [ ] Focus ring contrast, 8 px spacing and dark overlays covered by tests; lint catches raw values in inline `style` (R phase-3-final) Built: focus-ring contrast on every fill around a control (the ink save bar has its own ring colour), the dialog backdrop in both themes, and lint for hand-written colours and sizes in `style`. The 8 px spacing is checked for buttons side by side on the showcase, the public home and a settings page (`e2e/phase3-layout.spec.ts`); stacked list rows and tab strips are not measured.
-- [ ] A screen-reader pass on new screens (DG1, DG8)
-- [ ] Every new screen has screenshots at 320, 375, 768 and 1280 px and a keyboard-only run (DG8)
+- [ ] A screen-reader pass on new screens (DG1, DG8) Checked so far without a real screen reader (2026-12-23): in Chromium, every screen state the Phase 4 browser tests reach was scanned for controls, dialogs, images and tables without names, and for a main landmark and a heading. One gap (the embed frame had no main landmark) is fixed. Open: a pass with a real screen reader.
+- [ ] Every new screen has screenshots at 320, 375, 768 and 1280 px and a keyboard-only run (DG8) Built: a keyboard-only Tab walk ran over the same states (2026-12-23) and found no control it could not reach and no missing focus ring of the app's own (date and audio fields draw the browser's). Screenshots at the four widths were taken from the layout tests. To be checked by a reviewer.
 - [x] Player clock uses several round-trip-filtered samples and a monotonic offset, not one reading (F1, RM P2) (no phase named)
 - [x] The player passes the browser engine profile, so the WebKit seek guard and Firefox coarse nudging run (F1) (no phase named)
 - [x] Shows and the schedule are keyed by channel (F1, ADR4.1) (no phase named)
 - [x] Remaining hardcoded tuning numbers become admin settings, such as the reseek threshold and calendar tick (ADR3.5) (no phase named) Built: the screen timings are the `screenTiming` group (the drift and calendar values named here included).
 - [x] `/api/clock` does no database work, including the cross-site policy read (ADR4 notes) (no phase named) Public reads no longer read the `http` setting at all.
-- [ ] Long text and reduced motion on new blocks: added to the showcase (DG11)
+- [ ] Long text and reduced motion on new blocks: added to the showcase (DG11) Built: the list, form, strip and timetable blocks are on the showcase; unbroken text in strips and picture labels now wraps. Blocks that cut long text on purpose carry short words there. Open: on a touch tablet a timetable block of an hour or less is under 44 px high.
 - [x] Node host: serves the built pages, compresses text or says the proxy must, Dockerfile mentions `CLIENT_ADDRESS_HEADER` (RM P2 step 8, R pr-90, R phase-2-final)
 - [ ] `/api/clock` request volume limited or reduced (RM P2 step 12) Reduced by two admin settings already: how many readings one sync takes (seed 3) and how old a reading may get (seed 5 minutes), so a playing listener asks about 3 times in 5 minutes, plus after a wake. No per-visitor limit: counting it would be a database write per call.
 - [ ] Coordinator contract separates leases and rate limits; cacheable routes and key derivation failures handled; duplicate helpers removed; adapter batch cap below 100 works (RM P2 step 12) Built: leases and rate limits are separate contracts, a failure to work out a limit is handled like a failing limiter, and there is one SHA-256 helper. The writes whose size depends on the work (playlist tracks, play history, picture references) are split to the database's cap (`platform/db/batchInParts.ts`); a usage limit change over the cap is refused, and so is a migration larger than the cap.
@@ -387,7 +387,7 @@ Open review findings for step 3:
 - [ ] `@euno/client` full headless toolkit (F2, ADR3.1) (no phase named)
 - [x] `INTEGRATING.md` guide for building a custom player over the API (F2) (no phase named) The voice needs the provider's library and is left to the iframe player until the toolkit above exists.
 - [ ] A setup script or page per host that prints the manual steps left: Cloudflare part (ADR3.4) (other hosts are under Host Tests) Built: `npm run setup:cloudflare`.
-- [ ] CLA text and bot before the first outside pull request (ADR1.1) (no phase named) Built: the text, [CLA.md](../CLA.md), not reviewed by a lawyer. Open: the bot.
+- [ ] CLA text and bot before the first outside pull request (ADR1.1) (no phase named) Built: the text, [CLA.md](../CLA.md), not reviewed by a lawyer, and the bot (`.github/workflows/cla.yml`, tested against a stand-in for GitHub). Not tried on a real outside pull request.
 - [x] README, AGENTS.md and CONTRIBUTING.md status matches the code (AGENTS)
 
 #### Phase 4 exit gate

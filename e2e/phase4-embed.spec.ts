@@ -27,6 +27,7 @@ test("shows the track and the mode, with an Open station link", async ({ page })
   await expect(player).toContainText("Slow Morning");
   await expect(player).toContainText("Auto-DJ");
   await expect(player.getByRole("link", { name: "Open station" })).toHaveAttribute("target", "_blank");
+  await expect(page.getByRole("main")).toHaveCount(1);
 });
 
 test("live shows the On air badge in words", async ({ page }) => {
