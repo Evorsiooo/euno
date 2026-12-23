@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
+import { cx } from "./cx";
 
 /* An overview is a centred column of named groups, each a short list in one box. No lines run across the page. */
 
-export function Group({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+export function Group({ title, action, children, className }: { title: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section aria-label={title} className="flex min-w-0 flex-col gap-2">
+    <section aria-label={title} className={cx("flex min-w-0 flex-col gap-2", className)}>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <h2 className="min-w-0 text-body font-semibold break-anywhere">{title}</h2>
         {action === undefined ? null : <span className="ml-auto flex min-w-0">{action}</span>}
