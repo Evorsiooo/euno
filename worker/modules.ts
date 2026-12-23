@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { AutoDjAdjustment, ServerModule, ModuleApi, ModuleContext, ModuleIngest, ModuleQueue, ModuleSignals, ModuleVault } from "../modules/serverTypes";
+import type { AutoDjAdjustment, AutoDjFill, ServerModule, ModuleApi, ModuleContext, ModuleIngest, ModuleQueue, ModuleSignals, ModuleVault } from "../modules/serverTypes";
 import { activeModules } from "../modules/registry";
 import { SqlPlayHistoryStore } from "../platform/adapters/history";
 import { SqlLibraryStore } from "../platform/adapters/library/SqlLibraryStore";
@@ -107,12 +107,12 @@ async function mayListen(services: AppServices, modules: readonly ServerModule[]
 }
 
 /** How the switched-on modules change the Auto-DJ's picking. A module that fails changes nothing: the music goes on. */
-export async function moduleAdjustments(services: AppServices, modules: readonly ServerModule[], nowUtcMs: number): Promise<readonly AutoDjAdjustment[]> {
+export async function moduleAdjustments(services: AppServices, modules: readonly ServerModule[], fill: AutoDjFill): Promise<readonly AutoDjAdjustment[]> {
   const context = moduleContext(services, modules);
   const found = await Promise.all(
     (await onNow(services, modules)).map(async (module) => {
       try {
-        return (await module.autoDj?.(context, nowUtcMs)) ?? null;
+        return (await module.autoDj?.(context, fill)) ?? null;
       } catch (error) {
         logError("module_auto_dj_error", error);
         return null;

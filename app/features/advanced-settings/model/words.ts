@@ -50,6 +50,10 @@ const MODULE_LABELS: Readonly<Record<string, string>> = {
   countryHeaderName: "Country header set by your proxy (leave empty on Cloudflare)",
   copyrightContact: "Copyright contact shown on the home page",
   claimsListed: "Most complaints listed",
+  likesPercent: "How much likes and dislikes count (percent, 0 ignores them)",
+  busyHourBoostPercent: "Extra weight for likes in busy hours (percent)",
+  busyHourDays: "Days looked at to find the busy hours",
+  votesBeforeTrusted: "Caution with few votes (higher needs more votes to matter)",
 };
 
 const LABELS: Readonly<Record<string, string>> = {

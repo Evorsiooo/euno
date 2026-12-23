@@ -278,7 +278,7 @@ export function createApp(
   const replayVoice = createReplayVoice(services);
   const publicReplays = createPublicReplays(services, async (ids) => (await library.coverUrls?.(ids)) ?? new Map<string, string>());
   const studioCohosts = createStudioCohosts(services);
-  const autoDj = createAutoDjRuntime(services, images, history, (nowUtcMs) => moduleAdjustments(services, modules, nowUtcMs));
+  const autoDj = createAutoDjRuntime(services, images, history, (fill) => moduleAdjustments(services, modules, fill));
   const desk = createDeskAir(services, library, history, async (id) => (await accounts?.service.describeAccount(id))?.username ?? "");
   const nowPlaying = createNowPlayingRuntime(services, autoDj, desk);
   // A deleted track also leaves what is about to play.
