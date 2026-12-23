@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { analyticsServerModule } from "../../modules/analytics/server";
 import { recordBeat } from "../../modules/analytics/server/store";
-import { allowedByCaps, hasCaps, type PlayCaps } from "../../modules/compliance/separation";
+import { allowedByCaps, capped, hasCaps, type PlayCaps } from "../../modules/compliance/separation";
 import { complianceServerModule } from "../../modules/compliance/server";
 import { anyOpen, claim, openSongs, waiting } from "../../modules/requests/server/store";
 import { SERVER_MODULES } from "../../modules/server";
@@ -60,6 +60,16 @@ describe("play limits", () => {
   it("never leave nothing to play", () => {
     const only = [candidate("a", "x")];
     expect(allowedByCaps(only, [song("a", "x", 1), song("a", "x", 2), song("a", "x", 3), song("a", "x", 4)], NOW, us)).toEqual(only);
+  });
+
+  it("give way before the song on air plays twice in a row", () => {
+    // Album "b" is full, so the limits alone would leave only the song on air.
+    const history = [song("a", "x", 1), song("b", "y", 10), song("b", "y", 20), song("b", "y", 30), song("b", "y", 40)];
+    let offered: readonly string[] = [];
+    const spy = { id: "spy", selectNextTrack: (context: { candidates: readonly TrackCandidate[] }) => ((offered = names(context.candidates)), null) };
+    const context = { candidates: two, history, nowUtcMs: NOW, currentTrack: two[0]! };
+    capped(spy, us).selectNextTrack(context as unknown as Parameters<ReturnType<typeof capped>["selectNextTrack"]>[0]);
+    expect(offered).toEqual(["b"]);
   });
 });
 

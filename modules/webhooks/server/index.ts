@@ -14,7 +14,7 @@ import * as store from "./store";
 const noStore = { headers: { "cache-control": "no-store" } };
 const id = z.string().min(1).max(64);
 const events = z.array(z.enum(EVENTS)).min(1).max(EVENTS.length);
-/** A public `https` address. Names are not looked up, so this stops addresses written as private ones. */
+/** A public `https` address. This stops addresses written as private ones; a name is looked up when it is called (hosts/node/publicFetch.ts). */
 const url = z.string().max(500).refine((value) => {
   try {
     const parsed = new URL(value);
@@ -121,18 +121,19 @@ function routes<TBindings>(context: ModuleContext, fetcher: Fetcher): readonly R
   ];
 }
 
-export function createWebhooksModule(fetcher: Fetcher): ServerModule {
+/** `fetcher` only in a test; the app uses the host's way of calling a typed address. */
+export function createWebhooksModule(fetcher?: Fetcher): ServerModule {
   return {
     manifest,
     settings: webhooksSettings,
     migrations: store.MIGRATIONS,
-    routes: <TBindings>(context: ModuleContext) => routes<TBindings>(context, fetcher),
+    routes: <TBindings>(context: ModuleContext) => routes<TBindings>(context, fetcher ?? context.fetchPublic),
     background: {
       // What listeners, DJs and admins already ask for while the station is in use.
       paths: ["/api/timeline", "/api/now-playing", "/api/studio/", "/api/admin/"],
-      create: (context) => createChecker(context, fetcher),
+      create: (context) => createChecker(context, fetcher ?? context.fetchPublic),
     },
   };
 }
 
-export const webhooksServerModule = createWebhooksModule((target, init) => fetch(target, init));
+export const webhooksServerModule = createWebhooksModule();

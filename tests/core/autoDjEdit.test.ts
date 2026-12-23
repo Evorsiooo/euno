@@ -184,6 +184,14 @@ describe("dropping deleted tracks", () => {
     expect(starts(after)).toEqual([...starts(after)].sort((a, b) => a - b));
   });
 
+  it("does not leave a song next to itself where a gap closes", () => {
+    const two = input({ tracks: [track("a"), track("b")], separation: { trackSeparationMs: 0, artistSeparationMs: 0, albumSeparationMs: 0 } });
+    const before = advanceTimeline(EMPTY_AUTO_DJ_STATE, two).state;
+    const gone = before.items[1]!.item.trackId;
+    const after = editTimeline(before, { type: "drop", trackIds: [gone] }, { channelId: "default", nowUtcMs: AT, delayMs: DELAY, mix: two.mix })!;
+    expect(after.items).toEqual([before.items[0]]);
+  });
+
   it("cuts the one on air, and does nothing for a track that is not queued", () => {
     const before = filled();
     const onAir = before.items[0]!.item.trackId;

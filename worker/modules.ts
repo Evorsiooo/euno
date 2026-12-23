@@ -176,6 +176,7 @@ export function moduleContext(services: AppServices, modules: readonly ServerMod
   const library = new SqlLibraryStore(services.usage.database);
   const history = new SqlPlayHistoryStore(services.usage.database);
   const context: ModuleContext = {
+    fetchPublic: services.publicFetch ?? ((url, init) => fetch(url, init)),
     senderKey,
     voice: voiceFor(services),
     describeTracks: async (ids) => {

@@ -56,7 +56,16 @@ export function allowedByCaps(
 export function capped(selector: TrackSelector, caps: PlayCaps): TrackSelector {
   return {
     id: `${selector.id}+caps`,
-    selectNextTrack: (context: TrackSelectionContext) =>
-      selector.selectNextTrack({ ...context, candidates: allowedByCaps(context.candidates, context.history, context.nowUtcMs, caps) }),
+    selectNextTrack: (context: TrackSelectionContext) => {
+      const allowed = (from: readonly TrackCandidate[]) => allowedByCaps(from, context.history, context.nowUtcMs, caps);
+      let candidates = allowed(context.candidates);
+      const current = context.currentTrack?.trackId;
+      // The caps never leave only the song on air while there is another song: a cap gives way before a song repeats.
+      if (candidates.every((track) => track.isJingle || track.trackId === current)) {
+        const others = context.candidates.filter((track) => track.trackId !== current);
+        if (others.some((track) => !track.isJingle)) candidates = allowed(others);
+      }
+      return selector.selectNextTrack({ ...context, candidates });
+    },
   };
 }
