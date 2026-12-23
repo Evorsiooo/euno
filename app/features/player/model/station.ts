@@ -4,6 +4,7 @@ import { field } from "../../../entities/session/json";
 import { requestLimit } from "../../../entities/session/requestLimit";
 import type { PlayerSources } from "./playbackSession";
 import { playerSettingsFromAnswer } from "./playerSettings";
+import { tracksFromAnswer } from "./tracks";
 import { configurePlayer, endPlayerCheck, playerChannelId, setPlayerOnAir, startPlayerCheck, type TrackInfo } from "./runtime";
 
 /** Used until the public settings answer; the same starting value as the server's `player.offAirRecheckMs`. */
@@ -14,6 +15,8 @@ export const OFF_AIR_RECHECK_MAX_MS = 600_000;
 // The station's own longest wait, once its settings were read; the show check off air waits by it too.
 let stationLongestMs = OFF_AIR_RECHECK_MAX_MS;
 export const longestOffAirWaitMs = (): number => stationLongestMs;
+
+export { tracksFromAnswer };
 
 export type StationReads = {
   readonly fetch?: typeof fetch;
@@ -26,22 +29,6 @@ async function getJson(run: typeof fetch, path: string, signal: AbortSignal, fre
   if (response.status !== 200) throw new Error("unavailable");
   const body: unknown = await response.json();
   return body;
-}
-
-/** The text listeners may see for each track of one timeline answer. Exported for tests. */
-export function tracksFromAnswer(body: unknown): ReadonlyMap<string, TrackInfo> {
-  const out = new Map<string, TrackInfo>();
-  const tracks = field(body, "tracks");
-  if (typeof tracks !== "object" || tracks === null) return out;
-  for (const [id, value] of Object.entries(tracks)) {
-    const title = field(value, "title");
-    if (typeof title !== "string" || title.trim() === "") continue;
-    const artist = field(value, "artist");
-    const album = field(value, "album");
-    const coverUrl = field(value, "coverUrl");
-    out.set(id, { title, artist: typeof artist === "string" ? artist : "", album: typeof album === "string" ? album : "", coverUrl: typeof coverUrl === "string" ? coverUrl : null });
-  }
-  return out;
 }
 
 // The two newest answers: the track on air may already have left the newest one. Kept outside a connection, because a

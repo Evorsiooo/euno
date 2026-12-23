@@ -16,7 +16,7 @@
 - **API:** **Hono** on Web-standard `Request`/`Response`/`fetch`, framework-neutral.
 - **UI (planned, Phase 3; none built yet):** **React + Vite** client-routed SPA from static assets (no Worker CPU for static navigation); persistent player shell; Admin, `Prepare` and Studio views lazy-loaded so listeners never download studio code.
 - **Database:** **SQLite dialect with Drizzle ORM**, one schema for every host.
-- **Headless/embed:** public API served with the cross-origin policy in ADR 0004 (decision 5; built in Phase 2 step 5; the iframe player widget is Phase 4 step 3), embeddable `<iframe>` player and `@euno/client` SDK (`INTEGRATING.md`); parameterized by `stationId` / `channelId`.
+- **Headless/embed:** public API served with the cross-origin policy in ADR 0004 (decision 5; built in Phase 2 step 5; the iframe player widget is Phase 4 step 3), embeddable `<iframe>` player and `@euno/client` SDK (`INTEGRATING.md`; `@euno/client/player` is the built-in player without its screens: it imports the headless `model/` code of the player and voice features, so there is one engine, not two); parameterized by `stationId` / `channelId`.
 
 ### 2. Serverless by design, many hosts
 

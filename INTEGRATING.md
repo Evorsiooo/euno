@@ -30,7 +30,7 @@ Your own page can read what is on air without the iframe:
 GET https://radio.example.com/api/now-playing
 ```
 
-It answers with JSON: `mode` (`live`, `auto_dj` or `offline`), `voiceLive`, and `track` (`title`, `artist`, `album`, `durationMs`, `startedAtUtcMs` and, when there is one, `coverUrl`; or `null`). It is public, cached and open to every website, so reading it from a page needs no sign-in. Most requests are answered from the cache, but a request that reaches the station's server still counts against a free hosting plan, so please read it no more often than every 15 seconds, and only while your page is visible. A longer interval protects the free plan. A query string does not change the answer.
+It answers with JSON: `nowPlaying`, holding `mode` (`live`, `auto_dj` or `offline`), `voiceLive`, and `track` (`title`, `artist`, `album`, `durationMs`, `startedAtUtcMs` and, when there is one, `coverUrl`; or `null`). It is public, cached and open to every website, so reading it from a page needs no sign-in. Most requests are answered from the cache, but a request that reaches the station's server still counts against a free hosting plan, so please read it no more often than every 15 seconds, and only while your page is visible. A longer interval protects the free plan. A query string does not change the answer.
 
 ## The schedule and up next
 
@@ -40,9 +40,37 @@ GET https://radio.example.com/api/schedule
 
 It answers with JSON: `timeZone`, `serverTimeUtcMs`, and `shows`, the shows from today for the next days in start order. Each has `showId`, `title`, `description`, `hosts`, `artworkUrl`, `startUtcMs` and `endUtcMs`. The first show whose `startUtcMs` is later than now is the next one. It is public, cached and open to every website. Read it once when your page loads, not on a timer.
 
+## The headless client
+
+For a page or app with its own design, `@euno/client` does the work. It is in this repository (`packages/client`) and is not published to a package registry. `npm run build:client` writes it to `dist/sdk/` as plain browser files; copy that folder to your website.
+
+```js
+import { createEunoClient } from "./sdk/index.js";
+import { createEunoPlayer } from "./sdk/player.js";
+
+const station = createEunoClient({ baseUrl: "https://radio.example.com" });
+const { nowPlaying } = await station.getNowPlaying(); // also getSchedule, getRecentHistory, getReplays, getReplay
+
+const player = createEunoPlayer({ baseUrl: "https://radio.example.com" });
+playButton.onclick = () => player.play(); // browsers start sound only from a click or tap
+player.subscribe(() => {
+  const { status, track, live, voiceBlocked, idlePrompt } = player.getState();
+  // show them; call player.resumeVoice() or player.confirmListening() from a click when asked
+});
+```
+
+It is the station's own player without the screens: same timing, crossfades, DJ desk, jingle pads and live voice. `pause`, `setVolume` and `destroy` do what they say. Pass `voice: false` to leave the voice out.
+
+Before it works from another website:
+
+- **Music:** the storage that holds the audio files must allow your website's address in its cross-origin (CORS) rule, or the browser plays silence or nothing.
+- **Voice:** your website's address must be in the station's `http.allowedOrigins` admin setting. With the station's bot check on, voice is not available to other websites.
+
+It has not been tried from a real second website, on a real phone, or with a real voice provider (UNKNOWN). Replays can be listed and read but the client does not play them.
+
 ## Building your own player
 
-You can play the station in your own page or app with the same public reads the built-in player uses. None needs a sign-in, and any website may call them.
+Without the client, or outside a browser, you can use the same public reads the built-in player uses. None needs a sign-in, and any website may call them.
 
 | Read | What it gives |
 |---|---|
@@ -62,7 +90,7 @@ You can play the station in your own page or app with the same public reads the 
 
 **Live shows.** While a DJ is live, `/api/studio/sync` answers `live: true` with a `snapshot` and recent `commands`, and `nextPollSeconds`: wait that long before asking again. A queue change shows as a higher `snapshot.queueSeq`: read the timeline again. The DJ desk (decks and crossfader in the snapshot, files in `deskTracks`) takes real work to copy; a simple player can ignore it and stays on the timeline, which is then not what the other listeners hear.
 
-**The DJ's voice** is carried by whichever voice provider the station uses, so it needs that provider's browser library. A player of your own plays the music without it; use the iframe player where voice matters. A headless toolkit that does this for you is not built yet.
+**The DJ's voice** is carried by whichever voice provider the station uses, so it needs that provider's browser library. A player of your own plays the music without it; use the iframe player where voice matters. The headless client above does this for you.
 
 Be gentle: cached answers are cheap, but every request that reaches the station counts against a free hosting plan. Do not add made-up query strings, and stop asking while your page is hidden.
 

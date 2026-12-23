@@ -109,6 +109,8 @@ jobs:
       # The oldest browsers Euno serves do not know light-dark(); the build must have rewritten it.
       - run: "! grep -rq 'light-dark(' dist/client/assets --include='*.css'"
       - run: npm run build:no-modules
+      # The headless client for other websites must bundle on its own.
+      - run: npm run build:client
       # The Node host bundle (the container's entry point); it needs no account either.
       - run: npm run build:node
       # `wrangler deploy --dry-run` only packages the bundle; it needs no

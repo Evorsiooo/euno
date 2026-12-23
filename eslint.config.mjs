@@ -188,7 +188,8 @@ export default tseslint.config(
             },
             {
               from: { element: { type: "packages-client" } },
-              allow: { to: { element: { types: ["core", "packages-client"] } } },
+              // The headless player is the built-in player without its screens (ADR 0003): one engine, not two.
+              allow: { to: { element: { types: ["core", "packages-client", "app-entities", "app-features-model"] } } },
             },
             {
               from: { element: { type: "worker-http" } },

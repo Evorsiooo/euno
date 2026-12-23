@@ -4,6 +4,9 @@ import {
   type ClockPingSample,
   type ClockSyncSnapshot,
 } from "../../../core";
+import { createPublicReads, readObjectFields, type PublicReads } from "./reads";
+
+export type * from "./reads";
 
 /**
  * `@euno/client` headless TypeScript SDK (ADR 0003).
@@ -73,7 +76,7 @@ export class EunoClientError extends Error {
   }
 }
 
-export interface EunoClient {
+export interface EunoClient extends PublicReads {
   readonly baseUrl: string;
   readonly channelId: string;
   getHealth(signal?: AbortSignal): Promise<HealthStatusPayload>;
@@ -85,13 +88,6 @@ export interface EunoClient {
    * timing and returns the lowest-RTT `ClockSyncSnapshot`, or `null` if all samples fail.
    */
   syncClock(sampleCount?: number, signal?: AbortSignal): Promise<ClockSyncSnapshot | null>;
-}
-
-function readObjectFields(value: unknown): Map<string, unknown> | null {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return null;
-  }
-  return new Map<string, unknown>(Object.entries(value));
 }
 
 function isStationSettingsPayload(value: unknown): value is StationSettingsPayload {
@@ -236,6 +232,11 @@ export function createEunoClient(config: EunoClientConfig): EunoClient {
     return fetchValidatedJson(`${normalizedBaseUrl}/api/station-settings`, "Station settings", isStationSettingsPayload, externalSignal);
   }
 
+  function read<T>(path: string, label: string, guard: (value: unknown) => value is T, signal?: AbortSignal): Promise<T> {
+    return fetchValidatedJson(`${normalizedBaseUrl}${path}`, label, guard, signal);
+  }
+  const publicReads = createPublicReads(read, channelId);
+
   async function collectClockSample(externalSignal?: AbortSignal): Promise<ClockPingSample | null> {
     try {
       const clientSendMonoMs = Math.trunc(performance.now());
@@ -289,6 +290,7 @@ export function createEunoClient(config: EunoClientConfig): EunoClient {
     channelId,
     getHealth,
     getClock,
+    ...publicReads,
     getStationSettings,
     syncClock,
   };

@@ -53,7 +53,8 @@ describe("energy and the beat", () => {
     expect(tempo.bpm).toBeCloseTo(120, 0);
     expect(Math.abs(tempo.beatOffsetMs! - 200)).toBeLessThan(30);
   });
-  it("is all part of one analysis", () => {
+  // Seconds of analysis: under mutation-test instrumentation it runs past vitest's 5 s default.
+  it("is all part of one analysis", { timeout: 60_000 }, () => {
     const found = analyzeTrack(clicks(0.5, 0.2, 30));
     expect(found.energy).not.toBeNull();
     expect(found.beatOffsetMs).not.toBeNull();
