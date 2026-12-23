@@ -137,7 +137,7 @@ Turn on **Import** in Admin, Settings, Modules and make an access key there. A p
 2. `POST upload/start` with `{"files": [{"hash": "<SHA-256, lowercase hex>", "bytes": 123, "kind": "mp3"}]}` (`mp3` or `m4a`). Each file is answered `exists` (already in the Library, with its `trackId` when known), `upload` (with `uploadId`, `uploadUrl` and `contentType`) or `refused` (with a `reason`).
 3. `PUT` the file to `uploadUrl` with the headers `content-type: <contentType>` and `if-none-match: *`. A 412 means an earlier try already stored it: carry on.
 4. `POST upload/finish` with `{"items": [...]}`. Each item has `uploadId`, `title`, `artist`, `album`, `durationMs`, `bpm`, `energy`, `camelotKey`, `beatOffsetMs`, `integratedLufs` (each of the last five may be `null`), `cues` (`startMs`, `introMs`, `outroMs`, `endMs`, each may be `null`), `isJingle` and `allowLoopMix`. Each item is answered `added` (with its `trackId`) or `failed` (with a `reason`).
-5. Playlists: `GET playlists`; `POST playlists` with `{"name", "mode", "interval", "weight", "jingleMode", "enabled"}`, where `mode` is one of the Library's playlist kinds; `POST playlists/tracks` with `{"id", "trackIds"}`.
+5. Playlists: `GET playlists`; `POST playlists` with `{"name", "mode", "interval", "weight", "jingleMode", "enabled"}`, where `mode` is `general`, `once_per_x_songs`, `once_per_x_minutes`, `sequential` or `fallback`; `POST playlists/tracks` with `{"id", "trackIds"}`.
 
 ## Webhooks
 
