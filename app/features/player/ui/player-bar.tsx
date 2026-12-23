@@ -7,7 +7,7 @@ import { VisuallyHidden } from "../../../shared/ui/visually-hidden";
 import { togglePlayback, useListenerActivity } from "../model/controls";
 import { attachMediaSession, type MediaInfo } from "../model/mediaSession";
 import { currentSession, ensureSession, setPlayerVolume, toggleMute, trackInfoFor, useDeskTrack, usePlayerAvailable, usePlayerPreview, usePlayerChecking, usePlayerSnapshot, usePlayerVolume, setPlayerQuality, usePlayerQuality } from "../model/runtime";
-import { showsPause, statusWords } from "../model/wording";
+import { barMode, showsPause } from "../model/wording";
 import { useNowPlayingHistory } from "./use-now-playing-history";
 import { NowPlayingView, type PlayerView } from "./now-playing-view";
 import { useStillScreen } from "../model/look";
@@ -52,14 +52,13 @@ function BarWords({ view, mode }: { view: PlayerView; mode: string }) {
 
 /** The bar at the bottom of every Public screen. Pure: it shows what it is given. */
 export function PlayerBarView({ view, voice, isAdmin = false, onToggle, onOpen }: { view: PlayerView; voice: VoiceControls; isAdmin?: boolean; onToggle: () => void; onOpen: () => void }) {
-  const words = statusWords(view.status);
   const pause = showsPause(view.status, view.wantsPlay);
   return (
     <section aria-label="Player" className="min-w-0 border-t border-line bg-canvas px-4 py-2 pb-safe">
       <div className="flex min-w-0 items-center gap-3">
         <Button variant="quiet" onClick={onOpen} className="!justify-start !text-fg min-w-0 flex-1 gap-3 !px-0 text-left" aria-label="Open now playing">
           <Cover url={view.coverUrl} />
-          <BarWords view={view} mode={words.mode} />
+          <BarWords view={view} mode={barMode(view.status, voice.status)} />
         </Button>
         {view.status === "failed" ? (
           <Button variant="primary" onClick={onToggle}>
