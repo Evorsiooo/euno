@@ -14,7 +14,7 @@ dist/
 coverage/
 playwright-report/
 test-results/
-reports/
+/reports/
 .stryker-tmp/
 
 # OS & editor artifacts
