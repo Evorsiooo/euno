@@ -245,6 +245,8 @@ export const tracks = sqliteTable(
     createdAtUtcMs: integer("created_at_utc_ms").notNull(),
     /** Title, artist and album folded for searching (`searchText`): SQLite lower-cases plain letters only. */
     searchText: text("search_text").notNull().default(""),
+    /** Taken off the air (a rights complaint, for example): never played to listeners until it is put back. */
+    blocked: integer("blocked").notNull().default(0),
   },
   (table) => [
     check("tracks_duration_check", sql`${table.durationMs} > 0`),

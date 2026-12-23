@@ -1,4 +1,5 @@
-import type { Coordinator, Database, ObjectStorage } from "../platform/contracts";
+import type { TrackSelector } from "../core";
+import type { Coordinator, Database, ObjectStorage, PlayedTrack } from "../platform/contracts";
 import type { RateLimitValue, SettingsGroup } from "../platform/settings/fields";
 import type { CoordinatorRateLimitPolicy, RegisteredRoute } from "../worker/http/defineRoute";
 import type { ModuleManifest } from "./types";
@@ -21,6 +22,34 @@ export interface ModuleContext {
   readonly busy: (costs: Readonly<Record<string, number>>) => Promise<boolean>;
   /** What the switched-on modules offer each other. Ask when needed, not at start: the switches can change. */
   readonly signals: () => Promise<ModuleSignals>;
+  /** Saves a module's own settings, for a button that fills in a ready-made set. */
+  readonly writeSettings: <T>(group: SettingsGroup<T>, value: T) => Promise<void>;
+  readonly library: ModuleLibrary;
+  /** What the station played in `[fromUtcMs, beforeUtcMs)`, newest first, jingles left out. */
+  readonly played: (channelId: string, fromUtcMs: number, beforeUtcMs: number, limit: number) => Promise<readonly PlayedTrack[]>;
+}
+
+export interface ModuleTrack {
+  readonly title: string;
+  readonly artist: string;
+  readonly album: string;
+  /** Taken off the air: never played to listeners until put back. */
+  readonly blocked: boolean;
+}
+
+/** The little a module may know and change about tracks. */
+export interface ModuleLibrary {
+  /** By track id; a track no longer in the Library is absent. */
+  readonly tracks: (ids: readonly string[]) => Promise<ReadonlyMap<string, ModuleTrack>>;
+  /** Takes a track off the air, or puts it back. False when there is no such track. It also leaves what is about to play. */
+  readonly setBlocked: (id: string, blocked: boolean) => Promise<boolean>;
+}
+
+/** How a module changes what the Auto-DJ picks. Asked each time the running order is filled. */
+export interface AutoDjAdjustment {
+  /** How far back `selectNextTrack` needs the play history. */
+  readonly historyMs?: number;
+  wrap(selector: TrackSelector): TrackSelector;
 }
 
 /** How many were listening during one stretch of time. */
@@ -66,6 +95,8 @@ export interface ServerModule {
   routes?<TBindings>(context: ModuleContext): readonly RegisteredRoute<TBindings>[];
   /** What this module offers to other modules while it is on. */
   signals?(context: ModuleContext): ModuleSignals;
+  /** Changes how the Auto-DJ picks while this module is on; null for no change. */
+  autoDj?(context: ModuleContext, nowUtcMs: number): Promise<AutoDjAdjustment | null>;
 }
 
 /**

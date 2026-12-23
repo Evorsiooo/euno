@@ -28,7 +28,8 @@ interface TrackSqlRow extends Record<string, unknown> {
 
 const TRACK =
   "t.id, o.target_id, o.object_key, t.title, t.artist, t.album, t.artist_key, t.album_key, t.duration_ms, t.bpm, t.energy, t.camelot_key, t.integrated_lufs, t.cue_start_ms, t.cue_intro_ms, t.cue_outro_ms, t.cue_end_ms, t.is_jingle, t.allow_loop_mix, t.beat_offset_ms";
-const AUDIO = "JOIN stored_objects o ON o.id = t.stored_object_id";
+/** Also leaves out tracks that were taken off the air. */
+const AUDIO = "JOIN stored_objects o ON o.id = t.stored_object_id AND t.blocked = 0";
 /** Keeps one query below the bound-value limit: three values per playlist at most. */
 const CURSOR_CHUNK = 30;
 /** A library sample comes from this many places, so the same neighbours are not always picked together. */

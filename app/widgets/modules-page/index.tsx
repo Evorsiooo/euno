@@ -48,14 +48,17 @@ function ModuleSettings({ id }: { id: string }) {
   return load === "none" ? null : <GroupForm group={load} title={`${name} settings`} />;
 }
 
-function details(id: string) {
+function Details({ id }: { id: string }) {
+  const [saved, setSaved] = useState(0);
   return (
     <>
-      <ModuleSettings id={id} />
-      <ModuleSlot id="admin.tab" only={id} />
+      <ModuleSettings key={saved} id={id} />
+      <ModuleSlot id="admin.tab" only={id} onSettingsChanged={() => setSaved((n) => n + 1)} />
     </>
   );
 }
+
+const details = (id: string) => <Details key={id} id={id} />;
 
 export function ModulesPage() {
   return <ModulesScreen modules={LISTED} details={details} />;

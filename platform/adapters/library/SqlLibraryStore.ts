@@ -125,6 +125,27 @@ export class SqlLibraryStore implements LibraryStore {
     return row === undefined ? null : toTrack(row);
   }
 
+  /** What a module may know about these tracks; one that is gone is absent. */
+  async brief(ids: readonly string[]): Promise<ReadonlyMap<string, { title: string; artist: string; album: string; blocked: boolean }>> {
+    const found = new Map<string, { title: string; artist: string; album: string; blocked: boolean }>();
+    for (let from = 0; from < ids.length; from += 90) {
+      const part = ids.slice(from, from + 90);
+      const { rows } = await this.db.query<{ id: string; title: string; artist: string; album: string; blocked: number }>(
+        `SELECT id, title, artist, album, blocked FROM tracks WHERE id IN (${part.map(() => "?").join(", ")})`,
+        part,
+      );
+      for (const row of rows) found.set(row.id, { title: row.title, artist: row.artist, album: row.album, blocked: row.blocked !== 0 });
+    }
+    return found;
+  }
+
+  /** False when there is no such track. */
+  async setBlocked(id: string, blocked: boolean): Promise<boolean> {
+    if ((await this.get(id)) === null) return false;
+    await this.db.execute("UPDATE tracks SET blocked = ? WHERE id = ?", [blocked ? 1 : 0, id]);
+    return true;
+  }
+
   async audioOf(id: string): Promise<{ readonly targetId: string; readonly objectKey: string } | null> {
     const result = await this.db.query<{ target_id: string; object_key: string }>(
       "SELECT o.target_id, o.object_key FROM tracks t JOIN stored_objects o ON o.id = t.stored_object_id WHERE t.id = ?",
@@ -134,13 +155,16 @@ export class SqlLibraryStore implements LibraryStore {
     return row === undefined ? null : { targetId: row.target_id, objectKey: row.object_key };
   }
 
-  /** Where the audio of each of these tracks is, in as few queries as the database's limit on values allows. */
+  /**
+   * Where the audio of each of these tracks is, in as few queries as the database's limit on values allows. A track taken
+   * off the air has none, so the studio and replays cannot play it.
+   */
   async audioOfMany(ids: readonly string[]): Promise<ReadonlyMap<string, { readonly targetId: string; readonly objectKey: string }>> {
     const found = new Map<string, { readonly targetId: string; readonly objectKey: string }>();
     for (let from = 0; from < ids.length; from += MAX_VALUES) {
       const part = ids.slice(from, from + MAX_VALUES);
       const result = await this.db.query<{ id: string; target_id: string; object_key: string }>(
-        `SELECT t.id, o.target_id, o.object_key FROM tracks t JOIN stored_objects o ON o.id = t.stored_object_id WHERE t.id IN (${part.map(() => "?").join(", ")})`,
+        `SELECT t.id, o.target_id, o.object_key FROM tracks t JOIN stored_objects o ON o.id = t.stored_object_id WHERE t.id IN (${part.map(() => "?").join(", ")}) AND t.blocked = 0`,
         part,
       );
       for (const row of result.rows) found.set(row.id, { targetId: row.target_id, objectKey: row.object_key });

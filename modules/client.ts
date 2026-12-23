@@ -1,10 +1,11 @@
 import type { ClientModule } from "./clientTypes";
 import { checkModules } from "./registry";
 import { analyticsClientModule } from "./analytics/ui";
+import { complianceClientModule } from "./compliance/ui";
 
 declare const __EUNO_MODULES_ENABLED__: boolean | undefined;
 
 const included = typeof __EUNO_MODULES_ENABLED__ === "boolean" ? __EUNO_MODULES_ENABLED__ : true;
 
 /** The browser part of every module in this version, in the same order as `server.ts`. */
-export const CLIENT_MODULES: readonly ClientModule[] = checkModules(included ? [analyticsClientModule] : []);
+export const CLIENT_MODULES: readonly ClientModule[] = checkModules(included ? [analyticsClientModule, complianceClientModule] : []);

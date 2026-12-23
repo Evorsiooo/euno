@@ -1,11 +1,14 @@
 import { z } from "zod";
-import type { ServerModule, ModuleContext, ModuleSignals } from "../modules/serverTypes";
+import type { AutoDjAdjustment, ServerModule, ModuleContext, ModuleSignals } from "../modules/serverTypes";
 import { activeModules } from "../modules/registry";
+import { SqlPlayHistoryStore } from "../platform/adapters/history";
+import { SqlLibraryStore } from "../platform/adapters/library/SqlLibraryStore";
 import type { Migration } from "../platform/db/migrator";
 import { hasPermission } from "../platform/contracts";
 import type { SettingsGroup } from "../platform/settings";
 import type { AppServices } from "./app";
 import { usageGate } from "./usageGate";
+import { logError } from "./http/log";
 import { defineRoute, jsonError, type RegisteredRoute } from "./http/defineRoute";
 import { routeRateLimit } from "./routes/rateLimitSeed";
 
@@ -50,12 +53,54 @@ export async function moduleLimit(
   return (values[field] as { maxRequests: number; windowSeconds: number } | undefined) ?? null;
 }
 
+/** What the app does for modules that a module cannot do itself. */
+export interface ModuleHooks {
+  /** Takes these tracks out of what is about to play. */
+  readonly dropFromTimeline?: (trackIds: readonly string[]) => Promise<void>;
+}
+
+/** How the switched-on modules change the Auto-DJ's picking. A module that fails changes nothing: the music goes on. */
+export async function moduleAdjustments(services: AppServices, modules: readonly ServerModule[], nowUtcMs: number): Promise<readonly AutoDjAdjustment[]> {
+  const context = moduleContext(services, modules);
+  const found = await Promise.all(
+    (await onNow(services, modules)).map(async (module) => {
+      try {
+        return (await module.autoDj?.(context, nowUtcMs)) ?? null;
+      } catch (error) {
+        logError("module_auto_dj_error", error);
+        return null;
+      }
+    }),
+  );
+  return found.filter((adjustment) => adjustment !== null);
+}
+
 /** A context asked for outside a request has no sender to name. */
 const noSender: ModuleContext["senderKey"] = () => Promise.reject(new Error("no request to take a sender from"));
 
-export function moduleContext(services: AppServices, modules: readonly ServerModule[], senderKey = noSender): ModuleContext {
+export function moduleContext(
+  services: AppServices,
+  modules: readonly ServerModule[],
+  senderKey = noSender,
+  hooks: ModuleHooks = {},
+): ModuleContext {
+  const library = new SqlLibraryStore(services.usage.database);
+  const history = new SqlPlayHistoryStore(services.usage.database);
   const context: ModuleContext = {
     senderKey,
+    library: {
+      tracks: (ids) => library.brief(ids),
+      setBlocked: async (id, blocked) => {
+        if (!(await library.setBlocked(id, blocked))) return false;
+        if (blocked) await hooks.dropFromTimeline?.([id]).catch((error: unknown) => logError("module_drop_error", error));
+        return true;
+      },
+    },
+    writeSettings: async (group, value) => {
+      if (services.settings === undefined || services.settings === null) throw new Error("settings are unavailable");
+      await services.settings.write(group, value);
+    },
+    played: (channelId, fromUtcMs, beforeUtcMs, limit) => history.list({ channelId, includeJingles: false, fromUtcMs, beforeUtcMs, limit }),
     database: services.usage.database,
     coordinator: services.coordinator,
     storage: services.storage ?? null,
@@ -110,9 +155,15 @@ function settingsRoutes<TBindings>(services: AppServices, id: string, group: Set
 }
 
 /** The module's own routes, each behind the switch. A path outside the module's prefix stops the start. */
-function ownRoutes<TBindings>(services: AppServices, modules: readonly ServerModule[], module: ServerModule, senderKey: ModuleContext["senderKey"]): readonly RegisteredRoute<TBindings>[] {
+function ownRoutes<TBindings>(
+  services: AppServices,
+  modules: readonly ServerModule[],
+  module: ServerModule,
+  senderKey: ModuleContext["senderKey"],
+  hooks: ModuleHooks,
+): readonly RegisteredRoute<TBindings>[] {
   const { id, apiPrefix } = module.manifest;
-  return (module.routes?.<TBindings>(moduleContext(services, modules, senderKey)) ?? []).map((route) => {
+  return (module.routes?.<TBindings>(moduleContext(services, modules, senderKey, hooks)) ?? []).map((route) => {
     if (!route.path.startsWith(`${apiPrefix}/`)) throw new Error(`Module ${id} has a route outside ${apiPrefix}: ${route.path}`);
     return {
       ...route,
@@ -123,9 +174,14 @@ function ownRoutes<TBindings>(services: AppServices, modules: readonly ServerMod
 }
 
 /** Every route the modules add to the app. */
-export function createModuleRoutes<TBindings>(services: AppServices, modules: readonly ServerModule[], senderKey: ModuleContext["senderKey"]): readonly RegisteredRoute<TBindings>[] {
+export function createModuleRoutes<TBindings>(
+  services: AppServices,
+  modules: readonly ServerModule[],
+  senderKey: ModuleContext["senderKey"],
+  hooks: ModuleHooks = {},
+): readonly RegisteredRoute<TBindings>[] {
   return modules.flatMap((module) => [
     ...(module.settings === undefined ? [] : settingsRoutes<TBindings>(services, module.manifest.id, module.settings)),
-    ...ownRoutes<TBindings>(services, modules, module, senderKey),
+    ...ownRoutes<TBindings>(services, modules, module, senderKey, hooks),
   ]);
 }
