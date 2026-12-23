@@ -29,4 +29,6 @@ export interface NowPlayingStore {
   /** The last snapshot written for the channel, with the time it was written; null when none was written or the row is damaged. */
   read(channelId: string): Promise<{ readonly snapshot: NowPlayingSnapshot; readonly updatedAtUtcMs: number } | null>;
   write(channelId: string, snapshot: NowPlayingSnapshot, nowUtcMs: number): Promise<void>;
+  /** Like `write`, but in one statement leaves a row whose mode is `live` as it is. For the Auto-DJ. */
+  writeUnlessLive(channelId: string, snapshot: NowPlayingSnapshot, nowUtcMs: number): Promise<void>;
 }

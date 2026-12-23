@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Heading } from "../../shared/ui/heading";
 import { Tabs } from "../../shared/ui/tabs";
 import { BlocksSection } from "./blocks-section";
+import { LevelsSection } from "./levels-section";
 import { TokensSection } from "./tokens-section";
 
 type Theme = "system" | "light" | "dark";
@@ -50,6 +51,7 @@ export default function Showcase() {
       </header>
       <TokensSection />
       <BlocksSection />
+      <LevelsSection />
     </main>
   );
 }

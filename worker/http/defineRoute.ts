@@ -129,6 +129,8 @@ export interface RegisteredRoute<TBindings> {
   readonly auth: AuthPolicy;
   readonly rateLimit: CoordinatorRateLimitPolicy | CacheableReadRateLimitPolicy;
   readonly noDatabase?: true;
+  /** The route's own role check for a request naming `channelId`, so a test can ask it of every route. */
+  readonly admits: (principal: SessionPrincipal | null, channelId: string) => Promise<boolean>;
   readonly dispatch: (
     bindings: TBindings,
     request: Request,
@@ -203,6 +205,8 @@ export function defineRoute<
     auth: definition.auth,
     rateLimit: definition.rateLimit,
     ...(definition.noDatabase === undefined ? {} : { noDatabase: definition.noDatabase }),
+    admits: async (principal, channelId) =>
+      definition.authorize({ principal, input: { channelId } as TInput, request: new Request("http://localhost/") }),
     dispatch: async (bindings, request, deps, ref = newReference()) => {
       try {
         // The body cap is checked first: an oversized request costs nothing else.

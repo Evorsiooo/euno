@@ -275,7 +275,7 @@ Open review findings for step 2:
 - [ ] Time-based playlist overrides apply in Auto-DJ (F3)
 - [x] Server-side idempotent advance; listeners never pick tracks; repeat windows, modes, show playlist, fallback so there is no dead air (F3, ADR4.2)
 - [ ] Zero-listener "virtual on air" position with no writes (F1, ADR4.2)
-- [ ] Auto-DJ never replaces a live show's now-playing row (conditional write) (R pr-auto-dj-advance)
+- [x] Auto-DJ never replaces a live show's now-playing row (conditional write) (R pr-auto-dj-advance)
 - [ ] A deleted track leaves the timeline (architecture, Auto-DJ)
 - [ ] Changing the station time zone re-checks saved shows (R pr-schedule-engine)
 - [x] Public now-playing and schedule or up-next route, cached, readable by any site (F2)
@@ -296,7 +296,7 @@ Open review findings for step 2:
 - [x] Home blocks: Live show banner, Now playing hero, Up next, Recent plays, custom links shown as plain text with checked addresses; each block fails alone; branding in the top bar (UX3.2, UX6.3, F2) (no step named)
 - [x] Embed: one row with cover, title, artist, mode, Play, "Open station", station accent, theme setting, four states (UX3.5, F2)
 - [x] `INTEGRATING.md` has the snippet, the now-playing data and the schedule and up-next data (F2)
-- [ ] Listener voice: join, renew, switch with crossfade, heartbeat about once a minute, only while playing and while the station is live (ADR3.7, RM P2 step 13)
+- [x] Listener voice: join, renew, switch with crossfade, heartbeat about once a minute, only while playing and while the station is live (ADR3.7, RM P2 step 13) Built; the fade length is the `listenerVoice` setting `switchFadeMs`. RealtimeKit to RealtimeKit leaves the old room first, so it only fades in. Where the browser does not let a page set the volume (iPhone), it switches at once. Not tried on real provider accounts.
 - [x] A voice provider switch or pause reaches the DJ and connected listeners within about a minute each, not only when a join runs out (ADR3.7). Not tried on a real voice provider.
 - [x] "Live voice paused. Music continues." and "Turn on voice" (UX3.1, ADR3.7)
 - [ ] `CUSTOMIZING.md` and the `app/custom/` zone work without editing `core/` or `platform/` (F5, ADR5.4)
@@ -343,7 +343,7 @@ Open review findings for step 3:
 - [ ] Separated replay recording: voice tracks plus command log, stored (F4) Built: each live show is noted with its tracks and times, and the DJ's browser records jingle pads, and the voice while listeners can hear it, in short files straight to storage. Co-host voices are recorded by the host's browser with the rest. Open: a browser that cannot mix records without the pads and co-hosts; not tried on real devices or a real storage service.
 - [x] Studio Replays: edit, publish, unpublish, delete; DJ sees own, admin all (UX4.5)
 - [x] Public Replays: list, replay page, play through the Player bar, "Back to live", track jumps and the switch to turn them off (UX3.4, F2) Built, with one playing tab for replays and the live show alike, and lock-screen Play and Pause. Not tried on a real phone or in Safari (an iPhone may refuse to start the next track by itself: unknown) (R pr-152).
-- [ ] Shared blocks still missing: menus, level meter, pad, time display, toast or equal (UX2, DG11)
+- [x] Shared blocks still missing: menus, level meter, pad, time display, toast or equal (UX2, DG11) Menus are `SelectField` and the account menu; `Notice` stands in for a toast. All are on the showcase page.
 - [ ] Studio patterns checked with a real DJ before building (UX8, DG9)
 - [ ] "Getting ready" keeps Go live disabled until voice is ready; empty queue and no-jingles texts with their next step; "Music resumed after silence. Unmute to go back on air." (UX4.3)
 - [x] Meters and clocks stop animating under reduced motion (DG7) The microphone meters redraw once a second then (R pr-151).
@@ -391,14 +391,14 @@ Open review findings for step 3:
 - [x] README, AGENTS.md and CONTRIBUTING.md status matches the code (AGENTS)
 
 #### Phase 4 exit gate
-- [ ] 401 and 403 matrix over every non-public route (ADR5.5)
-- [ ] 1,000-track batch within quota, resumable, no per-item write explosion (ADR2)
-- [ ] A live broadcast survives navigation (ADR4)
-- [ ] End-to-end and chaos tests on Chromium and WebKit (ADR5.5)
-- [ ] Voice tests: threshold crossing, switching off, switch mid-broadcast (ADR3)
-- [ ] Update notice tests: stale, current, newer, prerelease and draft, cache, errors, opt-out, hostile notes (ADR4)
-- [ ] No WebSocket or SSE needed anywhere (ADR1.5)
-- [ ] Removing every optional module still builds (ADR5.5)
+- [x] 401 and 403 matrix over every non-public route (ADR5.5) `tests/worker/authzEveryRoute.test.ts` asks every route.
+- [x] 1,000-track batch within quota, resumable, no per-item write explosion (ADR2) `tests/worker/libraryUploadBatch.test.ts`: about 6 database statements per new track, about 1 read per round of known ones. Not run against a real D1 daily limit.
+- [x] A live broadcast survives navigation (ADR4) `e2e/phase4-live-navigation.spec.ts` and `phase4-live.spec.ts`.
+- [x] End-to-end and chaos tests on Chromium and WebKit (ADR5.5) CI runs the whole suite in both, including the clock, wake and offline specs. No run on a real phone or Safari.
+- [x] Voice tests: threshold crossing, switching off, switch mid-broadcast (ADR3) `tests/platform/voiceRouter.test.ts`, `voiceUsageBinding.test.ts`, `voiceFlow.test.ts`, `tests/worker/voiceShows.test.ts`.
+- [x] Update notice tests: stale, current, newer, prerelease and draft, cache, errors, opt-out, hostile notes (ADR4) `tests/platform/updates.test.ts`, `tests/app/updates.test.ts`.
+- [x] No WebSocket or SSE needed anywhere (ADR1.5) A test scans Euno's own code. The voice providers' libraries use their own connections.
+- [x] Removing every optional module still builds (ADR5.5) CI runs `build:no-modules`. No optional module exists yet.
 - [ ] Independent review that verified each box above in code
 
 ### Screens still to match the reference panel
