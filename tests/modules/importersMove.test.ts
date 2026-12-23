@@ -1,3 +1,5 @@
+import type { SourceFile } from "../../modules/importers/model/source";
+import { bringTrack } from "../../modules/importers/model/tracks";
 import { describe, expect, it, vi } from "vitest";
 import { sender, type Send } from "../../modules/importers/model/api";
 import { hoursOf, nextOn, planDjs, planPlaylists } from "../../modules/importers/model/mapping";
@@ -146,5 +148,20 @@ describe("a move", () => {
     await vi.advanceTimersByTimeAsync(3_000);
     expect(await answer).toEqual({ status: 200, body: { ok: true } });
     vi.useRealTimers();
+  });
+});
+
+describe("cue points", () => {
+  it("moves a measured point left outside AzuraCast's cues inside them, so theirs are kept", async () => {
+    const sent: unknown[] = [];
+    const cues = { startMs: 0, introMs: 0, outroMs: 7_000, endMs: 7_000 };
+    const send = (method: string, _path: string, body?: unknown) => {
+      if (method === "GET") return Promise.resolve({ status: 200, body: { tracks: [{ id: "t", title: "a", artist: "", album: "", durationMs: 7_000, cues }] }, retryAfter: null });
+      sent.push(body);
+      return Promise.resolve({ status: 200, body: {}, retryAfter: null });
+    };
+    const file = { path: "a.mp3", title: "", artist: "", album: "", cueIn: 0.5, cueOut: 6.5, nextStart: null } as SourceFile;
+    await bringTrack({ download: () => Promise.resolve(new Blob(["x"])), add: () => Promise.resolve({ trackId: "t", added: true }), send, signal: new AbortController().signal }, file);
+    expect(sent).toMatchObject([{ cues: { startMs: 500, introMs: 500, outroMs: 6_500, endMs: 6_500 } }]);
   });
 });

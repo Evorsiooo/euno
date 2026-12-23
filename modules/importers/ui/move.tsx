@@ -9,13 +9,13 @@ import { Checkbox } from "../../../app/shared/ui/toggle";
 import { useLeaveGuard } from "../../../app/shared/ui/use-leave-guard";
 import { useMove, type Form, type Run } from "../model/useMove";
 
-function Ask({ busy, onStart }: { busy: boolean; onStart: (form: Form) => void }) {
-  const [form, setForm] = useState<Form>({ address: "", key: "", station: "", useTimeZone: true });
-  const change = (part: Partial<Form>) => setForm((now) => ({ ...now, ...part }));
+type AskProps = { form: Form; change: (part: Partial<Form>) => void; onStart: (form: Form) => void };
+
+function Ask({ form, change, onStart }: AskProps) {
   const ready = form.address.trim() !== "" && form.key.trim() !== "" && form.station.trim() !== "";
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (ready && !busy) onStart(form);
+    if (ready) onStart(form);
   };
   return (
     <form onSubmit={submit} aria-label="Move from AzuraCast" className="flex max-w-90 min-w-0 flex-col gap-3">
@@ -23,7 +23,7 @@ function Ask({ busy, onStart }: { busy: boolean; onStart: (form: Form) => void }
       <TextField label="API key" type="password" autoComplete="off" hint="Made in AzuraCast under My API Keys. It is sent only to AzuraCast and is not kept." value={form.key} onValueChange={(key) => change({ key })} />
       <TextField label="Station" hint="Its short name, as in the address of its public page." value={form.station} onValueChange={(station) => change({ station })} />
       <Checkbox label="Also use its time zone" checked={form.useTimeZone} onCheckedChange={(useTimeZone) => change({ useTimeZone })} />
-      <Button type="submit" className="self-start" disabled={!ready || busy}>
+      <Button type="submit" className="self-start" disabled={!ready}>
         Start moving
       </Button>
     </form>
@@ -68,6 +68,9 @@ function Result({ run }: { run: Extract<Run, { status: "done" }> }) {
 export function MoveFromAzuraCast({ addTrack }: ModuleSlotProps) {
   const { run, start, stop } = useMove(addTrack);
   const [leave, setLeave] = useState<(() => void) | null>(null);
+  // Held here, so that a failed or finished run does not empty the form.
+  const [form, setForm] = useState<Form>({ address: "", key: "", station: "", useTimeZone: true });
+  const change = (part: Partial<Form>) => setForm((now) => ({ ...now, ...part }));
   const working = run.status === "working";
   useLeaveGuard(false, (carryOn) => setLeave(() => carryOn), () => false, working);
   const top = useRef<HTMLDivElement>(null);
@@ -79,7 +82,7 @@ export function MoveFromAzuraCast({ addTrack }: ModuleSlotProps) {
     <div ref={top} tabIndex={-1} className="flex min-w-0 flex-col gap-3">
       <p className="text-fg-muted">Copies songs, playlists, DJs and their times from an AzuraCast station. Nothing there is changed.</p>
       {run.status === "problem" ? <Notice tone="error">{run.message}</Notice> : null}
-      {run.status === "working" ? <Working run={run} onStop={stop} /> : <Ask busy={false} onStart={start} />}
+      {run.status === "working" ? <Working run={run} onStop={stop} /> : <Ask form={form} change={change} onStart={start} />}
       {run.status === "done" ? <Result run={run} /> : null}
       <ConfirmDialog
         open={leave !== null}

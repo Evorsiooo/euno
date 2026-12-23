@@ -22,16 +22,21 @@ export const fileName = (path: string): string => path.split("/").pop() || "trac
 
 const milliseconds = (seconds: number | null, duration: number): number | null => (seconds === null ? null : Math.min(duration, Math.round(seconds * 1000)));
 
-/** The track's details as this station now has them, changed to what AzuraCast knew. Null when nothing changes. */
+type Cues = Readonly<Record<"startMs" | "introMs" | "outroMs" | "endMs", number | null>>;
+
+/** AzuraCast's cue points over the measured ones. A measured point left outside theirs is moved inside. */
+function mergedCues(had: Cues, file: SourceFile, duration: number): Cues {
+  const startMs = milliseconds(file.cueIn, duration) ?? had.startMs;
+  const endMs = milliseconds(file.cueOut, duration) ?? had.endMs;
+  const inside = (value: number | null) => (value === null ? null : Math.min(Math.max(value, startMs ?? 0), endMs ?? duration));
+  const outroMs = milliseconds(file.nextStart, duration) ?? inside(had.outroMs);
+  const introMs = inside(had.introMs);
+  return { startMs, introMs: introMs === null || outroMs === null ? introMs : Math.min(introMs, outroMs), outroMs, endMs };
+}
+
+/** The track's details as this station now has them, changed to what AzuraCast knew. */
 function edited(row: unknown, file: SourceFile) {
-  const duration = field(row, "durationMs") as number;
-  const had = field(row, "cues") as Readonly<Record<"startMs" | "introMs" | "outroMs" | "endMs", number | null>>;
-  const cues = {
-    startMs: milliseconds(file.cueIn, duration) ?? had.startMs,
-    introMs: had.introMs,
-    outroMs: milliseconds(file.nextStart, duration) ?? had.outroMs,
-    endMs: milliseconds(file.cueOut, duration) ?? had.endMs,
-  };
+  const cues = mergedCues(field(row, "cues") as Cues, file, field(row, "durationMs") as number);
   const keep = (theirs: string, ours: unknown) => theirs.trim() || String(ours);
   return {
     id: field(row, "id") as string,
