@@ -86,6 +86,12 @@ function ReplaysPage() {
   return <Replays search={useSearch()} onNavigate={navigate} />;
 }
 
+/** Settings has no screen of its own: the menu entry opens its first page, which takes its place in the history. */
+function SettingsStart() {
+  useEffect(() => navigate("/admin/settings/station", { replace: true }), []);
+  return null;
+}
+
 /** The screens built so far, by address. Every other address still shows the empty frame (Phase 4 builds them one step at a time). */
 const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/": () => <Home onNavigate={navigate} />,
@@ -100,6 +106,7 @@ const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/admin/users": () => <UsersRoute />,
   "/admin/history": () => <HistoryRoute />,
   "/admin/library": () => <LibraryRoute />,
+  "/admin/settings": () => <SettingsStart />,
   "/admin/settings/station": () => <StationScreen />,
   "/admin/settings/appearance": () => <AppearanceScreen />,
   "/admin/settings/homepage": () => <HomepageScreen />,

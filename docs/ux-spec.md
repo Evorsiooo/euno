@@ -144,7 +144,7 @@ A switch in Live: "Simple" and "DJ desk". The desk adds two decks (track, time, 
 
 ## 5. Admin: navigation and overview (admin mode)
 
-Navigation, in this order (Decided, from design-guide 10.2; 7 top-level items): **Overview, Library, Playlists, Schedule, DJs and users, History, Settings**. **Settings** has these pages (two levels in all): Station, Appearance, Homepage, Storage, Voice, Studio defaults, Limits and usage, Rotation, Advanced, Audit log, Updates. Optional modules never add menu entries of their own: where their screens go is in section 9.
+Navigation, in this order (Decided, from design-guide 10.2; 7 top-level items): **Overview, Library, Playlists, Schedule, DJs and users, History, Settings**. **Settings** has these pages (two levels in all): Station, Appearance, Homepage, Storage, Voice, Studio defaults, Limits and usage, Rotation, Advanced, Audit log, Updates. The Settings entry itself opens Station. Optional modules never add menu entries of their own: where their screens go is in section 9.
 
 ### 5.1 Overview
 - **Purpose:** know the station's state; finish setup.
