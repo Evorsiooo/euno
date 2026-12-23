@@ -146,8 +146,9 @@ const OVERLAYS = [
   { trigger: "Drawer", role: "dialog" },
 ] as const;
 
-async function focusInside(popup: Locator): Promise<boolean> {
-  return popup.evaluate((el) => el.contains(document.activeElement));
+/** "inside", or what has the focus instead, so that a failure says where it went. */
+async function focusPlace(popup: Locator): Promise<string> {
+  return popup.evaluate((el) => (el.contains(document.activeElement) ? "inside" : `outside, on ${document.activeElement?.outerHTML.slice(0, 160)} (page has focus: ${document.hasFocus()})`));
 }
 
 async function openFromKeyboard(page: Page, name: string): Promise<Locator> {
@@ -165,18 +166,18 @@ for (const overlay of OVERLAYS) {
         const trigger = await openFromKeyboard(page, overlay.trigger);
         const popup = page.getByRole(overlay.role);
         await expect(popup).toBeVisible();
-        await expect.poll(() => focusInside(popup), { message: "focus moves into the popup" }).toBe(true);
+        await expect.poll(() => focusPlace(popup), { message: "focus moves into the popup" }).toBe("inside");
 
         // Tab and Shift+Tab never leave the popup, and focus comes back around to where it started.
         const first = await focused(page);
         // The library parks focus on an invisible guard for an instant before it sends it back inside, so wait for it to settle.
         for (let i = 0; i < 8; i += 1) {
           await page.keyboard.press("Tab");
-          await expect.poll(() => focusInside(popup), { message: `Tab ${i + 1} stays inside`, timeout: 2000 }).toBe(true);
+          await expect.poll(() => focusPlace(popup), { message: `Tab ${i + 1} stays inside`, timeout: 2000 }).toBe("inside");
         }
         for (let i = 0; i < 8; i += 1) {
           await page.keyboard.press("Shift+Tab");
-          await expect.poll(() => focusInside(popup), { message: `Shift+Tab ${i + 1} stays inside`, timeout: 2000 }).toBe(true);
+          await expect.poll(() => focusPlace(popup), { message: `Shift+Tab ${i + 1} stays inside`, timeout: 2000 }).toBe("inside");
         }
         expect((await focused(page)).ring, "visible focus ring inside the popup").not.toBe("");
         expect(first.id).not.toBe("body");
@@ -224,10 +225,10 @@ test.describe("phone menu (drawer)", () => {
       await page.keyboard.press("Enter");
       const drawer = page.getByRole("dialog");
       await expect(drawer).toBeVisible();
-      await expect.poll(() => focusInside(drawer)).toBe(true);
+      await expect.poll(() => focusPlace(drawer)).toBe("inside");
       for (let i = 0; i < 25; i += 1) {
         await page.keyboard.press("Tab");
-        await expect.poll(() => focusInside(drawer), { message: `Tab ${i + 1} stays inside`, timeout: 2000 }).toBe(true);
+        await expect.poll(() => focusPlace(drawer), { message: `Tab ${i + 1} stays inside`, timeout: 2000 }).toBe("inside");
       }
       await page.keyboard.press("Escape");
       await expect(drawer).toBeHidden();
@@ -287,7 +288,7 @@ test.describe("phone menu (drawer)", () => {
     await expect(drawer).toBeVisible();
     for (let i = 0; i < 12; i += 1) {
       await page.keyboard.press("Tab");
-      await expect.poll(() => focusInside(drawer), { message: `Tab ${i + 1} stays inside`, timeout: 2000 }).toBe(true);
+      await expect.poll(() => focusPlace(drawer), { message: `Tab ${i + 1} stays inside`, timeout: 2000 }).toBe("inside");
       expect(await page.evaluate(() => document.activeElement?.closest("main") === null)).toBe(true);
     }
   });

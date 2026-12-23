@@ -11,6 +11,8 @@ async function mockCohosts(page: Page) {
   );
   await page.route("**/api/studio/cohosts/state", (route) => json(route, 200, show.in ? { ok: true, in: true, activeProviderId: "none", listenersPaused: false } : { ok: true, in: false }));
   await page.route("**/api/studio/cohosts/leave", (route) => json(route, 200, { ok: true }));
+  // The list is the host's alone: anybody else is refused.
+  await page.route("**/api/studio/cohosts/list", (route) => json(route, 409, { ok: false }));
   return show;
 }
 
@@ -29,6 +31,13 @@ for (const width of WIDTHS) {
     });
   }
 }
+
+test("the host, in a second tab, is told they are live and is not offered to join", async ({ page }) => {
+  await page.route("**/api/studio/cohosts/list", (route) => json(route, 200, { ok: true, cohosts: [] }));
+  await open(page, fresh({ live: true, heldBy: "alex" }));
+  await expect(page.getByText("You are already live in another tab or on another device.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Join as co-host" })).toHaveCount(0);
+});
 
 test("the host sees a co-host and removes them", async ({ page }) => {
   let listed = [{ userId: "u2", username: "robin" }];

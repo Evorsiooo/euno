@@ -3,7 +3,7 @@ import { ConfirmDialog } from "../../../shared/ui/dialog";
 import { Icon } from "../../../shared/ui/icons";
 import { Avatar, Box } from "../../../shared/ui/media";
 import { Notice } from "../../../shared/ui/notice";
-import { cohost, useCohost, useCohostList, useCohostVoice, useShowIsLive } from "../model/cohostShow";
+import { cohost, useCohost, useCohostList, useCohostVoice, useLiveShowOwner, useShowIsLive } from "../model/cohostShow";
 import type { CohostProblem } from "../model/cohost";
 
 const PROBLEM: Record<CohostProblem, string> = {
@@ -16,11 +16,13 @@ const PROBLEM: Record<CohostProblem, string> = {
 export function CohostOffer() {
   const live = useShowIsLive();
   const { phase, problem } = useCohost();
+  const owner = useLiveShowOwner(live);
   if (!live && problem === null) return null;
   return (
     <>
       {problem === null ? null : <Notice tone={problem === "gone" ? "warn" : "error"}>{PROBLEM[problem]}</Notice>}
-      {live ? (
+      {live && owner === "mine" && phase === "out" ? <Notice tone="warn">You are already live in another tab or on another device.</Notice> : null}
+      {live && (owner === "other" || phase !== "out") ? (
         <Box className="flex-wrap">
           <p className="min-w-0 flex-1 basis-40 break-anywhere">A DJ is live. You can talk with them in their show.</p>
           <Button disabled={phase !== "out"} onClick={() => void cohost.join()}>
