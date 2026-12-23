@@ -50,6 +50,25 @@ export async function moduleLimit(
   return (values[field] as { maxRequests: number; windowSeconds: number } | undefined) ?? null;
 }
 
+/**
+ * Starts the after-request work of the modules that watch this path. Each module's runner is made once, so it can
+ * remember when it last looked.
+ */
+export function moduleBackground(services: AppServices, modules: readonly ServerModule[], queue: ModuleQueue): (path: string) => Promise<void> {
+  const runners = new Map<string, () => Promise<void>>();
+  return async (path) => {
+    const due = modules.filter((module) => module.background?.paths.some((prefix) => path.startsWith(prefix)));
+    if (due.length === 0) return;
+    const on = new Set((await onNow(services, modules)).map((module) => module.manifest.id));
+    for (const { manifest, background } of due) {
+      if (background === undefined || !on.has(manifest.id)) continue;
+      let run = runners.get(manifest.id);
+      if (run === undefined) runners.set(manifest.id, (run = background.create(moduleContext(services, modules, undefined, queue))));
+      await run().catch((error: unknown) => console.error(`euno: module ${manifest.id} background work failed`, error instanceof Error ? error.message : "unknown_error"));
+    }
+  };
+}
+
 /** A context asked for outside a request has no sender to name. */
 const noSender: ModuleContext["senderKey"] = () => Promise.reject(new Error("no request to take a sender from"));
 

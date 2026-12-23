@@ -83,6 +83,15 @@ export interface ServerModule {
    * while the module is off.
    */
   routes?<TBindings>(context: ModuleContext): readonly RegisteredRoute<TBindings>[];
+  /**
+   * Work that nothing asks for by name, such as noticing that the song changed. There is no timer: it runs, after
+   * the answer, when a request under one of these paths has been answered while the module is on. It must keep
+   * itself cheap and rare, and must not throw.
+   */
+  readonly background?: {
+    readonly paths: readonly string[];
+    create(context: ModuleContext): () => Promise<void>;
+  };
   /** What this module offers to other modules while it is on. */
   signals?(context: ModuleContext): ModuleSignals;
 }
