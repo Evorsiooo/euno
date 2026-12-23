@@ -367,7 +367,7 @@ Open review findings for step 3:
 - [x] A test scans UI strings for forbidden words, not only server messages (ADR4.6) Built for the screens a visitor, listener or signed-out person sees.
 - [x] A request id in server logs that a signed-out person can quote; one logger (ADR4.6, DG4, RM P2 step 12) (no phase named) The sign-in, setup and reset screens show it when the server fails.
 - [x] Digits of equal width for timers, BPM and meters (UX2, DG6)
-- [ ] `light-dark()` works or has a fallback on the oldest supported browsers (DG11) Checked 2026-12-23: the built CSS still uses `light-dark()` as written, with no fallback.
+- [ ] `light-dark()` works or has a fallback on the oldest supported browsers (DG11) Built: the production build rewrites it for browsers from Chrome 111, Safari 16.4 and Firefox 128, checked in CI. Not tried on a real old browser.
 - [x] Font licence text ships with the build (DG11) (no phase named)
 - [ ] Focus ring contrast, 8 px spacing and dark overlays covered by tests; lint catches raw values in inline `style` (R phase-3-final) Built: focus-ring contrast on every fill around a control (the ink save bar has its own ring colour), the dialog backdrop in both themes, and lint for hand-written colours and sizes in `style`. The 8 px spacing is checked for buttons side by side on the showcase, the public home and a settings page (`e2e/phase3-layout.spec.ts`); stacked list rows and tab strips are not measured.
 - [ ] A screen-reader pass on new screens (DG1, DG8)
