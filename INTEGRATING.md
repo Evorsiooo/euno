@@ -129,6 +129,16 @@ Turn on **AI control** in Admin, Settings, Modules. It shows the address to add 
 - What an app may do is what you ticked, cut down to what your role allows at that moment. Disconnect it on the same page, or in the Studio for your own. Changing or resetting your password disconnects your apps.
 - If an app cannot connect because the station sits behind a proxy, set the public address in the module's settings.
 
+## Adding music from a program
+
+Turn on **Import** in Admin, Settings, Modules and make an access key there. A program sends it as `Authorization: Bearer <key>` to addresses under `https://your-station/api/modules/importers/v1`. Request and answer bodies are JSON; unknown fields are refused.
+
+1. `GET limits`: the most files in one request, the largest file and the longest track.
+2. `POST upload/start` with `{"files": [{"hash": "<SHA-256, lowercase hex>", "bytes": 123, "kind": "mp3"}]}` (`mp3` or `m4a`). Each file is answered `exists` (already in the Library, with its `trackId` when known), `upload` (with `uploadId`, `uploadUrl` and `contentType`) or `refused` (with a `reason`).
+3. `PUT` the file to `uploadUrl` with the headers `content-type: <contentType>` and `if-none-match: *`. A 412 means an earlier try already stored it: carry on.
+4. `POST upload/finish` with `{"items": [...]}`. Each item has `uploadId`, `title`, `artist`, `album`, `durationMs`, `bpm`, `energy`, `camelotKey`, `beatOffsetMs`, `integratedLufs` (each of the last five may be `null`), `cues` (`startMs`, `introMs`, `outroMs`, `endMs`, each may be `null`), `isJingle` and `allowLoopMix`. Each item is answered `added` (with its `trackId`) or `failed` (with a `reason`).
+5. Playlists: `GET playlists`; `POST playlists` with `{"name", "mode", "interval", "weight", "jingleMode", "enabled"}`, where `mode` is one of the Library's playlist kinds; `POST playlists/tracks` with `{"id", "trackIds"}`.
+
 ## Webhooks
 
 With the Webhooks module on, the station can send a message to Discord or to your own service (Settings, Modules).

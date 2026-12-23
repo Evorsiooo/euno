@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { ModuleSlotProps } from "../../clientTypes";
+import { useStation } from "../../../app/entities/station/station";
 import { Button } from "../../../app/shared/ui/button";
 import { ConfirmDialog } from "../../../app/shared/ui/dialog";
 import { TextField } from "../../../app/shared/ui/field";
@@ -77,7 +78,10 @@ export function MoveFromAzuraCast({ addTrack }: ModuleSlotProps) {
   useEffect(() => {
     if (run.status === "done") top.current?.focus();
   }, [run.status]);
+  // The switch as saved. Moving uses the Library's own routes, so it would run with the module off.
+  const off = !useStation().modules.includes("importers");
   if (addTrack === undefined) return null;
+  if (off && run.status === "idle") return <p className="text-fg-muted">Turn Import on and save first.</p>;
   return (
     <div ref={top} tabIndex={-1} className="flex min-w-0 flex-col gap-3">
       <p className="text-fg-muted">Copies songs, playlists, DJs and their times from an AzuraCast station. Nothing there is changed.</p>
