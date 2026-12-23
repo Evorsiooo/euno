@@ -233,7 +233,7 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [x] Prepare in a worker pool: duration, loudness, BPM, cue points (ADR2.2)
 - [x] Prepare measures the beatgrid (F5, ADR1.3) (no phase named)
 - [x] Prepare measures energy and Camelot key, so harmonic and energy flow work (ADR1.2, ADR2) (no phase named)
-- [x] Cover art is extracted, resized and compressed (size is a setting), stripped from the audio, stored and shown with a fallback (ADR2.1, F5, UX3.1, DG7) (no phase named) Built: read from mp3 and m4a tags on upload, shrunk, stored, shown in the player with a fallback. Open: the picture is not stripped from the audio file.
+- [x] Cover art is extracted, resized and compressed (size is a setting), stripped from the audio, stored and shown with a fallback (ADR2.1, F5, UX3.1, DG7) (no phase named) Built: read from mp3 and m4a tags on upload, shrunk, stored, shown in the player with a fallback. The picture is taken out of the stored audio.
 - [x] Tag cleanup and public catalog metadata lookup (ADR2.2, F5) (no phase named) The lookup is off until an admin turns it on (ADR 0002).
 - [x] Write-once upload links; `finalize` checks size, first bytes and bounds; batched commit; expired uploads swept (ADR2.3)
 - [x] Upload asks the usage limits first; "Storage is full" text (UX5.2)
