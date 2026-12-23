@@ -10,16 +10,17 @@ console.log(`Steps left after deploying to Cloudflare
 Needed
   1. Choose a setup code (any private text) and save it:
        npx wrangler secret put SETUP_CODE
-  2. Open your site, go to the sign-in page and create the first admin with that code.
+  2. Open your site at /setup and create the first admin with that code.
 
 Needed to upload music (R2 bucket "${bucket}")
   3. Give the bucket a public address (your own domain, or its r2.dev address).
-  4. Create R2 access keys for the bucket, then save all five values:
+  4. Save the public address:
        npx wrangler secret put R2_PUBLIC_URL
-       npx wrangler secret put R2_ACCOUNT_ID
-       npx wrangler secret put R2_BUCKET_NAME
-       npx wrangler secret put R2_ACCESS_KEY_ID
-       npx wrangler secret put R2_SECRET_ACCESS_KEY
+     Create R2 access keys for the bucket, then save the other four values together (with only
+     some of them the site stops working). Put them in a private file, save it, then delete it:
+       { "R2_ACCOUNT_ID": "...", "R2_BUCKET_NAME": "${bucket}",
+         "R2_ACCESS_KEY_ID": "...", "R2_SECRET_ACCESS_KEY": "..." }
+       npx wrangler secret bulk that-file.json
   5. Add this CORS rule on the bucket, with your site's address, or listeners cannot play
      files and uploads fail:
        [

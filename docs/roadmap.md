@@ -8,7 +8,7 @@ What is built and what is open. History is in git, the pull requests and [review
 
 **Open** (every unticked box below):
 - Phases 0 to 5 are complete in code (2026-12-23). What needs real testing or the owner is in [its own list](#waiting-for-real-testing-or-the-owner).
-- Nothing has been tried on a real deployment, voice or storage account, phone or DJ. See [Host Tests](#host-tests--deploy-buttons).
+- One Cloudflare deploy has been made (2026-12-23): pages, the database and refused sign-ins work. Uploads, playback, voice, phones and DJs are not tried. See [Host Tests](#host-tests--deploy-buttons).
 - Later: two redesigns, Phase 6 and the Future list.
 
 ## Rules ([ADR 0005](decisions/0005-ui-architecture-ux-process-and-modules.md), decision 6)
@@ -439,7 +439,7 @@ After Phase 5, when the whole site is built. Cloudflare is the main test target 
 - [ ] A call-in on each real voice provider: the caller is heard, End call removes them, and whether their token still works afterwards (R phase-5-listener-modules)
 - [ ] Upgrading an existing Durable Object that lacks the lease epoch column (R pr-studio-server)
 - [ ] Deleting a missing object on R2 and S3 is harmless (R pr-20)
-- [ ] First deploy: password hashing fits the CPU limit, `cf-connecting-ip` is sent, `caches.default` works, request counts, command rate limit, schedule save CPU, refill CPU, time zone names (RM P2, P4) Hosted D1 migrations; `workers.dev` for `caches.default`; lower `security.pbkdf2Iterations` if needed.
+- [ ] First deploy: password hashing fits the CPU limit, `cf-connecting-ip` is sent, `caches.default` works, request counts, command rate limit, schedule save CPU, refill CPU, time zone names (RM P2, P4) Hosted D1 migrations; `workers.dev` for `caches.default`; lower `security.pbkdf2Iterations` if needed. Seen 2026-12-23: a refused sign-in (one password hashing at 100,000 rounds) used 20 to 30 ms of CPU, 175 ms on a cold start (`wrangler tail`). That is over the free plan's 10 ms ([limits](https://developers.cloudflare.com/workers/platform/limits/), read 2026-12-23); about 20 such requests were not stopped. UNKNOWN: whether steady use gets stopped.
 - [ ] Voice, tempo, suspend, WebKit position, Web Locks, iframe audio and Media Session checks listed above, on real accounts and phones; blocked audio and token expiry per provider (ADR1.9, ADR3.7) Includes: tempo on real phones recorded in `docs/reviews/` (nothing calls tempo matching verified before), `performance.now()` while suspended (iOS, in-app WebViews), the WebKit seek-guard values, Web Locks in in-app browsers, a recorded run of the playback e2e specs on real WebKit.
 - [ ] Voice on one real account per provider (four RealtimeKit audio-only presets, a Daily key, a LiveKit Cloud project): the switching gap with pre-warm (nothing is called seamless before), real minutes against the estimate, whether Cloudflare ships audio-only presets and whether token expiry removes people, the Daily and LiveKit request shapes (INFERRED), the `ListParticipants` answer.
 - [ ] A real AI app connects over MCP.
