@@ -61,6 +61,7 @@ const MACHINE_KEYS = [
   "reconnectMaxDelayMs",
   "reconnectJitterRatio",
   "maxReconnectAttempts",
+  "lastRetryDelayMs",
   "healthyRunMs",
 ] as const;
 

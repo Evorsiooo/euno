@@ -243,6 +243,8 @@ export type ClockResyncReason = "wake" | "stale" | "suspend_gap";
 /** Instructions for the host. The host executes them and reports back with events. */
 export type PlaybackCommand =
   | { readonly type: "unlock_audio" }
+  /** Playback gave up after its retries. For diagnostics only; nothing has to be done. */
+  | { readonly type: "report_failure"; readonly code: FailureCode; readonly attempts: number }
   | {
       readonly type: "load_deck";
       readonly deck: DeckId;

@@ -173,6 +173,7 @@ async function installHost(page: Page, scenario: "good" | "bad-media" | "tempo" 
           case "resync_clock": host.send((now) => ({ type: "clock_synced", now, serverNowUtcMs: core.utcMs(Date.now()) })); break;
           case "request_timeline_refresh": host.send((now) => ({ type: "timeline_loaded", now, items, serverNowUtcMs: core.utcMs(Date.now()) })); break;
           case "cancel_transition": break;
+          case "report_failure": break;
           default: adjustDeck(cmd);
         }
       };

@@ -13,11 +13,9 @@ import { loadPublisher } from "./publish";
 import { airMix } from "./show";
 import { readStudioSettings, studioSettings } from "./studioSettings";
 import { createDjVoice, type DjVoice } from "./voice";
+import { screenTimings } from "../../../entities/station/timings";
 
 const CHANNEL_ID = "default";
-/** How often to look for a live show when the server does not say. */
-const LOOK_SECONDS = 15;
-
 const api = cohostApi(CHANNEL_ID, (why) => cohost.ended(why));
 export const cohostVoice = createDjVoice({ api, loadPublisher, settings: () => studioSettings().voice });
 
@@ -69,7 +67,7 @@ export function useShowIsLive(): boolean {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const look = async () => {
       const limit = requestLimit(undefined, currentStation().requestTimeoutSeconds);
-      let wait = LOOK_SECONDS;
+      let wait = screenTimings().cohostLookSeconds;
       try {
         const reply = await send("GET", `/api/studio/sync?channelId=${CHANNEL_ID}`, undefined, limit.signal);
         if (!stopped && reply?.status === 200) setLive(field(reply.body, "live") === true);

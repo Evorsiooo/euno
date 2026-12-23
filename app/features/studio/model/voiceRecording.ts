@@ -5,6 +5,7 @@
  */
 import { field } from "../../../entities/session/json";
 import { send as sendRequest } from "../../../entities/http/send";
+import { screenTimings } from "../../../entities/station/timings";
 
 type Recording = { readonly replayId: string; readonly segmentSeconds: number; readonly bitsPerSecond: number };
 /** One finished file: when it began, on this browser's clock, and how long it is. */
@@ -13,10 +14,6 @@ type Segment = { readonly data: Blob; readonly startedMs: number; readonly durat
 /** AAC first, which every browser plays; then WebM. */
 const PREFERRED = ["audio/mp4;codecs=mp4a.40.2", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"];
 /** A file that will not send is tried this often, then given up. */
-const TRIES = 4;
-const RETRY_MS = 3_000;
-const REQUEST_MS = 30_000;
-
 export type RecorderDeps = {
   readonly channelId: string;
   readonly send?: typeof sendRequest;
@@ -38,7 +35,7 @@ function browserRecorder(track: MediaStreamTrack, bitsPerSecond: number): MediaR
 
 async function putFile(url: string, data: Blob, contentType: string): Promise<boolean> {
   // Straight to storage, not to this station: no session goes with it.
-  const response = await fetch(url, { method: "PUT", headers: { "content-type": contentType, "if-none-match": "*" }, body: data, signal: AbortSignal.timeout(REQUEST_MS) });
+  const response = await fetch(url, { method: "PUT", headers: { "content-type": contentType, "if-none-match": "*" }, body: data, signal: AbortSignal.timeout(screenTimings().recordRequestMs) });
   return response.ok;
 }
 
@@ -58,7 +55,7 @@ export function createVoiceRecording(deps: RecorderDeps) {
   /** Files are sent one after the other, so a slow line is never sent everything at once. */
   let sending = Promise.resolve();
 
-  const call = (method: "GET" | "POST", path: string, body: unknown) => send(method, path, body, AbortSignal.timeout(REQUEST_MS)).catch(() => null);
+  const call = (method: "GET" | "POST", path: string, body: unknown) => send(method, path, body, AbortSignal.timeout(screenTimings().recordRequestMs)).catch(() => null);
 
   /** True when there is nothing more to try: sent, or the station will not take it. */
   async function attempt(replayId: string, segment: Segment): Promise<boolean> {
@@ -74,7 +71,7 @@ export function createVoiceRecording(deps: RecorderDeps) {
   }
 
   async function upload(replayId: string, segment: Segment): Promise<void> {
-    for (let tried = 1; !(await attempt(replayId, segment)) && tried < TRIES; tried += 1) await wait(RETRY_MS * tried);
+    for (let tried = 1; !(await attempt(replayId, segment)) && tried < screenTimings().recordTries; tried += 1) await wait(screenTimings().recordRetryMs * tried);
   }
 
   /** Records one file; the next begins before this one ends, so nothing is lost between them. */
@@ -118,14 +115,14 @@ export function createVoiceRecording(deps: RecorderDeps) {
     async start(track: MediaStreamTrack): Promise<void> {
       stop();
       const mine = wanted;
-      for (let tried = 1; tried <= TRIES && mine === wanted; tried += 1) {
+      for (let tried = 1; tried <= screenTimings().recordTries && mine === wanted; tried += 1) {
         const reply = await call("GET", `/api/studio/replays/voice?channelId=${encodeURIComponent(channelId)}`, undefined);
         if (reply?.status === 200) {
           const show = recordingFrom(reply.body);
           if (show !== null && mine === wanted) record(mine, track, show);
           return;
         }
-        await wait(RETRY_MS * tried);
+        await wait(screenTimings().recordRetryMs * tried);
       }
     },
   };

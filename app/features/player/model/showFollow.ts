@@ -5,9 +5,7 @@ import { createDeskMix } from "../../../entities/desk/deskMix";
 import { createDeskFollower } from "./deskFollow";
 import { currentSession, playerConfigured, playerDuck, setDeskTrack } from "./runtime";
 import { longestOffAirWaitMs } from "./station";
-
-/** Used when an answer names no wait, in ms. The server's own pace (`nextPollSeconds`) is what normally applies. */
-const FALLBACK_WAIT_MS = 30_000;
+import { screenTimings } from "../../../entities/station/timings";
 
 export type ShowFollowOptions = {
   readonly channelId: string;
@@ -87,7 +85,7 @@ export function followShow(options: ShowFollowOptions): () => void {
   };
 
   const look = async (): Promise<void> => {
-    let wait = FALLBACK_WAIT_MS;
+    let wait = screenTimings().showCheckFallbackMs;
     try {
       const response = await run(`/api/studio/sync?channelId=${encodeURIComponent(options.channelId)}`, { credentials: "omit", signal: stopped.signal });
       const body: unknown = response.status === 200 ? await response.json() : null;

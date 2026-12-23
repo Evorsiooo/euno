@@ -16,6 +16,7 @@ import {
 import { field } from "../session/json";
 import { requestLimit } from "../session/requestLimit";
 import { keepAnswer, keptAnswer } from "./kept";
+import { applyScreenTimings } from "./timings";
 
 /** The station's public look and the browser's request time limit, from the public settings read. */
 export type StationSettings = {
@@ -72,11 +73,17 @@ export function stationFromAnswer(body: unknown): StationSettings {
   };
 }
 
+/** One public settings answer: the station's look, and the screen timings that come with it. */
+function readAnswer(body: unknown): StationSettings {
+  applyScreenTimings(body);
+  return stationFromAnswer(body);
+}
+
 /** The longest a first visit is held back for the station's name and colours, so they do not flash. */
 const FIRST_VISIT_HOLD_MS = 1_500;
 
 const last = keptAnswer();
-let current: StationSettings = last === null ? STATION_FALLBACK : stationFromAnswer(last);
+let current: StationSettings = last === null ? STATION_FALLBACK : readAnswer(last);
 /** False only on a first visit, until the read answered, failed or took too long. */
 let known = last !== null;
 let started = false;
@@ -105,7 +112,7 @@ function load(fresh: boolean): void {
     .then((body) => {
       if (body === null || controller.signal.aborted) return;
       keepAnswer(body);
-      current = stationFromAnswer(body);
+      current = readAnswer(body);
       known = true;
       tell();
     })

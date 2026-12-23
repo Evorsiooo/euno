@@ -22,6 +22,7 @@ import {
   STUDIO_MAX_ID_LENGTH,
   STUDIO_MAX_TEXT_LENGTH,
 } from "../../core";
+import { SCREEN_TIMING_GROUP } from "./screenTimingGroup";
 import { APPEARANCE_GROUP, HOMEPAGE_GROUP } from "./lookGroups";
 import { ACCOUNTS_GROUP } from "./accountsGroup";
 import { AUDIT_GROUP } from "./auditGroup";
@@ -127,6 +128,7 @@ export const PLAYBACK_GROUP = defineGroup("playback", "public", {
   reconnectMaxDelayMs: int(P.reconnectMaxDelayMs, 1, MS_DAY),
   reconnectJitterRatio: num(P.reconnectJitterRatio, 0, 0.5),
   maxReconnectAttempts: int(P.maxReconnectAttempts, 0, 1_000),
+  lastRetryDelayMs: int(P.lastRetryDelayMs, 0, MS_DAY),
   healthyRunMs: int(P.healthyRunMs, 0, MS_DAY),
 });
 
@@ -344,6 +346,7 @@ export const SETTINGS_GROUPS = {
   studioDefaults: STUDIO_DEFAULTS_GROUP,
   history: HISTORY_GROUP,
   replays: REPLAYS_GROUP,
+  screenTiming: SCREEN_TIMING_GROUP,
 } as const;
 
 export { publicCacheControl, type ServerSettings } from "./cacheControl";

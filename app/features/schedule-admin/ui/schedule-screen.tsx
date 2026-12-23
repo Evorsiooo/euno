@@ -13,6 +13,7 @@ import { useSchedule, type ScheduleState } from "../model/useSchedule";
 import { CalendarView } from "./calendar-view";
 import { NowStrip } from "./now-strip";
 import { ShowEditor, type Target } from "./show-editor";
+import { screenTimings } from "../../../entities/station/timings";
 
 const VIEWS = [
   { id: "day", label: "Day" },
@@ -20,13 +21,10 @@ const VIEWS = [
   { id: "month", label: "Month" },
 ] as const;
 
-/** How often the "On now" mark is checked against the clock. */
-const CLOCK_TICK_MS = 30_000;
-
 function useNow(): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), CLOCK_TICK_MS);
+    const timer = window.setInterval(() => setNow(Date.now()), screenTimings().onNowTickMs);
     return () => window.clearInterval(timer);
   }, []);
   return now;

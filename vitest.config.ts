@@ -16,5 +16,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts"],
+    // These start the Workers runtime: `npm run test:workerd`.
+    exclude: ["tests/workerd/**"],
   },
 });

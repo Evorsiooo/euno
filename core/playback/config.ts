@@ -46,6 +46,8 @@ export interface PlaybackMachineConfig {
   readonly reconnectJitterRatio?: number;
   /** Retries before the machine reports `failed` (default 5). */
   readonly maxReconnectAttempts?: number;
+  /** After the last quick retry, one more is made this much later (default 60000). Zero turns it off. */
+  readonly lastRetryDelayMs?: number;
   /** A track must play this long without trouble before earlier retries are forgotten (default 5000). */
   readonly healthyRunMs?: number;
   /** Longest crossfade on a device in the lightest tier (default: the planner's). */
@@ -78,6 +80,7 @@ export const DEFAULT_PLAYBACK_CONFIG: ResolvedPlaybackConfig = {
   reconnectMaxDelayMs: 30_000,
   reconnectJitterRatio: 0.25,
   maxReconnectAttempts: 5,
+  lastRetryDelayMs: 60_000,
   healthyRunMs: 5_000,
   minimalMaxCrossfadeMs: MINIMAL_TIER_MAX_CROSSFADE_MS,
   driftServo: undefined,
@@ -102,6 +105,7 @@ const NON_NEGATIVE: readonly (keyof ResolvedPlaybackConfig)[] = [
   "timelineRefreshLeadMs",
   "refreshJitterMaxMs",
   "maxReconnectAttempts",
+  "lastRetryDelayMs",
   "healthyRunMs",
   "minimalMaxCrossfadeMs",
 ];
