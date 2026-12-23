@@ -44,7 +44,7 @@ function Search({ actions, said }: { actions: (track: FoundTrack) => ReactNode; 
 
   const search = useCallback(async (text: string): Promise<void> => {
     const mine = (latest.current += 1);
-    const tracks = await studioQueue.search(text.trim(), AbortSignal.timeout(10_000)).catch(() => null);
+    const tracks = await studioQueue.search(text.trim(), new AbortController().signal).catch(() => null);
     // An older search that answers late does not replace a newer one.
     if (mine === latest.current) setFound(tracks === null ? { status: "failed" } : { status: "ready", tracks });
   }, []);
