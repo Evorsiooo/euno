@@ -88,6 +88,13 @@ test("a report downloads as a file made in the browser", async ({ page }) => {
   await expect(page.getByText("1 play, 12.5 listening hours in total.", { exact: false })).toBeVisible();
 });
 
+test("a period with no plays says so and makes no file", async ({ page }) => {
+  await reports(page, 1280, "light");
+  await page.route(`${API}/plays?*`, (route) => json(route, 200, { ok: true, plays: [], next: null }));
+  await page.getByRole("button", { name: "Download report" }).click();
+  await expect(page.getByText("Nothing was played in this period.")).toBeVisible();
+});
+
 for (const width of [1280, 1440]) {
   test(`the off-air mark stays inside the Library table with a track open at ${width}px`, async ({ page }) => {
     await signedIn(page);

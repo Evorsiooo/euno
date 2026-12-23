@@ -7,7 +7,7 @@ import { readLyrics, type LyricLine } from "../parse";
 import type { LyricsProvider } from "../provider";
 import { lrclibProvider } from "./lrclib";
 import { lyricsSettings } from "./settings";
-import { claimLookup, forget, MIGRATIONS, read, save, saveLookup, song, type StoredLyrics } from "./store";
+import { claimLookup, forget, MIGRATIONS, read, save, saveLookup, onAir, song, type StoredLyrics } from "./store";
 
 const DAY_MS = 86_400_000;
 /** How long a browser or cache may keep the words of a track. */
@@ -21,7 +21,7 @@ async function lookUp(context: ModuleContext, provider: LyricsProvider, id: stri
   const rules = await context.readSettings(lyricsSettings);
   const now = Date.now();
   if (!rules.useLrclib || (stored !== null && stored.retryAtUtcMs > now)) return [];
-  const query = await song(context.database, id);
+  const query = (await onAir(context.database, id)) ? await song(context.database, id) : null;
   if (query === null || (await context.busy({ "db.rows_written": 2 }))) return [];
   if (!(await claimLookup(context.database, id, now, now + rules.retryFailedMinutes * 60_000))) return [];
   try {
@@ -47,8 +47,8 @@ function listenerRoute<TBindings>(context: ModuleContext, provider: LyricsProvid
       const stored = await read(context.database, input.trackId);
       const known = stored !== null && stored.source !== "none";
       const lines = known ? stored.lines : await lookUp(context, provider, input.trackId, stored);
-      // A jingle's words are never shown, even ones uploaded before it became a jingle.
-      const shown = lines.length > 0 && (await song(context.database, input.trackId)) === null ? [] : lines;
+      // The words of a jingle or a taken-down song are never shown, even ones stored before it became one.
+      const shown = lines.length > 0 && !(await onAir(context.database, input.trackId)) ? [] : lines;
       // "No words" is not kept by browsers or caches: another request may still be asking for them.
       return Response.json({ ok: true, lines: shown }, shown.length === 0 ? noStore : {});
     },

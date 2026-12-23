@@ -14,7 +14,7 @@ import { complianceClientModule } from "../../modules/compliance/ui";
 import { listenersAt, playsPage, tuningHours } from "../../modules/compliance/server/reports";
 import { complianceSettings, US_LIMITS } from "../../modules/compliance/server/settings";
 import { saveRights } from "../../modules/compliance/server/store";
-import { csvFile, soundExchangeFile, tsvFile } from "../../modules/compliance/ui/formats";
+import { athFile, csvFile, soundExchangeFile, tsvFile } from "../../modules/compliance/ui/formats";
 import type { Play, Sender } from "../../modules/compliance/ui/parse";
 import type { PlayHistoryEntry, TrackCandidate } from "../../core";
 import { SqlAutoDjStore } from "../../platform/adapters/autoDj";
@@ -129,6 +129,12 @@ describe("the legal routes and data", () => {
 describe("report files", () => {
   const play: Play = { startedAtUtcMs: 0, title: '=cmd, "x"', artist: "Beyoncé ^|", album: "A", durationMs: 2_000, isrc: "", label: "L", listeners: 2, djName: "" };
   const sender: Sender = { serviceName: "Radio", contactName: "C", streetAddress: "S", cityStateZip: "Z", phone: "1", email: "a@b.c", category: "A" };
+
+  it("writes the listening hours of the period, up to the moment the file was made", () => {
+    const period = { fromMs: Date.UTC(2026, 11, 1), toMs: Date.UTC(2027, 0, 1), madeAtMs: Date.UTC(2026, 11, 23, 12) };
+    expect(athFile(12.345, period)).toBe("From (UTC),To (UTC),Aggregate Tuning Hours\r\n2026-12-01T00:00:00.000Z,2026-12-23T12:00:00.000Z,12.35\r\n");
+    expect(athFile(null, period)).toContain("12:00:00.000Z,\r\n");
+  });
 
   it("cannot make a spreadsheet run a formula", () => {
     expect(csvFile([play])).toContain(`"'=cmd, ""x"""`);

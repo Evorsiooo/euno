@@ -31,7 +31,17 @@ export async function read(db: Database, trackId: string): Promise<StoredLyrics 
   return row === undefined ? null : { source: row.source, lines: JSON.parse(row.lines) as readonly LyricLine[], retryAtUtcMs: row.retryAt };
 }
 
-/** A song listeners can hear: in the Library and not a jingle. */
+/** Whether listeners may see this track's words: a taken-down song keeps them stored but never hands them out. */
+export async function onAir(db: Database, trackId: string): Promise<boolean> {
+  const { rows } = await db.query(
+    `SELECT 1 AS found FROM tracks t WHERE t.id = ? AND t.is_jingle = 0 AND t.blocked = 0
+     AND NOT EXISTS (SELECT 1 FROM playlist_tracks j JOIN playlists p ON p.id = j.playlist_id WHERE j.track_id = t.id AND p.jingle_mode = 1)`,
+    [trackId],
+  );
+  return rows.length > 0;
+}
+
+/** A song that can have words: in the Library and not a jingle. */
 export async function song(db: Database, trackId: string): Promise<LyricsQuery | null> {
   const { rows } = await db.query<{ title: string; artist: string; album: string; durationMs: number }>(
     "SELECT title, artist, album, duration_ms AS durationMs FROM tracks WHERE id = ? AND is_jingle = 0",

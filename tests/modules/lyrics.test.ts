@@ -142,6 +142,24 @@ describe("lyrics on the server", () => {
     expect(await t.words()).toEqual([{ atMs: 2_000, text: "found line" }]);
   });
 
+  it("hands out no words for a taken-down song, and has them again once it is back", async () => {
+    const t = await lyrics();
+    await t.put("[00:01.00] mine");
+    await t.services.usage.database.execute("UPDATE tracks SET blocked = 1");
+    expect(await t.words()).toEqual([]);
+    await t.services.usage.database.execute("UPDATE tracks SET blocked = 0");
+    expect(await t.words()).toEqual([{ atMs: 1_000, text: "mine" }]);
+  });
+
+  it("hands out no words for a song in a playlist in Jingle Mode", async () => {
+    const t = await lyrics();
+    await t.put("[00:01.00] mine");
+    const db = t.services.usage.database;
+    await db.execute("INSERT INTO playlists (id, name, mode, weight, enabled, jingle_mode, created_at_utc_ms) VALUES ('j', 'Idents', 'general', 1, 1, 1, 1)");
+    await db.execute("INSERT INTO playlist_tracks (playlist_id, track_id, position) VALUES ('j', ?, 0)", [t.track]);
+    expect(await t.words()).toEqual([]);
+  });
+
   it("refuses an empty or oversized file and anyone who is not an admin", async () => {
     const t = await lyrics();
     expect((await t.put("  ")).status).toBe(400);
