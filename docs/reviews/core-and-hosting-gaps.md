@@ -12,7 +12,7 @@ Independent, read-only reviewers, 2026-12-23. **Verdict: PASS** after the fixes 
 - A song taken off the air can be put back with Legal off.
 - `storage.bytes` and `voice.egress_bytes` are counted on both hosts.
 - Output clock mapping is wired; the five clock settings work.
-- A track with no lead-in starts from decoded audio.
+- A track with no lead-in starts from decoded audio on the devices that allow it (full and visual-trim tiers, normal speed, browser able to decode); otherwise, or if the fetch or decode fails or is late, it starts by timer as before.
 - Node host: local-disk storage, shared answer cache, several instances refused on SQLite or local disk.
 
 ## Found and fixed

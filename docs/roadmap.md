@@ -333,7 +333,7 @@ Review findings for step 3:
 - [ ] Browser tests check visual stability with animations disabled (ADR 0005, lock 5). Not built.
 - [x] Usage metrics `storage.bytes` and `voice.egress_bytes` (multi-host, ADR3.5) are not counted: count them or take them out of the docs. Built: both are counted; voice data is an estimate from minutes (`voice.participantMinuteKb`), not tried against a real bill.
 - [x] Overview rows each link somewhere, or the design guide says one link per list (DG page shapes). Built: every row opens the screen that handles it.
-- [x] Exact start for a track with no lead-in: it is still started by a timer; needs decoded audio buffers (RM P2 step 9). Built (`player.exactStart*` settings); not tried on real devices or a real storage service.
+- [x] Exact start for a track with no lead-in: it is still started by a timer; needs decoded audio buffers (RM P2 step 9). Built (`player.exactStart*` settings) for devices that may decode full audio, at normal speed; otherwise it still starts by timer. Not tried on real devices or a real storage service.
 - [ ] Listener live EQ/FX and full meters at full quality (features, ADR1.3). Built: a level meter in Now playing on the full quality level, and listeners hear the DJ Desk's EQ. Open: what "live FX" (or a listener's own EQ) should be is a product question ([open questions](open-questions.md)).
 - [x] Add tracks: a drag overlay, and reading each file once instead of twice to save memory (R pr-78). Built: mp3 and m4a are read once. WAV, FLAC, Ogg and WebM are still read a second time to convert them, with only one copy in memory at a time.
 
