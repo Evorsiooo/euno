@@ -41,10 +41,14 @@ function Form() {
   );
 }
 
-/** "Change password" from the account menu (ux-spec 3.6). The form is rebuilt each time the dialog opens, so nothing typed is kept. */
-export function ChangePasswordDialog() {
+/** "Change password" from the account menu (ux-spec 3.6); `labelled` writes it out where an icon alone would not say what it is. The form is rebuilt each time the dialog opens, so nothing typed is kept. */
+export function ChangePasswordDialog({ labelled = false }: { labelled?: boolean }) {
   return (
-    <Dialog trigger={<IconButton label="Change password" title="Change password" icon="key" className="min-h-8 w-8 min-w-8" />} title="Change password" closeLabel="Close">
+    <Dialog
+      trigger={labelled ? <Button variant="quiet">Change password</Button> : <IconButton label="Change password" title="Change password" icon="key" className="min-h-8 w-8 min-w-8" />}
+      title="Change password"
+      closeLabel="Close"
+    >
       <Form />
     </Dialog>
   );

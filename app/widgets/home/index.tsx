@@ -3,7 +3,8 @@
  */
 import { HomeScreen } from "../../features/home/ui/home-screen";
 import { togglePlayback } from "../../features/player/model/controls";
-import { usePlayerAvailable, usePlayerChecking, usePlayerSnapshot } from "../../features/player/model/runtime";
+import { useHeardTrack } from "../../features/player/model/heard";
+import { setPagePreview, usePlayerAvailable, usePlayerChecking, usePlayerSnapshot } from "../../features/player/model/runtime";
 import { showsPause } from "../../features/player/model/wording";
 import { Button } from "../../shared/ui/button";
 
@@ -13,7 +14,7 @@ function HeroPlay() {
   const checking = usePlayerChecking();
   return (
     <Button variant="primary" size="primary" disabled={(!available || checking) && !wantsPlay} focusableWhenDisabled onClick={() => togglePlayback(status, wantsPlay)}>
-      {showsPause(status, wantsPlay) ? "Pause" : "Listen"}
+      {showsPause(status, wantsPlay) ? "Pause" : "Play"}
     </Button>
   );
 }
@@ -35,6 +36,13 @@ function ScheduleLink({ onNavigate }: { onNavigate: (path: string) => void }) {
   );
 }
 
+/** The bar names what the page read, so the two do not disagree before Play. */
+function tellBar(track: { title: string | null; artist: string | null; coverUrl: string | null } | null): void {
+  setPagePreview(track === null || track.title === null ? null : { title: track.title, artist: track.artist ?? "", album: "", coverUrl: track.coverUrl });
+}
+
 export function Home({ onNavigate }: { onNavigate: (path: string) => void }) {
-  return <HomeScreen play={<HeroPlay />} scheduleLink={<ScheduleLink onNavigate={onNavigate} />} />;
+  // The card names the track the bar names: the page's own read is up to half a minute behind it.
+  const heard = useHeardTrack();
+  return <HomeScreen heard={heard} onRead={tellBar} play={<HeroPlay />} scheduleLink={<ScheduleLink onNavigate={onNavigate} />} />;
 }

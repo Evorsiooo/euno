@@ -10,7 +10,7 @@ export interface NowPlayingRuntime {
   readonly server: () => Promise<ServerSettings>;
   /** Lets the Auto-DJ bring the row up to date before it is read. Never throws. */
   readonly refresh?: (channelId: string) => Promise<void>;
-  /** The track a live DJ's desk plays, which takes the row's place. Never throws. */
+  /** What a live show has on air, which takes the row's place. Never throws. */
   readonly desk?: (channelId: string) => ReturnType<NowPlayingStore["read"]>;
 }
 

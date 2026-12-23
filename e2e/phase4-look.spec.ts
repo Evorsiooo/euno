@@ -1,5 +1,8 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { openPage, THEMES, WIDTHS } from "./uiHelpers";
+import { signedIn } from "./sessionMock";
+
+test.beforeEach(({ page }) => signedIn(page));
 
 /** Phase 4 step 1 part F2: the Appearance and Homepage settings pages, and the station's accent and theme on the page. */
 
@@ -229,6 +232,7 @@ test.describe("Rotation settings page (Phase 4 step 2, part E3)", () => {
     expect(mock.puts).toHaveLength(1);
     const down = withRotation({ failLoad: true });
     const other = await page.context().newPage();
+    await signedIn(other);
     await open(other, down, "/admin/settings/rotation");
     await expect(other.getByText("Could not load these settings")).toBeVisible();
   });

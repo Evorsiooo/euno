@@ -18,6 +18,8 @@ const play = [2_000, { type: "deck.play", payload: { deckId: "A", positionMs: 0 
 const fader = [3_000, { type: "crossfader.set", payload: { position: -0.5, curve: "linear" } }] as const;
 const pause = [50_000, { type: "deck.pause", payload: { deckId: "A", positionMs: 48_000 } }] as const;
 
+const AUTO = { title: "Rotation song", artist: "Someone else", album: "", durationMs: 45_000, startedAtUtcMs: 500 };
+
 function setup(now = 10_000, snapshot = desk(load, play), hidden = false) {
   const history = { heard: vi.fn(async () => undefined), dropUnheard: vi.fn(async () => undefined) };
   const track = async (id: string) => (id === "a" ? { id, title: "Desk song", artist: "Someone", durationMs: 60_000 } : null);
@@ -26,6 +28,7 @@ function setup(now = 10_000, snapshot = desk(load, play), hidden = false) {
     history,
     sync: async () => ({ status: "ok", live: true, snapshot }),
     name: async () => "Sam",
+    row: async () => ({ snapshot: { mode: "auto_dj", track: AUTO, voiceLive: false }, updatedAtUtcMs: 500 }),
     holdMs: async () => 8_000,
     now: () => now,
   } as unknown as DeskAirDeps;
@@ -63,9 +66,14 @@ describe("what the desk puts on air", () => {
     });
   });
 
-  it("leaves the row alone once Auto-DJ is back: the deck stopped or ran out", async () => {
-    expect(await setup(60_000, desk(load, play, pause)).air.nowPlaying("default")).toBeNull();
-    expect(await setup(80_000).air.nowPlaying("default")).toBeNull();
+  it("names the row's track, still live, once Auto-DJ is back: the deck stopped or ran out", async () => {
+    const back = { snapshot: { mode: "live", track: AUTO, voiceLive: false }, updatedAtUtcMs: 500 };
+    expect(await setup(60_000, desk(load, play, pause)).air.nowPlaying("default")).toEqual(back);
+    expect(await setup(80_000).air.nowPlaying("default")).toEqual(back);
+  });
+
+  it("says a voice show over Auto-DJ is live", async () => {
+    expect((await setup(10_000, desk()).air.nowPlaying("default"))?.snapshot).toEqual({ mode: "live", track: AUTO, voiceLive: false });
   });
 
   it("settles the history while a long track plays, with no command to do it", async () => {

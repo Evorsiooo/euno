@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openPage, THEMES, WIDTHS } from "./uiHelpers";
+import { signedIn } from "./sessionMock";
+
+test.beforeEach(({ page }) => signedIn(page));
 
 /**
  * Phase 4 step 1: the sign-in, reset-code and first-admin screens. The auth routes are answered by the test, so

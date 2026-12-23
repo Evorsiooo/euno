@@ -8,6 +8,8 @@ import { VoiceLine, type VoiceControls } from "./voice-line";
 
 export type PlayerView = {
   readonly status: PlaybackStatus;
+  /** Nothing was played yet in this visit, so there is no state to name. */
+  readonly fresh?: boolean;
   readonly wantsPlay: boolean;
   /** `false` when the station has nothing to play yet (no source for the schedule). */
   readonly available: boolean;
@@ -57,7 +59,7 @@ export function NowPlayingView({ view, voice, volume, onVolume, onMute, onToggle
           <p className="text-title font-semibold break-anywhere">{view.title}</p>
           {view.artist === "" ? null : <p className="text-body break-anywhere">{view.artist}</p>}
           {view.album === "" ? null : <p className="text-caption text-fg-muted break-anywhere">{view.album}</p>}
-          <p className="text-caption font-semibold">{words.mode}</p>
+          {view.fresh === true ? null : <p className="text-caption font-semibold">{words.mode}</p>}
         </div>
       </div>
       {words.note === null ? null : <p className="text-body text-fg-muted">{words.note}</p>}

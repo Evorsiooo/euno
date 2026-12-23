@@ -191,6 +191,44 @@ export function useDeskTrack(): TrackInfo | null {
   );
 }
 
+let preview: TrackInfo | null = null;
+const previewListeners = new Set<() => void>();
+// What the page on screen last read about the station, which is newer than the schedule when a DJ changed something.
+let pageSays: TrackInfo | null = null;
+
+const tellPreview = (): void => {
+  for (const listener of [...previewListeners]) listener();
+};
+
+/** What is on air before anyone pressed Play, from the schedule read the player made anyway. `null` when unknown. */
+export function setPlayerPreview(next: TrackInfo | null): void {
+  preview = next;
+  tellPreview();
+}
+
+/** A page that reads what is on air hands it over, so the bar and the page agree; `null` when it leaves or does not know. */
+export function setPagePreview(next: TrackInfo | null): void {
+  pageSays = next;
+  tellPreview();
+}
+
+/** The page's answer over the schedule's, but the schedule's where both name the same track, as it has the album too. */
+function previewNow(): TrackInfo | null {
+  if (pageSays === null) return preview;
+  return preview?.title === pageSays.title && preview.artist === pageSays.artist ? preview : pageSays;
+}
+
+export function usePlayerPreview(): TrackInfo | null {
+  return useSyncExternalStore(
+    (listener) => {
+      previewListeners.add(listener);
+      return () => previewListeners.delete(listener);
+    },
+    previewNow,
+    () => null,
+  );
+}
+
 /** Creates the session on the first press: the audio context needs a press to start, so nothing is made earlier. */
 export function ensureSession(): PlaybackSession | null {
   if (session !== null) return session;
@@ -281,6 +319,8 @@ export function resetPlayerForTests(): void {
   config.sources = null;
   onAir = true;
   checking = false;
+  preview = null;
+  pageSays = null;
   config.trackInfo = () => null;
   config.settings = PLAYER_FALLBACK;
   emit();

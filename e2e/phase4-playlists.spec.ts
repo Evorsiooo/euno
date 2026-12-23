@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { measureWidth, THEMES, WIDTHS } from "./uiHelpers";
 import { json, uuid, SONGS, fresh, item, open, row } from "./playlistMocks";
+import { signedIn } from "./sessionMock";
+
+test.beforeEach(({ page }) => signedIn(page));
 
 /** Phase 4 step 2 part E2: the Playlists screen. The playlist routes are answered by a small in-test store. */
 

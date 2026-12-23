@@ -2,6 +2,7 @@ import { logError } from "./http/log";
 import { heardOnDesk, type DeskHeard } from "../core/studio/deskHeard";
 import type { StudioSnapshot } from "../core/studio/snapshot";
 import type { NowPlayingSnapshot, Track } from "../platform/contracts";
+import { SqlNowPlayingStore } from "../platform/adapters/nowPlaying";
 import type { AppServices } from "./app";
 import { STUDIO_DEFAULTS_GROUP } from "../platform/settings/studioDefaultsGroup";
 import type { PlayHistory } from "./history";
@@ -15,6 +16,8 @@ export interface DeskAirDeps {
   readonly history: Pick<PlayHistory, "heard" | "dropUnheard">;
   readonly sync: (channelId: string) => Promise<StudioSyncOutcome | undefined>;
   readonly name: (userId: string) => Promise<string>;
+  /** The stored now-playing row: what a show without the desk has on air. */
+  readonly row: (channelId: string) => Promise<{ readonly snapshot: NowPlayingSnapshot; readonly updatedAtUtcMs: number } | null>;
   /** How long a silent desk keeps listeners before Auto-DJ returns; `null`: for good. */
   readonly holdMs: () => Promise<number | null>;
   readonly now: () => number;
@@ -57,9 +60,20 @@ async function changed(deps: DeskAirDeps, { channelId, userId, before, after }: 
   await deps.history.heard(channelId, { startedAtUtcMs: atUtcMs, trackId: track.id, title: track.title, artist: track.artist, durationMs: track.durationMs, isJingle: await isHidden(deps, track), djName: (await deps.name(userId)) || "DJ" });
 }
 
-async function liveDesk(deps: DeskAirDeps, channelId: string) {
+async function liveShow(deps: DeskAirDeps, channelId: string): Promise<StudioSnapshot | null> {
   const show = await deps.sync(channelId);
-  return show?.status === "ok" && show.live && show.snapshot.deskSinceUtcMs !== undefined ? show.snapshot : null;
+  return show?.status === "ok" && show.live ? show.snapshot : null;
+}
+
+const onDesk = (snapshot: StudioSnapshot | null): StudioSnapshot | null => (snapshot?.deskSinceUtcMs === undefined ? null : snapshot);
+
+const liveDesk = async (deps: DeskAirDeps, channelId: string) => onDesk(await liveShow(deps, channelId));
+
+/** A show over the Auto-DJ's music: the row's track, said to be live. */
+async function liveRow(deps: DeskAirDeps, channelId: string, show: StudioSnapshot) {
+  const stored = await deps.row(channelId);
+  const snapshot: NowPlayingSnapshot = { ...(stored?.snapshot ?? { track: null, voiceLive: false }), mode: "live" };
+  return { snapshot, updatedAtUtcMs: stored?.updatedAtUtcMs ?? show.asOfUtcMs };
 }
 
 /** The history is put right when it is read, too: a long track on the desk brings no command to do it. */
@@ -69,15 +83,17 @@ async function settle(deps: DeskAirDeps, channelId: string): Promise<void> {
 }
 
 async function nowPlaying(deps: DeskAirDeps, channelId: string) {
-  const desk = await liveDesk(deps, channelId);
-  if (desk === null) return null;
+  const show = await liveShow(deps, channelId);
+  if (show === null) return null;
+  const desk = onDesk(show);
+  if (desk === null) return liveRow(deps, channelId, show);
   // A change already sent is shown at once, so the title never flickers while listeners catch up with the desk.
   const at = Math.max(deps.now(), desk.asOfUtcMs);
   const tracks = await onDecks(deps, desk);
   const on = heard(desk, at, tracks);
   const track = on === null ? undefined : tracks.get(on.trackId);
   // Silent for less than the dead-air time: listeners hear neither the desk nor Auto-DJ.
-  if (track === undefined && (await coveredUntil(deps, desk, at, tracks)) < at) return null;
+  if (track === undefined && (await coveredUntil(deps, desk, at, tracks)) < at) return liveRow(deps, channelId, show);
   const snapshot: NowPlayingSnapshot = { mode: "live", track: on === null || track === undefined || (await isHidden(deps, track)) ? null : await shown(deps, track, on.startedAtUtcMs), voiceLive: false };
   return { snapshot, updatedAtUtcMs: desk.asOfUtcMs };
 }
@@ -126,5 +142,6 @@ export function createDeskAir(services: AppServices, library: LibraryRuntime, hi
     const air = (await services.settings?.get("studioDefaults")) ?? STUDIO_DEFAULTS_GROUP.defaults;
     return air.deadAirEnabled ? air.deadAirSeconds * 1_000 : null;
   };
-  return makeDeskAir({ library, history, name, holdMs, sync: async (channelId) => services.studioSessions?.sync(channelId), now: () => Date.now() });
+  const row: DeskAirDeps["row"] = (channelId) => new SqlNowPlayingStore(services.usage.database).read(channelId);
+  return makeDeskAir({ library, history, name, row, holdMs, sync: async (channelId) => services.studioSessions?.sync(channelId), now: () => Date.now() });
 }
