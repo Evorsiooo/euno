@@ -63,6 +63,33 @@ describe("studio co-hosts", () => {
     expect(put).toHaveBeenCalledWith(joined.join.providerId, joined.join.roomRef, { participantId: "bo", memberId: joined.join.memberId ?? null });
   });
 
+  it("removes every join they had, also from before they left and came back", async () => {
+    const { cohosts, voiceShows } = show();
+    const put = vi.spyOn(voiceShows, "removeFrom");
+    await voiceShows.joinAsDj("main", "host", "host");
+    await cohosts.join("main", "bo");
+    await cohosts.leave("main", "bo");
+    expect(await cohosts.list("main", "host")).toEqual([]);
+    expect(put).not.toHaveBeenCalled();
+    await cohosts.join("main", "bo");
+    await cohosts.remove("main", "host", "bo");
+    expect(put).toHaveBeenCalled();
+  });
+
+  it("does not put out someone who only left while their join was being made", async () => {
+    const { cohosts, voiceShows } = show();
+    const put = vi.spyOn(voiceShows, "removeFrom");
+    await voiceShows.joinAsDj("main", "host", "host");
+    const join = voiceShows.joinAsCohost.bind(voiceShows);
+    vi.spyOn(voiceShows, "joinAsCohost").mockImplementation(async (channelId, userId) => {
+      const outcome = await join(channelId, userId);
+      await cohosts.leave(channelId, userId);
+      return outcome;
+    });
+    expect(await cohosts.join("main", "bo")).toEqual({ status: "ended" });
+    expect(put).not.toHaveBeenCalled();
+  });
+
   it("stops at the admin's number, and frees the place of one who left or went quiet", async () => {
     const { cohosts, voiceShows, clock } = show();
     await voiceShows.joinAsDj("main", "host", "host");

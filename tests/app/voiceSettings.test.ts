@@ -6,6 +6,7 @@ import {
   minutesFromText,
   moveItem,
   orderProviders,
+  mergeOrder,
   providersFromUsage,
   voiceBody,
   voiceGroupFromSettings,
@@ -103,5 +104,12 @@ describe("limits body", () => {
 
   it("skips a row that is not valid", () => {
     expect(limitsBody([{ id: "daily", allowance: "x", switchAt: "" }], providers)).toEqual({ upsertLimits: [] });
+  });
+});
+
+describe("saving the order with a provider that is not set up", () => {
+  it("leaves it where it was", () => {
+    expect(mergeOrder(["cloudflare", "daily", "livekit"], ["livekit", "daily"])).toEqual(["cloudflare", "livekit", "daily"]);
+    expect(mergeOrder(["cloudflare"], ["daily"])).toEqual(["cloudflare", "daily"]);
   });
 });

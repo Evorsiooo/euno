@@ -127,6 +127,13 @@ export function orderProviders<T extends { readonly id: string }>(
   return [...first, ...providers.filter((p) => !priority.includes(p.id))];
 }
 
+/** The order to save: the listed providers in their new order, in the places the saved order gives them, and the others (not set up) left where they are. */
+export function mergeOrder(saved: readonly string[], listed: readonly string[]): readonly string[] {
+  const queue = [...listed];
+  const merged = saved.map((id) => (listed.includes(id) ? (queue.shift() ?? id) : id));
+  return [...merged, ...queue];
+}
+
 /** Moves the item at `index` one place up (-1) or down (1). At either end it stays where it is. */
 export function moveItem<T>(
   items: readonly T[],

@@ -266,7 +266,7 @@ Review findings for step 3:
 - [x] Queue: now playing with time left and intro or outro marker, skip, pause, resume, add track, play next, up and down as well as drag (UX4.3) UNKNOWN until tried on real devices: how the delayed skip sounds.
 - [x] Jingle pads chosen by the DJ, admin pad count, "Playing" with progress; settle whether a pad ducks the music (UX4.3, F4) The voice mix is checked in Chromium only (Safari and phones UNKNOWN); pads need the storage CORS rule.
 - [x] Automatic ducking under the voice (F4) The starting values are UNVALIDATED; on real phones and providers it is UNKNOWN.
-- [x] Co-host room management: DJ accounts only (F4, RM P2 step 3). Built: a DJ joins from the Live page, both hear each other, the host removes them, and co-host voices go into the host's replay recording. No guest invitations (decided 2026-12-22): a guest gets an account, or calls in through `call-ins`. Removing one also puts them out of the voice service's room. [Exit review](reviews/pr-231.md).
+- [x] Co-host room management: DJ accounts only (F4, RM P2 step 3). Built: a DJ joins from the Live page, both hear each other, the host removes them, and co-host voices go into the host's replay recording. No guest invitations (decided 2026-12-22): a guest gets an account, or calls in through `call-ins`. Removing one also puts them out of the voice service's room (not one who had already left and stayed connected with a changed page). [Exit review](reviews/pr-231.md).
 - [x] DJ voice client: join, renew, pre-warm and crossfade on a switch, "Reconnecting voice", "Live voice is paused" (ADR3.7, UX4.3) (not tried on real provider accounts)
 - [x] Voice ends when the studio lease ends (R pr-studio-server)
 - [x] Shortcuts off by default, listed, remappable (UX4.3, DG5) The starting keys are a first draft no working DJ has checked.
@@ -275,7 +275,7 @@ Review findings for step 3:
 - [x] Dead-air protection with admin time, level and switch (F4, UX4.3)
 - [x] Studio commands sent and applied by browsers; listeners mix locally; listeners who are playing ask at the server's pace, often while a show is live and rarely otherwise (ADR1.8, R pr-153) Each live listener costs one request every 5 seconds, about 138 listener-hours a day on Workers Free (arithmetic).
 - [x] A loaded track is checked to exist (RM step 4)
-- [x] Separated replay recording: voice tracks plus command log, stored (F4) Built: each live show is noted with its tracks and times, and the DJ's browser records pads and the voice (co-hosts included) while listeners can hear it, straight to storage. [Exit review](reviews/pr-231.md).
+- [x] Separated replay recording: voice tracks plus command log, stored (F4) Built: each live show is noted with its tracks and times, and the DJ's browser records pads and the voice (co-hosts included) while listeners can hear it, straight to storage. Except in a browser that cannot mix: see the testing list. [Exit review](reviews/pr-231.md).
 - [x] Studio Replays: edit, publish, unpublish, delete; DJ sees own, admin all (UX4.5)
 - [x] Public Replays: list, replay page, play through the Player bar, "Back to live", track jumps and the switch to turn them off (UX3.4, F2) Built. Not tried on a real phone or in Safari (an iPhone may refuse to start the next track by itself: unknown) (R pr-152).
 - [x] Shared blocks still missing: menus, level meter, pad, time display, toast or equal (UX2, DG11) Menus are `SelectField` and the account menu; `Notice` stands in for a toast. All but the account menu are on the showcase page.

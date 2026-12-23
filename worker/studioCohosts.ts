@@ -28,7 +28,10 @@ export function createStudioCohosts(services: AppServices, now: () => number = D
         joined = outcome.status === "joined";
         if (outcome.status !== "joined") return outcome;
         const { providerId, roomRef, memberId = null } = outcome.join;
-        if (await store.noteRoom(channelId, userId, show.epoch, { providerId, roomRef, memberId })) return outcome;
+        const kept = await store.noteRoom(channelId, userId, show.epoch, { providerId, roomRef, memberId });
+        if (kept === "kept") return outcome;
+        // They left while it was being made: give no join, and do not ban them from coming back.
+        if (kept === "left") return { status: "ended" };
         // The DJ removed them while the join was being made.
         await voice.removeFrom(providerId, roomRef, { participantId: userId, memberId });
         return { status: "refused" };
