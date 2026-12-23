@@ -8,5 +8,5 @@ export function addBusinessDays(day: string, count: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-/** A day as the person writes dates. */
-export const dayText = (day: string) => new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
+/** A day written like every other date on screen. */
+export const dayText = (day: string) => new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
