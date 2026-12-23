@@ -44,6 +44,9 @@ describe("upload service", () => {
     expect(await (await t.api("POST", "/v1/playlists/tracks", { id: playlist.id, trackIds: [done!.trackId] })).json()).toEqual({ ok: true, added: 1 });
     expect(await (await t.api("GET", "/v1/playlists")).json()).toMatchObject({ playlists: [{ id: playlist.id, name: "Old station" }] });
     expect(await (await t.api("GET", "/v1/limits")).json()).toMatchObject({ ok: true, maxFilesPerRequest: 5 });
+
+    const log = await t.db.query<{ action: string; target: string | null }>("SELECT action, target FROM audit_log WHERE action LIKE 'ingest.%' AND action <> 'ingest.key_create' ORDER BY action");
+    expect(log.rows).toEqual(["ingest.playlist_save", "ingest.playlist_tracks", "ingest.upload_finish"].map((action) => ({ action, target: "Laptop" })));
   });
 
   it("refuses a wrong, removed or demoted key, and answers nothing while off", async () => {

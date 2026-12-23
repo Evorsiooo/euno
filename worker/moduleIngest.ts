@@ -1,14 +1,20 @@
 import type { ModuleIngest } from "../modules/serverTypes";
 import { SqlUserStore } from "../platform/adapters/auth";
+import { makePrincipal } from "../platform/contracts";
 import { SETTINGS_GROUPS } from "../platform/settings";
 import type { AppServices } from "./app";
+import type { createAuditRuntime } from "./audit";
 import type { UploadRuntime } from "./routes/libraryUpload";
 import type { PlaylistRuntime } from "./routes/playlists";
 
 /** The app's own upload and playlist rules, offered to a module that adds music (`ModuleIngest`). */
-export function createModuleIngest(services: AppServices, upload: UploadRuntime | null, playlists: PlaylistRuntime): ModuleIngest {
+export function createModuleIngest(services: AppServices, upload: UploadRuntime | null, playlists: PlaylistRuntime, audit: ReturnType<typeof createAuditRuntime>): ModuleIngest {
   const users = new SqlUserStore(services.usage.database);
   return {
+    async record(userId, action, target) {
+      const principal = makePrincipal({ userId, role: "admin", channels: { kind: "all" }, issuedAtUtcMs: Date.now(), expiresAtUtcMs: Date.now() + 1 });
+      await audit?.record(principal, { action, target });
+    },
     isAdmin: async (userId) => (await users.findById(userId))?.role === "admin",
     isLocalAccount: async (userId) => (await users.findById(userId)) !== null,
     async limits() {

@@ -48,6 +48,7 @@ export async function deleteKey(database: Database, id: string): Promise<void> {
 export interface KeyOwner {
   readonly id: string;
   readonly userId: string;
+  readonly name: string;
   /** Made by an account stored here, which must still be an administrator for the key to work. */
   readonly localAccount: boolean;
   readonly lastUsedAtUtcMs: number | null;
@@ -57,12 +58,12 @@ export interface KeyOwner {
 export async function ownerOf(database: Database, request: Request): Promise<KeyOwner | null> {
   const secret = /^Bearer (key_[0-9a-f]{64})$/.exec(request.headers.get("authorization") ?? "")?.[1];
   if (secret === undefined) return null;
-  const { rows } = await database.query<{ id: string; user_id: string; local_account: number; last_used_at_utc_ms: number | null }>(
-    "SELECT id, user_id, local_account, last_used_at_utc_ms FROM importers_keys WHERE key_hash = ?",
+  const { rows } = await database.query<{ id: string; user_id: string; name: string; local_account: number; last_used_at_utc_ms: number | null }>(
+    "SELECT id, user_id, name, local_account, last_used_at_utc_ms FROM importers_keys WHERE key_hash = ?",
     [await sha256Hex(secret)],
   );
   const [row] = rows;
-  return row === undefined ? null : { id: row.id, userId: row.user_id, localAccount: row.local_account === 1, lastUsedAtUtcMs: row.last_used_at_utc_ms };
+  return row === undefined ? null : { id: row.id, userId: row.user_id, name: row.name, localAccount: row.local_account === 1, lastUsedAtUtcMs: row.last_used_at_utc_ms };
 }
 
 export async function markUsed(database: Database, id: string, nowUtcMs: number): Promise<void> {

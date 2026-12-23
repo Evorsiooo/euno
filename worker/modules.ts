@@ -59,7 +59,7 @@ const NO_QUEUE: ModuleQueue = { show: () => Promise.resolve(null), append: () =>
 const NO_COVERS: ModuleContext["coverUrls"] = () => Promise.resolve(new Map());
 
 const unwired = () => Promise.reject(new Error("this host wires no way to add music"));
-const NO_INGEST: ModuleIngest = { isAdmin: unwired, isLocalAccount: unwired, limits: unwired, start: unwired, finish: unwired, playlists: unwired, createPlaylist: unwired, addTracks: unwired };
+const NO_INGEST: ModuleIngest = { isAdmin: unwired, record: unwired, isLocalAccount: unwired, limits: unwired, start: unwired, finish: unwired, playlists: unwired, createPlaylist: unwired, addTracks: unwired };
 
 /** What the app wires to a module's routes beyond its own services. */
 export interface ModuleHost {

@@ -317,6 +317,6 @@ export function createApp(
     resolveCleanupAdmin: () =>
       cleanup === null ? null : { settingsStore: cleanup.settingsStore, invalidate: cleanup.invalidate },
   });
-  registerRoutes(app, [...routes, ...createModuleRoutes<AppBindings>(services, modules, createSenderKey(services, config), { queue: createModuleQueue(services, autoDj), coverUrls: async (ids) => (await library.coverUrls?.(ids)) ?? new Map<string, string>(), ingest: createModuleIngest(services, upload, playlists) })], createRuntimeDeps(services, config, auth, modules));
+  registerRoutes(app, [...routes, ...createModuleRoutes<AppBindings>(services, modules, createSenderKey(services, config), { queue: createModuleQueue(services, autoDj), coverUrls: async (ids) => (await library.coverUrls?.(ids)) ?? new Map<string, string>(), ingest: createModuleIngest(services, upload, playlists, audit) })], createRuntimeDeps(services, config, auth, modules));
   return app;
 }

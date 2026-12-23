@@ -27,6 +27,10 @@ export type AuditAction =
   | "library.upload_finish"
   | "ingest.key_create"
   | "ingest.key_delete"
+  /** Done with an upload key, recorded under the account that made it. */
+  | "ingest.upload_finish"
+  | "ingest.playlist_save"
+  | "ingest.playlist_tracks"
   | "schedule.show_save"
   | "schedule.show_delete"
   | "picture.set"

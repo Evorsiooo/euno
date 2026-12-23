@@ -1,4 +1,4 @@
-import type { Coordinator, Database, FinishItem, FinishResult, ObjectStorage, PlaylistDraft, StartFile, StartResult } from "../platform/contracts";
+import type { AuditAction, Coordinator, Database, FinishItem, FinishResult, ObjectStorage, PlaylistDraft, StartFile, StartResult } from "../platform/contracts";
 import type { RateLimitValue, SettingsGroup } from "../platform/settings/fields";
 import type { CoordinatorRateLimitPolicy, RegisteredRoute } from "../worker/http/defineRoute";
 import type { ModuleManifest } from "./types";
@@ -17,6 +17,8 @@ export interface ModuleQueue {
 export interface ModuleIngest {
   /** Whether a locally stored account may still add music: it exists and is an administrator. */
   isAdmin(userId: string): Promise<boolean>;
+  /** Writes one audit log line under an account, for a change made without a sign-in. Never throws. */
+  record(userId: string, action: AuditAction, target: string): Promise<void>;
   /** Whether the account is stored here at all (a sign-in from another site is not). */
   isLocalAccount(userId: string): Promise<boolean>;
   limits(): Promise<{ readonly maxFilesPerRequest: number; readonly maxUploadBytes: number; readonly maxTrackMs: number; readonly maxTagLength: number; readonly maxTracksPerChange: number }>;
