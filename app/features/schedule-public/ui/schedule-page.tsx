@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { withQuery, type Addressed } from "../../../shared/ui/address";
 import { Button } from "../../../shared/ui/button";
 import { Dialog } from "../../../shared/ui/dialog";
 import { Skeleton } from "../../../shared/ui/loading";
@@ -24,6 +25,9 @@ const label = (day: number, weekday: "long" | "short") => new Intl.DateTimeForma
 const part = (day: number, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...options }).format(day * 86_400_000);
 const dayAndDate = (day: number) => `${part(day, { weekday: "short" })} ${part(day, { day: "numeric" })}`;
 const month = (day: number) => part(day, { month: "short" });
+
+/** One airing of a show, as the address names it. */
+const keyOf = (show: PublicShow): string => `${show.showId}-${show.startUtcMs}`;
 
 function ShowRow({ show, nowMs, timeZone }: { show: PublicShow; nowMs: number; timeZone: string }) {
   const onNow = show.startUtcMs <= nowMs && nowMs < show.endUtcMs;
@@ -68,8 +72,15 @@ const timeText = (show: PublicShow, timeZone: string) => {
 };
 
 /** The week side by side. A block has room for a name and a time; pressing it shows the rest. */
-function WideWeek({ days, shows, nowMs, timeZone }: { days: readonly Day[]; shows: readonly PublicShow[]; nowMs: number; timeZone: string }) {
-  const [open, setOpen] = useState<PublicShow | null>(null);
+/** The show whose details are open, as the address names it. */
+function useOpenShow(shows: readonly PublicShow[], { search, onNavigate }: Addressed): [PublicShow | null, (show: PublicShow | null) => void] {
+  const asked = new URLSearchParams(search).get("show");
+  const set = (show: PublicShow | null) => onNavigate(withQuery("/schedule", { show: show === null ? null : keyOf(show) }), { keepScroll: true });
+  return [shows.find((show) => keyOf(show) === asked) ?? null, set];
+}
+
+function WideWeek({ days, shows, nowMs, timeZone, search, onNavigate }: { days: readonly Day[]; shows: readonly PublicShow[]; nowMs: number; timeZone: string } & Addressed) {
+  const [open, setOpen] = useOpenShow(shows, { search, onNavigate });
   const today = days[0]?.day ?? 0;
   const columns: TimetableColumn[] = days.map(({ day }) => ({
     key: String(day),
@@ -80,7 +91,7 @@ function WideWeek({ days, shows, nowMs, timeZone }: { days: readonly Day[]; show
     blocks: blocksOn(shows, day, timeZone).map(({ show, startMin, endMin }) => {
       const current = show.startUtcMs <= nowMs && nowMs < show.endUtcMs;
       return {
-        key: `${show.showId}-${show.startUtcMs}`,
+        key: keyOf(show),
         startMin,
         endMin,
         lengthMin: (show.endUtcMs - show.startUtcMs) / 60_000,
@@ -119,7 +130,7 @@ function Agenda({ days, nowMs, timeZone }: { days: readonly Day[]; nowMs: number
 }
 
 /** The public "Schedule" page (ux-spec 3.3), in the visitor's own time zone. */
-export function SchedulePage() {
+export function SchedulePage(address: Addressed) {
   const { state, reload } = usePublicSchedule();
   const nowMs = useNow(state.status === "ready" ? state.clockOffsetMs : 0);
   const timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -148,7 +159,7 @@ export function SchedulePage() {
           </Strip>
           <Agenda days={weekFrom(state.shows, nowMs, timeZone, state.toUtcMs)} nowMs={nowMs} timeZone={timeZone} />
           <div className="hidden min-w-0 flex-1 flex-col tablet:flex">
-            <WideWeek days={weekFrom(state.shows, nowMs, timeZone, state.toUtcMs)} shows={state.shows} nowMs={nowMs} timeZone={timeZone} />
+            <WideWeek days={weekFrom(state.shows, nowMs, timeZone, state.toUtcMs)} shows={state.shows} nowMs={nowMs} timeZone={timeZone} {...address} />
           </div>
         </div>
       )}

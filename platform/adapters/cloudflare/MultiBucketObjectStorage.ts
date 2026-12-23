@@ -1,3 +1,4 @@
+import { validateByteRange, validatePresignRequest } from "./storageRequests";
 import type {
   ByteRange, ObjectStorage, PresignedPutRequest, PresignedPutResult,
   StorageTargetConfig, StorageTargetId, StoredObjectHead,
@@ -9,8 +10,6 @@ import {
   createSigV4PresignedPut, encodeS3Path,
   signSigV4HeaderRequest, validateS3Config, type S3SigV4Config,
 } from "./sigV4";
-
-const MAX_SIGV4_EXPIRES_SECONDS = 604_800;
 
 /** Storage target wiring binding a `StorageTargetConfig` to an R2 binding and/or S3 SigV4 config. */
 export interface StorageTargetBinding {
@@ -24,13 +23,11 @@ export interface MultiBucketObjectStorageOptions {
   readonly targets: readonly StorageTargetBinding[];
   /** Returns currently committed + reserved bytes for `targetId` (e.g. from D1 inventory). */
   readonly getTargetUsedBytes: (targetId: StorageTargetId) => Promise<number>;
-  /** Optional HTTP fetch implementation for S3-compatible overflow targets. */
   readonly fetchFn?: typeof fetch;
   /** Fixed timeout (ms) for S3 HTTP requests when no `timeoutMsFn` is given (default: the `server` seed default). */
   readonly timeoutMs?: number;
   /** Admin setting (`server.storageRequestTimeoutMs`), read on every request. */
   readonly timeoutMsFn?: () => Promise<number>;
-  /** Optional clock source in UTC milliseconds for deterministic testing. */
   readonly nowFn?: () => number;
   /**
    * Admin tuning (`storage` settings), read on every upload decision. A field it leaves out keeps
@@ -44,6 +41,8 @@ export interface MultiBucketObjectStorageOptions {
   readonly addedTargets?: () => Promise<readonly StorageTargetBinding[]>;
   /** How long that list is kept before it is read again. Left out: read every time. */
   readonly addedCacheMsFn?: () => Promise<number>;
+  /** Told about each upload link and each read, so the host can count them. */
+  readonly onOperation?: (kind: "read" | "write") => void;
 }
 
 /** The parts of a target the admin may change after start. */
@@ -87,25 +86,6 @@ function validateTargetBinding(binding: StorageTargetBinding): void {
   }
 }
 
-function validateByteRange(range: ByteRange): { startByte: number; endByte: number; length: number } {
-  if (!Number.isInteger(range.startByte) || !Number.isInteger(range.endByte) || range.startByte < 0 || range.endByte < range.startByte) {
-    throw new RangeError("ByteRange must satisfy 0 <= startByte <= endByte with integer bounds");
-  }
-  return { startByte: range.startByte, endByte: range.endByte, length: range.endByte - range.startByte + 1 };
-}
-
-function validatePresignRequest(request: PresignedPutRequest): void {
-  if (!Number.isFinite(request.maxBytes) || request.maxBytes <= 0) {
-    throw new RangeError("PresignedPutRequest.maxBytes must be a positive finite number");
-  }
-  if (!Number.isFinite(request.expiresInSeconds) || request.expiresInSeconds < 1 || request.expiresInSeconds > MAX_SIGV4_EXPIRES_SECONDS) {
-    throw new RangeError(`PresignedPutRequest.expiresInSeconds must be between 1 and ${MAX_SIGV4_EXPIRES_SECONDS}`);
-  }
-  if (request.contentType.trim().length === 0) {
-    throw new Error("PresignedPutRequest.contentType must be non-empty");
-  }
-}
-
 /**
  * Multi-bucket `ObjectStorage` adapter supporting R2 primary + S3/B2/Tigris overflow
  * routing (ADR 0002, ADR 0003).
@@ -126,6 +106,7 @@ export class MultiBucketObjectStorage implements ObjectStorage {
   private added: ReadonlyMap<StorageTargetId, StorageTargetBinding> = new Map();
   private readonly addedCacheMsFn: (() => Promise<number>) | undefined;
   private addedReadAt: number | null = null;
+  private readonly onOperation: (kind: "read" | "write") => void;
 
   constructor(options: MultiBucketObjectStorageOptions) {
     if (options.targets.length === 0 && options.addedTargets === undefined) {
@@ -149,6 +130,7 @@ export class MultiBucketObjectStorage implements ObjectStorage {
     this.tuningFn = options.tuningFn;
     this.addedFn = options.addedTargets;
     this.addedCacheMsFn = options.addedCacheMsFn;
+    this.onOperation = options.onOperation ?? (() => undefined);
   }
 
   /** Reads the added storages again when the kept list is too old or misses one asked for; `true`: always. */
@@ -174,7 +156,6 @@ export class MultiBucketObjectStorage implements ObjectStorage {
     return this.effectiveConfigs();
   }
 
-  /** Every target's config with the admin's current tuning applied. */
   private async effectiveConfigs(): Promise<StorageTargetConfig[]> {
     // Read fresh: this decides where new files go, and another running copy may have changed the list.
     await this.refresh(true);
@@ -221,6 +202,7 @@ export class MultiBucketObjectStorage implements ObjectStorage {
     }
     const safeKey = sanitizeObjectKey(request.key);
     const nowUtcMs = Math.trunc(this.nowFn());
+    this.onOperation("write");
     const uploadUrl = await createSigV4PresignedPut({
       config: binding.s3,
       key: safeKey,
@@ -238,8 +220,8 @@ export class MultiBucketObjectStorage implements ObjectStorage {
     };
   }
 
-  /** Reads object metadata (`size`, `etag`, `contentType`) or `null` if absent. */
   async head(targetId: StorageTargetId, key: string): Promise<StoredObjectHead | null> {
+    this.onOperation("read");
     const safeKey = sanitizeObjectKey(key);
     await this.refresh([targetId]);
     const binding = this.requireTarget(targetId);
@@ -259,8 +241,8 @@ export class MultiBucketObjectStorage implements ObjectStorage {
     return this.s3Head(targetId, this.requireS3(binding), safeKey);
   }
 
-  /** Reads an exact inclusive byte slice from `targetId`/`key` (throws if missing). */
   async readRange(targetId: StorageTargetId, key: string, range: ByteRange): Promise<Uint8Array> {
+    this.onOperation("read");
     const safeKey = sanitizeObjectKey(key);
     const { startByte, endByte, length } = validateByteRange(range);
     await this.refresh([targetId]);
@@ -277,7 +259,6 @@ export class MultiBucketObjectStorage implements ObjectStorage {
     return this.s3ReadRange(targetId, this.requireS3(binding), safeKey, startByte, endByte);
   }
 
-  /** Deletes `key` from `targetId` idempotently. */
   async delete(targetId: StorageTargetId, key: string): Promise<void> {
     await this.refresh([targetId]);
     await this.erase(targetId, key);
@@ -298,7 +279,6 @@ export class MultiBucketObjectStorage implements ObjectStorage {
     await this.s3Delete(this.requireS3(binding), safeKey);
   }
 
-  /** Builds the public CDN URL for an existing object on `targetId`. */
   getPublicUrl(targetId: StorageTargetId, key: string): string {
     const safeKey = sanitizeObjectKey(key);
     const binding = this.requireTarget(targetId);

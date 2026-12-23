@@ -182,7 +182,8 @@ describe("platform coordinator, lease, rate-limit, and usage counters", () => {
         const reads = { metric: "db.rows_read", provider: "db-a", window: "day" } as const;
         const egress = { metric: "voice.egress_bytes", provider: "voice-a", window: "month" } as const;
         const byKey = (rows: readonly UsageReading[]) =>
-          Object.fromEntries(rows.map((r) => [`${r.provider}/${r.metric}`, r.used]));
+          // The Cloudflare object also counts the rows it writes itself; that is tested on its own.
+          Object.fromEntries(rows.filter((r) => r.provider !== "cloudflare-durable-objects").map((r) => [`${r.provider}/${r.metric}`, r.used]));
 
         await harness.addUsage([{ ...reads, amount: 120 }, { ...egress, amount: 500 }], day1);
         await harness.addUsage([{ ...reads, amount: 30 }, { ...reads, provider: "db-b", amount: 7 }], day1);

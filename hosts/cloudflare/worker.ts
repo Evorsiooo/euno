@@ -9,7 +9,7 @@ import {
 } from "../../platform/adapters/cloudflare";
 import { DAILY_USAGE_PRESETS, declareDailyUsage } from "../../platform/adapters/daily";
 import { LIVEKIT_USAGE_PRESETS, declareLiveKitUsage } from "../../platform/adapters/livekit";
-import { MetricRegistry } from "../../platform/adapters/usage";
+import { MetricRegistry, declareUsage, DURABLE_OBJECTS_PROVIDER, DURABLE_OBJECTS_USAGE_SOURCES, STORAGE_USAGE_SOURCES } from "../../platform/adapters/usage";
 import { BUNDLED_MIGRATIONS } from "../../platform/db/bundledMigrations";
 import { createApp, type AppBindings, type AppServices, type ResponseCache } from "../../worker/app";
 import { BootstrapError, prepareConfig } from "../../worker/bootstrap";
@@ -94,21 +94,26 @@ async function buildRuntime(env: Env): Promise<HostRuntime> {
   const source = readConfigSource(env);
   const parsedConfig = parseAppConfig({ PBKDF2_ITERATIONS_CEILING: "100000", ...source });
   const r2 = parseR2Config(source);
-  const coordinator = new CloudflareCoordinator({ namespace: env.COORDINATOR });
+  // The recorder is made just below; calls made while it is being made are not counted.
+  let countCall: () => void = () => undefined;
+  const coordinator = new CloudflareCoordinator({ namespace: env.COORDINATOR, onCall: () => countCall() });
   const registry = new MetricRegistry();
   declareCloudflareUsage(registry);
   declareDailyUsage(registry);
   declareLiveKitUsage(registry);
+  declareUsage(registry, [...STORAGE_USAGE_SOURCES, ...DURABLE_OBJECTS_USAGE_SOURCES]);
   const usage = createUsageRuntime({
     registry,
     store: coordinator,
     presets: [...CLOUDFLARE_USAGE_PRESETS, ...DAILY_USAGE_PRESETS, ...LIVEKIT_USAGE_PRESETS],
     log: (detail) => console.error(`euno: ${detail}`),
-    openDatabase: (recorder) =>
-      new CloudflareD1Database(env.DB, {
+    openDatabase: (recorder) => {
+      countCall = () => recorder.recordUsage("http.requests", DURABLE_OBJECTS_PROVIDER, 1);
+      return new CloudflareD1Database(env.DB, {
         ...(parsedConfig.databaseMaxBatchSize === null ? {} : { maxBatchSize: parsedConfig.databaseMaxBatchSize }),
         usage: { recorder, provider: CLOUDFLARE_D1_PROVIDER },
-      }),
+      });
+    },
   });
   // First start: bring the schema up to date and make the secrets the owner did not set (shared code).
   const config = await prepareConfig({

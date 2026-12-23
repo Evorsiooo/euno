@@ -18,3 +18,14 @@ export {
   validateUsageSettings,
 } from "./validate";
 export { currentWindowKeys, usageWindowKey } from "./windows";
+export {
+  declareUsage,
+  DURABLE_OBJECTS_PROVIDER,
+  DURABLE_OBJECTS_USAGE_SOURCES,
+  LIBSQL_PROVIDER,
+  LIBSQL_USAGE_SOURCES,
+  NODE_PROVIDER,
+  NODE_USAGE_SOURCES,
+  STORAGE_PROVIDER,
+  STORAGE_USAGE_SOURCES,
+} from "./hostSources";

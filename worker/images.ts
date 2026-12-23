@@ -1,4 +1,5 @@
 import { logError } from "./http/log";
+import { usageGate, type UsageCosts } from "./usageGate";
 import { IMAGE_HEAD_BYTES, hashOfImageKey, imageKindOf, imageKindOfContentType, imageObjectKey } from "../core";
 import { SqlImageStore } from "../platform/adapters/images";
 import { SqlUploadStore } from "../platform/adapters/library";
@@ -18,6 +19,8 @@ interface ImageDeps {
   readonly storage: ObjectStorage;
   readonly settings: () => Promise<ImageSettings>;
   /** False when the show, station or track does not exist. */
+  /** Asked before a new file is taken in. */
+  readonly busy?: (costs: UsageCosts) => Promise<boolean>;
   readonly ownerExists: (kind: PictureOwnerKind, id: string) => Promise<boolean>;
   readonly now: () => number;
   readonly newId: () => string;
@@ -81,6 +84,7 @@ export function makeImageRuntime(deps: ImageDeps): PictureService {
       return { status: "refused", reason: "storage_full" };
     }
     const key = imageObjectKey(file.hash, kind);
+    if ((await deps.busy?.({ "storage.writes": 1, "db.rows_written": 1 })) === true) return { status: "refused", reason: "unavailable" };
     const link = await deps.storage.createPresignedPut({ targetId: target.targetId, key, contentType: file.contentType, maxBytes: file.bytes, expiresInSeconds: linkSeconds, ifNoneMatchStar: true });
     const uploadId = deps.newId();
     await deps.uploads.addPending({ id: uploadId, targetId: target.targetId, objectKey: key, expectedBytes: file.bytes, contentType: file.contentType, createdByUserId: userId, expiresAtUtcMs: link.expiresAtUtcMs, createdAtUtcMs: deps.now() });
@@ -161,6 +165,7 @@ export function createImageRuntime(services: AppServices, ownerExists: ImageDeps
       }
     },
     ownerExists,
+    busy: usageGate(services.usage),
     now: () => Date.now(),
     newId: () => crypto.randomUUID(),
     log,

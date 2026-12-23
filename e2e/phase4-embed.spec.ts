@@ -75,6 +75,50 @@ test("a hidden frame stops asking, and asks again when it shows", async ({ page 
   await expect.poll(() => seen.hits()).toBeGreaterThan(before);
 });
 
+test("on air it asks once per wait, and off air less and less often", async ({ page }) => {
+  await page.clock.install();
+  const seen = await answers(page, autoDj);
+  await openPage(page, "/embed", { width: 375 }, "light");
+  await expect(page.getByRole("region", { name: "Radio player" })).toContainText("Slow Morning");
+  const first = seen.hits();
+  // Four waits of five seconds, one question each.
+  for (let waited = 1; waited <= 4; waited += 1) {
+    await page.clock.runFor(5_100);
+    await expect.poll(() => seen.hits()).toBe(first + waited);
+  }
+});
+
+test("an off air frame waits twice as long after each empty answer", async ({ page }) => {
+  await page.clock.install();
+  const seen = await answers(page, offline);
+  await openPage(page, "/embed", { width: 375 }, "light");
+  await expect(page.getByRole("region", { name: "Radio player" })).toContainText("Not on air");
+  const first = seen.hits();
+  await page.clock.runFor(5_100);
+  await expect.poll(() => seen.hits()).toBe(first + 1);
+  await page.clock.runFor(5_100);
+  await page.waitForTimeout(300);
+  expect(seen.hits()).toBe(first + 1);
+  await page.clock.runFor(5_100);
+  await expect.poll(() => seen.hits()).toBe(first + 2);
+});
+
+test("a first visit has no background until the theme is known", async ({ page }) => {
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await answers(page, autoDj);
+  await page.route("**/api/station-settings", async (route) => {
+    await held;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, settings: { embed: { theme: "dark" } } }) });
+  });
+  await openPage(page, "/embed", { width: 375 }, "light");
+  await expect(page.locator("html")).toHaveAttribute("data-embed-pending", "");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  release();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator("html")).not.toHaveAttribute("data-embed-pending");
+});
+
 for (const theme of THEMES) {
   for (const width of [320, 375, 1280] as const) {
     test(`fits without sideways scrolling at ${width}px, ${theme}, even with long text`, async ({ page }) => {

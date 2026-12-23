@@ -19,6 +19,7 @@ import {
   presetToLimits,
   type MetricRegistry,
   type UsagePreset,
+  STORAGE_PROVIDER,
 } from "../platform/adapters/usage";
 import { SqlVoiceSessionStore, VoiceRouter, createVoiceBudgetView, createVoiceUsageSink } from "../platform/adapters/voice";
 import { SERVER_GROUP } from "../platform/settings";
@@ -236,6 +237,11 @@ export function createObjectStorage(options: ObjectStorageRuntimeOptions): Objec
     targets: target === null ? [] : [{ config: target.config, s3: target.s3 }],
     addedTargets: addedStorageTargets(usage.database, options.secret),
     getTargetUsedBytes: createTargetUsedBytes(usage.database),
+    onOperation: (kind) => {
+      const metric = kind === "write" ? "storage.writes" : "storage.reads";
+      // A host that does not declare the storage counters does not count them.
+      if (usage.registry.get({ metric, provider: STORAGE_PROVIDER }) !== undefined) usage.recorder.recordUsage(metric, STORAGE_PROVIDER, 1);
+    },
     addedCacheMsFn: async () => (await usage.settings.get("server")).storageListCacheSeconds * 1_000,
     timeoutMsFn: async () => (await usage.settings.get("server")).storageRequestTimeoutMs,
     tuningFn: async () => {

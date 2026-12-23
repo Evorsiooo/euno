@@ -203,3 +203,10 @@
     visibility: hidden;
   }
 }
+
+/* The embedded player on a first visit: no colour of its own until its theme is known. Unlayered, to beat the utilities. */
+:root[data-embed-pending],
+:root[data-embed-pending] body,
+:root[data-embed-pending] main {
+  background: transparent;
+}

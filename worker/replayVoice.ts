@@ -1,4 +1,5 @@
 import { logError } from "./http/log";
+import { usageGate, type UsageCosts } from "./usageGate";
 import { SqlUploadStore } from "../platform/adapters/library";
 import { SqlReplayStore, SqlReplayVoiceStore } from "../platform/adapters/replays";
 import type { ObjectStorage, PendingUpload, Replay, UploadStore } from "../platform/contracts";
@@ -10,6 +11,8 @@ interface VoiceDeps {
   readonly replays: Pick<SqlReplayStore, "open" | "get">;
   readonly store: SqlReplayVoiceStore;
   readonly uploads: Pick<UploadStore, "addPending" | "getPending">;
+  /** Asked before a new recording file is taken in. */
+  readonly busy?: (costs: UsageCosts) => Promise<boolean>;
   readonly storage: ObjectStorage;
   readonly settings: () => Promise<SettingsOf<"replays">>;
   readonly now: () => number;
@@ -70,6 +73,7 @@ export function makeReplayVoice(deps: VoiceDeps): ReplayVoiceRuntime {
       const settings = await deps.settings();
       if ((await hosted(userId, file.channelId, file.replayId)) === null) return null;
       if (file.bytes > settings.maxVoiceSegmentBytes || (await deps.store.count(file.replayId)) >= settings.maxVoiceSegments) return null;
+      if ((await deps.busy?.({ "storage.writes": 1, "db.rows_written": 1 })) === true) return null;
       const target = await deps.storage.selectWritableTarget(file.bytes);
       const key = `${prefix(file.replayId)}${deps.newId()}.${VOICE_TYPES[file.contentType]}`;
       const link = await deps.storage.createPresignedPut({ targetId: target.targetId, key, contentType: file.contentType, maxBytes: file.bytes, expiresInSeconds: settings.voiceUploadLinkSeconds, ifNoneMatchStar: true });
@@ -121,6 +125,7 @@ export function createReplayVoice(services: AppServices, log: (detail: string) =
     store: new SqlReplayVoiceStore(services.usage.database),
     uploads: new SqlUploadStore(services.usage.database),
     storage,
+    busy: usageGate(services.usage),
     settings: async () => (await services.settings?.get("replays")) ?? SETTINGS_GROUPS.replays.defaults,
     now: () => Date.now(),
     newId: () => crypto.randomUUID(),

@@ -11,6 +11,8 @@ export interface LibsqlDatabaseOptions {
    * have verified, so the default is no limit; set it if a plan or a proxy imposes one.
    */
   readonly maxBatchSize?: number;
+  /** Told the rows each call returned and changed, so the host can count them. */
+  readonly onRows?: (read: number, written: number) => void;
 }
 
 function toArgs(params: readonly SqlParam[]): InValue[] {
@@ -31,13 +33,14 @@ function toStatement(sql: string, params: readonly SqlParam[]): InStatement {
  * reports `rowsAffected` as 0 (read in `@libsql/client` 0.18's `sqlite3.js`; INFERRED for Turso over HTTP),
  * so `rowsWritten` from `query()` is not reliable there; callers count the returned rows instead.
  *
- * Billed rows (`db.rows_read`, `db.rows_written`) are not counted: the client's result carries
- * only `rowsAffected`, no rows-read figure (VERIFIED in `@libsql/client` 0.18 types), so Turso's
- * monthly row allowance cannot be tracked from here (UNKNOWN until Turso offers a source).
+ * Rows are counted as returned and changed. The client's result carries no figure for rows scanned
+ * (VERIFIED in `@libsql/client` 0.18 types), so this is below what a provider that bills scanned rows counts.
  */
 export class LibsqlDatabase implements Database {
   readonly maxBatchSize: number;
   private readonly client: LibsqlClientLike;
+
+  private readonly onRows: (read: number, written: number) => void;
 
   constructor(client: LibsqlClientLike, options: LibsqlDatabaseOptions = {}) {
     const maxBatchSize = options.maxBatchSize ?? Number.POSITIVE_INFINITY;
@@ -46,6 +49,7 @@ export class LibsqlDatabase implements Database {
     }
     this.client = client;
     this.maxBatchSize = maxBatchSize;
+    this.onRows = options.onRows ?? (() => undefined);
   }
 
   async query<TRow extends Record<string, unknown>>(
@@ -61,11 +65,13 @@ export class LibsqlDatabase implements Database {
       });
       return plain as TRow;
     });
+    this.onRows(rows.length, result.rowsAffected);
     return { rows, rowsWritten: result.rowsAffected };
   }
 
   async execute(sql: string, params: readonly SqlParam[] = []): Promise<{ readonly rowsWritten: number }> {
     const result = await this.client.execute(toStatement(sql, params));
+    this.onRows(0, result.rowsAffected);
     return { rowsWritten: result.rowsAffected };
   }
 
@@ -80,6 +86,7 @@ export class LibsqlDatabase implements Database {
       statements.map((statement) => toStatement(statement.sql, statement.params)),
       "write",
     );
+    this.onRows(0, results.reduce((total, result) => total + result.rowsAffected, 0));
     return results.map((result) => ({ rowsWritten: result.rowsAffected }));
   }
 }
