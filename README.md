@@ -18,9 +18,9 @@ Accounts use a username and password. Euno sends no email: an admin gives a rese
 
 The code is covered by automated tests, in Chromium and WebKit. The following has **never** been run for real:
 
-- a deploy on Cloudflare or any other host, and a Docker build;
+- a deploy on any host other than Cloudflare (there, one deploy by hand has been made: pages and the database work; uploads and playback are not tried), and a Docker build;
 - a real voice provider, so live voice, co-hosts and call-ins are untested;
-- a real storage service (R2 or S3), or a Turso database;
+- uploads and playback from a real storage service (R2 or S3), or a Turso database;
 - real phones, real Safari, Firefox, or a screen reader;
 - a move from a real AzuraCast station.
 
@@ -59,11 +59,13 @@ npm run build
 npx wrangler deploy
 ```
 
+To use your own domain (it must be in the same Cloudflare account), add `"routes": [{ "pattern": "radio.example.com", "custom_domain": true }]` to `wrangler.jsonc` before the last step.
+
 **Then, either way:**
 
 1. Save a setup code: `npx wrangler secret put SETUP_CODE`.
 2. Open your site at `/setup` and create the first admin.
-3. For music uploads, give the R2 bucket a public address and access keys, and save the five `R2_*` values. The bucket also needs a CORS rule. `npm run setup:cloudflare` prints the exact steps.
+3. For music uploads, give the R2 bucket a public address and access keys, and save the five `R2_*` values. Save the last four together: with only some of them the site stops working until the rest are there. The bucket also needs a CORS rule. `npm run setup:cloudflare` prints the exact steps.
 
 The database sets itself up on the first request. Do not run `wrangler d1 migrations apply`: it fails on a database the app has already set up.
 
