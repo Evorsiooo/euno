@@ -28,7 +28,7 @@ export class SqlPlayHistoryStore implements PlayHistoryStore {
   }
 
   async replaceAfter(channelId: string, afterUtcMs: number, tracks: readonly PlayedTrack[]): Promise<void> {
-    // In parts if the list is long: the next look at the schedule writes whatever is missing.
+    // In parts if the list is longer than the cap. A later part that fails leaves those entries out of the history.
     await batchInParts(this.db, [
       { sql: "DELETE FROM play_history WHERE channel_id = ? AND started_at_utc_ms > ?", params: [channelId, Math.trunc(afterUtcMs)] },
       ...tracks.map((track) => insert(channelId, track)),

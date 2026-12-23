@@ -22,7 +22,7 @@ export function PictureField({ label, url, choice, onChange }: { label: string; 
   const shown = choice === "remove" ? null : (chosen ?? url);
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <label htmlFor={id} className="text-caption font-semibold text-fg">
+      <label htmlFor={id} className="text-caption font-semibold break-anywhere text-fg">
         {label}
       </label>
       {shown === null ? null : <img src={shown} alt="" className="size-24 rounded-control border border-line object-cover" />}
