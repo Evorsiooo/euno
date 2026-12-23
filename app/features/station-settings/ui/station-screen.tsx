@@ -6,7 +6,10 @@ import { SaveBar, useBaseline } from "../../../shared/ui/save-bar";
 import { ErrorState } from "../../../shared/ui/states";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { LogoForm } from "./logo-form";
-import type { StationForm } from "../model/stationForm";
+import { formFromAnswer, type StationForm } from "../model/stationForm";
+import { useGroupRules, type GroupRules } from "../../../entities/settings/useDescribed";
+import { NumberField } from "../../../shared/ui/number-field";
+import { ResetDefaults } from "../../../shared/ui/reset-defaults";
 import { useStationSettings, type SaveResult } from "../model/useStationSettings";
 
 const ZONES_LIST = "station-time-zones";
@@ -24,7 +27,7 @@ function zoneNames(): readonly string[] {
   return zones;
 }
 
-function Form({ initial, saving, result, onSave }: { initial: StationForm; saving: boolean; result: SaveResult; onSave: (form: StationForm) => void }) {
+function Form({ initial, rules, saving, result, onSave }: { rules: GroupRules; initial: StationForm; saving: boolean; result: SaveResult; onSave: (form: StationForm) => void }) {
   const [form, setForm] = useState(initial);
   // A fresh read (after Try again) replaces the values; typing never does.
   useEffect(() => setForm(initial), [initial]);
@@ -34,6 +37,7 @@ function Form({ initial, saving, result, onSave }: { initial: StationForm; savin
     saved.sending(form);
     onSave(form);
   };
+  const defaults = formFromAnswer({ settings: rules.defaults });
   const set = (key: keyof StationForm) => (event: { target: { value: string } }) => setForm({ ...form, [key]: event.target.value });
   return (
     <form onSubmit={submit} className="flex max-w-180 min-w-0 flex-col gap-4" aria-label="Station details">
@@ -45,7 +49,8 @@ function Form({ initial, saving, result, onSave }: { initial: StationForm; savin
           <option key={name} value={name} />
         ))}
       </datalist>
-      <TextField label="Request time limit (seconds)" name="station-timeout" inputMode="numeric" value={form.timeoutSeconds} onChange={set("timeoutSeconds")} hint="How long the sign-in screens wait for an answer before they give up." />
+      <NumberField label="Request time limit (seconds)" name="station-timeout" range={rules.range("requestTimeoutSeconds")} value={form.timeoutSeconds} onChange={set("timeoutSeconds")} hint="How long the sign-in screens wait for an answer before they give up." />
+      {defaults === null ? null : <ResetDefaults page="station" onReset={() => setForm(defaults)} />}
       <SaveBar result={result} dirty={saved.dirty(form)} saving={saving} onDiscard={() => setForm(saved.baseline)} />
     </form>
   );
@@ -54,6 +59,7 @@ function Form({ initial, saving, result, onSave }: { initial: StationForm; savin
 /** The Admin "Station" settings page (ux-spec 6.1): name, tagline, time zone. The logo has its own save. */
 export function StationScreen() {
   const { load, reload, saving, result, save } = useStationSettings();
+  const rules = useGroupRules("station");
   return (
     <>
       <TopBar title="Station" />
@@ -70,7 +76,7 @@ export function StationScreen() {
           </ErrorState>
         ) : (
           <div className="flex min-w-0 flex-col gap-8">
-            <Form initial={load.form} saving={saving} result={result} onSave={save} />
+            <Form initial={load.form} rules={rules} saving={saving} result={result} onSave={save} />
             <LogoForm />
           </div>
         )}

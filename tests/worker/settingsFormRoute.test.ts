@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseFields, toBody, toForm } from "../../app/features/advanced-settings/model/fields";
+import { parseFields, toBody, toForm } from "../../app/entities/settings/fields";
 import { labelOf } from "../../app/features/advanced-settings/model/words";
 import { SETTINGS_GROUPS, SETTINGS_GROUP_KEYS, type SettingsGroupKey } from "../../platform/settings";
 import { adminCookie, build, cookieOf, PASSWORD } from "./support/uploadRig";

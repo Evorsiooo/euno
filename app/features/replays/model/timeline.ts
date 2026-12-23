@@ -4,15 +4,15 @@ import type { ReplayShow, ReplayTrack } from "./replayData";
 
 export type Sound = { readonly key: string; readonly url: string; readonly kind: "music" | "voice"; readonly offsetMs: number };
 
-/** How long before its time a file is fetched, so it starts on time. */
+/** How long before its time a file is fetched, so it starts on time. Used until the station's `player.replayPreloadMs` is read. */
 export const PRELOAD_MS = 10_000;
 
 type Placed = { readonly atMs: number; readonly durationMs: number; readonly url: string | null };
 
-function near(list: readonly Placed[], kind: Sound["kind"], positionMs: number): readonly Sound[] {
+function near(list: readonly Placed[], kind: Sound["kind"], positionMs: number, preloadMs: number): readonly Sound[] {
   return list.flatMap((item, index) => {
     const offsetMs = positionMs - item.atMs;
-    if (item.url === null || offsetMs < -PRELOAD_MS || offsetMs >= item.durationMs) return [];
+    if (item.url === null || offsetMs < -preloadMs || offsetMs >= item.durationMs) return [];
     return [{ key: `${kind}-${index}`, url: item.url, kind, offsetMs }];
   });
 }
@@ -37,10 +37,10 @@ export function listedSongs(show: ReplayShow): readonly ReplayTrack[] {
 }
 
 /** The files to hold at `positionMs`: those playing (offset 0 or more) and those about to (offset below 0). */
-export function soundsAt(show: ReplayShow, positionMs: number): readonly Sound[] {
+export function soundsAt(show: ReplayShow, positionMs: number, preloadMs: number = PRELOAD_MS): readonly Sound[] {
   // While the desk was heard, the schedule's music was not.
-  const music = onDesk(show, positionMs) ? [] : near(show.tracks, "music", positionMs);
-  return [...music, ...near(show.voice, "voice", positionMs)];
+  const music = onDesk(show, positionMs) ? [] : near(show.tracks, "music", positionMs, preloadMs);
+  return [...music, ...near(show.voice, "voice", positionMs, preloadMs)];
 }
 
 const spansOf = new WeakMap<ReplayShow, ReturnType<typeof deskSpans>>();

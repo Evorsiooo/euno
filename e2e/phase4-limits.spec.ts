@@ -12,6 +12,8 @@ const usage = {
     rows: [row("cloudflare-workers", "http.requests", "Worker requests", "requests", "day", 81_250, "soft"), row("cloudflare-d1", "db.rows_written", "Database rows written", "rows", "day", 1_204)],
   },
   limits: [{ scope: "site", provider: "cloudflare-workers", metric: "http.requests", softLimit: 80_000, hardLimit: 100_000, enabled: true }],
+  defaults: { limitsEnabled: true, protectionEnabled: true, cacheSeconds: 30, flushIntervalSeconds: 10 },
+  ranges: { cacheSeconds: { min: 0, max: 86_400 }, flushIntervalSeconds: { min: 1, max: 86_400 } },
   presets: [{ id: "cloudflare-free", name: "Cloudflare free plan", provider: "cloudflare-workers", checkedOn: "2026-12-10", sourceUrl: "https://developers.cloudflare.com/workers/platform/limits/" }],
 };
 
@@ -46,6 +48,18 @@ test("shows what is used and saves only the limits that changed", async ({ page 
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   expect(sent).toEqual([{ settings: usage.overview.settings, upsertLimits: [{ scope: "site", provider: "cloudflare-d1", metric: "db.rows_written", softLimit: 5, hardLimit: 10, enabled: true }] }]);
+});
+
+test("names a timing's range on leaving the box, and resets how limits work", async ({ page }) => {
+  const sent = await mock(page);
+  await openPage(page, "/admin/settings/limits", { width: 1280 }, "light");
+  const flush = page.getByLabel("Write counts every (seconds)");
+  await flush.fill("0");
+  await flush.press("Tab");
+  await expect(page.getByText("Enter a number from 1 to 86400.")).toBeVisible();
+  await page.getByRole("button", { name: "Reset how limits work to defaults" }).click();
+  await expect(flush).toHaveValue("10");
+  expect(sent).toEqual([]);
 });
 
 test("a plan is applied only after asking", async ({ page }) => {

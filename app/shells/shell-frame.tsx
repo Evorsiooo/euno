@@ -7,6 +7,7 @@ import { navigate } from "../navigation/location";
 import { AccountMenu } from "../widgets/account-menu";
 import { SessionEnded } from "../widgets/session-ended";
 import { useFocusAfterRemoval } from "../shared/ui/use-focus-after-removal";
+import { UnsavedPrompt } from "../shared/ui/unsaved";
 import { OnAirBar } from "../widgets/on-air";
 import { PlayerBar } from "../widgets/player";
 import { NavLink } from "./nav-link";
@@ -72,6 +73,7 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
       >
         Skip to content
       </a>
+      <UnsavedPrompt />
       {shell === "public" ? null : <SessionEnded onSignIn={() => navigate(`/sign-in?next=${encodeURIComponent(pathname)}`)} />}
       <Slot id="studio.session" className="contents">
         <OnAirBar showReturn={pathname !== "/studio"} onReturn={() => navigate("/studio")} />

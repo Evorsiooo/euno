@@ -181,7 +181,7 @@ test.describe("Rotation settings page (Phase 4 step 2, part E3)", () => {
     await open(page, mock, "/admin/settings/rotation");
     await page.getByLabel("Same track again after (minutes)").fill("1.5");
     await page.getByRole("button", { name: "Save changes" }).click();
-    await expect(page.getByText("Enter a whole number of minutes.")).toBeVisible();
+    await expect(page.getByText("Enter a whole number.")).toBeVisible();
     await expect(page.getByLabel("Same track again after (minutes)")).toHaveValue("1.5");
     expect(mock.puts).toEqual([]);
   });
@@ -195,7 +195,7 @@ test.describe("Rotation settings page (Phase 4 step 2, part E3)", () => {
     expect(mock.puts).toEqual([{ key: "rotation", body: { trackSeparationMinutes: 240, artistSeparationMinutes: 60, albumSeparationMinutes: 99_999_999 } }]);
     await page.getByLabel("Same album again after (minutes)").fill("");
     await page.getByRole("button", { name: "Save changes" }).click();
-    await expect(page.getByText("Enter a whole number of minutes.")).toBeVisible();
+    await expect(page.getByText("Enter a whole number.")).toBeVisible();
     expect(mock.puts).toHaveLength(1);
     const down = withRotation({ failLoad: true });
     const other = await page.context().newPage();

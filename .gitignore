@@ -1,6 +1,7 @@
 # Dependencies & build output
 node_modules/
 dist/
+*.tsbuildinfo
 .wrangler/
 
 # Local secrets & environment files

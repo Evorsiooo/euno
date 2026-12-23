@@ -7,6 +7,8 @@ import { Section } from "../../../shared/ui/section";
 import { SettingsPage } from "../../../shared/ui/settings-page";
 import { Switch } from "../../../shared/ui/toggle";
 import { useGroup } from "../../../entities/settings/useGroup";
+import { useGroupRules } from "../../../entities/settings/useDescribed";
+import { ResetDefaults } from "../../../shared/ui/reset-defaults";
 import { updatesGroupFromSettings, type UpdatesGroup, type UpdatesStatus } from "../model/updates";
 import { useUpdates, type StatusLoad } from "../model/useUpdates";
 import { ReleaseNotes } from "./release-notes";
@@ -55,7 +57,7 @@ function StatusBody({ load }: { load: StatusLoad }) {
   );
 }
 
-function Form({ initial, saving, result, onSave, onEdit }: { initial: UpdatesGroup; saving: boolean; result: SaveResult; onSave: (body: unknown) => void; onEdit: () => void }) {
+function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults: UpdatesGroup | null; initial: UpdatesGroup; saving: boolean; result: SaveResult; onSave: (body: unknown) => void; onEdit: () => void }) {
   const [enabled, setEnabled] = useState(initial.checkEnabled);
   const [baseline, setBaseline] = useState(initial.checkEnabled);
   const sent = useRef(initial.checkEnabled);
@@ -66,15 +68,6 @@ function Form({ initial, saving, result, onSave, onEdit }: { initial: UpdatesGro
   useEffect(() => {
     if (result === "saved") setBaseline(sent.current);
   }, [result]);
-  const dirtyNow = useRef(false);
-  dirtyNow.current = result !== "saved" && enabled !== baseline;
-  useEffect(() => {
-    const guard = (event: BeforeUnloadEvent) => {
-      if (dirtyNow.current) event.preventDefault();
-    };
-    window.addEventListener("beforeunload", guard);
-    return () => window.removeEventListener("beforeunload", guard);
-  }, []);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     sent.current = enabled;
@@ -92,6 +85,16 @@ function Form({ initial, saving, result, onSave, onEdit }: { initial: UpdatesGro
           }}
         />
       </Section>
+      {defaults === null ? null : (
+        <ResetDefaults
+          className="mt-4"
+          page="updates"
+          onReset={() => {
+            onEdit();
+            setEnabled(defaults.checkEnabled);
+          }}
+        />
+      )}
       <SaveBar result={result} dirty={result !== "saved" && enabled !== baseline} saving={saving} onDiscard={() => { onEdit(); setEnabled(baseline); }} />
     </form>
   );
@@ -100,6 +103,7 @@ function Form({ initial, saving, result, onSave, onEdit }: { initial: UpdatesGro
 /** The Admin "Updates" page (ux-spec 6.11): whether a newer release is out, its notes, and the switch for the check. */
 export function UpdatesScreen() {
   const { load, reload, saving, result, save, clearResult } = useGroup("updates", updatesGroupFromSettings);
+  const rules = useGroupRules("updates");
   // Each successful save asks again, so switching the check on or off shows at once.
   const [round, setRound] = useState(0);
   useEffect(() => {
@@ -113,7 +117,7 @@ export function UpdatesScreen() {
           <Section title="This version">
             <StatusBody load={status} />
           </Section>
-          <Form initial={value} saving={saving} result={result} onSave={save} onEdit={clearResult} />
+          <Form initial={value} defaults={updatesGroupFromSettings(rules.defaults)} saving={saving} result={result} onSave={save} onEdit={clearResult} />
         </div>
       )}
     </SettingsPage>

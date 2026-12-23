@@ -118,7 +118,7 @@ function LeaveDialog({ leave, dirty, uploading, onStay, onLeave }: { leave: (() 
 function useLeaveQuestion(dirty: boolean, uploading: boolean) {
   // What to do once the person agrees: open another track, close, or leave the screen.
   const [leaving, setLeaving] = useState<(() => void) | null>(null);
-  useLeaveGuard(dirty, (leave) => setLeaving(() => leave), uploading);
+  useLeaveGuard(dirty, (leave) => setLeaving(() => leave), undefined, uploading);
   return { leaving, setLeaving };
 }
 
