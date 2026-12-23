@@ -156,7 +156,7 @@ test.describe("touch targets", () => {
   }
 
   for (const width of [320, 1280]) {
-    test(`buttons side by side are 8 px apart, ${width}px`, async ({ page }) => {
+    test(`neighbouring buttons are 8 px apart, ${width}px`, async ({ page }) => {
       for (const path of [SHOWCASE_PATH, "/", "/admin/settings/limits"]) {
         await openPage(page, path, { width }, "light");
         expect(await measureSpacing(page), `${path} buttons too close`).toEqual([]);

@@ -300,6 +300,10 @@ export async function measureSpacing(page: Page): Promise<Finding[]> {
         const shared = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
         const gap = b.box.left - a.box.right;
         if (shared > Math.min(a.box.height, b.box.height) / 2 && gap > -0.5 && gap < 7.5) findings.push({ kind: "close neighbours", detail: `"${name(a.el)}" and "${name(b.el)}" are ${Math.round(gap)} px apart` });
+        // One under the other, as separate buttons. Rows of a list and tabs are one control each and sit edge to edge.
+        const across = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
+        const below = b.box.top - a.box.bottom;
+        if (across > Math.min(a.box.width, b.box.width) / 2 && below > -0.5 && below < 7.5 && !a.el.classList.contains("border-b")) findings.push({ kind: "close neighbours", detail: `"${name(a.el)}" is ${Math.round(below)} px above "${name(b.el)}"` });
       }
     }
     return findings;
