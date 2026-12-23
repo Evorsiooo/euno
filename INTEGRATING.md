@@ -59,7 +59,7 @@ player.subscribe(() => {
 });
 ```
 
-It is the station's own player without the screens: same timing, crossfades, DJ desk, jingle pads and live voice. `pause`, `setVolume` and `destroy` do what they say. Pass `voice: false` to leave the voice out.
+It is the station's own player without the screens: same timing, crossfades, DJ desk, jingle pads and live voice. `pause`, `setVolume` and `destroy` do what they say. With nothing on air the player's status stays `buffering` with no track; `getNowPlaying` says whether the station is `offline`. Pass `voice: false` to leave the voice out.
 
 Before it works from another website:
 
