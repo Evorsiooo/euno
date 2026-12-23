@@ -409,7 +409,6 @@ Moved out of Phases 4 and 5 at the owner's request (2026-12-23): these cannot be
 - [ ] Go live is disabled until voice is ready, or the owner confirms it stays as built, not held back (UX4.3) (from Phase 4)
 - [ ] A screen-reader pass on new screens with a real screen reader (DG1, DG8). An automated scan of every screen runs in CI (`e2e/phase5-accessibility.spec.ts`: names, labels, landmarks, headings, contrast). (from Phase 4)
 - [ ] Unplugging headphones pauses playback (DG7, AGENTS). Built: the player and replays pause when the output in use disappears (the chosen one, or the system's where the browser says which that is), and Now playing and Audio check offer an output picker. Both need the browser to name the outputs, which it does only after a microphone permission, and the picker also needs `AudioContext.setSinkId` ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/enumerateDevices), [MDN](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext/setSinkId), read 2026-12-23). For any other listener Euno sees nothing and the browser decides. Open: whether browsers pause by themselves, UNKNOWN until tried on real devices. (from Phase 4)
-- [ ] Listeners' own live EQ or effects (features, ADR1.3): the owner decides what they should be ([open questions](open-questions.md)). (from Phase 4)
 - [ ] `compliance`: PRO, PPL and SACEM report layouts, and SPRE, ASCAP and BMI (F6). The layouts are UNKNOWN; only general files exist for them. Needs the societies' own layout documents, or a station that reports to them. (from Phase 5)
 - [ ] `call-ins`: the Mute also holds on Cloudflare RealtimeKit (R phase-5-listener-modules). It can only mute once, so a changed caller page can talk until the next ask; no documented way to stop that is known, and finding one needs a real account. Daily's mute is also untried on an account. (from Phase 5)
 - [ ] Exact start for a track with no lead-in, on real devices and a real storage service, including the bucket's CORS `range` rule (RM P2 step 9) (from Phase 4)
@@ -463,6 +462,7 @@ A local PC companion and Mixxx/BUTT bridge, an `.m3u8` stream module (Auto-DJ an
 - [ ] Hosted SaaS control plane (F7)
 - [ ] `importers`: move from an AzuraCast backup file, not only its API (UX 9.3). Wanted, not yet: the owner put it in Phase 6 (2026-12-23). Check AzuraCast's real backup format first.
 - [ ] An optional self-hosted importer (ADR 0002 decision 4).
+- [ ] Listeners' own live EQ or effects (features, ADR1.3): the owner put it in Phase 6 (2026-12-23); what exactly they should be is decided then.
 
 ## Later redesigns (asked by the owner 2026-12-23; not started, ask what they want first)
 
