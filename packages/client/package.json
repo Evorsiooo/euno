@@ -10,6 +10,10 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./player": {
+      "types": "./src/player.ts",
+      "default": "./src/player.ts"
     }
   }
 }

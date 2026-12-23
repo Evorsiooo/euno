@@ -32,6 +32,7 @@
     "tests/**/*.ts",
     "e2e/**/*.ts",
     "vite.config.ts",
+    "vite.client.config.ts",
     "vitest.config.ts",
     "vitest.workerd.config.ts",
     "playwright.config.ts",
