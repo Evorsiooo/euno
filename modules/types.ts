@@ -20,7 +20,9 @@ export type ModuleCapability =
   | "public.read"
   | "public.write"
   | "studio.panel"
-  | "admin.manage";
+  | "admin.manage"
+  /** Its admin part is handed `addTrack`. */
+  | "library.add";
 
 export interface ModuleUiSlotContribution {
   readonly slotId: UiSlotId;

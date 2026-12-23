@@ -440,7 +440,9 @@ The reference's song ratings and reports pages have no Euno screen: they belong 
 - [ ] `mcp`: Streamable HTTP, OAuth 2.1 with PKCE, DCR and CIMD, scopes, validation, rate limits, `via: "ai"` audit, `check_radio`, `ask_for_image`, single-use codes, SSRF block and byte cap (F6, ADR4.4)
 - [ ] `compliance`: separation caps, SoundExchange, PRO, PPL, SACEM and ATH exports, geo-blocking, cookie-consent hook, DMCA takedown and counter-notice (F6)
 - [ ] `importers`: Bulk Ingest API with its own tokens, AzuraCast migration with a report of what is not supported (F6, ADR2.4)
-  - Upload service with access keys built (`modules/importers`, not ticked until the independent review). Not tried on a real host or by a real outside program. AzuraCast migration not built yet.
+  - Upload service with access keys built (`modules/importers`, not ticked until the independent review). Not tried on a real host or by a real outside program.
+  - AzuraCast migration built, reading AzuraCast's API from the admin's browser (ADR 0002 decision 4; not ticked until the independent review).
+- [ ] `importers`: move from an AzuraCast backup file, not only its API (UX 9.3). Not built; the owner has not decided whether it is wanted.
 - [x] Module screens are written in the screen plan before they are built (UX, ADR5.1) ([ux-spec section 9](ux-spec.md#9-optional-modules))
 - [ ] With every module off or removed, the base app builds and passes; independent review verified each box (ADR5.5)
 
@@ -450,6 +452,7 @@ Cloudflare is the main test target for the whole site; other hosts are tested on
 - Deploy buttons for the non-Cloudflare hosts that pass, the per-host setup script that prints the manual steps left ([ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md) decision 4), and a check that listener bundles contain no Admin or Studio chunks.
 - **Real-account and real-device checks** (all UNKNOWN until run; none blocks an earlier phase, because nothing can be tried by a real user before the screens exist):
   - Voice, one account per provider (a Cloudflare account with a RealtimeKit app and its four audio-only presets, a Daily API key, a LiveKit Cloud project): the real gap when switching from Cloudflare to Daily with pre-warming (nothing is called seamless before it is recorded), real minutes per join against the estimate, whether Cloudflare ships ready-made audio-only presets, whether Cloudflare's token expiry removes people, the request shapes of the Daily and LiveKit adapters, and whether `ListParticipants` answers `{"participants": [...]}`.
+  - AzuraCast migration against a real AzuraCast station: that its default access rules let the browser call it, the downloads, the field meanings and the rate limit (all INFERRED from its published API description and source).
   - Tempo matching on real phones (the list in [ADR 0001](decisions/0001-core-broadcast-architecture.md) decision 9), recorded in `docs/reviews/`; no doc calls tempo matching verified before then.
   - How `performance.now()` behaves while a page is suspended on iOS and in in-app WebViews, the WebKit seek-guard values (carried over unverified), whether Web Locks exists in the in-app browsers you care about ([ADR 0001](decisions/0001-core-broadcast-architecture.md) decision 7), and a recorded run of the playback e2e specs on real WebKit.
 - **Exit gate:** a host is labelled "tested on" only with a recorded run; every other host stays "should work".
@@ -467,6 +470,7 @@ Cloudflare is the main test target for the whole site; other hosts are tested on
 - [ ] A real station with real tracks and a real R2 or S3 bucket; a Docker build (RM step 3)
 - [ ] "Still here" and dropped-connection handling per voice provider on real accounts (RM step 3)
 - [ ] A load test with many voice listeners (R voice-leftovers)
+- [ ] Move a real AzuraCast station over (ADR2.4)
 - [ ] Upgrading an existing Durable Object that lacks the lease epoch column (R pr-studio-server)
 - [ ] Deleting a missing object on R2 and S3 is harmless (R pr-20)
 - [ ] First deploy: password hashing fits the CPU limit, `cf-connecting-ip` is sent, `caches.default` works, request counts, command rate limit, schedule save CPU, refill CPU, time zone names (RM P2, P4)

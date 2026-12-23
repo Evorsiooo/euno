@@ -7,7 +7,10 @@ export const importersManifest: ModuleManifest = {
   displayName: "Import",
   description: "Add music from other programs, with access keys for an upload service.",
   requires: [],
-  capabilities: ["admin.manage"],
+  capabilities: ["admin.manage", "library.add"],
   apiPrefix: "/api/modules/importers",
-  uiSlots: [{ slotId: "admin.tab", componentId: "keys", title: "Access keys", order: 20 }],
+  uiSlots: [
+    { slotId: "admin.tab", componentId: "move", title: "Move from AzuraCast", order: 10 },
+    { slotId: "admin.tab", componentId: "keys", title: "Access keys", order: 20 },
+  ],
 };
