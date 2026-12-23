@@ -8,7 +8,7 @@
 - **In code:** the route builder and the access test over every signed-in route, a cross-site form post (refused), private addresses for added storage, the usage counters, the Auto-DJ reads, and fixed timing numbers left in the app.
 - **Tests:** 1,575 unit and host tests on the starting code and 1,579 on the last code checked (one skipped each time), and CI with Chromium and WebKit on every merged change.
 - **The last seven boxes** (appearance preview, lettering choices, dragging Home blocks, everything in the address, 200% text and focus, Auto-DJ refill cost, embed theme), after PR 187 merged (`417f5d4`): the address, text-size, embed and look browser tests passed in Chromium (112); on a running copy, filtered addresses reopened filtered, 14 screens had no sideways scroll at 200% text on phone and desktop width, and the embed showed nothing before its theme was known. The refill cost was checked in code only: the rows read stay bounded as long as most songs qualify.
-- **Leaned on for the rest:** the earlier checks of the [library, studio and cleanup boxes](phase-4-finished-parts.md), of the [public and sign-in pages](phase-4-public-signin.md), and the review stored for each pull request. Not every ticked box was run by hand again.
+- **Leaned on for the rest:** the earlier checks of the [library, studio and cleanup boxes](phase-4-finished-parts.md), of the [public and sign-in pages](phase-4-public-signin.md), and the pull request reviews stored in `docs/reviews` (none is stored there for PR 183 or 187). Not every ticked box was run by hand again.
 - **Not checked:** a real phone, Safari, a screen reader, a real voice provider or storage service, a real Cloudflare deploy.
 
 ## Found and fixed (PR 189)
@@ -39,4 +39,4 @@
 
 - A show that runs past midnight is listed on the next day too with the same "23:30 to 01:00", in the public phone list and the admin Month view. It reads as if it starts again that evening. Should the second day say "until 01:00"?
 - The audit log shows a limits plan by its internal name (for example `cloudflare-workers-free`).
-- The mutation tests take over two hours on `main` and are cancelled by each new merge that touches the tested code, so a finished run for the latest code is often missing.
+- The mutation tests take over two hours on `main` and are cancelled by each new merge that touches the tested code, so a finished run for the latest code is often missing. PR 191, open when this was written, addresses this.
