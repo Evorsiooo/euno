@@ -35,12 +35,16 @@ type Ready = Extract<ScheduleState, { status: "ready" }>;
 
 type Week = { readonly view: View; readonly picked: number | null };
 
+/** The last day number the calendar is asked for (early 2243). */
+const LAST_DAY = 100_000;
+
 /** What the address asks for: the view, the day looked at, and the open show. */
 function readAddress(search: string): { readonly week: Week; readonly show: string | null; readonly date: string | null } {
   const query = new URLSearchParams(search);
   const view = VIEWS.find((item) => item.id === query.get("view"))?.id;
   const day = Number(query.get("day") ?? Number.NaN);
-  return { week: { view: view ?? "week", picked: Number.isInteger(day) ? day : null }, show: query.get("show"), date: query.get("date") };
+  // A day typed by hand that no calendar holds is ignored.
+  return { week: { view: view ?? "week", picked: Number.isInteger(day) && day >= 0 && day <= LAST_DAY ? day : null }, show: query.get("show"), date: query.get("date") };
 }
 
 const addressOf = ({ view, picked }: Week, open: { show: string; date: string } | null): string =>
