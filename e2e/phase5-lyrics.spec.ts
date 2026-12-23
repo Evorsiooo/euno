@@ -46,7 +46,7 @@ async function playOne(page: Page): Promise<void> {
 }
 
 async function nowPlaying(page: Page, width: number, theme: Theme) {
-  await openPage(page, "/", { width }, theme);
+  await openPage(page, "/schedule", { width }, theme);
   await playOne(page);
   const bar = page.getByRole("region", { name: "Player" });
   await bar.getByRole("button", { name: "Play", exact: true }).click();
