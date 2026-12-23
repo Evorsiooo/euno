@@ -5,6 +5,7 @@ import { allowedByCaps, hasCaps, type PlayCaps } from "../../modules/compliance/
 import { complianceServerModule } from "../../modules/compliance/server";
 import { anyOpen, claim, openSongs, waiting } from "../../modules/requests/server/store";
 import { SERVER_MODULES } from "../../modules/server";
+import { labelOf } from "../../app/features/advanced-settings/model/words";
 import { callInsServerModule } from "../../modules/call-ins/server";
 import { countryOf, isBlocked } from "../../modules/compliance/server/geo";
 import { addBusinessDays } from "../../modules/compliance/ui/days";
@@ -197,6 +198,10 @@ describe("complaints, contact and the consent question", () => {
   it("counts business days past a weekend", () => {
     // 2026-12-18 is a Friday.
     expect([addBusinessDays("2026-12-18", 1), addBusinessDays("2026-12-18", 10)]).toEqual(["2026-12-21", "2027-01-01"]);
+  });
+
+  it("names what to type in the blocked countries field", () => {
+    expect(labelOf("blockedCountryCodes")).toContain("two-letter codes");
   });
 
   it("keeps complaints to admins and shows the contact to everyone", async () => {

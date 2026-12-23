@@ -120,7 +120,7 @@ function reportRoutes<TBindings>(context: ModuleContext): readonly RegisteredRou
   ];
 }
 
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const day = z.iso.date();
 const claim = z.object({
   id: z.string().uuid(),
   receivedDay: day,
