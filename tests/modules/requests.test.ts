@@ -46,6 +46,16 @@ describe("which songs can be asked for", () => {
     expect((await t.ask(jingle)).status).toBe(429);
   });
 
+  it("leaves out songs of a playlist in Jingle Mode", async () => {
+    const t = await requests();
+    await t.open();
+    await t.db.execute("INSERT INTO playlists (id, name, mode, weight, jingle_mode, enabled, created_at_utc_ms) VALUES ('j', 'Idents', 'general', 1, 1, 1, 2)");
+    await t.db.execute("INSERT INTO playlist_tracks (playlist_id, track_id, position) VALUES ('j', ?, 0)", [t.tracks[0]!]);
+    const { songs } = await (await t.call("/api/modules/requests/songs")).json<{ songs: Song[] }>();
+    expect(songs.map((song) => song.title)).toEqual(["Song 2", "Song 3"]);
+    expect((await t.ask(t.tracks[0]!)).status).toBe(429);
+  });
+
   it("gives the list a page at a time", async () => {
     const t = await requests({ songsPerPage: 5 }, 7);
     await t.open();

@@ -3,7 +3,7 @@
  * screen of a visible page, and less often when nothing new has come for a while, to spend few requests.
  */
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { readMessages, type Answer, type Change, type Message } from "./api";
+import { NAME_BOUND, readMessages, TEXT_BOUND, type Answer, type Change, type Message } from "./api";
 import { withOwn, type Own } from "./own";
 
 export type ChatState = { readonly status: "loading" } | { readonly status: "error" } | { readonly status: "ready"; readonly messages: readonly Message[] };
@@ -27,10 +27,16 @@ function useWatched(block: RefObject<HTMLElement | null>): boolean {
   return onScreen && visible;
 }
 
-export function useMessages(block: RefObject<HTMLElement | null>): { readonly state: ChatState; readonly retry: () => void; readonly changed: (change: Change) => void } {
+export interface Lengths {
+  readonly name: number;
+  readonly text: number;
+}
+
+export function useMessages(block: RefObject<HTMLElement | null>): { readonly state: ChatState; readonly lengths: Lengths; readonly retry: () => void; readonly changed: (change: Change) => void } {
   const watched = useWatched(block);
   const [state, setState] = useState<ChatState>({ status: "loading" });
   const [round, setRound] = useState(0);
+  const [lengths, setLengths] = useState<Lengths>({ name: NAME_BOUND, text: TEXT_BOUND });
   const [own, setOwn] = useState<Own>({ added: [], removed: [] });
   /** How long a shared answer may lag behind, from the last one read. */
   const lagMs = useRef(0);
@@ -58,6 +64,7 @@ export function useMessages(block: RefObject<HTMLElement | null>): { readonly st
         unchanged = last === newest ? unchanged + 1 : 0;
         newest = last;
         setState({ status: "ready", messages: answer.messages });
+        setLengths((now) => (now.name === answer.nameMaxLength && now.text === answer.messageMaxLength ? now : { name: answer.nameMaxLength, text: answer.messageMaxLength }));
       }
       if (pause === null || !watched) return;
       const seconds = unchanged >= pause.quietAfterLooks ? pause.quietPollSeconds : pause.pollSeconds;
@@ -78,5 +85,5 @@ export function useMessages(block: RefObject<HTMLElement | null>): { readonly st
     setRound((n) => n + 1);
   }, []);
   const shown: ChatState = state.status === "ready" ? { status: "ready", messages: withOwn(state.messages, own, Date.now()) } : state;
-  return { state: shown, retry, changed };
+  return { state: shown, lengths, retry, changed };
 }

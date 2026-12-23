@@ -23,8 +23,9 @@ const call = createCall({
 });
 
 /** Whether the show takes calls, looked at again now and then while the page is in view. */
-function useOpen(): boolean {
+function useOpen(): { readonly open: boolean; readonly nameMax: number } {
   const [open, setOpen] = useState(false);
+  const [nameMax, setNameMax] = useState(NAME_BOUND);
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -36,6 +37,7 @@ function useOpen(): boolean {
         if (found !== null) {
           seconds = found.seconds;
           setOpen(found.open);
+          setNameMax(found.nameMax);
         }
       }
       // Until a first answer there is no interval to use: a failed read is left at that.
@@ -47,12 +49,12 @@ function useOpen(): boolean {
       clearTimeout(timer);
     };
   }, []);
-  return open;
+  return { open, nameMax };
 }
 
 const TROUBLE = { mic: "Your microphone could not be used. Allow it in the browser and try again.", refused: "Your call could not be placed. Try again in a moment." } as const;
 
-function AskForm({ trouble }: { trouble?: keyof typeof TROUBLE }) {
+function AskForm({ trouble, nameMax }: { trouble?: keyof typeof TROUBLE; nameMax: number }) {
   const [name, setName] = useState("");
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -61,7 +63,7 @@ function AskForm({ trouble }: { trouble?: keyof typeof TROUBLE }) {
   return (
     <form onSubmit={submit} className="flex min-w-0 flex-col gap-2">
       <div className="flex min-w-0 flex-wrap items-end gap-2">
-        <TextField label="Your name" className="flex-1 basis-48" maxLength={NAME_BOUND} value={name} onChange={(event) => setName(event.target.value)} />
+        <TextField label="Your name" className="flex-1 basis-48" maxLength={nameMax} value={name} onChange={(event) => setName(event.target.value)} />
         <Button type="submit" variant="strong">
           Call
         </Button>
@@ -96,10 +98,10 @@ function OnCall({ state }: { state: Exclude<CallState, { step: "idle" }> }) {
 
 /** "Call the show" on Home. While no DJ takes calls the whole block is left out. */
 export function CallerBox() {
-  const open = useOpen();
+  const { open, nameMax } = useOpen();
   const state = useSyncExternalStore(call.subscribe, call.state);
   useEffect(() => () => call.hangUp(), []);
   if (state.step !== "idle") return <OnCall state={state} />;
   if (!open) return <span hidden data-module-empty />;
-  return <AskForm {...(state.trouble === undefined ? {} : { trouble: state.trouble })} />;
+  return <AskForm nameMax={nameMax} {...(state.trouble === undefined ? {} : { trouble: state.trouble })} />;
 }
