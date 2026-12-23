@@ -8,9 +8,7 @@ import { computeCrossfaderGains } from "../../../../core/studio/mixerGraph";
 import type { StudioCommand } from "../../../../core/studio/protocolTypes";
 import type { DeskMix, DeskTrack, DeskTracks } from "../../../entities/desk/deskMix";
 import { field } from "../../../entities/session/json";
-
-/** How often the decks are looked at. Sampling detail, not a rule. */
-export const DESK_LOOK_MS = 200;
+import { screenTimings } from "../../../entities/station/timings";
 
 export type DeskFollowOptions = {
   readonly mix: DeskMix;
@@ -118,7 +116,7 @@ export function createDeskFollower(o: DeskFollowOptions) {
       // No track was put on a deck in this show: nothing to do, and no audio is set up for it.
       if (session === null && field(body, "deskTracks") === undefined) return;
       take(body, id, seq);
-      timer ??= setInterval(look, DESK_LOOK_MS);
+      timer ??= setInterval(look, screenTimings().deskFollowLookMs);
       look();
     },
     stop,

@@ -12,6 +12,7 @@ export const GROUPS: Readonly<Record<string, readonly [title: string, about: str
   clocks: ["Clocks", "How players agree on the time."],
   tabOwnership: ["Several tabs", "What happens when the station is open twice."],
   listenerVoice: ["Listening to live voice", "How a listener's player keeps the DJ's voice connected."],
+  screenTiming: ["Screen timings", "How often screens look, redraw, wait and try again."],
   embed: ["Embedded player", "The player other websites can show."],
   voice: ["Voice providers", "Timeouts and counting for live voice. The order of providers is on the Voice page."],
   studioProtocol: ["Studio messages", "Limits on what the studio sends."],

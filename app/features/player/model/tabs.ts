@@ -1,7 +1,5 @@
 import { createTabOwnershipState, TabOwnershipDriver, type ChannelLike, type LockManagerLike, type TabOwnershipCommand } from "../../../../core";
-
-/** How often a fade steps. Fine enough to sound smooth; a throttled page steps less often and still ends. */
-const FADE_STEP_MS = 30;
+import { screenTimings } from "../../../entities/station/timings";
 
 /** The part of the player that tab ownership drives. */
 export type OwnedPlayer = {
@@ -48,7 +46,7 @@ export function keepOneTabPlaying(player: OwnedPlayer, o: TabsOptions): () => vo
       if (timer !== undefined) o.timers.clearInterval(timer);
       timer = undefined;
       done();
-    }, FADE_STEP_MS);
+    }, screenTimings().tabFadeStepMs);
   };
 
   const onCommand = (command: TabOwnershipCommand): void => {

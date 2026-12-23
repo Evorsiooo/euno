@@ -22,6 +22,7 @@ import {
   STUDIO_MAX_ID_LENGTH,
   STUDIO_MAX_TEXT_LENGTH,
 } from "../../core";
+import { SCREEN_TIMING_GROUP } from "./screenTimingGroup";
 import { APPEARANCE_GROUP, HOMEPAGE_GROUP } from "./lookGroups";
 import { ACCOUNTS_GROUP } from "./accountsGroup";
 import { AUDIT_GROUP } from "./auditGroup";
@@ -344,6 +345,7 @@ export const SETTINGS_GROUPS = {
   studioDefaults: STUDIO_DEFAULTS_GROUP,
   history: HISTORY_GROUP,
   replays: REPLAYS_GROUP,
+  screenTiming: SCREEN_TIMING_GROUP,
 } as const;
 
 export { publicCacheControl, type ServerSettings } from "./cacheControl";

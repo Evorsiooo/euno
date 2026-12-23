@@ -20,6 +20,7 @@ import { PadsSection } from "./pads-section";
 import { QueueSection } from "./queue-section";
 import { PastShows } from "./replays-screen";
 import { ShortcutsSection } from "./shortcuts-section";
+import { screenTimings } from "../../../entities/station/timings";
 
 const MODE = "voice_over_autodj";
 
@@ -104,7 +105,7 @@ function useInSight(element: HTMLElement | null): boolean {
     };
     look();
     // A new notice or a resized window can move it without any scroll, so it is also looked at now and then.
-    const timer = window.setInterval(look, 500);
+    const timer = window.setInterval(look, screenTimings().livePageLookMs);
     window.addEventListener("scroll", look, { capture: true, passive: true });
     return () => {
       window.clearInterval(timer);

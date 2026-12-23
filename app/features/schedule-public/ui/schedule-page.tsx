@@ -8,14 +8,12 @@ import { Strip } from "../../../shared/ui/strip";
 import { Timetable, type TimetableColumn } from "../../../shared/ui/timetable";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { blocksOn, minuteOfDay, usePublicSchedule, weekFrom, type Day, type PublicShow } from "../model/publicSchedule";
-
-/** How often the "On now" mark is checked against the clock. */
-const CLOCK_TICK_MS = 30_000;
+import { screenTimings } from "../../../entities/station/timings";
 
 function useNow(offsetMs: number): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), CLOCK_TICK_MS);
+    const timer = window.setInterval(() => setNow(Date.now()), screenTimings().onNowTickMs);
     return () => window.clearInterval(timer);
   }, []);
   return now + offsetMs;

@@ -1,7 +1,5 @@
 import type { ListenerVoiceDriver } from "./driver";
-
-/** How far apart the volume steps are, in ms: close enough to sound like a smooth fade. */
-const STEP_MS = 50;
+import { screenTimings } from "../../../entities/station/timings";
 
 export type CrossfadeDeps = {
   readonly from: ListenerVoiceDriver;
@@ -18,7 +16,7 @@ export type CrossfadeDeps = {
  * stopped, or the show moved again); calling it after the fade ended does nothing.
  */
 export function startCrossfade({ from, to, fadeMs, volume, ...timers }: CrossfadeDeps): () => Promise<void> {
-  const steps = Math.max(1, Math.ceil(fadeMs / STEP_MS));
+  const steps = Math.max(1, Math.ceil(fadeMs / screenTimings().crossfadeStepMs));
   let step = 0;
   let handle: unknown = null;
   let ended = false;

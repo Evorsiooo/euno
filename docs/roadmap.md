@@ -116,7 +116,7 @@ These phases are complete (their exit gates passed). The boxes are every promise
 - [x] CORS allow-list, body cap, anonymous rate limit by daily-rotating salted hash, no raw address stored (ADR4.5)
 - [x] Every error answer is generic; unknown user and wrong password look the same (ADR4.6)
 - [x] Usage metrics, batched counters, limits with soft and hard levels, master off switches, dated presets never applied silently, limits ship empty (ADR3.5)
-- [ ] Every tuning number is an admin setting (ADR3.5) Open: a few browser-side steps are still fixed in code (how often the desk, the replay player and the voice ducking look at their own state, the fallback wait of the live-show check, the tab fade step, the search typing pause, the schedule screen's clock redraw).
+- [ ] Every tuning number is an admin setting (ADR3.5) Built: the browser-side timings that were still fixed are the `screenTiming` group. To be checked by a reviewer.
 - [x] Voice contract and router with Cloudflare, Daily and LiveKit adapters; prepare, switch, never switch back in a show; DJ never cut; "live voice paused" (ADR3.7)
 - [x] Clock route does no database work; public reads cached by declared parameters only (ADR4 notes)
 
@@ -375,7 +375,7 @@ Open review findings for step 3:
 - [x] Player clock uses several round-trip-filtered samples and a monotonic offset, not one reading (F1, RM P2) (no phase named)
 - [x] The player passes the browser engine profile, so the WebKit seek guard and Firefox coarse nudging run (F1) (no phase named)
 - [x] Shows and the schedule are keyed by channel (F1, ADR4.1) (no phase named)
-- [ ] Remaining hardcoded tuning numbers become admin settings, such as the reseek threshold and calendar tick (ADR3.5) (no phase named)
+- [ ] Remaining hardcoded tuning numbers become admin settings, such as the reseek threshold and calendar tick (ADR3.5) (no phase named) Built: the screen timings are the `screenTiming` group (the drift and calendar values named here included).
 - [x] `/api/clock` does no database work, including the cross-site policy read (ADR4 notes) (no phase named) Public reads no longer read the `http` setting at all.
 - [ ] Long text and reduced motion on new blocks: added to the showcase (DG11)
 - [x] Node host: serves the built pages, compresses text or says the proxy must, Dockerfile mentions `CLIENT_ADDRESS_HEADER` (RM P2 step 8, R pr-90, R phase-2-final)
