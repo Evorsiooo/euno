@@ -77,8 +77,12 @@ test("chat: a room that cannot be read offers to try again", async ({ page }) =>
   await expect(block.getByText("Could not load the chat")).toBeVisible();
   // It reads once as the block is made and once more as it comes on screen: both must have failed before it recovers.
   await expect.poll(() => room.reads).toBeGreaterThan(1);
+  // Scrolled to and settled while it still fails: a scroll that takes the chat off screen and back reads it again.
+  const again = block.getByRole("button", { name: "Try again" });
+  await again.scrollIntoViewIfNeeded();
+  await page.waitForLoadState("networkidle");
   room.readStatus = 200;
-  await block.getByRole("button", { name: "Try again" }).click();
+  await again.click();
   await expect(block.getByRole("log")).toContainText("Back again");
   await expect(block.getByText("DJ", { exact: true })).toBeVisible();
 });
