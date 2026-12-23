@@ -37,6 +37,14 @@ export interface JoinDescriptor {
   readonly token: string;
   readonly expiresAtUtcMs: number;
   readonly roomRef: string;
+  /** The provider's own id for this person, where removing them needs it. */
+  readonly memberId?: string;
+}
+
+/** A person to remove from a room: Euno's id for them, and the provider's where the join gave one. */
+export interface RoomMember {
+  readonly participantId: string;
+  readonly memberId: string | null;
 }
 
 export interface OpenRoomRequest {
@@ -65,6 +73,8 @@ export interface VoiceTransport {
    * once (`voice.peak_participants`). Optional: providers billed in minutes do not need it.
    */
   countParticipants?(roomRef: string): Promise<number>;
+  /** Puts one person out of a room, for providers that can. Never throws for someone already gone. */
+  removeParticipant?(roomRef: string, member: RoomMember): Promise<void>;
 }
 
 /** Why a voice call failed, with no provider detail (detail goes to logs only). */

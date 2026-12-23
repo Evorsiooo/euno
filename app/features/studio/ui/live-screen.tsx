@@ -201,7 +201,7 @@ function LiveActions({ show }: { show: Extract<StudioState, { phase: "live" }> }
 }
 
 /** The live desk: who is on and the pads, beside the music and the Library to add from. */
-function Desk({ show, name, isAdmin, control }: { show: Extract<StudioState, { phase: "live" }>; name: string; isAdmin: boolean; control: (element: HTMLElement | null) => void }) {
+function Desk({ show, name, isAdmin, control, panels }: { panels: ReactNode; show: Extract<StudioState, { phase: "live" }>; name: string; isAdmin: boolean; control: (element: HTMLElement | null) => void }) {
   const queue = useQueue();
   const { on } = useStudioDesk();
   return (
@@ -211,6 +211,7 @@ function Desk({ show, name, isAdmin, control }: { show: Extract<StudioState, { p
         <Column className="tablet:w-70 tablet:shrink-0 tablet:overflow-y-auto tablet:border-r tablet:border-b-0 desktop:w-pane">
           <OnAirPanel name={name} control={control} />
           <PadsSection isAdmin={isAdmin} />
+          {panels}
           <ShortcutsSection />
         </Column>
         <ColumnGroup>
@@ -223,7 +224,8 @@ function Desk({ show, name, isAdmin, control }: { show: Extract<StudioState, { p
 }
 
 /** The Studio's Live page: going live, running the show and ending it. */
-export function LiveScreen({ isAdmin, name, schedule }: { isAdmin: boolean; name: string; schedule?: ReactNode }) {
+/** `panels` is what a DJ handles during a show besides the desk: shown on the live desk, and above the schedule otherwise. */
+export function LiveScreen({ isAdmin, name, panels, schedule }: { isAdmin: boolean; name: string; panels?: ReactNode; schedule?: ReactNode }) {
   const show = useStudioShow();
   const [micControl, setMicControl] = useState<HTMLElement | null>(null);
   // Mute moves beside the title while the one on the DJ's card cannot be pressed: far from End broadcast.
@@ -246,7 +248,12 @@ export function LiveScreen({ isAdmin, name, schedule }: { isAdmin: boolean; name
         }
         {...(show.phase === "live" ? { beside: micInSight ? null : <MicButton />, end: <LiveActions show={show} /> } : {})}
       />
-      {show.phase === "live" ? <Desk show={show} name={name} isAdmin={isAdmin} control={setMicControl} /> : cohosting ? <CohostDesk name={name} /> : show.phase === "off" ? <OffAir show={show} isAdmin={isAdmin} schedule={schedule} /> : null}
+      {show.phase === "live" ? <Desk show={show} name={name} isAdmin={isAdmin} control={setMicControl} panels={panels === undefined ? null : <div className="flex min-w-0 flex-col border-b border-line px-4 empty:hidden">{panels}</div>} /> : cohosting ? <CohostDesk name={name} /> : show.phase === "off" ? <OffAir show={show} isAdmin={isAdmin} schedule={
+        <>
+          {panels}
+          {schedule}
+        </>
+      } /> : null}
     </div>
   );
 }

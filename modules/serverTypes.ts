@@ -1,4 +1,4 @@
-import type { Coordinator, Database, ObjectStorage } from "../platform/contracts";
+import type { Coordinator, Database, JoinDescriptor, ObjectStorage, RoomMember } from "../platform/contracts";
 import type { RateLimitValue, SettingsGroup } from "../platform/settings/fields";
 import type { CoordinatorRateLimitPolicy, RegisteredRoute } from "../worker/http/defineRoute";
 import type { ModuleManifest } from "./types";
@@ -13,10 +13,21 @@ export interface ModuleQueue {
   playNext(channelId: string, trackId: string, userId: string): Promise<"ok" | "not_yours" | "desk" | "unavailable">;
 }
 
+/** The live show's voice room, for a module that brings someone into it (call-ins). */
+export interface ModuleVoice {
+  /** The voice service the running show is on, or null when no show can take another voice. */
+  readonly liveProvider: () => Promise<string | null>;
+  /** A join that lets this person speak in the running show, or null when there is none to give. */
+  readonly join: (participantId: string) => Promise<JoinDescriptor | null>;
+  readonly remove: (providerId: string, roomRef: string, member: RoomMember) => Promise<void>;
+}
+
 /** What the app hands a module's routes. A module reaches nothing else. */
 export interface ModuleContext {
   readonly database: Database;
   readonly coordinator: Coordinator;
+  /** Null when no voice service is set up. */
+  readonly voice: ModuleVoice | null;
   /** Null when the host has no object storage. */
   readonly storage: ObjectStorage | null;
   /**

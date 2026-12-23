@@ -258,7 +258,7 @@ Decided 2026-12-23. A module adds to screens that already exist. It never adds a
 | Now playing dialog, under the controls | things about the track playing | `player.belowControls` |
 | A replay's page, under its tracks | the same, for a replay | `replay.details` |
 | Home, after the station's own blocks | things a listener does | `station.homeBlock` |
-| Studio Live page, above the schedule | what a DJ handles during a show | `studio.panel` |
+| Studio Live page: on the live desk under the jingle pads, and above the schedule while off air | what a DJ handles during a show | `studio.panel` |
 | Admin **Listeners** page | what listeners did or sent | `admin.listeners` |
 | Library, under the open track's details | things that belong to one track | `library.track` |
 | The module's part of Settings, Modules | setup that is not a plain number | `admin.tab` |
@@ -277,7 +277,7 @@ Each is a plan; the build thread fills in exact words and may improve a flow, th
 | Reports | *Now playing and replay page:* "Report a problem" opens a short form in place (what is wrong: sound, mix, track details; a note if wanted). *Listeners:* newest first, New or Done, with what was playing; Mute sender and Unmute. A muted sender is answered like anyone else and nothing is kept. | Listeners: "No reports." After sending: "Thank you. The station has your report." |
 | Analytics | *Listeners:* listening now, most at once and hours listened for 24 hours, 7 or 30 days, then parts of the world as a table. Only "listening now" updates by itself. No map, no personal data; replays are not counted. | "No listening recorded yet." |
 | Smarter Auto-DJ | *Modules only:* how much likes and busy hours count. Nothing else changes on screen. | |
-| Call-ins | *Home:* "Call the show", only while a DJ takes calls; asks for a name, then for the microphone. *Studio:* "Take calls" switch, the waiting callers, Put on air, Mute, End call. | Studio: "No one is waiting." Caller: "Waiting for the DJ." then "You are on air." with Leave. |
+| Call-ins | *Home:* "Call the show", shown only while a DJ takes calls during a live show; asks for a name, then for the microphone, and says the show can be recorded. The player's own live voice is off while the call plays it. *Studio:* "Take calls" switch (needs a live show), the waiting callers, Put on air, Mute, End call. | Studio: "No one is waiting." Caller: "Waiting for the DJ." then "You are on air." (or "The DJ muted you.") with Leave; after it, "The call has ended." |
 | Chat | *Home:* the messages and a box to write, names chosen by the sender. *Studio:* the same with Delete and Mute on each message; a DJ writes under their account name, marked DJ. Muting also removes what that person wrote. *Listeners:* muted people, with Unmute. | "No messages yet." Refused message: "Your message was not sent." |
 | Webhooks | *Modules:* the addresses, which events each gets, a Discord preset, Send test, last result. | "No webhooks yet." with Add. |
 | AI control | *Modules:* the address to connect, connected apps with their rights and Disconnect. Connecting opens a plain screen like sign-in that lists the rights asked and has Allow and Cancel; the build thread adds that address to the navigation registry. Changes show in the Audit log as made by AI. | "Nothing is connected." |

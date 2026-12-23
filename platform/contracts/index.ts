@@ -105,6 +105,7 @@ export type {
 } from "./usage";
 export type {
   JoinDescriptor,
+  RoomMember,
   JoinRequest,
   OpenRoomRequest,
   ParticipantRole,
