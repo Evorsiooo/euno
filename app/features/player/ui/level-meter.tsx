@@ -8,13 +8,14 @@ const reduced = (): boolean => window.matchMedia?.("(prefers-reduced-motion: red
 
 /** Only this redraws as the level moves. With reduced motion it is redrawn once a second. */
 function Moving() {
-  const [level, setLevel] = useState<number | null>(null);
+  // Drawn from the start, so nothing on the page moves when sound begins.
+  const [level, setLevel] = useState(0);
   useEffect(() => {
     const { audioCheckDrawMs, stillMeterMs } = screenTimings();
-    const timer = setInterval(() => setLevel(playerLevel()), reduced() ? stillMeterMs : audioCheckDrawMs);
+    const timer = setInterval(() => setLevel(playerLevel() ?? 0), reduced() ? stillMeterMs : audioCheckDrawMs);
     return () => clearInterval(timer);
   }, []);
-  return level === null ? null : <Meter label="Level" value={level} text={`${level}%`} />;
+  return <Meter label="Level" value={level} text={`${level}%`} />;
 }
 
 /** The sound level of the music, on the full quality level only (ADR 0001): lighter levels draw nothing that moves. */

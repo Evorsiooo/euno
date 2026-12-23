@@ -30,6 +30,15 @@ describe("whether the output in use is gone", () => {
     expect(outputLost(playingToPhones, [out("default", "g1"), speakers], "hp")).toBe(true);
     expect(outputLost(playingToPhones, [out("default", "g2"), phones], "hp")).toBe(false);
   });
+  it("cannot be told when the names vanish, or the system's device was never listed", () => {
+    expect(outputLost(playingToPhones, [], "")).toBe(false);
+    expect(outputLost(playingToPhones, [], "hp")).toBe(false);
+    expect(outputLost([out("default", "g9"), speakers], [out("default", "g9"), speakers], "")).toBe(false);
+    expect(outputLost([speakers, phones], [speakers], "")).toBe(false);
+  });
+  it("still sees the system's device go when the chosen one was not there this time", () => {
+    expect(outputLost(playingToPhones, [out("default", "g1"), speakers], "usb")).toBe(true);
+  });
   it("cannot be told where the browser names nothing", () => {
     expect(outputLost([], [], "")).toBe(false);
   });

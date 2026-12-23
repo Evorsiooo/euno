@@ -67,7 +67,7 @@ export function NowPlayingView({ view, voice, volume, onVolume, onMute, onToggle
       {words.note === null ? null : <p className="text-body text-fg-muted">{words.note}</p>}
       <VoiceLine voice={voice} className="" />
       <Times progress={view.progress} />
-      {pause ? <LevelMeter /> : null}
+      <LevelMeter />
       <Button variant="primary" size="primary" onClick={onToggle}>
         {pause ? "Pause" : view.status === "failed" ? "Try again" : "Play"}
       </Button>

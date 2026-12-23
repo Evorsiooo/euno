@@ -14,12 +14,18 @@ const ALIASES = ["default", "communications"];
 /** The devices a person can pick from: named, and not an alias of another. */
 export const pickable = (outputs: readonly Output[]): readonly Output[] => outputs.filter((output) => !ALIASES.includes(output.deviceId));
 
-/** Whether the output in use is gone: the chosen device, or else the one the system was playing to. */
+/**
+ * Whether the output in use is gone: the chosen device, or else the one the system was playing to. When the browser
+ * names nothing (any more), or does not say which one the system uses, that cannot be told and the answer is no.
+ */
 export function outputLost(before: readonly Output[], after: readonly Output[], chosen: string): boolean {
-  const real = pickable(after);
-  if (chosen !== "") return before.some((output) => output.deviceId === chosen) && !real.some((output) => output.deviceId === chosen);
+  const had = pickable(before);
+  const has = pickable(after);
+  if (has.length === 0) return false;
+  if (had.some((output) => output.deviceId === chosen)) return !has.some((output) => output.deviceId === chosen);
   const used = before.find((output) => output.deviceId === "default")?.groupId;
-  return used !== undefined && used !== "" && !real.some((output) => output.groupId === used);
+  const inGroup = (list: readonly Output[]) => list.some((output) => output.groupId === used);
+  return used !== undefined && used !== "" && inGroup(had) && !inGroup(has);
 }
 
 async function readOutputs(): Promise<readonly Output[]> {
@@ -66,6 +72,8 @@ export function chooseOutput(id: string): void {
 
 async function look(): Promise<void> {
   const after = await readOutputs();
+  // Names that vanished (a permission that ended) say nothing about the devices: keep what was known.
+  if (after.length === 0) return;
   const gone = outputLost(known, after, chosenOutput());
   known = after;
   if (gone) {

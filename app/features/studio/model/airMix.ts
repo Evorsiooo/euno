@@ -1,4 +1,5 @@
 import { screenTimings } from "../../../entities/station/timings";
+import { followOutput } from "../../../entities/output/output";
 /**
  * What the DJ's voice sends: the microphone and the jingle pads mixed in the browser, so a pad is heard in time with
  * the talking. Muting the microphone leaves the pads audible. A second copy of the mix is kept for the replay, where the
@@ -85,6 +86,8 @@ export function createAirMix(makeContext: () => AudioContext = () => new AudioCo
       if (context === null) {
         context = makeContext();
         const made = context;
+        // The pads the DJ hears follow the chosen output.
+        followOutput(made);
         // A phone call or a locked screen can stop audio mid-show; the voice runs through it, so start it again.
         made.addEventListener?.("statechange", () => {
           if (air !== null && made.state !== "running") void made.resume().catch(() => undefined);
