@@ -43,7 +43,7 @@ export const RATE_LIMITS_GROUP = defineGroup("rateLimits", "admin", {
   "admin.library.write": rate(60, 60),
   "admin.playlists.read": rate(120, 60),
   "admin.playlists.write": rate(60, 60),
-  "admin.library.upload": rate(120, 60),
+  "admin.library.upload": rate(600, 60),
   "admin.schedule.read": rate(120, 60),
   "admin.schedule.write": rate(60, 60),
   "admin.images.upload": rate(240, 60),
