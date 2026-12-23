@@ -15,6 +15,10 @@ export interface ModuleContext {
    * needs an id of its own.
    */
   readonly senderKey: (request: Request) => Promise<string>;
+  /** Title and artist of Library tracks. An id that is not in the Library is left out. */
+  readonly describeTracks: (ids: readonly string[]) => Promise<ReadonlyMap<string, { readonly title: string; readonly artist: string }>>;
+  /** The title of a replay, or null when there is none. */
+  readonly describeReplay: (id: string) => Promise<string | null>;
   /** The saved values of one of the module's own settings groups, or its defaults. */
   readonly readSettings: <T>(group: SettingsGroup<T>) => Promise<T>;
 }

@@ -430,11 +430,11 @@ The reference's song ratings and reports pages have no Euno screen: they belong 
 - [ ] `lyrics`: uploaded LRC and TTML, LRCLIB, `LyricsProvider`; shown in the full tier (F6, ADR1.4)
 - [ ] `reactions`: like and dislike per track and replay, rate limited (F6)
 - [ ] `requests`: searchable list, per-playlist toggle, cooldowns, repeat checks (F6)
-- [ ] `reports`: listener reports, admin triage, sender muting (F6)
+- [ ] `reports`: listener reports, admin triage, sender muting (F6) Built: `modules/reports` (not ticked until the independent review). Muting goes by the daily address key and by a random id the listener's browser keeps in local storage, written only when they send something; the address is never stored. Reports and mutes are dropped after `keepDays`, and no more than `maxKept` are kept.
 - [ ] `analytics`: live count, peak, hours, coarse regions, no raw addresses (F6)
 - [ ] `adaptive-autodj`: rotation weighted by reactions and timezone peaks (F6)
 - [ ] `call-ins`: queue, approval, host mute and drop, rate limited (F6)
-- [ ] `chat`: polled, moderation, muting, rate limited (F6)
+- [ ] `chat`: polled, moderation, muting, rate limited (F6) Built: `modules/chat` (not ticked until the independent review). Every listener reads the same answer, kept for a few seconds, and the browser asks again only while the chat is on screen, less often when quiet; how often is an admin setting. Each look still counts as one request on the host.
 - [ ] `webhooks`: the five events, Discord preset, bounded retries, jingles left out (F6, F3)
 - [ ] `mcp`: Streamable HTTP, OAuth 2.1 with PKCE, DCR and CIMD, scopes, validation, rate limits, `via: "ai"` audit, `check_radio`, `ask_for_image`, single-use codes, SSRF block and byte cap (F6, ADR4.4)
 - [ ] `compliance`: separation caps, SoundExchange, PRO, PPL, SACEM and ATH exports, geo-blocking, cookie-consent hook, DMCA takedown and counter-notice (F6)

@@ -48,6 +48,18 @@ export async function moduleLimit(
 function contextFor(services: AppServices, senderKey: ModuleContext["senderKey"]): ModuleContext {
   return {
     senderKey,
+    describeTracks: async (ids) => {
+      if (ids.length === 0) return new Map();
+      const { rows } = await services.usage.database.query<{ id: string; title: string; artist: string }>(
+        `SELECT id, title, artist FROM tracks WHERE id IN (${ids.map(() => "?").join(", ")})`,
+        ids,
+      );
+      return new Map(rows.map((row) => [row.id, { title: row.title, artist: row.artist }]));
+    },
+    describeReplay: async (id) => {
+      const { rows } = await services.usage.database.query<{ title: string }>("SELECT title FROM replays WHERE id = ?", [id]);
+      return rows[0]?.title ?? null;
+    },
     database: services.usage.database,
     coordinator: services.coordinator,
     storage: services.storage ?? null,

@@ -115,9 +115,11 @@ test("Back with unsaved changes asks, and after leaving the next Back goes furth
   await expect(page).not.toHaveURL(/\/rotation$/);
 });
 
-test("Modules says there are none", async ({ page }) => {
+test("Modules lists what this version has, each switched off", async ({ page }) => {
+  await mock(page);
   await openPage(page, "/admin/settings/modules", { width: 375 }, "light");
-  await expect(page.getByText("No modules yet")).toBeVisible();
+  for (const name of ["Reports", "Chat"]) await expect(page.getByRole("switch", { name, exact: true })).not.toBeChecked();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
 for (const theme of THEMES) {

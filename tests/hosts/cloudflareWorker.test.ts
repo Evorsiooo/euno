@@ -1,3 +1,5 @@
+import { SERVER_MODULES } from "../../modules/server";
+import { moduleMigrations } from "../../worker/modules";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("cloudflare:workers", () => ({
@@ -112,7 +114,7 @@ describe("Cloudflare host entry", () => {
     await host.fetch(new Request("https://euno.test/api/health"), env, makeCtx().ctx);
     await host.fetch(new Request("https://euno.test/api/health"), env, makeCtx().ctx);
     const migrations = db.sqlite.prepare("SELECT COUNT(*) AS n FROM schema_migrations").get() as { n: number };
-    expect(migrations.n).toBe(BUNDLED_MIGRATIONS.length);
+    expect(migrations.n).toBe(BUNDLED_MIGRATIONS.length + moduleMigrations(SERVER_MODULES).length);
   });
 
   it("migrates an empty database and makes its own secrets on the first request, then reuses them", async () => {
