@@ -9,7 +9,7 @@ import { WriteBox } from "./write-box";
 /** The chat on the Studio's Live page: the same messages, with Delete and Mute on each. */
 export function StudioChat() {
   const block = useRef<HTMLDivElement>(null);
-  const { state, retry, changed } = useMessages(block);
+  const { state, lengths, retry, changed } = useMessages(block);
   const [failed, setFailed] = useState(false);
   const [ownName, setOwnName] = useState<string | null>(null);
   useEffect(() => {
@@ -46,7 +46,7 @@ export function StudioChat() {
     <div ref={block} className="flex min-w-0 flex-col gap-3">
       {failed ? <Notice tone="error">That did not work. Try again.</Notice> : null}
       <MessageList state={state} retry={retry} actions={actions} />
-      <WriteBox firstName={keptName()} fixedName={ownName} send={say} />
+      <WriteBox lengths={lengths} firstName={keptName()} fixedName={ownName} send={say} />
     </div>
   );
 }
