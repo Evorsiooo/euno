@@ -1,0 +1,1 @@
+ALTER TABLE `tracks` ADD `blocked` integer DEFAULT 0 NOT NULL;

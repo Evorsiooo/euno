@@ -10,6 +10,8 @@ export type TrackRow = {
   readonly durationMs: number;
   readonly cues: Cues;
   readonly isJingle: boolean;
+  /** Taken off the air: listeners never hear it. */
+  readonly blocked?: boolean;
   readonly allowLoopMix: boolean;
   readonly coverUrl: string | null;
   /** 0 when the server did not say. */
@@ -104,6 +106,7 @@ function rowOf(item: unknown): TrackRow | null {
     durationMs,
     cues: { startMs, introMs, outroMs, endMs },
     isJingle: field(item, "isJingle") === true,
+    ...(field(item, "blocked") === true ? { blocked: true } : {}),
     allowLoopMix: field(item, "allowLoopMix") === true,
     ...extrasOf(item),
   };

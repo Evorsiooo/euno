@@ -13,6 +13,7 @@ import {
   type AutoDjState,
   type AutoDjTrack,
   type PlaylistRule,
+  type TrackSelector,
 } from "../core";
 import { SqlAutoDjStore } from "../platform/adapters/autoDj";
 import { SqlNowPlayingStore } from "../platform/adapters/nowPlaying";
@@ -20,6 +21,7 @@ import { SqlScheduleStore } from "../platform/adapters/schedule";
 import type { AutoDjPlaylist, AutoDjStore, AutoDjTrackRow, NowPlayingStore, PlayedTrack, ScheduleStore, StorageTargetId } from "../platform/contracts";
 import { defaultsSnapshot } from "../platform/adapters/settings";
 import type { SettingsOf } from "../platform/settings";
+import type { AutoDjAdjustment } from "../modules/serverTypes";
 import type { AppServices } from "./app";
 import { publish } from "./autoDjNowPlaying";
 import type { PlayHistory } from "./history";
@@ -46,6 +48,8 @@ export interface AutoDjDeps {
   /** Whether a live show is on. Without it, a pause stays until a DJ ends it. */
   readonly live?: (channelId: string) => Promise<boolean>;
   readonly played?: (channelId: string, tracks: readonly PlayedTrack[]) => Promise<void>;
+  /** How the switched-on modules change what gets picked. */
+  readonly adjustments?: (nowUtcMs: number) => Promise<readonly AutoDjAdjustment[]>;
   /** Cover pictures by track id; a track without one is absent. */
   readonly covers?: (trackIds: readonly string[]) => Promise<ReadonlyMap<string, string>>;
 }
@@ -188,6 +192,8 @@ async function extend(deps: AutoDjDeps, channelId: string, state: AutoDjState, n
   const lookaheadMs = autoDj.lookaheadSeconds * 1_000;
   const longestTrackMs = Math.max(...tracks.map((track) => track.durationMs));
   const showPlaylistAt = await showPlaylists(deps, channelId, now, now + lookaheadMs + longestTrackMs);
+  const adjustments = (await deps.adjustments?.(now)) ?? [];
+  const base: TrackSelector = new BaseTrackSelector(await deps.settings("trackSelection"));
   return advanceTimeline(state, {
     channelId,
     nowUtcMs: now,
@@ -204,7 +210,8 @@ async function extend(deps: AutoDjDeps, channelId: string, state: AutoDjState, n
       albumSeparationMs: rotation.albumSeparationMinutes * 60_000,
     },
     mix: mixOf(transitions, loudness),
-    selector: new BaseTrackSelector(await deps.settings("trackSelection")),
+    selector: adjustments.reduce((selector, adjustment) => adjustment.wrap(selector), base),
+    keepHistoryMs: Math.max(0, ...adjustments.map((adjustment) => adjustment.historyMs ?? 0)),
   });
 }
 
@@ -287,9 +294,15 @@ export function makeAutoDjRuntime(deps: AutoDjDeps): AutoDjRuntime {
 }
 
 /** Wires the Auto-DJ to the app's own database, settings and storage. */
-export function createAutoDjRuntime(services: AppServices, pictures: PictureService | null, history: Pick<PlayHistory, "record" | "replaceAfter">): AutoDjRuntime {
+export function createAutoDjRuntime(
+  services: AppServices,
+  pictures: PictureService | null,
+  history: Pick<PlayHistory, "record" | "replaceAfter">,
+  adjustments?: AutoDjDeps["adjustments"],
+): AutoDjRuntime {
   const db = services.usage.database;
   return makeAutoDjRuntime({
+    ...(adjustments === undefined ? {} : { adjustments }),
     store: new SqlAutoDjStore(db),
     schedule: new SqlScheduleStore(db),
     nowPlaying: new SqlNowPlayingStore(db),

@@ -16,6 +16,8 @@ export type AuditAction =
   | "cleanup.save"
   | "library.track_edit"
   | "library.track_delete"
+  | "library.track_takedown"
+  | "library.track_restore"
   | "storage.add"
   | "storage.change"
   | "storage.remove"
