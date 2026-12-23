@@ -14,6 +14,10 @@ export const chatSettings = defineGroup("module-chat", "admin", {
   pollSeconds: int(10, 3, 120),
   /** The same when nothing new has arrived for a while. */
   quietPollSeconds: int(60, 10, 600),
+  /** Looks with nothing new before the pause becomes the quiet one. */
+  quietAfterLooks: int(6, 1, 100),
+  /** Most muted people listed for the admin, latest first. */
+  listedMuted: int(200, 10, 1_000),
   /** Seconds one answer is shared between listeners. */
   cacheSeconds: int(5, 0, 60),
   send: rate(5, 60),

@@ -7,15 +7,15 @@ import { WriteBox } from "./write-box";
 /** The chat on Home. */
 export function ListenerChat() {
   const block = useRef<HTMLDivElement>(null);
-  const { state, refresh } = useMessages(block);
+  const { state, retry, changed } = useMessages(block);
   const send = async (name: string, text: string) => {
     const result = await sendMessage(name, text, new AbortController().signal);
-    if (result === "sent") refresh();
-    return result;
+    changed(result);
+    return result.sent;
   };
   return (
     <div ref={block} className="flex min-w-0 flex-col gap-3">
-      <MessageList state={state} retry={refresh} />
+      <MessageList state={state} retry={retry} />
       <WriteBox firstName={keptName()} send={send} />
     </div>
   );

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { answerFrom } from "../../modules/chat/model/api";
 import { chatServerModule } from "../../modules/chat/server";
 import { chatSettings } from "../../modules/chat/server/settings";
+import { withOwn } from "../../modules/chat/model/own";
 import { chatClientModule } from "../../modules/chat/ui";
 import { applyMigrations } from "../../platform/db/migrator";
 import { createApp } from "../../worker/app";
@@ -66,6 +67,18 @@ describe("chat", () => {
     for (let i = 0; i < 13; i += 1) await t.send(`m${i}`);
     expect((await t.read()).messages.map((m) => m.text)).toEqual(Array.from({ length: 10 }, (_, i) => `m${i + 3}`));
     expect((await t.send("x".repeat(21))).status).toBe(400);
+  });
+
+  it("answers a change with what changed, and lays it over an older shared answer", async () => {
+    const t = await station();
+    const sent = await (await t.send("one")).json<{ message: { id: number; atUtcMs: number; name: string; text: string; staff: boolean } }>();
+    expect(sent.message).toMatchObject({ name: "Mina", text: "one", staff: false });
+    expect(withOwn([], { added: [{ message: sent.message, until: 100 }], removed: [] }, 50)).toEqual([sent.message]);
+    expect(withOwn([], { added: [{ message: sent.message, until: 100 }], removed: [] }, 100)).toEqual([]);
+    expect(withOwn([sent.message], { added: [], removed: [sent.message.id] }, 0)).toEqual([]);
+    await t.send("two");
+    const muted = await t.post("/api/modules/chat/mute", { id: sent.message.id }, t.admin);
+    expect(await muted.json()).toMatchObject({ removed: [sent.message.id, sent.message.id + 1] });
   });
 
   it("has a component for every slot", async () => {

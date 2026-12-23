@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button } from "../../../app/shared/ui/button";
 import { Skeleton } from "../../../app/shared/ui/loading";
+import { Cover } from "../../../app/shared/ui/media";
 import { Notice } from "../../../app/shared/ui/notice";
 import { StatusBadge } from "../../../app/shared/ui/status-badge";
 import { EmptyState, ErrorState } from "../../../app/shared/ui/states";
@@ -20,6 +21,7 @@ type Change = ReturnType<typeof useReports>["change"];
 function Row({ row, busy, change }: { row: ReportRow; busy: boolean; change: Change }) {
   return (
     <li className="flex min-w-0 flex-col gap-2 border-b border-line py-3 wide:flex-row wide:items-center wide:gap-4">
+      {row.subject === "" ? null : <Cover url={null} />}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="flex min-w-0 flex-wrap items-center gap-2">
           <span className="font-semibold">{reasonOf(row)}</span>

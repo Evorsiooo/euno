@@ -29,7 +29,7 @@ export function MutedList() {
   if (list.length === 0) return <EmptyState title="Nobody is muted">DJs can mute a listener from the chat in the Studio.</EmptyState>;
   const unmute = (id: string) =>
     void staffRequest("unmute", { id }).then((result) => {
-      setFailed(result !== "sent");
+      setFailed(result.sent !== "sent");
       reload();
     });
   return (

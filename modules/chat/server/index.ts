@@ -11,7 +11,8 @@ const PREFIX = manifest.apiPrefix;
 const words = { name: z.string().trim().min(1).max(60), text: z.string().trim().min(1).max(1_000) };
 const messageId = z.object({ id: z.number().int().positive() });
 
-const ok = () => Response.json({ ok: true });
+/** An answer to someone's own change says what changed, so their screen shows it before the shared read does. */
+const ok = (changed: object = {}) => Response.json({ ok: true, ...changed }, { headers: { "cache-control": "no-store" } });
 const gone = () => jsonError(404, "NOT_FOUND", "Not found");
 const invalid = () => jsonError(400, "INVALID_INPUT", "Invalid request parameters");
 
@@ -33,7 +34,8 @@ function publicRoutes<TBindings>(context: ModuleContext): readonly RegisteredRou
       handler: async () => {
         const values = await context.readSettings(settings);
         const messages = await recentMessages(context.database, values.shownMessages, values.keepHours, Date.now());
-        const body = { ok: true, messages, pollSeconds: values.pollSeconds, quietPollSeconds: values.quietPollSeconds };
+        const { pollSeconds, quietPollSeconds, quietAfterLooks, cacheSeconds } = values;
+        const body = { ok: true, messages, pollSeconds, quietPollSeconds, quietAfterLooks, cacheSeconds };
         const cache = values.cacheSeconds === 0 ? "no-store" : `public, max-age=${values.cacheSeconds}`;
         return Response.json(body, { headers: { "cache-control": cache } });
       },
@@ -51,8 +53,8 @@ function publicRoutes<TBindings>(context: ModuleContext): readonly RegisteredRou
         const values = await context.readSettings(settings);
         const sender = await context.senderKey(request);
         if (await isMuted(context.database, sender, input.browser, values.muteDays, Date.now())) return jsonError(403, "FORBIDDEN", "Insufficient permissions");
-        await addMessage(context.database, { name: input.name, text: input.text, staff: false, sender, browser: input.browser }, values, Date.now());
-        return ok();
+        const message = await addMessage(context.database, { name: input.name, text: input.text, staff: false, sender, browser: input.browser }, values, Date.now());
+        return ok({ message });
       },
     }),
   ];
@@ -78,8 +80,8 @@ function djRoutes<TBindings>(context: ModuleContext): readonly RegisteredRoute<T
       handler: async ({ input }) => {
         if (await tooLong(context, input)) return invalid();
         const values = await context.readSettings(settings);
-        await addMessage(context.database, { ...input, staff: true, sender: "", browser: "" }, values, Date.now());
-        return ok();
+        const message = await addMessage(context.database, { ...input, staff: true, sender: "", browser: "" }, values, Date.now());
+        return ok({ message });
       },
     }),
     defineRoute({
@@ -88,7 +90,7 @@ function djRoutes<TBindings>(context: ModuleContext): readonly RegisteredRoute<T
       ...dj,
       rateLimit: moduleRateLimit(manifest.id, settings, "staff"),
       inputSchema: messageId,
-      handler: async ({ input }) => ((await deleteMessage(context.database, input.id)) ? ok() : gone()),
+      handler: async ({ input }) => ((await deleteMessage(context.database, input.id)) ? ok({ removed: [input.id] }) : gone()),
     }),
     defineRoute({
       method: "POST",
@@ -99,7 +101,8 @@ function djRoutes<TBindings>(context: ModuleContext): readonly RegisteredRoute<T
       audit: () => ({ action: "module.change", target: "Chat: muted a listener" }),
       handler: async ({ input }) => {
         const { muteDays } = await context.readSettings(settings);
-        return (await muteWriter(context.database, input.id, muteDays, Date.now())) ? ok() : gone();
+        const removed = await muteWriter(context.database, input.id, muteDays, Date.now());
+        return removed === null ? gone() : ok({ removed });
       },
     }),
   ];
@@ -114,8 +117,8 @@ function adminRoutes<TBindings>(context: ModuleContext): readonly RegisteredRout
       rateLimit: moduleRateLimit(manifest.id, settings, "staff"),
       inputSchema: z.object({}),
       handler: async () => {
-        const { muteDays } = await context.readSettings(settings);
-        return Response.json({ ok: true, muted: await mutedPeople(context.database, muteDays, Date.now()) }, { headers: { "cache-control": "no-store" } });
+        const { muteDays, listedMuted } = await context.readSettings(settings);
+        return Response.json({ ok: true, muted: await mutedPeople(context.database, muteDays, listedMuted, Date.now()) }, { headers: { "cache-control": "no-store" } });
       },
     }),
     defineRoute({

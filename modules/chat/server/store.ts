@@ -57,7 +57,7 @@ export interface NewMessage {
 }
 
 /** Adds one message and drops what is too old or no longer shown. */
-export async function addMessage(database: Database, message: NewMessage, limits: { readonly keepHours: number; readonly shownMessages: number }, now: number): Promise<void> {
+export async function addMessage(database: Database, message: NewMessage, limits: { readonly keepHours: number; readonly shownMessages: number }, now: number): Promise<Message | null> {
   await database.batch([
     {
       sql: "INSERT INTO chat_messages (created_ms, name, text, staff, sender, browser) VALUES (?, ?, ?, ?, ?, ?)",
@@ -66,6 +66,9 @@ export async function addMessage(database: Database, message: NewMessage, limits
     { sql: "DELETE FROM chat_messages WHERE created_ms < ?", params: [now - limits.keepHours * HOUR_MS] },
     { sql: "DELETE FROM chat_messages WHERE seq <= (SELECT seq FROM chat_messages ORDER BY seq DESC LIMIT 1 OFFSET ?)", params: [limits.shownMessages] },
   ]);
+  const { rows } = await database.query<{ seq: number }>("SELECT seq FROM chat_messages WHERE created_ms = ? AND browser = ? AND name = ? AND text = ? ORDER BY seq DESC LIMIT 1", [now, message.browser, message.name, message.text]);
+  const seq = rows[0]?.seq;
+  return seq === undefined ? null : { id: seq, atUtcMs: now, name: message.name, text: message.text, staff: message.staff };
 }
 
 export async function deleteMessage(database: Database, id: number): Promise<boolean> {
@@ -73,11 +76,12 @@ export async function deleteMessage(database: Database, id: number): Promise<boo
   return rowsWritten > 0;
 }
 
-/** Mutes whoever wrote one message and removes what they wrote. False when the message is gone. */
-export async function muteWriter(database: Database, id: number, muteDays: number, now: number): Promise<boolean> {
+/** Mutes whoever wrote one message and removes what they wrote. The removed ids, or null when the message is gone. */
+export async function muteWriter(database: Database, id: number, muteDays: number, now: number): Promise<readonly number[] | null> {
   const { rows } = await database.query<{ sender: string; browser: string; name: string }>("SELECT sender, browser, name FROM chat_messages WHERE seq = ? AND staff = 0", [id]);
   const row = rows[0];
-  if (row === undefined) return false;
+  if (row === undefined) return null;
+  const theirs = await database.query<{ seq: number }>("SELECT seq FROM chat_messages WHERE staff = 0 AND (sender = ? OR browser = ?)", [row.sender, row.browser]);
   await database.batch([
     {
       sql: "INSERT INTO chat_muted (key, browser, name, muted_ms) VALUES (?, ?, ?, ?) ON CONFLICT (key) DO UPDATE SET browser = excluded.browser, name = excluded.name, muted_ms = excluded.muted_ms",
@@ -86,14 +90,14 @@ export async function muteWriter(database: Database, id: number, muteDays: numbe
     { sql: "DELETE FROM chat_messages WHERE staff = 0 AND (sender = ? OR browser = ?)", params: [row.sender, row.browser] },
     { sql: "DELETE FROM chat_muted WHERE muted_ms < ?", params: [now - muteDays * DAY_MS] },
   ]);
-  return true;
+  return theirs.rows.map((message) => message.seq);
 }
 
-export async function mutedPeople(database: Database, muteDays: number, now: number): Promise<readonly { readonly id: string; readonly name: string; readonly atUtcMs: number }[]> {
+export async function mutedPeople(database: Database, muteDays: number, count: number, now: number): Promise<readonly { readonly id: string; readonly name: string; readonly atUtcMs: number }[]> {
   // The browser id stands for the person here: the address key is never sent out.
   const { rows } = await database.query<{ browser: string; name: string; muted_ms: number }>(
-    "SELECT browser, name, MAX(muted_ms) AS muted_ms FROM chat_muted WHERE muted_ms >= ? GROUP BY browser ORDER BY muted_ms DESC LIMIT 200",
-    [now - muteDays * DAY_MS],
+    "SELECT browser, name, MAX(muted_ms) AS muted_ms FROM chat_muted WHERE muted_ms >= ? GROUP BY browser ORDER BY muted_ms DESC LIMIT ?",
+    [now - muteDays * DAY_MS, count],
   );
   return rows.map((row) => ({ id: row.browser, name: row.name, atUtcMs: row.muted_ms }));
 }

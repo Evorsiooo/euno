@@ -12,21 +12,24 @@ export const NAME_BOUND = 60;
 export const TEXT_BOUND = 1_000;
 
 export type Message = { readonly id: number; readonly atUtcMs: number; readonly name: string; readonly text: string; readonly staff: boolean };
-export type Answer = { readonly messages: readonly Message[]; readonly pollSeconds: number; readonly quietPollSeconds: number };
+export type Answer = { readonly messages: readonly Message[]; readonly pollSeconds: number; readonly quietPollSeconds: number; readonly quietAfterLooks: number; readonly cacheSeconds: number };
+/** What the person's own request changed, to show until the shared read says the same. */
+export type Change = { readonly added: Message | null; readonly removed: readonly number[] };
+export type Result = Change & { readonly sent: Sent };
+
+const isMessage = (m: unknown): m is Message => typeof field(m, "id") === "number" && typeof field(m, "name") === "string" && typeof field(m, "text") === "string";
 
 export function answerFrom(body: unknown): Answer | null {
   const messages = field(body, "messages");
-  const poll = field(body, "pollSeconds");
-  const quiet = field(body, "quietPollSeconds");
-  if (!Array.isArray(messages) || typeof poll !== "number" || typeof quiet !== "number") return null;
-  const usable = (messages as Message[]).filter((m) => typeof m.id === "number" && typeof m.name === "string" && typeof m.text === "string");
-  return { messages: usable, pollSeconds: Math.max(1, poll), quietPollSeconds: Math.max(1, quiet) };
+  const numbers = ["pollSeconds", "quietPollSeconds", "quietAfterLooks", "cacheSeconds"].map((key) => field(body, key));
+  if (!Array.isArray(messages) || !numbers.every((n) => typeof n === "number")) return null;
+  const [poll, quiet, looks, cache] = numbers as [number, number, number, number];
+  return { messages: messages.filter(isMessage), pollSeconds: Math.max(1, poll), quietPollSeconds: Math.max(1, quiet), quietAfterLooks: Math.max(1, looks), cacheSeconds: Math.max(0, cache) };
 }
 
-/** `fresh` skips the browser's stored answer, after the person's own change. */
-export async function readMessages(fresh: boolean, signal: AbortSignal): Promise<Answer | null> {
+export async function readMessages(signal: AbortSignal): Promise<Answer | null> {
   try {
-    const response = await timedFetch(`${BASE}/messages`, { signal, ...(fresh ? { cache: "no-cache" as const } : {}) });
+    const response = await timedFetch(`${BASE}/messages`, { signal });
     return response.ok ? answerFrom(await response.json().catch(() => null)) : null;
   } catch (error) {
     if (signal.aborted) throw error;
@@ -65,25 +68,33 @@ const json = (body: unknown, headers: Record<string, string> = {}): RequestInit 
 
 export type Sent = "sent" | "busy" | "refused";
 
-const sentFrom = (response: Response): Sent => (response.ok ? "sent" : response.status === 429 ? "busy" : "refused");
+const nothing: Change = { added: null, removed: [] };
 
-export async function sendMessage(name: string, text: string, signal: AbortSignal): Promise<Sent> {
+async function resultFrom(response: Response): Promise<Result> {
+  if (!response.ok) return { ...nothing, sent: response.status === 429 ? "busy" : "refused" };
+  const body: unknown = await response.json().catch(() => null);
+  const added = field(body, "message");
+  const removed = field(body, "removed");
+  return { sent: "sent", added: isMessage(added) ? added : null, removed: Array.isArray(removed) ? removed.filter((id): id is number => typeof id === "number") : [] };
+}
+
+export async function sendMessage(name: string, text: string, signal: AbortSignal): Promise<Result> {
   keep(NAME_KEY, name);
   try {
     const browser = browserId();
-    return sentFrom(await withBotCheck((headers) => timedFetch(`${BASE}/send`, { ...json({ name, text, browser }, headers), signal }), signal));
+    return await resultFrom(await withBotCheck((headers) => timedFetch(`${BASE}/send`, { ...json({ name, text, browser }, headers), signal }), signal));
   } catch (error) {
     if (signal.aborted) throw error;
-    return "refused";
+    return { ...nothing, sent: "refused" };
   }
 }
 
 /** A DJ's requests: say, delete and mute. */
-export async function staffRequest(action: "say" | "delete" | "mute" | "unmute", body: unknown): Promise<Sent> {
+export async function staffRequest(action: "say" | "delete" | "mute" | "unmute", body: unknown): Promise<Result> {
   try {
-    return sentFrom(await sessionFetch(`${BASE}/${action}`, json(body)));
+    return await resultFrom(await sessionFetch(`${BASE}/${action}`, json(body)));
   } catch {
-    return "refused";
+    return { ...nothing, sent: "refused" };
   }
 }
 
