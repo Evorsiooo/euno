@@ -7,7 +7,7 @@ import { useEffect, useRef } from "react";
 import { useSession } from "../../features/account/model/sessionStore";
 import { useStationPlayer } from "../../features/player/model/controls";
 import { attachMediaSession } from "../../features/player/model/mediaSession";
-import { currentSession, ensureSession, playerDuck, playerChannelId, shareTabs, usePlayerSnapshot, usePlayerVolume } from "../../features/player/model/runtime";
+import { currentSession, ensureSession, playerDuck, playerChannelId, shareTabs, useDeskTrack, usePlayerSnapshot, usePlayerVolume } from "../../features/player/model/runtime";
 import { useShowFollow, type HeardVoice } from "../../features/player/model/showFollow";
 import { PlayerBar as Bar } from "../../features/player/ui/player-bar";
 import { replayPlayer, useReplayPlayer } from "../../features/replays/model/replayPlayer";
@@ -55,8 +55,11 @@ function useReplayLikeThePlayer(): void {
 
 export function PlayerBar({ onNavigate }: { onNavigate: (path: string) => void }) {
   useStationPlayer();
-  const { wantsPlay, status } = usePlayerSnapshot();
+  const { wantsPlay, status, current } = usePlayerSnapshot();
   useModuleListening(wantsPlay, status === "playing" || status === "crossfading");
+  // The track heard now, which is the DJ's own while their decks are on air.
+  const desk = useDeskTrack();
+  const trackId = desk === null ? (current?.trackId ?? null) : (desk.trackId ?? null);
   const volume = usePlayerVolume();
   // Voice runs only while the listener is playing and a DJ is live, so nobody else uses the voice allowance.
   // While a DJ is live their skips and queue changes reach this player within seconds.
@@ -80,5 +83,5 @@ export function PlayerBar({ onNavigate }: { onNavigate: (path: string) => void }
   // Asked only of a browser that signed in before, so a visitor's page makes no extra request.
   const session = useSession({ onlyIfHinted: true });
   if (replay.show !== null) return <ReplayBar onBackToLive={backToLive} onOpen={onNavigate} />;
-  return <Bar below={<ModuleSlot id="player.belowControls" />} voice={voice} live={live} isAdmin={session.status === "signed-in" && session.role === "admin"} />;
+  return <Bar below={<ModuleSlot id="player.belowControls" trackId={trackId} />} voice={voice} live={live} isAdmin={session.status === "signed-in" && session.role === "admin"} />;
 }

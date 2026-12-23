@@ -131,7 +131,7 @@ export type DeskOfSession = {
   readonly session: () => PlaybackSession | null;
   readonly context: () => AudioContext | null;
   /** The track mostly heard from the desk, or `null` when the desk is not what is heard. */
-  readonly onTrack: (track: DeskTrack | null) => void;
+  readonly onTrack: (track: DeskTrack | null, trackId: string | null) => void;
 };
 
 export function followDesk(o: DeskOfSession): { readonly heard: (body: unknown) => void; readonly stop: () => void; readonly waitMs: (sentAtUtcMs: number) => number } {

@@ -16,7 +16,7 @@ type Bindings = Record<string, never>;
 const shipped = [templateServerModule, ...SERVER_MODULES];
 const services = makeServices();
 await services.settings.save("modules", { enabled: shipped.map((module) => module.manifest.id) });
-const modules = createModuleRoutes<Bindings>(services, shipped);
+const modules = createModuleRoutes<Bindings>(services, shipped, () => Promise.resolve("anon:test"));
 const nonPublic = [...createApiRoutes<Bindings>(), ...modules].filter((route) => route.auth.mode === "required");
 
 /** Routes a signed-in account of any role uses on itself. */

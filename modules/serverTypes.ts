@@ -9,6 +9,12 @@ export interface ModuleContext {
   readonly coordinator: Coordinator;
   /** Null when the host has no object storage. */
   readonly storage: ObjectStorage | null;
+  /**
+   * A short-lived key for whoever sent a request: a hash of their network address that changes every
+   * day (ADR 0004; the address itself is never given to a module). Anything that must last longer
+   * needs an id of its own.
+   */
+  readonly senderKey: (request: Request) => Promise<string>;
   /** The saved values of one of the module's own settings groups, or its defaults. */
   readonly readSettings: <T>(group: SettingsGroup<T>) => Promise<T>;
   /** True when optional writes of this size should be skipped: the database is near a usage limit. */
