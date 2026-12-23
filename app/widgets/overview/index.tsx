@@ -8,7 +8,7 @@ import { HOME_FALLBACK, homeFromAnswer, nowFromAnswer, recentFromAnswer, upNextF
 import { useVisibleRead, type Read } from "../../features/home/model/useVisibleRead";
 import { idOf, parseUsage, providerName } from "../../features/limits/model/limits";
 import { Button } from "../../shared/ui/button";
-import { Group, Row, Rows } from "../../shared/ui/group";
+import { Group, Row, Rows, type RowLink } from "../../shared/ui/group";
 import { Skeleton } from "../../shared/ui/loading";
 import { Cover } from "../../shared/ui/media";
 import { ErrorState } from "../../shared/ui/states";
@@ -40,6 +40,9 @@ function List<T>({ title, action, read, retry, children }: ListProps<T>) {
   );
 }
 
+/** A row that opens the screen where its subject is handled. */
+const opens = (path: string, onNavigate: (path: string) => void): RowLink => ({ href: path, onOpen: () => onNavigate(path) });
+
 function Quiet({ children }: { children: ReactNode }) {
   return <li className="min-w-0 px-3.5 py-2.5 break-anywhere text-fg-muted">{children}</li>;
 }
@@ -65,7 +68,9 @@ function useLiveHost(onAir: unknown): string | null {
 const onAirDetail = (now: OnAirNow, host: string | null): string =>
   [host !== null ? `Live with ${host}` : now.mode === "live" ? "Live" : "Auto-DJ", now.artist].filter((part) => part !== "").join(" · ");
 
-function OnAir({ go }: { go: (label: string, path: string) => ReactNode }) {
+type ListsProps = { go: (label: string, path: string) => ReactNode; onNavigate: (path: string) => void };
+
+function OnAir({ go, onNavigate }: ListsProps) {
   const { requestTimeoutSeconds: timeoutSeconds } = useStation();
   // The same admin settings, and the same slowing down off air, as the public Home.
   const settings = useVisibleRead({ path: "/api/station-settings", parse: homeFromAnswer, waitMs: () => null, timeoutSeconds });
@@ -80,12 +85,12 @@ function OnAir({ go }: { go: (label: string, path: string) => ReactNode }) {
   const host = useLiveHost(read.status === "ready" ? read.value.title : null);
   return (
     <List title="On air" action={go("Open Studio", "/studio")} read={read} retry={retry}>
-      {(now) => (now.offAir && host === null ? <Quiet>Nothing is on air.</Quiet> : <Row lead={<Cover url={now.coverUrl} />} title={now.title ?? "Playing now"} detail={onAirDetail(now, host)} />)}
+      {(now) => (now.offAir && host === null ? <Quiet>Nothing is on air.</Quiet> : <Row link={opens("/studio", onNavigate)} lead={<Cover url={now.coverUrl} />} title={now.title ?? "Playing now"} detail={onAirDetail(now, host)} />)}
     </List>
   );
 }
 
-function ComingUp({ go }: { go: (label: string, path: string) => ReactNode }) {
+function ComingUp({ go, onNavigate }: ListsProps) {
   const { requestTimeoutSeconds: timeoutSeconds } = useStation();
   const { read, retry } = useVisibleRead({ path: "/api/schedule", parse: (body) => upNextFromAnswer(body, Date.now()), waitMs: () => null, timeoutSeconds });
   return (
@@ -94,14 +99,14 @@ function ComingUp({ go }: { go: (label: string, path: string) => ReactNode }) {
         shows.length === 0 ? (
           <Quiet>No shows scheduled.</Quiet>
         ) : (
-          shows.map((show) => <Row key={show.key} title={show.title} detail={show.hosts.length === 0 ? "" : `With ${show.hosts.join(", ")}`} end={clock(show.startUtcMs)} />)
+          shows.map((show) => <Row key={show.key} link={opens("/admin/schedule", onNavigate)} title={show.title} detail={show.hosts.length === 0 ? "" : `With ${show.hosts.join(", ")}`} end={clock(show.startUtcMs)} />)
         )
       }
     </List>
   );
 }
 
-function Recent({ go }: { go: (label: string, path: string) => ReactNode }) {
+function Recent({ go, onNavigate }: ListsProps) {
   const { requestTimeoutSeconds: timeoutSeconds } = useStation();
   const { read, retry } = useVisibleRead({ path: "/api/history/recent", parse: recentFromAnswer, waitMs: () => null, timeoutSeconds });
   return (
@@ -110,7 +115,7 @@ function Recent({ go }: { go: (label: string, path: string) => ReactNode }) {
         entries.length === 0 ? (
           <Quiet>Nothing has played yet.</Quiet>
         ) : (
-          entries.slice(0, 5).map((entry) => <Row key={entry.startedAtUtcMs} lead={<Cover url={null} />} title={entry.title} detail={entry.artist} end={clock(entry.startedAtUtcMs)} />)
+          entries.slice(0, 5).map((entry) => <Row key={entry.startedAtUtcMs} link={opens("/admin/history", onNavigate)} lead={<Cover url={null} />} title={entry.title} detail={entry.artist} end={clock(entry.startedAtUtcMs)} />)
         )
       }
     </List>
@@ -202,18 +207,7 @@ function Attention({ onNavigate }: { onNavigate: (path: string) => void }) {
         needs.length === 0 ? (
           <Quiet>Nothing needs you right now.</Quiet>
         ) : (
-          needs.map((need) => (
-            <Row
-              key={need.id}
-              title={need.title}
-              detail={need.detail}
-              action={
-                <Button variant="secondary" aria-label={`Open ${need.title}`} onClick={() => onNavigate(need.path)}>
-                  Open
-                </Button>
-              }
-            />
-          ))
+          needs.map((need) => <Row key={need.id} link={opens(need.path, onNavigate)} title={need.title} detail={need.detail} />)
         )
       }
     </List>
@@ -229,9 +223,9 @@ export function StationNow({ onNavigate }: { onNavigate: (path: string) => void 
   return (
     <>
       <Attention onNavigate={onNavigate} />
-      <OnAir go={go} />
-      <ComingUp go={go} />
-      <Recent go={go} />
+      <OnAir go={go} onNavigate={onNavigate} />
+      <ComingUp go={go} onNavigate={onNavigate} />
+      <Recent go={go} onNavigate={onNavigate} />
     </>
   );
 }

@@ -3,6 +3,8 @@ import { PrepareError, type Decoder, type PreparePool, type PrepareSettings, typ
 
 interface Job {
   readonly file: Blob;
+  /** Already read by the caller; otherwise the job reads the file when its turn comes. */
+  readonly bytes: ArrayBuffer | undefined;
   readonly signal: AbortSignal;
   readonly resolve: (analysis: PrepareAnalysis) => void;
   readonly reject: (error: PrepareError) => void;
@@ -74,7 +76,7 @@ export function createPreparePool(deps: PoolDeps): PreparePool {
     job.signal.addEventListener("abort", cancel);
     timer = setTimer(() => fail("timeout"), settings.jobTimeoutSeconds * 1000);
     try {
-      const bytes = await job.file.arrayBuffer();
+      const bytes = await bytesOf(job);
       if (finished) return;
       // Where the header says how long it is, an over-long track is never decoded.
       if ((declaredSeconds(new Uint8Array(bytes)) ?? 0) > settings.maxTrackSeconds) return fail("too_long");
@@ -108,10 +110,10 @@ export function createPreparePool(deps: PoolDeps): PreparePool {
   }
 
   return {
-    analyze(file, signal) {
+    analyze(file, signal, bytes) {
       return new Promise<PrepareAnalysis>((resolve, reject) => {
         if (disposed || signal.aborted) return reject(new PrepareError("cancelled"));
-        const job: Job = { file, signal, resolve, reject };
+        const job: Job = { file, bytes, signal, resolve, reject };
         waiting.push(job);
         // While the job waits, an abort removes it. Once it starts, `run` takes over the listener and removes it when the job ends.
         const dropWhileWaiting = (): void => {
@@ -133,6 +135,9 @@ export function createPreparePool(deps: PoolDeps): PreparePool {
     },
   };
 }
+
+/** The file as the caller read it, or read now. */
+const bytesOf = async (job: Job): Promise<ArrayBuffer> => job.bytes ?? job.file.arrayBuffer();
 
 /** The analysis numbers out of the settings: everything but the pool's own limits. */
 function analysisOptionsOf(settings: PrepareSettings): PrepareAnalysisOptions {

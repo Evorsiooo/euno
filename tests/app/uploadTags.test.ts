@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { makePrepare } from "../../app/features/library-upload/model/browserPrepare";
 import { readId3, readMp4, titleFromName } from "../../app/features/library-upload/model/tags";
 import type { PreparePool } from "../../app/features/library-upload/model/prepare";
@@ -107,6 +107,23 @@ describe("prepare one file", () => {
     expect(result).toMatchObject({ kind: "mp3", title: "Night Drive", artist: "", durationMs: 1234, bpm: 120, energy: 0.5, camelotKey: "8A", beatOffsetMs: 40, integratedLufs: -14 });
     expect(result.hash).toMatch(/^[0-9a-f]{64}$/);
     expect(result.body).toBe(file);
+  });
+  it("reads an mp3 once, and hands the decoder those bytes only after it has used them", async () => {
+    const file = fileOf("x.mp3", withSound(id3([id3Frame("TIT2", 0, enc("Once"))])));
+    const read = vi.spyOn(file, "arrayBuffer");
+    // As the browser's decoder does: the bytes are moved away, so nothing may need them afterwards.
+    const taking: PreparePool = {
+      analyze: async (_file, _signal, bytes) => {
+        expect(bytes?.byteLength).toBeGreaterThan(0);
+        structuredClone(bytes, { transfer: [bytes as ArrayBuffer] });
+        return ANALYSIS;
+      },
+      dispose: () => undefined,
+    };
+    const result = await makePrepare(taking, () => 200, noConvert)(file, never);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(result.title).toBe("Once");
+    expect(result.hash).toBe(createHash("sha256").update(new Uint8Array(await result.body.arrayBuffer())).digest("hex"));
   });
   it("uses the file name when there is no title, and cuts tags to the admin limit", async () => {
     const long = withSound(id3([id3Frame("TPE1", 0, enc("A".repeat(50)))]));

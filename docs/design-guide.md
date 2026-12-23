@@ -24,7 +24,7 @@ These come before everything below. Euno's Studio and Admin follow a station adm
 | List with detail | one thing picked from many, read or edited at length | list column, the thing beside it; on a narrow window the thing replaces the list |
 | Table | many rows to scan, filter and act on | edge-to-edge table under the page bar; filters in the bar; a strip for selected rows; editing in the column or the side panel |
 | Calendar | anything placed in time | the grid fills the screen |
-| Overview | "what needs me" | one centred column of short titled lists, each row a link (today only the attention rows open something; the other lists have one button each) |
+| Overview | "what needs me" | one centred column of short titled lists, each row a link to the screen that handles it |
 | Settings | values to change | sub-menu column, a 720 px column of sections, a save bar |
 
 **What every screen does**

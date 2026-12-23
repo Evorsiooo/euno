@@ -31,7 +31,7 @@ test("lists full storage and limits that are near or reached, each with a way to
   await expect(list(page)).toContainText("Near the limit");
   await expect(list(page)).toContainText("At the limit");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-  await list(page).getByRole("button", { name: "Open Storage is full" }).click();
+  await list(page).getByRole("link", { name: /Storage is full/ }).click();
   await expect(page).toHaveURL(/\/admin\/settings\/storage$/);
 });
 
@@ -49,4 +49,21 @@ test("says storage is full once when every switched-on store is", async ({ page 
   await open(page, [], [store(100), store(120, "two")]);
   await expect(list(page).getByRole("listitem")).toHaveCount(1);
   await expect(list(page)).toContainText("Storage is full");
+});
+
+test("each row of the other lists opens the screen that handles it", async ({ page }) => {
+  const now = Date.now();
+  await page.route("**/api/now-playing*", (route) => json(route, { ok: true, nowPlaying: { mode: "auto_dj", track: { title: "Night Drive", artist: "Band", coverUrl: null } } }));
+  await page.route("**/api/history/recent*", (route) => json(route, { ok: true, entries: [{ startedAtUtcMs: now - 60_000, title: "Earlier song", artist: "Band" }] }));
+  await page.route("**/api/schedule*", (route) => json(route, { ok: true, timezone: "UTC", shows: [{ showId: "s1", title: "Evening show", hosts: [], startUtcMs: now + 3_600_000, endUtcMs: now + 7_200_000 }] }));
+  await open(page, [], [store(10)]);
+  for (const [region, name, path] of [
+    ["On air", /Night Drive/, "/studio"],
+    ["Coming up", /Evening show/, "/admin/schedule"],
+    ["Recently played", /Earlier song/, "/admin/history"],
+  ] as const) {
+    await expect(page.getByRole("region", { name: region }).getByRole("link", { name })).toHaveAttribute("href", path);
+  }
+  await page.getByRole("region", { name: "Recently played" }).getByRole("link", { name: /Earlier song/ }).click();
+  await expect(page).toHaveURL(/\/admin\/history$/);
 });

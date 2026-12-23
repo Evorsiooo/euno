@@ -42,8 +42,12 @@ export interface WorkerLike {
 export type Decoder = (bytes: ArrayBuffer, sampleRate: number) => Promise<{ readonly sampleRate: number; readonly channels: readonly Float32Array[] }>;
 
 export interface PreparePool {
-  /** Analyses one track. Rejects with `PrepareError`. At most `parallelJobs` run at once; the rest wait their turn. */
-  analyze(file: Blob, signal: AbortSignal): Promise<PrepareAnalysis>;
+  /**
+   * Analyses one track. Rejects with `PrepareError`. At most `parallelJobs` run at once; the rest wait their turn.
+   * `bytes`, when the caller already has the file in memory, are used instead of reading it again. The decoder takes
+   * them over: they are empty afterwards.
+   */
+  analyze(file: Blob, signal: AbortSignal, bytes?: ArrayBuffer): Promise<PrepareAnalysis>;
   /** Stops every running job and drops the waiting ones. */
   dispose(): void;
 }
