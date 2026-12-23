@@ -1,0 +1,3 @@
+# Secrets the Deploy to Cloudflare button asks for. For local use, copy to .dev.vars and fill in.
+# Private text of your own, needed once to create the first admin.
+SETUP_CODE=

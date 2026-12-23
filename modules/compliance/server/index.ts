@@ -162,11 +162,12 @@ function claimRoutes<TBindings>(context: ModuleContext): readonly RegisteredRout
       path: `${manifest.apiPrefix}/public-info`,
       auth: { mode: "public" },
       authorize: () => true,
-      rateLimit: { mode: "cacheable-read", cacheControl: "public, max-age=300" },
+      rateLimit: { mode: "cacheable-read", cacheControl: `public, max-age=${complianceSettings.defaults.contactCacheSeconds}` },
       inputSchema: z.object({}),
       handler: async () => {
-        const { copyrightContact } = await context.readSettings(complianceSettings);
-        return Response.json({ ok: true, contact: copyrightContact.trim() }, { headers: { "cache-control": "public, max-age=300" } });
+        const { copyrightContact, contactCacheSeconds } = await context.readSettings(complianceSettings);
+        const cache = contactCacheSeconds === 0 ? "no-store" : `public, max-age=${contactCacheSeconds}`;
+        return Response.json({ ok: true, contact: copyrightContact.trim() }, { headers: { "cache-control": cache } });
       },
     }),
   ];

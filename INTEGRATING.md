@@ -1,6 +1,6 @@
-# Putting your station on another website
+# Connecting other websites and programs to your station
 
-Any website can show your station's player. You paste a small snippet; the station does the rest.
+You can [show the player](#the-player-iframe) on any website, [read what is on air](#the-now-playing-data), build [your own player](#the-headless-client), [sign your users in](#sign-your-sites-users-in-to-the-station), [connect AI apps](#ai-apps-mcp), [upload music from a program](#adding-music-from-a-program) and receive [webhooks](#webhooks).
 
 ## The player (iframe)
 
@@ -30,7 +30,7 @@ Your own page can read what is on air without the iframe:
 GET https://radio.example.com/api/now-playing
 ```
 
-It answers with JSON: `nowPlaying`, holding `mode` (`live`, `auto_dj` or `offline`), `voiceLive`, and `track` (`title`, `artist`, `album`, `durationMs`, `startedAtUtcMs` and, when there is one, `coverUrl`; or `null`). It is public, cached and open to every website, so reading it from a page needs no sign-in. Most requests are answered from the cache, but a request that reaches the station's server still counts against a free hosting plan, so please read it no more often than every 15 seconds, and only while your page is visible. A longer interval protects the free plan. A query string does not change the answer.
+It answers with JSON: `nowPlaying`, holding `mode` (`live`, `auto_dj` or `offline`), `voiceLive`, and `track` (`title`, `artist`, `album`, `durationMs`, `startedAtUtcMs` and, when there is one, `coverUrl`; or `null`). It is public and open to every website, so reading it from a page needs no sign-in. On Cloudflare most requests are answered from a cache, but a request that reaches the station's server still counts against a free hosting plan, so please read it no more often than every 15 seconds, and only while your page is visible. A longer interval protects the free plan. A query string does not change the answer.
 
 ## The schedule and up next
 
@@ -42,7 +42,7 @@ It answers with JSON: `timeZone`, `serverTimeUtcMs`, and `shows`, the shows from
 
 ## The headless client
 
-For a page or app with its own design, `@euno/client` does the work. It is in this repository (`packages/client`) and is not published to a package registry. `npm run build:client` writes it to `dist/sdk/` as plain browser files; copy that folder to your website.
+For a page or app with its own design, [`@euno/client`](packages/client/README.md) does the work. It is in this repository (`packages/client`) and is not published to a package registry. `npm run build:client` writes it to `dist/sdk/` as plain browser files; copy that folder to your website.
 
 ```js
 import { createEunoClient } from "./sdk/index.js";
@@ -84,7 +84,7 @@ Without the client, or outside a browser, you can use the same public reads the 
 
 1. Work out the server's clock. Read `/api/clock` a few times, note your own time when you send and when the answer arrives, and keep the reading with the shortest round trip: `offset = serverTimeUtcMs - (sent + received) / 2`. Measure your own times with a clock that does not jump (`performance.now()` in a browser).
 2. Read `/api/timeline`. Each item has `itemId`, `trackId`, `mediaUrl`, `startUtcMs`, `durationMs` and `cueInMs`. `tracks[trackId]` has what you may show (`title`, `artist`, `album`, `coverUrl`); a track left out of `tracks` is a hidden jingle.
-3. The item on air is the last one whose `startUtcMs` is not later than server time now. Play its `mediaUrl` from `cueInMs + (server time now - startUtcMs)` milliseconds.
+3. The item on air is the last one whose `startUtcMs` is not later than server time now. Play its `mediaUrl` from `cueInMs + (server time now - startUtcMs)` milliseconds. (An item with a `tempoRatio` plays at that speed while it overlaps the one before, for tempo matching. A simple player can ignore it and will be slightly out of step for that stretch.)
 4. Each next item starts at its own `startUtcMs`. It may overlap the one before: crossfade across the overlap (`isJingle` items cut in without one). `integratedLufs` lets you even out loudness.
 5. Read the timeline again before the items run out, and no more often than you need. An empty `items` means off air, unless `paused` is true: a DJ paused the music and the station is still on.
 
@@ -141,7 +141,7 @@ Turn on **Import** in Admin, Settings, Modules and make an access key there. A p
 
 ## Webhooks
 
-With the Webhooks module on, the station can send a message to Discord or to your own service (Settings, Modules).
+With the [Webhooks module](modules/README.md#webhooks-webhooks) on, the station can send a message to Discord or to your own service (Settings, Modules).
 
 Events: `track.changed`, `show.started`, `show.ended`, `listener.milestone` (needs Listener figures) and `track.added`. Jingles are never sent.
 

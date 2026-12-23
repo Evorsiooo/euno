@@ -16,6 +16,10 @@ export const chatSettings = defineGroup("module-chat", "admin", {
   quietPollSeconds: int(60, 10, 600),
   /** Looks with nothing new before the pause becomes the quiet one. */
   quietAfterLooks: int(6, 1, 100),
+  /** After a failed look the pause doubles each time, up to this many seconds. */
+  retryMaxSeconds: int(300, 10, 3_600),
+  /** How much chance moves that pause, so screens do not all come back at once. */
+  retrySpreadPercent: int(25, 0, 50),
   /** Most muted people listed for the admin, latest first. */
   listedMuted: int(200, 10, 1_000),
   /** Seconds one answer is shared between listeners. */

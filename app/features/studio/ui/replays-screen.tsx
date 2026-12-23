@@ -3,28 +3,37 @@ import { useSeek, withQuery, type Addressed } from "../../../shared/ui/address";
 import { Button, IconButton } from "../../../shared/ui/button";
 import { ConfirmDialog, Dialog } from "../../../shared/ui/dialog";
 import { TextField } from "../../../shared/ui/field";
+import { LeaveQuestion } from "../../../shared/ui/leave-question";
 import { Skeleton } from "../../../shared/ui/loading";
 import { Notice } from "../../../shared/ui/notice";
 import { EmptyState, ErrorState } from "../../../shared/ui/states";
+import { dateTimeText } from "../../../shared/ui/time";
 import { Switch } from "../../../shared/ui/toggle";
 import { TopBar } from "../../../shared/ui/top-bar";
+import { useUnsavedForm } from "../../../shared/ui/unsaved";
 import { useReplayList, type ReplayEdit, type ReplayLimits, type ReplayRow } from "../model/replays";
-
-const day = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 const nameOf = (replay: ReplayRow): string => (replay.title === "" ? "Untitled show" : replay.title);
 
 function facts(replay: ReplayRow): string {
   const minutes = replay.endedAtUtcMs === null ? null : Math.max(1, Math.round((replay.endedAtUtcMs - replay.startedAtUtcMs) / 60_000));
   const state = minutes === null ? "On air" : replay.published ? "Published" : "Draft";
-  return [day.format(replay.startedAtUtcMs), ...(minutes === null ? [] : [`${minutes} min`]), replay.hostName, state].filter((part) => part !== "").join(" · ");
+  return [dateTimeText(replay.startedAtUtcMs), ...(minutes === null ? [] : [`${minutes} min`]), replay.hostName, state].filter((part) => part !== "").join(" · ");
 }
 
-/** Title, description and jumping, in the side panel. The typed text stays when saving fails. */
+/** Title, description and jumping, in the side panel. The typed text stays when saving fails, and closing asks first. */
 function EditReplay({ replay, limits, save, open, setOpen }: { replay: ReplayRow; limits: ReplayLimits; save: (edit: ReplayEdit) => Promise<boolean>; open: boolean; setOpen: (open: boolean) => void }) {
   const [draft, setDraft] = useState({ title: replay.title, description: replay.description, allowJumping: replay.allowJumping });
   const [failed, setFailed] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const change = (part: Partial<typeof draft>) => setDraft((held) => ({ ...held, ...part }));
+  const dirty = open && (draft.title !== replay.title || draft.description !== replay.description || draft.allowJumping !== replay.allowJumping);
+  useUnsavedForm(dirty);
+  const close = () => {
+    setLeaving(false);
+    setFailed(false);
+    setOpen(false);
+  };
   const submit = async () => {
     const saved = await save(draft);
     setFailed(!saved);
@@ -34,17 +43,22 @@ function EditReplay({ replay, limits, save, open, setOpen }: { replay: ReplayRow
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (next) setDraft({ title: replay.title, description: replay.description, allowJumping: replay.allowJumping });
+        if (!next) return dirty ? setLeaving(true) : close();
+        setDraft({ title: replay.title, description: replay.description, allowJumping: replay.allowJumping });
         setFailed(false);
-        setOpen(next);
+        setOpen(true);
       }}
       trigger={<Button aria-label={`Edit ${nameOf(replay)}`}>Edit</Button>}
       title="Edit replay"
       closeLabel="Close"
       footer={
-        <Button variant="primary" onClick={() => void submit()}>
-          Save changes
-        </Button>
+        leaving ? (
+          <LeaveQuestion onStay={() => setLeaving(false)} onLeave={close} />
+        ) : (
+          <Button variant="primary" onClick={() => void submit()}>
+            Save changes
+          </Button>
+        )
       }
     >
       {failed ? <Notice tone="error">Could not save. Try again.</Notice> : null}
@@ -124,7 +138,8 @@ export function PastShows({ path, search, onNavigate }: Addressed & { path: stri
                 edit={(change) => list.edit(replay.id, change)}
                 remove={() => void list.remove(replay.id)}
                 open={asked === replay.id}
-                setOpen={(open) => onNavigate(withQuery(path, { replay: open ? replay.id : null }), { keepScroll: true })}
+                // The panel asks about its own unsaved text before it closes, so closing is not asked about twice.
+                setOpen={(open) => onNavigate(withQuery(path, { replay: open ? replay.id : null }), { keepScroll: true, force: !open })}
               />
             ))}
           </ul>

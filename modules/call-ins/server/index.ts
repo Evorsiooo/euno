@@ -191,6 +191,8 @@ function deskRoutes<TBindings>(context: ModuleContext): readonly RegisteredRoute
 
 export const callInsServerModule: ServerModule = {
   manifest,
+  // A caller hears the show in the voice room, so whoever may not listen may not call either.
+  listeningPaths: [`${PREFIX}/ask`, `${PREFIX}/join`],
   settings,
   migrations: CALL_MIGRATIONS,
   routes: <TBindings>(context: ModuleContext) => [openRoute<TBindings>(context), askRoute<TBindings>(context), ...callerRoutes<TBindings>(context), ...deskRoutes<TBindings>(context)],

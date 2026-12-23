@@ -3,12 +3,12 @@ import { Button } from "../../../shared/ui/button";
 import { Dialog } from "../../../shared/ui/dialog";
 import { Notice } from "../../../shared/ui/notice";
 import { PictureField, type PictureChoice } from "../../../shared/ui/picture-field";
+import { LeaveQuestion } from "../../../shared/ui/leave-question";
 import { useUnsavedForm } from "../../../shared/ui/unsaved";
 import { bodyOf, failureText, formOf, formProblem, newForm, notFilled, type Choice, type Person, type Show, type ShowForm } from "../model/scheduleApi";
 import { useChange } from "../model/useSchedule";
 import { savedMessage } from "../model/artwork";
 import { DeleteShow, type DeleteScope } from "./delete-show";
-import { LeaveQuestion } from "./leave-question";
 import { AboutFields, TimeFields, type SetField } from "./show-fields";
 
 /** What the editor was opened for: a new show on a date, or an airing of a saved one. */

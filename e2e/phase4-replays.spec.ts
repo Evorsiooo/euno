@@ -60,6 +60,27 @@ test("older replays: a failure keeps the list, and emptying the screen reads the
   await expect(page.getByText("Earlier")).toBeVisible();
 });
 
+test("writes dates like every other screen, and asks before dropping typed changes", async ({ page }) => {
+  await replays(page, [show("a", "Friday Night", 1_700_003_600_000)], []);
+  await expect(page.getByText(/^\d{1,2} Nov 2023, \d{2}:\d{2} · 60 min/)).toBeVisible();
+  const panel = page.getByRole("dialog", { name: "Edit replay" });
+  await page.getByRole("button", { name: "Edit Friday Night" }).click();
+  await panel.getByLabel("Title").fill("Saturday");
+  await page.keyboard.press("Escape");
+  // On a phone the sentence keeps a readable width, and the buttons go under it.
+  await page.setViewportSize({ width: 375, height: 800 });
+  expect((await panel.getByRole("alert").boundingBox())?.width).toBeGreaterThan(180);
+  await panel.getByRole("button", { name: "Keep editing" }).click();
+  await expect(panel.getByLabel("Title")).toHaveValue("Saturday");
+  await panel.getByRole("button", { name: "Close" }).click();
+  await panel.getByRole("button", { name: "Leave without saving" }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "Edit Friday Night" }).click();
+  await expect(panel.getByLabel("Title")).toHaveValue("Friday Night");
+});
+
 test("says when there is nothing, and when the list cannot be read", async ({ page }) => {
   await replays(page, [], []);
   await expect(page.getByRole("heading", { name: "No replays yet." })).toBeVisible();

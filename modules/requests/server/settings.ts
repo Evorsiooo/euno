@@ -17,6 +17,12 @@ export const requestsSettings = defineGroup("module-requests", "admin", {
   waitingHours: int(6, 1, 168),
   songsPerPage: int(20, 5, 100),
   studioCheckSeconds: int(30, 5, 600),
+  /** Most playlists listed for the admin to open to requests. */
+  listedPlaylists: int(500, 10, 2_000),
+  /** Most waiting requests put into the music at once, so one visit stays a small piece of work. */
+  playedAtOnce: int(3, 1, 10),
+  /** Seconds one answer to "are requests open?" is shared between listeners. */
+  cacheSeconds: int(60, 0, 600),
   request: rate(10, 600),
   search: rate(60, 60),
   staff: rate(120, 60),

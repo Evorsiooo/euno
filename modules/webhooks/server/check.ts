@@ -11,10 +11,6 @@ import { webhooksSettings, type WebhookRules } from "./settings";
 import * as store from "./store";
 
 const CHANNEL = "default";
-/** Longest wait between two tries of one message. */
-const MAX_WAIT_MS = 6 * 3_600_000;
-/** New songs announced in one look. A large upload is announced over several. */
-const SONGS_PER_CHECK = 3;
 const DAY_MS = 86_400_000;
 
 type Seen = ReadonlyMap<string, string>;
@@ -38,7 +34,7 @@ async function showChange(context: ModuleContext, seen: Seen, noted: Noted): Pro
   if (seen.has("live")) noted.happenings.push({ event: live === "yes" ? "show.started" : "show.ended", data: {} });
 }
 
-async function newSongs(context: ModuleContext, seen: Seen, now: number, noted: Noted): Promise<void> {
+async function newSongs(context: ModuleContext, rules: WebhookRules, seen: Seen, now: number, noted: Noted): Promise<void> {
   const last = seen.get("added");
   if (last === undefined) {
     noted.state.push(["added", `${now}|`]);
@@ -48,7 +44,7 @@ async function newSongs(context: ModuleContext, seen: Seen, now: number, noted: 
   const { rows } = await context.database.query<{ id: string; at: number; title: string; artist: string }>(
     `SELECT id, created_at_utc_ms AS at, title, artist FROM tracks
      WHERE is_jingle = 0 AND (created_at_utc_ms > ? OR (created_at_utc_ms = ? AND id > ?)) ORDER BY created_at_utc_ms, id LIMIT ?`,
-    [Number(at), Number(at), id, SONGS_PER_CHECK],
+    [Number(at), Number(at), id, rules.newSongsPerCheck],
   );
   for (const song of rows) noted.happenings.push({ event: "track.added", data: { title: song.title, artist: song.artist } });
   const newest = rows[rows.length - 1];
@@ -84,7 +80,8 @@ async function announce(context: ModuleContext, addresses: readonly store.Addres
 async function deliver(context: ModuleContext, fetcher: Fetcher, rules: WebhookRules, addresses: readonly store.Address[], random: () => number): Promise<void> {
   for (const delivery of await store.due(context.database, Date.now(), rules.sendsPerCheck)) {
     const now = Date.now();
-    const wait = Math.min(MAX_WAIT_MS, rules.retrySeconds * 1_000 * 2 ** delivery.attempts) * (1 + random() / 2);
+    const longest = rules.maxRetryWaitMinutes * 60_000;
+    const wait = Math.min(longest, rules.retrySeconds * 1_000 * 2 ** delivery.attempts) * (1 + random() / 2);
     const address = addresses.find((each) => each.id === delivery.addressId);
     const stale = delivery.event === "track.changed" && now - delivery.queuedAtUtcMs > rules.staleSeconds * 1_000;
     if (address === undefined || address.url === "" || stale) await store.done(context.database, delivery.id);
@@ -92,7 +89,7 @@ async function deliver(context: ModuleContext, fetcher: Fetcher, rules: WebhookR
       const sent = await send(fetcher, address, delivery.event, delivery.body, rules.timeoutSeconds * 1_000, now);
       await store.noteResult(context.database, address.id, sent.ok, sent.status, now);
       if (sent.ok || delivery.attempts + 1 >= rules.maxAttempts) await store.done(context.database, delivery.id);
-      else if (sent.retryAfterMs > wait) await store.postpone(context.database, delivery.id, now + Math.min(MAX_WAIT_MS, sent.retryAfterMs));
+      else if (sent.retryAfterMs > wait) await store.postpone(context.database, delivery.id, now + Math.min(longest, sent.retryAfterMs));
     }
   }
 }
@@ -106,7 +103,7 @@ export async function check(context: ModuleContext, fetcher: Fetcher, rules: Web
   const noted: Noted = { happenings: [], state: [] };
   await songChange(context, seen, now, noted);
   await showChange(context, seen, noted);
-  await newSongs(context, seen, now, noted);
+  await newSongs(context, rules, seen, now, noted);
   await milestone(context, rules, seen, now, noted);
   await announce(context, addresses, noted.happenings, now);
   for (const [name, value] of noted.state) await store.writeState(context.database, name, value, now);

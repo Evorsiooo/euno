@@ -31,6 +31,8 @@ export const complianceSettings = defineGroup("module-compliance", "admin", {
   copyrightContact: text("", 0, 500),
   /** How many complaints the Listeners page lists, open ones first. */
   claimsListed: int(100, 10, 1_000),
+  /** Seconds the copyright contact is shared between visitors. */
+  contactCacheSeconds: int(300, 0, 3_600),
   read: rate(300, 60),
   write: rate(60, 60),
 });

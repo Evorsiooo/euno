@@ -1,68 +1,126 @@
-# euno
+# Euno
 
-A source-available (FSL-1.1-MIT, converts to MIT), serverless, browser-mixed webradio platform — combining an **"Icecast" audio/broadcast core** with an **"Azuracast" public player, schedule, live studio, and admin layer**.
+Euno is a web radio station you host yourself. It has a public player, a schedule, a live DJ studio and an admin area. It runs without a server that you keep running: it can live on Cloudflare's free tier, or in a container.
 
-> **Status:** Phases 0 to 3 are complete (Phase 2: core broadcast engine & `platform/` spine, [phase-2-final](docs/reviews/phase-2-final.md); Phase 3: UI plan, tokens, shared blocks and empty page frames, [phase-3-final](docs/reviews/phase-3-final.md); each with CI green and a stored independent review). Some things are only checked by tests, not by real accounts or phones yet; the roadmap lists them as UNKNOWN. Phase 4 (the real screens) is being built. See the [Build Roadmap](docs/roadmap.md) and [Open Questions](docs/open-questions.md).
+It is source-available under FSL-1.1-MIT. Each release becomes MIT after two years.
 
-## Quick Verification Commands
+## What it does
+
+- **Listeners:** press Play and hear the same thing at the same time, with crossfades. They see the schedule, recent tracks and replays of past shows. Other websites can [embed the player](INTEGRATING.md).
+- **Auto-DJ:** plays your playlists when nobody is live.
+- **DJs:** go live from the browser with two decks, a crossfader, the microphone, jingle pads, a queue and co-hosts.
+- **Admins:** upload music (mp3 and m4a; WAV, FLAC, Ogg and WebM are converted in the browser), make playlists and shows, manage accounts, storage, usage limits and the station's look.
+- **Extras you can switch on:** likes, song requests, chat, lyrics, call-ins, listener figures, webhooks, AI control, legal tools, import and more. See [modules](modules/README.md).
+
+Accounts use a username and password. Euno sends no email: an admin gives a reset code. Chat and studio control ask the server every few seconds (no WebSockets). Live voice goes through Cloudflare, Daily or LiveKit.
+
+## What is not tested yet
+
+The code is covered by automated tests, in Chromium and WebKit. The following has **never** been run for real:
+
+- a deploy on Cloudflare or any other host, and a Docker build;
+- a real voice provider, so live voice, co-hosts and call-ins are untested;
+- a real storage service (R2 or S3), or a Turso database;
+- real phones, real Safari, Firefox, or a screen reader;
+- a move from a real AzuraCast station.
+
+Some planned items are still open. The [roadmap](docs/roadmap.md) lists every one.
+
+## Try it on your computer
+
+You need Node 22.
 
 ```bash
-npm run cf-typegen
-npm run typecheck
-npm run lint
-npm run lint:styles
-npm run test
-npm run test:mutation
-npm run build
-npm run build:no-modules
-npm run deploy:dry-run
-npm run test:e2e
+npm ci
+echo 'SETUP_CODE=pick-any-private-text' > .dev.vars
+npm run dev
 ```
 
-## One-Click Cloudflare Deploy
+Open the address it prints, go to `/setup` and create the first admin with your code. This uses a local copy of Cloudflare's database. Uploading music needs a storage service (see below).
+
+## Put it on Cloudflare
+
+You need a Cloudflare account.
+
+**With the button** (the repository it copies must be public):
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Evorsiooo/euno)
 
-Required bindings declared in [wrangler.jsonc](wrangler.jsonc):
-- `DB` — Cloudflare D1 database (`migrations_dir: "drizzle/migrations"`)
-- `MEDIA_PRIMARY` — Cloudflare R2 bucket (primary zero-egress media storage)
-- `COORDINATOR` — SQLite-backed Durable Object (`ChannelCoordinator`, `new_sqlite_classes` Free-plan migration)
-- `ASSETS` — Workers Static Assets (`dist/client`, SPA fallback)
-- The app applies its own migrations on the first request (ADR 0003); you run no migration command. Do not mix: running `wrangler d1 migrations apply` on a database the app has already migrated fails with "table exists".
-- Current deploy scope: the Phase 4 screens are built or being finished (see the [roadmap](docs/roadmap.md) checklist); sign-in needs only the setup code below.
-- `npm run setup:cloudflare` prints the steps left to do by hand after a deploy.
-- Secrets (`npx wrangler secret put <NAME>`):
-  - `SESSION_SECRET` (optional, minimum 32 characters; if unset the app makes one and keeps it in its database, see ADR 0004)
-  - `CROSS_ORIGIN_SSO_SECRET` (optional; minimum 32 characters for signed external-site SSO handoff)
-  - `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` (optional; the bot check an admin can switch on)
-  - `OAUTH_*` (optional; sign-in with an outside OAuth or OpenID Connect provider, see [the settings list](docs/architecture/multi-host.md))
-  - `R2_PUBLIC_URL` (optional; the bucket's public address. Switches R2 storage and cleanup on. For uploads also set `R2_ACCOUNT_ID`, `R2_BUCKET_NAME`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`)
-  - `SETUP_CODE` (the one value you must choose: any string, used once on the sign-in page to create the first admin; ignored after that)
-  - `IP_HASH_SALT` (optional; salts daily rotating anonymous rate-limit hashes)
-  - Other optional settings (session lifetime, database batch size, Cloudflare voice) are listed in [multi-host.md](docs/architecture/multi-host.md), "Settings read at start". A bad setting stops the app from serving until it is fixed.
+It copies the code to your Git account, creates the database (D1), the music bucket (R2) and the Durable Object, then builds and deploys ([Cloudflare's guide](https://developers.cloudflare.com/workers/platform/deploy-buttons/), read 2026-12-23).
+
+**By hand:**
+
+```bash
+npm ci
+npx wrangler login
+npx wrangler d1 create euno-db        # put the id it prints in wrangler.jsonc (database_id)
+npx wrangler r2 bucket create euno-media-primary
+npm run build
+npx wrangler deploy
+```
+
+**Then, either way:**
+
+1. Save a setup code: `npx wrangler secret put SETUP_CODE`.
+2. Open your site at `/setup` and create the first admin.
+3. For music uploads, give the R2 bucket a public address and access keys, and save the five `R2_*` values. The bucket also needs a CORS rule. `npm run setup:cloudflare` prints the exact steps.
+
+The database sets itself up on the first request. Do not run `wrangler d1 migrations apply`: it fails on a database the app has already set up.
+
+## Run it in a container or on Node
+
+```bash
+docker build -t euno .
+docker run -p 8080:8080 -v euno-data:/app/data -e SETUP_CODE=your-private-text euno
+```
+
+Without Docker:
+
+```bash
+npm ci
+npm run build:node
+SETUP_CODE=your-private-text npm run start:node
+```
+
+It listens on port 8080 and keeps its database in `data/euno.db`.
+
+- Use it over HTTPS. For a plain `http://` test on another machine, set `SESSION_COOKIE_SECURE=false`.
+- Behind a proxy, set `CLIENT_ADDRESS_HEADER`, or all visitors share one rate limit.
+- Music needs S3-compatible storage: set the `S3_*` values, or add storage in Admin, Settings, Storage. The bucket must allow `GET` and `PUT` from your site, with the headers `content-type` and `if-none-match` (CORS).
+
+## Settings
+
+Secrets and connections are set on the host. All are optional, but without `SETUP_CODE` you cannot create the first admin. The full list, with voice, sign-in with another provider, bot check and storage, is in [Settings read at start](docs/architecture/multi-host.md). A bad value stops the app from serving until you fix it.
+
+Everything else (names, colours, limits, timings) is changed in Admin, Settings.
 
 ## Updating
 
-The deploy button creates your own copy of the repository, so `euno` never updates your site by itself. The Admin console shows an **Update available** notice (with release notes) when a newer release exists, and link to a "sync your repo" guide: sync your copy with upstream, re-check your `app/custom/` changes, apply any new migrations if your host needs it, and redeploy. The check is a cached, unauthenticated request to GitHub's public Releases API that sends no station data and can be turned off. See [ADR 0004](docs/decisions/0004-control-plane-concurrency-and-auth.md).
+Euno never changes your site by itself. Admin shows **Update available** when there is a new release (you can turn this off). Then follow [sync your repo](docs/sync-your-repo.md).
 
-## Goals
+## Commands
 
-- **Zero mandatory VPS:** Auto-DJ, live browser-mixed studio, media management, and public playback run without a dedicated background server. `euno` is serverless by design and never requires a server.
-- **$0 free-tier, Cloudflare and other hosts:** Cloudflare is the primary, best-supported target. Any host that can run the standard build is a valid target, listed as *tested on* or *should work*; always-on hosts are valid extras. Only a thin per-host entry/config is allowed. Nothing is deployed off Cloudflare yet. See [ADR 0003](docs/decisions/0003-runtime-stack-platform-adapters-and-portability.md).
-- **Usage tracking, no hardcoded limits:** `euno` tracks its own usage on any host; limits are admin-configurable and can be turned off. Voice uses several providers with automatic switching, designed to be as seamless as possible. Chat and studio control use polling. There is no email feature.
-- **Universal client reliability:** Playback and broadcasting are engineered for desktop browsers, mobile browsers, in-app WebViews, backgrounded tabs, and flaky networks.
-- **Modular by design:** Optional features (reactions, lyrics, extra admin tools, etc.) plug into explicit contracts without coupling to the audio core.
-- **Consistent UI & UX:** Shared semantic design tokens, accessible keyboard-first components, and distinct visual density across listener, studio, and admin modes.
+| Command | What it does |
+|---|---|
+| `npm run dev` | local development server |
+| `npm run build` | build for Cloudflare |
+| `npm run build:no-modules` | build without any optional module |
+| `npm run build:node`, `start:node` | build and run the Node server |
+| `npm run build:client` | build the client library into `dist/sdk/` |
+| `npm run typecheck`, `lint`, `lint:styles` | code checks |
+| `npm test`, `npm run test:workerd` | unit tests; tests in the Workers runtime |
+| `npm run test:e2e` | browser tests (Playwright) |
+| `npm run test:mutation` | mutation tests (slow) |
+| `npm run deploy:dry-run` | package for Cloudflare without deploying |
 
-## Documentation
+## More
 
-- [Feature Specification](docs/features.md) — Concrete V1 scope, optional modules, and Phase 6 boundaries.
-- [Build Roadmap](docs/roadmap.md) — Phased implementation order and exit gates.
-- [Architecture & System Invariants](docs/architecture.md) — Layer boundaries, control vs. data plane, and reliability rules.
-- [Contributing Guide](CONTRIBUTING.md) — Engineering, UI/UX, security, testing, and documentation standards for all changes.
-- [Architecture Decisions](docs/decisions/README.md) — Decision log (ADRs) for stack, protocol, and design choices.
-- [Open Questions](docs/open-questions.md) — Product questions waiting for the user (none right now).
+- [Put your station on another website, or connect programs](INTEGRATING.md)
+- [Make it your own](CUSTOMIZING.md)
+- [Modules](modules/README.md) and [the client library](packages/client/README.md)
+- [How the code is organised](docs/architecture.md), [features](docs/features.md), [decisions](docs/decisions/README.md)
+- [Contributing](CONTRIBUTING.md)
 
 ## License
 
-Source-available under FSL-1.1-MIT: see [LICENSE](LICENSE). Each release converts to MIT after two years (the date rule is in the license text). The software used to convert audio in the browser has its own licences: [third-party notices](public/third-party-notices.txt).
+[FSL-1.1-MIT](LICENSE). The browser software that converts audio has its own licences: [third-party notices](public/third-party-notices.txt).

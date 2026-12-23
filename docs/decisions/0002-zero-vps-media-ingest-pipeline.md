@@ -14,16 +14,20 @@ Removing `euno-radio` eliminates any mandatory VPS for downloading, probing, or 
 
 1. **Universal Stored Formats & Browser Conversion:**
    - Store only universally playable compressed audio formats: **`.m4a` (AAC-LC in MP4)** and **`.mp3`**.
-   - Uploaded `.mp3` files pass through without double-lossy re-encoding. Non-universal formats (`.wav`, `.flac`, `.ogg`, `.opus`, `.webm`) are transcoded client-side to `.m4a` in the Admin browser before upload. The browser's own decoder reads them and its WebCodecs AAC encoder writes them; where a browser has none, a WebAssembly build of FFmpeg's AAC encoder does (`mediabunny` and `@mediabunny/aac-encoder`, MPL-2.0; the encoder inside is LGPL 2.1 or later, and the notice served with the app is `public/third-party-notices.txt`, about 1.1 MB, loaded only when a file needs converting). Which audio a browser can decode is up to the browser (decided 2026-12-22).
+   - Uploaded `.mp3` files pass through without double-lossy re-encoding. Non-universal formats (`.wav`, `.flac`, `.ogg`, `.opus`, `.webm`) are transcoded client-side to `.m4a` in the Admin browser before upload. The browser's own decoder reads them and its WebCodecs AAC encoder writes them; where a browser has none, a WebAssembly build of FFmpeg's AAC encoder does (`mediabunny` and `@mediabunny/aac-encoder`, MPL-2.0; the encoder inside is LGPL 2.1 or later, and the licence notice served with the app is `public/third-party-notices.txt`). The encoder is about 1.1 MB and is loaded only when a file needs converting. Which audio a browser can decode is up to the browser (decided 2026-12-22).
    - Strip bloated embedded artwork from audio payloads and resize/compress cover images client-side into web-ready artwork assets.
    - Keep exact file size limits, encoding bitrates, and cover dimensions configurable rather than hardcoded in this decision.
 
 2. **Parallel Client-Side `Prepare` Pipeline:**
-   - All heavy media processing runs **100% client-side in the Admin browser** (or the optional local companion)—never on serverless edge compute.
-   - Run independent ingest tasks concurrently via a **Web Worker pool** (bounded to hardware concurrency): structural container probing, conditional transcoding, SHA-256 content hashing, exact integer-millisecond duration probing, absolute EBU R128 loudness (`integratedLufs`), BPM/beatgrid/cue analysis, artwork compression, and tag cleanup + public catalog metadata enrichment (so lyrics and artwork match reliably without YouTube Music scraping).
+   - All heavy media processing runs **100% client-side in the Admin browser** (or the optional local companion), never on serverless edge compute.
+   - Run independent ingest tasks concurrently with a **Web Worker pool** (bounded to hardware concurrency): structural container probing, conditional transcoding, SHA-256 content hashing, exact integer-millisecond duration probing, absolute EBU R128 loudness (`integratedLufs`), BPM/beatgrid/cue analysis, artwork compression, and tag cleanup + public catalog metadata enrichment (so lyrics and artwork match reliably without YouTube Music scraping).
+   - As built, only the audio analysis runs in Euno's worker pool. Converting, hashing, tags and cover pictures are started from the page itself (moving them into the pool is not done).
+   - **Analysis as built** (decided 2026-12-22):
+     - The beat's place is stored with the tempo. Energy is a rule of thumb (loudness and how often the level jumps). The key is matched against the Krumhansl-Kessler profiles and left empty when nothing fits (`prepare.minKeyCorrelation`). None of this is validated on a real library.
+     - Tags lose video-site labels and stray spacing. A missing title or artist is read from an "Artist - Title" file name.
+     - The catalog is MusicBrainz, asked by the server only to fill a missing album. It is **off until an admin turns it on** and gives a contact address (`library.catalogLookup`, `library.catalogContact`): it sends the title and artist outside the station, MusicBrainz asks for that contact and at most one request a second, and its service is free for non-commercial use only. It can answer "busy" on a shared host address; the track then keeps its own tags.
 
 3. **Write-Once Content-Addressed Upload & Single Verification Gate:**
-   - **Analysis as built** (decided 2026-12-22): the beat's place is stored with the tempo; energy is a rule of thumb (loudness and how often the level jumps); the key is matched against the Krumhansl-Kessler profiles and left empty when nothing fits (`prepare.minKeyCorrelation`). None of these is validated on a real library. Tags lose video-site labels and stray spacing, and a missing title or artist is read from an "Artist - Title" file name. The catalog is MusicBrainz, asked by the server only to fill a missing album. It is **off until an admin turns it on** and gives a contact address (`library.catalogLookup`, `library.catalogContact`): it sends the title and artist outside the station, MusicBrainz asks for that contact and at most one request a second, and its service is free for non-commercial use only. It can answer "busy" on a shared host address; the track then keeps its own tags.
    - **Resumable deduped bulk flow:** Compute SHA-256 hashes client-side and check existing hashes in bulk before uploading; re-dropping a partially uploaded folder automatically skips finished tracks.
    - **Request size** (decided 2026-12-22): start and finish carry `library.maxFilesPerRequest` files, seed 5. A finished file costs about seven calls to the database and storage; Cloudflare's free plan allows 50 subrequests to outside services per request and 1,000 to its own (https://developers.cloudflare.com/workers/platform/limits/, read 2026-12-22), so a station on an outside database or bucket stays under it. Database writes are about four per new track.
    - **Presigned direct-to-storage PUTs:** Mint short-lived presigned upload URLs constrained by size/type/TTL so audio bytes never buffer in serverless compute memory. Each stored asset records its `storageTargetId` (for multi-bucket S3 routing), and content-addressed keys are **write-once** (create-if-absent so a client can never overwrite an existing hash).
@@ -45,8 +49,8 @@ Removing `euno-radio` eliminates any mandatory VPS for downloading, probing, or 
 
 ## Consequences & Verification
 
-- **Deferred to `0003` and `0004`:** Storage/DB adapter interfaces, exact batch-size/quota budgets, and Ingest API auth tokens.
-- **Required verification once implemented:**
+- **Decided elsewhere:** storage and database interfaces, batch sizes and quotas ([ADR 0003](0003-runtime-stack-platform-adapters-and-portability.md)); upload API keys (decision 4 above and [ADR 0004](0004-control-plane-concurrency-and-auth.md)).
+- **Required checks:**
   - Reject spoofed extensions and malformed headers at `finalize` via magic-byte range checks.
   - Block overwrite attempts on existing content-addressed keys.
   - Verify interrupted 1,000-track imports resume cleanly without duplicate objects or per-item DB write explosions.

@@ -130,6 +130,15 @@ describe("the legal routes and data", () => {
     expect(await tuningHours(t.context, "default", at, at + 3_600_000)).toBe(1);
   });
 
+  it("leaves jingles out of the play report", async () => {
+    const t = await station();
+    const at = 100 * 86_400_000;
+    const played = (startedAtUtcMs: number, title: string, isJingle: boolean) => ({ startedAtUtcMs, trackId: TRACK, title, artist: "Band", durationMs: 1000, isJingle, djName: null });
+    await new SqlPlayHistoryStore(t.db).record("default", [played(at, "Song", false), played(at + 60_000, "Station ident", true)], 0);
+    const report = await playsPage(t.context, "default", at, at + 3_600_000, 10);
+    expect(report.plays.map((play) => play.title)).toEqual(["Song"]);
+  });
+
   it("counts the listeners of the period a play started in", () => {
     const points = [{ startUtcMs: 0, seconds: 10, listeners: 3 }];
     expect([listenersAt(points, 9_999), listenersAt(points, 10_000)]).toEqual([3, 0]);
@@ -211,6 +220,16 @@ describe("blocking countries", () => {
 });
 
 describe("complaints, contact and the consent question", () => {
+  it("lets caches keep the contact as long as the admin says", async () => {
+    const t = await station();
+    const cached = async (contactCacheSeconds: number) => {
+      await t.context.writeSettings(complianceSettings, { ...complianceSettings.defaults, contactCacheSeconds });
+      return (await t.app.request(`${ORIGIN}/api/modules/compliance/public-info`)).headers.get("cache-control");
+    };
+    expect(await cached(20)).toBe("public, max-age=20");
+    expect(await cached(0)).toBe("no-store");
+  });
+
   it("counts business days past a weekend", () => {
     // 2026-12-18 is a Friday.
     expect([addBusinessDays("2026-12-18", 1), addBusinessDays("2026-12-18", 10)]).toEqual(["2026-12-21", "2027-01-01"]);

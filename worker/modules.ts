@@ -71,8 +71,8 @@ function voiceFor(services: AppServices): ModuleContext["voice"] {
   };
 }
 
-/** The routes a listener needs to hear the station or a replay, a caller's way into the voice room included. */
-const LISTENING_PATHS = ["/api/timeline", "/api/now-playing", "/api/replays", "/api/replays/show", "/api/studio/sync", "/api/voice/listen", "/api/voice/heartbeat", "/api/modules/call-ins/ask", "/api/modules/call-ins/join"];
+/** The app's own routes a listener needs to hear the station or a replay. Modules add theirs (`listeningPaths`). */
+const LISTENING_PATHS = ["/api/timeline", "/api/now-playing", "/api/replays", "/api/replays/show", "/api/studio/sync", "/api/voice/listen", "/api/voice/heartbeat"];
 
 /** Puts the modules' say in front of the listening routes: a refusal comes before the route, its cache included. */
 export function listeningGated<TBindings>(
@@ -80,8 +80,10 @@ export function listeningGated<TBindings>(
   modules: readonly ServerModule[],
   routes: readonly RegisteredRoute<TBindings>[],
 ): readonly RegisteredRoute<TBindings>[] {
+  const theirs = modules.flatMap(({ manifest, listeningPaths = [] }) => listeningPaths.filter((path) => path.startsWith(`${manifest.apiPrefix}/`)));
+  const gated = new Set([...LISTENING_PATHS, ...theirs]);
   return routes.map((route) =>
-    !LISTENING_PATHS.includes(route.path)
+    !gated.has(route.path)
       ? route
       : {
           ...route,

@@ -107,6 +107,16 @@ describe("lyrics on the server", () => {
     expect(await first).toBe("public, max-age=300");
   });
 
+  it("lets caches keep the words as long as the admin says", async () => {
+    const t = await lyrics();
+    const cached = async (cacheSeconds: number) => {
+      await t.services.settings.write(lyricsSettings, { ...lyricsSettings.defaults, cacheSeconds });
+      return (await t.call(`/api/modules/lyrics/words?trackId=${t.track}`)).headers.get("cache-control");
+    };
+    expect(await cached(30)).toBe("public, max-age=30");
+    expect(await cached(0)).toBe("no-store");
+  });
+
   it("waits before asking again after nothing was found or the source failed", async () => {
     const t = await lyrics();
     t.outside.mockImplementation(async () => new Response("", { status: 503 }));

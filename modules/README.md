@@ -1,0 +1,86 @@
+# Modules
+
+Modules are optional extras. **All are off on a new station.** Switch one on in **Admin, Settings, Modules**, then press Save changes. Turning a module on also turns on the ones it needs. Turning it off hides it, but keeps its data.
+
+Each module's numbers are on the same page. The values below are what a new station starts with. "5 per 10 minutes" is a request limit; most are counted per visitor address. To write your own module, see [`_template`](_template/README.md). Where each one appears on screen is in [the screen plan](../docs/ux-spec.md#9-optional-modules).
+
+`npm run build:no-modules` builds the app without any of them.
+
+## Likes (`reactions`)
+
+Listeners like or dislike the track playing, or a replay. Admins see the counts in the Library. Jingles cannot be voted on.
+
+Settings: 20 votes per minute; at most 5 votes a day from one address on one track.
+
+## Song requests (`requests`)
+
+Listeners search and ask for songs from the playlists you open to requests (choose them in the module's settings). DJs see waiting requests in the Studio.
+
+Settings: play requests automatically when no DJ is live (on); one request per visitor every 30 minutes, and 2 minutes between any two; a song is refused if heard in the last 120 minutes, an artist if heard in the last 30; 20 waiting at most, dropped after 6 hours; 3 waiting requests added to the music at once; 500 playlists listed; visitors reuse the "requests open" answer for 60 seconds.
+
+## Chat (`chat`)
+
+A public text chat on Home and in the Studio. A DJ writes under their account name. DJs delete messages and mute people. The page asks for new messages every few seconds, so it is not instant.
+
+Settings: messages up to 300 characters, names up to 30; last 50 shown, kept 24 hours; mutes last 30 days; look every 10 seconds, or 60 when quiet; 5 messages per minute; after a failed look the wait doubles, up to 5 minutes, spread by 25%.
+
+## Reports (`reports`)
+
+Listeners report a problem with the sound, the mix or a track. Admins read reports and mute senders on the Listeners page.
+
+Settings: notes up to 500 characters; kept 90 days, 500 at most; 3 reports per 10 minutes. Muting can be got round by someone who changes address and clears their browser data.
+
+## Lyrics (`lyrics`)
+
+Shows the words of the song playing (not on low-power devices). Upload LRC, TTML or plain text for a track in the Library. Songs without a file are looked up on lrclib.net, which receives the title, artist, album and length. You can turn that off.
+
+Settings: lrclib lookup (on), 5 second wait, look again after 30 days if nothing was found; files up to 50,000 characters; browsers reuse the words for 5 minutes.
+
+## Listener figures (`analytics`)
+
+Shows how many people listen, the peak, hours listened and rough parts of the world, on the Listeners page. No names or addresses are kept. Replays are not counted.
+
+Settings: each playing device reports every 5 minutes; kept 90 days. Each report costs a request and a database write, so a shorter period uses more of a free plan.
+
+## Smarter Auto-DJ (`adaptive-autodj`)
+
+Needs **Likes** and **Listener figures**. The Auto-DJ picks liked songs more often and disliked ones less, more strongly in busy hours. It has no screen besides its settings.
+
+Settings: how much likes count (50%), extra in busy hours (50%), days used to judge a busy hour (7), votes needed before a score is trusted (5).
+
+## Call-ins (`call-ins`)
+
+Needs live voice set up on the host ([settings](../docs/architecture/multi-host.md)). During a live show the DJ turns "Take calls" on; a listener asks to speak; the DJ puts them on air, mutes them or ends the call. Calls can be recorded with the show, and callers are told so.
+
+Settings: 10 waiting at most, 2 on air at once, calls up to 10 minutes.
+
+Limits: not tried on a real voice provider. The DJ's Mute is not yet certain to hold against a caller who has changed the page's code; **End call** removes them.
+
+## Webhooks (`webhooks`)
+
+Tells Discord or your own service what the station is doing. Events and the message format: [INTEGRATING.md](../INTEGRATING.md#webhooks).
+
+Settings: 5 addresses at most; looks for news at most every 30 seconds, and only while the station is being used; 4 tries per message, never more than 6 hours apart; 3 new songs announced at once; a "Now playing" older than 5 minutes is dropped. Listener milestones need **Listener figures**.
+
+## AI control (`mcp`)
+
+Lets an AI app such as Claude or ChatGPT run parts of the station, with only the rights you tick. Only DJs and admins can connect. How to connect: [INTEGRATING.md](../INTEGRATING.md#ai-apps-mcp).
+
+Settings: access renewed every 60 minutes; an app unused for 30 days is disconnected; 10 connections at most; public address (only if apps cannot connect). Not tried with a real AI app.
+
+## Legal (`compliance`)
+
+Needs **Listener figures**. Limits how often an artist or album may play, downloads play reports, takes a song off the air after a copyright complaint, records counter-notices, shows a copyright contact and can refuse listeners from chosen countries.
+
+- Play limits start at 0 (off). A button fills in the US webcasting limits.
+- Report files: spreadsheet (CSV), SoundExchange (US), tab-separated, JSON and total listening hours. There is no special format for other societies. A report covers 92 days at most, and listener counts go back only as far as Listener figures keeps them.
+- Visitors reuse the copyright contact for 5 minutes (a setting).
+- Countries: Cloudflare says where a visitor is. On other hosts your proxy must send a header, and you give its name.
+
+These are tools, not legal advice. Check what your country requires.
+
+## Import (`importers`)
+
+Moves a station from AzuraCast (using its address and an API key), and makes access keys so another program can upload music. See [adding music from a program](../INTEGRATING.md#adding-music-from-a-program).
+
+Settings: 5 keys at most; 2 songs moved at once. Moving from an AzuraCast backup file is planned for later. Not tried against a real AzuraCast.

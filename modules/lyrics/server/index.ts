@@ -10,8 +10,6 @@ import { lyricsSettings } from "./settings";
 import { claimLookup, forget, MIGRATIONS, read, save, saveLookup, onAir, song, type StoredLyrics } from "./store";
 
 const DAY_MS = 86_400_000;
-/** How long a browser or cache may keep the words of a track. */
-const PUBLIC_SECONDS = 300;
 
 const trackId = z.string().min(1).max(128);
 const noStore = { headers: { "cache-control": "no-store" } };
@@ -41,7 +39,7 @@ function listenerRoute<TBindings>(context: ModuleContext, provider: LyricsProvid
     path: `${manifest.apiPrefix}/words`,
     auth: { mode: "public" },
     authorize: () => true,
-    rateLimit: { mode: "cacheable-read", cacheControl: `public, max-age=${PUBLIC_SECONDS}`, cacheKeyParams: ["trackId"] },
+    rateLimit: { mode: "cacheable-read", cacheControl: `public, max-age=${lyricsSettings.defaults.cacheSeconds}`, cacheKeyParams: ["trackId"] },
     inputSchema: z.object({ trackId }),
     handler: async ({ input }) => {
       const stored = await read(context.database, input.trackId);
@@ -50,7 +48,9 @@ function listenerRoute<TBindings>(context: ModuleContext, provider: LyricsProvid
       // The words of a jingle or a taken-down song are never shown, even ones stored before it became one.
       const shown = lines.length > 0 && !(await onAir(context.database, input.trackId)) ? [] : lines;
       // "No words" is not kept by browsers or caches: another request may still be asking for them.
-      return Response.json({ ok: true, lines: shown }, shown.length === 0 ? noStore : {});
+      const { cacheSeconds } = await context.readSettings(lyricsSettings);
+      const keep = shown.length === 0 || cacheSeconds === 0 ? noStore : { headers: { "cache-control": `public, max-age=${cacheSeconds}` } };
+      return Response.json({ ok: true, lines: shown }, keep);
     },
   });
 }

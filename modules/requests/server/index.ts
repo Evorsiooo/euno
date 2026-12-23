@@ -6,11 +6,8 @@ import { requestsManifest as manifest } from "../manifest";
 import { requestsSettings } from "./settings";
 import { addRequest, anyOpen, claim, forgetOld, MIGRATIONS, openSongs, playlists, release, saveOpenPlaylists, secondsToWait, waiting } from "./store";
 
-/** Most playlists the admin's list shows. */
-const PLAYLIST_LIMIT = 500;
-/** Most waiting requests put into the music by one arriving request, so it stays a small piece of work. */
-const AT_ONCE = 3;
-const PUBLIC_SECONDS = 60;
+/** The most one save may name: the highest the admin's "listed playlists" can be. */
+const PLAYLIST_BOUND = 2_000;
 
 const id = z.string().min(1).max(128);
 const channelId = z.string().trim().min(1).max(64).regex(/^[a-zA-Z0-9_-]+$/).default("default");
@@ -20,7 +17,7 @@ const noStore = { headers: { "cache-control": "no-store" } };
 async function play(context: ModuleContext, channel: string): Promise<ReadonlySet<string>> {
   const rules = await context.readSettings(requestsSettings);
   const played = new Set<string>();
-  for (const request of (await waiting(context.database, channel, rules, Date.now())).slice(0, AT_ONCE)) {
+  for (const request of (await waiting(context.database, channel, rules, Date.now())).slice(0, rules.playedAtOnce)) {
     const claimed = await claim(context.database, request.id, "queued");
     if (claimed === null) continue;
     if (!(await context.queue.append(channel, claimed.trackId))) {
@@ -67,12 +64,13 @@ function listenerRoutes<TBindings>(context: ModuleContext): readonly RegisteredR
       path: `${manifest.apiPrefix}/open`,
       auth: { mode: "public" },
       authorize: () => true,
-      rateLimit: { mode: "cacheable-read", cacheControl: `public, max-age=${PUBLIC_SECONDS}` },
+      rateLimit: { mode: "cacheable-read", cacheControl: `public, max-age=${requestsSettings.defaults.cacheSeconds}` },
       inputSchema: z.object({}),
       handler: async () => {
         const open = await anyOpen(context.database);
         await playLeftovers(context);
-        return Response.json({ ok: true, open });
+        const { cacheSeconds } = await context.readSettings(requestsSettings);
+        return Response.json({ ok: true, open }, { headers: { "cache-control": cacheSeconds === 0 ? "no-store" : `public, max-age=${cacheSeconds}` } });
       },
     }),
     defineRoute({
@@ -163,7 +161,7 @@ function adminRoutes<TBindings>(context: ModuleContext): readonly RegisteredRout
       authorize: ({ principal }) => hasPermission(principal, "admin:danger"),
       rateLimit: moduleRateLimit(manifest.id, requestsSettings, "staff"),
       inputSchema: z.object({}),
-      handler: async () => Response.json({ ok: true, playlists: await playlists(context.database, PLAYLIST_LIMIT) }, noStore),
+      handler: async () => Response.json({ ok: true, playlists: await playlists(context.database, (await context.readSettings(requestsSettings)).listedPlaylists) }, noStore),
     }),
     defineRoute({
       method: "PUT",
@@ -171,7 +169,7 @@ function adminRoutes<TBindings>(context: ModuleContext): readonly RegisteredRout
       auth: { mode: "required" },
       authorize: ({ principal }) => hasPermission(principal, "admin:danger"),
       rateLimit: moduleRateLimit(manifest.id, requestsSettings, "staff"),
-      inputSchema: z.object({ open: z.array(id).max(PLAYLIST_LIMIT) }),
+      inputSchema: z.object({ open: z.array(id).max(PLAYLIST_BOUND) }),
       audit: () => ({ action: "settings.save", target: "module-requests" }),
       handler: async ({ input }) => {
         await saveOpenPlaylists(context.database, input.open);

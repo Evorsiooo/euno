@@ -4,7 +4,7 @@ Keep your own changes in the places below. Updates from the project do not touch
 
 ## Without code
 
-Admin settings cover the name, logo, tagline, accent colour, default theme, the Home blocks and their order, and custom links.
+Admin settings cover the name, logo, tagline, accent colour, default theme, the Home blocks and their order, and custom links. Extra features are [modules](modules/README.md) you switch on there too.
 
 ## Colour
 

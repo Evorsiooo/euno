@@ -1,5 +1,7 @@
+import { Hono } from "hono";
 import { z } from "zod";
-import { defineRoute } from "../../worker/http/defineRoute";
+import { defineRoute, registerRoutes, type RegisteredRoute } from "../../worker/http/defineRoute";
+import { TEST_HTTP_POLICY } from "../worker/support/httpPolicy";
 import { describe, expect, it } from "vitest";
 import { switchModule } from "../../app/features/modules-page/model/switching";
 import { stationFromAnswer } from "../../app/entities/station/station";
@@ -14,7 +16,7 @@ import type { ModuleManifest } from "../../modules/types";
 import { applyMigrations } from "../../platform/db/migrator";
 import { createApp } from "../../worker/app";
 import { parseAppConfig } from "../../worker/config";
-import { createModuleRoutes, moduleMigrations } from "../../worker/modules";
+import { createModuleRoutes, listeningGated, moduleMigrations } from "../../worker/modules";
 import { makeServices } from "../worker/support/services";
 
 const ORIGIN = "https://euno.test";
@@ -23,6 +25,21 @@ const SESSION = "euno-session-secret-0123456789abcdef";
 
 const listed = (id: string, requires: readonly string[] = [], over: Partial<ModuleManifest> = {}) => ({
   manifest: { ...templateModuleManifest, id, requires, apiPrefix: `/api/modules/${id}` as const, uiSlots: [], ...over },
+});
+
+describe("a module's own ways of listening", () => {
+  it("are gated like the app's, and only when they are the module's own", async () => {
+    const services = makeServices();
+    await services.settings.save("modules", { enabled: ["gate"] });
+    const gate: ServerModule = { manifest: listed("gate").manifest, listeningPaths: ["/api/modules/gate/join", "/api/health"], mayListen: () => Promise.resolve(false) };
+    const route = (path: `/api/${string}`): RegisteredRoute<Record<string, never>> =>
+      defineRoute({ method: "GET", path, auth: { mode: "public" }, authorize: () => true, rateLimit: { mode: "cacheable-read", cacheControl: "no-store" }, inputSchema: z.object({}), handler: () => Promise.resolve(Response.json({ ok: true })) });
+    const gated = listeningGated<Record<string, never>>(services, [gate], [route("/api/modules/gate/join"), route("/api/health")]);
+    const app = new Hono<{ Bindings: Record<string, never> }>();
+    registerRoutes(app, gated, { authenticate: async () => ({ authenticated: false, principal: null }), checkRateLimit: async () => ({ allowed: true, remaining: 1, resetAtUtcMs: 0 }), recheckPrincipal: async (p) => p, resolveHttpPolicy: TEST_HTTP_POLICY, deriveActorKey: async () => "anon:test" });
+    expect((await app.request(`${ORIGIN}/api/modules/gate/join`)).status).toBe(403);
+    expect((await app.request(`${ORIGIN}/api/health`)).status).toBe(200);
+  });
 });
 
 describe("module lists", () => {
