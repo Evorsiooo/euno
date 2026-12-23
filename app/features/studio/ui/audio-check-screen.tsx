@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Button } from "../../../shared/ui/button";
+import { OutputField } from "../../../entities/output/output-field";
 import { Meter } from "../../../shared/ui/meter";
 import { SelectField } from "../../../shared/ui/select";
 import { ErrorState } from "../../../shared/ui/states";
@@ -32,6 +33,7 @@ function Ready({ check, settings, onDevice }: { check: Extract<Check, { status: 
       <SelectField label="Input" value={check.inputId} onChange={(event) => onDevice(event.target.value)} options={check.inputs.map((i) => ({ value: i.id, label: i.name }))} />
       <Meter label="Level" value={check.rmsDb === null ? 0 : onMeter(check.rmsDb)} text={levelNumbers(check.rmsDb, check.peakDb)} />
       <p className="text-fg">{levelWords(check.peakDb, settings)}</p>
+      <OutputField />
     </>
   );
 }

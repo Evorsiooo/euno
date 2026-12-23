@@ -145,7 +145,7 @@ export function followDesk(o: DeskOfSession): { readonly heard: (body: unknown) 
       if (follower === null) {
         if (context === null || field(body, "deskTracks") === undefined) return;
         follower = createDeskFollower({
-          mix: createDeskMix({ context, driftMs: () => driftMs }),
+          mix: createDeskMix({ context, driftMs: () => driftMs, ...(o.session() === null ? {} : { output: o.session()?.sound.output as AudioNode }) }),
           now: () => o.session()?.serverNow() ?? null,
           level: () => o.session()?.deskLevel() ?? 0,
           hold: (on) => o.session()?.setDeskHold(on),

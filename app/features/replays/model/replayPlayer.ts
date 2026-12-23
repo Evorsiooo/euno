@@ -3,6 +3,7 @@
  * the Player bar. The show's own clock says what should be heard; the mixer follows it.
  */
 import { useSyncExternalStore } from "react";
+import { followOutput, onOutputLost } from "../../../entities/output/output";
 import { requestLimit } from "../../../entities/session/requestLimit";
 import { currentStation } from "../../../entities/station/station";
 import { DUCK_FALLBACK, duckSettingsFromAnswer, type DuckSettings } from "../../../entities/voice/duck";
@@ -157,7 +158,16 @@ export function createReplayPlayer({ makeContext, makeMixer = createReplayMixer,
   };
 }
 
-export const replayPlayer = createReplayPlayer({ makeContext: () => (typeof AudioContext === "undefined" ? null : new AudioContext()) });
+export const replayPlayer = createReplayPlayer({
+  makeContext: () => {
+    if (typeof AudioContext === "undefined") return null;
+    const context = new AudioContext();
+    followOutput(context);
+    return context;
+  },
+});
+// Headphones pulled out: a replay pauses as the live player does.
+onOutputLost(() => replayPlayer.pause());
 
 export function useReplayPlayer(): ReplayState {
   return useSyncExternalStore(replayPlayer.subscribe, replayPlayer.state, replayPlayer.state);
