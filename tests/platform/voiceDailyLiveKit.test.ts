@@ -110,6 +110,12 @@ describe("DailyVoiceTransport", () => {
     expect(() => new DailyVoiceTransport({ apiKey: " " })).toThrow(VoiceTransportError);
   });
 
+  it("removes one person and keeps them from coming back", async () => {
+    const { calls, fetchFn } = recorder(() => Response.json({ ejectedIds: ["g-1"] }));
+    await daily(fetchFn).removeParticipant(ROOM, { participantId: "g-1", memberId: null });
+    expect(calls[0]).toMatchObject({ url: "https://api.daily.co/v1/rooms/abc-room_1/eject", method: "POST", body: { user_ids: ["g-1"], ban: true } });
+  });
+
   it("stops a stalled call at the admin's timeout", async () => {
     const stalled: typeof fetch = (_input, init) =>
       new Promise((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))));
@@ -206,6 +212,13 @@ describe("LiveKitVoiceTransport", () => {
     expect((await https.createJoin({ roomRef: "r", participantId: "p", role: "listener", ttlSeconds: 60 })).endpoint).toBe("wss://lk.example.com");
     const local = new LiveKitVoiceTransport({ url: "ws://localhost:7880", apiKey: "k", apiSecret: SECRET, nowFn: () => NOW });
     expect((await local.createJoin({ roomRef: "r", participantId: "p", role: "listener", ttlSeconds: 60 })).endpoint).toBe("ws://localhost:7880");
+  });
+
+  it("removes one person with an admin token for that room", async () => {
+    const { calls, fetchFn } = recorder(() => Response.json({}));
+    const transport = new LiveKitVoiceTransport({ url: "wss://lk.example", apiKey: "key", apiSecret: "secret", fetchFn, nowFn: () => NOW });
+    await transport.removeParticipant("room-1", { participantId: "g-1", memberId: null });
+    expect(calls[0]).toMatchObject({ url: "https://lk.example/twirp/livekit.RoomService/RemoveParticipant", body: { room: "room-1", identity: "g-1" } });
   });
 
   it("declares both its allowances: minutes and people at once", () => {

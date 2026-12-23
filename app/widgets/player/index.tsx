@@ -4,6 +4,7 @@
  * It is also where the player meets the live voice: the two features do not know each other.
  */
 import { useEffect, useRef } from "react";
+import { useOnCall } from "../../entities/voice/onCall";
 import { useSession } from "../../features/account/model/sessionStore";
 import { useStationPlayer } from "../../features/player/model/controls";
 import { useFullLook } from "../../features/player/model/look";
@@ -76,7 +77,9 @@ export function PlayerBar({ onNavigate }: { onNavigate: (path: string) => void }
   // While a DJ is live their skips and queue changes reach this player within seconds.
   const heard = useRef<HeardVoice | null>(null);
   const live = useShowFollow(wantsPlay, playerChannelId(), heard);
-  const voice = useListenerVoice(playerChannelId(), live, loadListenerDriver, volume / 100, playerDuck);
+  // While this listener is on a call, the call itself carries the voices.
+  const onCall = useOnCall();
+  const voice = useListenerVoice(playerChannelId(), live && !onCall, loadListenerDriver, volume / 100, playerDuck);
   heard.current = voice;
   // A replay and the live station are never heard together: starting a replay stops the station.
   const replay = useReplayPlayer();

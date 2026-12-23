@@ -11,6 +11,7 @@ export type UiSlotId =
   | "player.belowControls"
   | "station.homeBlock"
   | "replay.details"
+  | "studio.onair"
   | "studio.panel"
   | "admin.listeners"
   | "admin.tab"
@@ -19,6 +20,7 @@ export type UiSlotId =
 export type ModuleCapability =
   | "public.read"
   | "public.write"
+  | "studio.onair"
   | "studio.panel"
   | "admin.manage"
   /** Its admin part is handed `addTrack`. */

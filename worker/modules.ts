@@ -54,6 +54,22 @@ export async function moduleLimit(
   return (values[field] as { maxRequests: number; windowSeconds: number } | undefined) ?? null;
 }
 
+/** The one channel of this version. */
+const CHANNEL = "default";
+
+function voiceFor(services: AppServices): ModuleContext["voice"] {
+  const shows = services.voiceShows;
+  if (shows === undefined || shows === null) return null;
+  return {
+    show: () => shows.currentShow(CHANNEL),
+    join: async (participantId) => {
+      const outcome = await shows.joinAsCaller(CHANNEL, participantId);
+      return outcome.status === "joined" ? outcome.join : null;
+    },
+    remove: (providerId, roomRef, member) => shows.removeFrom(providerId, roomRef, member),
+  };
+}
+
 /** How the switched-on modules change the Auto-DJ's picking. A module that fails changes nothing: the music goes on. */
 export async function moduleAdjustments(services: AppServices, modules: readonly ServerModule[], nowUtcMs: number): Promise<readonly AutoDjAdjustment[]> {
   const context = moduleContext(services, modules);
@@ -122,6 +138,7 @@ export function moduleContext(services: AppServices, modules: readonly ServerMod
   const history = new SqlPlayHistoryStore(services.usage.database);
   const context: ModuleContext = {
     senderKey,
+    voice: voiceFor(services),
     describeTracks: async (ids) => {
       if (ids.length === 0) return new Map();
       const { rows } = await services.usage.database.query<{ id: string; title: string; artist: string }>(

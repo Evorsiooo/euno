@@ -1,6 +1,6 @@
 import type { VoiceApi, VoiceState } from "./voiceApi";
 import type { VoiceJoin } from "../../../entities/voice/join";
-import type { Publisher, PublisherLoader } from "./publish/types";
+import type { Publisher, PublisherLoader } from "../../../entities/voice/publish/types";
 
 /** `unavailable`: the server gave no join and none was ever made (voice may not be set up). The music is never affected. */
 export type DjVoiceStatus = "off" | "connecting" | "live" | "reconnecting" | "unavailable";
