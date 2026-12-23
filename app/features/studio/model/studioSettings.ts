@@ -3,6 +3,7 @@ import { deskDelaySeconds } from "../../../../core/studio/deskDelay";
 import type { Leveller } from "./airMix";
 import { field } from "../../../entities/session/json";
 import { LISTENER_VOICE_FALLBACK, listenerVoiceFromAnswer, type ListenerVoiceSettings } from "../../../entities/voice/settings";
+import { timedFetch } from "../../../entities/session/timedFetch";
 
 /** The admin's values the Studio uses. The seeds below match the server's and apply until it answers. */
 export type StudioSettings = {
@@ -107,8 +108,8 @@ export const studioSettings = () => current;
 
 /** Reads the settings once, the first time the Studio needs them. A failed read is tried again the next time. Never rejects. */
 export function readStudioSettings(): Promise<void> {
-  // The time limit keeps a slow answer from holding up going on air.
-  reading ??= fetch("/api/station-settings", { credentials: "same-origin", signal: AbortSignal.timeout(5_000) })
+  // The station's request time limit keeps a slow answer from holding up going on air.
+  reading ??= timedFetch("/api/station-settings", { credentials: "same-origin" })
     .then(async (response) => {
       if (response.status !== 200) throw new Error("unavailable");
       current = studioSettingsFromAnswer(await response.json());

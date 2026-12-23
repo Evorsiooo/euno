@@ -39,7 +39,8 @@ async function start(extra: Record<string, string> = {}, fetchFn?: typeof fetch)
   return runtime;
 }
 
-describe("Node host runtime", () => {
+// Each start applies every migration to a real database file; on a slow CI disk that alone can pass 5 seconds.
+describe("Node host runtime", { timeout: 30_000 }, () => {
   it("creates its own schema and secrets at start, then serves the shared app on the libSQL database", async () => {
     const runtime = await start({ SESSION_SECRET: "" });
     const tables = await runtime.services.usage.database.query<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'");

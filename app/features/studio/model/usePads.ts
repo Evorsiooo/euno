@@ -20,7 +20,7 @@ export function usePads() {
 
   const load = useCallback(async (): Promise<void> => {
     setFailed(false);
-    const next = await readJingles("default", AbortSignal.timeout(10_000)).catch(() => null);
+    const next = await readJingles("default", new AbortController().signal).catch(() => null);
     if (next === null) setFailed(true);
     else setJingles(next);
   }, []);

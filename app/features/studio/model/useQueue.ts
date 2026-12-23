@@ -29,8 +29,8 @@ export function useQueue(): QueueState {
 
   const read = useCallback(async (): Promise<void> => {
     const mine = (latest.current += 1);
-    const signal = AbortSignal.any([closed.current.signal, AbortSignal.timeout(10_000)]);
-    const next = await studioQueue.queue(signal).catch(() => null);
+    // The request itself gives up after the station's time limit.
+    const next = await studioQueue.queue(closed.current.signal).catch(() => null);
     // A newer read (after a change) wins over an older one that answers late.
     if (mine !== latest.current || closed.current.signal.aborted) return;
     setFailed(next === null);
