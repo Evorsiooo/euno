@@ -119,7 +119,7 @@ export function createStorageAdmin(services: AppServices, secret: string | null)
     maxAdded: async () => (await services.settings?.get("storage"))?.maxAddedTargets ?? SETTINGS_GROUPS.storage.defaults.maxAddedTargets,
     now: () => Date.now(),
     usedBytes: createTargetUsedBytes(services.usage.database),
-    fetchFn: (url, init) => fetch(url, { ...init, redirect: "manual" }),
+    fetchFn: services.storageFetch ?? ((url, init) => fetch(url, { ...init, redirect: "manual" })),
     newId: () => crypto.randomUUID(),
     log: (detail) => logError("storage_error", detail),
   });

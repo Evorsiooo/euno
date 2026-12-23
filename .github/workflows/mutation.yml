@@ -23,6 +23,7 @@ on:
       - "tests/**"
       - "stryker.config.mjs"
       - "vitest.config.ts"
+      - "vitest.mutation.config.ts"
       - "scripts/run-mutation.mjs"
       - "scripts/mutation-score.mjs"
       - "package-lock.json"

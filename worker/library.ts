@@ -52,6 +52,7 @@ export function makeLibraryRuntime(deps: LibraryDeps): LibraryRuntime {
       });
       return done ? "done" : "not_found";
     },
+    putBack: (id: string) => deps.store.setBlocked(id, false),
     async audioUrl(id: string) {
       const audio = await deps.store.audioOf(id);
       if (audio === null) return "not_found";

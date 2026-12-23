@@ -32,7 +32,7 @@ describe("@euno/client headless SDK", () => {
 
     const health = await client.getHealth();
     expect(health.ok).toBe(true);
-    expect(health.channelId).toBe("studio-a");
+    expect(health).not.toHaveProperty("channelId");
 
     const httpClient = createEunoClient({
       baseUrl: "http://localhost",

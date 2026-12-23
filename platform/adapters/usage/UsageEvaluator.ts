@@ -19,6 +19,7 @@ const DEFAULT_RETRY_BOUNDS_SECONDS = {
   min: SERVER_GROUP.defaults.usageRetryMinSeconds,
   max: SERVER_GROUP.defaults.usageRetryMaxSeconds,
 };
+import type { UsageTotals } from "./totals";
 import { usageWindowKey } from "./windows";
 
 export const DEFAULT_USAGE_SCOPE = "site";
@@ -67,6 +68,7 @@ export class CachedUsageEvaluator implements UsageEvaluator {
   private generation = 0;
   private lastSettings: UsageSettings = DEFAULT_USAGE_SETTINGS;
   private readonly nowFn: () => number;
+  private totals: UsageTotals | null = null;
 
   constructor(private readonly options: CachedUsageEvaluatorOptions) {
     this.nowFn = options.nowFn ?? Date.now;
@@ -89,10 +91,17 @@ export class CachedUsageEvaluator implements UsageEvaluator {
     return this.lastSettings;
   }
 
+  /** Adds sources whose amount is read when asked. A host wires them once its storage exists. */
+  addTotals(totals: UsageTotals): void {
+    this.totals = totals;
+  }
+
   async check(request: UsageCheckRequest): Promise<UsageDecision> {
     const snap = await this.current();
-    this.options.registry.require(request);
-    return this.decide(snap, request);
+    if (this.options.registry.get(request) !== undefined) return this.decide(snap, request);
+    const total = await this.totals?.read(request);
+    if (total === null || total === undefined) this.options.registry.require(request);
+    return this.decide(snap, request, total ?? 0);
   }
 
   async overview(): Promise<UsageOverview> {
@@ -101,10 +110,14 @@ export class CachedUsageEvaluator implements UsageEvaluator {
       source,
       decision: this.decide(snap, { metric: source.metric, provider: source.provider }),
     }));
+    for (const { source, used } of (await this.totals?.list()) ?? []) {
+      rows.push({ source, decision: this.decide(snap, { metric: source.metric, provider: source.provider }, used) });
+    }
     return { settings: snap.settings, rows, capturedAtUtcMs: snap.loadedAtMs };
   }
 
-  private decide(snap: Snapshot, request: UsageCheckRequest): UsageDecision {
+  /** `total` is the amount of a current total; without it the counters are used. */
+  private decide(snap: Snapshot, request: UsageCheckRequest, total?: number): UsageDecision {
     const amount = request.amount ?? 0;
     if (!Number.isFinite(amount) || amount < 0) {
       throw new RangeError("Usage amount must be a non-negative finite number");
@@ -119,7 +132,7 @@ export class CachedUsageEvaluator implements UsageEvaluator {
       provider: request.provider,
       settings: snap.settings,
       limit: snap.limits.get(key(request.scope ?? DEFAULT_USAGE_SCOPE, request.provider, request.metric)),
-      used: stored + flushedSince + pending,
+      used: total ?? stored + flushedSince + pending,
       amount,
       optional: request.optional === true,
     });

@@ -2,6 +2,7 @@
 # Build:  docker build -t euno .
 # Run:    docker run -p 8080:8080 -v euno-data:/app/data -e SESSION_SECRET=... -e SETUP_CODE=... euno
 # Every setting is an environment variable; see docs/architecture/multi-host.md.
+# The volume at /app/data holds the database and, without S3 settings, the audio and pictures (/app/data/media).
 # Behind a proxy, set CLIENT_ADDRESS_HEADER to the header your proxy sets with the visitor's address, or every
 # visitor counts as one for the rate limits. The app compresses its pages itself.
 # NOT YET TESTED: no Docker build or run is recorded (roadmap, "Host Tests & Deploy Buttons").

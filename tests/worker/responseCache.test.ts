@@ -5,6 +5,7 @@ import { z } from "zod";
 import { defineRoute, registerRoutes, type ResponseCache, type RouteRuntimeDeps } from "../../worker/http/defineRoute";
 import type { HttpPolicy } from "../../worker/http/httpPolicy";
 import { cacheKeyOf } from "../../worker/http/routeSteps";
+import { createHealthRoute } from "../../worker/routes/health";
 
 type B = Record<string, never>;
 const POLICY: HttpPolicy = { allowedOrigins: ["https://a.test", "https://b.test"], maxBodyBytes: 4_096, preflightMaxAgeSeconds: 120 };
@@ -62,6 +63,40 @@ describe("shared answer store for public reads", () => {
     expect(t.runs()).toBe(2);
   });
 
+  it("counts a miss limit only when the stored answer is missed, and refuses before the handler runs", async () => {
+    let runs = 0;
+    let allowed = true;
+    const seen: string[] = [];
+    const store = new Map<string, Response>();
+    const route = defineRoute<B, "GET", { mode: "public" }, Record<string, never>>({
+      method: "GET", path: "/api/m", auth: { mode: "public" }, authorize: () => true,
+      rateLimit: { mode: "cacheable-read", cacheControl: "public, max-age=5", onMiss: { mode: "coordinator", scope: "m", maxRequests: 1, windowSeconds: 60 } },
+      inputSchema: z.object({}),
+      handler: () => { runs += 1; return Response.json({ ok: true }); },
+    });
+    const app = new Hono<{ Bindings: B }>();
+    registerRoutes(app, [route], {
+      authenticate: async () => ({ authenticated: false, principal: null }),
+      checkRateLimit: async (r) => { seen.push(r.key); return { allowed, remaining: 0, resetAtUtcMs: Date.now() + 30_000 }; },
+      recheckPrincipal: async (p) => p, resolveHttpPolicy: async () => POLICY, deriveActorKey: async () => "v",
+      responseCache: { match: async (k) => store.get(k)?.clone() ?? null, put: async (k, r) => { store.set(k, r); } },
+    });
+
+    allowed = false;
+    const refused = await app.request("http://localhost/api/m");
+    expect(refused.status).toBe(429);
+    expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect(runs).toBe(0);
+    expect(store.size).toBe(0);
+
+    allowed = true;
+    expect((await app.request("http://localhost/api/m")).status).toBe(200);
+    allowed = false;
+    for (let i = 0; i < 5; i += 1) expect((await app.request(`http://localhost/api/m?junk=${i}`)).status).toBe(200);
+    expect(runs).toBe(1);
+    expect(seen).toEqual(["route:m:actor:v", "route:m:actor:v"]);
+  });
+
   it("does not store answers that forbid caching or that failed, and a failing store never fails the request", async () => {
     const none = cached("no-store");
     await none.app.request("http://localhost/api/c");
@@ -80,5 +115,26 @@ describe("shared answer store for public reads", () => {
     expect(first.headers.get("access-control-allow-origin")).toBe("*");
     expect(second.headers.get("access-control-allow-origin")).toBe("*");
     expect([...t.store.values()][0]?.headers.get("access-control-allow-origin")).toBeNull();
+  });
+});
+
+describe("the health check's stored answer", () => {
+  it("is the same one whatever channel id, or anything else, the caller puts in the address", async () => {
+    const route = createHealthRoute<B>();
+    const keys = new Set<string>();
+    const stored = new Map<string, Response>();
+    const app = new Hono<{ Bindings: B }>();
+    registerRoutes(app, [route], {
+      authenticate: async () => ({ authenticated: false, principal: null }),
+      checkRateLimit: async () => ({ allowed: true, remaining: 1, resetAtUtcMs: Date.now() }),
+      recheckPrincipal: async (p) => p, resolveHttpPolicy: async () => POLICY, deriveActorKey: async () => "k",
+      responseCache: { match: async (k) => { keys.add(k); return stored.get(k)?.clone() ?? null; }, put: async (k, r) => { stored.set(k, r); } },
+    });
+    for (const query of ["", "?channelId=a", "?channelId=b", "?channelId=not/valid!", `?channelId=${"x".repeat(500)}`, "?junk=1"]) {
+      const response = await app.request(`http://localhost/api/health${query}`);
+      expect(response.status).toBe(200);
+      expect(await response.json()).not.toHaveProperty("channelId");
+    }
+    expect([...keys]).toEqual(["http://localhost/api/health"]);
   });
 });

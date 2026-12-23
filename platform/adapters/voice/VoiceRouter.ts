@@ -9,6 +9,7 @@ import type {
   VoiceUsageMetric,
   VoiceUsageSink,
 } from "../../contracts";
+import { VOICE_GROUP } from "../../settings";
 import { planVoice, type VoicePlan } from "./planVoice";
 import { VoiceTransportError } from "./VoiceTransportError";
 
@@ -30,6 +31,8 @@ export interface VoiceRouterSettings {
   readonly pauseListenersWhenExhausted: boolean;
   /** Provider ids, best first. A transport not listed is tried after the listed ones. */
   readonly priority: readonly VoiceProviderId[];
+  /** KB one person is sent in a minute, for `voice.egress_bytes`. Left out: the seed default. */
+  readonly participantMinuteKb?: number;
 }
 
 export interface VoiceRouterOptions {
@@ -238,9 +241,7 @@ export class VoiceRouter {
     try {
       const { usageMetric, alsoMeasuredIn = [] } = transport.capabilities;
       const metrics = [usageMetric, ...alsoMeasuredIn];
-      if (metrics.includes("voice.minutes")) {
-        await this.recordUsage(descriptor.providerId, Math.ceil(ttlSeconds / 60), "voice.minutes");
-      }
+      await this.recordMinutes(descriptor.providerId, Math.ceil(ttlSeconds / 60), metrics);
       if (metrics.includes("voice.peak_participants") && transport.countParticipants !== undefined) {
         await this.recordUsage(descriptor.providerId, (await transport.countParticipants(descriptor.roomRef)) + 1, "voice.peak_participants");
       }
@@ -258,11 +259,18 @@ export class VoiceRouter {
     if (transport === undefined) return;
     try {
       const { usageMetric, alsoMeasuredIn = [] } = transport.capabilities;
-      if ([usageMetric, ...alsoMeasuredIn].includes("voice.minutes")) {
-        await this.recordUsage(providerId, minutes, "voice.minutes");
-      }
+      await this.recordMinutes(providerId, minutes, [usageMetric, ...alsoMeasuredIn]);
     } catch (err) {
       this.options.log?.(`usage count failed for ${providerId}: ${err instanceof VoiceTransportError ? err.detail : "error"}`);
+    }
+  }
+
+  /** Counts participant-minutes, and the data they are estimated to use, in whichever of the two the provider has. */
+  private async recordMinutes(providerId: VoiceProviderId, minutes: number, metrics: readonly VoiceUsageMetric[]): Promise<void> {
+    if (metrics.includes("voice.minutes")) await this.recordUsage(providerId, minutes, "voice.minutes");
+    if (metrics.includes("voice.egress_bytes")) {
+      const kb = (await this.settings()).participantMinuteKb ?? VOICE_GROUP.defaults.participantMinuteKb;
+      await this.recordUsage(providerId, minutes * kb * 1_000, "voice.egress_bytes");
     }
   }
 

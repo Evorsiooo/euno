@@ -77,6 +77,8 @@ export interface LibraryStore {
   list(query: TrackQuery): Promise<readonly Track[]>;
   /** False when the track does not exist. */
   edit(id: string, edit: TrackEdit): Promise<boolean>;
+  /** Takes a track off the air or puts it back. False when there is no such track. */
+  setBlocked(id: string, blocked: boolean): Promise<boolean>;
   /**
    * Removes the tracks. Stored audio nothing refers to afterwards leaves the inventory in the same step and is noted for
    * removal, so no new track can point at it and the clean-up sweep retries if its bytes cannot be removed now. Returns

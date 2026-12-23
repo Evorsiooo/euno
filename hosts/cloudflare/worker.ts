@@ -16,6 +16,7 @@ import { createApp, type AppBindings, type AppServices, type ResponseCache } fro
 import { BootstrapError, prepareConfig } from "../../worker/bootstrap";
 import { parseAppConfig, type ConfigSource } from "../../worker/config";
 import { createCleanupServices, createUsageRuntime, createVoiceRouter, createVoiceShowService, createStudioSessionService } from "../../worker/services";
+import { countStorageBytes, storageLimitGate } from "../../worker/storageUsage";
 import { createR2Storage, parseR2Config } from "./r2Storage";
 
 /**
@@ -126,7 +127,8 @@ async function buildRuntime(env: Env): Promise<HostRuntime> {
   const voiceLog = (detail: string): void => console.error(`euno: voice: ${detail}`);
   const voice = createVoiceRouter({ config: config.voice, usage, log: voiceLog });
   // Always there: an admin can add storage from the Storage page even when the main bucket is not set up.
-  const storage = createR2Storage({ bucket: env.MEDIA_PRIMARY, config: r2, secret: config.session.secret, database: usage.database, settings: usage.settings });
+  const storage = createR2Storage({ bucket: env.MEDIA_PRIMARY, config: r2, secret: config.session.secret, database: usage.database, settings: usage.settings, mayTake: storageLimitGate(usage) });
+  countStorageBytes(usage, storage);
   const services: AppServices = {
     coordinator,
     usage,

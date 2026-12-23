@@ -102,6 +102,12 @@ export const VOICE_GROUP = defineGroup("voice", "admin", {
   listenerHeartbeatMinutes: int(1, 1, 60),
   /** A show with no join for this long is over; the next DJ join starts a new show on the best provider. UNVALIDATED. */
   sessionIdleSeconds: int(6 * 60 * 60, 60, 7 * 86_400),
+  /**
+   * Data one person in live voice is sent in a minute, in KB (1,000 bytes). `voice.egress_bytes` is minutes times
+   * this. UNVALIDATED: 40 kbit/s of Opus (the top of RFC 7587 section 3.1.1 for full-band speech) plus about
+   * 20 kbit/s of packet headers (50 packets a second of about 50 bytes), 60 kbit/s in all. No provider was measured.
+   */
+  participantMinuteKb: int(450, 1, 100_000),
   /** How many times a join retries when another request changed the same show at the same moment. UNVALIDATED. */
   saveAttempts: int(3, 1, 10),
   /** How many co-hosts may be in one show besides its DJ. 0 turns co-hosting off. */
@@ -228,6 +234,7 @@ export const CLOCKS_GROUP = defineGroup("clocks", "public", {
   outputMaxRttMs: int(DEFAULT_MAX_RTT_MS, 0, 600_000),
   outputHistorySize: int(DEFAULT_MAX_HISTORY, 1, 1_000),
   serverMaxRttMs: int(DEFAULT_SERVER_CLOCK_MAX_RTT_MS, 0, 600_000),
+  outputMaxLatencyMs: int(1_000, 0, 5_000),
   clientTimeoutMs: int(8_000, 1, 600_000),
   clientMinTimeoutMs: int(500, 1, 600_000),
   clientClockSamples: int(3, 1, 50),
@@ -255,6 +262,14 @@ export const SERVER_GROUP = defineGroup(
     /** How long browsers and the CDN may reuse public read answers (health, station settings). */
     publicCacheMaxAgeSeconds: int(5, 0, 86_400),
     publicCacheStaleSeconds: int(10, 0, 86_400),
+    /**
+     * The Node host's in-memory store of public answers: most answers kept, and most bytes they may take together.
+     * `0` in either stores nothing. Each instance keeps its own. Cloudflare uses its own cache instead.
+     */
+    answerCacheMaxEntries: int(500, 0, 100_000),
+    answerCacheMaxBytes: int(8_000_000, 0, 500_000_000),
+    /** How long browsers and CDNs may reuse a file served from the Node host's disk. Such a file never changes. */
+    localMediaCacheSeconds: int(31_536_000, 0, 31_536_000),
     /** How far a session or sign-in token's clock may differ from ours. */
     tokenClockSkewSeconds: int(30, 0, 3_600),
   },

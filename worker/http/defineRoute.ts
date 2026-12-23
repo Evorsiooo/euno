@@ -17,8 +17,8 @@ import {
   parseRawInput,
   resolvePrincipal,
   cacheKeyOf,
-  cachedAnswer,
   storeAnswer,
+  storedOrRefused,
   withCacheControlIfNeeded,
 } from "./routeSteps";
 
@@ -55,6 +55,11 @@ export type CacheableReadRateLimitPolicy = {
    * cache key, so a caller who adds any other query parameter gets the cached answer. Default: none.
    */
   readonly cacheKeyParams?: readonly string[];
+  /**
+   * A per-visitor limit counted only when the stored answer is missed, before the handler runs: for a read that
+   * does more than read. A stored answer costs nothing. A host with no shared store counts every request.
+   */
+  readonly onMiss?: CoordinatorRateLimitPolicy;
 };
 
 /** A shared store for answers of cacheable public reads, supplied by a host that has one. Must not throw. */
@@ -256,8 +261,8 @@ export function defineRoute<
         }
 
         const cacheKey = cacheKeyOf(definition.rateLimit, request);
-        const hit = await cachedAnswer(deps, cacheKey);
-        if (hit !== null) return hit;
+        const ready = await storedOrRefused(cacheKey, definition.rateLimit, request, principal, bindings, deps);
+        if (ready !== null) return ready;
 
         const response = await definition.handler({
           bindings,

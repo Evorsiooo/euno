@@ -1,7 +1,6 @@
 import { createClient } from "@libsql/client";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import type { Hono } from "hono";
 import { DAILY_USAGE_PRESETS, declareDailyUsage } from "../../platform/adapters/daily";
 import { LibsqlDatabase } from "../../platform/adapters/libsql";
@@ -25,15 +24,20 @@ import {
 } from "../../worker/services";
 import { parseS3Target } from "../../worker/storageConfig";
 import { createPublicFetch } from "./publicFetch";
+import { createMemoryResponseCache } from "./responseCache";
+import { createNodeDisk, databaseFile, readPlacement } from "./storage";
 
 /**
  * Node host (a container on Fly, Oracle, a home server, Cloud Run and similar). Reads the
  * process settings, builds the services and hands them to the shared `createApp`. It holds no
- * routes and no rules. The database is any libSQL URL: a local file, or Turso.
+ * routes and no rules. The database is any libSQL URL: a local file, or Turso. Files go to S3 storage, or else to
+ * this server's disk.
  */
 export interface NodeRuntime {
   readonly app: Hono<{ Bindings: AppBindings }>;
   readonly services: AppServices;
+  /** Serves the files kept on this server's disk (`/media`), or `null` when none are. */
+  readonly media: ((request: Request) => Promise<Response>) | null;
   /** Flushes counters and closes the database connection. */
   readonly close: () => Promise<void>;
 }
@@ -59,10 +63,8 @@ function readDatabase(source: ConfigSource): { url: string; authToken?: string }
 
 /** SQLite makes a missing database file but not a missing folder, so a fresh install would not start. */
 function makeDatabaseFolder(url: string): void {
-  if (!url.startsWith("file:")) return;
-  const [address = ""] = url.split("?");
-  const file = address.startsWith("file://") ? fileURLToPath(address) : address.slice("file:".length);
-  if (file !== "" && file !== ":memory:") mkdirSync(path.dirname(file), { recursive: true });
+  const file = databaseFile(url);
+  if (file !== null) mkdirSync(path.dirname(file), { recursive: true });
 }
 
 export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntimeOptions = {}): Promise<NodeRuntime> {
@@ -70,6 +72,7 @@ export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntim
   const parsedConfig = parseAppConfig(source);
   const storageTarget = parseS3Target(source);
   const databaseAt = readDatabase(source);
+  const placement = readPlacement(source, databaseAt.url, storageTarget);
   makeDatabaseFolder(databaseAt.url);
   const client = createClient(databaseAt);
   // The recorder is made just below; rows read while it is being made are not counted.
@@ -107,9 +110,12 @@ export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntim
     log: voiceLog,
     ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
   });
-  // Always there: an admin can add storage from the Storage page even when none was set at install.
+  // A start with no session secret set has one by now: `prepareConfig` made it.
+  const disk = createNodeDisk({ placement, s3: storageTarget, secret: config.session.secret ?? crypto.randomUUID(), settings: usage.settings, log });
+  // Always there: an admin can add storage from the Storage page too.
   const storage = createObjectStorage({
     target: storageTarget,
+    own: disk?.binding ?? null,
     secret: config.session.secret,
     usage,
     ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
@@ -126,10 +132,16 @@ export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntim
     // `server.ts` overwrites this header on every request, so a visitor cannot set it.
     clientAddress: (request) => request.headers.get(CLIENT_ADDRESS_HEADER),
     publicFetch: createPublicFetch(),
+    responseCache: createMemoryResponseCache(async () => {
+      const server = await usage.settings.get("server");
+      return { maxEntries: server.answerCacheMaxEntries, maxBytes: server.answerCacheMaxBytes };
+    }),
+    ...(disk === null ? {} : { storageFetch: disk.fetch }),
   };
   return {
     app: createApp(services, config),
     services,
+    media: disk?.handle ?? null,
     close: async () => {
       await usage.recorder.flush();
       client.close();

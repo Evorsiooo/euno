@@ -82,6 +82,7 @@ export type {
   StorageTargetConfig,
   StorageTargetId,
   StoredObjectHead,
+  ObjectBackend,
 } from "./objectStorage";
 export type { AddedStorageTarget, StorageTargetChange, StorageTargetStore } from "./storageTargets";
 export type {

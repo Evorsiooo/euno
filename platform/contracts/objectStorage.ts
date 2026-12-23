@@ -53,6 +53,19 @@ export interface StoredObjectHead {
   readonly contentType: string | null;
 }
 
+/**
+ * One target's bytes when they are neither behind an S3 API nor a bucket binding (a server's own disk). The pooled
+ * adapter keeps deciding which target is used; keys reach these methods already checked (`sanitizeObjectKey`).
+ */
+export interface ObjectBackend {
+  /** A link that takes exactly `maxBytes` bytes of `contentType` until it expires, like `ObjectStorage.createPresignedPut`. */
+  presignPut(request: PresignedPutRequest, nowUtcMs: number): Promise<{ readonly uploadUrl: string; readonly expiresAtUtcMs: number }>;
+  head(key: string): Promise<{ readonly bytes: number; readonly etag: string; readonly contentType: string | null } | null>;
+  readRange(key: string, range: ByteRange): Promise<Uint8Array>;
+  /** Deleting a key that holds nothing succeeds. */
+  delete(key: string): Promise<void>;
+}
+
 export interface ObjectStorage {
   /** Every target with the admin's current settings applied. */
   listTargets(): Promise<readonly StorageTargetConfig[]>;

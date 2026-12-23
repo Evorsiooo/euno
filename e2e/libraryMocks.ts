@@ -44,6 +44,7 @@ export async function mockLibrary(page: Page, mock: Mock): Promise<void> {
     if (mock.slow !== undefined) await new Promise((resolve) => setTimeout(resolve, mock.slow));
     if (mock.fail !== undefined) return error(route, mock.fail.status, mock.fail.code);
     if (url.pathname.endsWith("/delete")) mock.list = mock.list.filter((t) => !(body.ids as string[]).includes(t.id));
+    else if (url.pathname.endsWith("/restore")) mock.list = mock.list.map((t) => (t.id === body.id ? { ...t, blocked: false } : t));
     else {
       const { id: trackId, ...edit } = body;
       mock.list = mock.list.map((t) => (t.id === trackId ? { ...t, ...(edit as Partial<Track>) } : t));

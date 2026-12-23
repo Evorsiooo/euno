@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { createVoiceBudgetView, createVoiceUsageSink } from "../../platform/adapters/voice";
+import { createVoiceBudgetView, createVoiceUsageSink, VoiceRouter } from "../../platform/adapters/voice";
 import { MemoryUsageSettingsStore, MemoryUsageStore, CachedUsageEvaluator, BatchedUsageRecorder } from "../../platform/adapters/usage";
-import type { VoiceTransport } from "../../platform/contracts";
+import type { JoinDescriptor, VoiceTransport } from "../../platform/contracts";
 import { T0, limit, makeRegistry, settings } from "./usageHelpers";
 
 const transport = (providerId: string): Pick<VoiceTransport, "providerId" | "capabilities"> => ({
@@ -161,5 +161,29 @@ describe("voice budget view: a provider with two limits", () => {
     await store.addUsage([{ metric: "voice.peak_participants", provider: "voice-a", window: "day", amount: 1 }], T0);
     evaluator.invalidate();
     expect(await view.state("voice-a")).toBe("exhausted");
+  });
+});
+
+describe("estimated voice data", () => {
+  async function counted(participantMinuteKb?: number, metrics: VoiceTransport["capabilities"]["alsoMeasuredIn"] = ["voice.egress_bytes"]) {
+    const sent: [string, number][] = [];
+    const voice = new VoiceRouter({
+      transports: [{ providerId: "voice-a", capabilities: { audioOnly: true, maxParticipants: null, usageMetric: "voice.minutes", alsoMeasuredIn: metrics } } as unknown as VoiceTransport],
+      budget: { state: async () => "ok" },
+      usage: { record: (event) => void sent.push([event.metric, event.amount]) },
+      ...(participantMinuteKb === undefined ? {} : { settings: async () => ({ autoSwitch: true, pauseListenersWhenExhausted: true, priority: [], participantMinuteKb }) }),
+    });
+    await voice.recordJoinUsage({ providerId: "voice-a", roomRef: "r" } as JoinDescriptor, 90);
+    await voice.recordConnectedMinutes("voice-a", 3);
+    return sent;
+  }
+
+  it("is the counted minutes times the admin's KB per participant minute, on joins and on time connected", async () => {
+    expect(await counted(100)).toEqual([["voice.minutes", 2], ["voice.egress_bytes", 200_000], ["voice.minutes", 3], ["voice.egress_bytes", 300_000]]);
+  });
+
+  it("starts from the seed of 450 KB, and is not counted for a provider that does not list it", async () => {
+    expect((await counted())[1]).toEqual(["voice.egress_bytes", 900_000]);
+    expect((await counted(100, [])).map(([metric]) => metric)).toEqual(["voice.minutes", "voice.minutes"]);
   });
 });

@@ -27,6 +27,17 @@ export function deleteMessage(failure: Failure): string {
   }
 }
 
+export function restoreMessage(failure: Failure): string {
+  switch (failure.kind) {
+    case "not_found":
+      return "This track no longer exists.";
+    case "rate_limited":
+      return "Too many tries. Wait a moment and try again.";
+    default:
+      return "Something went wrong. Try again in a moment.";
+  }
+}
+
 export function previewMessage(failure: Failure): string {
   switch (failure.kind) {
     case "not_found":

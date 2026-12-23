@@ -118,12 +118,11 @@ describe("worker/http/defineRoute AuthZ matrix & security guards", () => {
   it("handles cacheable-read headers cleanly without invoking coordinator rate limiter", async () => {
     const seenRateLimits: RateLimitRequest[] = [];
     const { app } = buildTestApp({ principal: null, seenRateLimits });
-    const okRes = await app.request("http://localhost/api/health?channelId=main-1");
+    const okRes = await app.request("http://localhost/api/health");
     expect(okRes.status).toBe(200);
     expect(seenRateLimits).toHaveLength(0);
     expect(okRes.headers.get("cache-control")).toBe("public, max-age=5, stale-while-revalidate=10");
-    await expect(okRes.json()).resolves.toMatchObject({ ok: true, channelId: "main-1" });
-    await expectError(await app.request("http://localhost/api/health?channelId=invalid/chars!"), 400, "INVALID_INPUT", "Invalid request parameters");
+    await expect(okRes.json()).resolves.toMatchObject({ ok: true, service: "euno" });
 
     const customCacheApp = new Hono<{ Bindings: TestBindings }>();
     const customRoute = defineRoute<TestBindings, "GET", { mode: "public" }, { fail?: string }>({

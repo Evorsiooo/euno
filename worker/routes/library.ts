@@ -9,6 +9,8 @@ export interface LibraryRuntime {
   /** One page, newest first. `more` says whether an older page exists. */
   list(query: Omit<TrackQuery, "limit">): Promise<{ readonly tracks: readonly Track[]; readonly more: boolean }>;
   edit(id: string, edit: TrackEdit): Promise<"done" | "not_found" | "invalid">;
+  /** Puts a track back on the air. False when it is gone. Taking one off is the Legal module's part. */
+  putBack(id: string): Promise<boolean>;
   /** One track's tags, or `null` when it is gone. */
   track?(id: string): Promise<Track | null>;
   /** A jingle, or in a playlist with Jingle Mode on: played, but not named to listeners. */
@@ -128,7 +130,7 @@ function noStore(response: Response): Response {
 }
 
 /**
- * The Library admin routes (ux-spec 5.2): list, edit one track, delete several. Adding tracks is the upload
+ * The Library admin routes (ux-spec 5.2): list, edit one track, put one back on the air, delete several. Adding tracks is the upload
  * routes. Everything needs `library:write` (admin, site-wide) and is never cached.
  */
 export function createLibraryRoutes<TBindings>(services?: LibraryRouteServices<TBindings>): readonly RegisteredRoute<TBindings>[] {
@@ -196,6 +198,21 @@ export function createLibraryRoutes<TBindings>(services?: LibraryRouteServices<T
         const result = await runtime.edit(id, edit);
         if (result === "invalid") return invalid();
         return noStore(result === "done" ? Response.json({ ok: true }) : jsonError(404, "NOT_FOUND", "Not found"));
+      },
+    }),
+    defineRoute({
+      method: "POST",
+      path: "/api/admin/library/restore",
+      auth: { mode: "required" },
+      // The same role the Legal module asks for before it changes what is on the air.
+      authorize: ({ principal }) => hasPermission(principal, "admin:danger"),
+      rateLimit: routeRateLimit("admin.library.write"),
+      inputSchema: z.object({ id: idSchema }).strict(),
+      audit: ({ input }) => ({ action: "library.track_restore", target: input.id }),
+      handler: async ({ bindings, input }) => {
+        const runtime = library(bindings);
+        if (runtime === null) return unavailable();
+        return noStore((await runtime.putBack(input.id)) ? Response.json({ ok: true }) : jsonError(404, "NOT_FOUND", "Not found"));
       },
     }),
     defineRoute({

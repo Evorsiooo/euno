@@ -33,17 +33,19 @@ export class BatchedUsageRecorder implements UsageRecorder {
       throw new RangeError("Usage amount must be a non-negative finite number");
     }
     const source = this.options.registry.require({ metric, provider });
+    const { window } = source;
+    if (window === "current") throw new RangeError("A current total is read, never counted");
     const whole = Math.trunc(amount);
     if (whole === 0) {
       return;
     }
     // Counts flushed after a window boundary land in the new window; the error is at most one flush interval.
-    const key = `${source.window}\u0000${provider}\u0000${metric}`;
+    const key = `${window}\u0000${provider}\u0000${metric}`;
     const existing = this.pending.get(key);
     this.pending.set(key, {
       metric,
       provider,
-      window: source.window,
+      window,
       amount: (existing?.amount ?? 0) + whole,
     });
   }

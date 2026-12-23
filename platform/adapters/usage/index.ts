@@ -2,6 +2,7 @@ export { evaluateUsage, type EvaluateInput } from "./evaluate";
 export { MemoryUsageSettingsStore } from "./MemoryUsageSettingsStore";
 export { MemoryUsageStore } from "./MemoryUsageStore";
 export { MetricRegistry } from "./registry";
+export type { UsageTotals } from "./totals";
 export { findUsagePreset, presetToLimits, type UsagePreset } from "./presets";
 export { SqlUsageSettingsStore } from "./SqlUsageSettingsStore";
 export { BatchedUsageRecorder, type BatchedUsageRecorderOptions } from "./UsageRecorder";

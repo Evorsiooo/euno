@@ -66,7 +66,7 @@ export class LiveKitVoiceTransport implements VoiceTransport {
     audioOnly: true,
     maxParticipants: null,
     usageMetric: "voice.minutes",
-    alsoMeasuredIn: ["voice.peak_participants"],
+    alsoMeasuredIn: ["voice.peak_participants", "voice.egress_bytes"],
   };
 
   private readonly wsUrl: string;

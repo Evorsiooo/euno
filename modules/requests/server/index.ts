@@ -64,7 +64,8 @@ function listenerRoutes<TBindings>(context: ModuleContext): readonly RegisteredR
       path: `${manifest.apiPrefix}/open`,
       auth: { mode: "public" },
       authorize: () => true,
-      rateLimit: { mode: "cacheable-read", cacheControl: `public, max-age=${requestsSettings.defaults.cacheSeconds}` },
+      // This read can put waiting requests into the music, so a visitor who keeps missing the stored answer is limited.
+      rateLimit: { mode: "cacheable-read", cacheControl: `public, max-age=${requestsSettings.defaults.cacheSeconds}`, onMiss: moduleRateLimit(manifest.id, requestsSettings, "openCheck") },
       inputSchema: z.object({}),
       handler: async () => {
         const open = await anyOpen(context.database);

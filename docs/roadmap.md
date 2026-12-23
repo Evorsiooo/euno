@@ -55,7 +55,7 @@ The screen plan ([ux-spec](ux-spec.md)), tokens, shared blocks, the three page f
 - [x] `defineRoute` is the only way to add a route; auth, authorization, rate limit and input schema are required by type; raw Hono calls fail lint (ADR5.5)
 - [x] File length and complexity caps; strict TypeScript; no `any` or `@ts-ignore` (ADR5.5)
 - [x] CI runs typecheck, lint, styles, tests, mutation, build, no-modules build, deploy dry-run, e2e Chromium and WebKit; mutation runs weekly, on demand and on pushes to `main`, not on pull requests (ADR5.6)
-- [ ] The mutation run decides pass or fail from the exit status, not by reading the log text (`scripts/run-mutation.mjs`)
+- [x] The mutation run decides pass or fail from the exit status, not by reading the log text (`scripts/run-mutation.mjs`)
 
 **Engine (`core/`)**
 - [x] Server clock with RTT-filtered monotonic offset; resync on tab wake and network recovery (F1)
@@ -86,7 +86,7 @@ The screen plan ([ux-spec](ux-spec.md)), tokens, shared blocks, the three page f
 - [x] Every tuning number is an admin setting (ADR3.5) Built: the browser timings are the `screenTiming` group; only one-second countdown redraws stay fixed ([PR 170](reviews/pr-170-timings-and-test-gaps.md)).
 - [x] Voice contract and router with Cloudflare, Daily and LiveKit adapters; prepare, switch, never switch back in a show; DJ never cut; "live voice paused" (ADR3.7)
 - [x] Clock route does no database work; public reads cached by declared parameters only (ADR4 notes)
-- [ ] `/api/health` cannot be made to miss the stored answer by varying the channel id (ADR4)
+- [x] `/api/health` cannot be made to miss the stored answer by varying the channel id (ADR4)
 
 **UI base (Phase 3)**
 - [x] Token files with palette, blur and breakpoints emptied; lint bans raw colours, arbitrary sizes, `transition: all`, layout animation (ADR5.2)
@@ -324,13 +324,13 @@ Review findings for step 3:
 - [x] README, AGENTS.md and CONTRIBUTING.md status matches the code (AGENTS)
 
 #### Gaps found on 2026-12-23
-- [ ] Audio output clock mapping (F1): the output-timestamp classes in `core/clock/outputClock.ts` are used by nothing. Wire them or drop the promise.
-- [ ] Five `clocks` admin settings do nothing: `outputStaleAfterMs`, `outputMaxRttMs`, `outputHistorySize`, `clientTimeoutMs`, `clientMinTimeoutMs` (ADR3.5). Make them work or remove them.
-- [ ] A Node host run as several instances refuses a SQLite file. Nothing checks this today: there is no instance-count setting.
+- [x] Audio output clock mapping (F1): the output-timestamp classes in `core/clock/outputClock.ts` are used by nothing. Wire them or drop the promise.
+- [x] Five `clocks` admin settings do nothing: `outputStaleAfterMs`, `outputMaxRttMs`, `outputHistorySize`, `clientTimeoutMs`, `clientMinTimeoutMs` (ADR3.5). Make them work or remove them.
+- [x] A Node host run as several instances refuses a SQLite file. Nothing checks this today: there is no instance-count setting.
 - [x] Browser tests check visual stability with animations disabled (ADR 0005, lock 5). Built: `e2e/phase5-stability.spec.ts` takes two pictures of every screen, at phone and desktop width in both themes, and they must match. No reference pictures are stored. [Exit review](reviews/pr-231.md).
-- [ ] Usage metrics `storage.bytes` and `voice.egress_bytes` (multi-host, ADR3.5) are not counted: count them or take them out of the docs.
+- [x] Usage metrics `storage.bytes` and `voice.egress_bytes` (multi-host, ADR3.5) are not counted: count them or take them out of the docs. Built: both are counted; voice data is an estimate from minutes (`voice.participantMinuteKb`), not tried against a real bill.
 - [x] Overview rows each link somewhere, or the design guide says one link per list (DG page shapes). Built: every row opens the screen that handles it.
-- [ ] Exact start for a track with no lead-in: it is still started by a timer; needs decoded audio buffers (RM P2 step 9).
+- [x] Exact start for a track with no lead-in: it is still started by a timer; needs decoded audio buffers (RM P2 step 9). Built (`player.exactStart*` settings) for devices that may decode full audio, at normal speed; otherwise it still starts by timer. Not tried on real devices or a real storage service.
 - [x] Full meters at full quality (features, ADR1.3). Built: a level meter in Now playing on the full quality level, and listeners hear the DJ Desk's EQ. [Exit review](reviews/pr-231.md).
 - [x] Add tracks: a drag overlay, and reading each file once instead of twice to save memory (R pr-78). Built: mp3 and m4a are read once. WAV, FLAC, Ogg and WebM are still read a second time to convert them, with only one copy in memory at a time.
 
@@ -393,9 +393,9 @@ Versioned modules with their own switch, all off at first: lyrics, reactions, re
 - [ ] With every module off or removed, the base app builds and passes; independent review verified each box (ADR5.5) First half done (2026-12-23): with all modules but `_template` removed, typecheck, lint, unit tests, builds and Chromium tests passed, apart from four Library width tests that also fail on main in that sandbox and pass in CI. Remaining: the mute box above, the open boxes below, and the independent review of each box.
 
 #### Gaps found on 2026-12-23
-- [ ] `GET /api/modules/requests/open` is a public read that changes the running order and has no request limit.
-- [ ] CI runs the tests, not only the build, with modules off or removed (ADR 0005, CONTRIBUTING).
-- [ ] A song taken off the air can be put back when Legal is switched off or removed (today it stays off with no way back).
+- [x] `GET /api/modules/requests/open` is a public read that changes the running order and has no request limit.
+- [x] CI runs the tests, not only the build, with modules off or removed (ADR 0005, CONTRIBUTING).
+- [x] A song taken off the air can be put back when Legal is switched off or removed (today it stays off with no way back).
 - [x] Browser tests for the chat and report screens (DG8). Built: `e2e/phase5-chat-reports.spec.ts`. [Exit review](reviews/pr-231.md).
 - [x] `analytics` writes one row per playing device per period: the owner allowed this as an exception for the opt-in module (2026-12-23), recorded in ADR 0004 decision 2.
 
@@ -412,6 +412,9 @@ Moved out of Phases 4 and 5 at the owner's request (2026-12-23): these cannot be
 - [ ] Listeners' own live EQ or effects (features, ADR1.3): the owner decides what they should be ([open questions](open-questions.md)). (from Phase 4)
 - [ ] `compliance`: PRO, PPL and SACEM report layouts, and SPRE, ASCAP and BMI (F6). The layouts are UNKNOWN; only general files exist for them. Needs the societies' own layout documents, or a station that reports to them. (from Phase 5)
 - [ ] `call-ins`: the Mute also holds on Cloudflare RealtimeKit (R phase-5-listener-modules). It can only mute once, so a changed caller page can talk until the next ask; no documented way to stop that is known, and finding one needs a real account. Daily's mute is also untried on an account. (from Phase 5)
+- [ ] Exact start for a track with no lead-in, on real devices and a real storage service, including the bucket's CORS `range` rule (RM P2 step 9) (from Phase 4)
+- [ ] The output delay correction is accurate on real devices (F1) (from Phase 4)
+- [ ] The voice data estimate against a real call and its bill (ADR3.5) (from Phase 4)
 
 ## Host Tests & Deploy Buttons
 
@@ -422,9 +425,9 @@ After Phase 5, when the whole site is built. Cloudflare is the main test target 
 ### Host tests checklist
 - [ ] Recorded runs: Cloudflare (main target), then Docker, Fly, Cloud Run, Vercel, Netlify (ADR3.2)
 - [ ] Deploy buttons and setup steps for hosts that pass (ADR3.4)
-- [ ] Listener bundles contain no Admin or Studio code (ADR3)
-- [ ] A local-disk storage adapter for always-on hosts (ADR3.3, multi-host 3) (no phase named)
-- [ ] Node host keeps a shared answer cache or says it does not (RM P2 step 13)
+- [x] Listener bundles contain no Admin or Studio code (ADR3)
+- [x] A local-disk storage adapter for always-on hosts (ADR3.3, multi-host 3) (no phase named)
+- [x] Node host keeps a shared answer cache or says it does not (RM P2 step 13)
 - [ ] Non-R2 providers' ranged reads and conditional writes, R2 card and public-access automation, D1 DDL and `RETURNING`, Turso over HTTP, deploy-button migration, a multi-instance race (ADR3, multi-host, R pr-20) Also: whether D1 accepts the table rebuild of migration `0003` in a batch, R2 upload with `if-none-match: *` and its access-token step, Vercel Hobby terms, whether Cloud Run needs a card.
 - [ ] RealtimeKit on a real account: no log request leaves a listener's browser and no mic prompt appears (R pr-85, ADR1.2)
 - [ ] Public player and embed on real phones: volume, autoplay, lock screen, in-app browsers (RM step 3) Also: audio started inside the embed frame, whether other hosts let sites frame `/embed`, iPhone volume slider and "Turn on voice", listener counting with the screen off.

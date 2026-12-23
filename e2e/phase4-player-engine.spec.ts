@@ -59,6 +59,8 @@ async function startPlayer(page: Page, scenario: "two-tracks" | "broken-file"): 
         idleCheckIntervalMs: 15_000, deckPreRollMs: 400, rateRampStepMs: 50,
       clockSamples: 1,
       clockMaxRttMs: 2_000,
+      clockStaleAfterMs: 60_000, clockTrackMaxRttMs: 5_000, clockHistorySize: 8, outputMaxLatencyMs: 1_000,
+      exactStart: { headMs: 5_000, maxKb: 512, toleranceMs: 30, swapMs: 30, checkMs: 100 },
       handoffFadeMs: 300, tiers: {}, healthSampleMs: 5_000, requestTimeoutSeconds: undefined,
       },
     });

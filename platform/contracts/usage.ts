@@ -15,7 +15,8 @@ export interface UsageSource {
   readonly metric: string;
   readonly provider: string;
   readonly unit: string;
-  readonly window: UsageWindow;
+  /** `current`: a total read when asked (see `UsageTotals`), never counted up and never reset. */
+  readonly window: UsageWindow | "current";
   /** Short label shown in Admin. */
   readonly label: string;
 }
