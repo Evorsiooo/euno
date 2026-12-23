@@ -7,12 +7,12 @@ import { timedFetch } from "../../../app/entities/session/timedFetch";
 const BASE = "/api/modules/chat";
 const BROWSER_KEY = "euno-sender";
 const NAME_KEY = "euno-chat-name";
-/** The most the server ever accepts; the admin can set less, and the server then refuses. */
+/** The most the server ever accepts. The admin's own lengths come with the messages. */
 export const NAME_BOUND = 60;
 export const TEXT_BOUND = 1_000;
 
 export type Message = { readonly id: number; readonly atUtcMs: number; readonly name: string; readonly text: string; readonly staff: boolean };
-export type Answer = { readonly messages: readonly Message[]; readonly pollSeconds: number; readonly quietPollSeconds: number; readonly quietAfterLooks: number; readonly cacheSeconds: number };
+export type Answer = { readonly messages: readonly Message[]; readonly pollSeconds: number; readonly quietPollSeconds: number; readonly quietAfterLooks: number; readonly cacheSeconds: number; readonly nameMaxLength: number; readonly messageMaxLength: number };
 /** What the person's own request changed, to show until the shared read says the same. */
 export type Change = { readonly added: Message | null; readonly removed: readonly number[] };
 export type Result = Change & { readonly sent: Sent };
@@ -24,7 +24,11 @@ export function answerFrom(body: unknown): Answer | null {
   const numbers = ["pollSeconds", "quietPollSeconds", "quietAfterLooks", "cacheSeconds"].map((key) => field(body, key));
   if (!Array.isArray(messages) || !numbers.every((n) => typeof n === "number")) return null;
   const [poll, quiet, looks, cache] = numbers as [number, number, number, number];
-  return { messages: messages.filter(isMessage), pollSeconds: Math.max(1, poll), quietPollSeconds: Math.max(1, quiet), quietAfterLooks: Math.max(1, looks), cacheSeconds: Math.max(0, cache) };
+  const length = (key: string, most: number): number => {
+    const set = field(body, key);
+    return typeof set === "number" && set > 0 ? set : most;
+  };
+  return { nameMaxLength: length("nameMaxLength", NAME_BOUND), messageMaxLength: length("messageMaxLength", TEXT_BOUND), messages: messages.filter(isMessage), pollSeconds: Math.max(1, poll), quietPollSeconds: Math.max(1, quiet), quietAfterLooks: Math.max(1, looks), cacheSeconds: Math.max(0, cache) };
 }
 
 export async function readMessages(signal: AbortSignal): Promise<Answer | null> {

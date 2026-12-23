@@ -22,7 +22,8 @@ CREATE INDEX reactions_votes_sender_idx ON reactions_votes (target_kind, target_
 
 /** Only what listeners can hear: a library song (not a jingle) or a published replay. */
 const EXISTS = {
-  track: "SELECT 1 FROM tracks WHERE id = ? AND is_jingle = 0",
+  // A jingle by its own mark, or by sitting in a playlist in Jingle Mode.
+  track: "SELECT 1 FROM tracks t WHERE t.id = ? AND t.is_jingle = 0 AND NOT EXISTS (SELECT 1 FROM playlist_tracks j JOIN playlists p ON p.id = j.playlist_id WHERE j.track_id = t.id AND p.jingle_mode = 1)",
   replay: "SELECT 1 FROM replays WHERE id = ? AND published = 1 AND ended_at_utc_ms IS NOT NULL",
 } as const;
 

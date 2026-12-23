@@ -2,12 +2,13 @@ import { useRef, useState, type FormEvent } from "react";
 import { Button } from "../../../app/shared/ui/button";
 import { TextField } from "../../../app/shared/ui/field";
 import { Notice } from "../../../app/shared/ui/notice";
-import { NAME_BOUND, TEXT_BOUND, type Sent } from "../model/api";
+import type { Sent } from "../model/api";
+import type { Lengths } from "../model/use-messages";
 
 const TROUBLE = { busy: "Try again in a moment.", refused: "Your message was not sent." } as const;
 
 /** A name and a message. A listener gives a name once and it is remembered; a signed-in DJ writes under their own. */
-export function WriteBox({ firstName, fixedName = null, send }: { firstName: string; fixedName?: string | null; send: (name: string, text: string) => Promise<Sent> }) {
+export function WriteBox({ firstName, fixedName = null, lengths, send }: { firstName: string; fixedName?: string | null; lengths: Lengths; send: (name: string, text: string) => Promise<Sent> }) {
   const [typed, setName] = useState(firstName);
   const name = fixedName ?? typed;
   const [text, setText] = useState("");
@@ -31,8 +32,8 @@ export function WriteBox({ firstName, fixedName = null, send }: { firstName: str
   return (
     <form onSubmit={submit} className="flex min-w-0 flex-col gap-2">
       <div className="flex min-w-0 flex-wrap items-end gap-2">
-        {fixedName === null ? <TextField label="Your name" className="basis-36" maxLength={NAME_BOUND} value={typed} onChange={(event) => setName(event.target.value)} /> : null}
-        <TextField label="Message" className="flex-1 basis-48" maxLength={TEXT_BOUND} value={text} onChange={(event) => setText(event.target.value)} autoComplete="off" />
+        {fixedName === null ? <TextField label="Your name" className="basis-36" maxLength={lengths.name} value={typed} onChange={(event) => setName(event.target.value)} /> : null}
+        <TextField label="Message" className="flex-1 basis-48" maxLength={lengths.text} value={text} onChange={(event) => setText(event.target.value)} autoComplete="off" />
         <Button type="submit" variant="strong">
           Send
         </Button>

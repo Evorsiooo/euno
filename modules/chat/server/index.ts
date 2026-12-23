@@ -34,8 +34,8 @@ function publicRoutes<TBindings>(context: ModuleContext): readonly RegisteredRou
       handler: async () => {
         const values = await context.readSettings(settings);
         const messages = await recentMessages(context.database, values.shownMessages, values.keepHours, Date.now());
-        const { pollSeconds, quietPollSeconds, quietAfterLooks, cacheSeconds } = values;
-        const body = { ok: true, messages, pollSeconds, quietPollSeconds, quietAfterLooks, cacheSeconds };
+        const { pollSeconds, quietPollSeconds, quietAfterLooks, cacheSeconds, nameMaxLength, messageMaxLength } = values;
+        const body = { ok: true, messages, pollSeconds, quietPollSeconds, quietAfterLooks, cacheSeconds, nameMaxLength, messageMaxLength };
         const cache = values.cacheSeconds === 0 ? "no-store" : `public, max-age=${values.cacheSeconds}`;
         return Response.json(body, { headers: { "cache-control": cache } });
       },
