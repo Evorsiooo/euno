@@ -8,7 +8,13 @@ export type Field = {
   readonly min?: number;
   readonly max?: number;
   readonly options?: readonly string[];
+  /** The ranges of a request limit's two boxes. */
+  readonly parts?: Readonly<Record<RatePart, Bounds>>;
 };
+
+export const RATE_PARTS = ["maxRequests", "windowSeconds"] as const;
+type RatePart = (typeof RATE_PARTS)[number];
+type Bounds = { readonly min?: number; readonly max?: number };
 
 /** What is in the boxes: text, or on and off for a switch. A request limit has two boxes. */
 export type Form = Readonly<Record<string, string | boolean>>;
@@ -30,14 +36,21 @@ function kindOf(schema: unknown): Pick<Field, "kind" | "whole" | "options"> | nu
   return field(schema, "properties", "maxRequests") === undefined ? null : { kind: "rate", whole: true };
 }
 
+function boundsOf(schema: unknown): Bounds {
+  const [min, max] = [numberOf(field(schema, "minimum")), numberOf(field(schema, "maximum"))];
+  return { ...(min === undefined ? {} : { min }), ...(max === undefined ? {} : { max }) };
+}
+
+const outOf = (value: number, { min, max }: Bounds): boolean => (min !== undefined && value < min) || (max !== undefined && value > max);
+
 /** The fields of one group, from the server's description. A kind the form cannot draw is left out, and so keeps its value. */
 export function parseFields(described: unknown): readonly Field[] {
   if (typeof described !== "object" || described === null) return [];
   return Object.entries(described).flatMap(([name, schema]) => {
     const kind = kindOf(schema);
     if (kind === null) return [];
-    const [min, max] = [numberOf(field(schema, "minimum")), numberOf(field(schema, "maximum"))];
-    return [{ name, ...kind, ...(min === undefined ? {} : { min }), ...(max === undefined ? {} : { max }) }];
+    const parts = kind.kind === "rate" ? { parts: { maxRequests: boundsOf(field(schema, "properties", "maxRequests")), windowSeconds: boundsOf(field(schema, "properties", "windowSeconds")) } } : {};
+    return [{ name, ...kind, ...boundsOf(schema), ...parts }];
   });
 }
 
@@ -83,7 +96,8 @@ export function toBody(fields: readonly Field[], form: Form, saved: unknown): { 
   const typed = fields.map((f) => [f.name, valueOf(f, form)] as const);
   const outside = (name: string, value: unknown): boolean => {
     const f = fields.find((candidate) => candidate.name === name);
-    return typeof value === "number" && ((f?.min !== undefined && value < f.min) || (f?.max !== undefined && value > f.max));
+    if (f?.parts !== undefined) return RATE_PARTS.some((part) => outOf(Number(field(value, part)), f.parts![part]));
+    return typeof value === "number" && f !== undefined && outOf(value, f);
   };
   const bad = typed.filter(([name, value]) => value === undefined || outside(name, value)).map(([name]) => name);
   return { body: { ...(saved as Readonly<Record<string, unknown>>), ...Object.fromEntries(typed) }, bad };

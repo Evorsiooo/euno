@@ -6,6 +6,7 @@ import {
   minutesFromText,
   moveItem,
   orderProviders,
+  mergeOrder,
   providersFromUsage,
   voiceBody,
   voiceGroupFromSettings,
@@ -39,6 +40,9 @@ describe("usage answer", () => {
       { id: "daily", used: 120, allowance: 10000, switchAt: 8000, enabled: true, window: "month" as const },
       { id: "cloudflare", used: 0, allowance: null, switchAt: null, enabled: true, window: "month" as const },
     ]);
+    // Only the providers set up on the host are listed.
+    expect(providersFromUsage({ ...answer, voiceProviders: ["daily"] })?.map((p) => p.id)).toEqual(["daily"]);
+    expect(providersFromUsage({ ...answer, voiceProviders: [] })).toEqual([]);
   });
 
   it("keeps whether a stored limit is switched on, and refuses another shape", () => {
@@ -100,5 +104,12 @@ describe("limits body", () => {
 
   it("skips a row that is not valid", () => {
     expect(limitsBody([{ id: "daily", allowance: "x", switchAt: "" }], providers)).toEqual({ upsertLimits: [] });
+  });
+});
+
+describe("saving the order with a provider that is not set up", () => {
+  it("leaves it where it was", () => {
+    expect(mergeOrder(["cloudflare", "daily", "livekit"], ["livekit", "daily"])).toEqual(["cloudflare", "livekit", "daily"]);
+    expect(mergeOrder(["cloudflare"], ["daily"])).toEqual(["cloudflare", "daily"]);
   });
 });

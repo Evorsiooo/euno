@@ -53,7 +53,7 @@ for (const width of [375, 768, 1280]) {
     await page.route("**/api/station-settings", (route) => json(route, settings));
     await page.reload();
     await goLive(page);
-    const call = page.getByRole("button", { name: "Put Mina on air" });
+    const call = page.getByRole("button", { name: "Put on air: Mina" });
     await expect(call).toBeVisible();
     const top = async (name: string) => (await page.getByRole("heading", { name, exact: true }).boundingBox())?.y ?? 0;
     expect(await top("On air")).toBeLessThan(await top("Calls"));

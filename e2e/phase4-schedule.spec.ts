@@ -209,7 +209,7 @@ test.describe("admin schedule", () => {
   test("a phone month can add a show on an empty day", async ({ page }) => {
     await openAdmin(page, { shows: [show()], posts: [] }, 375);
     await page.getByRole("tab", { name: "Month" }).click();
-    await page.getByRole("button", { name: "New show on Thursday 24 December" }).click();
+    await page.getByRole("button", { name: "Add show on Thursday 24 December" }).click();
     await expect(page.getByLabel("Date", { exact: true })).toHaveValue("2026-12-24");
   });
 

@@ -79,6 +79,9 @@ export type ProviderUsage = {
 const isCount = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= 0;
 
+/** Usage is counted for every provider Euno knows; only those set up on the host are listed. */
+const onlySetUp = <T extends { readonly id: string }>(providers: readonly T[], setUp: unknown): readonly T[] => (Array.isArray(setUp) ? providers.filter((p) => setUp.includes(p.id)) : providers);
+
 /** Reads the admin usage answer: every provider that counts voice minutes, with its current limit. Null when the shape is wrong. */
 export function providersFromUsage(
   answer: unknown,
@@ -112,7 +115,7 @@ export function providersFromUsage(
       enabled: typeof enabled === "boolean" ? enabled : true,
     });
   }
-  return out;
+  return onlySetUp(out, field(answer, "voiceProviders"));
 }
 
 /** The providers in the order the admin set, then any provider not in that list (those are tried last). */
@@ -122,6 +125,13 @@ export function orderProviders<T extends { readonly id: string }>(
 ): readonly T[] {
   const first = priority.flatMap((id) => providers.filter((p) => p.id === id));
   return [...first, ...providers.filter((p) => !priority.includes(p.id))];
+}
+
+/** The order to save: the listed providers in their new order, in the places the saved order gives them, and the others (not set up) left where they are. */
+export function mergeOrder(saved: readonly string[], listed: readonly string[]): readonly string[] {
+  const queue = [...listed];
+  const merged = saved.map((id) => (listed.includes(id) ? (queue.shift() ?? id) : id));
+  return [...merged, ...queue];
 }
 
 /** Moves the item at `index` one place up (-1) or down (1). At either end it stays where it is. */

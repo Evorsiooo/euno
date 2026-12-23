@@ -139,7 +139,7 @@ export function moduleBackground(services: AppServices, modules: readonly Server
       if (background === undefined || !on.has(manifest.id)) continue;
       let run = runners.get(manifest.id);
       if (run === undefined) runners.set(manifest.id, (run = background.create(moduleContext(services, modules, undefined, { queue, vault }))));
-      await run().catch((error: unknown) => console.error(`euno: module ${manifest.id} background work failed`, error instanceof Error ? error.message : "unknown_error"));
+      await run().catch((error: unknown) => logError("module_background_failed", error, { module: manifest.id }));
     }
   };
 }

@@ -30,6 +30,17 @@ for (const folder of ["tests", "e2e"]) {
   }
 }
 for (const name of removed) rmSync(path.join("modules", name), { recursive: true });
+// The checks that walk every screen stay; only the modules' part of their stand-in goes.
+writeFileSync(
+  "e2e/stationModules.ts",
+  `import type { Screen } from "./stationMock";
+
+export const moduleAnswers: (get: (url: string, body: unknown) => Promise<unknown>) => Promise<void> = async () => {};
+export const MODULE_SCREENS: readonly Screen[] = [];
+export const MODULES_PAGE_SHOWS = "No modules yet";
+export const MODULE_ONLY_PATHS: readonly string[] = ["/admin/listeners", "/connect-ai"];
+`,
+);
 
 for (const [file, type, list] of [
   ["modules/server.ts", "ServerModule", "SERVER_MODULES"],

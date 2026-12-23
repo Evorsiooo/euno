@@ -14,6 +14,7 @@ import {
   limitsBody,
   moveItem,
   voiceGroupFromSettings,
+  mergeOrder,
   orderProviders,
   providerName,
   providerNote,
@@ -159,7 +160,7 @@ function Form({
         autoSwitch,
         pauseListenersWhenExhausted: pause,
         prepareAtPercent: Number(percent),
-        priority: order.map((d) => d.id),
+        priority: mergeOrder(group.priority, order.map((d) => d.id)),
       }),
     );
   };

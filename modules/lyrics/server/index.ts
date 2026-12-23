@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { hasPermission } from "../../../platform/contracts";
 import { defineRoute, jsonError, type RegisteredRoute } from "../../../worker/http/defineRoute";
+import { logError } from "../../../worker/http/log";
 import { moduleRateLimit, type ModuleContext, type ServerModule } from "../../serverTypes";
 import { lyricsManifest as manifest } from "../manifest";
 import { readLyrics, type LyricLine } from "../parse";
@@ -28,7 +29,7 @@ async function lookUp(context: ModuleContext, provider: LyricsProvider, id: stri
     return lines;
   } catch (error) {
     // The claim holds the next try back.
-    console.error("euno: lyrics lookup failed", error instanceof Error ? error.message : "unknown_error");
+    logError("lyrics_lookup_failed", error);
     return [];
   }
 }

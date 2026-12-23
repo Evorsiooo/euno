@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useGroup } from "../../../entities/settings/useGroup";
 import { field } from "../../../entities/session/json";
+import { Button } from "../../../shared/ui/button";
 import { SaveBar, useBaseline } from "../../../shared/ui/save-bar";
 import { SettingsPage } from "../../../shared/ui/settings-page";
 import { EmptyState } from "../../../shared/ui/states";
@@ -59,6 +60,10 @@ function Form({ initial, modules, saver, details }: { initial: readonly string[]
           <ModuleRow key={module.id} module={module} modules={modules} on={draft.includes(module.id)} savedOn={saved.baseline.includes(module.id)} onChange={(on) => change(module.id, on)} details={details} />
         ))}
       </ul>
+      {/* Every module starts switched off; the reset is saved like any other change. */}
+      <Button className="mt-3 self-start" disabled={draft.length === 0 || saver.saving} focusableWhenDisabled onClick={() => { saver.clearResult(); setDraft([]); }}>
+        Reset modules to defaults
+      </Button>
       <form onSubmit={submit} aria-label="Modules">
         <SaveBar
           result={saver.result}

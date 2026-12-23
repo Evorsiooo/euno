@@ -1,10 +1,20 @@
 import type { Database } from "../../contracts";
 
+/** One provider room a co-host was let into, with the provider's own id for them where it gives one. */
+export interface CohostRoom {
+  readonly providerId: string;
+  readonly roomRef: string;
+  readonly memberId: string | null;
+}
+
 export interface StudioCohost {
   readonly userId: string;
   /** The account's name, or null when it has no account here (signed in from outside). */
   readonly username: string | null;
 }
+
+/** More joins than one person makes in a show; the oldest are dropped. */
+const MAX_ROOMS = 50;
 
 /** Who is co-hosting (`studio_cohosts`). */
 export class SqlStudioCohostStore {
@@ -21,7 +31,8 @@ export class SqlStudioCohostStore {
        SELECT ?, ?, ?, ?, 0 WHERE (SELECT COUNT(*) FROM studio_cohosts
          WHERE channel_id = ? AND lease_epoch = ? AND user_id <> ? AND removed = 0 AND seen_at_utc_ms >= ?) < ?
        ON CONFLICT (channel_id, user_id) DO UPDATE SET
-         lease_epoch = excluded.lease_epoch, seen_at_utc_ms = excluded.seen_at_utc_ms, removed = 0
+         lease_epoch = excluded.lease_epoch, seen_at_utc_ms = excluded.seen_at_utc_ms, removed = 0,
+         voice_rooms = CASE WHEN studio_cohosts.lease_epoch = excluded.lease_epoch THEN studio_cohosts.voice_rooms END
        WHERE studio_cohosts.removed = 0 OR studio_cohosts.lease_epoch <> excluded.lease_epoch`,
       [channelId, userId, leaseEpoch, nowUtcMs, channelId, leaseEpoch, userId, goneBeforeUtcMs, max],
     );
@@ -54,8 +65,38 @@ export class SqlStudioCohostStore {
     await this.db.execute("UPDATE studio_cohosts SET removed = 1 WHERE channel_id = ? AND user_id = ? AND lease_epoch = ?", [channelId, userId, leaseEpoch]);
   }
 
-  /** The co-host left by themselves and may come back. */
+  /** Where a co-host has been let in. */
+  async rooms(channelId: string, userId: string, leaseEpoch: number): Promise<readonly CohostRoom[]> {
+    const result = await this.db.query<{ voice_rooms: string | null } & Record<string, unknown>>(
+      "SELECT voice_rooms FROM studio_cohosts WHERE channel_id = ? AND user_id = ? AND lease_epoch = ?",
+      [channelId, userId, leaseEpoch],
+    );
+    const stored = result.rows[0]?.voice_rooms;
+    return stored === null || stored === undefined ? [] : (JSON.parse(stored) as CohostRoom[]);
+  }
+
+  /**
+   * Keeps the room of a join just given, beside any earlier one: an older join can still be connected. `removed` when
+   * the DJ removed them while it was made, `left` when they left.
+   */
+  async noteRoom(channelId: string, userId: string, leaseEpoch: number, room: CohostRoom): Promise<"kept" | "removed" | "left"> {
+    const others = (await this.rooms(channelId, userId, leaseEpoch)).filter((old) => old.providerId !== room.providerId || old.memberId !== room.memberId);
+    const result = await this.db.execute("UPDATE studio_cohosts SET voice_rooms = ? WHERE channel_id = ? AND user_id = ? AND lease_epoch = ? AND removed = 0 AND seen_at_utc_ms > 0", [
+      JSON.stringify([...others, room].slice(-MAX_ROOMS)),
+      channelId,
+      userId,
+      leaseEpoch,
+    ]);
+    if (result.rowsWritten > 0) return "kept";
+    const row = await this.db.query<{ removed: number } & Record<string, unknown>>("SELECT removed FROM studio_cohosts WHERE channel_id = ? AND user_id = ? AND lease_epoch = ?", [channelId, userId, leaseEpoch]);
+    return row.rows[0]?.removed === 1 ? "removed" : "left";
+  }
+
+  /**
+   * The co-host left by themselves and may come back. The row stays, never seen, so a removal after they return still
+   * reaches the joins they had before.
+   */
   async leave(channelId: string, userId: string): Promise<void> {
-    await this.db.execute("DELETE FROM studio_cohosts WHERE channel_id = ? AND user_id = ? AND removed = 0", [channelId, userId]);
+    await this.db.execute("UPDATE studio_cohosts SET seen_at_utc_ms = 0 WHERE channel_id = ? AND user_id = ? AND removed = 0", [channelId, userId]);
   }
 }

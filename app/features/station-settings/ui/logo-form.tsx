@@ -4,6 +4,7 @@ import { refreshStation, useStation } from "../../../entities/station/station";
 import { Button } from "../../../shared/ui/button";
 import { Notice } from "../../../shared/ui/notice";
 import { PictureField, type PictureChoice } from "../../../shared/ui/picture-field";
+import { useUnsavedForm } from "../../../shared/ui/unsaved";
 
 /** The station has one logo (the server's owner id for it). */
 const OWNER = "station";
@@ -29,6 +30,7 @@ export function LogoForm() {
   const [choice, setChoice] = useState<PictureChoice>(null);
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<PictureOutcome | null>(null);
+  useUnsavedForm(choice !== null);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (choice === null || saving) return;

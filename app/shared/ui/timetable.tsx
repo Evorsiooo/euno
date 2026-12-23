@@ -118,7 +118,7 @@ function Heading({ column }: { column: TimetableColumn }) {
   return onNew === undefined ? (
     <div className={box}>{inner}</div>
   ) : (
-    <button type="button" aria-label={`New show on ${column.label}`} onClick={() => onNew()} className={cx(box, "hover:bg-control-hover")}>
+    <button type="button" aria-label={`${[column.heading, column.headingMore].filter(Boolean).join(" ")}: New show on ${column.label}`} onClick={() => onNew()} className={cx(box, "hover:bg-control-hover")}>
       {inner}
     </button>
   );

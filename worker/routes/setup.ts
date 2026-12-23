@@ -11,6 +11,7 @@ import type { LibraryRouteServices, LibraryRuntime } from "./library";
 import type { PlaylistRouteServices, PlaylistRuntime } from "./playlists";
 import type { SettingsRouteServices, SettingsRuntime } from "./settings";
 import type { UsageAdminServices, UsageRouteServices } from "./usage";
+import { logError } from "../http/log";
 
 /** What the checks may read. Later steps add what their own items need. */
 /** Whether a channel has ever gone on air, and whether its latest show is still marked live. */
@@ -93,7 +94,7 @@ async function checked(item: (typeof SETUP_ITEMS)[number], deps: SetupDeps): Pro
   try {
     return { id: item.id, done: await item.done(deps) };
   } catch (error) {
-    console.error(JSON.stringify({ event: "setup_check_failed", item: item.id, error: error instanceof Error ? error.message : "unknown_error" }));
+    logError("setup_check_failed", error, { item: item.id });
     return { id: item.id, done: null };
   }
 }

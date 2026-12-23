@@ -2,7 +2,7 @@ import { TextField } from "../../../shared/ui/field";
 import { NumberField } from "../../../shared/ui/number-field";
 import { SelectField } from "../../../shared/ui/select";
 import { Switch } from "../../../shared/ui/toggle";
-import type { Field, Form } from "../../../entities/settings/fields";
+import { RATE_PARTS, type Field, type Form } from "../../../entities/settings/fields";
 import { labelOf } from "../model/words";
 
 interface Props {
@@ -38,8 +38,17 @@ export function FieldBox({ group, field, form, bad, onChange }: Props) {
   if (field.kind === "rate") {
     return (
       <div className="grid min-w-0 grid-cols-1 gap-3 tablet:grid-cols-2">
-        {box(`${field.name}:maxRequests`, `${label}: most times`, "", true)}
-        {box(`${field.name}:windowSeconds`, `${label}: every (seconds)`, "", true)}
+        {RATE_PARTS.map((part) => (
+          <NumberField
+            key={part}
+            label={`${label}: ${part === "maxRequests" ? "most times" : "every (seconds)"}`}
+            name={`${group}-${field.name}:${part}`}
+            range={field.parts?.[part]}
+            checked={bad}
+            value={String(form[`${field.name}:${part}`] ?? "")}
+            onChange={(event) => onChange(`${field.name}:${part}`, event.target.value)}
+          />
+        ))}
       </div>
     );
   }

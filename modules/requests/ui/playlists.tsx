@@ -5,6 +5,7 @@ import { Button } from "../../../app/shared/ui/button";
 import { Skeleton } from "../../../app/shared/ui/loading";
 import { ResultNotice, type SaveResult } from "../../../app/shared/ui/result-notice";
 import { Checkbox } from "../../../app/shared/ui/toggle";
+import { useUnsavedForm } from "../../../app/shared/ui/unsaved";
 
 type Playlist = { readonly id: string; readonly name: string; readonly open: boolean };
 
@@ -14,6 +15,9 @@ const PATH = "/api/modules/requests/playlists";
 
 function Choices({ initial }: { initial: readonly Playlist[] }) {
   const [open, setOpen] = useState(() => new Set(initial.filter((p) => p.open).map((p) => p.id)));
+  const [saved, setSaved] = useState(() => new Set(open));
+  const dirty = open.size !== saved.size || [...open].some((id) => !saved.has(id));
+  useUnsavedForm(dirty);
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<SaveResult>(null);
   const change = (id: string, on: boolean) => {
@@ -24,8 +28,12 @@ function Choices({ initial }: { initial: readonly Playlist[] }) {
     event.preventDefault();
     setSaving(true);
     setResult(null);
+    const sent = new Set(open);
     sessionFetch(PATH, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ open: [...open] }), credentials: "same-origin" })
-      .then((response) => setResult(response.ok ? "saved" : "failed"))
+      .then((response) => {
+        if (response.ok) setSaved(sent);
+        setResult(response.ok ? "saved" : "failed");
+      })
       .catch(() => setResult("failed"))
       .finally(() => setSaving(false));
   };
@@ -34,7 +42,7 @@ function Choices({ initial }: { initial: readonly Playlist[] }) {
       {initial.map((playlist) => (
         <Checkbox key={playlist.id} label={playlist.name} checked={open.has(playlist.id)} onCheckedChange={(on) => change(playlist.id, on)} />
       ))}
-      <Button type="submit" className="self-start" disabled={saving}>
+      <Button type="submit" className="self-start" disabled={saving || !dirty} focusableWhenDisabled>
         Save playlists
       </Button>
       <ResultNotice result={result} />

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { VOICE_GROUP } from "../../platform/settings";
 import type { AppServices } from "../../worker/app";
 import { createStudioCohosts } from "../../worker/studioCohosts";
@@ -51,6 +51,43 @@ describe("studio co-hosts", () => {
     setLease({ holderId: "host", expiresAtUtcMs: NOW + 30_000, epoch: 2 });
     await voiceShows.joinAsDj("main", "host", "host");
     expect((await cohosts.join("main", "bo")).status).toBe("joined");
+  });
+
+  it("puts a removed co-host out of the provider's room, not only out of the list", async () => {
+    const { cohosts, voiceShows } = show();
+    const put = vi.spyOn(voiceShows, "removeFrom");
+    await voiceShows.joinAsDj("main", "host", "host");
+    const joined = await cohosts.join("main", "bo");
+    if (joined.status !== "joined") throw new Error("not joined");
+    await cohosts.remove("main", "host", "bo");
+    expect(put).toHaveBeenCalledWith(joined.join.providerId, joined.join.roomRef, { participantId: "bo", memberId: joined.join.memberId ?? null });
+  });
+
+  it("removes every join they had, also from before they left and came back", async () => {
+    const { cohosts, voiceShows } = show();
+    const put = vi.spyOn(voiceShows, "removeFrom");
+    await voiceShows.joinAsDj("main", "host", "host");
+    await cohosts.join("main", "bo");
+    await cohosts.leave("main", "bo");
+    expect(await cohosts.list("main", "host")).toEqual([]);
+    expect(put).not.toHaveBeenCalled();
+    await cohosts.join("main", "bo");
+    await cohosts.remove("main", "host", "bo");
+    expect(put).toHaveBeenCalled();
+  });
+
+  it("does not put out someone who only left while their join was being made", async () => {
+    const { cohosts, voiceShows } = show();
+    const put = vi.spyOn(voiceShows, "removeFrom");
+    await voiceShows.joinAsDj("main", "host", "host");
+    const join = voiceShows.joinAsCohost.bind(voiceShows);
+    vi.spyOn(voiceShows, "joinAsCohost").mockImplementation(async (channelId, userId) => {
+      const outcome = await join(channelId, userId);
+      await cohosts.leave(channelId, userId);
+      return outcome;
+    });
+    expect(await cohosts.join("main", "bo")).toEqual({ status: "ended" });
+    expect(put).not.toHaveBeenCalled();
   });
 
   it("stops at the admin's number, and frees the place of one who left or went quiet", async () => {

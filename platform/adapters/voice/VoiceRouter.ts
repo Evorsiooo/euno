@@ -287,6 +287,11 @@ export class VoiceRouter {
     );
   }
 
+  /** The providers that are set up on this host. */
+  providerIds(): readonly VoiceProviderId[] {
+    return [...this.byId.keys()];
+  }
+
   /** Puts someone out of a room. A provider that fails or cannot is logged: their join still runs out by itself. */
   async remove(providerId: VoiceProviderId, roomRef: string, member: RoomMember): Promise<void> {
     try {

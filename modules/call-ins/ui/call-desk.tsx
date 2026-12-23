@@ -44,7 +44,7 @@ function Row({ caller, act }: { caller: DeskCaller; act: Act }) {
       {/* One group, so the two buttons move to the next line together. */}
       <span className="flex gap-2">
         {caller.status === "waiting" ? (
-          <Button aria-label={`Put ${caller.name} on air`} onClick={() => act("air", { id: caller.id })}>
+          <Button aria-label={`Put on air: ${caller.name}`} onClick={() => act("air", { id: caller.id })}>
             Put on air
           </Button>
         ) : (
@@ -52,7 +52,7 @@ function Row({ caller, act }: { caller: DeskCaller; act: Act }) {
             {caller.muted ? "Unmute" : "Mute"}
           </Button>
         )}
-        <Button variant="end" aria-label={`End the call with ${caller.name}`} onClick={() => act("end", { id: caller.id })}>
+        <Button variant="end" aria-label={`End call with ${caller.name}`} onClick={() => act("end", { id: caller.id })}>
           End call
         </Button>
       </span>

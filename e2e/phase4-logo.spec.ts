@@ -28,3 +28,12 @@ test("a saved logo is uploaded and appears beside the station name", async ({ pa
   expect(calls).toEqual(["start", "attach"]);
   await expect(page.getByTestId("brand-row").locator("img")).toBeVisible();
 });
+
+test("a picture chosen and not saved is asked about before the page is left", async ({ page }) => {
+  await page.route("**/api/station-settings", (route) => json(route, { ok: true, logoUrl: null, settings: {} }));
+  await page.route("**/api/admin/settings/station", (route) => json(route, { ok: true, settings: { name: "Test FM", tagline: "", timeZone: "UTC", requestTimeoutSeconds: 15 } }));
+  await openPage(page, "/admin/settings/station", { width: 1280, height: 900 }, "light");
+  await page.getByLabel("Logo", { exact: true }).setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: PNG });
+  await page.getByRole("navigation", { name: "Main" }).first().getByRole("link", { name: "Overview" }).click();
+  await expect(page.getByRole("dialog", { name: "Leave without saving?" })).toBeVisible();
+});
