@@ -43,7 +43,8 @@ export interface RateLimitResult {
   readonly resetAtUtcMs: number;
 }
 
-export interface Coordinator {
+/** One live holder per channel, with fencing epochs. */
+export interface LeaseCoordinator {
   acquireLease(request: LeaseRequest): Promise<LeaseAcquireResult>;
   renewLease(request: LeaseRequest): Promise<LeaseAcquireResult>;
   releaseLease(channelId: string, holderId: string): Promise<boolean>;
@@ -51,5 +52,12 @@ export interface Coordinator {
   getLease(channelId: string): Promise<LeaseState | null>;
   /** Releases any active lease for `channelId` regardless of holder (admin override). */
   forceReleaseLease(channelId: string): Promise<boolean>;
+}
+
+/** Counts requests per key in a time window. */
+export interface RateLimiter {
   checkAndIncrementRateLimit(request: RateLimitRequest): Promise<RateLimitResult>;
 }
+
+/** What a host's coordinator offers: both, kept apart so code can ask for only the half it uses. */
+export interface Coordinator extends LeaseCoordinator, RateLimiter {}

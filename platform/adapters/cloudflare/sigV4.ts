@@ -1,3 +1,4 @@
+import { sha256Hex } from "../../contracts";
 import { sanitizeObjectKey } from "../../contracts";
 const textEncoder = new TextEncoder();
 
@@ -48,11 +49,6 @@ export function encodeS3Path(path: string): string {
 
 function toHex(bytes: ArrayBuffer): string {
   return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-async function sha256Hex(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", textEncoder.encode(value));
-  return toHex(digest);
 }
 
 async function hmacSha256(keyBytes: ArrayBuffer | Uint8Array, message: string): Promise<ArrayBuffer> {

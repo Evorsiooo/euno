@@ -380,7 +380,7 @@ Open review findings for step 3:
 - [ ] Long text and reduced motion on new blocks: added to the showcase (DG11)
 - [x] Node host: serves the built pages, compresses text or says the proxy must, Dockerfile mentions `CLIENT_ADDRESS_HEADER` (RM P2 step 8, R pr-90, R phase-2-final)
 - [ ] `/api/clock` request volume limited or reduced (RM P2 step 12) Reduced by two admin settings already: how many readings one sync takes (seed 3) and how old a reading may get (seed 5 minutes), so a playing listener asks about 3 times in 5 minutes, plus after a wake. No per-visitor limit: counting it would be a database write per call.
-- [ ] Coordinator contract separates leases and rate limits; cacheable routes and key derivation failures handled; duplicate helpers removed; adapter batch cap below 100 works (RM P2 step 12)
+- [ ] Coordinator contract separates leases and rate limits; cacheable routes and key derivation failures handled; duplicate helpers removed; adapter batch cap below 100 works (RM P2 step 12) Built: leases and rate limits are separate contracts, a failure to work out a limit is handled like a failing limiter, and there is one SHA-256 helper. Open: an adapter batch cap below 100.
 - [ ] Unverified limits settled or labelled: presigned `maxBytes`, Durable Object rows written, D1 batch size (RM P2 step 12) Built: labelled in [multi-host.md](architecture/multi-host.md), section 5.
 - [ ] A workerd test project; chaos spec without self-sent wake events; a diagnostics event and a last slow retry after the fifth failure (RM P2 step 12)
 - [ ] Webhook retry, geo-blocking header and transcoding choices recorded when their work starts (RM P2 step 12)

@@ -85,10 +85,11 @@ export async function enforceRateLimit<TBindings>(
   if (policy.mode !== "coordinator") {
     return null;
   }
-  const actorKey = await deps.deriveActorKey(request, principal, bindings);
-  const effective = (await deps.resolveRateLimit?.(policy.scope, policy)) ?? policy;
   let limit;
   try {
+    // Working out who is asking and which limit applies are part of limiting: a failure there counts the same.
+    const actorKey = await deps.deriveActorKey(request, principal, bindings);
+    const effective = (await deps.resolveRateLimit?.(policy.scope, policy)) ?? policy;
     limit = await deps.checkRateLimit(
       {
         key: `route:${policy.scope}:actor:${actorKey}`,

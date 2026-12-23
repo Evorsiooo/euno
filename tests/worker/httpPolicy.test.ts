@@ -294,3 +294,21 @@ describe("request body cap", () => {
     expect(JSON.stringify(await res.json())).not.toContain("secret");
   });
 });
+
+describe("a rate limit that cannot be worked out", () => {
+  it.each(["deriveActorKey", "resolveRateLimit"] as const)("answers 503 when %s fails", async (step) => {
+    const deps: RouteRuntimeDeps<B> = {
+      authenticate: async () => ({ authenticated: true, principal }),
+      checkRateLimit: async () => ({ allowed: true, remaining: 1, resetAtUtcMs: Date.now() }),
+      recheckPrincipal: async (p) => p,
+      resolveHttpPolicy: async () => POLICY,
+      deriveActorKey: async () => "k",
+      [step]: async () => {
+        throw new Error("down");
+      },
+    };
+    const app = new Hono<{ Bindings: B }>();
+    registerRoutes(app, [authedGet], deps);
+    expect((await req(app, "/api/private")).status).toBe(503);
+  });
+});
