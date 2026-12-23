@@ -74,6 +74,8 @@ export function useMessages(block: RefObject<HTMLElement | null>): { readonly st
   const changed = useCallback(({ added, removed }: Change) => {
     const until = Date.now() + lagMs.current;
     setOwn((now) => ({ added: [...now.added.filter((entry) => entry.until > Date.now()), ...(added === null ? [] : [{ message: added, until }])], removed: [...now.removed, ...removed] }));
+    // Someone is talking again, so replies are looked for at the usual pace.
+    setRound((n) => n + 1);
   }, []);
   const shown: ChatState = state.status === "ready" ? { status: "ready", messages: withOwn(state.messages, own, Date.now()) } : state;
   return { state: shown, retry, changed };

@@ -118,7 +118,7 @@ test("Back with unsaved changes asks, and after leaving the next Back goes furth
 test("Modules lists what the app ships with, switched off", async ({ page }) => {
   await page.route("**/api/admin/settings/modules", (route) => route.fulfill({ json: { ok: true, settings: { enabled: [] } } }));
   await openPage(page, "/admin/settings/modules", { width: 375 }, "light");
-  for (const name of ["Listener figures", "Reports", "Chat"]) await expect(page.getByRole("switch", { name, exact: true })).not.toBeChecked();
+  for (const name of ["Listener figures", "Reports", "Chat", "Call-ins"]) await expect(page.getByRole("switch", { name, exact: true })).not.toBeChecked();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 

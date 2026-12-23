@@ -3,6 +3,7 @@ import type {
   JoinDescriptor,
   JoinRequest,
   OpenRoomRequest,
+  RoomMember,
   VoiceCapabilities,
   VoiceTransport,
 } from "../../contracts";
@@ -140,6 +141,20 @@ export class DailyVoiceTransport implements VoiceTransport {
       expiresAtUtcMs,
       roomRef: request.roomRef,
     };
+  }
+
+  /** `eject` (https://docs.daily.co/reference/rest-api/rooms/eject, read 2026-12-23). `ban` stops them joining the room again. */
+  async removeParticipant(roomRef: string, { participantId }: RoomMember): Promise<void> {
+    const { name } = roomNameOf(nonEmpty(roomRef, "roomRef"));
+    await callProvider({
+      url: `${API_BASE}/rooms/${encodeURIComponent(name)}/eject`,
+      method: "POST",
+      headers: this.authHeaders,
+      body: { user_ids: [await userIdOf(nonEmpty(participantId, "participantId"))], ban: true },
+      tuning: await this.tuning(),
+      fetchFn: this.fetchFn,
+      okStatuses: [404],
+    });
   }
 
   async closeRoom(roomRef: string): Promise<void> {

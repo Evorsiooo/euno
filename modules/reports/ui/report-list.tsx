@@ -21,8 +21,9 @@ type Change = ReturnType<typeof useReports>["change"];
 function Row({ row, busy, change }: { row: ReportRow; busy: boolean; change: Change }) {
   return (
     <li className="flex min-w-0 flex-col gap-2 border-b border-line py-3 wide:flex-row wide:items-center wide:gap-4">
-      {row.subject === "" ? null : <Cover url={null} />}
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <div className="flex min-w-0 flex-1 items-start gap-3">
+        {row.subject === "" ? null : <Cover url={null} />}
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="flex min-w-0 flex-wrap items-center gap-2">
           <span className="font-semibold">{reasonOf(row)}</span>
           {row.muted ? <StatusBadge signal="warn">Sender muted</StatusBadge> : null}
@@ -32,6 +33,7 @@ function Row({ row, busy, change }: { row: ReportRow; busy: boolean; change: Cha
           {row.subject === "" ? null : `${row.subject} · `}
           <time dateTime={new Date(row.atUtcMs).toISOString()}>{new Date(row.atUtcMs).toLocaleString()}</time>
         </p>
+        </div>
       </div>
       <div className="flex flex-wrap gap-2">
         <Button disabled={busy} focusableWhenDisabled onClick={() => change("done", { id: row.id, done: !row.done })}>

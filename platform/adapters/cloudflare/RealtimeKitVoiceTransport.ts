@@ -2,6 +2,7 @@ import type {
   JoinDescriptor,
   JoinRequest,
   OpenRoomRequest,
+  RoomMember,
   ParticipantRole,
   VoiceCapabilities,
   VoiceTransport,
@@ -134,7 +135,9 @@ export class RealtimeKitVoiceTransport implements VoiceTransport {
     if (token === null) {
       throw new VoiceTransportError("bad_response", "add participant: data.token missing");
     }
+    const memberId = str(data, "id");
     return {
+      ...(memberId === null ? {} : { memberId }),
       providerId: this.providerId,
       clientKind: "cloudflare-realtimekit",
       endpoint: null,
@@ -142,6 +145,17 @@ export class RealtimeKitVoiceTransport implements VoiceTransport {
       expiresAtUtcMs,
       roomRef,
     };
+  }
+
+  /**
+   * Kicks one person from the running session
+   * (https://developers.cloudflare.com/api/resources/realtime_kit/subresources/active-session/methods/kick_participants,
+   * read 2026-12-23). Whether their token can bring them back is UNKNOWN.
+   */
+  async removeParticipant(roomRef: string, { memberId }: RoomMember): Promise<void> {
+    if (memberId === null) return;
+    const room = encodeURIComponent(nonEmpty(roomRef, "roomRef"));
+    await this.call(`${this.meetingsUrl}/${room}/active-session/kick`, "POST", { participant_ids: [memberId] }, await this.tuning());
   }
 
   /**

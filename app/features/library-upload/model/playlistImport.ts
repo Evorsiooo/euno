@@ -122,7 +122,7 @@ function leftOut(report: ImportReport): readonly string[] {
   const { missing, repeats, skipped } = report;
   if (missing.length > 0) lines.push(`Skipped ${missing.length} ${plural(missing.length, "entry", "entries")} with no matching file: ${missing.slice(0, 5).join(", ")}${missing.length > 5 ? " and more" : ""}.`);
   const { unavailable = [] } = report;
-  if (unavailable.length > 0) lines.push(`Skipped ${unavailable.length} ${plural(unavailable.length, "entry", "entries")} whose file was already in the Library or could not be added: ${unavailable.slice(0, 5).join(", ")}${unavailable.length > 5 ? " and more" : ""}.`);
+  if (unavailable.length > 0) lines.push(`Skipped ${unavailable.length} ${plural(unavailable.length, "entry", "entries")} whose file could not be added: ${unavailable.slice(0, 5).join(", ")}${unavailable.length > 5 ? " and more" : ""}.`);
   if (repeats > 0) lines.push(`Left out ${repeats} repeated ${plural(repeats, "entry", "entries")}.`);
   if (skipped > 0) lines.push(`Skipped ${skipped} web ${plural(skipped, "address", "addresses")} or empty ${plural(skipped, "line", "lines")}.`);
   if (report.truncated) lines.push("The file had more entries than the limit; the rest were not read.");

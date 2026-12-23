@@ -9,6 +9,7 @@ import type { FileRow, UploadLimits } from "./types";
 import { putBytes, uploadApi } from "./uploadApi";
 import type { ImportLimits } from "./playlistImport";
 import { ImportBook } from "./importBook";
+import { addAndWait, type AddOne } from "./addAndWait";
 import { albumLookup } from "./catalog";
 import { DEFAULT_PREPARE_ANALYSIS_OPTIONS } from "../../../../core";
 import { sessionFetch } from "../../../entities/session/sessionFetch";
@@ -80,6 +81,8 @@ export function useUploadQueue(onAdded: () => void): {
   /** One short report (a few lines) per playlist file that was brought in. */
   readonly reports: readonly (readonly string[])[];
   readonly add: (files: readonly File[]) => void;
+  /** Adds one file and waits for how it ended; the row is dropped then, so a long run keeps no audio in memory. */
+  readonly addOne: AddOne;
   readonly retry: (id: string) => void;
   readonly retryAll: () => void;
   readonly cancel: () => void;
@@ -160,6 +163,7 @@ export function useUploadQueue(onAdded: () => void): {
       const lists = files.filter(isPlaylist);
       if (lists.length > 0) book.add(lists, ids, audio.map((file) => file.name));
     },
+    addOne: (file, signal) => addAndWait(queue.queue, file, signal),
     retry: (id) => queue.queue.retry(id),
     retryAll: () => queue.queue.retryAllFailed(),
     cancel: () => queue.queue.cancel(),

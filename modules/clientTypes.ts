@@ -14,6 +14,11 @@ export type ModuleSlotProps = {
   readonly positionMs?: (() => number | null) | undefined;
   /** False where the player runs below full quality, so a part can leave itself out. */
   readonly fullQuality?: boolean;
+  /**
+   * Adds one audio file to the Library the way Add tracks does, for a module whose manifest asks for `library.add`
+   * (given on the Modules page only).
+   */
+  readonly addTrack?: (file: File, signal: AbortSignal) => Promise<{ readonly trackId: string; readonly added: boolean } | { readonly failed: string }>;
 };
 
 export interface ClientModule {

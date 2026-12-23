@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { cohostApi } from "../../app/features/studio/model/cohostApi";
-import { createDailyPublisher } from "../../app/features/studio/model/publish/daily";
+import { createDailyPublisher } from "../../app/entities/voice/publish/daily";
 import type { VoiceJoin } from "../../app/entities/voice/join";
 
 const removed = vi.fn();

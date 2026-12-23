@@ -2,6 +2,7 @@ import type {
   JoinDescriptor,
   JoinRequest,
   OpenRoomRequest,
+  RoomMember,
   VoiceCapabilities,
   VoiceTransport,
 } from "../../contracts";
@@ -128,6 +129,20 @@ export class LiveKitVoiceTransport implements VoiceTransport {
       method: "POST",
       headers: { authorization: `Bearer ${await this.sign({ video: { roomCreate: true } })}` },
       body: { room },
+      tuning: await this.tuning(),
+      fetchFn: this.fetchFn,
+      okStatuses: [404],
+    });
+  }
+
+  /** `RemoveParticipant` (https://docs.livekit.io/reference/other/roomservice-api.md, read 2026-12-23). LiveKit Cloud also revokes the token. */
+  async removeParticipant(roomRef: string, { participantId }: RoomMember): Promise<void> {
+    const room = nonEmpty(roomRef, "roomRef");
+    await callProvider({
+      url: `${this.httpUrl}/twirp/livekit.RoomService/RemoveParticipant`,
+      method: "POST",
+      headers: { authorization: `Bearer ${await this.sign({ video: { roomAdmin: true, room } })}` },
+      body: { room, identity: nonEmpty(participantId, "participantId") },
       tuning: await this.tuning(),
       fetchFn: this.fetchFn,
       okStatuses: [404],
