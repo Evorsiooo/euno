@@ -3,9 +3,9 @@ import { hasPermission, sha256Hex, type SessionPrincipal } from "../../../platfo
 import { defineRoute, jsonError, type RegisteredRoute } from "../../../worker/http/defineRoute";
 import { moduleRateLimit, type ModuleContext, type ServerModule } from "../../serverTypes";
 import { callInsModuleManifest as manifest } from "../manifest";
-import { currentCallers, endCall, takingCalls } from "./calls";
+import { currentCallers, endCall, joinFor, takingCalls } from "./calls";
 import { callInsSettings as settings } from "./settings";
-import { addCaller, airCaller, CALL_MIGRATIONS, findCaller, keepRoom, muteCaller, setDeskOpen, touchCaller, type Caller } from "./store";
+import { addCaller, airCaller, CALL_MIGRATIONS, findCaller, muteCaller, setDeskShow, touchCaller, type Caller } from "./store";
 
 const PREFIX = manifest.apiPrefix;
 const id = z.string().uuid();
@@ -16,12 +16,10 @@ const ok = (body: object = {}) => Response.json({ ok: true, ...body }, { headers
 const gone = () => jsonError(404, "NOT_FOUND", "Not found");
 const refused = () => jsonError(409, "CONFLICT", "Calls are not being taken");
 
-/** The caller behind an id and key, or null. Rows of people who left are not revived. */
+/** The caller behind an id and key whose call is still going, or null. */
 async function callerOf(context: ModuleContext, input: { id: string; key: string }, now: number): Promise<Caller | null> {
-  const { goneSeconds } = await context.readSettings(settings);
-  const caller = await findCaller(context.database, input.id);
-  if (caller === null || caller.keyHash !== (await sha256Hex(input.key))) return null;
-  return now - caller.seenMs > goneSeconds * 1_000 ? null : caller;
+  const caller = (await currentCallers(context, now)).find((other) => other.id === input.id);
+  return caller === undefined || caller.keyHash !== (await sha256Hex(input.key)) ? null : caller;
 }
 
 function openRoute<TBindings>(context: ModuleContext): RegisteredRoute<TBindings> {
@@ -54,12 +52,13 @@ function askRoute<TBindings>(context: ModuleContext): RegisteredRoute<TBindings>
       const values = await context.readSettings(settings);
       if (input.name.length > values.nameMaxLength) return jsonError(400, "INVALID_INPUT", "Invalid request parameters");
       const now = Date.now();
-      if (!(await takingCalls(context))) return refused();
+      const show = (await context.voice?.show()) ?? null;
+      if (show === null || !(await takingCalls(context))) return refused();
       const waiting = (await currentCallers(context, now)).filter((caller) => caller.status === "waiting");
       if (waiting.length >= values.maxWaiting) return refused();
       const caller = { id: crypto.randomUUID(), key: crypto.randomUUID() };
-      await addCaller(context.database, { id: caller.id, keyHash: await sha256Hex(caller.key), name: input.name }, now - values.goneSeconds * 1_000, now);
-      return ok({ ...caller, pollSeconds: values.callerPollSeconds });
+      await addCaller(context.database, { id: caller.id, showId: show.id, keyHash: await sha256Hex(caller.key), name: input.name }, now - values.goneSeconds * 1_000, now);
+      return ok({ ...caller, pollSeconds: values.callerPollSeconds, renewBeforeSeconds: values.renewBeforeSeconds });
     },
   });
 }
@@ -75,22 +74,19 @@ function callerRoutes<TBindings>(context: ModuleContext): readonly RegisteredRou
         const caller = await callerOf(context, input, now);
         if (caller === null) return ok({ status: "ended", muted: false, providerId: null });
         await touchCaller(context.database, caller.id, now);
-        // Asked on their behalf too, so a call that is too long ends even with no Studio open.
-        const still = (await currentCallers(context, now)).some((other) => other.id === caller.id);
-        const providerId = caller.status === "air" && context.voice !== null ? await context.voice.liveProvider() : null;
-        return ok({ status: still ? caller.status : "ended", muted: caller.muted, providerId });
+        const providerId = caller.status === "air" ? (((await context.voice?.show()) ?? null)?.providerId ?? null) : null;
+        return ok({ status: caller.status, muted: caller.muted, providerId });
       },
     }),
     defineRoute({
       ...shared,
       path: `${PREFIX}/join`,
       handler: async ({ input }) => {
-        const caller = await callerOf(context, input, Date.now());
-        if (caller === null || caller.status !== "air" || context.voice === null) return refused();
-        const join = await context.voice.join(caller.id);
-        if (join === null) return refused();
-        await keepRoom(context.database, caller.id, { providerId: join.providerId, roomRef: join.roomRef, memberId: join.memberId ?? null });
-        return ok({ join });
+        const now = Date.now();
+        const caller = await callerOf(context, input, now);
+        if (caller === null || caller.status !== "air") return refused();
+        const join = await joinFor(context, caller, now);
+        return join === null ? refused() : ok({ join });
       },
     }),
     defineRoute({
@@ -98,7 +94,7 @@ function callerRoutes<TBindings>(context: ModuleContext): readonly RegisteredRou
       path: `${PREFIX}/leave`,
       handler: async ({ input }) => {
         const caller = await callerOf(context, input, Date.now());
-        if (caller !== null) await endCall(context, caller);
+        if (caller !== null) await endCall(context, caller.id);
         return ok();
       },
     }),
@@ -122,7 +118,7 @@ function deskRoutes<TBindings>(context: ModuleContext): readonly RegisteredRoute
       inputSchema: z.object({}),
       handler: async () => {
         const { deskPollSeconds } = await context.readSettings(settings);
-        const live = context.voice !== null && (await context.voice.liveProvider()) !== null;
+        const live = (((await context.voice?.show()) ?? null)?.providerId ?? null) !== null;
         const open = await takingCalls(context);
         const callers = (await currentCallers(context, Date.now())).map(({ id: callerId, name, status, muted }) => ({ id: callerId, name, status, muted }));
         return ok({ live, open, callers, deskPollSeconds });
@@ -136,10 +132,11 @@ function deskRoutes<TBindings>(context: ModuleContext): readonly RegisteredRoute
       inputSchema: z.object({ open: z.boolean() }),
       audit: ({ input }) => audit(input.open ? "started taking calls" : "stopped taking calls")(),
       handler: async ({ input }) => {
-        if (input.open && (context.voice === null || (await context.voice.liveProvider()) === null)) return refused();
-        await setDeskOpen(context.database, input.open);
+        const show = (await context.voice?.show()) ?? null;
+        if (input.open && (show === null || show.providerId === null)) return refused();
+        await setDeskShow(context.database, input.open && show !== null ? show.id : null);
         // Switching off sends the waiting away; a call already on air goes on until it is ended.
-        if (!input.open) for (const caller of await currentCallers(context, Date.now())) if (caller.status === "waiting") await endCall(context, caller);
+        if (!input.open) for (const caller of await currentCallers(context, Date.now())) if (caller.status === "waiting") await endCall(context, caller.id);
         return ok();
       },
     }),
@@ -175,7 +172,7 @@ function deskRoutes<TBindings>(context: ModuleContext): readonly RegisteredRoute
       handler: async ({ input }) => {
         const caller = await findCaller(context.database, input.id);
         if (caller === null || caller.status === "ended") return gone();
-        await endCall(context, caller);
+        await endCall(context, caller.id);
         return ok();
       },
     }),

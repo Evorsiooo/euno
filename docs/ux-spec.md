@@ -258,7 +258,8 @@ Decided 2026-12-23. A module adds to screens that already exist. It never adds a
 | Now playing dialog, under the controls | things about the track playing | `player.belowControls` |
 | A replay's page, under its tracks | the same, for a replay | `replay.details` |
 | Home, after the station's own blocks | things a listener does | `station.homeBlock` |
-| Studio Live page: on the live desk under the jingle pads, and above the schedule while off air | what a DJ handles during a show | `studio.panel` |
+| Studio Live page: on the live desk directly under On air, and above the schedule while off air | what concerns who is on air | `studio.onair` |
+| Studio Live page: on the live desk under the music, and above the schedule while off air | the rest of what a DJ handles during a show | `studio.panel` |
 | Admin **Listeners** page | what listeners did or sent | `admin.listeners` |
 | Library, under the open track's details | things that belong to one track | `library.track` |
 | The module's part of Settings, Modules | setup that is not a plain number | `admin.tab` |

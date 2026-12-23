@@ -9,7 +9,7 @@ import { StudioSchedule } from "../studio-schedule";
 export function LivePage({ search, onNavigate }: Addressed) {
   const session = useSession();
   const signedIn = session.status === "signed-in" ? session : null;
-  return <LiveScreen isAdmin={signedIn?.role === "admin"} name={signedIn?.username ?? "You"} panels={<ModuleSlot id="studio.panel" />} schedule={
+  return <LiveScreen isAdmin={signedIn?.role === "admin"} name={signedIn?.username ?? "You"} onAir={<ModuleSlot id="studio.onair" />} panels={<ModuleSlot id="studio.panel" />} schedule={
         <>
           <StudioSchedule onNavigate={onNavigate} />
           <PastShows path="/studio" search={search} onNavigate={onNavigate} />

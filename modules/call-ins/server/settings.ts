@@ -17,9 +17,12 @@ export const callInsSettings = defineGroup("module-call-ins", "admin", {
   deskPollSeconds: int(5, 2, 60),
   /** How often Home looks whether the show is taking calls. */
   openPollSeconds: int(30, 10, 600),
+  /** A caller's way into the voice room is replaced this long before it runs out. */
+  renewBeforeSeconds: int(30, 5, 300),
   /** Seconds that answer is shared between listeners. */
   cacheSeconds: int(10, 0, 60),
   ask: rate(5, 600),
-  caller: rate(60, 60),
+  /** Per address: several callers can share one. */
+  caller: rate(300, 60),
   desk: rate(60, 60),
 });

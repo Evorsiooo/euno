@@ -141,6 +141,7 @@ export type FrameSlotId = keyof typeof FRAME_SLOTS;
 export const MODULE_SLOT_HOSTS: Readonly<Record<UiSlotId, ShellId>> = {
   "player.belowControls": "public",
   "station.homeBlock": "public",
+  "studio.onair": "studio",
   "studio.panel": "studio",
   "admin.listeners": "admin",
   "admin.tab": "admin",

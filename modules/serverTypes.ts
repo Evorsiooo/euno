@@ -15,8 +15,8 @@ export interface ModuleQueue {
 
 /** The live show's voice room, for a module that brings someone into it (call-ins). */
 export interface ModuleVoice {
-  /** The voice service the running show is on, or null when no show can take another voice. */
-  readonly liveProvider: () => Promise<string | null>;
+  /** The running show, or null. `providerId` is its voice service, null while it cannot take another voice. */
+  readonly show: () => Promise<{ readonly id: string; readonly providerId: string | null } | null>;
   /** A join that lets this person speak in the running show, or null when there is none to give. */
   readonly join: (participantId: string) => Promise<JoinDescriptor | null>;
   readonly remove: (providerId: string, roomRef: string, member: RoomMember) => Promise<void>;

@@ -26,9 +26,6 @@ export type CallDeps = {
   readonly setTimer?: (work: () => void, ms: number) => () => void;
 };
 
-/** A join is renewed this long before it runs out. */
-const RENEW_BEFORE_MS = 30_000;
-
 export function createCall(deps: CallDeps) {
   const { now = Date.now, setTimer = (work, ms) => ((id) => () => clearTimeout(id))(setTimeout(work, ms)) } = deps;
   let state: CallState = { step: "idle" };
@@ -38,6 +35,9 @@ export function createCall(deps: CallDeps) {
   let stopTimer: (() => void) | null = null;
   /** Grows with every start and end, so a late answer from an earlier call is dropped. */
   let run = 0;
+  /** Connections that failed in a row, and how many looks to sit out before the next try. */
+  let failures = 0;
+  let sitOut = 0;
   const listeners = new Set<() => void>();
 
   const set = (next: CallState) => {
@@ -57,14 +57,26 @@ export function createCall(deps: CallDeps) {
     mic?.stop();
     mic = null;
     ticket = null;
+    failures = 0;
+    sitOut = 0;
     set(next);
+  };
+
+  /** Each failure in a row waits one look longer than the one before. */
+  const failed = () => {
+    failures += 1;
+    sitOut = failures;
   };
 
   const connect = async (mine: number, held: Ticket): Promise<void> => {
     const join = await deps.join(held);
-    if (run !== mine || join === null || mic === null) return;
+    if (run !== mine || mic === null) return;
+    if (join === null) return failed();
+    // The same join again means there is nothing newer to move to.
+    if (room?.join.token === join.token) return;
     const publisher = await deps.loadPublisher(join.clientKind).catch(() => null);
-    if (run !== mine || publisher === null) return;
+    if (run !== mine) return;
+    if (publisher === null) return failed();
     leaveRoom();
     const next = { join, publisher };
     room = next;
@@ -72,8 +84,10 @@ export function createCall(deps: CallDeps) {
       await publisher.connect(join, mic, () => {
         if (room === next) leaveRoom();
       });
+      failures = 0;
     } catch {
       if (room === next) room = null;
+      failed();
     }
     if (run !== mine) void publisher.disconnect().catch(() => undefined);
   };
@@ -81,7 +95,9 @@ export function createCall(deps: CallDeps) {
   const onAir = async (mine: number, held: Ticket, found: Mine): Promise<void> => {
     if (mic !== null) mic.enabled = !found.muted;
     const moved = room !== null && found.providerId !== null && found.providerId !== room.join.providerId;
-    if (room === null || moved || now() >= room.join.expiresAtUtcMs - RENEW_BEFORE_MS) await connect(mine, held);
+    const due = room === null || moved || now() >= room.join.expiresAtUtcMs - held.renewBeforeSeconds * 1_000;
+    if (sitOut > 0) sitOut -= 1;
+    else if (due) await connect(mine, held);
     if (run === mine) set({ step: "air", muted: found.muted, connected: room !== null });
   };
 

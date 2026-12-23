@@ -15,9 +15,9 @@ function setup(over: Partial<CallDeps> = {}) {
   const leave = vi.fn();
   const call = createCall({
     microphone: () => Promise.resolve(track as unknown as MediaStreamTrack),
-    ask: () => Promise.resolve({ id: "i", key: "k", pollSeconds: 3 }),
+    ask: () => Promise.resolve({ id: "i", key: "k", pollSeconds: 3, renewBeforeSeconds: 30 }),
     mine: () => Promise.resolve(answer),
-    join: () => Promise.resolve({ providerId: answer.providerId ?? "a", clientKind: "x", endpoint: null, token: "t", roomRef: "r", expiresAtUtcMs: 10_000_000 }),
+    join: () => Promise.resolve({ providerId: answer.providerId ?? "a", clientKind: "x", endpoint: null, token: answer.providerId ?? "a", roomRef: "r", expiresAtUtcMs: 10_000_000 }),
     leave,
     loadPublisher: () => Promise.resolve(publisher),
     onAir,
@@ -58,6 +58,20 @@ describe("a caller's call", () => {
     expect(t.onAir).toHaveBeenLastCalledWith(false);
   });
 
+  it("waits longer after each failed connection", async () => {
+    const t = setup();
+    t.publisher.connect.mockImplementation(() => Promise.reject(new Error("no")));
+    await t.call.start("Mina");
+    const air = { status: "air", muted: false, providerId: "a" } as const;
+    const tries: number[] = [];
+    for (let look = 1; look <= 6; look += 1) {
+      await t.next(air);
+      tries.push(t.publisher.connect.mock.calls.length);
+    }
+    expect(tries).toEqual([1, 1, 2, 2, 2, 3]);
+    expect(t.call.state()).toEqual({ step: "air", muted: false, connected: false });
+  });
+
   it("does not join the queue without a microphone, and tells the server when the caller leaves", async () => {
     const ask = vi.fn(() => Promise.resolve(null));
     const none = setup({ microphone: () => Promise.reject(new Error("no")), ask });
@@ -67,7 +81,7 @@ describe("a caller's call", () => {
     const t = setup();
     await t.call.start("Mina");
     t.call.hangUp();
-    expect(t.leave).toHaveBeenCalledWith({ id: "i", key: "k", pollSeconds: 3 });
+    expect(t.leave).toHaveBeenCalledWith({ id: "i", key: "k", pollSeconds: 3, renewBeforeSeconds: 30 });
     expect(t.track.stop).toHaveBeenCalled();
   });
 });

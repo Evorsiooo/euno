@@ -246,13 +246,14 @@ export class VoiceShowService {
     return this.logged("caller join", () => this.runGuestJoin(channelId, participantId, "guest"));
   }
 
-  /** The provider of the running show while it has room for more voices, or null. */
-  liveProvider(channelId: string): Promise<string | null> {
+  /** The running show, or null. `providerId` is null while it cannot take another voice. */
+  currentShow(channelId: string): Promise<{ readonly id: string; readonly providerId: string | null } | null> {
     return this.logged("live look", async () => {
       const { sessionIdleSeconds } = await this.voiceSettings();
       const stored = await this.liveShow(channelId, sessionIdleSeconds);
       if (stored === null || stored.state.activeProviderId === null) return null;
-      return (await this.options.router.plan(stored.state)).listenersPaused ? null : stored.state.activeProviderId;
+      const paused = (await this.options.router.plan(stored.state)).listenersPaused;
+      return { id: stored.state.sessionId, providerId: paused ? null : stored.state.activeProviderId };
     });
   }
 

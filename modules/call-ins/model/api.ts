@@ -27,14 +27,15 @@ export async function readOpen(signal: AbortSignal): Promise<{ readonly open: bo
   return typeof open === "boolean" && typeof seconds === "number" ? { open, seconds: Math.max(1, seconds) } : null;
 }
 
-export type Ticket = { readonly id: string; readonly key: string; readonly pollSeconds: number };
+export type Ticket = { readonly id: string; readonly key: string; readonly pollSeconds: number; readonly renewBeforeSeconds: number };
 
 export async function askToCall(name: string, signal: AbortSignal): Promise<Ticket | null> {
   const body = await bodyOf(withBotCheck((headers) => timedFetch(`${BASE}/ask`, { ...post({ name }, headers), signal }), signal));
   const id = field(body, "id");
   const key = field(body, "key");
   const seconds = field(body, "pollSeconds");
-  return typeof id === "string" && typeof key === "string" && typeof seconds === "number" ? { id, key, pollSeconds: Math.max(1, seconds) } : null;
+  const renew = field(body, "renewBeforeSeconds");
+  return typeof id === "string" && typeof key === "string" && typeof seconds === "number" && typeof renew === "number" ? { id, key, pollSeconds: Math.max(1, seconds), renewBeforeSeconds: renew } : null;
 }
 
 export type Mine = { readonly status: "waiting" | "air" | "ended"; readonly muted: boolean; readonly providerId: string | null };

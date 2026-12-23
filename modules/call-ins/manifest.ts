@@ -12,6 +12,6 @@ export const callInsModuleManifest: ModuleManifest = {
   apiPrefix: "/api/modules/call-ins",
   uiSlots: [
     { slotId: "station.homeBlock", componentId: "caller", title: "Call the show", order: 20 },
-    { slotId: "studio.panel", componentId: "desk", title: "Calls", order: 20 },
+    { slotId: "studio.onair", componentId: "desk", title: "Calls", order: 20 },
   ],
 };

@@ -7,7 +7,7 @@ import { createApp } from "../../worker/app";
 import { parseAppConfig } from "../../worker/config";
 import { moduleMigrations } from "../../worker/modules";
 import { makeServices } from "../worker/support/services";
-import { rig } from "../worker/support/voiceRig";
+import { NOW, rig } from "../worker/support/voiceRig";
 
 const ORIGIN = "https://euno.test";
 const SESSION = "euno-session-secret-0123456789abcdef";
@@ -103,6 +103,55 @@ describe("call-ins", () => {
     expect(await t.mine(gone)).toMatchObject({ status: "ended" });
     expect(await t.mine(stays)).toMatchObject({ status: "ended" });
     expect(t.removed).toHaveBeenCalledTimes(1);
+    expect((await t.desk()).callers).toEqual([]);
+  });
+
+  it("removes a caller who stopped asking, even once their place is taken", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const t = await station();
+    await t.goLive();
+    const mina = await t.ask("Mina");
+    await t.dj("air", { id: mina.id });
+    await t.call("join", { id: mina.id, key: mina.key });
+    vi.advanceTimersByTime((callInsSettings.defaults.goneSeconds + 1) * 1_000);
+    await t.ask("Lee");
+    expect(t.removed).toHaveBeenCalledWith("a", expect.any(String), { participantId: mina.id, memberId: null });
+    expect((await t.desk()).callers.map((c) => c.name)).toEqual(["Lee"]);
+  });
+
+  it("gives one join however often it is asked, and takes out a caller ended while joining", async () => {
+    // The test voice service counts time from its own clock.
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+    const t = await station();
+    await t.goLive();
+    const mina = await t.ask("Mina");
+    await t.dj("air", { id: mina.id });
+    const real = t.service.joinAsCaller.bind(t.service);
+    const joins = vi.spyOn(t.service, "joinAsCaller");
+    const token = async () => (await (await t.call("join", { id: mina.id, key: mina.key })).json<{ join: { token: string } }>()).join.token;
+    expect(await token()).toBe(await token());
+    expect(joins).toHaveBeenCalledTimes(1);
+    const lee = await t.ask("Lee");
+    await t.dj("end", { id: mina.id });
+    await t.dj("air", { id: lee.id });
+    t.removed.mockClear();
+    joins.mockImplementation(async (channel, participant) => {
+      await t.dj("end", { id: participant });
+      return real(channel, participant);
+    });
+    expect((await t.call("join", { id: lee.id, key: lee.key })).status).toBe(409);
+    expect(t.removed).toHaveBeenCalledWith("a", expect.any(String), { participantId: lee.id, memberId: null });
+  });
+
+  it("ends every call with the show, and the next show starts with calls off", async () => {
+    const t = await station();
+    await t.goLive();
+    const mina = await t.ask("Mina");
+    await t.service.end("default");
+    await t.service.joinAsDj("default", "dj-1", "host");
+    expect(await t.open()).toBe(false);
+    expect(await t.mine(mina)).toMatchObject({ status: "ended" });
+    expect((await t.desk()).callers).toEqual([]);
   });
 
   it("has a component for every slot", async () => {
