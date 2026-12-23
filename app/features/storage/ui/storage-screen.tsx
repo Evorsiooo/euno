@@ -78,7 +78,7 @@ function CapForm({ initial, rules, saver, main }: { rules: GroupRules; initial: 
   const edit = () => saver.clearResult();
   const defaults = parseSettings(rules.defaults);
   return (
-    <form onSubmit={submit} noValidate aria-label="Storage limits" className="flex min-w-0 flex-col gap-3">
+    <form onSubmit={submit} noValidate aria-label="Storage limits" className={`flex min-w-0 flex-col gap-3 ${main ? "" : "pt-4"}`}>
       {main ? (
         <>
           <Switch label="Take new uploads" checked={on} onCheckedChange={(next) => (edit(), setOn(next))} />

@@ -4,6 +4,24 @@ import { previewStyle } from "../model/previewStyle";
 
 const STYLE_ID = "look-preview";
 
+/**
+ * Puts the draft's theme on the previewed page the way the station's own is put there, and keeps it there: that page
+ * sets the saved theme again when its settings arrive. Returns how to stop.
+ */
+function showTheme(page: Document, theme: Appearance["themeDefault"]): () => void {
+  const root = page.documentElement;
+  const wanted = theme === "system" ? null : theme;
+  const apply = () => {
+    if (root.getAttribute("data-theme") === wanted) return;
+    if (wanted === null) root.removeAttribute("data-theme");
+    else root.setAttribute("data-theme", wanted);
+  };
+  apply();
+  const watch = new MutationObserver(apply);
+  watch.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+  return () => watch.disconnect();
+}
+
 /** The public Home as visitors would see it with this draft, before it is saved (ux-spec 6.2). It can be looked at, not used. */
 export function HomePreview({ look }: { look: Appearance }) {
   const frame = useRef<HTMLIFrameElement>(null);
@@ -13,6 +31,7 @@ export function HomePreview({ look }: { look: Appearance }) {
     if (page === null || page === undefined || loaded === 0) return;
     const style = page.getElementById(STYLE_ID) ?? page.head.appendChild(Object.assign(page.createElement("style"), { id: STYLE_ID }));
     style.textContent = previewStyle(look);
+    return showTheme(page, look.themeDefault);
   }, [look, loaded]);
   return (
     <div className="flex min-w-0 flex-col gap-1">

@@ -71,6 +71,7 @@ test.describe("Appearance page", () => {
     // What the page inside the frame really shows, not the text of the style that was added.
     const shown = () => preview.locator("html").evaluate((root) => ({ scheme: getComputedStyle(root).colorScheme, font: getComputedStyle(root).getPropertyValue("--font-display") }));
     await expect.poll(async () => (await shown()).scheme).toBe("dark");
+    await expect(preview.locator("html")).toHaveAttribute("data-theme", "dark");
     expect((await shown()).font).toContain("system-ui");
     // Nothing is saved by looking.
     expect(mock.puts).toEqual([]);

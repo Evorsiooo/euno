@@ -57,7 +57,7 @@ export function makeLibraryRuntime(deps: LibraryDeps): LibraryRuntime {
       if (audio === null) return "not_found";
       if (deps.storage === null) return "unavailable";
       try {
-        await deps.storage.refresh?.();
+        await deps.storage.refresh?.([audio.targetId]);
         return { url: deps.storage.getPublicUrl(audio.targetId, audio.objectKey) };
       } catch (error) {
         deps.log(`library: no address for stored audio: ${error instanceof Error ? error.message : "unknown_error"}`);
@@ -69,8 +69,9 @@ export function makeLibraryRuntime(deps: LibraryDeps): LibraryRuntime {
     async audioUrls(ids: readonly string[]) {
       const urls = new Map<string, string>();
       if (deps.storage === null) return urls;
-      await deps.storage.refresh?.();
-      for (const [id, audio] of await deps.store.audioOfMany(ids)) {
+      const found = await deps.store.audioOfMany(ids);
+      await deps.storage.refresh?.([...found.values()].map((audio) => audio.targetId));
+      for (const [id, audio] of found) {
         try {
           urls.set(id, deps.storage.getPublicUrl(audio.targetId, audio.objectKey));
         } catch (error) {

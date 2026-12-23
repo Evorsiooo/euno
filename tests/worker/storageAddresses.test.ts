@@ -45,4 +45,15 @@ describe("the list of added storages", () => {
     await t.storage.refresh(true);
     expect(t.reads()).toBe(3);
   });
+
+  it("is read again for a storage it does not hold, and whenever a new file has to go somewhere", async () => {
+    const t = build();
+    await t.storage.refresh(["added-1"]);
+    await t.storage.refresh(["added-1"]);
+    expect(t.reads()).toBe(1);
+    await t.storage.refresh(["added-2"]);
+    expect(t.reads()).toBe(2);
+    await t.storage.selectWritableTarget(1);
+    expect(t.reads()).toBe(3);
+  });
 });

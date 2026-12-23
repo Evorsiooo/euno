@@ -65,7 +65,7 @@ export function createPublicReplays(services: AppServices): PublicReplayRuntime 
       const [tracks, files, { allowJumping }, events] = await Promise.all([replays.tracks(id), voice.placed(id), settings(), replays.desk(id)]);
       const onDesk = events.flatMap((event) => (event.type === "deck.load" && typeof event.payload["trackId"] === "string" ? [event.payload["trackId"]] : []));
       const audio = await library.audioOfMany([...new Set([...tracks.map((track) => track.trackId), ...onDesk])]);
-      await storage?.refresh?.();
+      await storage?.refresh?.([...audio.values(), ...files].map((file) => file.targetId));
       return {
         ...summary(replay),
         description: replay.description,

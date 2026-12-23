@@ -79,7 +79,7 @@ export function djQueue(deps: AutoDjDeps, tick: Tick, tools: QueueTools): Pick<A
     if (command.type === "autodj.move") return { type: "move", ...command.payload };
     if (command.type === "autodj.remove") return { type: "remove", ...command.payload };
     const row = await deps.store.track(command.payload.trackId);
-    await deps.mediaReady?.();
+    await deps.mediaReady?.(row === null ? [] : [row.targetId]);
     const url = row === null ? null : deps.mediaUrl(row.targetId, row.objectKey);
     return row === null || url === null ? null : { type: "add", track: toTrack(row, undefined, url), position: command.payload.position };
   };
