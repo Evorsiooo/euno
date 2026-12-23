@@ -245,7 +245,7 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [x] Playlists: table, editor, general (weighted), once per X songs, once per X minutes, sequential, one fallback that cannot be off (UX5.3, F3)
 - [ ] Jingle Mode per track or playlist: hidden from Now playing, history, webhooks, play logs (F3) Now playing, History and replays hide it, for Auto-DJ and desk plays; webhooks and play logs are not built yet.
 - [x] "When it plays": hour windows, days, date range (UX5.3, F3, H library-rest)
-- [ ] Unsaved playlist details protected on every way out (UX5.3, R pr-66)
+- [x] Unsaved playlist details protected on every way out (UX5.3, R pr-66)
 - [x] Rotation page: repeat windows for track, artist, album (UX6.8)
 - [x] Voice page: providers, usage, allowance, switch point, prepare point, auto switch, pause behaviour, reorder (UX6.5)
 - [x] Voice page: period word follows the limit's window; empty state says what to do (R pr-69)
@@ -261,8 +261,8 @@ Open review findings for step 2:
 - [x] Single-row upload failures are announced to screen readers (R pr-78)
 - [x] Import: retried files are added, Clear does not hide the report, playlist requests have a time limit, batch waiting is unit tested (R pr-81)
 - [x] Import: names in other Unicode forms match; unusual playlist dialects (R pr-playlist-import)
-- [ ] Rotation page error names the allowed range (R pr-rotation-page, UX6)
-- [ ] The bucket CORS rule also allows the browser's upload `PUT`, and the setup steps say so (R pr-78, RM step 2) The Cloudflare setup steps say so (`npm run setup:cloudflare`); not tried on a real bucket.
+- [x] Rotation page error names the allowed range (R pr-rotation-page, UX6)
+- [x] The bucket CORS rule also allows the browser's upload `PUT`, and the setup steps say so (R pr-78, RM step 2) The Cloudflare setup steps say so (`npm run setup:cloudflare`); not tried on a real bucket.
 
 #### Step 3: schedule, Auto-DJ, public player, embed
 - [x] Weekly, biweekly, one-off shows with skip dates and last date, correct across clock changes (F3)
