@@ -274,7 +274,7 @@ export function createApp(
   const storageAdmin = createStorageAdmin(services, config.session.secret);
   const replays = createReplays(services, async (id) => (await accounts?.service.describeAccount(id))?.username ?? "");
   const replayVoice = createReplayVoice(services);
-  const publicReplays = createPublicReplays(services);
+  const publicReplays = createPublicReplays(services, async (ids) => (await library.coverUrls?.(ids)) ?? new Map<string, string>());
   const studioCohosts = createStudioCohosts(services);
   const autoDj = createAutoDjRuntime(services, images, history);
   const desk = createDeskAir(services, library, history, async (id) => (await accounts?.service.describeAccount(id))?.username ?? "");
