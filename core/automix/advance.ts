@@ -32,6 +32,10 @@ export interface AutoDjItem {
   readonly artist: string;
   readonly album: string;
   readonly hidden: boolean;
+  /** A DJ (or a listener request) put it on the timeline or moved it, so a re-pick leaves it there. */
+  readonly queued?: boolean;
+  /** The playlist the Auto-DJ picked it from, with what that playlist remembered before the pick. */
+  readonly picked?: { readonly playlistId: string; readonly before: PlaylistMemory | null };
 }
 
 /** What a playlist remembers between picks. */
@@ -225,7 +229,7 @@ function step(state: AutoDjState, input: AdvanceInput, quietSince: number | null
   const at = quietSince === null ? placed : { ...placed, startUtcMs: virtualStart(quietSince, input.nowUtcMs, track) };
   const nextCount = playCount + (track.isJingle ? 0 : 1);
   return {
-    items: [...state.items, toItem(track, at, input.channelId)],
+    items: [...state.items, { ...toItem(track, at, input.channelId), picked: { playlistId: picked.playlistId, before: state.playlists[picked.playlistId] ?? null } }],
     history: [...state.history, { trackId: track.trackId, artistKey: track.artistKey, albumKey: track.albumKey, playedAtUtcMs: at.startUtcMs, isJingle: track.isJingle }],
     nonJinglePlayCount: nextCount,
     playlists: {

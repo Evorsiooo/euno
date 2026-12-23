@@ -290,3 +290,26 @@ describe("the DJ's queue", () => {
     expect((await t.get("/api/studio/queue?channelId=default")).status).toBe(401);
   });
 });
+
+describe("a playlist or schedule change", () => {
+  it("picks again what was lined up, at once, even right after a refill", async () => {
+    const t = build();
+    await t.addTrack(1);
+    await t.addTrack(2);
+    const runtime = createAutoDjRuntime(t.services, null, createPlayHistory(t.services));
+    const before = await (await t.get("/api/timeline")).json<Timeline>();
+
+    const mine = await t.addTrack(3);
+    const playlistId = "00000000-0000-0000-0000-0000000000a1";
+    await t.playlists.create(playlistId, { name: "New", mode: "general", interval: null, weight: 1, jingleMode: false, enabled: true }, NOW);
+    await t.playlists.addTracks(playlistId, [mine]);
+    await runtime.repick!();
+
+    const after = await (await t.get("/api/timeline")).json<Timeline>();
+    expect(after.items[0]?.itemId).toBe(before.items[0]?.itemId);
+    expect(after.items.length).toBeGreaterThan(2);
+    expect(after.items.slice(1).every((item) => item.trackId === mine)).toBe(true);
+    const noted = (await t.db.query<{ track_id: string }>("SELECT track_id FROM play_history ORDER BY started_at_utc_ms")).rows;
+    expect(noted.map((row) => row.track_id)).toEqual(after.items.map((item) => item.trackId));
+  });
+});
