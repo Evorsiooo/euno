@@ -94,7 +94,7 @@ export class SqlUsageSettingsStore implements UsageSettingsStore {
         params: [gone.scope, gone.provider, gone.metric],
       });
     }
-    if (statements.length > MAX_SETTINGS_CHANGE_STATEMENTS) {
+    if (statements.length > Math.min(MAX_SETTINGS_CHANGE_STATEMENTS, this.db.maxBatchSize)) {
       throw new RangeError("Too many changes in one request");
     }
     if (statements.length > 0) {
