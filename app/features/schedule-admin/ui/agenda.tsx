@@ -16,7 +16,7 @@ export function Agenda(props: CalendarProps) {
             <Heading level={2} size="title" className="text-caption">
               {day === props.today ? `Today, ${dayLabel(day)}` : dayLabel(day)}
             </Heading>
-            <Button variant="quiet" aria-label={`New show on ${dayLabel(day)}`} onClick={() => props.onNew(day)}>
+            <Button variant="quiet" aria-label={`Add show on ${dayLabel(day)}`} onClick={() => props.onNew(day)}>
               Add show
             </Button>
           </div>

@@ -44,11 +44,12 @@ function Rows({ tracks, selected, onToggle, onToggleAll, onEdit, openId }: RowsP
               <Checkbox label="" aria-label={`Select ${track.title}`} checked={selected.has(track.id)} onCheckedChange={() => onToggle(track.id)} />
             </TableCell>
             <TableCell>
-              <button type="button" aria-label={`Edit ${track.title}`} data-edit={track.id} onClick={() => onEdit(track)} className="flex min-h-touch w-full min-w-0 items-center gap-3 text-left">
+              <button type="button" data-edit={track.id} onClick={() => onEdit(track)} className="flex min-h-touch w-full min-w-0 items-center gap-3 text-left">
                 <span className="flex @max-cramped:hidden">
                   <Cover url={track.coverUrl} />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
+                <span className="sr-only">Edit </span>
                 <span className="w-full truncate font-semibold @max-cramped:break-anywhere @max-cramped:whitespace-normal">{track.title}</span>
                 {/* Below the wide width the artist and the jingle mark move under the title, where their columns are hidden. */}
                 {track.artist === "" && !track.isJingle && track.blocked !== true ? null : (
