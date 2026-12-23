@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { analyticsClientModule } from "../../modules/analytics/ui";
 import { startListening } from "../../modules/analytics/ui/listening";
-import { figuresOf, hoursText, placeText } from "../../modules/analytics/ui/parse";
+import { figuresOf, hoursText, nowOf, placeText } from "../../modules/analytics/ui/parse";
 import { areaOf, offsetHours } from "../../modules/analytics/areas";
 import { analyticsServerModule } from "../../modules/analytics/server";
 import { analyticsSettings } from "../../modules/analytics/server/settings";
-import { points, recordBeat, report } from "../../modules/analytics/server/store";
+import { listeningNow, points, recordBeat, report } from "../../modules/analytics/server/store";
 import { applyMigrations } from "../../platform/db/migrator";
 import { createApp } from "../../worker/app";
 import { parseAppConfig } from "../../worker/config";
@@ -32,8 +32,8 @@ describe("listener counts", () => {
     await beat(now - 2 * HOUR, { area: "America", offsetHours: -5 });
     await beat(now - 2 * HOUR, { area: "America", offsetHours: -5 });
     await beat(now - HOUR);
-    const figures = await report(db, "default", 1, 600, now);
-    expect(figures).toMatchObject({ now: 0, peak: 3, peakAtUtcMs: now - 2 * HOUR, hours: 4 / 6 });
+    const figures = await report(db, "default", 1, now);
+    expect(figures).toMatchObject({ peak: 3, peakAtUtcMs: now - 2 * HOUR, hours: 4 / 6 });
     expect(figures.regions).toEqual([
       { area: "America", offsetHours: -5, hours: 2 / 6 },
       { area: "Europe", offsetHours: 1, hours: 2 / 6 },
@@ -45,9 +45,9 @@ describe("listener counts", () => {
     const { db } = await database();
     const start = 100 * DAY;
     for (let i = 0; i < 4; i += 1) await recordBeat(db, { channelId: "default", ...paris, periodSeconds: 600 }, start - 1_000, 90);
-    expect((await report(db, "default", 1, 600, start)).now).toBe(4);
-    expect((await report(db, "default", 1, 600, start + 300_000)).now).toBe(2);
-    expect((await report(db, "default", 1, 600, start + 600_000)).now).toBe(0);
+    expect(await listeningNow(db, "default", 600, start)).toBe(4);
+    expect(await listeningNow(db, "default", 600, start + 300_000)).toBe(2);
+    expect(await listeningNow(db, "default", 600, start + 600_000)).toBe(0);
   });
 
   it("forgets counts older than it is told to keep them", async () => {
@@ -79,6 +79,7 @@ describe("the analytics routes", () => {
     const columns = await t.services.usage.database.query<{ name: string }>("SELECT name FROM pragma_table_info('analytics_beats')");
     expect(columns.rows.map((c) => c.name)).toEqual(["channel_id", "start_ms", "seconds", "area", "offset_hours", "beats"]);
     expect((await t.app.request(`${ORIGIN}/api/modules/analytics/report?days=1`)).status).toBe(401);
+    expect((await t.app.request(`${ORIGIN}/api/modules/analytics/now`)).status).toBe(401);
   });
 
   it("says how often to signal, from the saved setting", async () => {
@@ -131,8 +132,10 @@ describe("the browser side", () => {
   });
 
   it("reads figures and words them plainly", () => {
-    expect(figuresOf({ now: 1, peak: 2, hours: 3, peakAtUtcMs: null, regions: [{ area: "Asia", offsetHours: 9, hours: 1 }, { area: 3 }] })?.regions).toHaveLength(1);
-    expect(figuresOf({ now: 1 })).toBeNull();
+    expect(figuresOf({ peak: 2, hours: 3, peakAtUtcMs: null, regions: [{ area: "Asia", offsetHours: 9, hours: 1 }, { area: 3 }] })?.regions).toHaveLength(1);
+    expect(figuresOf({ peak: 1 })).toBeNull();
+    expect(nowOf({ now: 3, refreshSeconds: 60 })).toEqual({ now: 3, refreshSeconds: 60 });
+    expect(nowOf({ now: 3, refreshSeconds: 0 })).toBeNull();
     expect([hoursText(0.333), hoursText(12.4)]).toEqual(["0.3", "12"]);
     expect([placeText({ area: "Europe", offsetHours: 1, hours: 0 }), placeText({ area: "Other", offsetHours: 0, hours: 0 }), placeText({ area: "America", offsetHours: -5, hours: 0 })]).toEqual([
       "Europe (UTC+1)",

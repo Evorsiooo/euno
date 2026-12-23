@@ -3,7 +3,6 @@ import { field } from "../../../app/entities/session/json";
 export type Region = { readonly area: string; readonly offsetHours: number; readonly hours: number };
 
 export type Figures = {
-  readonly now: number;
   readonly peak: number;
   readonly peakAtUtcMs: number | null;
   readonly hours: number;
@@ -20,19 +19,23 @@ function regionOf(value: unknown): Region | null {
 }
 
 export function figuresOf(body: unknown): Figures | null {
-  const now = count(field(body, "now"));
   const peak = count(field(body, "peak"));
   const hours = count(field(body, "hours"));
   const regions = field(body, "regions");
   const peakAt = field(body, "peakAtUtcMs");
-  if (now === null || peak === null || hours === null || !Array.isArray(regions)) return null;
+  if (peak === null || hours === null || !Array.isArray(regions)) return null;
   return {
-    now,
     peak,
     hours,
     peakAtUtcMs: typeof peakAt === "number" ? peakAt : null,
     regions: regions.map(regionOf).filter((region): region is Region => region !== null),
   };
+}
+
+export function nowOf(body: unknown): { readonly now: number; readonly refreshSeconds: number } | null {
+  const now = count(field(body, "now"));
+  const refreshSeconds = count(field(body, "refreshSeconds"));
+  return now === null || refreshSeconds === null || refreshSeconds === 0 ? null : { now, refreshSeconds };
 }
 
 /** Small numbers keep one decimal, so a new station does not read "0 hours" after twenty minutes. */

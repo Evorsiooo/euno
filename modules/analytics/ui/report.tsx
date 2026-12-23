@@ -7,38 +7,55 @@ import { ErrorState } from "../../../app/shared/ui/states";
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "../../../app/shared/ui/table";
 import { Tabs } from "../../../app/shared/ui/tabs";
 import { analyticsManifest } from "../manifest";
-import { figuresOf, hoursText, placeText, type Figures } from "./parse";
+import { figuresOf, hoursText, nowOf, placeText, type Figures } from "./parse";
 
 const PERIODS = [
   { id: "1", label: "24 hours" },
   { id: "7", label: "7 days" },
   { id: "30", label: "30 days" },
 ];
-/** "Listening now" moves, so the figures are read again while the page is in front. */
-const AGAIN_MS = 60_000;
-
 type Load = "loading" | "error" | Figures;
 
+/** The totals of a period: read once, as they look at every count in it. */
 function useFigures(days: string): { load: Load; retry: () => void } {
   const [load, setLoad] = useState<Load>("loading");
   const [round, setRound] = useState(0);
-  useEffect(() => setLoad("loading"), [days]);
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoad("loading");
+    send("GET", `${analyticsManifest.apiPrefix}/report?days=${days}`, undefined, controller.signal).then(
+      (reply) => setLoad((reply?.status === 200 ? figuresOf(reply.body) : null) ?? "error"),
+      () => undefined,
+    );
+    return () => controller.abort();
+  }, [days, round]);
+  const retry = useCallback(() => setRound((n) => n + 1), []);
+  return { load, retry };
+}
+
+/** "Listening now" moves, so it alone is read again while the page is in front. Null until the first answer. */
+function useListeningNow(): number | null {
+  const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let every = 0;
     const ask = () => {
-      send("GET", `${analyticsManifest.apiPrefix}/report?days=${days}`, undefined, controller.signal).then(
+      send("GET", `${analyticsManifest.apiPrefix}/now`, undefined, controller.signal).then(
         (reply) => {
-          const figures = reply?.status === 200 ? figuresOf(reply.body) : null;
-          // A later read that fails keeps the figures already on screen.
-          setLoad((old) => figures ?? (typeof old === "object" ? old : "error"));
-          timer = setTimeout(again, AGAIN_MS);
+          const read = reply?.status === 200 ? nowOf(reply.body) : null;
+          // A later read that fails keeps the figure already on screen.
+          if (read !== null) {
+            setNow(read.now);
+            every = read.refreshSeconds * 1_000;
+          }
+          if (every > 0) timer = setTimeout(again, every);
         },
         () => undefined,
       );
     };
     const again = () => {
-      if (document.visibilityState === "hidden") timer = setTimeout(again, AGAIN_MS);
+      if (document.visibilityState === "hidden") timer = setTimeout(again, every);
       else ask();
     };
     ask();
@@ -46,12 +63,8 @@ function useFigures(days: string): { load: Load; retry: () => void } {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [days, round]);
-  const retry = useCallback(() => {
-    setLoad("loading");
-    setRound((n) => n + 1);
   }, []);
-  return { load, retry };
+  return now;
 }
 
 function Figure({ label, value, note }: { label: string; value: string; note?: string }) {
@@ -66,11 +79,11 @@ function Figure({ label, value, note }: { label: string; value: string; note?: s
 
 const when = (ms: number) => new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(ms);
 
-function Result({ figures }: { figures: Figures }) {
+function Result({ figures, now }: { figures: Figures; now: number | null }) {
   return (
     <>
       <dl className="grid min-w-0 grid-cols-1 gap-3 tablet:grid-cols-3">
-        <Figure label="Listening now" value={figures.now.toLocaleString()} />
+        <Figure label="Listening now" value={now === null ? "–" : now.toLocaleString()} />
         <Figure label="Most at once" value={figures.peak.toLocaleString()} {...(figures.peakAtUtcMs === null ? {} : { note: when(figures.peakAtUtcMs) })} />
         <Figure label="Hours listened" value={hoursText(figures.hours)} />
       </dl>
@@ -94,6 +107,7 @@ function Result({ figures }: { figures: Figures }) {
           </TableBody>
         </Table>
       )}
+      <p className="text-caption text-fg-muted">Replays are not counted.</p>
     </>
   );
 }
@@ -101,6 +115,7 @@ function Result({ figures }: { figures: Figures }) {
 export function ListeningReport() {
   const [days, setDays] = useState("7");
   const { load, retry } = useFigures(days);
+  const now = useListeningNow();
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <div className="flex min-w-0">
@@ -113,7 +128,7 @@ export function ListeningReport() {
           Check your connection and try again.
         </ErrorState>
       ) : (
-        <Result figures={load} />
+        <Result figures={load} now={now} />
       )}
     </div>
   );

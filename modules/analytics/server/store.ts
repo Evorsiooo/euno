@@ -31,8 +31,6 @@ export interface Beat {
 }
 
 export interface AudienceReport {
-  /** Listening now: the signals of the last period. */
-  readonly now: number;
   readonly peak: number;
   readonly peakAtUtcMs: number | null;
   readonly hours: number;
@@ -61,7 +59,7 @@ export async function points(db: Database, channelId: string, fromMs: number, to
 }
 
 /** Signals in the period running now, plus the share of the one before that is still within one period of now. */
-async function listeningNow(db: Database, channelId: string, periodSeconds: number, nowMs: number): Promise<number> {
+export async function listeningNow(db: Database, channelId: string, periodSeconds: number, nowMs: number): Promise<number> {
   const period = periodSeconds * 1_000;
   const current = Math.floor(nowMs / period) * period;
   const rows = await points(db, channelId, current - period, current + period);
@@ -69,11 +67,13 @@ async function listeningNow(db: Database, channelId: string, periodSeconds: numb
   return Math.round(total(current) + total(current - period) * (1 - (nowMs - current) / period));
 }
 
-/** The sums are made by the database, so a long period costs the server little. */
-export async function report(db: Database, channelId: string, days: number, periodSeconds: number, nowMs: number): Promise<AudienceReport> {
+/**
+ * The sums are made by the database, so a long period costs the server little. It still reads every row of the period,
+ * so a screen asks for it once, and keeps only "listening now" up to date.
+ */
+export async function report(db: Database, channelId: string, days: number, nowMs: number): Promise<AudienceReport> {
   const from = nowMs - days * DAY_MS;
-  const [now, peak, regions] = await Promise.all([
-    listeningNow(db, channelId, periodSeconds, nowMs),
+  const [peak, regions] = await Promise.all([
     db.query<{ start_ms: number; listeners: number }>(
       `SELECT start_ms, SUM(beats) AS listeners FROM analytics_beats WHERE channel_id = ? AND start_ms >= ?
        GROUP BY start_ms, seconds ORDER BY listeners DESC, start_ms DESC LIMIT 1`,
@@ -86,7 +86,6 @@ export async function report(db: Database, channelId: string, days: number, peri
     ),
   ]);
   return {
-    now,
     peak: peak.rows[0]?.listeners ?? 0,
     peakAtUtcMs: peak.rows[0]?.start_ms ?? null,
     hours: regions.rows.reduce((sum, row) => sum + row.seconds, 0) / (HOUR_MS / 1_000),

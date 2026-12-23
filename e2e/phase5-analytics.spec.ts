@@ -6,7 +6,6 @@ import { measureBoxes, measureTargets, measureWidth, openPage, signedIn, THEMES,
 const REPORT = {
   ok: true,
   days: 7,
-  now: 14,
   peak: 52,
   peakAtUtcMs: Date.UTC(2026, 11, 18, 19, 40),
   hours: 1283.5,
@@ -26,6 +25,7 @@ async function open(page: Page, width: number, theme: "light" | "dark", report: 
     asked.push(new URL(route.request().url()).search);
     return route.fulfill({ json: report });
   });
+  await page.route("**/api/modules/analytics/now", (route) => route.fulfill({ json: { ok: true, now: 14, refreshSeconds: 60 } }));
   await openPage(page, "/admin/listeners", { width }, theme);
   return asked;
 }
@@ -51,6 +51,6 @@ test("another period is asked for when picked", async ({ page }) => {
 });
 
 test("a station nobody listened to says so", async ({ page }) => {
-  await open(page, 1280, "light", { ok: true, days: 7, now: 0, peak: 0, peakAtUtcMs: null, hours: 0, regions: [] });
+  await open(page, 1280, "light", { ok: true, days: 7, peak: 0, peakAtUtcMs: null, hours: 0, regions: [] });
   await expect(page.getByText("No listening recorded yet.")).toBeVisible();
 });
