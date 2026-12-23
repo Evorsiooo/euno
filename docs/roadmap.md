@@ -428,8 +428,8 @@ The reference's song ratings and reports pages have no Euno screen: they belong 
 ### Phase 5 checklist
 - [x] `ModuleManifest` (id, version, permissions, schema, routes, UI slots) and one registry (ADR5.4) Built: `modules/` (how to write one: [modules/_template](../modules/_template/README.md)), each module with its own switch (all start off), tables, admin settings and routes
 - [ ] `lyrics`: uploaded LRC and TTML, LRCLIB, `LyricsProvider`; shown in the full tier (F6, ADR1.4)
-- [ ] `reactions`: like and dislike per track and replay, rate limited (F6)
-- [ ] `requests`: searchable list, per-playlist toggle, cooldowns, repeat checks (F6)
+- [ ] `reactions`: like and dislike per track and replay, rate limited (F6) Built: `modules/reactions/`; one vote per browser, a daily cap of votes per address on one track, counts in the Library. Not tried on a real host.
+- [ ] `requests`: searchable list, per-playlist toggle, cooldowns, repeat checks (F6) Built: `modules/requests/`; waits per listener and per station, no song or artist heard or planned too recently (all admin settings), Studio list, and requests playing by themselves when no DJ is live. Not tried on a real host.
 - [ ] `reports`: listener reports, admin triage, sender muting (F6)
 - [ ] `analytics`: live count, peak, hours, coarse regions, no raw addresses (F6)
 - [ ] `adaptive-autodj`: rotation weighted by reactions and timezone peaks (F6)

@@ -93,12 +93,15 @@ export function WaitingRequests() {
               <span className="min-w-0 font-semibold break-anywhere">{item.title}</span>
               <span className="min-w-0 text-caption break-anywhere text-fg-muted">{item.artist}</span>
             </span>
-            <Button aria-label={`${waiting.live ? "Play next" : "Add to queue"}: ${item.title}`} onClick={() => press(item.id, "play")}>
-              {waiting.live ? "Play next" : "Add to queue"}
-            </Button>
-            <Button variant="quiet" aria-label={`Remove ${item.title}`} onClick={() => press(item.id, "remove")}>
-              Remove
-            </Button>
+            {/* Kept together, so on a phone both move under the song's name. */}
+            <span className="flex min-w-0 flex-wrap gap-2">
+              <Button aria-label={`${waiting.live ? "Play next" : "Add to queue"}: ${item.title}`} onClick={() => press(item.id, "play")}>
+                {waiting.live ? "Play next" : "Add to queue"}
+              </Button>
+              <Button variant="quiet" aria-label={`Remove ${item.title}`} onClick={() => press(item.id, "remove")}>
+                Remove
+              </Button>
+            </span>
           </li>
         ))}
       </ul>
