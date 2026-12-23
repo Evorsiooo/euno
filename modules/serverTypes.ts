@@ -99,6 +99,12 @@ export interface ModuleLibrary {
   readonly setBlocked: (id: string, blocked: boolean) => Promise<boolean>;
 }
 
+/** One filling of the running order: when, and which tracks it may pick from. */
+export interface AutoDjFill {
+  readonly nowUtcMs: number;
+  readonly trackIds: readonly string[];
+}
+
 /** How a module changes what the Auto-DJ picks. Asked each time the running order is filled. */
 export interface AutoDjAdjustment {
   /** How far back `selectNextTrack` needs the play history. */
@@ -163,7 +169,7 @@ export interface ServerModule {
   /** Whether this request may listen; asked on the public listening routes while the module is on. */
   mayListen?(context: ModuleContext, request: Request): Promise<boolean>;
   /** Changes how the Auto-DJ picks while this module is on; null for no change. */
-  autoDj?(context: ModuleContext, nowUtcMs: number): Promise<AutoDjAdjustment | null>;
+  autoDj?(context: ModuleContext, fill: AutoDjFill): Promise<AutoDjAdjustment | null>;
 }
 
 /**

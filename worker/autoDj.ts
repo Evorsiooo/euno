@@ -21,7 +21,7 @@ import { SqlScheduleStore } from "../platform/adapters/schedule";
 import type { AutoDjPlaylist, AutoDjStore, AutoDjTrackRow, NowPlayingStore, PlayedTrack, ScheduleStore, StorageTargetId } from "../platform/contracts";
 import { defaultsSnapshot } from "../platform/adapters/settings";
 import type { SettingsOf } from "../platform/settings";
-import type { AutoDjAdjustment } from "../modules/serverTypes";
+import type { AutoDjAdjustment, AutoDjFill } from "../modules/serverTypes";
 import type { AppServices } from "./app";
 import { publish } from "./autoDjNowPlaying";
 import type { PlayHistory } from "./history";
@@ -49,7 +49,7 @@ export interface AutoDjDeps {
   readonly live?: (channelId: string) => Promise<boolean>;
   readonly played?: (channelId: string, tracks: readonly PlayedTrack[]) => Promise<void>;
   /** How the switched-on modules change what gets picked. */
-  readonly adjustments?: (nowUtcMs: number) => Promise<readonly AutoDjAdjustment[]>;
+  readonly adjustments?: (fill: AutoDjFill) => Promise<readonly AutoDjAdjustment[]>;
   /** Cover pictures by track id; a track without one is absent. */
   readonly covers?: (trackIds: readonly string[]) => Promise<ReadonlyMap<string, string>>;
 }
@@ -192,7 +192,7 @@ async function extend(deps: AutoDjDeps, channelId: string, state: AutoDjState, n
   const lookaheadMs = autoDj.lookaheadSeconds * 1_000;
   const longestTrackMs = Math.max(...tracks.map((track) => track.durationMs));
   const showPlaylistAt = await showPlaylists(deps, channelId, now, now + lookaheadMs + longestTrackMs);
-  const adjustments = (await deps.adjustments?.(now)) ?? [];
+  const adjustments = (await deps.adjustments?.({ nowUtcMs: now, trackIds: tracks.map((track) => track.trackId) })) ?? [];
   const base: TrackSelector = new BaseTrackSelector(await deps.settings("trackSelection"));
   return advanceTimeline(state, {
     channelId,
