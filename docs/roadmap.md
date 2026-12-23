@@ -176,10 +176,10 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [x] Station page: name, tagline, time zone, request time limit (UX6.1)
 - [x] Station logo upload, shown in the top bar (UX6.1, F2, H library-rest)
 - [x] Appearance page: hue, strength, default theme, measured contrast, refused if unreadable (UX6.2)
-- [ ] Appearance: preview of the whole Public Home (UX6.2)
-- [ ] Typography presets in Appearance (F5, ADR5.4) (no phase named)
+- [ ] Appearance: preview of the whole Public Home (UX6.2) Built: the Home shown with the unsaved look under the Appearance form.
+- [ ] Typography presets in Appearance (F5, ADR5.4) (no phase named) Built: Standard, Plain and Device lettering.
 - [x] Homepage page: block switch and order, custom links (at most 12, http or https) (UX6.3)
-- [ ] Homepage: drag blocks as well as the buttons (RM step 1)
+- [ ] Homepage: drag blocks as well as the buttons (RM step 1) Built.
 - [ ] Settings pages: Save disabled until changed, unsaved changes protected on leave (including side menu and Back), "Reset to defaults", hint with the allowed range, check on leaving a field, sticky Save (UX6, DG3) Built: every form with a save bar asks before it is left (`app/shared/ui/unsaved.tsx`), number boxes show and check their range, and each page but Limits can be reset.
 - [ ] After Back and "Leave without saving", the next Back does not return to the screen just left (R pr-97) Built: history entries are numbered, so a refused Back is undone without adding entries.
 - [ ] No flash of the wrong colour, theme or station name before the public read answers (RM step 1, R pr-60, R pr-61; the station-name flash was recorded as accepted in step 1 part F1)

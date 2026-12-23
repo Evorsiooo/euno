@@ -7,11 +7,14 @@ import {
   DEFAULT_STATION_TAGLINE,
   DEFAULT_STATION_TIME_ZONE,
   DEFAULT_THEME_CHOICE,
+  DEFAULT_TYPE_CHOICE,
   MAX_ACCENT_CHROMA,
   MIN_ACCENT_LABEL_CONTRAST,
   THEME_CHOICES,
+  TYPE_CHOICES,
   accentLabelContrast,
   type ThemeChoice,
+  type TypeChoice,
 } from "../../../core";
 import { field } from "../session/json";
 import { requestLimit } from "../session/requestLimit";
@@ -28,6 +31,7 @@ export type StationSettings = {
   readonly accentHue: number;
   readonly accentChroma: number;
   readonly themeDefault: ThemeChoice;
+  readonly typePreset: TypeChoice;
   /** The uploaded station logo, or null. */
   readonly logoUrl: string | null;
 };
@@ -41,6 +45,7 @@ export const STATION_FALLBACK: StationSettings = {
   accentHue: DEFAULT_ACCENT_HUE,
   accentChroma: DEFAULT_ACCENT_CHROMA,
   themeDefault: DEFAULT_THEME_CHOICE,
+  typePreset: DEFAULT_TYPE_CHOICE,
   logoUrl: null,
 };
 
@@ -70,6 +75,7 @@ export function stationFromAnswer(body: unknown): StationSettings {
     accentHue: readable ? hue : STATION_FALLBACK.accentHue,
     accentChroma: readable ? chroma : STATION_FALLBACK.accentChroma,
     themeDefault: THEME_CHOICES.find((choice) => choice === field(look, "themeDefault")) ?? STATION_FALLBACK.themeDefault,
+    typePreset: TYPE_CHOICES.find((choice) => choice === field(look, "typePreset")) ?? STATION_FALLBACK.typePreset,
   };
 }
 
@@ -163,6 +169,8 @@ export function refreshStation(): void {
 export function applyAppearance(settings: StationSettings, root: HTMLElement = document.documentElement, ownTheme = false): void {
   root.style.setProperty("--station-accent-hue", String(settings.accentHue));
   root.style.setProperty("--station-accent-chroma", String(settings.accentChroma));
+  if (settings.typePreset === DEFAULT_TYPE_CHOICE) delete root.dataset.type;
+  else root.dataset.type = settings.typePreset;
   // The embedded player has a theme setting of its own.
   if (ownTheme) return;
   if (settings.themeDefault === "system") delete root.dataset.theme;

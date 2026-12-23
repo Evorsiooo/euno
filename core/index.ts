@@ -256,20 +256,9 @@ export {
 } from "./station/defaults";
 export { ACCENT_FILL_LIGHTNESS, ACCENT_LABEL, MIN_ACCENT_LABEL_CONTRAST, accentLabelContrast, contrastRatio, oklchToLinearRgb, type LinearRgb } from "./color/oklch";
 export {
-  DEFAULT_ACCENT_CHROMA,
-  DEFAULT_ACCENT_HUE,
-  DEFAULT_HOME_BLOCKS,
-  DEFAULT_THEME_CHOICE,
-  HOME_BLOCK_IDS,
-  MAX_ACCENT_CHROMA,
-  MAX_HOME_LINKS,
-  MAX_LINK_LABEL,
-  MAX_LINK_URL,
-  THEME_CHOICES,
-  type HomeBlockId,
-  type HomeBlockSetting,
-  type HomeLink,
-  type ThemeChoice,
+  DEFAULT_ACCENT_CHROMA, DEFAULT_ACCENT_HUE, DEFAULT_HOME_BLOCKS, DEFAULT_THEME_CHOICE, DEFAULT_TYPE_CHOICE,
+  HOME_BLOCK_IDS, MAX_ACCENT_CHROMA, MAX_HOME_LINKS, MAX_LINK_LABEL, MAX_LINK_URL, THEME_CHOICES, TYPE_CHOICES,
+  type HomeBlockId, type HomeBlockSetting, type HomeLink, type ThemeChoice, type TypeChoice,
 } from "./station/home";
 export * from "./library/sound";
 export {

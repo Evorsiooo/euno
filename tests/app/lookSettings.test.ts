@@ -1,3 +1,5 @@
+import { previewStyle } from "../../app/features/look-settings/model/previewStyle";
+import { placeBlock } from "../../app/features/look-settings/model/homepage";
 import { describe, expect, it } from "vitest";
 import { appearanceFromSettings, labelContrast, roundTo } from "../../app/features/look-settings/model/appearance";
 import { homepageFromSettings, linksForSave, linksLookValid, moveBlock } from "../../app/features/look-settings/model/homepage";
@@ -6,7 +8,7 @@ const BLOCKS = ["live", "nowPlaying", "upNext", "recent", "links"].map((id) => (
 
 describe("appearance form", () => {
   it("reads the group and refuses another shape", () => {
-    expect(appearanceFromSettings({ accentHue: 150, accentChroma: 0.165, themeDefault: "light" })).toEqual({ accentHue: 150, accentChroma: 0.165, themeDefault: "light" });
+    expect(appearanceFromSettings({ accentHue: 150, accentChroma: 0.165, themeDefault: "light", typePreset: "plain" })).toEqual({ accentHue: 150, accentChroma: 0.165, themeDefault: "light", typePreset: "plain" });
     expect(appearanceFromSettings({ accentHue: "150", accentChroma: 0.1, themeDefault: "light" })).toBeNull();
     expect(appearanceFromSettings({ accentHue: 1, accentChroma: 0.1, themeDefault: "sepia" })).toBeNull();
     expect(appearanceFromSettings(null)).toBeNull();
@@ -50,5 +52,28 @@ describe("homepage form", () => {
     for (const bad of [{ label: "A", url: "" }, { label: "", url: "https://a.test" }, { label: "A", url: "javascript:alert(1)" }, { label: "A", url: "not a url" }, { label: "x".repeat(61), url: "https://a.test" }, { label: "A", url: `https://a.test/${"a".repeat(300)}` }]) {
       expect(linksLookValid([bad])).toBe(false);
     }
+  });
+});
+
+describe("the preview of a draft look", () => {
+  const look = { accentHue: 200, accentChroma: 0.1, themeDefault: "system", typePreset: "standard" } as const;
+
+  it("sets the draft's colour and leaves the lettering alone for the standard choice", () => {
+    expect(previewStyle(look)).toContain("--station-accent-hue: 200 !important");
+    expect(previewStyle(look)).toContain("color-scheme: light dark");
+    expect(previewStyle(look)).not.toContain("--font-");
+  });
+
+  it("swaps the fonts for the other lettering choices", () => {
+    expect(previewStyle({ ...look, typePreset: "plain" })).toContain("--font-display: var(--font-sans)");
+    expect(previewStyle({ ...look, typePreset: "device" })).toContain("--font-sans: system-ui");
+  });
+});
+
+describe("dragging a homepage block", () => {
+  it("moves it to where it is dropped, and ignores a row that is not there", () => {
+    expect(placeBlock(["a", "b", "c"], 2, 0)).toEqual(["c", "a", "b"]);
+    expect(placeBlock(["a", "b", "c"], 0, 2)).toEqual(["b", "c", "a"]);
+    expect(placeBlock(["a", "b"], 5, 0)).toEqual(["a", "b"]);
   });
 });

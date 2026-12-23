@@ -1,0 +1,24 @@
+import { useEffect, useRef, useState } from "react";
+import type { Appearance } from "../model/appearance";
+import { previewStyle } from "../model/previewStyle";
+
+const STYLE_ID = "look-preview";
+
+/** The public Home as visitors would see it with this draft, before it is saved (ux-spec 6.2). It can be looked at, not used. */
+export function HomePreview({ look }: { look: Appearance }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [loaded, setLoaded] = useState(0);
+  useEffect(() => {
+    const page = frame.current?.contentDocument;
+    if (page === null || page === undefined || loaded === 0) return;
+    const style = page.getElementById(STYLE_ID) ?? page.head.appendChild(Object.assign(page.createElement("style"), { id: STYLE_ID }));
+    style.textContent = previewStyle(look);
+  }, [look, loaded]);
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <p className="text-label font-semibold text-fg">Preview of the public Home</p>
+      {/* The default theme is what a visitor with no choice of their own sees, so the preview shows that. */}
+      <iframe ref={frame} src="/" title="Preview of the public Home" inert tabIndex={-1} onLoad={() => setLoaded((n) => n + 1)} className="h-140 w-full max-w-97 rounded-control border border-line-strong bg-canvas" />
+    </div>
+  );
+}

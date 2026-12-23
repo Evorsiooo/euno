@@ -25,19 +25,19 @@ describe("appearance settings", () => {
   it("starts green with the system theme, readable by anyone", async () => {
     const t = build();
     const body = await (await t.call("GET", "/api/station-settings", undefined)).json<{ settings: { appearance: unknown } }>();
-    expect(body.settings.appearance).toEqual({ accentHue: 135, accentChroma: 0.165, themeDefault: "system" });
+    expect(body.settings.appearance).toEqual({ accentHue: 135, accentChroma: 0.165, themeDefault: "system", typePreset: "standard" });
   });
 
   it("saves a new accent and theme, and refuses values outside the bounds or an unknown theme", async () => {
     const t = build();
     const admin = await t.admin();
     const put = (body: unknown) => t.call("PUT", "/api/admin/settings/appearance", admin, body);
-    expect((await put({ accentHue: 250, accentChroma: 0.12, themeDefault: "dark" })).status).toBe(200);
+    expect((await put({ accentHue: 250, accentChroma: 0.12, themeDefault: "dark", typePreset: "plain" })).status).toBe(200);
     for (const bad of [{ accentHue: 361 }, { accentHue: -1 }, { accentChroma: 0.171 }, { accentChroma: -0.01 }, { themeDefault: "sepia" }, { extra: 1 }]) {
-      expect((await put({ accentHue: 150, accentChroma: 0.165, themeDefault: "system", ...bad })).status).toBe(400);
+      expect((await put({ accentHue: 150, accentChroma: 0.165, themeDefault: "system", typePreset: "standard", ...bad })).status).toBe(400);
     }
-    expect((await put({ accentHue: 0, accentChroma: 0, themeDefault: "light" })).status).toBe(200);
-    expect((await put({ accentHue: 360, accentChroma: 0.17, themeDefault: "system" })).status).toBe(200);
+    expect((await put({ accentHue: 0, accentChroma: 0, themeDefault: "light", typePreset: "plain" })).status).toBe(200);
+    expect((await put({ accentHue: 360, accentChroma: 0.17, themeDefault: "system", typePreset: "standard" })).status).toBe(200);
   });
 });
 
@@ -55,7 +55,7 @@ describe("the accent readability rule", () => {
     const t = build();
     const admin = await t.admin();
     for (const bad of [{ accentHue: "150" }, { accentChroma: null }, { accentHue: 1e400 }]) {
-      expect((await t.call("PUT", "/api/admin/settings/appearance", admin, { accentHue: 150, accentChroma: 0.165, themeDefault: "system", ...bad })).status).toBe(400);
+      expect((await t.call("PUT", "/api/admin/settings/appearance", admin, { accentHue: 150, accentChroma: 0.165, themeDefault: "system", typePreset: "standard", ...bad })).status).toBe(400);
     }
   });
 });

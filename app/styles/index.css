@@ -26,6 +26,16 @@
     }
   }
 
+  /* The station's type preset (Appearance). "standard" is the default in tokens.css. */
+  :root[data-type="plain"] {
+    --font-display: var(--font-sans);
+  }
+
+  :root[data-type="device"] {
+    --font-sans: system-ui, -apple-system, "Segoe UI", "Roboto", "Helvetica Neue", sans-serif;
+    --font-display: var(--font-sans);
+  }
+
   :root[data-theme="light"] {
     color-scheme: light;
   }

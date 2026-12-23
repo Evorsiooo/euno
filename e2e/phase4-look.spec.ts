@@ -9,7 +9,7 @@ type Group = Record<string, unknown>;
 type Mock = { groups: Record<string, Group>; puts: { key: string; body: Group }[]; putStatus: number; failLoad: boolean };
 const fresh = (over: Partial<Mock> = {}): Mock => ({
   groups: {
-    appearance: { accentHue: 150, accentChroma: 0.165, themeDefault: "system" },
+    appearance: { accentHue: 150, accentChroma: 0.165, themeDefault: "system", typePreset: "standard" },
     homepage: { blocks: BLOCKS, links: [] },
   },
   puts: [], putStatus: 200, failLoad: false, ...over,
@@ -33,7 +33,7 @@ async function open(page: Page, mock: Mock, path: string, width = 1280, theme: "
 
 test.describe("accent and theme on the page", () => {
   test("the station's accent numbers and theme are put on the page, and system leaves the device in charge", async ({ page }) => {
-    const mock = fresh({ groups: { appearance: { accentHue: 250, accentChroma: 0.12, themeDefault: "dark" }, homepage: { blocks: BLOCKS, links: [] } } });
+    const mock = fresh({ groups: { appearance: { accentHue: 250, accentChroma: 0.12, themeDefault: "dark", typePreset: "standard" }, homepage: { blocks: BLOCKS, links: [] } } });
     await open(page, mock, "/");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     expect(await page.evaluate(() => document.documentElement.style.getPropertyValue("--station-accent-hue"))).toBe("250");
@@ -58,8 +58,26 @@ test.describe("Appearance page", () => {
     await page.getByLabel("Default theme").selectOption("dark");
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
-    expect(mock.puts).toEqual([{ key: "appearance", body: { accentHue: 360, accentChroma: 0.165, themeDefault: "dark" } }]);
+    expect(mock.puts).toEqual([{ key: "appearance", body: { accentHue: 360, accentChroma: 0.165, themeDefault: "dark", typePreset: "standard" } }]);
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  });
+
+  test("the preview shows the public Home with the unsaved look, and the lettering is saved", async ({ page }) => {
+    const mock = fresh();
+    await open(page, mock, "/admin/settings/appearance");
+    const preview = page.frameLocator('iframe[title="Preview of the public Home"]');
+    await page.getByLabel("Lettering").selectOption("device");
+    await page.getByLabel("Default theme").selectOption("dark");
+    // What the page inside the frame really shows, not the text of the style that was added.
+    const shown = () => preview.locator("html").evaluate((root) => ({ scheme: getComputedStyle(root).colorScheme, font: getComputedStyle(root).getPropertyValue("--font-display") }));
+    await expect.poll(async () => (await shown()).scheme).toBe("dark");
+    expect((await shown()).font).toContain("system-ui");
+    // Nothing is saved by looking.
+    expect(mock.puts).toEqual([]);
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+    expect(mock.puts[0]?.body).toMatchObject({ typePreset: "device", themeDefault: "dark" });
+    await expect(page.locator("html")).toHaveAttribute("data-type", "device");
   });
 
   test("a refused save says what to check, and editing again clears the message", async ({ page }) => {
@@ -102,6 +120,17 @@ test.describe("Homepage page", () => {
     expect(sent.blocks.find((b) => b.id === "recent")?.enabled).toBe(false);
   });
 
+  test("moves a block by dragging its row", async ({ page }) => {
+    const mock = fresh();
+    await open(page, mock, "/admin/settings/homepage");
+    const rows = page.getByRole("list", { name: "Homepage blocks" }).getByRole("listitem");
+    await rows.nth(2).dragTo(rows.nth(0));
+    await expect(names(page).first()).toHaveAccessibleName("Up next");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+    expect((mock.puts[0]?.body as { blocks: { id: string }[] }).blocks.map((b) => b.id)).toEqual(["upNext", "live", "nowPlaying", "recent", "links"]);
+  });
+
   test("adds, edits and removes links, drops an empty row and holds back a bad address", async ({ page }) => {
     const mock = fresh();
     await open(page, mock, "/admin/settings/homepage");
@@ -126,7 +155,7 @@ test.describe("Homepage page", () => {
 
   test("the Add button stops at the most links", async ({ page }) => {
     const links = Array.from({ length: 12 }, (_, i) => ({ label: `L${i}`, url: "https://example.org" }));
-    await open(page, fresh({ groups: { appearance: { accentHue: 150, accentChroma: 0.165, themeDefault: "system" }, homepage: { blocks: BLOCKS, links } } }), "/admin/settings/homepage");
+    await open(page, fresh({ groups: { appearance: { accentHue: 150, accentChroma: 0.165, themeDefault: "system", typePreset: "standard" }, homepage: { blocks: BLOCKS, links } } }), "/admin/settings/homepage");
     await expect(page.getByRole("button", { name: "Add a link" })).toBeDisabled();
   });
 });
