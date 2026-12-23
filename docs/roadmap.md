@@ -345,7 +345,7 @@ Open review findings for step 3:
 - [x] Public Replays: list, replay page, play through the Player bar, "Back to live", track jumps and the switch to turn them off (UX3.4, F2) Built, with one playing tab for replays and the live show alike, and lock-screen Play and Pause. Not tried on a real phone or in Safari (an iPhone may refuse to start the next track by itself: unknown) (R pr-152).
 - [x] Shared blocks still missing: menus, level meter, pad, time display, toast or equal (UX2, DG11) Menus are `SelectField` and the account menu; `Notice` stands in for a toast. All but the account menu are on the showcase page.
 - [ ] Studio patterns checked with a real DJ before building (UX8, DG9)
-- [ ] "Getting ready" keeps Go live disabled until voice is ready; empty queue and no-jingles texts with their next step; "Music resumed after silence. Unmute to go back on air." (UX4.3)
+- [ ] "Getting ready" keeps Go live disabled until voice is ready; empty queue and no-jingles texts with their next step; "Music resumed after silence. Unmute to go back on air." (UX4.3) Built: the empty queue, no-jingles and music-resumed texts. Go live is not held back for voice (chosen 2026-12-23, awaiting the owner's confirmation).
 - [x] Meters and clocks stop animating under reduced motion (DG7) The microphone meters redraw once a second then (R pr-151).
 - [x] Public studio sync has a limit against made-up channel ids (R pr-studio-server)
 - [x] Decide in the studio route whether `applyAtUtcMs` may go backwards (R pr-30)
