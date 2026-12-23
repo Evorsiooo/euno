@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { field } from "../../../app/entities/session/json";
 import { sender, type Send } from "./api";
 import { migrate, type Report } from "./migrate";
+import { pendingDetails } from "./pending";
 import { apiBase, SourceError, sourceClient, type SourceProblem } from "./source";
 import type { AddTrack } from "./tracks";
 
@@ -48,6 +49,7 @@ async function move(form: Form, base: string, add: AddTrack, signal: AbortSignal
       download: (file) => source.download(form.station.trim(), file.id),
       add,
       send: sender(signal, set.retries),
+      pending: pendingDetails(),
       signal,
       atOnce: set.atOnce,
       today: new Date().toISOString().slice(0, 10),

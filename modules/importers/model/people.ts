@@ -72,11 +72,13 @@ export async function bringPeople(send: Send, djs: readonly PlannedDj[]): Promis
     people = await peopleByName(send);
     notes.push("DJ passwords were not copied. Give each new DJ a reset code under DJs and users.");
   }
+  const maxTitle = field(field((await send("GET", "/api/admin/settings/schedule")).body, "settings"), "maxTitleLength");
+  const titled = (show: PlannedShow): PlannedShow => (typeof maxTitle === "number" ? { ...show, title: show.title.slice(0, maxTitle).trim() } : show);
   const have = new Set(rowsOf(await send("GET", "/api/admin/schedule"), "shows").map((show) => showKey(field(show, "title"), field(show, "startDate"), field(show, "startTime"))));
   let shows = 0;
   for (const dj of djs) {
     const id = people.get(dj.username);
-    if (id !== undefined) shows += await addShows(send, dj.shows, id, have, notes);
+    if (id !== undefined) shows += await addShows(send, dj.shows.map(titled), id, have, notes);
   }
   return { accounts, shows, notes };
 }

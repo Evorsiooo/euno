@@ -10,6 +10,11 @@ const LIMITS = { maxNameLength: 100, maxWeight: 25, maxOncePerSongs: 100, maxOnc
 const playlist = (extra: object) => readPlaylist({ id: 1, name: "Mix", type: "default", source: "songs", order: "shuffle", is_enabled: true, weight: 3, ...extra });
 const slot = (start: number, end: number, days: number[] = [1]) => ({ start_time: start, end_time: end, days });
 
+function waiting() {
+  const ids = new Set<string>();
+  return { has: (id: string) => ids.has(id), set: (id: string, on: boolean) => void (on ? ids.add(id) : ids.delete(id)) };
+}
+
 describe("AzuraCast's playlists here", () => {
   it("keeps the mode, the weight, the jingle mark and the times", () => {
     const { planned, notes } = planPlaylists(
@@ -105,7 +110,7 @@ describe("a move", () => {
     const send: Send = async (method, path, body) => {
       calls.push([method, path, body]);
       if (path.startsWith("/api/admin/settings/station")) return reply({ settings: { name: "New", timeZone: "UTC" } });
-      if (path.startsWith("/api/admin/library?")) return reply({ tracks: [{ id: "t1", title: "one", artist: "", album: "", durationMs: 100_000, cues: { startMs: 0, introMs: null, outroMs: null, endMs: 99_000 }, isJingle: false, allowLoopMix: false }] });
+      if (path.startsWith("/api/admin/library?")) return reply({ limits: { maxTagLength: 200 }, tracks: [{ id: "t1", title: "one", artist: "", album: "", durationMs: 100_000, cues: { startMs: 0, introMs: null, outroMs: null, endMs: 99_000 }, isJingle: false, allowLoopMix: false }] });
       if (path === "/api/admin/playlists") return reply({ playlists: [], limits: { ...LIMITS, maxTracksPerChange: 1 } });
       if (path === "/api/admin/playlists/save") return reply({ id: "p1" });
       if (path === "/api/modules/lyrics/track") return reply(null, 404);
@@ -118,6 +123,7 @@ describe("a move", () => {
     const deps: MigrateDeps = {
       send,
       signal: new AbortController().signal,
+      pending: waiting(),
       atOnce: 2,
       today: "2026-12-23",
       useTimeZone: true,
@@ -127,6 +133,14 @@ describe("a move", () => {
     };
     return { deps, calls, sent: (path: string) => calls.filter((call) => call[0] !== "GET" && call[1] === path).map((call) => call[2]) };
   }
+
+  it("keeps words already here", async () => {
+    const t = rig();
+    const send: Send = (method, path, body) =>
+      path.startsWith("/api/modules/lyrics/track") ? Promise.resolve({ status: 200, body: { source: "file", lines: [{ atMs: 0, text: "mine" }] } }) : t.deps.send(method, path, body);
+    await migrate({ ...t.deps, send }, station);
+    expect(t.sent("/api/modules/lyrics/track")).toEqual([]);
+  });
 
   it("brings songs, cues, the playlist, the DJ and the time, and reports the rest", async () => {
     const t = rig();
@@ -152,16 +166,34 @@ describe("a move", () => {
 });
 
 describe("cue points", () => {
-  it("moves a measured point left outside AzuraCast's cues inside them, so theirs are kept", async () => {
+  const track = (title: string) => ({ id: "t", title, artist: "", album: "", durationMs: 7_000, cues: { startMs: 0, introMs: 0, outroMs: 7_000, endMs: 7_000 } });
+  const file = { path: "a.mp3", title: "A long title", artist: "", album: "", cueIn: 0.5, cueOut: 6.5, nextStart: null } as SourceFile;
+
+  function one(added: boolean, pending = waiting(), answer = 200) {
     const sent: unknown[] = [];
-    const cues = { startMs: 0, introMs: 0, outroMs: 7_000, endMs: 7_000 };
-    const send = (method: string, _path: string, body?: unknown) => {
-      if (method === "GET") return Promise.resolve({ status: 200, body: { tracks: [{ id: "t", title: "a", artist: "", album: "", durationMs: 7_000, cues }] }, retryAfter: null });
+    const send: Send = (method, _path, body) => {
+      if (method === "GET") return Promise.resolve({ status: 200, body: { limits: { maxTagLength: 6 }, tracks: [track("a")] } });
       sent.push(body);
-      return Promise.resolve({ status: 200, body: {}, retryAfter: null });
+      return Promise.resolve({ status: answer, body: {} });
     };
-    const file = { path: "a.mp3", title: "", artist: "", album: "", cueIn: 0.5, cueOut: 6.5, nextStart: null } as SourceFile;
-    await bringTrack({ download: () => Promise.resolve(new Blob(["x"])), add: () => Promise.resolve({ trackId: "t", added: true }), send, signal: new AbortController().signal }, file);
-    expect(sent).toMatchObject([{ cues: { startMs: 500, introMs: 500, outroMs: 6_500, endMs: 6_500 } }]);
+    const run = bringTrack({ download: () => Promise.resolve(new Blob(["x"])), add: () => Promise.resolve({ trackId: "t", added }), send, pending, signal: new AbortController().signal }, file);
+    return { run, sent };
+  }
+
+  it("moves a measured point left outside AzuraCast's cues inside them, and shortens a long tag", async () => {
+    const t = one(true);
+    await t.run;
+    expect(t.sent).toMatchObject([{ title: "A long", cues: { startMs: 500, introMs: 500, outroMs: 6_500, endMs: 6_500 } }]);
+  });
+
+  it("finishes on the next run a song whose details did not arrive, and leaves others alone", async () => {
+    const pending = waiting();
+    await one(true, pending, 0).run;
+    const again = one(false, pending);
+    await again.run;
+    expect(again.sent).toHaveLength(1);
+    const third = one(false, pending);
+    await third.run;
+    expect(third.sent).toEqual([]);
   });
 });

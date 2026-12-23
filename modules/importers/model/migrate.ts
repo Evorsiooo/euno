@@ -71,7 +71,11 @@ async function copyLyrics(deps: MigrateDeps, files: readonly SourceFile[], ids: 
   let unread = 0;
   for (const [index, file] of withWords.entries()) {
     deps.progress("Lyrics", index, withWords.length);
-    const reply = await deps.send("PUT", "/api/modules/lyrics/track", { trackId: ids.get(file.id), text: file.lyrics });
+    const trackId = ids.get(file.id) ?? "";
+    const had = await deps.send("GET", `/api/modules/lyrics/track?trackId=${encodeURIComponent(trackId)}`);
+    // Words already here, or removed here on purpose, are left alone.
+    if (ok(had) && (field(had.body, "source") === "off" || rowsOf(had, "lines").length > 0)) continue;
+    const reply = had.status === 404 ? had : await deps.send("PUT", "/api/modules/lyrics/track", { trackId, text: file.lyrics });
     if (reply.status === 404) {
       notes.push("Lyrics were not copied. Turn the Lyrics module on and move again to add them.");
       return;

@@ -11,7 +11,14 @@ export interface TrackDeps {
   readonly download: (file: SourceFile) => Promise<Blob>;
   readonly add: AddTrack;
   readonly send: Send;
+  /** Songs added whose old details are not copied yet, kept so that the next run finishes them. */
+  readonly pending: Pending;
   readonly signal: AbortSignal;
+}
+
+export interface Pending {
+  has(trackId: string): boolean;
+  set(trackId: string, waiting: boolean): void;
 }
 
 export type TrackOutcome =
@@ -35,9 +42,9 @@ function mergedCues(had: Cues, file: SourceFile, duration: number): Cues {
 }
 
 /** The track's details as this station now has them, changed to what AzuraCast knew. */
-function edited(row: unknown, file: SourceFile) {
+function edited(row: unknown, file: SourceFile, maxTagLength: number) {
   const cues = mergedCues(field(row, "cues") as Cues, file, field(row, "durationMs") as number);
-  const keep = (theirs: string, ours: unknown) => theirs.trim() || String(ours);
+  const keep = (theirs: string, ours: unknown) => theirs.trim().slice(0, maxTagLength).trim() || String(ours);
   return {
     id: field(row, "id") as string,
     title: keep(file.title, field(row, "title")),
@@ -51,12 +58,17 @@ function edited(row: unknown, file: SourceFile) {
 
 /** Copies tags and cue points onto a new track. True when the cue points did not fit and were left as measured. */
 async function copyDetails(deps: TrackDeps, trackId: string, file: SourceFile): Promise<boolean> {
-  const [row] = rowsOf(await deps.send("GET", `/api/admin/library?id=${trackId}`), "tracks");
+  deps.pending.set(trackId, true);
+  const reply = await deps.send("GET", `/api/admin/library?id=${trackId}`);
+  const [row] = rowsOf(reply, "tracks");
   if (row === undefined) return true;
-  const change = edited(row, file);
-  if (ok(await deps.send("POST", "/api/admin/library/edit", change))) return false;
-  await deps.send("POST", "/api/admin/library/edit", { ...change, cues: field(row, "cues") });
-  return true;
+  const change = edited(row, file, field(field(reply.body, "limits"), "maxTagLength") as number);
+  let answer = await deps.send("POST", "/api/admin/library/edit", change);
+  const cuesLost = !ok(answer);
+  if (cuesLost) answer = await deps.send("POST", "/api/admin/library/edit", { ...change, cues: field(row, "cues") });
+  // Still waiting when the station did not answer.
+  if (ok(answer)) deps.pending.set(trackId, false);
+  return cuesLost;
 }
 
 export async function bringTrack(deps: TrackDeps, file: SourceFile): Promise<TrackOutcome> {
@@ -70,6 +82,7 @@ export async function bringTrack(deps: TrackDeps, file: SourceFile): Promise<Tra
   const result = await deps.add(new File([audio], fileName(file.path)), deps.signal);
   if ("failed" in result) return { status: "failed", reason: result.failed };
   // A song that was here already keeps its details: somebody may have edited them since.
-  if (!result.added) return { status: "already", trackId: result.trackId, cuesLost: false };
-  return { status: "added", trackId: result.trackId, cuesLost: await copyDetails(deps, result.trackId, file) };
+  // One added by an earlier run that stopped before its details were copied is finished now.
+  if (!result.added && !deps.pending.has(result.trackId)) return { status: "already", trackId: result.trackId, cuesLost: false };
+  return { status: result.added ? "added" : "already", trackId: result.trackId, cuesLost: await copyDetails(deps, result.trackId, file) };
 }
