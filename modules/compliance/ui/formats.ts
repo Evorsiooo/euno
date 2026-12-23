@@ -38,6 +38,10 @@ export const jsonFile = (plays: readonly Play[]) =>
     2,
   );
 
+/** Aggregate Tuning Hours for the whole period: every listener's hours added together. */
+export const athFile = (hours: number | null, period: Period) =>
+  `From (UTC),To (UTC),Aggregate Tuning Hours\r\n${new Date(period.fromMs).toISOString()},${new Date(Math.min(period.toMs, period.madeAtMs)).toISOString()},${hours === null ? "" : hours.toFixed(2)}\r\n`;
+
 /** The file must be plain ASCII: accents are dropped, anything else becomes "?"; "^" and "|" mark the fields. */
 function ascii(value: string): string {
   return value

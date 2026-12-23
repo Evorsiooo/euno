@@ -142,6 +142,15 @@ describe("lyrics on the server", () => {
     expect(await t.words()).toEqual([{ atMs: 2_000, text: "found line" }]);
   });
 
+  it("hands out no words for a taken-down song, and has them again once it is back", async () => {
+    const t = await lyrics();
+    await t.put("[00:01.00] mine");
+    await t.services.usage.database.execute("UPDATE tracks SET blocked = 1");
+    expect(await t.words()).toEqual([]);
+    await t.services.usage.database.execute("UPDATE tracks SET blocked = 0");
+    expect(await t.words()).toEqual([{ atMs: 1_000, text: "mine" }]);
+  });
+
   it("refuses an empty or oversized file and anyone who is not an admin", async () => {
     const t = await lyrics();
     expect((await t.put("  ")).status).toBe(400);

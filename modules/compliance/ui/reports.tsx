@@ -8,7 +8,7 @@ import { Notice } from "../../../app/shared/ui/notice";
 import { SelectField } from "../../../app/shared/ui/select";
 import type { ModuleSlotProps } from "../../clientTypes";
 import { complianceManifest } from "../manifest";
-import { csvFile, jsonFile, soundExchangeFile, tsvFile, type Period } from "./formats";
+import { athFile, csvFile, jsonFile, soundExchangeFile, tsvFile, type Period } from "./formats";
 import { infoOf, pageOf, type Play, type Sender } from "./parse";
 
 const API = complianceManifest.apiPrefix;
@@ -17,6 +17,7 @@ const FORMATS = [
   { value: "soundexchange", label: "SoundExchange (US)" },
   { value: "tsv", label: "Tab-separated (TSV)" },
   { value: "json", label: "JSON" },
+  { value: "ath", label: "Listening hours total (CSV)" },
 ];
 
 const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -40,7 +41,7 @@ function save(name: string, text: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1_000);
 }
 
-type Result = "tooLong" | "failed" | { readonly plays: number; readonly hours: number | null };
+type Result = "tooLong" | "failed" | "nothing" | { readonly plays: number; readonly hours: number | null };
 
 /** Reads the period page by page, then writes the file here, so the server is never asked for much at once. */
 async function download(format: string, from: string, to: string, signal: AbortSignal): Promise<Result> {
@@ -52,7 +53,9 @@ async function download(format: string, from: string, to: string, signal: AbortS
   if (info === null) return "failed";
   const plays = await allPlays(fromMs, toMs, signal);
   if (plays === null) return "failed";
-  const [ending, text] = fileOf(format, plays, info.sender, { fromMs, toMs, madeAtMs: Date.now() });
+  if (plays.length === 0) return "nothing";
+  const period = { fromMs, toMs, madeAtMs: Date.now() };
+  const [ending, text] = format === "ath" ? ["-listening-hours.csv", athFile(info.hours, period)] : fileOf(format, plays, info.sender, period);
   save(`plays-${from}-to-${to}${ending}`, text);
   return { plays: plays.length, hours: info.hours };
 }
@@ -122,6 +125,7 @@ function Report() {
 function Outcome({ result }: { result: Result }) {
   if (result === "failed") return <Notice tone="error">Could not make the report. Try again.</Notice>;
   if (result === "tooLong") return <Notice tone="warn">That period is too long for one report. Pick a shorter one.</Notice>;
+  if (result === "nothing") return <Notice tone="info">Nothing was played in this period.</Notice>;
   return (
     <Notice tone="info">
       {`${result.plays.toLocaleString()} ${result.plays === 1 ? "play" : "plays"}`}
