@@ -23,6 +23,14 @@ export const complianceSettings = defineGroup("module-compliance", "admin", {
   /** Longest period one report may cover, and how many plays the browser asks for at a time. */
   maxReportDays: int(92, 1, 400),
   reportPageSize: int(500, 20, 2_000),
+  /** Two-letter country codes, separated by commas, where listeners are refused. Empty blocks nobody. */
+  blockedCountryCodes: text("", 0, 1_000),
+  /** Behind a proxy that names the visitor's country in a header, that header's name. Not needed on Cloudflare. */
+  countryHeaderName: text("", 0, 100),
+  /** Shown on the home page so rights holders know where to write. Empty shows nothing. */
+  copyrightContact: text("", 0, 500),
+  /** How many complaints the Listeners page lists, open ones first. */
+  claimsListed: int(100, 10, 1_000),
   read: rate(300, 60),
   write: rate(60, 60),
 });
