@@ -31,6 +31,7 @@ export interface PresignedPutRequest {
   readonly targetId: StorageTargetId;
   readonly key: string;
   readonly contentType: string;
+  /** The upload's length in bytes. The S3 link signs it as `content-length`, so it means exactly this many, not at most. */
   readonly maxBytes: number;
   readonly expiresInSeconds: number;
   /** Enforces write-once content-addressed semantics where supported. */

@@ -278,3 +278,30 @@ export async function stubNowPlaying(page: Page): Promise<void> {
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, nowPlaying: { mode: "auto_dj", voiceLive: false, track: { title: "Slow Morning", artist: "The Quiet Hours" } } }) }),
   );
 }
+
+/**
+ * Buttons standing side by side closer than 8 px (design guide section 6: 8 px or more between neighbours).
+ * Tab strips and segmented choices are one control with several parts, so they are left out; so are rows of a list
+ * stacked one under another.
+ */
+export async function measureSpacing(page: Page): Promise<Finding[]> {
+  await installProbe(page);
+  return page.evaluate(() => {
+    const probe = window.__probe;
+    const buttons = Array.from(document.body.querySelectorAll("button, [role=button]"))
+      .filter((el) => !probe.hidden(el) && el.closest('[role="tablist"], [role="radiogroup"]') === null)
+      .map((el) => ({ el, box: el.getBoundingClientRect() }))
+      .filter(({ box }) => box.width > 1 && box.height > 1);
+    const name = (el: Element): string => (el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 30);
+    const findings: { kind: string; detail: string }[] = [];
+    for (const a of buttons) {
+      for (const b of buttons) {
+        if (a === b || a.el.parentElement !== b.el.parentElement) continue;
+        const shared = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
+        const gap = b.box.left - a.box.right;
+        if (shared > Math.min(a.box.height, b.box.height) / 2 && gap > -0.5 && gap < 7.5) findings.push({ kind: "close neighbours", detail: `"${name(a.el)}" and "${name(b.el)}" are ${Math.round(gap)} px apart` });
+      }
+    }
+    return findings;
+  });
+}
