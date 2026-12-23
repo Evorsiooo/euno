@@ -6,7 +6,7 @@ import { createApiRoutes, type UsageAdminServices } from "../../worker/routes";
 import { TEST_HTTP_POLICY } from "./support/httpPolicy";
 import { createApp } from "../../worker/app";
 import { parseAppConfig } from "../../worker/config";
-import { SqlReplayStore } from "../../platform/adapters/replays/SqlReplayStore";
+import { createStudioSessionService } from "../../worker/services";
 import { makeServices } from "./support/services";
 
 const SESSION = "euno-session-secret-0123456789abcdef";
@@ -14,7 +14,8 @@ const SETUP = "my setup code";
 const PASSWORD = "a long enough password";
 
 function build() {
-  const services = makeServices();
+  const base = makeServices();
+  const services = { ...base, studioSessions: createStudioSessionService(base.coordinator, base.usage, () => {}) };
   const app = createApp(services, parseAppConfig({ SESSION_SECRET: SESSION, SETUP_CODE: SETUP }));
   const call = (method: string, path: string, cookie: string | undefined, body?: unknown) =>
     app.request(`https://euno.test${path}`, {
@@ -66,13 +67,18 @@ describe("setup checklist route", () => {
     expect(await done()).toBe(false);
   });
 
-  it("ticks the test broadcast once a show has gone live", async () => {
+  it("ticks the test broadcast once a show has gone live, and names the DJ while it lasts", async () => {
     const t = build();
     const admin = cookieOf(await t.call("POST", "/api/auth/setup", undefined, { setupCode: SETUP, username: "admin", password: PASSWORD }));
     const done = async () => (await (await t.call("GET", "/api/admin/setup", admin)).json<Items>()).items.find((i) => i.id === "broadcast")?.done;
+    const host = async () => (await (await t.call("GET", "/api/admin/on-air", admin)).json<{ hostName: string | null }>()).hostName;
     expect(await done()).toBe(false);
-    await new SqlReplayStore(t.services.usage.database).add({ id: "r1", channelId: "default", hostUserId: "u1", hostName: "admin", title: "", startedAtUtcMs: 1 });
+    expect(await host()).toBeNull();
+    const { lease } = await (await t.call("POST", "/api/studio/lease/acquire", admin, { channelId: "default" })).json<{ lease: { epoch: number } }>();
+    const command = { type: "broadcast.start", payload: { mode: "voice_over_autodj", title: "Night" } };
+    expect((await t.call("POST", "/api/studio/command", admin, { channelId: "default", epoch: lease.epoch, command })).status).toBe(200);
     expect(await done()).toBe(true);
+    expect(await host()).toBe("admin");
   });
 
   it("is for site-wide admins only and never cached", async () => {
@@ -82,6 +88,7 @@ describe("setup checklist route", () => {
     const dj = cookieOf(await t.call("POST", "/api/auth/sign-in", undefined, { username: "anna", password: PASSWORD }));
     expect((await t.call("GET", "/api/admin/setup", undefined)).status).toBe(401);
     expect((await t.call("GET", "/api/admin/setup", dj)).status).toBe(403);
+    expect((await t.call("GET", "/api/admin/on-air", dj)).status).toBe(403);
     expect((await t.call("GET", "/api/admin/setup", admin)).headers.get("cache-control")).toBe("no-store");
   });
 });

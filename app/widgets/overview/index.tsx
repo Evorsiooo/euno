@@ -44,13 +44,11 @@ function Quiet({ children }: { children: ReactNode }) {
   return <li className="min-w-0 px-3.5 py-2.5 break-anywhere text-fg-muted">{children}</li>;
 }
 
-/** Who is on the desk, for a live show: the newest show record that has not ended. Null when it cannot be told. */
+/** Who is on the desk, or null when nobody is live or it cannot be told. */
 async function liveHost(signal: AbortSignal): Promise<string | null> {
-  const reply = await send("GET", "/api/studio/replays?channelId=default", undefined, signal);
-  const shows = reply?.status === 200 ? field(reply.body, "replays") : null;
-  const newest: unknown = Array.isArray(shows) ? shows[0] : null;
-  const name = field(newest, "hostName");
-  return field(newest, "endedAtUtcMs") === null && typeof name === "string" && name !== "" ? name : null;
+  const reply = await send("GET", "/api/admin/on-air", undefined, signal);
+  const name = reply?.status === 200 ? field(reply.body, "hostName") : null;
+  return typeof name === "string" && name !== "" ? name : null;
 }
 
 /** Read again whenever what is on air changes. */

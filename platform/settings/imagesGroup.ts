@@ -13,4 +13,6 @@ export const IMAGES_GROUP = defineGroup("images", "public", {
   qualityPercent: int(85, 1, 100),
   /** How long an upload link works, in seconds. */
   uploadLinkSeconds: int(900, 60, 604_800),
+  /** How long the browser waits for one picture to reach storage, in seconds. */
+  uploadTimeoutSeconds: int(120, 10, 900),
 });

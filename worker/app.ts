@@ -302,6 +302,7 @@ export function createApp(services: AppServices, config: AppConfig): Hono<{ Bind
     resolveSettings: () => services.settings ?? null,
     resolveVoice: () => services.voiceShows ?? null,
     resolveStudioSessions: () => services.studioSessions ?? null,
+    resolveStationBroadcast: () => services.studioSessions ?? null,
     resolveUsageAdmin: () => services.usage.admin,
     resolveCleanupAdmin: () =>
       cleanup === null ? null : { settingsStore: cleanup.settingsStore, invalidate: cleanup.invalidate },

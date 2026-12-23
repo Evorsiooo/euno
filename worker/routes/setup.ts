@@ -3,7 +3,9 @@ import { hasPermission } from "../../platform/contracts";
 import { defineRoute, type RegisteredRoute } from "../http/defineRoute";
 import { routeRateLimit } from "./rateLimitSeed";
 import { DEFAULT_STATION_NAME } from "../../core";
-import type { ReplayRouteServices, ReplayRuntime } from "./replays";
+import type { AccountRouteServices } from "./accounts";
+import type { StudioLeaseRouteServices } from "./studioLease";
+
 import type { StorageAdminRuntime, StorageRouteServices } from "./storage";
 import type { LibraryRouteServices, LibraryRuntime } from "./library";
 import type { PlaylistRouteServices, PlaylistRuntime } from "./playlists";
@@ -11,13 +13,18 @@ import type { SettingsRouteServices, SettingsRuntime } from "./settings";
 import type { UsageAdminServices, UsageRouteServices } from "./usage";
 
 /** What the checks may read. Later steps add what their own items need. */
+/** Whether a channel has ever gone on air, and whether its latest show is still marked live. */
+export interface StationBroadcast {
+  broadcast(channelId: string): Promise<"never" | "ended" | "live">;
+}
+
 export interface SetupDeps {
   readonly usage: UsageAdminServices | null;
   readonly settings: SettingsRuntime | null;
   readonly library: LibraryRuntime | null;
   readonly playlists: PlaylistRuntime | null;
   readonly storage: StorageAdminRuntime | null;
-  readonly replays: ReplayRuntime | null;
+  readonly studio: StationBroadcast | null;
 }
 
 /** The one channel a station has today. */
@@ -55,16 +62,19 @@ export const SETUP_ITEMS: readonly { readonly id: string; readonly done: (deps: 
     id: "fallback",
     done: async ({ playlists }) => playlists !== null && (await playlists.list()).playlists.some((p) => p.mode === "fallback" && p.trackCount > 0),
   },
-  // A test broadcast is a real, short one: any live show the station has kept a note of counts.
-  { id: "broadcast", done: async ({ replays }) => replays !== null && (await replays.list(DEFAULT_CHANNEL, null, 1, Number.MAX_SAFE_INTEGER)).length > 0 },
+  // A test broadcast is a real, short one: any live show counts, whether or not shows are recorded.
+  { id: "broadcast", done: async ({ studio }) => studio !== null && (await studio.broadcast(DEFAULT_CHANNEL)) !== "never" },
 ];
 
-type SetupRouteServices<TBindings> = UsageRouteServices<TBindings> &
+export type SetupRouteServices<TBindings> = UsageRouteServices<TBindings> &
   SettingsRouteServices<TBindings> &
   LibraryRouteServices<TBindings> &
   PlaylistRouteServices<TBindings> &
   StorageRouteServices<TBindings> &
-  ReplayRouteServices<TBindings>;
+  AccountRouteServices<TBindings> &
+  Pick<StudioLeaseRouteServices<TBindings>, "resolveCoordinator"> & {
+    readonly resolveStationBroadcast?: (bindings: TBindings) => StationBroadcast | null;
+  };
 
 function depsOf<TBindings>(services: SetupRouteServices<TBindings>, bindings: TBindings): SetupDeps {
   const from = <T>(resolve: ((bindings: TBindings) => T | null) | undefined): T | null => resolve?.(bindings) ?? null;
@@ -74,7 +84,7 @@ function depsOf<TBindings>(services: SetupRouteServices<TBindings>, bindings: TB
     library: from(services.resolveLibrary),
     playlists: from(services.resolvePlaylists),
     storage: from(services.resolveStorageAdmin),
-    replays: from(services.resolveReplays),
+    studio: from(services.resolveStationBroadcast),
   };
 }
 
@@ -88,9 +98,36 @@ async function checked(item: (typeof SETUP_ITEMS)[number], deps: SetupDeps): Pro
   }
 }
 
+async function leaseHolder<TBindings>(services: SetupRouteServices<TBindings>, bindings: TBindings): Promise<string | null> {
+  const lease = await services.resolveCoordinator?.(bindings)?.getLease(DEFAULT_CHANNEL);
+  if (lease === null || lease === undefined) return null;
+  return (await services.resolveAccounts?.(bindings)?.service.describeAccount(lease.holderId))?.username ?? null;
+}
+
+/** The username of whoever is live, or null when nobody is. */
+async function liveHostName<TBindings>(services: SetupRouteServices<TBindings> | undefined, bindings: TBindings): Promise<string | null> {
+  const studio = services?.resolveStationBroadcast?.(bindings);
+  if (services === undefined || studio === null || studio === undefined) return null;
+  return (await studio.broadcast(DEFAULT_CHANNEL)) === "live" ? leaseHolder(services, bindings) : null;
+}
+
+/** `GET /api/admin/on-air`: who is live, for the Overview. */
+function onAirRoute<TBindings>(services?: SetupRouteServices<TBindings>): RegisteredRoute<TBindings> {
+  return defineRoute({
+    method: "GET",
+    path: "/api/admin/on-air",
+    auth: { mode: "required" },
+    authorize: ({ principal }) => hasPermission(principal, "admin:danger"),
+    rateLimit: routeRateLimit("admin.setup.read"),
+    inputSchema: z.object({}),
+    handler: async ({ bindings }) => Response.json({ ok: true, hostName: await liveHostName(services, bindings) }),
+  });
+}
+
 /** `GET /api/admin/setup`: which first-run steps are done. Site-wide admins only, never cached. */
 export function createSetupRoutes<TBindings>(services?: SetupRouteServices<TBindings>): readonly RegisteredRoute<TBindings>[] {
   return [
+    onAirRoute(services),
     defineRoute({
       method: "GET",
       path: "/api/admin/setup",

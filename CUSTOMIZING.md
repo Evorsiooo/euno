@@ -16,7 +16,7 @@ Any `.css` file placed directly in `app/custom/` is loaded after the app's style
 
 ## Your own pages
 
-A file `app/custom/pages/about-us.tsx` becomes the page `/p/about-us`, inside the public frame:
+A file `app/custom/pages/about-us.tsx` becomes the page `/p/about-us`, inside the public frame, under a bar with its title:
 
 ```tsx
 export const title = "About us";

@@ -14,7 +14,7 @@ import { createPlaylistRoutes, type PlaylistRouteServices } from "./playlists";
 import { createLibraryUploadRoutes, type UploadRouteServices } from "./libraryUpload";
 import { createScheduleRoutes, type ScheduleRouteServices } from "./schedule";
 import { createTimelineRoute, type TimelineRouteServices } from "./timeline";
-import { createSetupRoutes } from "./setup";
+import { createSetupRoutes, type SetupRouteServices } from "./setup";
 import { createImageRoutes, type ImageRouteServices } from "./images";
 import { createNowPlayingRoute, type NowPlayingRouteServices } from "./nowPlaying";
 import { createClockRoute } from "./clock";
@@ -75,6 +75,7 @@ export interface WorkerRouteServices<TBindings>
     VoiceRouteServices<TBindings>,
     NowPlayingRouteServices<TBindings>,
     StudioSessionRouteServices<TBindings>,
+    SetupRouteServices<TBindings>,
     UpdatesRouteServices<TBindings> {}
 
 /** Builds the complete ordered list of typed Worker API routes. */
