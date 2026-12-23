@@ -362,7 +362,7 @@ Open review findings for step 3:
 - [x] Overview shows the "Update available" notice (UX5.1)
 
 #### Whole phase and carried items
-- [ ] Every data screen has loading, empty (first run and no match), filled and error states with the listed timings (UX1, DG3)
+- [ ] Every data screen has loading, empty (first run and no match), filled and error states with the listed timings (UX1, DG3) Built: the data screens use the shared loading, empty and error blocks, which show nothing for the first second; the failure texts that had no browser test have one (`e2e/phase4-states.spec.ts`). To be checked screen by screen by a reviewer.
 - [x] Studio, upload, Admin code is loaded only when needed, so listeners never download it (ADR3.1) (no phase named) Built: those screens are fetched when opened. An account known to be a listener's does not fetch the Studio's On air bar either (it may once, right after signing in) (R pr-155).
 - [x] A test scans UI strings for forbidden words, not only server messages (ADR4.6) Built for the screens a visitor, listener or signed-out person sees.
 - [x] A request id in server logs that a signed-out person can quote; one logger (ADR4.6, DG4, RM P2 step 12) (no phase named) The sign-in, setup and reset screens show it when the server fails.
