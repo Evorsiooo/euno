@@ -176,10 +176,10 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [x] Station page: name, tagline, time zone, request time limit (UX6.1)
 - [x] Station logo upload, shown in the top bar (UX6.1, F2, H library-rest)
 - [x] Appearance page: hue, strength, default theme, measured contrast, refused if unreadable (UX6.2)
-- [ ] Appearance: preview of the whole Public Home (UX6.2)
-- [ ] Typography presets in Appearance (F5, ADR5.4) (no phase named)
+- [ ] Appearance: preview of the whole Public Home (UX6.2) Built: the Home shown with the unsaved look under the Appearance form.
+- [ ] Typography presets in Appearance (F5, ADR5.4) (no phase named) Built: Standard, Plain and Device lettering.
 - [x] Homepage page: block switch and order, custom links (at most 12, http or https) (UX6.3)
-- [ ] Homepage: drag blocks as well as the buttons (RM step 1)
+- [ ] Homepage: drag blocks as well as the buttons (RM step 1) Built.
 - [ ] Settings pages: Save disabled until changed, unsaved changes protected on leave (including side menu and Back), "Reset to defaults", hint with the allowed range, check on leaving a field, sticky Save (UX6, DG3) Built: every form with a save bar asks before it is left (`app/shared/ui/unsaved.tsx`), number boxes show and check their range, and each page but Limits can be reset.
 - [ ] After Back and "Leave without saving", the next Back does not return to the screen just left (R pr-97) Built: history entries are numbered, so a refused Back is undone without adding entries.
 - [ ] No flash of the wrong colour, theme or station name before the public read answers (RM step 1, R pr-60, R pr-61; the station-name flash was recorded as accepted in step 1 part F1)
@@ -215,7 +215,7 @@ Every promise for this phase. A box marked **(no phase named)** had no phase in 
 - [ ] Counters written at real call sites for storage, Durable Object, Turso and others; features are actually shed or refused at limits, never playback, login or health (ADR3.5, multi-host 5, R pr-16)
 - [x] Storage page: targets, used, soft cap, "Test connection", empty state (UX6.4) (no phase named)
 - [x] Several storage targets can be configured and pooled from settings (F5, ADR3.3) (no phase named) Built: added, changed and removed on the Storage page; keys are stored sealed. A real second provider is unchecked (see the real-account list).
-- [ ] Added storage: looking up a file address does not read the database and open every key each time (10 ms free-plan limit); redirects and private network addresses are not followed or accepted; the number allowed can be changed with no main storage (from the PR 125 review)
+- [x] Added storage: looking up a file address does not read the database and open every key each time (10 ms free-plan limit); redirects and private network addresses are not followed or accepted; the number allowed can be changed with no main storage (from the PR 125 review) Built. Only what an address says is checked: a public name that points at a private machine is accepted, and storages saved earlier are not checked again.
 - [x] Studio defaults page: disconnect grace time, dead-air (on, time, level), pad count (UX6.6) (no phase named) The studio uses the reconnect time (studio lease lifetime) and dead air; the pad count is used by the pads.
 - [x] Advanced page: every remaining settings group, including idle prompt, give-up time, embed theme, replay jumping (UX6.9) (no phase named) Built: every group without its own page. Replay jumping is in the Replays group.
 - [x] History screen: time, title, artist, source; "Show jingles"; date range; "Show more" (UX5.6) (no phase named) Desk tracks of a live show are listed under the DJ's name.

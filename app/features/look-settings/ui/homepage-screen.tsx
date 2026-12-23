@@ -6,15 +6,32 @@ import { Button } from "../../../shared/ui/button";
 import { TextField } from "../../../shared/ui/field";
 import { Section } from "../../../shared/ui/section";
 import { Switch } from "../../../shared/ui/toggle";
-import { BLOCK_LABELS, MAX_HOME_LINKS, MAX_LINK_LABEL, MAX_LINK_URL, homepageFromSettings, linksForSave, linksLookValid, moveBlock, type Homepage } from "../model/homepage";
+import { BLOCK_LABELS, MAX_HOME_LINKS, MAX_LINK_LABEL, MAX_LINK_URL, homepageFromSettings, linksForSave, linksLookValid, moveBlock, placeBlock, type Homepage } from "../model/homepage";
 import { useGroup, type SaveResult } from "../../../entities/settings/useGroup";
 import { SaveBar, useBaseline } from "../../../shared/ui/save-bar";
 import { SettingsPage } from "../../../shared/ui/settings-page";
 
-function BlockRow({ block, index, last, onChange, onMove }: { block: HomeBlockSetting; index: number; last: boolean; onChange: (enabled: boolean) => void; onMove: (direction: -1 | 1) => void }) {
+type Drag = { readonly onStart: () => void; readonly onDropHere: () => void; readonly onEnd: () => void; readonly dragging: boolean };
+
+function BlockRow({ block, index, last, drag, onChange, onMove }: { block: HomeBlockSetting; index: number; last: boolean; drag: Drag; onChange: (enabled: boolean) => void; onMove: (direction: -1 | 1) => void }) {
   const name = BLOCK_LABELS[block.id];
   return (
-    <li className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-line py-1 last:border-b-0">
+    // Dragging is a shortcut for a mouse; Up and Down do the same from the keyboard.
+    <li
+      draggable
+      onDragStart={(event) => {
+        // Firefox does not start a drag without data.
+        event.dataTransfer.setData("text/plain", block.id);
+        drag.onStart();
+      }}
+      onDragOver={(event) => drag.dragging && event.preventDefault()}
+      onDrop={(event) => {
+        event.preventDefault();
+        drag.onDropHere();
+      }}
+      onDragEnd={drag.onEnd}
+      className="flex min-w-0 cursor-grab flex-wrap items-center justify-between gap-2 border-b border-line py-1 last:border-b-0"
+    >
       <Switch label={name} checked={block.enabled} onCheckedChange={onChange} />
       <span className="flex gap-2">
         <Button variant="secondary" aria-label={`Move ${name} up`} disabled={index === 0} focusableWhenDisabled onClick={() => onMove(-1)}>
@@ -55,6 +72,16 @@ function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults:
   }, [removed]);
   const valid = linksLookValid(draft.links);
   const saved = useBaseline(initial, result);
+  const [dragged, setDragged] = useState<number | null>(null);
+  const dragFor = (index: number): Drag => ({
+    dragging: dragged !== null,
+    onStart: () => setDragged(index),
+    onDropHere: () => {
+      if (dragged !== null && dragged !== index) edit({ blocks: placeBlock(draft.blocks, dragged, index) });
+      setDragged(null);
+    },
+    onEnd: () => setDragged(null),
+  });
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!valid) return;
@@ -71,6 +98,7 @@ function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults:
               block={block}
               index={index}
               last={index === draft.blocks.length - 1}
+              drag={dragFor(index)}
               onChange={(enabled) => edit({ blocks: draft.blocks.map((b) => (b.id === block.id ? { ...b, enabled } : b)) })}
               onMove={(direction) => edit({ blocks: moveBlock(draft.blocks, index, direction) })}
             />

@@ -64,3 +64,12 @@ export function linksLookValid(links: readonly HomeLink[]): boolean {
     }
   });
 }
+
+/** Takes the block at `from` and puts it where the block at `to` is, moving the ones between by one place. */
+export function placeBlock<T>(blocks: readonly T[], from: number, to: number): T[] {
+  const next = [...blocks];
+  const [block] = next.splice(from, 1);
+  if (block === undefined) return [...blocks];
+  next.splice(to, 0, block);
+  return next;
+}

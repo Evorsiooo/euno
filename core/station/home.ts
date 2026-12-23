@@ -28,3 +28,8 @@ export const MAX_ACCENT_CHROMA = 0.17;
 export const THEME_CHOICES = ["system", "light", "dark"] as const;
 export type ThemeChoice = (typeof THEME_CHOICES)[number];
 export const DEFAULT_THEME_CHOICE: ThemeChoice = "system";
+
+/** The type presets a station can choose. Every font is bundled with the app or already on the device. */
+export const TYPE_CHOICES = ["standard", "plain", "device"] as const;
+export type TypeChoice = (typeof TYPE_CHOICES)[number];
+export const DEFAULT_TYPE_CHOICE: TypeChoice = "standard";

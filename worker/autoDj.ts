@@ -35,8 +35,8 @@ export interface AutoDjDeps {
   readonly settings: SettingsRuntime["get"];
   /** The address listeners fetch the audio from, or null when the storage target is gone. */
   readonly mediaUrl: (targetId: StorageTargetId, objectKey: string) => string | null;
-  /** Waits until `mediaUrl` knows every storage. */
-  readonly mediaReady?: () => Promise<void>;
+  /** Waits until `mediaUrl` knows these storages. */
+  readonly mediaReady?: (targetIds: readonly StorageTargetId[]) => Promise<void>;
   readonly now: () => number;
   /** Notes the tracks just put on the timeline. */
   /** What now comes after a DJ's change, replacing what was noted for that time. */
@@ -136,12 +136,12 @@ async function loadCandidates(deps: AutoDjDeps, state: AutoDjState, maxCandidate
       const cursor = state.playlists[p.id]?.sequentialCursor;
       return { playlistId: p.id, after: cursor === undefined ? null : { position: cursor.orderIndex, trackId: cursor.trackId } };
     });
-  await deps.mediaReady?.();
   const rows = [
     ...(await deps.store.sample(shuffled, perPlaylist)),
     ...(await deps.store.inOrder(cursors, perPlaylist)),
     ...(needsLibrary ? await deps.store.librarySample(maxCandidates) : []),
   ];
+  await deps.mediaReady?.(rows.map((row) => row.targetId));
   const tracks = rows.flatMap((row) => {
     const url = deps.mediaUrl(row.targetId, row.objectKey);
     return url === null ? [] : [toTrack(row, playlists.find((p) => p.id === row.playlistId), url)];
@@ -301,7 +301,7 @@ export function createAutoDjRuntime(services: AppServices, pictures: PictureServ
       }
       return defaultsSnapshot()[key];
     },
-    mediaReady: async () => services.storage?.refresh?.(),
+    mediaReady: async (targetIds) => services.storage?.refresh?.(targetIds),
     mediaUrl: (targetId, objectKey) => {
       try {
         return services.storage?.getPublicUrl(targetId, objectKey) ?? null;

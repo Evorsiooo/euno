@@ -41,6 +41,17 @@ test("says when there is no storage", async ({ page }) => {
   await expect(page.getByText("No storage yet")).toBeVisible();
 });
 
+test("the number of added storages can be changed with no main storage", async ({ page }) => {
+  const sent = await mock(page, []);
+  await openPage(page, "/admin/settings/storage", { width: 1280 }, "light");
+  const limits = page.getByRole("form", { name: "Storage limits" });
+  await expect(limits.getByLabel("Stop uploading at (GB)")).toHaveCount(0);
+  await limits.getByLabel("Most storages that can be added").fill("8");
+  await limits.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  expect(sent).toEqual([{ ...settings, maxAddedTargets: 8 }]);
+});
+
 const second = { id: "added-1", name: "Second", usable: true, provider: "s3", enabled: true, usedBytes: 0, softCapBytes: 5_000_000_000 };
 
 test("adds a storage, keeps what was typed when refused, and clears it once saved", async ({ page }) => {

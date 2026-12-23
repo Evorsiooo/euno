@@ -3,11 +3,12 @@ import { useGroupRules } from "../../../entities/settings/useDescribed";
 import { ResetDefaults } from "../../../shared/ui/reset-defaults";
 import { SelectField } from "../../../shared/ui/select";
 import { Slider } from "../../../shared/ui/slider";
-import { ACCENT_FILL_LIGHTNESS, ACCENT_LABEL, THEME_CHOICES, type ThemeChoice } from "../../../../core";
-import { MAX_CHROMA, THEME_LABELS, appearanceFromSettings, labelContrast, roundTo, type Appearance } from "../model/appearance";
+import { ACCENT_FILL_LIGHTNESS, ACCENT_LABEL, THEME_CHOICES, TYPE_CHOICES, type ThemeChoice, type TypeChoice } from "../../../../core";
+import { MAX_CHROMA, THEME_LABELS, TYPE_LABELS, appearanceFromSettings, labelContrast, roundTo, type Appearance } from "../model/appearance";
 import { useGroup, type SaveResult } from "../../../entities/settings/useGroup";
 import { SaveBar, useBaseline } from "../../../shared/ui/save-bar";
 import { SettingsPage } from "../../../shared/ui/settings-page";
+import { HomePreview } from "./home-preview";
 
 /**
  * A sample of the accent as the main button will look: fill at 74% lightness, label in a very dark tint of the hue. It is drawn with
@@ -57,6 +58,13 @@ function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults:
         options={THEME_CHOICES.map((value) => ({ value, label: THEME_LABELS[value] }))}
         hint="What visitors see until they choose for themselves."
       />
+      <SelectField
+        label="Lettering"
+        value={draft.typePreset}
+        onChange={(e) => change({ typePreset: e.target.value as TypeChoice })}
+        options={TYPE_CHOICES.map((value) => ({ value, label: TYPE_LABELS[value] }))}
+      />
+      <HomePreview look={draft} />
       {defaults === null ? null : <ResetDefaults page="appearance" onReset={() => change(defaults)} />}
       <SaveBar result={result} dirty={saved.dirty(draft)} saving={saving} blocked={!readable} {...(readable ? {} : { describedBy: "accent-verdict" })} onDiscard={() => change(saved.baseline)} />
     </form>

@@ -243,6 +243,8 @@ export const SERVER_GROUP = defineGroup(
     settingsReadTimeoutMs: int(3_000, 100, 60_000),
     turnstileTimeoutMs: int(5_000, 100, 120_000),
     storageRequestTimeoutMs: int(10_000, 100, 600_000),
+    /** How long the list of added storages is kept in memory, so finding a file's address does not read the database. */
+    storageListCacheSeconds: int(30, 0, 3_600),
     /** How long cleanup remembers its settings before it reads them again. */
     cleanupRereadSeconds: int(60, 1, 3_600),
     usageRetryMinSeconds: int(5, 1, 3_600),

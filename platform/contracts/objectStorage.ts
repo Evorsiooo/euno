@@ -66,6 +66,10 @@ export interface ObjectStorage {
   /** Deletes many at the cost of reading the list of storages once. A host limits how much one request may do. */
   deleteAll?(files: readonly { readonly targetId: StorageTargetId; readonly key: string }[]): Promise<void>;
   getPublicUrl(targetId: StorageTargetId, key: string): string;
-  /** Reads the list of storages again. Call it before `getPublicUrl`, which cannot wait for anything. */
-  refresh?(): Promise<void>;
+  /**
+   * Makes the kept list of storages good enough to build addresses: call it with the storages about to be named,
+   * before `getPublicUrl`, which cannot wait for anything. The list is read again when it is old or misses one of
+   * them, or always with `true`.
+   */
+  refresh?(need?: true | readonly StorageTargetId[]): Promise<void>;
 }

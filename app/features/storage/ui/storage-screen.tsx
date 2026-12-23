@@ -53,7 +53,8 @@ function TargetBlock({ target, state, onTest, children }: { target: Target; stat
   );
 }
 
-function CapForm({ initial, rules, saver }: { rules: GroupRules; initial: Saved; saver: ReturnType<typeof useGroup<Saved>> }) {
+/** `main`: the station has the storage set up at installation, so its switch and size limit are shown too. */
+function CapForm({ initial, rules, saver, main }: { rules: GroupRules; initial: Saved; saver: ReturnType<typeof useGroup<Saved>>; main: boolean }) {
   const [saved, setSaved] = useState(initial);
   const [on, setOn] = useState(initial.primaryEnabled);
   const [cap, setCap] = useState(() => gbText(initial.primarySoftCapBytes));
@@ -77,18 +78,22 @@ function CapForm({ initial, rules, saver }: { rules: GroupRules; initial: Saved;
   const edit = () => saver.clearResult();
   const defaults = parseSettings(rules.defaults);
   return (
-    <form onSubmit={submit} noValidate aria-label="Storage limits" className="flex min-w-0 flex-col gap-3">
-      <Switch label="Take new uploads" checked={on} onCheckedChange={(next) => (edit(), setOn(next))} />
-      <NumberField
-        label="Stop uploading at (GB)"
-        name="storage-cap"
-        range={{ min: 0 }}
-        whole={false}
-        checked={bad}
-        hint="1 GB is 1,000,000,000 bytes. Files already stored stay."
-        value={cap}
-        onChange={(e) => (edit(), setCap(e.target.value))}
-      />
+    <form onSubmit={submit} noValidate aria-label="Storage limits" className={`flex min-w-0 flex-col gap-3 ${main ? "" : "pt-4"}`}>
+      {main ? (
+        <>
+          <Switch label="Take new uploads" checked={on} onCheckedChange={(next) => (edit(), setOn(next))} />
+          <NumberField
+            label="Stop uploading at (GB)"
+            name="storage-cap"
+            range={{ min: 0 }}
+            whole={false}
+            checked={bad}
+            hint="1 GB is 1,000,000,000 bytes. Files already stored stay."
+            value={cap}
+            onChange={(e) => (edit(), setCap(e.target.value))}
+          />
+        </>
+      ) : null}
       <NumberField label="Most storages that can be added" name="storage-most" range={rules.range("maxAddedTargets")} value={most} onChange={(e) => (edit(), setMost(e.target.value))} />
       <NumberField label="Say storage is nearly full at (percent)" name="storage-warn" range={rules.range("warnAtPercent")} value={warnAt} onChange={(e) => (edit(), setWarnAt(e.target.value))} />
       {defaults === null ? null : (
@@ -160,10 +165,11 @@ function Body() {
       ) : (
         targets.map((target) => (
           <TargetBlock key={target.id} target={target} state={storage.tests[target.id]} onTest={() => void storage.test(target.id)}>
-            {target.name === null ? <CapForm initial={limits} rules={rules} saver={saver} /> : <AddedControls target={target} onChanged={reload} />}
+            {target.name === null ? <CapForm initial={limits} rules={rules} saver={saver} main /> : <AddedControls target={target} onChanged={reload} />}
           </TargetBlock>
         ))
       )}
+      {targets.some((target) => target.name === null) ? null : <CapForm initial={limits} rules={rules} saver={saver} main={false} />}
       <AddStorage onAdded={reload} />
     </div>
   );

@@ -3,10 +3,12 @@ import {
   DEFAULT_ACCENT_HUE,
   DEFAULT_HOME_BLOCKS,
   DEFAULT_THEME_CHOICE,
+  DEFAULT_TYPE_CHOICE,
   MAX_ACCENT_CHROMA,
   MAX_HOME_LINKS,
   MIN_ACCENT_LABEL_CONTRAST,
   THEME_CHOICES,
+  TYPE_CHOICES,
   accentLabelContrast,
 } from "../../core";
 import { defineGroup, num } from "./fields";
@@ -28,6 +30,7 @@ export const APPEARANCE_GROUP = defineGroup(
     accentHue: num(DEFAULT_ACCENT_HUE, 0, 360),
     accentChroma: num(DEFAULT_ACCENT_CHROMA, 0, MAX_ACCENT_CHROMA),
     themeDefault: choice(DEFAULT_THEME_CHOICE, THEME_CHOICES),
+    typePreset: choice(DEFAULT_TYPE_CHOICE, TYPE_CHOICES),
   },
   (v) => accentIsReadable(v.accentHue, v.accentChroma),
 );

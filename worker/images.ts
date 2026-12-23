@@ -109,7 +109,7 @@ export function makeImageRuntime(deps: ImageDeps): PictureService {
         if (!attached) return { status: "failed", reason: "retry" };
         await sweep();
         const shown = (await deps.store.forOwners(input.ownerKind, [input.ownerId])).get(input.ownerId);
-        await deps.storage.refresh?.();
+        await deps.storage.refresh?.(shown === undefined ? [] : [shown.targetId]);
         return { status: "done", url: shown === undefined ? null : urlOf(shown) };
       } catch (error) {
         deps.log(`pictures: could not save a picture: ${detail(error)}`);
@@ -139,7 +139,7 @@ export function makeImageRuntime(deps: ImageDeps): PictureService {
 
     async urls(ownerKind, ownerIds) {
       const found = await deps.store.forOwners(ownerKind, ownerIds);
-      await deps.storage.refresh?.();
+      await deps.storage.refresh?.([...found.values()].map((object) => object.targetId));
       return new Map([...found].map(([ownerId, object]) => [ownerId, urlOf(object)]));
     },
   };

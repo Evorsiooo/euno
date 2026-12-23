@@ -42,6 +42,8 @@ export interface MultiBucketObjectStorageOptions {
    * empty. A target that cannot work is left out; one with an id already taken is ignored.
    */
   readonly addedTargets?: () => Promise<readonly StorageTargetBinding[]>;
+  /** How long that list is kept before it is read again. Left out: read every time. */
+  readonly addedCacheMsFn?: () => Promise<number>;
 }
 
 /** The parts of a target the admin may change after start. */
@@ -122,6 +124,8 @@ export class MultiBucketObjectStorage implements ObjectStorage {
 
   private readonly addedFn: (() => Promise<readonly StorageTargetBinding[]>) | undefined;
   private added: ReadonlyMap<StorageTargetId, StorageTargetBinding> = new Map();
+  private readonly addedCacheMsFn: (() => Promise<number>) | undefined;
+  private addedReadAt: number | null = null;
 
   constructor(options: MultiBucketObjectStorageOptions) {
     if (options.targets.length === 0 && options.addedTargets === undefined) {
@@ -144,10 +148,15 @@ export class MultiBucketObjectStorage implements ObjectStorage {
     this.nowFn = options.nowFn ?? (() => Date.now());
     this.tuningFn = options.tuningFn;
     this.addedFn = options.addedTargets;
+    this.addedCacheMsFn = options.addedCacheMsFn;
   }
 
-  async refresh(): Promise<void> {
+  /** Reads the added storages again when the kept list is too old or misses one asked for; `true`: always. */
+  async refresh(need: true | readonly StorageTargetId[] = []): Promise<void> {
     if (this.addedFn === undefined) return;
+    const keptFor = (await this.addedCacheMsFn?.()) ?? 0;
+    const wanted = need === true || need.some((id) => !this.targets.has(id) && !this.added.has(id));
+    if (!wanted && this.addedReadAt !== null && this.nowFn() - this.addedReadAt < keptFor) return;
     const next = new Map<StorageTargetId, StorageTargetBinding>();
     for (const binding of await this.addedFn()) {
       try {
@@ -158,6 +167,7 @@ export class MultiBucketObjectStorage implements ObjectStorage {
       if (!this.targets.has(binding.config.targetId)) next.set(binding.config.targetId, binding);
     }
     this.added = next;
+    this.addedReadAt = this.nowFn();
   }
 
   async listTargets(): Promise<readonly StorageTargetConfig[]> {
@@ -166,7 +176,8 @@ export class MultiBucketObjectStorage implements ObjectStorage {
 
   /** Every target's config with the admin's current tuning applied. */
   private async effectiveConfigs(): Promise<StorageTargetConfig[]> {
-    await this.refresh();
+    // Read fresh: this decides where new files go, and another running copy may have changed the list.
+    await this.refresh(true);
     const tuning = (await this.tuningFn?.()) ?? {};
     return [...this.targets.values(), ...this.added.values()].map(({ config }) => ({ ...config, ...definedOnly(tuning[config.targetId]) }));
   }
@@ -230,7 +241,7 @@ export class MultiBucketObjectStorage implements ObjectStorage {
   /** Reads object metadata (`size`, `etag`, `contentType`) or `null` if absent. */
   async head(targetId: StorageTargetId, key: string): Promise<StoredObjectHead | null> {
     const safeKey = sanitizeObjectKey(key);
-    await this.refresh();
+    await this.refresh([targetId]);
     const binding = this.requireTarget(targetId);
     if (binding.bucket) {
       const obj = await binding.bucket.head(safeKey);
@@ -252,7 +263,7 @@ export class MultiBucketObjectStorage implements ObjectStorage {
   async readRange(targetId: StorageTargetId, key: string, range: ByteRange): Promise<Uint8Array> {
     const safeKey = sanitizeObjectKey(key);
     const { startByte, endByte, length } = validateByteRange(range);
-    await this.refresh();
+    await this.refresh([targetId]);
     const binding = this.requireTarget(targetId);
     if (binding.bucket) {
       const obj = await binding.bucket.get(safeKey, {
@@ -268,12 +279,12 @@ export class MultiBucketObjectStorage implements ObjectStorage {
 
   /** Deletes `key` from `targetId` idempotently. */
   async delete(targetId: StorageTargetId, key: string): Promise<void> {
-    await this.refresh();
+    await this.refresh([targetId]);
     await this.erase(targetId, key);
   }
 
   async deleteAll(files: readonly { readonly targetId: StorageTargetId; readonly key: string }[]): Promise<void> {
-    await this.refresh();
+    await this.refresh(files.map((file) => file.targetId));
     for (const file of files) await this.erase(file.targetId, file.key);
   }
 
@@ -348,7 +359,8 @@ export class MultiBucketObjectStorage implements ObjectStorage {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), await this.timeoutMsFn());
     try {
-      return await this.fetchFn(url, { ...init, signal: controller.signal });
+      // A redirect is never followed: it could send a signed request somewhere else. It reads as a failure.
+      return await this.fetchFn(url, { ...init, redirect: "manual", signal: controller.signal });
     } finally {
       clearTimeout(timer);
     }
