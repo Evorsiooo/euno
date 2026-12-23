@@ -22,10 +22,28 @@ function showTheme(page: Document, theme: Appearance["themeDefault"]): () => voi
   return () => watch.disconnect();
 }
 
+/**
+ * Makes the frame as tall as the page in it, so the box around it can scroll over the whole page (the frame itself
+ * takes no input). It only grows: the page fills at least the frame. Returns how to stop.
+ */
+function fitHeight(frame: HTMLIFrameElement, page: Document): () => void {
+  const watch = new ResizeObserver(() => {
+    const tall = page.documentElement.scrollHeight;
+    if (tall > frame.clientHeight) frame.style.height = `${tall}px`;
+  });
+  watch.observe(page.body);
+  return () => watch.disconnect();
+}
+
 /** The public Home as visitors would see it with this draft, before it is saved (ux-spec 6.2). It can be looked at, not used. */
 export function HomePreview({ look }: { look: Appearance }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [loaded, setLoaded] = useState(0);
+  useEffect(() => {
+    const element = frame.current;
+    if (element?.contentDocument?.body === undefined || loaded === 0) return;
+    return fitHeight(element, element.contentDocument);
+  }, [loaded]);
   useEffect(() => {
     const page = frame.current?.contentDocument;
     if (page === null || page === undefined || loaded === 0) return;
@@ -37,7 +55,9 @@ export function HomePreview({ look }: { look: Appearance }) {
     <div className="flex min-w-0 flex-col gap-1">
       <p className="text-label font-semibold text-fg">Preview of the public Home</p>
       {/* The default theme is what a visitor with no choice of their own sees, so the preview shows that. */}
-      <iframe ref={frame} src="/" title="Preview of the public Home" inert tabIndex={-1} onLoad={() => setLoaded((n) => n + 1)} className="h-140 w-full max-w-97 rounded-control border border-line-strong bg-canvas" />
+      <div role="region" aria-label="Preview, scrolls" tabIndex={0} className="h-140 w-full max-w-97 overflow-y-auto rounded-control border border-line-strong bg-canvas">
+        <iframe ref={frame} src="/" title="Preview of the public Home" inert tabIndex={-1} onLoad={() => setLoaded((n) => n + 1)} className="block h-full w-full" />
+      </div>
     </div>
   );
 }

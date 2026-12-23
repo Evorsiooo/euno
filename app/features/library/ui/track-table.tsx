@@ -20,6 +20,7 @@ function Rows({ tracks, selected, onToggle, onToggleAll, onEdit, openId }: RowsP
   // With a track open the pane needs the room, so album and date give it up.
   const wideOnly = openId === null ? "desktop:table-cell" : "";
   return (
+    <div className="@container min-w-0">
     <Table label="Tracks" columns="fixed">
       <TableHead>
         <TableRow className="hover:bg-surface-muted">
@@ -30,7 +31,7 @@ function Rows({ tracks, selected, onToggle, onToggleAll, onEdit, openId }: RowsP
           <TableHeaderCell className="hidden w-1/6 wide:table-cell">Artist</TableHeaderCell>
           <TableHeaderCell className={cx("hidden w-1/8", wideOnly)}>Album</TableHeaderCell>
           <TableHeaderCell className={cx("hidden w-1/8", wideOnly)}>Playlists</TableHeaderCell>
-          <TableHeaderCell numeric className="w-16 tablet:w-22">Length</TableHeaderCell>
+          <TableHeaderCell numeric className="w-16 @max-cramped:hidden tablet:w-22">Length</TableHeaderCell>
           <TableHeaderCell className="hidden w-20 wide:table-cell">Jingle</TableHeaderCell>
           <TableHeaderCell className={cx("hidden w-30", wideOnly)}>Added</TableHeaderCell>
         </TableRow>
@@ -43,20 +44,23 @@ function Rows({ tracks, selected, onToggle, onToggleAll, onEdit, openId }: RowsP
             </TableCell>
             <TableCell>
               <button type="button" aria-label={`Edit ${track.title}`} data-edit={track.id} onClick={() => onEdit(track)} className="flex min-h-touch w-full min-w-0 items-center gap-3 text-left">
-                <Cover url={track.coverUrl} />
+                <span className="flex @max-cramped:hidden">
+                  <Cover url={track.coverUrl} />
+                </span>
                 <span className="flex min-w-0 flex-1 flex-col">
-                <span className="w-full truncate font-semibold">{track.title}</span>
+                <span className="w-full truncate font-semibold @max-cramped:break-anywhere @max-cramped:whitespace-normal">{track.title}</span>
                 {/* Below the wide width the artist and the jingle mark move under the title, where their columns are hidden. */}
                 {track.artist === "" && !track.isJingle ? null : (
-                  <span className="w-full truncate text-caption text-fg-muted wide:hidden">{[track.artist, track.isJingle ? "Jingle" : ""].filter(Boolean).join(" · ")}</span>
+                  <span className="w-full truncate text-caption text-fg-muted @max-cramped:break-anywhere @max-cramped:whitespace-normal wide:hidden">{[track.artist, track.isJingle ? "Jingle" : ""].filter(Boolean).join(" · ")}</span>
                 )}
+                <span className="hidden text-caption text-fg-muted tabular-nums @max-cramped:block">{lengthText(track.durationMs)}</span>
                 </span>
               </button>
             </TableCell>
             <TableCell truncate className="hidden wide:table-cell">{track.artist}</TableCell>
             <TableCell truncate className={cx("hidden text-fg-muted", wideOnly)}>{track.album}</TableCell>
             <TableCell truncate className={cx("hidden text-fg-muted", wideOnly)}>{track.playlists.join(", ")}</TableCell>
-            <TableCell numeric className="whitespace-nowrap text-fg-muted">{lengthText(track.durationMs)}</TableCell>
+            <TableCell numeric className="whitespace-nowrap text-fg-muted @max-cramped:hidden">{lengthText(track.durationMs)}</TableCell>
             <TableCell className="hidden wide:table-cell">
               {track.isJingle ? <span className="rounded-pill bg-synced-soft px-2 py-0.5 text-caption font-semibold text-synced">Jingle</span> : null}
             </TableCell>
@@ -65,6 +69,7 @@ function Rows({ tracks, selected, onToggle, onToggleAll, onEdit, openId }: RowsP
         ))}
       </TableBody>
     </Table>
+    </div>
   );
 }
 

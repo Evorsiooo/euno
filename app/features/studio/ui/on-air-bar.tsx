@@ -28,8 +28,8 @@ export function LiveStatus({ show }: { show: Live }) {
   const voice = useDjVoice();
   const lost = show.reconnectUntilMs !== null;
   return (
-    <div data-testid="live-status" className="flex min-w-0 items-center gap-3">
-      <StatusBadge signal="on-air" className="shrink-0">ON AIR</StatusBadge>
+    <div data-testid="live-status" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+      <StatusBadge signal="on-air" className="shrink-0 whitespace-nowrap">ON AIR</StatusBadge>
       {lost ? (
         <p className="min-w-0 text-caption font-semibold" aria-hidden="true">
           Connection lost. Returning in <span className="tabular-nums">{clockText((show.reconnectUntilMs ?? now) - now)}</span>
@@ -37,7 +37,7 @@ export function LiveStatus({ show }: { show: Live }) {
       ) : (
         <>
           <span className="shrink-0 tabular-nums">{clockText(now - show.sinceMs)}</span>
-          <span className="min-w-0 truncate text-caption font-semibold text-fg-muted">{micText(mic, voice.status)}</span>
+          <span className="min-w-0 text-caption font-semibold text-fg-muted">{micText(mic, voice.status)}</span>
         </>
       )}
       <p role="status" className="sr-only">{lost ? "Connection lost." : "You are on air."}</p>
@@ -95,7 +95,7 @@ export function OnAirBar({ showReturn, onReturn }: { showReturn: boolean; onRetu
   }
   if (show.phase !== "live") return null;
   return (
-    <div data-onair className="sticky top-0 z-3 flex h-bar min-w-0 items-center gap-3 border-b border-line bg-surface px-3 tablet:px-5">
+    <div data-onair className="sticky top-0 z-3 flex min-h-bar min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-surface px-3 py-1 tablet:px-5">
       <LiveStatus show={show} />
       <ReturnLink onReturn={onReturn} />
     </div>

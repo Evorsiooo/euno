@@ -81,6 +81,16 @@ test.describe("Appearance page", () => {
     await expect(page.locator("html")).toHaveAttribute("data-type", "device");
   });
 
+  test("the preview can be scrolled to the bottom of the Home", async ({ page }) => {
+    await open(page, fresh(), "/admin/settings/appearance");
+    const box = page.getByRole("region", { name: "Preview, scrolls" });
+    const tall = () => box.evaluate((element) => element.scrollHeight > element.clientHeight);
+    await expect.poll(tall).toBe(true);
+    // The box holds the whole page: nothing is left to scroll inside the frame itself.
+    const frame = page.frameLocator('iframe[title="Preview of the public Home"]');
+    await expect.poll(() => frame.locator("html").evaluate((root) => root.scrollHeight - root.clientHeight)).toBeLessThanOrEqual(1);
+  });
+
   test("a refused save says what to check, and editing again clears the message", async ({ page }) => {
     const mock = fresh({ putStatus: 400 });
     await open(page, mock, "/admin/settings/appearance");

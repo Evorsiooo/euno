@@ -24,10 +24,12 @@ function Results({ found, actions, retry }: { found: Found; actions: (track: Fou
   }
   if (found.tracks.length === 0) return <EmptyState title="No tracks match.">Try another search.</EmptyState>;
   return (
-    <ul aria-label="Library tracks" className="flex min-w-0 flex-col">
+    <ul aria-label="Library tracks" className="@container flex min-w-0 flex-col">
       {found.tracks.map((track) => (
         <li key={track.id} className="flex min-w-0 items-center gap-3 rounded-control py-1.5 hover:bg-control-hover">
-          <Cover url={track.coverUrl} />
+          <span className="flex @max-cramped:hidden">
+            <Cover url={track.coverUrl} />
+          </span>
           <SongText title={track.title} artist={track.artist} {...(track.durationMs === null ? {} : { meta: clockText(track.durationMs) })} />
           <span className="flex shrink-0 gap-0.5">{actions(track)}</span>
         </li>

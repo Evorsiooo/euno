@@ -26,14 +26,14 @@ export function SongText({ title, artist, meta, row = false }: SongTextProps) {
     const under = [artist, meta].filter(Boolean).join(" · ");
     return (
       <span className="flex min-w-0 flex-1 basis-28 flex-col" title={full}>
-        <span className="line-clamp-1 min-w-0 font-medium break-anywhere">{title}</span>
-        {under === "" ? null : <span className="line-clamp-1 min-w-0 text-caption break-anywhere text-fg-muted tabular-nums">{under}</span>}
+        <span className="line-clamp-1 min-w-0 font-medium break-anywhere @max-cramped:line-clamp-none">{title}</span>
+        {under === "" ? null : <span className="line-clamp-1 min-w-0 text-caption break-anywhere text-fg-muted tabular-nums @max-cramped:line-clamp-none">{under}</span>}
       </span>
     );
   }
   return (
     <span className="flex min-w-0 flex-1 basis-24 flex-col">
-      <span className="line-clamp-2 min-w-0 break-anywhere" title={full}>
+      <span className="line-clamp-2 min-w-0 break-anywhere @max-cramped:line-clamp-none" title={full}>
         <span className="font-medium">{title}</span>
         {artist === "" ? null : <span className="text-fg-muted"> · {artist}</span>}
       </span>

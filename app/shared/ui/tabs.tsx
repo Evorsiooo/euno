@@ -38,7 +38,8 @@ export function Tabs({
         aria-label={label}
         className={cx(
           "flex min-w-0 overflow-x-auto",
-          segmented ? "items-stretch rounded-control border border-line bg-surface-muted p-0.5" : "gap-2 border-b border-line p-1",
+          // Segments that do not fit (large text on a phone) take a second line rather than running off the screen.
+          segmented ? "flex-wrap items-stretch rounded-control border border-line bg-surface-muted p-0.5" : "gap-2 border-b border-line p-1",
         )}
       >
         {items.map((item) => (

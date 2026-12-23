@@ -79,11 +79,13 @@ export function PadsSection({ isAdmin }: { isAdmin: boolean }) {
         <NoJingles isAdmin={isAdmin} />
       ) : (
         <>
-          <ul aria-label="Jingle pads" className="grid min-w-0 grid-cols-2 gap-2">
+          <div className="@container min-w-0">
+          <ul aria-label="Jingle pads" className="grid min-w-0 grid-cols-2 gap-2 @max-cramped:grid-cols-1">
             {pads.map((jingle, pad) => (
               <JinglePad key={pad} pad={pad} jingle={jingle} playing={playing.find((entry) => entry.pad === pad)} press={() => jingle !== null && void press(pad, jingle)} />
             ))}
           </ul>
+        </div>
           <div>
             <ChangePads pads={pads} jingles={jingles} assign={assign} />
           </div>

@@ -138,9 +138,9 @@ export function EditTrackPane({ track, maxTagLength, onClose, onSaved, onDirty }
             <IconButton label="Close" icon="close" onClick={onClose} />
           </div>
           <div key={track.id} className="flex min-w-0 flex-col gap-4 p-3 tablet:p-5">
-            <div className="flex min-w-0 items-center gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-3">
               <Cover url={track.coverUrl} size="hero" />
-              <div className="flex min-w-0 flex-col">
+              <div className="flex min-w-0 flex-1 basis-32 flex-col">
                 <span className="text-title font-semibold break-anywhere">{track.title}</span>
                 <span className="break-anywhere text-fg-muted">{track.artist}</span>
                 <span className="text-caption text-fg-muted tabular-nums">{lengthText(track.durationMs)}</span>

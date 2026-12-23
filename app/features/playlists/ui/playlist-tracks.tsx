@@ -68,10 +68,12 @@ function AddTracks({ playlist, say, onAdded }: { playlist: PlaylistRow; say: Say
         <p className="text-fg-muted">No tracks match.</p>
       ) : (
         <div className="flex min-w-0 flex-col rounded-surface border border-line bg-surface">
-          <ul aria-label="Found tracks" className="flex max-h-96 min-w-0 flex-col overflow-y-auto">
+          <ul aria-label="Found tracks" className="@container flex max-h-96 min-w-0 flex-col overflow-y-auto">
             {state.tracks.map((track) => (
               <li key={track.id} className="flex min-w-0 items-center gap-3 border-b border-line px-3 py-1.5 last:border-b-0">
-                <Cover url={track.coverUrl} />
+                <span className="flex @max-cramped:hidden">
+                  <Cover url={track.coverUrl} />
+                </span>
                 <SongText title={track.title} artist={track.artist} meta={clock(track.durationMs)} />
                 <IconButton icon="plus" label={`Add ${trackLine(track)}`} disabled={change.pending} focusableWhenDisabled onClick={() => add(track)} />
               </li>
@@ -121,12 +123,12 @@ export function PlaylistTracks({ playlist, limits, onChanged }: { playlist: Play
         <EmptyState title="No tracks yet">Search the Library above. You can add up to {limits.maxTracksPerChange} at a time.</EmptyState>
       ) : (
         <div className="flex min-w-0 flex-col rounded-surface border border-line bg-surface">
-          <ol aria-label="Tracks in this playlist" className="flex min-w-0 flex-col">
+          <ol aria-label="Tracks in this playlist" className="@container flex min-w-0 flex-col">
             {state.tracks.map((track, index) => (
               <li key={track.id} className="flex min-w-0 items-center gap-x-3 border-b border-line px-3 py-1.5 last:border-b-0">
                 <span className="w-6 shrink-0 text-right text-caption text-fg-muted tabular-nums">{index + 1}</span>
                 {/* Three buttons leave no room for the picture in a narrow pane, and the title matters more. */}
-                <span className={sequential ? "hidden tablet:flex" : "flex"}>
+                <span className={sequential ? "hidden tablet:flex" : "flex @max-cramped:hidden"}>
                   <Cover url={track.coverUrl} />
                 </span>
                 <SongText row title={track.title} artist={track.artist} meta={clock(track.durationMs)} />

@@ -4,7 +4,7 @@ import { openPage } from "./uiHelpers";
 /** DG5: text works at 200% size, and focus is never hidden behind a sticky or fixed bar (WCAG 1.4.4, 2.4.11). */
 
 const PAGES = ["/", "/schedule", "/replays", "/studio", "/admin", "/admin/users", "/admin/history", "/admin/library", "/admin/playlists", "/admin/schedule",
-  "/admin/settings/station", "/admin/settings/appearance", "/admin/settings/homepage", "/admin/settings/storage", "/admin/settings/voice", "/admin/settings/limits", "/admin/settings/audit-log", "/embed"];
+  "/admin/settings/station", "/admin/settings/appearance", "/admin/settings/homepage", "/admin/settings/storage", "/admin/settings/voice", "/admin/settings/limits", "/admin/settings/audit-log", "/admin/settings/rotation", "/admin/settings/studio-defaults", "/admin/settings/modules", "/admin/settings/updates", "/admin/settings/advanced", "/studio/audio-check", "/embed"];
 
 const LONG = "A very long name that has to wrap somewhere Averyveryverylongwordwithoutanyspaces";
 
