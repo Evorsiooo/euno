@@ -96,12 +96,12 @@ describe("the legal routes and data", () => {
 
   it("changes the Auto-DJ only while a limit is set and the module is on", async () => {
     const t = await station();
-    expect(await moduleAdjustments(t.services, MODULES, NOW)).toHaveLength(0);
+    expect(await moduleAdjustments(t.services, MODULES, { nowUtcMs: NOW, trackIds: [] })).toHaveLength(0);
     await t.context.writeSettings(complianceSettings, { ...complianceSettings.defaults, ...US_LIMITS });
-    const [adjustment] = await moduleAdjustments(t.services, MODULES, NOW);
+    const [adjustment] = await moduleAdjustments(t.services, MODULES, { nowUtcMs: NOW, trackIds: [] });
     expect(adjustment?.historyMs).toBe(180 * 60_000);
     await t.services.settings.save("modules", { enabled: ["analytics"] });
-    expect(await moduleAdjustments(t.services, MODULES, NOW)).toHaveLength(0);
+    expect(await moduleAdjustments(t.services, MODULES, { nowUtcMs: NOW, trackIds: [] })).toHaveLength(0);
   });
 
   it("reports what played, with rights details, listeners and hours, a page at a time", async () => {

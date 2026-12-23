@@ -22,6 +22,7 @@ import { createNowPlayingRuntime } from "./nowPlaying";
 import { createDeskAir, settledHistory } from "./deskAir";
 import { createUploadRuntime } from "./libraryUpload";
 import { createScheduleRuntime } from "./schedule";
+import { repickingAfterChanges } from "./repickAfterChanges";
 import { createImageRuntime } from "./images";
 import { pictureOwnerExists } from "./pictureOwners";
 import { makeUpdatesRuntime } from "./updates";
@@ -278,7 +279,7 @@ export function createApp(
   const replayVoice = createReplayVoice(services);
   const publicReplays = createPublicReplays(services, async (ids) => (await library.coverUrls?.(ids)) ?? new Map<string, string>());
   const studioCohosts = createStudioCohosts(services);
-  const autoDj = createAutoDjRuntime(services, images, history, (nowUtcMs) => moduleAdjustments(services, modules, nowUtcMs));
+  const autoDj = createAutoDjRuntime(services, images, history, (fill) => moduleAdjustments(services, modules, fill));
   const desk = createDeskAir(services, library, history, async (id) => (await accounts?.service.describeAccount(id))?.username ?? "");
   const nowPlaying = createNowPlayingRuntime(services, autoDj, desk);
   // A deleted track also leaves what is about to play.
@@ -291,6 +292,8 @@ export function createApp(
   };
   const upload = createUploadRuntime(services);
   const schedule = createScheduleRuntime(services, (id) => accounts?.service.describeAccount(id) ?? Promise.resolve(null), images);
+  // A change on the Playlists or Schedule screens is heard at once, not after the songs already lined up.
+  const { playlists: livePlaylists, schedule: liveSchedule } = repickingAfterChanges(autoDj, playlists, schedule);
   const updates = makeUpdatesRuntime({ settings: services.settings === undefined ? null : () => services.settings!.get("updates") });
   const routes = createApiRoutes<AppBindings>({
     resolveAccounts: () => accounts,
@@ -303,11 +306,11 @@ export function createApp(
     resolveStudioCohosts: () => studioCohosts,
     resolveStorageAdmin: () => storageAdmin,
     resolveLibrary: () => libraryAndTimeline,
-    resolvePlaylists: () => playlists,
+    resolvePlaylists: () => livePlaylists,
     resolveNowPlaying: () => nowPlaying,
     resolveDeskAir: () => desk,
     resolveUpload: () => upload,
-    resolveSchedule: () => schedule,
+    resolveSchedule: () => liveSchedule,
     resolveImages: () => images,
     resolveAutoDj: () => autoDj,
     resolveUpdates: () => updates,

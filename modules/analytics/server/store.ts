@@ -58,6 +58,17 @@ export async function points(db: Database, channelId: string, fromMs: number, to
   return rows.map((row) => ({ startUtcMs: row.start_ms, seconds: row.seconds, listeners: row.listeners }));
 }
 
+export async function hourAndDay(db: Database, channelId: string, nowMs: number, days: number): Promise<{ readonly hourSeconds: number; readonly daySeconds: number }> {
+  const from = nowMs - days * DAY_MS;
+  const { rows } = await db.query<{ hour_seconds: number | null; day_seconds: number | null }>(
+    `SELECT SUM(CASE WHEN (start_ms - ?) % ${DAY_MS} < ${HOUR_MS} THEN beats * seconds ELSE 0 END) AS hour_seconds,
+            SUM(CASE WHEN start_ms >= ? THEN beats * seconds ELSE 0 END) AS day_seconds
+     FROM analytics_beats WHERE channel_id = ? AND start_ms >= ? AND start_ms < ?`,
+    [from, nowMs - DAY_MS, channelId, from, nowMs],
+  );
+  return { hourSeconds: rows[0]?.hour_seconds ?? 0, daySeconds: rows[0]?.day_seconds ?? 0 };
+}
+
 /** Signals in the period running now, plus the share of the one before that is still within one period of now. */
 export async function listeningNow(db: Database, channelId: string, periodSeconds: number, nowMs: number): Promise<number> {
   const period = periodSeconds * 1_000;

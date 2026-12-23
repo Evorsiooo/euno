@@ -21,7 +21,7 @@ import { SqlScheduleStore } from "../platform/adapters/schedule";
 import type { AutoDjPlaylist, AutoDjStore, AutoDjTrackRow, NowPlayingStore, PlayedTrack, ScheduleStore, StorageTargetId } from "../platform/contracts";
 import { defaultsSnapshot } from "../platform/adapters/settings";
 import type { SettingsOf } from "../platform/settings";
-import type { AutoDjAdjustment } from "../modules/serverTypes";
+import type { AutoDjAdjustment, AutoDjFill } from "../modules/serverTypes";
 import type { AppServices } from "./app";
 import { publish } from "./autoDjNowPlaying";
 import type { PlayHistory } from "./history";
@@ -49,7 +49,7 @@ export interface AutoDjDeps {
   readonly live?: (channelId: string) => Promise<boolean>;
   readonly played?: (channelId: string, tracks: readonly PlayedTrack[]) => Promise<void>;
   /** How the switched-on modules change what gets picked. */
-  readonly adjustments?: (nowUtcMs: number) => Promise<readonly AutoDjAdjustment[]>;
+  readonly adjustments?: (fill: AutoDjFill) => Promise<readonly AutoDjAdjustment[]>;
   /** Cover pictures by track id; a track without one is absent. */
   readonly covers?: (trackIds: readonly string[]) => Promise<ReadonlyMap<string, string>>;
 }
@@ -192,7 +192,7 @@ async function extend(deps: AutoDjDeps, channelId: string, state: AutoDjState, n
   const lookaheadMs = autoDj.lookaheadSeconds * 1_000;
   const longestTrackMs = Math.max(...tracks.map((track) => track.durationMs));
   const showPlaylistAt = await showPlaylists(deps, channelId, now, now + lookaheadMs + longestTrackMs);
-  const adjustments = (await deps.adjustments?.(now)) ?? [];
+  const adjustments = (await deps.adjustments?.({ nowUtcMs: now, trackIds: tracks.map((track) => track.trackId) })) ?? [];
   const base: TrackSelector = new BaseTrackSelector(await deps.settings("trackSelection"));
   return advanceTimeline(state, {
     channelId,
@@ -235,18 +235,18 @@ function addedSince(before: AutoDjState, after: AutoDjState): readonly PlayedTra
  * Whether this request computes a refill: the timeline is low, nobody paused it, the channel exists (a visitor's made-up
  * name must never create a row) and nobody else has just refilled. A station with nothing left to play never waits.
  */
-async function turnToRefill(deps: AutoDjDeps, channelId: string, state: AutoDjState, now: number): Promise<boolean> {
+async function turnToRefill(deps: AutoDjDeps, channelId: string, state: AutoDjState, now: number, atOnce: boolean): Promise<boolean> {
   const { refillSeconds, refillGapSeconds } = await deps.settings("autoDj");
   const last = state.items.at(-1);
-  if (state.pausedAtUtcMs !== undefined || (last !== undefined && last.item.startUtcMs >= now + refillSeconds * 1_000)) return false;
+  if (state.pausedAtUtcMs !== undefined || (!atOnce && last !== undefined && last.item.startUtcMs >= now + refillSeconds * 1_000)) return false;
   if (channelId !== "default" && !(await deps.store.channelExists(channelId))) return false;
-  if (refillGapSeconds === 0 || last === undefined || last.item.startUtcMs + last.item.durationMs <= now) return true;
+  if (atOnce || refillGapSeconds === 0 || last === undefined || last.item.startUtcMs + last.item.durationMs <= now) return true;
   return (await deps.mayRefill?.(channelId, refillGapSeconds)) !== false;
 }
 
 export function makeAutoDjRuntime(deps: AutoDjDeps): AutoDjRuntime {
   /** Brings the channel's timeline up to date and returns it. Writes only when something changed. */
-  const tick = async (channelId: string): Promise<{ state: AutoDjState; now: number }> => {
+  const tick = async (channelId: string, atOnce = false): Promise<{ state: AutoDjState; now: number }> => {
     const now = deps.now();
     const stored = await deps.store.read(channelId);
     let state = parseState(stored.stateJson);
@@ -257,7 +257,7 @@ export function makeAutoDjRuntime(deps: AutoDjDeps): AutoDjRuntime {
       revision = resumed.revision;
     }
     try {
-      if (await turnToRefill(deps, channelId, state, now)) {
+      if (await turnToRefill(deps, channelId, state, now, atOnce)) {
         const next = await extend(deps, channelId, state, now);
         if (next.added > 0) {
           const saved = await deps.store.save(channelId, JSON.stringify(next.state), revision, now);

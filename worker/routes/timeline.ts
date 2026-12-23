@@ -48,6 +48,8 @@ export interface AutoDjRuntime {
   /** Brings the timeline and the now-playing row up to date. */
   refresh(channelId: string): Promise<void>;
   queue(channelId: string, delayMs: number): Promise<DjQueue>;
+  /** Picks again what was lined up, after a change to playlists or the schedule. */
+  repick?(): Promise<void>;
   /** Carries out a DJ's skip or queue change. It takes effect `delayMs` from now. */
   change(channelId: string, command: QueueCommand, delayMs: number): Promise<void>;
 }

@@ -25,7 +25,7 @@ export interface QueueTools {
   readonly playedOf: (entry: AutoDjItem) => PlayedTrack;
 }
 
-type Tick = (channelId: string) => Promise<{ state: AutoDjState; now: number }>;
+type Tick = (channelId: string, atOnce?: boolean) => Promise<{ state: AutoDjState; now: number }>;
 
 /** What the play history should list ahead of now: what will be heard, without a paused track that carries on. */
 const planned = (state: AutoDjState, nowUtcMs: number): readonly AutoDjItem[] =>
@@ -69,7 +69,7 @@ function queueEntry(entry: AutoDjItem, changeable: boolean, coverUrl: string | n
   };
 }
 
-export function djQueue(deps: AutoDjDeps, tick: Tick, tools: QueueTools): Pick<AutoDjRuntime, "change" | "queue" | "drop"> {
+export function djQueue(deps: AutoDjDeps, tick: Tick, tools: QueueTools): Pick<AutoDjRuntime, "change" | "queue" | "drop" | "repick"> {
   const { toTrack, mixOf, parseState, playedOf } = tools;
   /** The change a command asks for, with the added track looked up. `null`: the track has gone. */
   const editOf = async (command: QueueCommand): Promise<QueueEdit | null> => {
@@ -93,8 +93,8 @@ export function djQueue(deps: AutoDjDeps, tick: Tick, tools: QueueTools): Pick<A
     ]);
     const mix = mixOf(transitions, loudness);
     for (let attempt = 0; attempt < commandSaveAttempts; attempt += 1) {
-      // Fills the timeline first, so a skip always has something to go to.
-      await tick(channelId);
+      // Fills the timeline first, so a skip always has something to go to. A re-pick throws that away, so not then.
+      if (edit.type !== "repick") await tick(channelId);
       const now = deps.now();
       const stored = await deps.store.read(channelId);
       const next = editTimeline(parseState(stored.stateJson), edit, { channelId, nowUtcMs: now, delayMs, mix });
@@ -102,7 +102,7 @@ export function djQueue(deps: AutoDjDeps, tick: Tick, tools: QueueTools): Pick<A
       if (await deps.store.save(channelId, JSON.stringify(next), stored.revision, now)) {
         // The history noted the old plan for what had not started yet.
         await deps.requeued?.(channelId, now, planned(next, now).map(playedOf));
-        await tick(channelId);
+        await tick(channelId, edit.type === "repick");
         return;
       }
     }
@@ -118,6 +118,10 @@ export function djQueue(deps: AutoDjDeps, tick: Tick, tools: QueueTools): Pick<A
     change,
     async drop(trackIds) {
       for (const channelId of await deps.store.channels()) await apply(channelId, { type: "drop", trackIds }, 0);
+    },
+    async repick() {
+      const { queueDelaySeconds } = await deps.settings("studioProtocol");
+      for (const channelId of await deps.store.channels()) await apply(channelId, { type: "repick" }, queueDelaySeconds * 1_000);
     },
     async queue(channelId, delayMs): Promise<DjQueue> {
       const { state, now: clock } = await tick(channelId);

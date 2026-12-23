@@ -12,6 +12,8 @@ export type QueueEdit =
   | { readonly type: "skip" }
   | { readonly type: "pause" }
   | { readonly type: "resume" }
+  /** Playlists or the schedule changed: what the Auto-DJ had lined up is dropped, to be picked again. */
+  | { readonly type: "repick" }
   | { readonly type: "add"; readonly track: AutoDjTrack; readonly position: "next" | "end" }
   | ({ readonly type: "move"; readonly itemId: string } & ({ readonly direction: "up" | "down" | "top" } | { readonly ontoItemId: string }))
   | { readonly type: "remove"; readonly itemId: string }
@@ -41,8 +43,9 @@ function sourceOf(entry: Entry): ItemSource {
 
 function retime(entry: Entry, at: Placement, channelId: string): AutoDjItem {
   const made = toItem(sourceOf(entry), at, channelId);
+  const marks = entry.kind === "added" ? { queued: true } : { queued: entry.item.queued, picked: entry.item.picked };
   // The track is part of the id: a player must not take a different track at the same time for the one it has loaded.
-  return { ...made, item: { ...made.item, itemId: `${channelId}:${at.startUtcMs}:${made.item.trackId}` } };
+  return { ...made, ...(marks.queued === true ? { queued: true } : {}), ...(marks.picked === undefined ? {} : { picked: marks.picked }), item: { ...made.item, itemId: `${channelId}:${at.startUtcMs}:${made.item.trackId}` } };
 }
 
 /** Times `tail` again behind `locked`. `cutAtUtcMs` makes the first of them start then, whatever came before it. */
@@ -96,6 +99,28 @@ function skip(state: AutoDjState, input: EditInput): AutoDjState | null {
   return withItems(state, rebuild([...before, cut], tail, input, cutAt), null);
 }
 
+/** What each playlist remembered before the dropped picks were made, so an ordered one does not lose its place. */
+function rewound(memory: AutoDjState["playlists"], dropped: readonly AutoDjItem[]): AutoDjState["playlists"] {
+  const next = { ...memory };
+  // Latest first, so the earliest dropped pick of a playlist has the last word.
+  for (const { picked } of [...dropped].reverse()) {
+    if (picked === undefined) continue;
+    if (picked.before === null) delete next[picked.playlistId];
+    else next[picked.playlistId] = picked.before;
+  }
+  return next;
+}
+
+/** Drops what the Auto-DJ had lined up. What a DJ queued stays, in its order, and the next refill fills in behind it. */
+function repick(state: AutoDjState, input: EditInput): AutoDjState | null {
+  const tail = changeableItems(state, input.nowUtcMs, input.delayMs);
+  const dropped = tail.filter((entry) => entry.queued !== true);
+  if (dropped.length === 0) return null;
+  const locked = state.items.filter((entry) => !tail.includes(entry));
+  const kept = tail.filter((entry) => entry.queued === true).map((item): Entry => ({ kind: "kept", item }));
+  return { ...withItems(state, rebuild(locked, kept, input, null), null), playlists: rewound(state.playlists, dropped) };
+}
+
 /** Where a move asks the item at `index` to end up. */
 function targetOf(tail: readonly AutoDjItem[], index: number, edit: Extract<QueueEdit, { type: "move" }>): number {
   if ("ontoItemId" in edit) return tail.findIndex(({ item }) => item.itemId === edit.ontoItemId);
@@ -109,9 +134,10 @@ function reorder(tail: readonly AutoDjItem[], edit: Extract<QueueEdit, { type: "
   if (moved === undefined) return null;
   const rest = tail.filter((_, at) => at !== index);
   if (edit.type === "remove") return rest;
+  const chosen = { ...moved, queued: true };
   const target = targetOf(tail, index, edit);
   if (target < 0 || target >= tail.length || target === index) return null;
-  return [...rest.slice(0, target), moved, ...rest.slice(target)];
+  return [...rest.slice(0, target), chosen, ...rest.slice(target)];
 }
 
 /** What listeners may play: while the music is paused, only up to the pause. */
@@ -186,6 +212,7 @@ function drop(state: AutoDjState, gone: ReadonlySet<string>, input: EditInput): 
 function change(state: AutoDjState, edit: Exclude<QueueEdit, { type: "pause" | "resume" }>, input: EditInput): AutoDjState | null {
   if (edit.type === "skip") return state.pausedAtUtcMs === undefined ? skip(state, input) : null;
   if (edit.type === "drop") return drop(state, new Set(edit.trackIds), input);
+  if (edit.type === "repick") return repick(state, input);
   const tail = changeableItems(state, input.nowUtcMs, input.delayMs);
   const locked = state.items.filter((entry) => !tail.includes(entry));
   if (edit.type === "add") {

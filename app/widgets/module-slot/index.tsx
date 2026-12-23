@@ -10,6 +10,7 @@ import type { UiSlotId } from "../../../modules/types";
 import { answerOf, saveAnswer } from "../../entities/consent/consent";
 import { useStation } from "../../entities/station/station";
 import { Button } from "../../shared/ui/button";
+import { Group } from "../../shared/ui/group";
 import { Skeleton } from "../../shared/ui/loading";
 import { Section } from "../../shared/ui/section";
 
@@ -110,6 +111,8 @@ type Props = ModuleSlotProps & {
 };
 
 export function ModuleSlot({ id, only, bare = false, empty = null, ...props }: Props) {
+  // Home is a column of named groups; other screens with slots are divided blocks.
+  const Frame = id === "station.homeBlock" ? Group : Section;
   const { modules: switchedOn } = useStation();
   const shown = only === undefined ? activeModules(CLIENT_MODULES, switchedOn) : CLIENT_MODULES.filter((module) => module.manifest.id === only);
   const items = slotItems(shown, id);
@@ -131,9 +134,9 @@ export function ModuleSlot({ id, only, bare = false, empty = null, ...props }: P
         return bare ? (
           <Fragment key={key}>{part}</Fragment>
         ) : (
-          <Section key={key} title={item.title} className="has-data-module-empty:hidden">
+          <Frame key={key} title={item.title} className="has-data-module-empty:hidden">
             {part}
-          </Section>
+          </Frame>
         );
       })}
     </>
