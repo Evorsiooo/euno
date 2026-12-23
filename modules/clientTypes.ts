@@ -16,4 +16,9 @@ export interface ClientModule {
    * place is on screen, so a module that is off costs a listener nothing.
    */
   readonly components: Readonly<Record<string, () => Promise<ComponentType<ModuleSlotProps>>>>;
+  /**
+   * For a module that needs to know someone is listening. Loaded and started when a player on this page wants sound
+   * while the module is on; the returned function stops it. `heard` says whether sound is coming out right now.
+   */
+  readonly listening?: () => Promise<(heard: () => boolean) => () => void>;
 }

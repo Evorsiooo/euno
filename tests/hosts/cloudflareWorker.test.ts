@@ -1,5 +1,3 @@
-import { SERVER_MODULES } from "../../modules/server";
-import { moduleMigrations } from "../../worker/modules";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("cloudflare:workers", () => ({
@@ -8,6 +6,8 @@ vi.mock("cloudflare:workers", () => ({
   },
 }));
 
+import { SERVER_MODULES } from "../../modules/server";
+import { moduleMigrations } from "../../worker/modules";
 import { AuthConfigError, WebCryptoAuthProvider } from "../../platform/adapters/auth";
 import { ConfigError } from "../../worker/config";
 import { BUNDLED_MIGRATIONS } from "../../platform/db/bundledMigrations";

@@ -7,6 +7,7 @@ import { loadListenerDriver } from "../../features/voice-listener/model/drivers"
 import { useShowFollow, type HeardVoice } from "../../features/player/model/showFollow";
 import { useListenerVoice } from "../../features/voice-listener/model/useListenerVoice";
 import { Button, IconButton } from "../../shared/ui/button";
+import { useModuleListening } from "../module-slot";
 
 /**
  * The Play control of the embedded player: the same engine and live voice as the station's own page. The idle question
@@ -23,6 +24,7 @@ export function EmbedPlay() {
   const live = useShowFollow(snap.wantsPlay, playerChannelId(), heard);
   const voice = useListenerVoice(playerChannelId(), live, loadListenerDriver, volume / 100, playerDuck);
   heard.current = voice;
+  useModuleListening(snap.wantsPlay, snap.status === "playing" || snap.status === "crossfading");
   const pause = showsPause(snap.status, snap.wantsPlay);
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
