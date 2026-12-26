@@ -94,7 +94,7 @@ async function copyPiece(context: StepContext, work: BackupWork): Promise<void> 
   for (const file of files) {
     if (wanted(work, file) && !known.has(file.key)) {
       // The rest of the page is for the next step.
-      if (context.left <= 0) break;
+      if (context.left <= 0 || context.now() >= context.deadline) break;
       await copyFile(context, work, file);
       // Progress: the tries counted are for one file, not for the whole list.
       work.failures = 0;

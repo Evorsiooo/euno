@@ -83,10 +83,11 @@ export type Work = BackupWork | RestoreWork;
  * as not there, so one dead storage cannot stop the rest. A host's own request limit says nothing about the file and
  * is always tried again.
  */
-export function giveUpOn(work: Work, target: string, lastTry: boolean, error: unknown): void {
+export function giveUpOn(work: Work, target: string | null, lastTry: boolean, error: unknown): void {
   const limit = /too many subrequests/i.test(error instanceof Error ? error.message : String(error));
-  if (limit || (!lastTry && !work.failing.includes(target))) throw error;
-  if (!work.failing.includes(target)) work.failing.push(target);
+  const known = target !== null && work.failing.includes(target);
+  if (limit || (!lastTry && !known)) throw error;
+  if (target !== null && !known) work.failing.push(target);
 }
 
 export const newBackup = (id: string, preset: BackupPreset, then?: RestoreWork): BackupWork => ({

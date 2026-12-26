@@ -260,4 +260,17 @@ describe("backups", () => {
     await run(t, admin);
     expect((await t.db.query("SELECT secret_sealed FROM storage_targets")).rows).toEqual([{ secret_sealed: "now" }]);
   });
+
+  it("moves on even when checking the storages takes the whole of a step's budget", async () => {
+    const { t, admin } = await connected();
+    await t.services.settings.save("backups", { ...(await t.services.settings.get("backups")), requestsPerStep: 6 });
+    const list = t.storage.listTargets.bind(t.storage);
+    t.storage.listTargets = async () => {
+      const [main] = await list();
+      return [main!, { ...main!, targetId: "two" }, { ...main!, targetId: "three" }];
+    };
+    const head = t.storage.head.bind(t.storage);
+    t.storage.head = async (target, key) => (target === "main" ? head(target, key) : null);
+    expect((await backUp(t, admin, "light")).backups).toHaveLength(1);
+  });
 });

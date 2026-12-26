@@ -108,7 +108,7 @@ export function createBackupEngine(deps: BackupDeps) {
     if (await sharedWithSongs(context.bucket, (await deps.state.storage())?.bucket ?? "", context.storage, deps.newId())) throw new CannotRestore("The backup storage is also a song storage. Connect another one.");
   }
 
-  async function advance(context: StepContext, work: Work, attempts: number, ticket: number, deadline: number): Promise<void> {
+  async function advance(context: StepContext, work: Work, attempts: number, ticket: number): Promise<void> {
     // Counted before the piece runs, so a step the host cuts off counts too, and work that can never finish ends.
     work.failures += 1;
     if (work.failures > attempts) return giveUp(work, null, ticket);
@@ -116,11 +116,12 @@ export function createBackupEngine(deps: BackupDeps) {
     let current: Work | null = work;
     try {
       await refuseShared(context, work);
-      // A piece that asks nothing outside still counts as one, so a step's database queries stay few too.
-      while (current !== null && context.left > 0 && deps.now() < deadline) {
+      // A piece that asks nothing outside still counts as one, so a step's database queries stay few too. At least
+      // one is done, however much the check took: otherwise a small budget would never move.
+      do {
         context.spend(1);
         current = await piece(context, current, ticket);
-      }
+      } while (current !== null && context.left > 0 && deps.now() < context.deadline);
     } catch (error) {
       const failing = current ?? work;
       deps.log(`backups: ${failing.kind} failed: ${error instanceof Error ? error.message : "unknown_error"}`);
@@ -129,7 +130,7 @@ export function createBackupEngine(deps: BackupDeps) {
     }
   }
 
-  function contextFor(settings: BackupSettings, target: BackupBucket, work: Work): StepContext {
+  function contextFor(settings: BackupSettings, target: BackupBucket, work: Work, deadline: number): StepContext {
     const context: StepContext = {
       bucket: target,
       storage: deps.storage,
@@ -142,6 +143,7 @@ export function createBackupEngine(deps: BackupDeps) {
       fileTimeoutMs: settings.fileSeconds * 1_000,
       fetchFn: deps.fetchFn,
       now: deps.now,
+      deadline,
       // Counted already for this step, see `advance`.
       get lastTry() {
         return work.failures >= settings.attempts;
@@ -164,7 +166,7 @@ export function createBackupEngine(deps: BackupDeps) {
       const work = read((await deps.state.job()).state);
       if (work === null || !active(work)) return;
       // Stops well before the step could be taken over.
-      await advance(contextFor(settings, target, work), work, settings.attempts, ticket, started + (settings.stepSeconds * 1_000) / 3);
+      await advance(contextFor(settings, target, work, started + (settings.stepSeconds * 1_000) / 3), work, settings.attempts, ticket);
     } finally {
       await deps.state.release(ticket);
     }

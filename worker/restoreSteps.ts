@@ -10,6 +10,16 @@ import { getJson, giveUpOn, listKey, manifestKey, pieceKey, poolKey, type Listed
 /** A backup this version cannot read: trying again would not help. */
 export class CannotRestore extends Error {}
 
+/**
+ * What a restored row does not take from the backup. Songs in the trash get their full time again: an old date would
+ * have them deleted for good at once. A storage that is not connected now comes back switched off for uploads: it may
+ * have been removed on purpose.
+ */
+const RESTORED_AS: Readonly<Record<string, (now: number) => Readonly<Record<string, number>>>> = {
+  track_trash: (now) => ({ deleted_at_utc_ms: now }),
+  storage_targets: () => ({ enabled: 0 }),
+};
+
 /** How many missing files are named. The count covers the rest. */
 const NAMED = 100;
 
@@ -46,8 +56,7 @@ async function rows(context: StepContext, work: RestoreWork): Promise<void> {
     context.spend(1);
     const found = await getJson<Row[]>(context.bucket, pieceKey(work.id, work.piece));
     if (found === null) throw new CannotRestore("That backup is not complete.");
-    // Songs in the trash get their full time again: an old date would have them deleted for good at once.
-    const rows = piece.table === "track_trash" ? found.map((row) => ({ ...row, deleted_at_utc_ms: context.now() })) : found;
+    const rows = found.map((row) => ({ ...row, ...RESTORED_AS[piece.table]?.(context.now()) }));
     // A piece that needed writing row by row used many queries: the step ends there.
     const left = await context.tables.write(piece.table, rows);
     if (left !== null) {
@@ -72,7 +81,8 @@ async function reachable(context: StepContext, work: RestoreWork, target: string
 /** A file that cannot be brought back is listed as missing; the others still are. */
 async function bringBack(context: StepContext, work: RestoreWork, file: ListedFile): Promise<boolean> {
   return putBack(context, file).catch((error: unknown) => {
-    giveUpOn(work, file.target, context.lastTry, error);
+    // Not put against the file's own storage: the backup or the storage being written to may be what failed.
+    giveUpOn(work, null, context.lastTry, error);
     return false;
   });
 }
@@ -122,7 +132,7 @@ async function files(context: StepContext, work: RestoreWork): Promise<void> {
     }
     work.at += 1;
     work.failures = 0;
-  } while (context.left > 0);
+  } while (context.left > 0 && context.now() < context.deadline);
   if (work.at >= listed.length) {
     work.list += 1;
     work.at = 0;
