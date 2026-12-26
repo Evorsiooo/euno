@@ -30,7 +30,7 @@ If git says the histories are unrelated, add `--allow-unrelated-histories` to th
 
 ## 4. Redeploy
 
-Deploy as you did the first time. On Cloudflare with the deploy button, Workers Builds builds your repository; if a push does not start a build, run `npm run build` then `npx wrangler deploy`, or start a build in the Cloudflare dashboard. UNKNOWN until a first real update: that a push starts the build with no further setup.
+Deploy as you did the first time. On Cloudflare with the deploy button, Workers Builds builds your repository; if a push does not start a build, run `npm run build` then `npx wrangler deploy`, or start a build in the Cloudflare dashboard. On a repository connected by hand in the dashboard, a push does start a build (seen 2026-12-26). UNKNOWN: the same for a copy made by the deploy button.
 
 In a container, build the image again (`docker build -t euno .`) and start a new container with the same data volume and settings.
 
