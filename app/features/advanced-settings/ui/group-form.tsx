@@ -5,7 +5,8 @@ import { Skeleton } from "../../../shared/ui/loading";
 import { SaveBar } from "../../../shared/ui/save-bar";
 import { ErrorState } from "../../../shared/ui/states";
 import { toBody, toForm, type Form } from "../../../entities/settings/fields";
-import type { Described } from "../../../entities/settings/useDescribed";
+import { PresetPicker } from "../../../entities/settings/preset-picker";
+import type { Described, Preset } from "../../../entities/settings/useDescribed";
 import { FieldBox } from "./field-box";
 
 type Loaded = ReturnType<typeof useGroup<unknown>>;
@@ -18,6 +19,13 @@ interface FieldsProps {
 }
 
 const same = (a: Form, b: Form): boolean => Object.keys(b).every((key) => a[key] === b[key]);
+
+/** The choices worth offering for the fields on screen: one that changes none of them says nothing new. */
+function choicesFor(group: Described): readonly Preset[] {
+  const boxes = group.presets.map((preset) => [preset, JSON.stringify(toForm(group.fields, preset.values))] as const);
+  const distinct = boxes.filter(([, value], at) => boxes.findIndex(([, other]) => other === value) === at).map(([preset]) => preset);
+  return distinct.length > 1 ? distinct : [];
+}
 
 function Fields({ group, title, initial, saver }: FieldsProps) {
   const [form, setForm] = useState(() => toForm(group.fields, initial));
@@ -40,24 +48,41 @@ function Fields({ group, title, initial, saver }: FieldsProps) {
     sent.current = form;
     saver.save(typed.body);
   };
+  const choices = choicesFor(group);
+  const fill = (values: unknown) => {
+    saver.clearResult();
+    setBad([]);
+    setForm(toForm(group.fields, values));
+  };
+  const boxes = group.fields.map((f) => <FieldBox key={f.name} group={group.key} field={f} form={form} bad={bad.includes(f.name)} onChange={change} />);
   return (
     <form onSubmit={submit} noValidate aria-label={title} className="flex max-w-180 min-w-0 flex-col gap-3">
-      {group.fields.map((f) => (
-        <FieldBox key={f.name} group={group.key} field={f} form={form} bad={bad.includes(f.name)} onChange={change} />
-      ))}
-      <div className="flex min-w-0 flex-wrap gap-2">
-        <Button
-          type="button"
-          onClick={() => {
-            saver.clearResult();
-            setBad([]);
-            setForm(toForm(group.fields, group.defaults));
-          }}
-        >
-          {/* "Reset studio defaults to defaults" would read twice. */}
-          {title.endsWith("defaults") ? "Reset to defaults" : `Reset ${title.replace(/^[A-Z](?=[a-z ])/, (first) => first.toLowerCase())} to defaults`}
-        </Button>
-      </div>
+      {choices.length === 0 ? (
+        <>
+          {boxes}
+          <div className="flex min-w-0 flex-wrap gap-2">
+            <Button type="button" onClick={() => fill(group.defaults)}>
+              {/* "Reset studio defaults to defaults" would read twice. */}
+              {title.endsWith("defaults") ? "Reset to defaults" : `Reset ${title.replace(/^[A-Z](?=[a-z ])/, (first) => first.toLowerCase())} to defaults`}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <PresetPicker
+            name={`preset-${group.key}-${title}`}
+            label={`${title} choices`}
+            presets={choices}
+            chosen={choices.find((preset) => same(form, toForm(group.fields, preset.values)))?.id ?? null}
+            onPick={(preset) => fill(preset.values)}
+          />
+          {/* A box that could not be read is shown, so a folded one opens. */}
+          <details className="min-w-0" open={bad.length > 0 || undefined}>
+            <summary className="min-h-touch cursor-pointer py-3 font-semibold text-fg">Change each setting</summary>
+            <div className="flex min-w-0 flex-col gap-3 pt-1">{boxes}</div>
+          </details>
+        </>
+      )}
       <SaveBar result={saver.result} dirty={dirty} saving={saver.saving} onDiscard={() => { saver.clearResult(); setBad([]); setForm(baseline); }} />
     </form>
   );

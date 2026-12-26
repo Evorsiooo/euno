@@ -72,13 +72,23 @@ const changeSchema = z
   // One request is one atomic database batch, so it is capped at the batch size.
   .refine((c) => (c.settings === undefined ? 0 : 1) + (c.upsertLimits?.length ?? 0) + (c.deleteLimits?.length ?? 0) <= MAX_CHANGES);
 
-const presetSchema = z.object({ presetId: idSchema }).strict();
+const presetSchema = z.object({ presetIds: z.array(idSchema).min(1).max(20) }).strict();
+
+/** Whether every number a preset would set is the number in force now. */
+function inUse(preset: readonly UsageLimit[] | null, limits: readonly UsageLimit[]): boolean {
+  return (
+    preset !== null &&
+    preset.every((wanted) =>
+      limits.some((l) => l.scope === wanted.scope && l.provider === wanted.provider && l.metric === wanted.metric && l.enabled && l.softLimit === wanted.softLimit && l.hardLimit === wanted.hardLimit),
+    )
+  );
+}
 
 /**
  * Admin usage and limits routes (site-wide, so admins with access to every channel only):
  * `GET /api/admin/usage` shows counters, decisions, settings and presets;
  * `PUT /api/admin/usage` saves master switches, timings and limits in one atomic change;
- * `POST /api/admin/usage/preset` applies a provider preset as ordinary editable limits.
+ * `POST /api/admin/usage/preset` applies one or more provider presets as ordinary editable limits, all or none.
  */
 export function createAdminUsageRoutes<TBindings>(
   services?: UsageRouteServices<TBindings>,
@@ -100,7 +110,7 @@ export function createAdminUsageRoutes<TBindings>(
           return unavailable();
         }
         const [overview, limits] = await Promise.all([admin.evaluator.overview(), admin.settingsStore.listLimits()]);
-        return Response.json({ ok: true, overview, limits, presets: admin.listPresets(), defaults: DEFAULT_USAGE_SETTINGS, ranges: USAGE_SETTING_BOUNDS, ...(admin.voiceProviders === undefined ? {} : { voiceProviders: admin.voiceProviders }) });
+        return Response.json({ ok: true, overview, limits, presets: admin.listPresets().map((preset) => ({ ...preset, inUse: inUse(admin.presetLimits(preset.id), limits) })), defaults: DEFAULT_USAGE_SETTINGS, ranges: USAGE_SETTING_BOUNDS, ...(admin.voiceProviders === undefined ? {} : { voiceProviders: admin.voiceProviders }) });
       },
     }),
     defineRoute({
@@ -128,16 +138,17 @@ export function createAdminUsageRoutes<TBindings>(
       authorize: ({ principal }) => isSiteAdmin(principal),
       rateLimit: routeRateLimit("admin.usage.preset"),
       inputSchema: presetSchema,
-      audit: ({ input }) => ({ action: "usage.preset_applied", target: input.presetId }),
+      audit: ({ input }) => ({ action: "usage.preset_applied", target: input.presetIds.join(", ") }),
       handler: async ({ bindings, input }) => {
         const admin = resolve(bindings);
         if (admin === null) {
           return unavailable();
         }
-        const limits = admin.presetLimits(input.presetId);
-        if (limits === null) {
+        const chosen = [...new Set(input.presetIds)].map((id) => admin.presetLimits(id));
+        if (chosen.includes(null)) {
           return jsonError(404, "NOT_FOUND", "Not found");
         }
+        const limits = chosen.flatMap((entries) => entries ?? []);
         await admin.settingsStore.saveChange({ upsertLimits: limits });
         admin.evaluator.invalidate();
         return Response.json({ ok: true, applied: limits.length });

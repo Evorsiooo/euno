@@ -12,7 +12,7 @@ import { CLIENT_ADDRESS_HEADER, buildNodeRuntime } from "./runtime";
  * Node entry point: `node` runs this file (the Dockerfile does). It only reads the process
  * settings, starts the shared app on a port and stops cleanly on a signal.
  *
- * Settings beyond the shared ones (`worker/config.ts`, `worker/storageConfig.ts`):
+ * Settings beyond the shared ones (`worker/config.ts`):
  * `PORT` (default 8080), `DATABASE_URL` (default a local file; the schema is created and migrated at start), `DATABASE_AUTH_TOKEN`,
  * `CLIENT_ADDRESS_HEADER` (the name of a header your own proxy sets with the visitor's address;
  * without it the connection's address is used), `MEDIA_DIR`, `PUBLIC_URL`, `INSTANCE_COUNT` (see `storage.ts`) and

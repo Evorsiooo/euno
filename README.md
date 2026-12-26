@@ -46,7 +46,7 @@ You need a Cloudflare account.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Evorsiooo/euno)
 
-It copies the code to your Git account, creates the database (D1), the music bucket (R2) and the Durable Object, then builds and deploys ([Cloudflare's guide](https://developers.cloudflare.com/workers/platform/deploy-buttons/), read 2026-12-23).
+It copies the code to your Git account, creates the database (D1) and the Durable Object, then builds and deploys ([Cloudflare's guide](https://developers.cloudflare.com/workers/platform/deploy-buttons/), read 2026-12-23).
 
 **By hand:**
 
@@ -54,7 +54,6 @@ It copies the code to your Git account, creates the database (D1), the music buc
 npm ci
 npx wrangler login
 npx wrangler d1 create euno-db        # put the id it prints in wrangler.jsonc (database_id)
-npx wrangler r2 bucket create euno-media-primary
 npm run build
 npx wrangler deploy
 ```
@@ -65,7 +64,12 @@ To use your own domain (it must be in the same Cloudflare account), add `"routes
 
 1. Save a setup code: `npx wrangler secret put SETUP_CODE`.
 2. Open your site at `/setup` and create the first admin.
-3. For music uploads, give the R2 bucket a public address and access keys, and save the five `R2_*` values. Save the last four together: with only some of them the site stops working until the rest are there. The bucket also needs a CORS rule. `npm run setup:cloudflare` prints the exact steps.
+3. For music uploads, add a storage in Admin, Settings, Storage: any S3-compatible bucket, for example Cloudflare R2. At your provider, create the bucket, give it a public address and access keys, and add this CORS rule, with your site's address, then type the details on the page:
+   ```json
+   [{ "AllowedOrigins": ["https://your-site.example"], "AllowedMethods": ["GET", "PUT"], "AllowedHeaders": ["content-type", "if-none-match", "range"] }]
+   ```
+
+**Updating a site that kept storage keys on the host** (`R2_*` or `S3_*` values): on its first start the new version copies them into Admin, Settings, Storage, as "Main storage", and ignores them after that. Check that it is listed there, then delete those values from the host.
 
 The database sets itself up on the first request. Do not run `wrangler d1 migrations apply`: it fails on a database the app has already set up.
 
@@ -90,13 +94,13 @@ It listens on port 8080 and keeps its database in `data/euno.db` and its audio a
 - Files served from this server's disk (`/media`) have no rate limit of their own; add one in your proxy if you need it.
 - Behind a proxy, set `CLIENT_ADDRESS_HEADER`, or all visitors share one rate limit.
 - No storage setup is needed. Uploads stop at 10 GB until you raise the cap in Admin, Settings, Storage.
-- To keep files in S3-compatible storage instead, set the `S3_*` values. The bucket must allow `GET` and `PUT` from your site, with the headers `content-type` and `if-none-match` (CORS). Allow `range` too, so a player whose browser asks first can still start tracks exactly. On a host that throws its disk away at restarts, this is required, or the files are lost.
+- To keep files in S3-compatible storage instead, add it on the same page and switch off new uploads for "This server". The bucket needs the CORS rule shown above. On a host that throws its disk away at restarts, this is required, or the files are lost.
 - A proxy in front must accept request bodies as large as your largest track (100 MB unless changed).
-- Running more than one copy needs a shared database and S3 storage; say how many with `INSTANCE_COUNT`.
+- Running more than one copy needs a shared database; say how many with `INSTANCE_COUNT`. The disk is then not used, so add a storage on the Storage page.
 
 ## Settings
 
-Secrets and connections are set on the host. All are optional, but without `SETUP_CODE` you cannot create the first admin. The full list, with voice, sign-in with another provider, bot check and storage, is in [Settings read at start](docs/architecture/multi-host.md). A bad value stops the app from serving until you fix it.
+Storage is set up on the site. Other secrets and connections are set on the host. All are optional, but without `SETUP_CODE` you cannot create the first admin. The full list, with voice, sign-in with another provider and bot check, is in [Settings read at start](docs/architecture/multi-host.md). A bad value stops the app from serving until you fix it.
 
 Everything else (names, colours, limits, timings) is changed in Admin, Settings.
 

@@ -15,9 +15,8 @@ import { BUNDLED_MIGRATIONS } from "../../platform/db/bundledMigrations";
 import { createApp, type AppBindings, type AppServices, type ResponseCache } from "../../worker/app";
 import { BootstrapError, prepareConfig } from "../../worker/bootstrap";
 import { parseAppConfig, type ConfigSource } from "../../worker/config";
-import { createCleanupServices, createUsageRuntime, createVoiceRouter, createVoiceShowService, createStudioSessionService } from "../../worker/services";
-import { countStorageBytes, storageLimitGate } from "../../worker/storageUsage";
-import { createR2Storage, parseR2Config } from "./r2Storage";
+import { createCleanupServices, createUsageRuntime, createVoiceRouter, createVoiceShowService, createStudioSessionService, createObjectStorage } from "../../worker/services";
+import { importLegacyStorage, legacyR2Storage } from "../../worker/legacyStorage";
 
 /**
  * Cloudflare Workers host. Reads the Worker's bindings and settings, builds
@@ -66,9 +65,6 @@ function assertRequiredBindings(env: Env): void {
   if (!env.DB) {
     missing.push("DB");
   }
-  if (!env.MEDIA_PRIMARY) {
-    missing.push("MEDIA_PRIMARY");
-  }
   if (!env.COORDINATOR) {
     missing.push("COORDINATOR");
   }
@@ -95,7 +91,6 @@ async function buildRuntime(env: Env): Promise<HostRuntime> {
   // Workers allow at most 100,000 PBKDF2 rounds (ADR 0003); a deploy may set a lower ceiling.
   const source = readConfigSource(env);
   const parsedConfig = parseAppConfig({ PBKDF2_ITERATIONS_CEILING: "100000", ...source });
-  const r2 = parseR2Config(source);
   // The recorder is made just below; calls made while it is being made are not counted.
   let countCall: () => void = () => undefined;
   const coordinator = new CloudflareCoordinator({ namespace: env.COORDINATOR, onCall: () => countCall() });
@@ -126,9 +121,10 @@ async function buildRuntime(env: Env): Promise<HostRuntime> {
   });
   const voiceLog = (detail: string): void => console.error(`euno: voice: ${detail}`);
   const voice = createVoiceRouter({ config: config.voice, usage, log: voiceLog });
-  // Always there: an admin can add storage from the Storage page even when the main bucket is not set up.
-  const storage = createR2Storage({ bucket: env.MEDIA_PRIMARY, config: r2, secret: config.session.secret, database: usage.database, settings: usage.settings, mayTake: storageLimitGate(usage) });
-  countStorageBytes(usage, storage);
+  // Every storage is set up on the Storage page. An older install's `R2_*` values are copied there once.
+  const oldStorage = { storage: legacyR2Storage(source), database: usage.database, settings: usage.settings, secret: config.session.secret };
+  await importLegacyStorage({ ...oldStorage, log: (detail) => console.info(`euno: ${detail}`) });
+  const storage = createObjectStorage({ secret: config.session.secret, usage });
   const services: AppServices = {
     coordinator,
     usage,

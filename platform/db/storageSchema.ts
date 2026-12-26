@@ -1,7 +1,7 @@
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 /**
- * Storage an admin added from the Storage page (ADR 0003, decision 3). The install's own storage is not a row here.
+ * Storage an admin added from the Storage page (ADR 0003, decision 3). Files a host keeps itself are not a row here.
  * The secret key is stored sealed (AES-GCM, `platform/adapters/storage/seal.ts`).
  */
 export const storageTargets = sqliteTable("storage_targets", {

@@ -7,8 +7,8 @@ import { LibsqlDatabase } from "../../platform/adapters/libsql";
 import { LIVEKIT_USAGE_PRESETS, declareLiveKitUsage } from "../../platform/adapters/livekit";
 import { SqlCoordinator } from "../../platform/adapters/coordinator";
 // Single files, not the Cloudflare barrel: the barrel pulls in the Durable Object, which only exists on Workers.
-import { CLOUDFLARE_USAGE_PRESETS } from "../../platform/adapters/cloudflare/usagePresets";
-import { declareCloudflareUsage } from "../../platform/adapters/cloudflare/usageSources";
+import { CLOUDFLARE_VOICE_PRESETS } from "../../platform/adapters/cloudflare/usagePresets";
+import { declareCloudflareVoiceUsage } from "../../platform/adapters/cloudflare/usageSources";
 import { declareUsage, LIBSQL_PROVIDER, LIBSQL_USAGE_SOURCES, MetricRegistry, NODE_USAGE_SOURCES, STORAGE_USAGE_SOURCES } from "../../platform/adapters/usage";
 import { BUNDLED_MIGRATIONS } from "../../platform/db/bundledMigrations";
 import { prepareConfig } from "../../worker/bootstrap";
@@ -22,7 +22,7 @@ import {
   createVoiceShowService,
   createStudioSessionService,
 } from "../../worker/services";
-import { parseS3Target } from "../../worker/storageConfig";
+import { importLegacyStorage, legacyS3Storage } from "../../worker/legacyStorage";
 import { createPublicFetch } from "./publicFetch";
 import { createMemoryResponseCache } from "./responseCache";
 import { createNodeDisk, databaseFile, readPlacement } from "./storage";
@@ -30,8 +30,8 @@ import { createNodeDisk, databaseFile, readPlacement } from "./storage";
 /**
  * Node host (a container on Fly, Oracle, a home server, Cloud Run and similar). Reads the
  * process settings, builds the services and hands them to the shared `createApp`. It holds no
- * routes and no rules. The database is any libSQL URL: a local file, or Turso. Files go to S3 storage, or else to
- * this server's disk.
+ * routes and no rules. The database is any libSQL URL: a local file, or Turso. Files go to this server's disk, or to
+ * storage added on the website.
  */
 export interface NodeRuntime {
   readonly app: Hono<{ Bindings: AppBindings }>;
@@ -70,9 +70,8 @@ function makeDatabaseFolder(url: string): void {
 export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntimeOptions = {}): Promise<NodeRuntime> {
   const log = options.log ?? ((detail: string) => console.error(`euno: ${detail}`));
   const parsedConfig = parseAppConfig(source);
-  const storageTarget = parseS3Target(source);
   const databaseAt = readDatabase(source);
-  const placement = readPlacement(source, databaseAt.url, storageTarget);
+  const placement = readPlacement(source, databaseAt.url);
   makeDatabaseFolder(databaseAt.url);
   const client = createClient(databaseAt);
   // The recorder is made just below; rows read while it is being made are not counted.
@@ -84,14 +83,15 @@ export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntim
   // The coordinator lives in the app's own database (ADR 0003, decision 4). One process, or Turso for several.
   const coordinator = new SqlCoordinator({ db: database });
   const registry = new MetricRegistry();
-  declareCloudflareUsage(registry);
+  // Only the plans and counters that fit this host: RealtimeKit voice works from anywhere, Workers and D1 do not.
+  declareCloudflareVoiceUsage(registry);
   declareDailyUsage(registry);
   declareLiveKitUsage(registry);
   declareUsage(registry, [...STORAGE_USAGE_SOURCES, ...LIBSQL_USAGE_SOURCES, ...NODE_USAGE_SOURCES]);
   const usage = createUsageRuntime({
     registry,
     store: coordinator,
-    presets: [...CLOUDFLARE_USAGE_PRESETS, ...DAILY_USAGE_PRESETS, ...LIVEKIT_USAGE_PRESETS],
+    presets: [...CLOUDFLARE_VOICE_PRESETS, ...DAILY_USAGE_PRESETS, ...LIVEKIT_USAGE_PRESETS],
     log,
     openDatabase: (recorder) => {
       countRows = (read, written) => {
@@ -111,10 +111,10 @@ export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntim
     ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
   });
   // A start with no session secret set has one by now: `prepareConfig` made it.
-  const disk = createNodeDisk({ placement, s3: storageTarget, secret: config.session.secret ?? crypto.randomUUID(), settings: usage.settings, log });
-  // Always there: an admin can add storage from the Storage page too.
+  const disk = createNodeDisk({ placement, secret: config.session.secret ?? crypto.randomUUID(), settings: usage.settings, log });
+  // Every other storage is set up on the Storage page. An older install's `S3_*` values are copied there once.
+  await importLegacyStorage({ storage: legacyS3Storage(source), database, settings: usage.settings, secret: config.session.secret, log });
   const storage = createObjectStorage({
-    target: storageTarget,
     own: disk?.binding ?? null,
     secret: config.session.secret,
     usage,

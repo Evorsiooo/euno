@@ -17,7 +17,7 @@ export function countStorageBytes(usage: Pick<UsageRuntime, "evaluator" | "datab
       const names = new Map((await added.list()).map((row) => [row.id, row.name]));
       return Promise.all(
         (await storage.listTargets()).map(async ({ targetId }) => ({
-          source: { metric: METRIC, provider: targetId, unit: "bytes", window: "current" as const, label: `Stored files: ${names.get(targetId) ?? "main storage"}` },
+          source: { metric: METRIC, provider: targetId, unit: "bytes", window: "current" as const, label: `Stored files: ${names.get(targetId) ?? "this server"}` },
           used: await used(targetId),
         })),
       );
