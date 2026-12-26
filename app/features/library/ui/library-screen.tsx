@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent, type MutableRefObject, type ReactNode } from "react";
 import { Button } from "../../../shared/ui/button";
-import { ConfirmDialog, Dialog } from "../../../shared/ui/dialog";
+import { ConfirmDialog } from "../../../shared/ui/dialog";
 import { TextField } from "../../../shared/ui/field";
 import { Notice } from "../../../shared/ui/notice";
+import { LeaveDialog } from "../../../shared/ui/leave-dialog";
 import { useLeaveGuard } from "../../../shared/ui/use-leave-guard";
 import { cx } from "../../../shared/ui/cx";
 import { Strip } from "../../../shared/ui/strip";
@@ -96,22 +97,11 @@ function useSelection(state: LibraryListState) {
   return { selected, setSelected, toggle, toggleAll };
 }
 
-/** The words of the question, for unsaved typing, uploads still running, or both. */
-function leaveText(dirty: boolean, uploading: boolean) {
-  if (!uploading) return { title: "Leave without saving?", description: "Your changes to this track are not saved.", keep: "Keep editing", go: "Leave without saving" };
+/** The words of the question while uploads run; unsaved typing alone is asked about in the usual words. */
+function uploadWords(dirty: boolean, uploading: boolean) {
+  if (!uploading) return undefined;
   const lost = dirty ? " Your changes to this track are not saved either." : "";
   return { title: "Uploads are still running", description: `Leave anyway? Files that have not finished are lost.${lost}`, keep: "Stay", go: "Leave" };
-}
-
-function LeaveDialog({ leave, dirty, uploading, onStay, onLeave }: { leave: (() => void) | null; dirty: boolean; uploading: boolean; onStay: () => void; onLeave: (go: () => void) => void }) {
-  const text = leaveText(dirty, uploading);
-  return (
-    <Dialog open={leave !== null} onOpenChange={(open) => (open ? undefined : onStay())} title={text.title} description={text.description} closeLabel={text.keep}>
-      <Button variant="danger" className="self-start" onClick={() => leave !== null && onLeave(leave)}>
-        {text.go}
-      </Button>
-    </Dialog>
-  );
 }
 
 /** Asks before unsaved typing or running uploads are left behind. */
@@ -236,14 +226,13 @@ export function LibraryScreen({ addTracks, uploads, trackExtra, putBackElsewhere
         </div>
         <EditTrackPane below={trackExtra} putBackElsewhere={putBackElsewhere} track={editing} maxTagLength={limitsOf(state)?.maxTagLength} onClose={close} onSaved={reload} onDirty={setDirty} />
         <LeaveDialog
-          leave={leaving}
-          dirty={dirty}
-          uploading={uploading}
+          open={leaving !== null}
+          words={uploadWords(dirty, uploading)}
           onStay={() => setLeaving(null)}
-          onLeave={(go) => {
+          onLeave={() => {
             setDirty(false);
             setLeaving(null);
-            go();
+            leaving?.();
           }}
         />
       </div>

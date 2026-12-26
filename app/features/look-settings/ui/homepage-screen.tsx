@@ -10,6 +10,7 @@ import { BLOCK_LABELS, MAX_HOME_LINKS, MAX_LINK_LABEL, MAX_LINK_URL, homepageFro
 import { useGroup, type SaveResult } from "../../../entities/settings/useGroup";
 import { SaveBar, useBaseline } from "../../../shared/ui/save-bar";
 import { SettingsPage } from "../../../shared/ui/settings-page";
+import { EmptyState } from "../../../shared/ui/states";
 
 type Drag = { readonly onStart: () => void; readonly onDropHere: () => void; readonly onEnd: () => void; readonly dragging: boolean };
 
@@ -106,7 +107,7 @@ function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults:
         </ul>
       </Section>
       <Section title="Custom links" description="Links shown in the Custom links block. Use web addresses that start with https:// or http://.">
-        {draft.links.length === 0 ? <p className="text-fg-muted">No links yet.</p> : null}
+        {draft.links.length === 0 ? <EmptyState compact title="No links yet." /> : null}
         <ul aria-label="Custom links" className="flex min-w-0 flex-col">
           {draft.links.map((link, index) => (
             <LinkRow

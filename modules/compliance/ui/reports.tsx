@@ -10,6 +10,7 @@ import type { ModuleSlotProps } from "../../clientTypes";
 import { complianceManifest } from "../manifest";
 import { athFile, csvFile, jsonFile, soundExchangeFile, tsvFile, type Period } from "./formats";
 import { infoOf, pageOf, type Play, type Sender } from "./parse";
+import { ResultNotice } from "../../../app/shared/ui/result-notice";
 
 const API = complianceManifest.apiPrefix;
 const FORMATS = [
@@ -153,7 +154,7 @@ function UsLimits({ onSaved }: { onSaved: (() => void) | undefined }) {
         album (2 in a row) and 4 by one artist (3 in a row). Source: 17 U.S.C. 114(j)(13), read December 2026.
       </p>
       <Button onClick={() => setAsking(true)}>Use the US limits</Button>
-      {result === null ? null : <Notice tone={result === "saved" ? "info" : "error"}>{result === "saved" ? "US limits saved." : "That did not work. Try again."}</Notice>}
+      {result === null ? null : result === "saved" ? <ResultNotice result="saved" /> : <Notice tone="error">{"That did not work. Try again."}</Notice>}
       <ConfirmDialog
         open={asking}
         onOpenChange={setAsking}

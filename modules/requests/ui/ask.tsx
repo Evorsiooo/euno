@@ -1,3 +1,4 @@
+import { ShowMore } from "../../../app/shared/ui/show-more";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { withBotCheck } from "../../../app/entities/bot-check/botCheck";
 import { field } from "../../../app/entities/session/json";
@@ -5,10 +6,11 @@ import { timedFetch } from "../../../app/entities/session/timedFetch";
 import { Button } from "../../../app/shared/ui/button";
 import { Dialog } from "../../../app/shared/ui/dialog";
 import { TextField } from "../../../app/shared/ui/field";
-import { Skeleton } from "../../../app/shared/ui/loading";
+import { LoadingRows } from "../../../app/shared/ui/loading";
 import { Cover } from "../../../app/shared/ui/media";
 import { Notice } from "../../../app/shared/ui/notice";
 import { sent, tryAgain } from "../model/words";
+import { EmptyState, ErrorState } from "../../../app/shared/ui/states";
 
 type Song = { readonly id: string; readonly title: string; readonly artist: string; readonly coverUrl: string | null };
 type Said = { readonly tone: "synced" | "warn"; readonly words: string } | null;
@@ -118,18 +120,13 @@ function SongList() {
       {/* Stays at the top of the panel while the list scrolls, so the answer is seen next to the song that was asked for. */}
       <div className="sticky top-0 bg-canvas empty:hidden">{said === null ? null : <Notice tone={said.tone}>{said.words}</Notice>}</div>
       <Rows songs={list.songs} busy={busy} onAsk={press} />
-      {list.status === "loading" ? <Skeleton className="h-touch w-full" /> : null}
-      {list.status === "ready" && list.songs.length === 0 ? <p className="text-fg-muted">No songs match.</p> : null}
+      {list.status === "loading" ? <LoadingRows label="Loading songs" rows={1} /> : null}
+      {list.status === "ready" && list.songs.length === 0 ? <EmptyState compact title="No songs match." /> : null}
       {list.status === "error" ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-3">
-          <p className="text-fg-muted">Could not load the songs.</p>
-          <Button onClick={() => load(list.songs)}>Try again</Button>
-        </div>
+        <ErrorState compact title="Could not load the songs" action={<Button onClick={() => load(list.songs)}>Try again</Button>} />
       ) : null}
       {list.more ? (
-        <Button className="self-start" onClick={() => load(list.songs)}>
-          Show more
-        </Button>
+        <ShowMore busy={list.status === "loading"} onClick={() => load(list.songs)} className="self-start" />
       ) : null}
     </>
   );

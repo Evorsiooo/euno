@@ -2,10 +2,11 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { field } from "../../../app/entities/session/json";
 import { sessionFetch } from "../../../app/entities/session/sessionFetch";
 import { Button } from "../../../app/shared/ui/button";
-import { Skeleton } from "../../../app/shared/ui/loading";
+import { LoadingRows } from "../../../app/shared/ui/loading";
 import type { ModuleSlotProps } from "../../clientTypes";
 import type { LyricLine } from "../parse";
 import { linesOf } from "./lines";
+import { ErrorState } from "../../../app/shared/ui/states";
 
 const PATH = "/api/modules/lyrics/track";
 /** Lines shown here as a check that the right file went to the right song. */
@@ -70,13 +71,10 @@ function Editor({ trackId }: { trackId: string }) {
       else setRound((n) => n + 1);
     });
 
-  if (load === "loading") return <Skeleton className="h-touch w-full" />;
+  if (load === "loading") return <LoadingRows label="Loading lyrics" rows={1} />;
   if (load === "error") {
     return (
-      <div className="flex min-w-0 flex-wrap items-center gap-3">
-        <p className="text-fg-muted">Could not load the lyrics.</p>
-        <Button onClick={() => setRound((n) => n + 1)}>Try again</Button>
-      </div>
+      <ErrorState compact title="Could not load the lyrics" action={<Button onClick={() => setRound((n) => n + 1)}>Try again</Button>} />
     );
   }
   return (

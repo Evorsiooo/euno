@@ -12,6 +12,7 @@ import { Switch } from "../../../shared/ui/toggle";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { useUnsavedForm } from "../../../shared/ui/unsaved";
 import { useReplayList, type ReplayEdit, type ReplayLimits, type ReplayRow } from "../model/replays";
+import { ShowMore } from "../../../shared/ui/show-more";
 
 const nameOf = (replay: ReplayRow): string => (replay.title === "" ? "Untitled show" : replay.title);
 
@@ -147,10 +148,8 @@ export function PastShows({ path, search, onNavigate }: Addressed & { path: stri
       )}
       {page === null || page.next === null ? null : (
         <div className="flex flex-col items-start gap-2">
-          {list.olderFailed ? <Notice tone="error">Could not load older replays. Try again.</Notice> : null}
-          <Button disabled={list.loadingOlder} focusableWhenDisabled onClick={list.older}>
-            Older replays
-          </Button>
+          {list.olderFailed ? <ErrorState compact title="Could not load older replays.">Try again in a moment.</ErrorState> : null}
+          <ShowMore busy={list.loadingOlder} onClick={list.older} className="self-start" />
         </div>
       )}
     </>

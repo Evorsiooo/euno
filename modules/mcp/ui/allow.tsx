@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { field } from "../../../app/entities/session/json";
 import { Button } from "../../../app/shared/ui/button";
 import { Heading } from "../../../app/shared/ui/heading";
-import { Skeleton } from "../../../app/shared/ui/loading";
+import { LoadingRows } from "../../../app/shared/ui/loading";
 import { Checkbox } from "../../../app/shared/ui/toggle";
 import { SCOPE_LABELS, SCOPES } from "../scopes";
 import { ask, text } from "./api";
@@ -41,7 +41,7 @@ export function Allow({ query }: { query: URLSearchParams }) {
     });
     return () => controller.abort();
   }, [request]);
-  if (state === "loading") return <Skeleton className="h-touch w-full" />;
+  if (state === "loading") return <LoadingRows label="Loading" rows={1} />;
   if (typeof state === "string") {
     return (
       <>

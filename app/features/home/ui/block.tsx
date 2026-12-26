@@ -15,7 +15,7 @@ export function Block<T>({ title, action, read, retry, children }: { title: stri
           <Skeleton className="h-6 w-full" />
         </div>
       ) : read.status === "error" ? (
-        <ErrorState title="Could not load this." action={<Button onClick={retry}>Try again</Button>}>
+        <ErrorState compact title="Could not load this." action={<Button onClick={retry}>Try again</Button>}>
           Try again.
         </ErrorState>
       ) : (

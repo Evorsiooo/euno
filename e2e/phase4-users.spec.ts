@@ -180,20 +180,20 @@ test.describe("Manage", () => {
     await expect(dialog.getByRole("button", { name: "Save role" })).toBeDisabled();
     await dialog.getByLabel("Role").selectOption("dj");
     await dialog.getByRole("button", { name: "Save role" }).click();
-    await expect(dialog.getByRole("status")).toHaveText("Role saved.");
+    await expect(dialog.getByRole("status")).toHaveText("Saved.");
     expect(mock.posts[0]).toEqual({ path: "/api/admin/users/role", body: { username: "bob", role: "dj" } });
     await expect(dialog.getByRole("button", { name: "Save role" })).toBeDisabled();
     await dialog.getByRole("button", { name: "Close" }).click();
     await expect(row(page, "bob")).toContainText("DJ");
   });
 
-  test("changing a role under a filter keeps the dialog open on 'Role saved.' and does not reopen it later", async ({ page }) => {
+  test("changing a role under a filter keeps the dialog open on 'Saved.' and does not reopen it later", async ({ page }) => {
     await open(page, fresh());
     await page.getByRole("tab", { name: "DJs" }).click();
     const dialog = await manage(page, "anna");
     await dialog.getByLabel("Role").selectOption("listener");
     await dialog.getByRole("button", { name: "Save role" }).click();
-    await expect(dialog.getByRole("status")).toHaveText("Role saved.");
+    await expect(dialog.getByRole("status")).toHaveText("Saved.");
     await expect(dialog.getByRole("button", { name: "Save role" })).toBeDisabled();
     await dialog.getByRole("button", { name: "Close" }).click();
     await page.getByRole("tab", { name: "Everyone" }).click();

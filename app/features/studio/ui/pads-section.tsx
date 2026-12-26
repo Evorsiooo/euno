@@ -45,7 +45,7 @@ function NoJingles({ isAdmin }: { isAdmin: boolean }) {
     </a>
   );
   return (
-    <EmptyState title="No jingles yet." {...(isAdmin ? { action } : {})}>
+    <EmptyState compact title="No jingles yet." {...(isAdmin ? { action } : {})}>
       {isAdmin ? "Mark tracks as jingles in the Library." : "Mark tracks as jingles in the Library. Ask an admin."}
     </EmptyState>
   );
@@ -63,7 +63,7 @@ export function PadsSection({ isAdmin }: { isAdmin: boolean }) {
     <Panel title="Jingle pads">
       {unheard ? <Notice tone="warn">Without live voice, listeners hear the pads a few seconds late.</Notice> : null}
       {failed ? (
-        <ErrorState title="Could not load the jingles" action={<Button onClick={retry}>Try again</Button>}>
+        <ErrorState compact title="Could not load the jingles" action={<Button onClick={retry}>Try again</Button>}>
           Your microphone still works.
         </ErrorState>
       ) : null}

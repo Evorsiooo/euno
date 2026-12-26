@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { withQuery, type Addressed } from "../../../shared/ui/address";
 import { dateOfDayNumber, dayNumberAt } from "../../../../core";
 import { Button, IconButton } from "../../../shared/ui/button";
-import { Skeleton } from "../../../shared/ui/loading";
+import { LoadingRows } from "../../../shared/ui/loading";
 import { Notice } from "../../../shared/ui/notice";
-import { ErrorState } from "../../../shared/ui/states";
+import { ErrorState, EmptyState } from "../../../shared/ui/states";
 import { Strip } from "../../../shared/ui/strip";
 import { Tabs } from "../../../shared/ui/tabs";
 import { TopBar } from "../../../shared/ui/top-bar";
@@ -77,7 +77,7 @@ function Calendar({ state, week, now, onOpen, onOpenStudio }: CalendarBodyProps)
   return (
     <>
       <NowStrip shows={state.shows} timeZone={state.timeZone} nowMs={now} today={today} onOpenStudio={onOpenStudio} />
-      {state.shows.length === 0 ? <p className="border-b border-line px-3 py-2 break-anywhere tablet:px-5">No shows yet. Auto-DJ plays on its own until you add one.</p> : null}
+      {state.shows.length === 0 ? <EmptyState compact title="No shows yet" className="mx-3 my-2 tablet:mx-5">Auto-DJ plays on its own until you add one.</EmptyState> : null}
       <CalendarView
         view={week.view}
         days={days}
@@ -166,11 +166,7 @@ export function ScheduleScreen({ onOpenStudio, search, onNavigate }: { onOpenStu
       {tools === null || roomy ? null : <Strip>{tools}</Strip>}
       <Said message={message} stale={ready?.stale === true} onRetry={reload} />
       {state.status === "loading" ? (
-        <div role="status" aria-label="Loading the schedule" className="flex flex-col gap-2 p-3 tablet:p-5">
-          <Skeleton className="h-touch" />
-          <Skeleton className="h-touch" />
-          <Skeleton className="h-touch" />
-        </div>
+        <LoadingRows label="Loading the schedule" className="p-3 tablet:p-5" />
       ) : state.status === "error" ? (
         <ErrorState title="Could not load the schedule" action={<Button onClick={reload}>Try again</Button>} className="m-3 tablet:m-5">
           Try again.

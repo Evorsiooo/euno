@@ -30,7 +30,7 @@ function List<T>({ title, action, read, retry, children }: ListProps<T>) {
           <Skeleton className="h-touch w-full" />
         </div>
       ) : read.status === "error" ? (
-        <ErrorState title="Could not load this." action={<Button onClick={retry}>Try again</Button>}>
+        <ErrorState compact title="Could not load this." action={<Button onClick={retry}>Try again</Button>}>
           Check your connection.
         </ErrorState>
       ) : (

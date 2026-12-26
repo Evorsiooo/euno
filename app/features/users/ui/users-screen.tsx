@@ -6,7 +6,7 @@ import { cx } from "../../../shared/ui/cx";
 import { Avatar } from "../../../shared/ui/media";
 import { Icon } from "../../../shared/ui/icons";
 import { ErrorState, EmptyState } from "../../../shared/ui/states";
-import { Skeleton } from "../../../shared/ui/loading";
+import { LoadingRows } from "../../../shared/ui/loading";
 import { isRowClick, PHONE_HIDDEN, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "../../../shared/ui/table";
 import { Tabs } from "../../../shared/ui/tabs";
 import { TopBar } from "../../../shared/ui/top-bar";
@@ -15,6 +15,7 @@ import { useUserList, type UserListState } from "../model/useUsers";
 import { CreateUserDialog } from "./create-user-dialog";
 import { ManageUserDialog } from "./manage-user-dialog";
 import { ROLE_LABEL } from "./roles";
+import { ShowMore } from "../../../shared/ui/show-more";
 
 const FILTERS = [
   { id: "all", label: "Everyone" },
@@ -71,11 +72,7 @@ function Rows({ users, onManage }: { users: readonly UserRow[]; onManage: (user:
 function Body({ state, filter, reload, more, onManage }: { state: UserListState; filter: RoleFilter; reload: () => void; more: () => void; onManage: (user: UserRow) => void }) {
   if (state.status === "loading") {
     return (
-      <div role="status" aria-label="Loading users" className="flex flex-col gap-2 p-3">
-        <Skeleton className="h-touch" />
-        <Skeleton className="h-touch" />
-        <Skeleton className="h-touch" />
-      </div>
+      <LoadingRows label="Loading users" className="p-3" />
     );
   }
   if (state.status === "error") {
@@ -91,11 +88,9 @@ function Body({ state, filter, reload, more, onManage }: { state: UserListState;
   return (
     <div className="flex min-w-0 flex-col">
       <Rows users={state.users} onManage={onManage} />
-      {state.moreFailed ? <ErrorState title="Could not load more">Try again in a moment.</ErrorState> : null}
+      {state.moreFailed ? <ErrorState compact title="Could not load more">Try again in a moment.</ErrorState> : null}
       {state.next === null ? null : (
-        <Button variant="secondary" onClick={more} disabled={state.loadingMore} focusableWhenDisabled className="m-3 self-start">
-          {state.loadingMore ? "Loading" : "Show more"}
-        </Button>
+        <ShowMore busy={state.loadingMore} onClick={more} />
       )}
     </div>
   );
@@ -113,7 +108,7 @@ export function UsersScreen({ search, onNavigate }: Addressed) {
   const [creating, setCreating] = useState(false);
   const [opened, setOpened] = useState<UserRow | null>(null);
   // The row as last loaded. If a change makes it leave the filtered list, the dialog stays open on the row as it was
-  // opened, so the person still reads "Role saved." instead of the dialog vanishing.
+  // opened, so the person still reads "Saved." instead of the dialog vanishing.
   const managing = name === null ? null : ((state.status === "ready" ? state.users.find((u) => u.username === name) : undefined) ?? (opened?.username === name ? opened : null));
   useSeek(name !== null && managing === null, canFetchMore(state) ? more : null);
   return (

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "../../../shared/ui/button";
 import { TextField } from "../../../shared/ui/field";
-import { Skeleton } from "../../../shared/ui/loading";
+import { LoadingRows } from "../../../shared/ui/loading";
 import { SaveBar, useBaseline } from "../../../shared/ui/save-bar";
 import { ErrorState } from "../../../shared/ui/states";
 import { TopBar } from "../../../shared/ui/top-bar";
@@ -63,11 +63,7 @@ export function StationScreen() {
       <TopBar title="Station" />
       <div className="min-w-0 p-3 tablet:p-6">
         {load.status === "loading" ? (
-          <div role="status" aria-label="Loading the station details" className="flex max-w-180 flex-col gap-2">
-            <Skeleton className="h-touch" />
-            <Skeleton className="h-touch" />
-            <Skeleton className="h-touch" />
-          </div>
+          <LoadingRows label="Loading the station details" className="max-w-180" />
         ) : load.status === "error" ? (
           <ErrorState title="Could not load these settings" action={<Button onClick={reload}>Try again</Button>}>
             Check your connection and try again.

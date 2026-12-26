@@ -3,13 +3,14 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { withQuery, type Addressed } from "../../../shared/ui/address";
 import { Button } from "../../../shared/ui/button";
 import { FilterField } from "../../../shared/ui/filter-field";
-import { Skeleton } from "../../../shared/ui/loading";
+import { LoadingRows } from "../../../shared/ui/loading";
 import { EmptyState, ErrorState } from "../../../shared/ui/states";
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "../../../shared/ui/table";
 import { Switch } from "../../../shared/ui/toggle";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { NO_FILTER, readFilter, rangeIsBackwards, type HistoryFilter, type Play } from "../model/history";
 import { useHistory, type HistoryState } from "../model/useHistory";
+import { ShowMore } from "../../../shared/ui/show-more";
 
 const sourceOf = (play: Play): string => play.djName ?? "Auto-DJ";
 
@@ -48,11 +49,7 @@ function Rows({ rows }: { rows: readonly Play[] }) {
 function Body({ state, filtered, reload, more, clear }: { state: HistoryState; filtered: boolean; reload: () => void; more: () => void; clear: () => void }) {
   if (state.status === "loading") {
     return (
-      <div role="status" aria-label="Loading the history" className="flex flex-col gap-2 p-3">
-        <Skeleton className="h-touch" />
-        <Skeleton className="h-touch" />
-        <Skeleton className="h-touch" />
-      </div>
+      <LoadingRows label="Loading the history" className="p-3" />
     );
   }
   if (state.status === "error") {
@@ -76,11 +73,9 @@ function Body({ state, filtered, reload, more, clear }: { state: HistoryState; f
   return (
     <div className="flex min-w-0 flex-col">
       <Rows rows={state.rows} />
-      {state.moreFailed ? <ErrorState title="Could not load more">Try again in a moment.</ErrorState> : null}
+      {state.moreFailed ? <ErrorState compact title="Could not load more">Try again in a moment.</ErrorState> : null}
       {state.next === null ? null : (
-        <Button variant="secondary" onClick={more} disabled={state.loadingMore} focusableWhenDisabled className="m-3 self-start">
-          {state.loadingMore ? "Loading" : "Show more"}
-        </Button>
+        <ShowMore busy={state.loadingMore} onClick={more} />
       )}
     </div>
   );

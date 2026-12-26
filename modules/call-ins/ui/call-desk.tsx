@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../../app/shared/ui/button";
-import { Skeleton } from "../../../app/shared/ui/loading";
+import { LoadingRows } from "../../../app/shared/ui/loading";
 import { Notice } from "../../../app/shared/ui/notice";
 import { StatusBadge } from "../../../app/shared/ui/status-badge";
-import { ErrorState } from "../../../app/shared/ui/states";
+import { ErrorState, EmptyState } from "../../../app/shared/ui/states";
 import { Switch } from "../../../app/shared/ui/toggle";
 import { deskRequest, readDesk, type Desk, type DeskCaller } from "../model/api";
 
@@ -64,10 +64,10 @@ function Row({ caller, act }: { caller: DeskCaller; act: Act }) {
 export function CallDesk() {
   const { desk, again } = useDesk();
   const [failed, setFailed] = useState(false);
-  if (desk === "loading") return <Skeleton className="h-touch w-full" />;
+  if (desk === "loading") return <LoadingRows label="Loading calls" rows={1} />;
   if (desk === "error") {
     return (
-      <ErrorState title="Could not load the calls" action={<Button onClick={again}>Try again</Button>}>
+      <ErrorState compact title="Could not load the calls" action={<Button onClick={again}>Try again</Button>}>
         Check your connection and try again.
       </ErrorState>
     );
@@ -83,7 +83,7 @@ export function CallDesk() {
       {desk.live ? null : <p className="text-fg-muted">Go live with your microphone to take calls.</p>}
       {failed ? <Notice tone="error">That did not work. Try again.</Notice> : null}
       {desk.callers.length === 0 ? (
-        desk.open ? <p className="rounded-surface border border-line bg-surface p-4 text-fg-muted">No one is waiting.</p> : null
+        desk.open ? <EmptyState compact title="No one is waiting." /> : null
       ) : (
         <ul className="flex min-w-0 flex-col rounded-surface border border-line bg-surface">
           {desk.callers.map((caller) => (

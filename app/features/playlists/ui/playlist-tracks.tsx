@@ -1,33 +1,23 @@
 import { useEffect, useState } from "react";
 import { Button, IconButton } from "../../../shared/ui/button";
 import { TextField } from "../../../shared/ui/field";
-import { Skeleton } from "../../../shared/ui/loading";
+import { LoadingRows } from "../../../shared/ui/loading";
 import { Cover, SongText } from "../../../shared/ui/media";
 import { Notice } from "../../../shared/ui/notice";
 import { EmptyState, ErrorState } from "../../../shared/ui/states";
 import { clock, failureText, type Limits, type PlaylistRow, type TrackRow } from "../model/playlistsApi";
 import { useChange, usePagedTracks, type PagedState } from "../model/usePlaylists";
 import { screenTimings } from "../../../entities/station/timings";
+import { ShowMore } from "../../../shared/ui/show-more";
 
 type Say = (text: string, tone?: "synced" | "error") => void;
-
-function Loading({ label }: { label: string }) {
-  return (
-    <div role="status" aria-label={label} className="flex flex-col gap-2">
-      <Skeleton className="h-touch" />
-      <Skeleton className="h-touch" />
-    </div>
-  );
-}
 
 function More({ state, more }: { state: Extract<PagedState, { status: "ready" }>; more: () => void }) {
   return (
     <>
-      {state.moreFailed ? <ErrorState title="Could not load more">Try again in a moment.</ErrorState> : null}
+      {state.moreFailed ? <ErrorState compact title="Could not load more">Try again in a moment.</ErrorState> : null}
       {state.next === null ? null : (
-        <Button variant="secondary" onClick={more} disabled={state.loadingMore} focusableWhenDisabled className="m-3 self-start">
-          {state.loadingMore ? "Loading" : "Show more"}
-        </Button>
+        <ShowMore busy={state.loadingMore} onClick={more} />
       )}
     </>
   );
@@ -59,13 +49,13 @@ function AddTracks({ playlist, say, onAdded }: { playlist: PlaylistRow; say: Say
     <div className="flex min-w-0 flex-col gap-2">
       <TextField label="Search the Library" name="playlist-track-search" type="search" placeholder="Search by title or artist" value={term} onChange={(e) => setTerm(e.target.value)} />
       {shown === "" ? null : state.status === "loading" ? (
-        <Loading label="Loading tracks" />
+        <LoadingRows label="Loading tracks" rows={2} />
       ) : state.status === "error" ? (
-        <ErrorState title="Could not load tracks" action={<Button onClick={reload}>Try again</Button>}>
+        <ErrorState compact title="Could not load tracks" action={<Button onClick={reload}>Try again</Button>}>
           Check your connection and try again.
         </ErrorState>
       ) : state.tracks.length === 0 ? (
-        <p className="text-fg-muted">No tracks match.</p>
+        <EmptyState compact title="No tracks match." />
       ) : (
         <div className="flex min-w-0 flex-col rounded-surface border border-line bg-surface">
           <ul aria-label="Found tracks" className="@container flex max-h-96 min-w-0 flex-col overflow-y-auto">
@@ -114,13 +104,13 @@ export function PlaylistTracks({ playlist, limits, onChanged }: { playlist: Play
         {note === null ? null : <Notice tone={note.tone}>{note.text}</Notice>}
       </div>
       {state.status === "loading" ? (
-        <Loading label="Loading the tracks of this playlist" />
+        <LoadingRows label="Loading the tracks of this playlist" rows={2} />
       ) : state.status === "error" ? (
-        <ErrorState title="Could not load tracks" action={<Button onClick={reload}>Try again</Button>}>
+        <ErrorState compact title="Could not load tracks" action={<Button onClick={reload}>Try again</Button>}>
           Check your connection and try again.
         </ErrorState>
       ) : state.tracks.length === 0 ? (
-        <EmptyState title="No tracks yet">Search the Library above. You can add up to {limits.maxTracksPerChange} at a time.</EmptyState>
+        <EmptyState compact title="No tracks yet">Search the Library above. You can add up to {limits.maxTracksPerChange} at a time.</EmptyState>
       ) : (
         <div className="flex min-w-0 flex-col rounded-surface border border-line bg-surface">
           <ol aria-label="Tracks in this playlist" className="@container flex min-w-0 flex-col">

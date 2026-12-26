@@ -1,8 +1,8 @@
 import { timeText } from "../../../app/shared/ui/time";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Button } from "../../../app/shared/ui/button";
-import { Skeleton } from "../../../app/shared/ui/loading";
-import { ErrorState } from "../../../app/shared/ui/states";
+import { LoadingRows } from "../../../app/shared/ui/loading";
+import { ErrorState, EmptyState } from "../../../app/shared/ui/states";
 import type { Message } from "../model/api";
 import type { ChatState } from "../model/use-messages";
 
@@ -16,15 +16,15 @@ export function MessageList({ state, retry, actions }: { state: ChatState; retry
     const element = box.current;
     if (element !== null && following.current) element.scrollTop = element.scrollHeight;
   }, [newest]);
-  if (state.status === "loading") return <Skeleton className="h-touch w-full" />;
+  if (state.status === "loading") return <LoadingRows label="Loading messages" rows={1} />;
   if (state.status === "error") {
     return (
-      <ErrorState title="Could not load the chat" action={<Button onClick={retry}>Try again</Button>}>
+      <ErrorState compact title="Could not load the chat" action={<Button onClick={retry}>Try again</Button>}>
         Check your connection and try again.
       </ErrorState>
     );
   }
-  if (state.messages.length === 0) return <p className="rounded-surface border border-line bg-surface p-4 text-fg-muted">No messages yet.</p>;
+  if (state.messages.length === 0) return <EmptyState compact title="No messages yet." />;
   const scrolled = () => {
     const element = box.current;
     if (element !== null) following.current = element.scrollHeight - element.scrollTop - element.clientHeight < 40;

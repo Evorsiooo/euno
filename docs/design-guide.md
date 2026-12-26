@@ -302,6 +302,8 @@ Its weak points are not copied: faint text under 4.5:1 contrast, inputs with no 
 
 **Signals use colour plus icon plus word.** `StatusBadge` requires the word. `ErrorState` and an error `Notice` use `role="alert"`; other notices use `role="status"`.
 
+**One block for one job** (2026-12-26). Use the shared one instead of writing another: `EmptyState` for every empty list and `ErrorState` for every "Could not load" (`compact` inside a section, pane or dialog), `LoadingRows` while a list or form loads (a placeholder shaped like the content, as on Home and Overview, may be drawn by hand), `ShowMore` under a longer list, `LeaveDialog` before unsaved typing is left, `ResultNotice` for a save result (a message of a form's own says "Saved." too). A question asked in place, inside a dialog or editor, is `LeaveQuestion`.
+
 **Shared blocks and what they sit on.** Headless pieces are from Base UI (`@base-ui/react` 1.9, MIT, read from the package's own bundled docs): Button, Dialog, Alert Dialog, Field, Checkbox, Switch, Tabs, Tooltip, Slider, Progress. Own markup on tokens: Heading, Surface, Table, Notice, StatusBadge, EmptyState, ErrorState, Skeleton, Spinner, VisuallyHidden, icons. Choice reason: Base UI is headless (no styles to fight the token rules), covers focus trapping, Escape, focus return and arrow keys, and is maintained (INFERRED; no usage data checked). Alternatives not chosen: Radix primitives and React Aria Components (not compared in depth; UNKNOWN whether either would have been better for Euno).
 
 **Not built.** Toast (Base UI's stacked toast example uses many arbitrary values that our lint bans; `Notice` covers inline status until a screen needs a toast).

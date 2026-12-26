@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Button } from "./button";
-import { Skeleton } from "./loading";
+import { LoadingRows } from "./loading";
 import { ErrorState } from "./states";
 import { TopBar } from "./top-bar";
 
@@ -14,11 +14,7 @@ export function SettingsPage<T>({ title, load, reload, children }: { title: stri
       <TopBar title={title} />
       <div className="min-w-0 p-3 tablet:p-6">
         {load.status === "loading" ? (
-          <div role="status" aria-label={`Loading ${title.toLowerCase()} settings`} className="flex max-w-180 flex-col gap-2">
-            <Skeleton className="h-touch" />
-            <Skeleton className="h-touch" />
-            <Skeleton className="h-touch" />
-          </div>
+          <LoadingRows label={`Loading ${title.toLowerCase()} settings`} className="max-w-180" />
         ) : load.status === "error" ? (
           <ErrorState title="Could not load these settings" action={<Button onClick={reload}>Try again</Button>}>
             Check your connection and try again.

@@ -1,5 +1,5 @@
 import { Button } from "../../../shared/ui/button";
-import { Skeleton } from "../../../shared/ui/loading";
+import { LoadingRows } from "../../../shared/ui/loading";
 import { Section } from "../../../shared/ui/section";
 import { ErrorState } from "../../../shared/ui/states";
 import { TopBar } from "../../../shared/ui/top-bar";
@@ -31,10 +31,7 @@ export function StudioDefaultsScreen() {
       <TopBar title="Studio defaults" />
       <div className="min-w-0 p-3 tablet:p-6">
         {load.status === "loading" ? (
-          <div role="status" aria-label="Loading studio defaults settings" className="flex max-w-180 flex-col gap-2">
-            <Skeleton className="h-touch" />
-            <Skeleton className="h-touch" />
-          </div>
+          <LoadingRows label="Loading studio defaults settings" rows={2} className="max-w-180" />
         ) : found.length < PARTS.length ? (
           <ErrorState title="Could not load these settings" action={<Button onClick={reload}>Try again</Button>}>
             Check your connection and try again.

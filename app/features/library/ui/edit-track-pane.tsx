@@ -12,6 +12,7 @@ import { editMessage } from "../model/messages";
 import { useLibraryAction } from "../model/useLibrary";
 import { OffAir } from "./off-air";
 import { Preview } from "./preview";
+import { ResultNotice } from "../../../shared/ui/result-notice";
 
 const cueTexts = (cues: TrackRow["cues"]): Record<CueKey, string> => ({
   startMs: cueText(cues.startMs),
@@ -121,7 +122,7 @@ function Form({ track, maxTagLength, onSaved, onDirty }: FormProps) {
       </fieldset>
       <Switch label="Jingle" checked={isJingle} onCheckedChange={setIsJingle} />
       <Switch label="Allow loop mix" checked={allowLoopMix} onCheckedChange={setAllowLoopMix} />
-      {action.outcome === null ? null : <Seen>{action.outcome.kind === "ok" ? <Notice tone="synced">Changes saved.</Notice> : <Notice tone="error">{editMessage(action.outcome)}</Notice>}</Seen>}
+      {action.outcome === null ? null : <Seen>{action.outcome.kind === "ok" ? <ResultNotice result="saved" /> : <Notice tone="error">{editMessage(action.outcome)}</Notice>}</Seen>}
       <SaveBar
         guarded
         dirty={boxes.dirty}

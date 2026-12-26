@@ -13,6 +13,7 @@ import { Button } from "../../shared/ui/button";
 import { Group } from "../../shared/ui/group";
 import { Skeleton } from "../../shared/ui/loading";
 import { Section } from "../../shared/ui/section";
+import { ErrorState } from "../../shared/ui/states";
 
 /** A module that cannot load or draw must not take the screen with it. */
 class Contain extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -23,7 +24,7 @@ class Contain extends Component<{ children: ReactNode }, { failed: boolean }> {
   }
 
   override render() {
-    return this.state.failed ? <p className="text-fg-muted">Could not load this. Reload the page to try again.</p> : this.props.children;
+    return this.state.failed ? <ErrorState compact title="Could not load this.">Reload the page to try again.</ErrorState> : this.props.children;
   }
 }
 

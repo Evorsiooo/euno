@@ -50,7 +50,7 @@ test("older replays: a failure keeps the list, and emptying the screen reads the
     return json(route, 200, { ok: true, replays: firstPage, next: 1_700_000_000_000 });
   });
   await page.reload();
-  await page.getByRole("button", { name: "Older replays" }).click();
+  await page.getByRole("button", { name: "Show more" }).click();
   await expect(page.getByText("Could not load older replays.")).toBeVisible();
   await expect(page.getByText("Friday Night")).toBeVisible();
   expect(older).toBe(1);

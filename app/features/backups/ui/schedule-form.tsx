@@ -1,3 +1,4 @@
+import { Button } from "../../../shared/ui/button";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { field } from "../../../entities/session/json";
 import { useGroupRules, type GroupRules } from "../../../entities/settings/useDescribed";
@@ -59,7 +60,7 @@ export function ScheduleForm() {
   return (
     <Section title="Schedule" description="A backup that is due starts the next time someone listens or uses the station.">
       {saver.load.status === "ready" ? <Form initial={saver.load.value} rules={rules} saver={saver} /> : null}
-      {saver.load.status === "error" ? <ErrorState title="Could not load these settings">Try again in a moment.</ErrorState> : null}
+      {saver.load.status === "error" ? <ErrorState compact title="Could not load these settings" action={<Button onClick={saver.reload}>Try again</Button>} /> : null}
     </Section>
   );
 }

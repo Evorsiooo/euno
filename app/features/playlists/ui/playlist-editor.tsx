@@ -11,7 +11,7 @@ import { PaneHead } from "../../../shared/ui/list-detail";
 import { bodyOf, failureText, formOf, formProblem, hasInterval, MODES, NEW_FORM, sameForm, type Limits, type Outcome, type PlaylistForm, type PlaylistMode, type PlaylistRow } from "../model/playlistsApi";
 import { useChange } from "../model/usePlaylists";
 import { HoursFields } from "./hours-fields";
-import { LeaveDialog } from "./leave-dialog";
+import { LeaveDialog } from "../../../shared/ui/leave-dialog";
 import { PlaylistTracks } from "./playlist-tracks";
 
 type Message = { readonly tone: "synced" | "error"; readonly text: string } | null;
@@ -121,7 +121,7 @@ export function PlaylistEditor({ playlist, justCreated, limits, atLimit, onChang
         <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
           {playlist === null ? null : (
             <ConfirmDialog
-              trigger={<Button variant="end" aria-label="Delete playlist">Delete</Button>}
+              trigger={<Button variant="danger" aria-label="Delete playlist">Delete</Button>}
               title={`Delete "${playlist.name}"?`}
               description="Tracks stay in the Library."
               confirmLabel="Delete playlist"

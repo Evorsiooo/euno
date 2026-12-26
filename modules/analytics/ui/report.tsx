@@ -3,8 +3,8 @@ import { dateTimeText } from "../../../app/shared/ui/time";
 import { useCallback, useEffect, useState } from "react";
 import { send } from "../../../app/entities/http/send";
 import { Button } from "../../../app/shared/ui/button";
-import { Skeleton } from "../../../app/shared/ui/loading";
-import { ErrorState } from "../../../app/shared/ui/states";
+import { LoadingRows } from "../../../app/shared/ui/loading";
+import { ErrorState, EmptyState } from "../../../app/shared/ui/states";
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "../../../app/shared/ui/table";
 import { Tabs } from "../../../app/shared/ui/tabs";
 import { analyticsManifest } from "../manifest";
@@ -88,7 +88,7 @@ function Result({ figures, now }: { figures: Figures; now: number | null }) {
         <Figure label="Hours listened" value={hoursText(figures.hours)} />
       </dl>
       {figures.regions.length === 0 ? (
-        <p className="text-fg-muted">No listening recorded yet.</p>
+        <EmptyState compact title="No listening recorded yet." />
       ) : (
         <Table label="Where listeners are" columns="fixed">
           <TableHead>
@@ -122,9 +122,9 @@ export function ListeningReport() {
         <Tabs variant="segmented" label="Period" value={days} onValueChange={setDays} items={PERIODS} />
       </div>
       {load === "loading" ? (
-        <Skeleton className="h-touch w-full" />
+        <LoadingRows label="Loading the report" rows={1} />
       ) : load === "error" ? (
-        <ErrorState title="Could not load this" action={<Button onClick={retry}>Try again</Button>}>
+        <ErrorState compact title="Could not load this" action={<Button onClick={retry}>Try again</Button>}>
           Check your connection and try again.
         </ErrorState>
       ) : (

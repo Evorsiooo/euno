@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "../../../shared/ui/button";
 import { Row, Rows } from "../../../shared/ui/group";
-import { Skeleton } from "../../../shared/ui/loading";
+import { LoadingRows } from "../../../shared/ui/loading";
 import { EmptyState, ErrorState } from "../../../shared/ui/states";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { readReplays, type ReplaySummary } from "../model/replayData";
 import { byLine, lengthText, titleOf } from "./words";
+import { ShowMore } from "../../../shared/ui/show-more";
 
 type Listed = { readonly status: "loading" } | { readonly status: "error" } | { readonly status: "ready"; readonly replays: readonly ReplaySummary[]; readonly next: number | null };
 
@@ -32,11 +33,7 @@ function List({ list, onOpen }: { list: ReturnType<typeof useReplayList>; onOpen
   const { state, older, reload, more } = list;
   if (state.status === "loading") {
     return (
-      <div role="status" aria-label="Loading replays" className="flex min-w-0 flex-col gap-2">
-        <Skeleton className="h-touch" />
-        <Skeleton className="h-touch" />
-        <Skeleton className="h-touch" />
-      </div>
+      <LoadingRows label="Loading replays" />
     );
   }
   if (state.status === "error") {
@@ -63,11 +60,9 @@ function List({ list, onOpen }: { list: ReturnType<typeof useReplayList>; onOpen
           />
         ))}
       </Rows>
-      {older === "failed" ? <p role="alert">Could not load older shows. Try again.</p> : null}
+      {older === "failed" ? <ErrorState compact title="Could not load more">Try again in a moment.</ErrorState> : null}
       {state.next === null ? null : (
-        <Button onClick={more} disabled={older === "busy"}>
-          {older === "busy" ? "Loading" : "Show older"}
-        </Button>
+        <ShowMore busy={older === "busy"} onClick={more} className="self-start" />
       )}
     </>
   );

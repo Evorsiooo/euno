@@ -2,11 +2,11 @@ import { useState } from "react";
 import { sizeText } from "../../../entities/storage/size";
 import { Button } from "../../../shared/ui/button";
 import { ConfirmDialog } from "../../../shared/ui/dialog";
-import { Skeleton } from "../../../shared/ui/loading";
+import { LoadingRows } from "../../../shared/ui/loading";
 import { Notice } from "../../../shared/ui/notice";
 import { Section } from "../../../shared/ui/section";
 import { SelectField } from "../../../shared/ui/select";
-import { ErrorState } from "../../../shared/ui/states";
+import { ErrorState, EmptyState } from "../../../shared/ui/states";
 import { dateTimeText } from "../../../shared/ui/time";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { running, useBackups, type BackupRow, type Backups, type BackupView, type Progress } from "../model/backups";
@@ -143,7 +143,7 @@ function List({ backups, view }: { backups: Backups; view: BackupView }) {
   return (
     <Section title="Backups">
       {view.backups === null ? <Notice tone="error">The backup storage could not be read.</Notice> : null}
-      {view.backups?.length === 0 ? <p className="text-fg-muted">There are none yet.</p> : null}
+      {view.backups?.length === 0 ? <EmptyState compact title="No backups yet" /> : null}
       <ul className="flex min-w-0 flex-col">
         {view.backups?.map((row) => <Row key={row.id} row={row} backups={backups} locked={backups.busy || running(view.progress)} />)}
       </ul>
@@ -156,10 +156,7 @@ function Body() {
   const { state } = backups;
   if (state.status === "loading") {
     return (
-      <div role="status" aria-label="Loading backups" className="flex max-w-180 flex-col gap-2">
-        <Skeleton className="h-touch" />
-        <Skeleton className="h-touch" />
-      </div>
+      <LoadingRows label="Loading backups" rows={2} className="max-w-180" />
     );
   }
   if (state.status === "error") {

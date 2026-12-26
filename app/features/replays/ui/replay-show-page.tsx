@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button, IconButton } from "../../../shared/ui/button";
 import { Group, Row, Rows } from "../../../shared/ui/group";
-import { Skeleton } from "../../../shared/ui/loading";
+import { LoadingRows } from "../../../shared/ui/loading";
 import { Cover } from "../../../shared/ui/media";
 import { Slider } from "../../../shared/ui/slider";
 import { ErrorState } from "../../../shared/ui/states";
@@ -80,10 +80,7 @@ function Tracks({ show }: { show: ReplayShow }) {
 function Body({ show, reload, ...controls }: { show: Loaded; reload: () => void } & Omit<Controls, "show">) {
   if (show === "loading") {
     return (
-      <div role="status" aria-label="Loading the replay" className="flex min-w-0 flex-col gap-2">
-        <Skeleton className="h-touch" />
-        <Skeleton className="h-touch" />
-      </div>
+      <LoadingRows label="Loading the replay" rows={2} />
     );
   }
   if (show === "missing") return <ErrorState title="This replay is not available">It may have been removed.</ErrorState>;

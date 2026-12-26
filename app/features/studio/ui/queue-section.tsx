@@ -132,7 +132,7 @@ export function QueueSection({ state }: { state: QueueState }) {
       }
     >
       {failed ? (
-        <ErrorState title="Could not load the queue" action={<Button onClick={retry}>Try again</Button>}>
+        <ErrorState compact title="Could not load the queue" action={<Button onClick={retry}>Try again</Button>}>
           Your microphone still works.
         </ErrorState>
       ) : null}

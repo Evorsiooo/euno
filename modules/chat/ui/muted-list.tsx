@@ -1,7 +1,7 @@
 import { dateTimeText } from "../../../app/shared/ui/time";
 import { useEffect, useState } from "react";
 import { Button } from "../../../app/shared/ui/button";
-import { Skeleton } from "../../../app/shared/ui/loading";
+import { LoadingRows } from "../../../app/shared/ui/loading";
 import { Notice } from "../../../app/shared/ui/notice";
 import { EmptyState, ErrorState } from "../../../app/shared/ui/states";
 import { readMuted, staffRequest, type Muted } from "../model/api";
@@ -19,15 +19,15 @@ export function MutedList() {
     return () => controller.abort();
   }, [round]);
   const reload = () => setRound((n) => n + 1);
-  if (list === "loading") return <Skeleton className="h-touch w-full" />;
+  if (list === "loading") return <LoadingRows label="Loading muted listeners" rows={1} />;
   if (list === "error") {
     return (
-      <ErrorState title="Could not load this list" action={<Button onClick={reload}>Try again</Button>}>
+      <ErrorState compact title="Could not load this list" action={<Button onClick={reload}>Try again</Button>}>
         Check your connection and try again.
       </ErrorState>
     );
   }
-  if (list.length === 0) return <EmptyState title="Nobody is muted">DJs can mute a listener from the chat in the Studio.</EmptyState>;
+  if (list.length === 0) return <EmptyState compact title="Nobody is muted">DJs can mute a listener from the chat in the Studio.</EmptyState>;
   const unmute = (id: string) =>
     void staffRequest("unmute", { id }).then((result) => {
       setFailed(result.sent !== "sent");

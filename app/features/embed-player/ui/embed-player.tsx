@@ -4,6 +4,7 @@ import { Skeleton } from "../../../shared/ui/loading";
 import { StatusBadge } from "../../../shared/ui/status-badge";
 import type { NextShow, NowPlayingView } from "../model/embedModel";
 import type { EmbedState } from "../model/useEmbed";
+import { ErrorState } from "../../../shared/ui/states";
 
 const MODE_LABEL = { live: "Live", auto_dj: "Auto-DJ", offline: "Offline" } as const;
 
@@ -30,10 +31,7 @@ export function EmbedPlayer({ state, next = null, onRetry, play, stationUrl = "/
           </div>
         )}
         {state.status === "error" && (
-          <div role="alert" className="flex min-w-0 flex-wrap items-center gap-2">
-            <span className="min-w-0 break-anywhere text-fg">Could not load the player.</span>
-            <Button variant="secondary" onClick={onRetry}>Try again</Button>
-          </div>
+          <ErrorState compact title="Could not load the player." action={<Button variant="secondary" onClick={onRetry}>Try again</Button>} />
         )}
         {state.status === "ready" && <Ready view={state.view} />}
         {state.status === "ready" && next !== null ? <p className="min-w-0 pt-1 text-caption break-anywhere text-fg-muted">Next show: {next.title}, {startText(next.startUtcMs)}</p> : null}

@@ -2,10 +2,10 @@ import { useState, type FormEvent } from "react";
 import { Button } from "../../../shared/ui/button";
 import { NumberField } from "../../../shared/ui/number-field";
 import { ResetDefaults } from "../../../shared/ui/reset-defaults";
-import { Skeleton } from "../../../shared/ui/loading";
+import { LoadingRows } from "../../../shared/ui/loading";
 import { SaveBar } from "../../../shared/ui/save-bar";
 import { Section } from "../../../shared/ui/section";
-import { ErrorState } from "../../../shared/ui/states";
+import { ErrorState, EmptyState } from "../../../shared/ui/states";
 import { Switch } from "../../../shared/ui/toggle";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { bodyOf, idOf, sameDraft, type Draft, type Problems, type Ranges, type Switches, type Usage } from "../model/limits";
@@ -47,7 +47,7 @@ function Form({ usage, limits }: { usage: Usage; limits: Limits }) {
   return (
     <form onSubmit={(event) => void submit(event)} noValidate aria-label="Limits and usage" className="flex min-w-0 flex-col">
       <Section title="Usage" description="Counted by Euno, so your provider's own figures may differ. Use whole numbers. An empty box means no limit.">
-        {usage.rows.length === 0 ? <p className="text-fg-muted">Nothing is counted on this setup.</p> : null}
+        {usage.rows.length === 0 ? <EmptyState compact title="Nothing is counted on this setup." /> : null}
         {usage.rows.map((row) => {
           const id = idOf(row);
           const boxes = draft.rows[id];
@@ -70,11 +70,7 @@ export function LimitsScreen() {
       <TopBar title="Limits and usage" />
       <div className="min-w-0 p-3 tablet:p-6">
         {load.status === "loading" ? (
-          <div role="status" aria-label="Loading limits and usage" className="flex max-w-180 flex-col gap-2">
-            <Skeleton className="h-touch" />
-            <Skeleton className="h-touch" />
-            <Skeleton className="h-touch" />
-          </div>
+          <LoadingRows label="Loading limits and usage" className="max-w-180" />
         ) : load.status === "error" ? (
           <ErrorState title="Could not load limits and usage" action={<Button onClick={reload}>Try again</Button>}>
             Check your connection and try again.

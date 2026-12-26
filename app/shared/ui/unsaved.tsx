@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
-import { Button } from "./button";
-import { Dialog } from "./dialog";
 import { useLeaveGuard } from "./use-leave-guard";
+import { LeaveDialog } from "./leave-dialog";
 
 /** The forms holding unsaved changes. One list for the page, so one question is asked however many forms are open. */
 const forms = new Set<RefObject<boolean>>();
@@ -56,17 +55,13 @@ export function UnsavedPrompt() {
   }, []);
   useLeaveGuard(dirty, (carryOn) => setLeave(() => carryOn), () => [...forms].some((form) => form.current));
   return (
-    <Dialog open={leave !== null} onOpenChange={(open) => (open ? undefined : setLeave(null))} title="Leave without saving?" description="Your changes have not been saved." closeLabel="Keep editing">
-      <Button
-        variant="danger"
-        className="self-start"
-        onClick={() => {
-          setLeave(null);
-          leave?.();
-        }}
-      >
-        Leave without saving
-      </Button>
-    </Dialog>
+    <LeaveDialog
+      open={leave !== null}
+      onStay={() => setLeave(null)}
+      onLeave={() => {
+        setLeave(null);
+        leave?.();
+      }}
+    />
   );
 }

@@ -2,10 +2,11 @@ import { useEffect, useState, type FormEvent } from "react";
 import { field } from "../../../app/entities/session/json";
 import { sessionFetch } from "../../../app/entities/session/sessionFetch";
 import { Button } from "../../../app/shared/ui/button";
-import { Skeleton } from "../../../app/shared/ui/loading";
+import { LoadingRows } from "../../../app/shared/ui/loading";
 import type { SaveResult } from "../../../app/shared/ui/result-notice";
 import { SaveBar } from "../../../app/shared/ui/save-bar";
 import { Checkbox } from "../../../app/shared/ui/toggle";
+import { EmptyState, ErrorState } from "../../../app/shared/ui/states";
 
 type Playlist = { readonly id: string; readonly name: string; readonly open: boolean };
 
@@ -64,15 +65,12 @@ export function OpenPlaylists() {
       });
     return () => controller.abort();
   }, [round]);
-  if (list === "loading") return <Skeleton className="h-touch w-full" />;
+  if (list === "loading") return <LoadingRows label="Loading playlists" rows={1} />;
   if (list === "error") {
     return (
-      <div className="flex min-w-0 flex-wrap items-center gap-3">
-        <p className="text-fg-muted">Could not load the playlists.</p>
-        <Button onClick={() => setRound((n) => n + 1)}>Try again</Button>
-      </div>
+      <ErrorState compact title="Could not load the playlists" action={<Button onClick={() => setRound((n) => n + 1)}>Try again</Button>} />
     );
   }
-  if (list.length === 0) return <p className="text-fg-muted">There are no playlists yet. Make one in the Library.</p>;
+  if (list.length === 0) return <EmptyState compact title="No playlists yet">Make one on the Playlists screen.</EmptyState>;
   return <Choices initial={list} />;
 }
