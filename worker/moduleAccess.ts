@@ -47,8 +47,17 @@ function ownTablesOnly(database: Database, manifest: ModuleManifest, rules: SqlR
   };
   return Object.freeze<Database>({
     maxBatchSize: database.maxBatchSize,
-    query: async (sql, params) => (check(sql), database.query(sql, params)),
-    execute: async (sql, params) => (check(sql), database.execute(sql, params)),
+    // The text is made a string first, so what was checked is what runs.
+    query: async (sql, params) => {
+      const text = String(sql);
+      check(text);
+      return database.query(text, params);
+    },
+    execute: async (sql, params) => {
+      const text = String(sql);
+      check(text);
+      return database.execute(text, params);
+    },
     batch: async (statements) => {
       // Copied first, so what was checked is what runs.
       const copies = statements.map((statement) => ({ ...statement, sql: String(statement.sql) }));
@@ -75,26 +84,45 @@ type Handle = (...args: never[]) => Promise<unknown>;
 
 /** The same handles, or ones that refuse when the module did not ask for them. */
 function only<G extends { [K in keyof G]: Handle }>(allowed: boolean, moduleId: string, need: ModuleNeed, handles: G): G {
-  if (allowed) return handles;
+  // Always a fresh frozen copy, so no module can swap a handle that another one is using.
+  if (allowed) return Object.freeze({ ...handles });
   const refuse = () => Promise.reject(new Error(`Module ${moduleId} does not ask for ${need}`));
-  return Object.fromEntries(Object.keys(handles).map((name) => [name, refuse])) as unknown as G;
+  return Object.freeze(Object.fromEntries(Object.keys(handles).map((name) => [name, refuse]))) as unknown as G;
 }
 
 /** Its own settings, and the station's name and looks, which every visitor is shown anyway. */
 function settingsFor(full: ModuleContext, moduleId: string): Pick<ModuleContext, "readSettings" | "writeSettings"> {
   const own = `module-${moduleId}`;
   return {
-    // The app's station group is read, not the object handed in, so no other shape can be asked for under its key.
+    // The key is taken once, so a group cannot answer with one key to the check and another to the read. The app's own
+    // station group is read, not the object handed in, so no other shape can be asked for under its key.
     readSettings: async <T>(group: SettingsGroup<T>) => {
-      if (group.key === SETTINGS_GROUPS.station.key) return (await full.readSettings(SETTINGS_GROUPS.station)) as T;
-      if (group.key !== own) throw new Error(`Module ${moduleId} may only read its own settings`);
-      return full.readSettings(group);
+      const asked: SettingsGroup<T> = { ...group, key: String(group.key) };
+      if (asked.key === SETTINGS_GROUPS.station.key) return (await full.readSettings(SETTINGS_GROUPS.station)) as T;
+      if (asked.key !== own) throw new Error(`Module ${moduleId} may only read its own settings`);
+      return full.readSettings(asked);
     },
     writeSettings: async (group, value) => {
-      if (group.key !== own) throw new Error(`Module ${moduleId} may only save its own settings`);
-      await full.writeSettings(group, value);
+      const asked = { ...group, key: String(group.key) };
+      if (asked.key !== own) throw new Error(`Module ${moduleId} may only save its own settings`);
+      await full.writeSettings(asked, value);
     },
   };
+}
+
+/**
+ * A vault that opens only what this module sealed. The server seals other things with the same secret (storage keys),
+ * so each value carries its owner's name.
+ */
+function ownSeals(vault: ModuleContext["vault"], moduleId: string): ModuleContext["vault"] {
+  const mark = `module:${moduleId}\n`;
+  return Object.freeze<ModuleContext["vault"]>({
+    seal: (value) => vault.seal(mark + value),
+    unseal: async (sealed) => {
+      const opened = await vault.unseal(sealed);
+      return opened?.startsWith(mark) === true ? opened.slice(mark.length) : null;
+    },
+  });
 }
 
 /** What one module's code is given. Anything its manifest does not ask for throws, or is absent. */
@@ -108,19 +136,19 @@ export function scopedContext(full: ModuleContext, module: ServerModule, modules
   const account = only(act, id, "people.act", { passwordStamp });
   return Object.freeze<ModuleContext>({
     database: ownTablesOnly(full.database, manifest, sqlRules(manifest, modules)),
-    voice: needs.has("voice") ? full.voice : null,
+    voice: needs.has("voice") && full.voice !== null ? Object.freeze({ ...full.voice }) : null,
     senderKey: full.senderKey,
     ...only(read, id, "library.read", { describeTracks, describeReplay, coverUrls, played }),
-    library: {
+    library: Object.freeze({
       ...only(read, id, "library.read", { tracks: full.library.tracks }),
       ...only(needs.has("library.off_air"), id, "library.off_air", { setBlocked: full.library.setBlocked }),
-    },
+    }),
     ...only(act || needs.has("people.names"), id, "people.names", { describeUser }),
     ...account,
     app: only(act, id, "people.act", full.app),
     queue: only(needs.has("queue"), id, "queue", full.queue),
     ingest: only(needs.has("library.add"), id, "library.add", { ...full.ingest }),
-    vault: full.vault,
+    vault: ownSeals(full.vault, id),
     fetchPublic: listedHostsOnly(full.fetchPublic, manifest),
     busy: full.busy,
     signals: full.signals,

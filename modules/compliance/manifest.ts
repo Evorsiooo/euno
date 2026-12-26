@@ -8,7 +8,7 @@ export const complianceManifest: ModuleManifest = {
   description: "Limits how often one artist or album may play, makes play reports for royalty societies and takes songs off the air.",
   requires: ["analytics"],
   capabilities: ["admin.manage"],
-  needs: ["library.read", "library.off_air"],
+  needs: ["library.read", "library.off_air", "autodj", "listeners.refuse"],
   apiPrefix: "/api/modules/compliance",
   uiSlots: [
     { slotId: "library.track", componentId: "rights", title: "Rights", order: 50 },

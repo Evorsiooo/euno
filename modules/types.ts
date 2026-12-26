@@ -31,6 +31,10 @@ export type ModuleNeed =
   | "library.add"
   /** Take songs off the air and put them back, so the Library does not offer the way back itself. */
   | "library.off_air"
+  /** Change which songs the Auto-DJ picks (`ServerModule.autoDj`). */
+  | "autodj"
+  /** Refuse to let a visitor listen (`ServerModule.mayListen`). */
+  | "listeners.refuse"
   /** Add songs to what plays next. */
   | "queue"
   /** Bring people into live voice. */

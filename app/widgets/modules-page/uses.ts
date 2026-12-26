@@ -5,6 +5,8 @@ const NEED: Readonly<Record<ModuleNeed, string>> = {
   "library.read": "see your songs, playlists and play history",
   "library.add": "add songs and playlists",
   "library.off_air": "take songs off the air",
+  autodj: "change what the Auto-DJ picks",
+  "listeners.refuse": "stop some visitors from listening",
   queue: "add songs to what plays next",
   voice: "bring people into live voice",
   "people.names": "see account names",
@@ -33,5 +35,5 @@ export function usesOf({ needs, connects = [], appCalls = [] }: ModuleManifest):
     connects.includes("*") ? "connect to other websites" : null,
     screenAreas(appCalls),
   ].filter((use) => use !== null);
-  return uses.length === 0 ? "Uses only its own data." : `Can ${uses.join("; ")}.`;
+  return uses.length === 0 ? "Asks for nothing beyond its own data." : `Can ${uses.join("; ")}.`;
 }

@@ -96,6 +96,7 @@ async function mayListen(services: AppServices, modules: readonly ServerModule[]
   const answers = await Promise.all(
     (await onNow(services, modules)).map(async (module) => {
       try {
+        if (!module.manifest.needs.includes("listeners.refuse")) return true;
         return (await module.mayListen?.(scopedContext(context, module, modules), withoutCookie(request))) ?? true;
       } catch (error) {
         logError("module_listen_error", error);
@@ -112,6 +113,7 @@ export async function moduleAdjustments(services: AppServices, modules: readonly
   const found = await Promise.all(
     (await onNow(services, modules)).map(async (module) => {
       try {
+        if (!module.manifest.needs.includes("autodj")) return null;
         return (await module.autoDj?.(scopedContext(context, module, modules), fill)) ?? null;
       } catch (error) {
         logError("module_auto_dj_error", error);

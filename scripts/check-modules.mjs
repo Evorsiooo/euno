@@ -17,7 +17,7 @@ const sqlSource = readFileSync(path.join(root, "worker/moduleSql.ts"), "utf8");
 const { code } = await transform(sqlSource, { loader: "ts", format: "esm" });
 const { refusedNames, createdTables } = await import(`data:text/javascript,${encodeURIComponent(code)}`);
 
-const NEEDS = new Set(["library.read", "library.add", "library.off_air", "queue", "voice", "people.names", "people.act"]);
+const NEEDS = new Set(["library.read", "library.add", "library.off_air", "autodj", "listeners.refuse", "queue", "voice", "people.names", "people.act"]);
 const DECLARATIONS = new Set(["needs", "connects", "appCalls"]);
 const SQL = /^\s*(SELECT\s|INSERT\s|UPDATE\s\S+\s+SET\s|DELETE\s+FROM\s|WITH\s|REPLACE\s+INTO\s|CREATE\s+(UNIQUE\s+)?(TABLE|INDEX|TRIGGER|VIEW)\s|ALTER\s+TABLE\s|DROP\s|PRAGMA\s|ATTACH\s|FROM\s|JOIN\s)/i;
 
@@ -33,9 +33,15 @@ const BANNED = {
   server: new Set(["process", "globalThis", "eval", "Function", "require", "fetch", "WebSocket", "caches", "self", "window"]),
   browser: new Set(["process", "eval", "Function", "require", "createPortal"]),
 };
+/** Server hooks that only run for a module that asks. */
+const HOOKS = { autoDj: "autodj", mayListen: "listeners.refuse" };
+/** Elements and attributes that are drawn above everything, outside any box. */
+const TOP_LAYER = new Set(["popover", "popoverTarget", "popoverTargetAction", "dangerouslySetInnerHTML"]);
+const BANNED_ELEMENTS = new Set(["style", "dialog"]);
+
 /** Ways to draw over the rest of the page, or to reach outside the module's own place. */
 const BANNED_MEMBERS = new Set(["constructor", "__proto__"]);
-const BANNED_BROWSER_MEMBERS = new Set(["querySelector", "querySelectorAll", "getElementById", "innerHTML", "outerHTML", "insertAdjacentHTML", "showModal", "serviceWorker"]);
+const BANNED_BROWSER_MEMBERS = new Set(["querySelector", "querySelectorAll", "getElementById", "innerHTML", "outerHTML", "insertAdjacentHTML", "showModal", "showPopover", "togglePopover", "serviceWorker"]);
 /** Fine on other things (`response.body`), not on the page itself. */
 const BANNED_PAGE_MEMBERS = new Set(["body", "documentElement", "head", "cookie"]);
 
@@ -71,10 +77,14 @@ function readManifest(folder, id, problem) {
   }
   if (manifest === undefined) return problem("manifest.ts", "must hold only type imports and one plain object of fixed values");
   if (manifest.id !== (id === "_template" ? "template" : id)) problem("manifest.ts", `the id must be the folder name, "${id}"`);
+  if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(manifest.id) || manifest.id.length > 40) problem("manifest.ts", "the id is lower-case words joined by -, 40 characters at most");
+  if (manifest.apiPrefix !== `/api/modules/${manifest.id}`) problem("manifest.ts", `"apiPrefix" must be /api/modules/${manifest.id}`);
   if (!Array.isArray(manifest.needs) || !manifest.needs.every((need) => NEEDS.has(need))) problem("manifest.ts", `"needs" must list only: ${[...NEEDS].join(", ")}`);
   if (!(manifest.connects ?? []).every((host) => host === "*" || /^[a-z0-9.-]+\.[a-z]{2,}$/.test(host))) problem("manifest.ts", '"connects" takes host names, or "*"');
   return manifest;
 }
+
+const inBrowserPart = (file) => /^(ui|model)(\/|$)/.test(file);
 
 function checkImport(specifier, { file, folder, area, problem }) {
   if (!specifier.startsWith(".")) {
@@ -82,7 +92,12 @@ function checkImport(specifier, { file, folder, area, problem }) {
     return;
   }
   const target = path.resolve(folder, path.dirname(file), specifier);
-  if (!path.relative(folder, target).startsWith("..")) return;
+  const within = path.relative(folder, target).replaceAll("\\", "/");
+  if (!within.startsWith("..")) {
+    // Code the server runs is checked as server code, so it may not live among the screens.
+    if (area === "server" && inBrowserPart(within)) problem(file, `may not import "${specifier}": server code cannot use ui/ or model/`);
+    return;
+  }
   const fromRoot = path.relative(root, target).replaceAll("\\", "/");
   if (!SHARED[area].some((allowed) => fromRoot === allowed || fromRoot.startsWith(`${allowed}/`))) problem(file, `may not import "${specifier}"`);
 }
@@ -110,6 +125,23 @@ function isUse(node) {
   return !ts.isTypeReferenceNode(parent) && !ts.isBindingElement(parent) && !ts.isParameter(parent);
 }
 
+function checkText(node, at) {
+  if (!ts.isStringLiteralLike(node) && !ts.isTemplateHead(node) && !ts.isTemplateMiddle(node) && !ts.isTemplateTail(node)) return;
+  const { file, area, problem } = at;
+  checkPath(node.text, at);
+  // A class list kept in a variable reaches `className` too. A lone "fixed" is an ordinary word.
+  if (area === "browser" && /(^|\s)fixed\s|\sfixed(\s|$)/.test(node.text) && /(^|\s)(inset|top|left|right|bottom|z)-/.test(node.text)) problem(file, "its class names may not place things over the page");
+  if (area !== "server" || !SQL.test(node.text)) return;
+  const why = /^\s*(PRAGMA|ATTACH|CREATE\s+(TRIGGER|VIEW))\s/i.test(node.text) ? "this kind of statement is not allowed" : refusedNames(node.text, at.rules);
+  if (why !== null) problem(file, `its SQL is refused: ${why}`);
+}
+
+/** `createElement("dialog")` makes what `<dialog>` does. */
+function checkCall(node, { file, problem }) {
+  const [first] = node.arguments;
+  if (node.expression.getText().endsWith("createElement") && first && ts.isStringLiteralLike(first) && BANNED_ELEMENTS.has(first.text)) problem(file, `may not create a <${first.text}>`);
+}
+
 function visit(node, at) {
   const { file, area, problem } = at;
   if (ts.isTypeNode(node) || ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node)) return;
@@ -126,20 +158,20 @@ function visit(node, at) {
   if (ts.isMetaProperty(node)) problem(file, "may not use import.meta");
   if (ts.isIdentifier(node) && BANNED[area].has(node.text) && isUse(node)) problem(file, `may not use ${node.text}`);
   const member = ts.isPropertyAccessExpression(node) ? node.name.text : ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression) ? node.argumentExpression.text : null;
-  const page = member !== null && node.expression.getText() === "document" && BANNED_PAGE_MEMBERS.has(member);
+  const owner = member === null ? null : node.expression.getText();
+  const page = (owner === "document" && BANNED_PAGE_MEMBERS.has(member)) || ((owner === "window" || owner === "document") && member === "fetch");
   if (member !== null && (page || BANNED_MEMBERS.has(member) || (area === "browser" && BANNED_BROWSER_MEMBERS.has(member)))) problem(file, `may not use .${member}`);
+  const key = (ts.isPropertyAssignment(node) || ts.isMethodDeclaration(node) || ts.isShorthandPropertyAssignment(node)) && node.name.getText();
+  if (area === "server" && key && Object.hasOwn(HOOKS, key) && !at.manifest.needs?.includes(HOOKS[key])) problem(file, `has ${key}, so its manifest must list "${HOOKS[key]}" in "needs"`);
   if (ts.isPropertyAssignment(node) && DECLARATIONS.has(node.name.getText())) problem(file, `"${node.name.getText()}" belongs in manifest.ts only`);
-  if (ts.isJsxOpeningLikeElement(node) && node.tagName.getText() === "style") problem(file, "may not add a <style>: it would restyle the whole page");
+  if (ts.isJsxOpeningLikeElement(node) && BANNED_ELEMENTS.has(node.tagName.getText())) problem(file, `may not add a <${node.tagName.getText()}>: use the app's own parts`);
   if (ts.isJsxAttribute(node)) {
     const name = node.name.getText();
-    if (name === "dangerouslySetInnerHTML") problem(file, "may not set HTML directly");
+    if (TOP_LAYER.has(name)) problem(file, `may not use ${name}`);
     if (name === "className") checkClasses(node, at);
   }
-  if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) {
-    checkPath(node.text, at);
-    const why = area === "server" && SQL.test(node.text) ? refusedNames(node.text, at.rules) : null;
-    if (why !== null) problem(file, `its SQL is refused: ${why}`);
-  }
+  if (ts.isCallExpression(node)) checkCall(node, at);
+  checkText(node, at);
   ts.forEachChild(node, (child) => visit(child, at));
 }
 

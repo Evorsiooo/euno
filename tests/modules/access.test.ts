@@ -16,7 +16,7 @@ import { parseAppConfig } from "../../worker/config";
 import { defineRoute } from "../../worker/http/defineRoute";
 import { scopedContext } from "../../worker/moduleAccess";
 import { closedToModules } from "../../worker/moduleApi";
-import { createModuleRoutes, moduleContext, moduleMigrations } from "../../worker/modules";
+import { createModuleRoutes, moduleContext, moduleMigrations, vaultOf } from "../../worker/modules";
 import { refusedSql, type SqlRules } from "../../worker/moduleSql";
 import { makeServices } from "../worker/support/services";
 
@@ -47,6 +47,13 @@ describe("what a module's SQL may reach", () => {
     "PRAGMA writable_schema = 1",
     "ATTACH DATABASE 'x' AS y",
     "CREATE TABLE likes_more (id)",
+    // SQLite reads `$a(')` as one parameter, which would hide the rest from a reader that sees a quote.
+    "SELECT $a('), password_hash FROM users --'",
+    "WITH x AS (SELECT $a(')) DELETE FROM users --') DELETE FROM likes_votes",
+    "SELECT :a, password_hash FROM users",
+    "SELECT @a('), 1 FROM users --'",
+    "SELECT #a('), 1 FROM users --'",
+    "SELECT 1FROM users",
   ])("refuses: %s", (sql) => expect(refusedSql(sql, rules)).not.toBeNull());
 
   it("lets a module that asks read the library, and never write it", () => {
@@ -85,6 +92,24 @@ describe("what a module is handed", () => {
     await expect(context.describeUser("admin")).rejects.toThrow(/people.names/);
     await expect(context.database.query("SELECT * FROM users")).rejects.toThrow(/refused/);
     await expect(context.fetchPublic("https://example.com/", {})).rejects.toThrow(/may not connect/);
+  });
+
+  it("cannot widen what it asked for by handing in a shifting settings group, or swap a shared handle", async () => {
+    let asked = 0;
+    const shifting = { ...SETTINGS_GROUPS.modules, get key() { return asked++ === 0 ? "module-template" : "modules"; } };
+    const context = hand({ needs: ["queue"] });
+    await context.writeSettings(shifting as never, { enabled: ["mcp"] } as never).catch(() => undefined);
+    await expect(context.readSettings(SETTINGS_GROUPS.modules)).rejects.toThrow(/own settings/);
+    expect(Object.isFrozen(context.vault)).toBe(true);
+    expect(Object.isFrozen(context.queue)).toBe(true);
+  });
+
+  it("opens only what it sealed itself", async () => {
+    const full = moduleContext(makeServices(), [], undefined, { vault: vaultOf("euno-session-secret-0123456789abcdef") });
+    const context = scopedContext(full, asking({}), []);
+    expect(await context.vault.unseal(await context.vault.seal("mine"))).toBe("mine");
+    expect(await context.vault.unseal(await full.vault.seal("a storage key"))).toBeNull();
+    expect(await scopedContext(full, asking({ id: "other" }), []).vault.unseal(await context.vault.seal("mine"))).toBeNull();
   });
 
   it("reads the station's settings and its own, never the switches", async () => {
@@ -183,5 +208,12 @@ describe("the build check", () => {
     ["server/index.ts", "export const a = ({}).constructor;", "may not use .constructor"],
     ["ui/index.ts", "export const a = () => document.body.append('x');", "may not use .body"],
     ["ui/index.ts", "export const a = '/api/admin/users';", "appCalls"],
+    ["ui/index.ts", "export const a = () => window.fetch('x');", "may not use .fetch"],
+    ["ui/index.ts", "export const a = 'fixed inset-0 z-50';", "over the page"],
+    ["ui/index.ts", "export const a = () => document.createElement('dialog');", "may not create"],
+    ["ui/note-box.tsx", "export const A = () => <div popover='manual' />;", "may not use popover"],
+    ["server/index.ts", "export const a = 'PRAGMA foreign_keys=OFF';", "its SQL is refused"],
+    ["server/index.ts", "export const a = { mayListen: () => Promise.resolve(false) };", "listeners.refuse"],
+    ["server/index.ts", "import { a as b } from '../ui/index';\nexport const a = b;", "cannot use ui/"],
   ])("refuses in %s: %s", (file, text, message) => expect(checked(append(file, text))).toContain(message));
 });

@@ -80,7 +80,7 @@ export interface ModuleContext {
   readonly voice: ModuleVoice | null;
   /**
    * A short-lived key for whoever sent a request: a hash of their network address that changes every
-   * day (ADR 0004; the address itself is never given to a module). Anything that must last longer
+   * day (ADR 0004; use this and do not store the address a request carries). Anything that must last longer
    * needs an id of its own.
    */
   readonly senderKey: (request: Request) => Promise<string>;

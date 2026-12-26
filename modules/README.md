@@ -25,15 +25,17 @@ A module gets its own database tables and only what its manifest asks for. The M
 | Reads the station's name and looks | Add songs and playlists, or take songs off the air |
 | Answers under its own address | Add songs to what plays next; bring people into live voice |
 | Draws in its own places on screen | See account names, or act as any account |
+| | Change what the Auto-DJ picks, or stop some visitors from listening |
 | | Connect to the sites it names, or to addresses you type |
 
-It is not given: other tables (accounts, passwords, settings, stored files), the file storage, the host's secrets or the sign-in cookie. It cannot call the routes for backups, or the ones that empty the trash, change storage or switch modules. Its screens cannot be laid over the rest of the page with styles. `npm run build` also refuses module files that reach for these some other plain way.
+Its server code is not given: other tables (accounts, passwords, settings, stored files), the file storage, the host's secrets or the sign-in cookie. Even when it acts as an account it cannot empty the trash, reach backups, change storage or switch modules. Each of its screens sits in a box that ordinary styles cannot draw outside. `npm run build` also refuses module files that reach for these some other plain way.
 
 **What these limits do not stop.** A module's code runs inside your station, so only add modules from someone you trust.
 
 - Someone who sets out to can hide what their code does from the build check, and then read the host's secrets or connect anywhere.
 - A module's screens run in the page of whoever is looking. On an admin's screen it can do what that admin can.
 - A module that asks to act as any account can do nearly everything an admin can.
+- A module sees the visitor's address on a request, and its screens can call any part of the app, not only what the list says.
 - Its code is loaded even while it is switched off, and a broken one can stop the whole station. Redeploy without it.
 
 If a module gets in your way on screen, open the page with `?modules=off` at the end of the address. No module draws until you load a page without it, so you can sign in and switch it off.

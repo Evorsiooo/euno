@@ -17,8 +17,12 @@ export interface SqlRules {
   readonly migration?: boolean;
 }
 
-const TOKEN = /\s+|--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|[A-Za-z_\u0080-\uffff][\w$\u0080-\uffff]*|[\s\S]/g;
-const STRAY = new Set(["'", '"', "`", "[", "\0"]);
+const TOKEN = /\s+|--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|\d+|[A-Za-z_\u0080-\uffff][\w$\u0080-\uffff]*|[\s\S]/g;
+/**
+ * A quote left open, or a character this reader and SQLite could disagree about. `$ @ : #` start SQLite's named
+ * parameters, which may hold a quote of their own (`$a(')`), so modules bind with `?` only.
+ */
+const STRAY = new Set(["'", '"', "`", "[", "\0", "$", "@", ":", "#"]);
 const HIDDEN = /^(sqlite_|pragma_|_cf_|d1_)/;
 
 interface Token {
