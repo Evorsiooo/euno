@@ -110,7 +110,7 @@ A box marked **(no phase named)** had no phase in the documents, or was promised
 - [x] Audit log screen with date and person filters, "by AI" mark, retention setting (UX6.10)
 - [x] Station page: name, tagline, time zone, request time limit (the limit is under Advanced) (UX6.1)
 - [x] Station logo upload, shown in the top bar (UX6.1, F2, H library-rest)
-- [x] Appearance page: theme colours for light and dark, default light or dark, contrast check, refused if unreadable (UX6.2) UNKNOWN: how a browser maps an out-of-range colour (blue hues at the highest strength); a real-browser pixel check would settle it.
+- [x] Appearance page: theme colours for light and dark, default light or dark, contrast check, refused if unreadable (UX6.2)
 - [x] Appearance: preview of the whole Public Home (UX6.2) Built: the Home shown with the unsaved look under the Appearance form.
 - [x] Typography presets in Appearance (F5, ADR5.4) (no phase named) Built: Standard, Plain and Device lettering.
 - [x] Homepage page: block switch and order, custom links (at most 12, http or https) (UX6.3)
