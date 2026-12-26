@@ -24,13 +24,15 @@ export class SqlUploadStore implements UploadStore {
       object_key: string;
       content_hash_sha256: string;
       track_id: string | null;
-    }>(`SELECT id, target_id, object_key, content_hash_sha256, (SELECT t.id FROM tracks t WHERE t.stored_object_id = stored_objects.id ORDER BY t.created_at_utc_ms, t.id LIMIT 1) AS track_id FROM stored_objects WHERE content_hash_sha256 IN (${hashes.map(() => "?").join(", ")})`, hashes);
+      trashed_track_id: string | null;
+    }>(`SELECT id, target_id, object_key, content_hash_sha256, (SELECT t.id FROM tracks t WHERE t.stored_object_id = stored_objects.id ORDER BY t.created_at_utc_ms, t.id LIMIT 1) AS track_id, (SELECT x.id FROM track_trash x WHERE x.stored_object_id = stored_objects.id ORDER BY x.deleted_at_utc_ms DESC, x.id LIMIT 1) AS trashed_track_id FROM stored_objects WHERE content_hash_sha256 IN (${hashes.map(() => "?").join(", ")})`, hashes);
     return result.rows.map((row) => ({
       storedObjectId: row.id,
       targetId: row.target_id,
       objectKey: row.object_key,
       hash: row.content_hash_sha256,
       trackId: row.track_id,
+      trashedTrackId: row.trashed_track_id,
     }));
   }
 

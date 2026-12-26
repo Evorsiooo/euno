@@ -110,6 +110,9 @@ describe("Picture routes", () => {
     await put(t, file, PNG);
     expect((await t.call("POST", "/api/admin/images/attach", admin, { ownerKind: "track_cover", ownerId: trackId, hash: hashOf(21), uploadId: file.uploadId })).status).toBe(200);
     expect((await t.call("POST", "/api/admin/library/delete", admin, { ids: [trackId] })).status).toBe(200);
+    // In the trash the picture stays, so a restore brings it back.
+    expect(await count(t, "image_refs")).toBe(1);
+    expect((await t.call("POST", "/api/admin/trash/delete", admin, { ids: [trackId] })).status).toBe(200);
     expect(await count(t, "image_refs")).toBe(0);
     expect(await count(t, "stored_objects")).toBe(0);
   });

@@ -404,3 +404,4 @@ export const replays = sqliteTable(
 export { replayDesk, replayVoice } from "./replaySchema";
 export { storageTargets } from "./storageSchema";
 export { studioCohosts } from "./studioCohostSchema";
+export { trackTrash } from "./trashSchema";

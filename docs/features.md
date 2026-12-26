@@ -118,7 +118,7 @@ Which studio features comparable radio tools put first, and which Euno skips, is
   - Parallel Web Worker pool running in the Admin browser: container/codec probing, client transcode (`.wav`/`.flac`/`.ogg`/`.opus`/`.webm` -> `.m4a`; `.mp3` pass-through), SHA-256 resumable dedup, integer ms duration, absolute EBU R128 `integratedLufs`, BPM/beatgrid/cue detection, cover art extraction/compression, and tag cleanup + public catalog metadata enrichment.
   - Write-once two-phase presigned upload directly to storage, single atomic `finalize` magic-byte/size/bounds gate, batched DB commits, and automatic sweep of expired `pending` uploads.
 - **Library Management:**
-  - Cursor-paginated search/filter, inline tag/cue/jingle/`allowLoopMix` editing, batch playlist assignment, and reference-counted deletion (`(storageTargetId, hash)` check before deleting objects).
+  - Cursor-paginated search/filter, inline tag/cue/jingle/`allowLoopMix` editing, batch playlist assignment, and a song trash: a removed track can be put back until it is deleted for good (after a set time, when storage is full, or by hand); its audio goes only when no track uses it.
 - **Usage Tracking & Admin-Configurable Limits ([ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md)):**
   - Host-independent tracking of storage, database, request and voice usage shown in Admin. Limits are never hardcoded caps; admins set them and can turn limits and automatic protection off (for example to spend money deliberately). Works on any supported host.
 - **Multi-Bucket Storage & Quota Circuit-Breakers:**
