@@ -48,6 +48,17 @@ describe("song trash and uploads", () => {
     expect(await rows(t, "SELECT id FROM track_trash")).toEqual([{ id: second }]);
   });
 
+  it("does not delete a song to make room for upload reservations", async () => {
+    const t = build();
+    const admin = await adminCookie(t);
+    await fill(t, admin);
+    await t.db.execute("UPDATE stored_objects SET bytes = 400000");
+    await t.db.execute("INSERT INTO pending_uploads (id, target_id, object_key, expected_bytes, content_type, created_by_user_id, expires_at_utc_ms, created_at_utc_ms) VALUES ('x', 'main', 'audio/x', 900000, 'audio/mpeg', 'u', 9999999999999, 1)");
+    const [file] = await start(t, admin, [{ hash: hashOf(3), bytes: MP3.length, kind: "mp3" }]);
+    expect(file?.status).toBe("refused");
+    expect(await rows(t, "SELECT id FROM track_trash")).toHaveLength(2);
+  });
+
   it("deletes nothing when that is switched off, or when it would not make enough room", async () => {
     const t = build();
     const admin = await adminCookie(t);

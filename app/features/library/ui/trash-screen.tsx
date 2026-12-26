@@ -10,7 +10,7 @@ import { dateText } from "../../../shared/ui/time";
 import { Checkbox } from "../../../shared/ui/toggle";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { lengthText } from "../model/cues";
-import { emptyTrash, useTrashList, type TrashedRow, type TrashState } from "../model/trash";
+import { deleteForGood, emptyTrash, useTrashList, type TrashedRow, type TrashState } from "../model/trash";
 import { useLibraryAction } from "../model/useLibrary";
 
 const songs = (count: number): string => (count === 1 ? "1 song" : `${count} songs`);
@@ -102,16 +102,16 @@ function Body({ state, reload, more, ...rows }: Omit<RowsProps, "tracks"> & { st
   );
 }
 
-/** "Empty trash": many requests in turn, so it says it is working and whether it finished. */
-function useEmptying(done: () => void) {
+/** Deleting for good: several requests in turn, so it says it is working and whether it finished. */
+function useDeleting(done: () => void) {
   const [state, setState] = useState<"idle" | "working" | "failed">("idle");
   const running = useRef<AbortController | null>(null);
   useEffect(() => () => running.current?.abort(), []);
-  const run = () => {
+  const run = (work: (signal: AbortSignal) => Promise<string>) => {
     const controller = new AbortController();
     running.current = controller;
     setState("working");
-    void emptyTrash(controller.signal)
+    void work(controller.signal)
       .then((result) => {
         setState(result === "ok" ? "idle" : "failed");
         done();
@@ -119,6 +119,14 @@ function useEmptying(done: () => void) {
       .catch(() => undefined);
   };
   return { working: state === "working", failed: state === "failed", run };
+}
+
+function Failure({ shown }: { shown: boolean }) {
+  return shown ? (
+    <div className="min-w-0 p-3">
+      <Notice tone="error">That did not work. Try again in a moment.</Notice>
+    </div>
+  ) : null;
 }
 
 function Header({ total, busy, working, onBack, onEmpty }: { total: number; busy: boolean; working: boolean; onBack: () => void; onEmpty: () => void }) {
@@ -151,12 +159,17 @@ export function TrashScreen({ onBack }: { onBack: () => void }) {
   const { state, reload, more } = useTrashList();
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const action = useLibraryAction();
-  const emptying = useEmptying(reload);
+  const deleting = useDeleting(() => {
+    setSelected(new Set());
+    reload();
+  });
   const shown = state.status === "ready" ? state.tracks : [];
   const picked = shown.filter((t) => selected.has(t.id));
-  const busy = action.pending || emptying.working;
-  const change = (path: string) =>
-    void action.run(path, { ids: picked.map((t) => t.id) }).then(() => {
+  const busy = action.pending || deleting.working;
+  // Newest first, so this takes in everything that was in the trash when the list was read.
+  const before = (shown[0]?.deletedAtUtcMs ?? 0) + 1;
+  const restore = () =>
+    void action.run("/api/admin/trash/restore", { ids: picked.map((t) => t.id) }).then(() => {
       setSelected(new Set());
       reload();
     });
@@ -167,16 +180,16 @@ export function TrashScreen({ onBack }: { onBack: () => void }) {
       return next;
     });
   const toggleAll = () => setSelected((now) => (shown.every((t) => now.has(t.id)) ? new Set() : new Set(shown.slice(0, 90).map((t) => t.id))));
-  const failed = emptying.failed || (action.outcome !== null && action.outcome.kind !== "ok");
+  const failed = deleting.failed || (action.outcome !== null && action.outcome.kind !== "ok");
 
   return (
     <>
-      <Header total={state.status === "ready" ? state.total : 0} busy={busy} working={emptying.working} onBack={onBack} onEmpty={emptying.run} />
+      <Header total={state.status === "ready" ? state.total : 0} busy={busy} working={deleting.working} onBack={onBack} onEmpty={() => deleting.run((signal) => emptyTrash(before, signal))} />
       <div className="flex min-w-0 flex-1 flex-col bg-surface">
         {picked.length === 0 ? null : (
           <Strip tone="accent" role="group" aria-label="Selected songs">
             <p role="status" className="mr-2 font-semibold text-fg">{picked.length === 1 ? "1 song selected" : `${picked.length} songs selected`}</p>
-            <Button disabled={busy || picked.length > 90} focusableWhenDisabled onClick={() => change("/api/admin/trash/restore")}>
+            <Button disabled={busy || picked.length > 90} focusableWhenDisabled onClick={restore}>
               Restore
             </Button>
             <ConfirmDialog
@@ -185,18 +198,14 @@ export function TrashScreen({ onBack }: { onBack: () => void }) {
               description="This cannot be undone."
               confirmLabel="Delete for good"
               cancelLabel="Keep songs"
-              onConfirm={() => change("/api/admin/trash/delete")}
+              onConfirm={() => deleting.run((signal) => deleteForGood(picked.map((t) => t.id), signal))}
             />
             <Button variant="quiet" onClick={() => setSelected(new Set())}>
               Clear selection
             </Button>
           </Strip>
         )}
-        {failed ? (
-          <div className="min-w-0 p-3">
-            <Notice tone="error">That did not work. Try again in a moment.</Notice>
-          </div>
-        ) : null}
+        <Failure shown={failed} />
         <Body state={state} reload={reload} more={more} selected={selected} onToggle={toggle} onToggleAll={toggleAll} />
       </div>
     </>

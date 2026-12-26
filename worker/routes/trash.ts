@@ -8,10 +8,10 @@ export interface TrashRuntime {
   /** Most recently removed first. `total` and `bytes` are for the whole trash. */
   list(after?: { readonly deletedAtUtcMs: number; readonly id: string }): Promise<{ readonly tracks: readonly TrashedTrack[]; readonly more: boolean; readonly total: number; readonly bytes: number; readonly keepDays: number }>;
   restore(ids: readonly string[]): Promise<number>;
-  /** Deletes these for good. */
-  purge(ids: readonly string[]): Promise<void>;
-  /** Deletes one batch for good and says how many are left. */
-  empty(): Promise<number>;
+  /** Deletes the first batch of these for good and says how many it took, so one request stays small. */
+  deleteForGood(ids: readonly string[]): Promise<number>;
+  /** Deletes one batch for good of what was removed before `before`; `more` while some of that is left. */
+  empty(before: number): Promise<{ readonly removed: number; readonly more: boolean }>;
 }
 
 export interface TrashRouteServices<TBindings> {
@@ -82,8 +82,7 @@ export function createTrashRoutes<TBindings>(services?: TrashRouteServices<TBind
       handler: async ({ bindings, input }) => {
         const runtime = trash(bindings);
         if (runtime === null) return unavailable();
-        await runtime.purge([...new Set(input.ids)]);
-        return noStore(Response.json({ ok: true }));
+        return noStore(Response.json({ ok: true, taken: await runtime.deleteForGood([...new Set(input.ids)]) }));
       },
     }),
     defineRoute({
@@ -92,12 +91,13 @@ export function createTrashRoutes<TBindings>(services?: TrashRouteServices<TBind
       auth: { mode: "required" },
       authorize: mayDelete,
       rateLimit: routeRateLimit("admin.library.write"),
-      inputSchema: z.object({}).strict(),
+      // Only what was in the trash when the question was asked: songs removed meanwhile stay.
+      inputSchema: z.object({ before: z.number().int().min(0) }).strict(),
       audit: () => ({ action: "trash.empty", target: null }),
-      handler: async ({ bindings }) => {
+      handler: async ({ bindings, input }) => {
         const runtime = trash(bindings);
         if (runtime === null) return unavailable();
-        return noStore(Response.json({ ok: true, left: await runtime.empty() }));
+        return noStore(Response.json({ ok: true, ...(await runtime.empty(input.before)) }));
       },
     }),
   ];

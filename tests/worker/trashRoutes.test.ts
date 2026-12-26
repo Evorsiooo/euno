@@ -65,10 +65,26 @@ describe("song trash", () => {
     await t.call("PUT", "/api/admin/settings/trash", admin, { ...SETTINGS_GROUPS.trash.defaults, purgeBatch: 2 });
     const ids = [await t.track(1), await t.track(2), await t.track(3)];
     await t.call("POST", "/api/admin/library/delete", admin, { ids });
-    const empty = async () => (await (await t.call("POST", "/api/admin/trash/empty", admin, {})).json<{ left: number }>()).left;
-    expect(await empty()).toBe(1);
-    expect(await empty()).toBe(0);
+    const before = Date.now() + 1;
+    const empty = async () => (await (await t.call("POST", "/api/admin/trash/empty", admin, { before })).json<{ removed: number; more: boolean }>());
+    expect(await empty()).toMatchObject({ removed: 2, more: true });
+    // Removed after the question was asked: it stays.
+    const later = await t.track(4);
+    await new SqlTrashStore(t.db).add([later], before + 1_000);
+    expect(await empty()).toMatchObject({ removed: 1, more: false });
+    expect((await t.db.query("SELECT id FROM track_trash")).rows).toEqual([{ id: later }]);
     expect(t.deleted.sort()).toEqual(["main/audio/obj-1", "main/audio/obj-2", "main/audio/obj-3"]);
+  });
+
+  it("leaves a restored song and its picture alone when a stale screen deletes it", async () => {
+    const t = build();
+    await adminCookie(t);
+    const store = new SqlTrashStore(t.db);
+    const id = await t.track(1);
+    await store.add([id], 1);
+    await store.restore([id]);
+    expect(await store.purge([id], 2, 2)).toEqual({ trackIds: [], unused: [] });
+    expect(await libraryIds(t)).toEqual([id]);
   });
 
   it("is closed to listeners, DJs and visitors", async () => {
@@ -80,7 +96,7 @@ describe("song trash", () => {
       ["GET", "/api/admin/trash", undefined],
       ["POST", "/api/admin/trash/restore", { ids: ["a"] }],
       ["POST", "/api/admin/trash/delete", { ids: ["a"] }],
-      ["POST", "/api/admin/trash/empty", {}],
+      ["POST", "/api/admin/trash/empty", { before: 1 }],
     ] as const) {
       expect((await t.call(method, path, dj, body)).status).toBe(403);
       expect((await t.call(method, path, undefined, body)).status).toBe(401);

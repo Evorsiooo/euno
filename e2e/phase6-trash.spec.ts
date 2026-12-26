@@ -18,7 +18,7 @@ async function mockTrash(page: Page, rows = [row(2, "Night drive", "Bob"), row(1
     const body = JSON.parse(request.postData() ?? "{}") as { ids?: string[] };
     store.posts.push({ path, ...body });
     store.rows = path.endsWith("/empty") ? [] : store.rows.filter((t) => !body.ids?.includes(t.id));
-    return json(route, 200, { ok: true, left: store.rows.length, restored: 1 });
+    return json(route, 200, { ok: true, restored: 1, taken: body.ids?.length ?? 0, removed: 1, more: false });
   });
   return store;
 }

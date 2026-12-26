@@ -1,5 +1,5 @@
 import { SqlTrashStore } from "../platform/adapters/library";
-import { createTargetUsedBytes } from "../platform/adapters/storage";
+import { createTargetStoredBytes } from "../platform/adapters/storage";
 import type { ObjectStorage, StorageTargetId, TrashStore, TrashedTrack } from "../platform/contracts";
 import { SETTINGS_GROUPS } from "../platform/settings";
 import type { AppServices } from "./app";
@@ -22,8 +22,8 @@ interface TrashDeps {
   readonly listPageSize: () => Promise<number>;
   /** Takes away the cover pictures of purged tracks. Null when no storage is set up. */
   readonly pictures: Pick<PictureService, "removeMany"> | null;
-  /** Bytes a storage holds or has promised. */
-  readonly usedBytes: (targetId: StorageTargetId) => Promise<number>;
+  /** Bytes of the files a storage holds (no upload reservations). */
+  readonly storedBytes: (targetId: StorageTargetId) => Promise<number>;
   /** The admin's `storage.bytes` usage limit. */
   readonly mayTake: (targetId: StorageTargetId, bytes: number) => Promise<boolean>;
   readonly now: () => number;
@@ -41,11 +41,11 @@ export interface Trash extends TrashRuntime {
 /** Builds the trash from its parts. Kept apart from the host wiring so tests can use fakes. */
 export function makeTrash(deps: TrashDeps): Trash {
   /** The only way audio leaves for good. */
-  async function purge(ids: readonly string[]): Promise<void> {
-    if (ids.length === 0) return;
+  async function purge(ids: readonly string[]): Promise<number> {
+    if (ids.length === 0) return 0;
     // A retry waits until no upload link made before the delete can still write the same file.
     const now = deps.now();
-    const unused = await deps.store.purge(ids, now, now + (await deps.uploadLinkSeconds()) * 1_000);
+    const { trackIds, unused } = await deps.store.purge(ids, now, now + (await deps.uploadLinkSeconds()) * 1_000);
     const gone: string[] = [];
     for (const object of unused) {
       if (deps.storage === null) continue;
@@ -58,12 +58,17 @@ export function makeTrash(deps: TrashDeps): Trash {
       }
     }
     await deps.store.forgetObjects(gone);
-    await deps.pictures?.removeMany("track_cover", ids);
+    // Only the pictures of songs that are gone: a song restored meanwhile keeps its own.
+    if (trackIds.length > 0) await deps.pictures?.removeMany("track_cover", trackIds);
+    return trackIds.length;
   }
 
-  /** The longest-trashed songs on one storage that free enough for `bytes` more, or none when a batch is not enough. */
+  /**
+   * The longest-trashed songs on one storage that free enough for `bytes` more, or none when a batch is not enough.
+   * Only stored files count: upload reservations that may never be used must not cost a song.
+   */
   async function enoughOn(targetId: StorageTargetId, capBytes: number, bytes: number, limit: number): Promise<readonly string[]> {
-    const over = (await deps.usedBytes(targetId)) + bytes - capBytes;
+    const over = (await deps.storedBytes(targetId)) + bytes - capBytes;
     if (over <= 0) return [];
     const ids: string[] = [];
     const counted = new Set<string>();
@@ -85,11 +90,16 @@ export function makeTrash(deps: TrashDeps): Trash {
       return { tracks, more: rows.length > pageSize, total, bytes: [...bytes.values()].reduce((sum, value) => sum + value, 0), keepDays };
     },
     restore: (ids) => deps.store.restore(ids),
-    purge,
-    async empty() {
+    async deleteForGood(ids) {
       const { purgeBatch } = await deps.settings();
-      await purge((await deps.store.oldest({ limit: purgeBatch })).map((item) => item.id));
-      return deps.store.count();
+      const now = ids.slice(0, purgeBatch);
+      await purge(now);
+      return now.length;
+    },
+    async empty(before) {
+      const { purgeBatch } = await deps.settings();
+      const removed = await purge((await deps.store.oldest({ before, limit: purgeBatch })).map((item) => item.id));
+      return { removed, more: (await deps.store.oldest({ before, limit: 1 })).length > 0 };
     },
     async purgeExpired() {
       const { keepDays, purgeBatch } = await deps.settings();
@@ -103,8 +113,7 @@ export function makeTrash(deps: TrashDeps): Trash {
       for (const target of targets) {
         const ids = await enoughOn(target.targetId, target.softCapBytes, bytes, purgeBatch);
         if (ids.length === 0) continue;
-        await purge(ids);
-        return true;
+        return (await purge(ids)) > 0;
       }
       return false;
     },
@@ -128,7 +137,7 @@ export function createTrash(services: AppServices, pictures: TrashDeps["pictures
     uploadLinkSeconds: async () => (await library()).uploadLinkSeconds,
     listPageSize: async () => (await library()).listPageSize,
     pictures,
-    usedBytes: createTargetUsedBytes(services.usage.database),
+    storedBytes: createTargetStoredBytes(services.usage.database),
     mayTake: storageLimitGate(services.usage),
     now: () => Date.now(),
     log,

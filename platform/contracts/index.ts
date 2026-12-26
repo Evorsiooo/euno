@@ -13,7 +13,7 @@ export { tagKey, foldText, searchText } from "./library";
 export { PLAYLIST_MODES, isPlaylistMode, modeHasInterval } from "./playlists";
 export type { Playlist, PlaylistDraft, PlaylistMode, PlaylistStore, PlaylistTrack } from "./playlists";
 export type { KnownObject, LibraryStore, NewStoredObject, NewTrack, PendingUpload, UploadStore, Track, TrackCues, TrackEdit, TrackQuery } from "./library";
-export type { OldTrash, TrashStore, TrashedTrack, UnusedObject } from "./trash";
+export type { OldTrash, Purged, TrashStore, TrashedTrack, UnusedObject } from "./trash";
 export type {
   AccountOperations,
   IssueResetCodeResult,

@@ -31,6 +31,9 @@ interface UploadDeps {
   readonly log: (detail: string) => void;
 }
 
+/** What one start request has asked of the storage so far. */
+type Room = { made: boolean; reserved: number; coming: number };
+
 const CAMELOT = /^(?:1[0-2]|[1-9])[AB]$/;
 
 /** What an upload costs, per metric: database rows per new file, and requests per start (both admin settings). */
@@ -106,11 +109,7 @@ export function makeUploadRuntime(deps: UploadDeps): UploadRuntime {
         });
         const fresh = verdicts.filter((verdict) => verdict === null).length;
         const stop = await busy(fresh, settings);
-        const results: StartResult[] = [];
-        for (const [index, file] of files.entries()) {
-          results.push(verdicts[index] ?? (stop ? { hash: file.hash, status: "refused", reason: "busy" } : await reserve(userId, file, settings)));
-        }
-        return results;
+        return await answerEach(userId, files, verdicts, stop, settings);
       } catch (error) {
         deps.log(`library: could not start uploads: ${error instanceof Error ? error.message : "unknown_error"}`);
         return files.map((file) => ({ hash: file.hash, status: "refused", reason: "unavailable" }));
@@ -126,22 +125,45 @@ export function makeUploadRuntime(deps: UploadDeps): UploadRuntime {
     },
   };
 
-  /** The storage a new file of `bytes` goes to, making room in the trash when all are full. */
-  async function targetFor(bytes: number) {
+  /**
+   * The storage a new file goes to. When all are full, room is made in the trash once per request, for this file and
+   * those still to come if that is possible.
+   */
+  async function targetFor(bytes: number, room: Room) {
     const select = () => deps.storage.selectWritableTarget(bytes).catch(() => null);
     const first = await select();
-    if (first !== null || deps.makeRoom === undefined) return first;
+    if (first !== null || deps.makeRoom === undefined || room.made) return first;
     try {
-      return (await deps.makeRoom(bytes)) ? await select() : null;
+      // Files already given a link in this request are not stored yet, so they are asked for too.
+      room.made = (await deps.makeRoom(room.reserved + room.coming)) || (room.coming > bytes && (await deps.makeRoom(room.reserved + bytes)));
+      return room.made ? await select() : null;
     } catch (error) {
       deps.log(`library: could not make room: ${error instanceof Error ? error.message : "unknown_error"}`);
       return null;
     }
   }
 
-  async function reserve(userId: string, file: StartFile, settings: UploadSettings): Promise<StartResult> {
+  /** Gives each new file a link, in order, keeping count of what this request has asked of the storage. */
+  async function answerEach(userId: string, files: readonly StartFile[], verdicts: readonly (StartResult | null)[], stop: boolean, settings: UploadSettings): Promise<StartResult[]> {
+    const results: StartResult[] = [];
+    const room: Room = { made: false, reserved: 0, coming: files.reduce((sum, file, index) => sum + (verdicts[index] === null ? file.bytes : 0), 0) };
+    for (const [index, file] of files.entries()) {
+      const verdict = verdicts[index];
+      if (verdict) {
+        results.push(verdict);
+        continue;
+      }
+      const result: StartResult = stop ? { hash: file.hash, status: "refused", reason: "busy" } : await reserve(userId, file, settings, room);
+      results.push(result);
+      room.coming -= file.bytes;
+      if (result.status === "upload") room.reserved += file.bytes;
+    }
+    return results;
+  }
+
+  async function reserve(userId: string, file: StartFile, settings: UploadSettings, room: Room): Promise<StartResult> {
     const contentType = AUDIO_CONTENT_TYPES[file.kind];
-    const target = await targetFor(file.bytes);
+    const target = await targetFor(file.bytes, room);
     if (target === null) return { hash: file.hash, status: "refused", reason: "storage_full" };
     const key = audioObjectKey(file.hash, file.kind);
     try {

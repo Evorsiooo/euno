@@ -9,6 +9,9 @@ export const TRASH_GROUP = defineGroup("trash", "admin", {
   keepDays: int(30, 0, 3_650),
   /** When no storage can take a new song, delete the longest-trashed songs to make room. */
   freeSpaceWhenFull: flag(true),
-  /** Most songs one clean-up or one upload deletes for good, so one request stays small. */
-  purgeBatch: int(20, 1, 45),
+  /**
+   * Most songs one request deletes for good. Each may remove two files, and Cloudflare's free plan allows 50 outside
+   * requests per request: raise it only where the host allows more.
+   */
+  purgeBatch: int(15, 1, 45),
 });

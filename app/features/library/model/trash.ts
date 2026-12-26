@@ -79,15 +79,28 @@ export function useTrashList(): { readonly state: TrashState; readonly reload: (
   return { state, reload, more };
 }
 
-/** Deletes the whole trash, one batch per request, until nothing is left or a batch gets nowhere. */
-export async function emptyTrash(signal: AbortSignal): Promise<LibraryOutcome["kind"]> {
-  let before = Number.POSITIVE_INFINITY;
+type Outcome = LibraryOutcome["kind"];
+
+const failed = (reply: Awaited<ReturnType<typeof send>>): Outcome => (reply?.status === 429 ? "rate_limited" : "unavailable");
+
+/** Deletes these for good. The server takes a batch at a time, so the rest is sent again. */
+export async function deleteForGood(ids: readonly string[], signal: AbortSignal): Promise<Outcome> {
+  let left = ids;
+  while (left.length > 0) {
+    const reply = await send("POST", "/api/admin/trash/delete", { ids: left }, signal);
+    const taken = field(reply?.body, "taken");
+    if (reply === null || reply.status !== 200 || typeof taken !== "number" || taken < 1) return failed(reply);
+    left = left.slice(taken);
+  }
+  return "ok";
+}
+
+/** Deletes what was in the trash up to `before`, one batch per request, until nothing is left or a batch gets nowhere. */
+export async function emptyTrash(before: number, signal: AbortSignal): Promise<Outcome> {
   for (;;) {
-    const reply = await send("POST", "/api/admin/trash/empty", {}, signal);
-    if (reply?.status === 429) return "rate_limited";
-    const left = field(reply?.body, "left");
-    if (reply === null || reply.status !== 200 || typeof left !== "number" || left >= before) return "unavailable";
-    if (left === 0) return "ok";
-    before = left;
+    const reply = await send("POST", "/api/admin/trash/empty", { before }, signal);
+    const [removed, more] = [field(reply?.body, "removed"), field(reply?.body, "more")];
+    if (reply === null || reply.status !== 200 || typeof removed !== "number" || (more === true && removed < 1)) return failed(reply);
+    if (more !== true) return "ok";
   }
 }

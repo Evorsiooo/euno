@@ -23,6 +23,12 @@ export interface UnusedObject {
   readonly objectKey: string;
 }
 
+export interface Purged {
+  /** The tracks that were in the trash and are now gone for good. */
+  readonly trackIds: readonly string[];
+  readonly unused: readonly UnusedObject[];
+}
+
 /** The song trash: where every removed track waits until it is put back or deleted for good. */
 export interface TrashStore {
   /** Moves the tracks here: they leave the library and every playlist, their audio stays. Unknown ids are ignored. */
@@ -40,9 +46,9 @@ export interface TrashStore {
   /**
    * Removes tracks for good. Stored audio nothing refers to afterwards leaves the inventory in the same step and is
    * noted for removal, so no new track can point at it and the clean-up sweep retries if its bytes cannot be removed
-   * now. Returns that audio. Ids not in the trash are ignored.
+   * now. Returns that audio, and which tracks are now gone. Ids not in the trash are ignored.
    */
-  purge(ids: readonly string[], nowUtcMs: number, retryAtUtcMs: number): Promise<readonly UnusedObject[]>;
+  purge(ids: readonly string[], nowUtcMs: number, retryAtUtcMs: number): Promise<Purged>;
   /** Drops those notes once the bytes are gone from the bucket. */
   forgetObjects(storedObjectIds: readonly string[]): Promise<void>;
 }

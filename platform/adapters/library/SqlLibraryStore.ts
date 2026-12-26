@@ -38,7 +38,10 @@ interface TrackRow extends Record<string, unknown> {
 
 const COLUMNS =
   "id, stored_object_id, title, artist, album, artist_key, album_key, duration_ms, bpm, energy, camelot_key, integrated_lufs, cue_start_ms, cue_intro_ms, cue_outro_ms, cue_end_ms, is_jingle, allow_loop_mix, created_at_utc_ms, beat_offset_ms";
-/** Every column of `tracks`, which the trash keeps and puts back. A test compares it with the table. */
+/**
+ * Every column of `tracks`, which the trash keeps and puts back. A test compares it with the table. A migration that
+ * adds a column that must have a value also has to give it to the rows already in `track_trash.track_json`.
+ */
 export const TRASHED_COLUMNS = `${COLUMNS}, blocked, search_text`.split(", ");
 /** A new track is always on the air, so only reads name this one. */
 const READ_COLUMNS = `${COLUMNS}, blocked`;

@@ -1,4 +1,4 @@
-import { type Database, type OldTrash, type SqlParam, type TrashStore, type TrashedTrack, type UnusedObject } from "../../contracts";
+import { type Database, type OldTrash, type Purged, type SqlParam, type TrashStore, type TrashedTrack, type UnusedObject } from "../../contracts";
 import { MAX_VALUES, placeholders, TRASHED_COLUMNS } from "./SqlLibraryStore";
 
 /** The song trash in the app's own database (`track_trash` table). */
@@ -40,7 +40,8 @@ export class SqlTrashStore implements TrashStore {
             WHERE x.id IN (${marks})`,
           params: part,
         },
-        { sql: `DELETE FROM track_trash WHERE id IN (${marks})`, params: part },
+        // Only what really came back: a row that could not be put back stays in the trash.
+        { sql: `DELETE FROM track_trash WHERE id IN (${marks}) AND EXISTS (SELECT 1 FROM tracks WHERE tracks.id = track_trash.id)`, params: part },
       ]);
       restored += added?.rowsWritten ?? 0;
     }
@@ -96,34 +97,42 @@ export class SqlTrashStore implements TrashStore {
     return new Map(result.rows.map((row) => [row.target_id, Number(row.total)]));
   }
 
-  async purge(ids: readonly string[], nowUtcMs: number, retryAtUtcMs: number): Promise<readonly UnusedObject[]> {
-    const found: UnusedObject[] = [];
-    for (let from = 0; from < ids.length; from += MAX_VALUES) found.push(...(await this.purgePart(ids.slice(from, from + MAX_VALUES), nowUtcMs, retryAtUtcMs)));
-    return found;
+  async purge(ids: readonly string[], nowUtcMs: number, retryAtUtcMs: number): Promise<Purged> {
+    const trackIds: string[] = [];
+    const unused: UnusedObject[] = [];
+    for (let from = 0; from < ids.length; from += MAX_VALUES) {
+      const part = await this.purgePart(ids.slice(from, from + MAX_VALUES), nowUtcMs, retryAtUtcMs);
+      trackIds.push(...part.trackIds);
+      unused.push(...part.unused);
+    }
+    return { trackIds, unused };
   }
 
-  private async purgePart(ids: readonly string[], nowUtcMs: number, retryAtUtcMs: number): Promise<readonly UnusedObject[]> {
+  private async purgePart(ids: readonly string[], nowUtcMs: number, retryAtUtcMs: number): Promise<Purged> {
     const marks = placeholders(ids.length);
-    const used = await this.db.query<{ stored_object_id: string }>(`SELECT DISTINCT stored_object_id FROM track_trash WHERE id IN (${marks})`, ids);
-    const objectIds = used.rows.map((row) => row.stored_object_id);
-    if (objectIds.length === 0) return [];
+    const found = await this.db.query<{ id: string; stored_object_id: string }>(`SELECT id, stored_object_id FROM track_trash WHERE id IN (${marks})`, ids);
+    if (found.rows.length === 0) return { trackIds: [], unused: [] };
+    const objectIds = [...new Set(found.rows.map((row) => row.stored_object_id))];
     const objects = placeholders(objectIds.length);
-    const unused = `id IN (${objects}) AND NOT EXISTS (SELECT 1 FROM tracks WHERE tracks.stored_object_id = stored_objects.id)
+    const noUse = `id IN (${objects}) AND NOT EXISTS (SELECT 1 FROM tracks WHERE tracks.stored_object_id = stored_objects.id)
       AND NOT EXISTS (SELECT 1 FROM track_trash WHERE track_trash.stored_object_id = stored_objects.id)`;
     await this.db.batch([
       { sql: `DELETE FROM track_trash WHERE id IN (${marks})`, params: ids },
       {
         sql: `INSERT OR REPLACE INTO pending_uploads (id, target_id, object_key, expected_bytes, content_type, created_by_user_id, expires_at_utc_ms, created_at_utc_ms)
-          SELECT id, target_id, object_key, bytes, content_type, '', ?, ? FROM stored_objects WHERE ${unused}`,
+          SELECT id, target_id, object_key, bytes, content_type, '', ?, ? FROM stored_objects WHERE ${noUse}`,
         params: [Math.trunc(retryAtUtcMs), Math.trunc(nowUtcMs), ...objectIds],
       },
-      { sql: `DELETE FROM stored_objects WHERE ${unused}`, params: objectIds },
+      { sql: `DELETE FROM stored_objects WHERE ${noUse}`, params: objectIds },
     ]);
-    const gone = await this.db.query<{ id: string; target_id: string; object_key: string }>(
-      `SELECT id, target_id, object_key FROM pending_uploads WHERE id IN (${objects})`,
-      objectIds,
-    );
-    return gone.rows.map((row) => ({ storedObjectId: row.id, targetId: row.target_id, objectKey: row.object_key }));
+    // One restored in between is back in the library: it is not gone, and keeps its picture.
+    const back = await this.db.query<{ id: string }>(`SELECT id FROM tracks WHERE id IN (${marks})`, ids);
+    const restored = new Set(back.rows.map((row) => row.id));
+    const gone = await this.db.query<{ id: string; target_id: string; object_key: string }>(`SELECT id, target_id, object_key FROM pending_uploads WHERE id IN (${objects})`, objectIds);
+    return {
+      trackIds: found.rows.map((row) => row.id).filter((id) => !restored.has(id)),
+      unused: gone.rows.map((row) => ({ storedObjectId: row.id, targetId: row.target_id, objectKey: row.object_key })),
+    };
   }
 
   async forgetObjects(storedObjectIds: readonly string[]): Promise<void> {
