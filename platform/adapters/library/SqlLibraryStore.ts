@@ -10,7 +10,6 @@ import {
   type Track,
   type TrackEdit,
   type TrackQuery,
-  type UnusedObject,
 } from "../../contracts";
 
 interface TrackRow extends Record<string, unknown> {
@@ -39,6 +38,11 @@ interface TrackRow extends Record<string, unknown> {
 
 const COLUMNS =
   "id, stored_object_id, title, artist, album, artist_key, album_key, duration_ms, bpm, energy, camelot_key, integrated_lufs, cue_start_ms, cue_intro_ms, cue_outro_ms, cue_end_ms, is_jingle, allow_loop_mix, created_at_utc_ms, beat_offset_ms";
+/**
+ * Every column of `tracks`, which the trash keeps and puts back. A test compares it with the table. A migration that
+ * adds a column that must have a value also has to give it to the rows already in `track_trash.track_json`.
+ */
+export const TRASHED_COLUMNS = `${COLUMNS}, blocked, search_text`.split(", ");
 /** A new track is always on the air, so only reads name this one. */
 const READ_COLUMNS = `${COLUMNS}, blocked`;
 
@@ -75,7 +79,7 @@ function likePattern(term: string): string {
   return `%${foldText(term).replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_")}%`;
 }
 
-const placeholders = (count: number): string => Array.from({ length: count }, () => "?").join(", ");
+export const placeholders = (count: number): string => Array.from({ length: count }, () => "?").join(", ");
 
 /**
  * The statement that adds one track, only while its audio is still in the inventory. Shared with `finalize`, which adds
@@ -113,7 +117,7 @@ export function trackInsert(track: NewTrack): SqlStatement {
 
 /** The track library in the app's own database (`tracks` table). */
 /** D1 takes at most 100 bound values in one query. */
-const MAX_VALUES = 90;
+export const MAX_VALUES = 90;
 
 export class SqlLibraryStore implements LibraryStore {
   constructor(private readonly db: Database) {}
@@ -221,48 +225,6 @@ export class SqlLibraryStore implements LibraryStore {
       ],
     );
     return result.rowsWritten > 0;
-  }
-
-  async remove(ids: readonly string[], nowUtcMs: number, retryAtUtcMs: number): Promise<readonly UnusedObject[]> {
-    const found: UnusedObject[] = [];
-    for (let from = 0; from < ids.length; from += MAX_VALUES) found.push(...(await this.removePart(ids.slice(from, from + MAX_VALUES), nowUtcMs, retryAtUtcMs)));
-    return found;
-  }
-
-  private async removePart(ids: readonly string[], nowUtcMs: number, retryAtUtcMs: number): Promise<readonly UnusedObject[]> {
-    const marks = placeholders(ids.length);
-    const used = await this.db.query<{ stored_object_id: string }>(`SELECT DISTINCT stored_object_id FROM tracks WHERE id IN (${marks})`, ids);
-    const objectIds = used.rows.map((row) => row.stored_object_id);
-    const objects = placeholders(objectIds.length);
-    const unused = `id IN (${objects}) AND NOT EXISTS (SELECT 1 FROM tracks WHERE tracks.stored_object_id = stored_objects.id)`;
-    // A deleted track leaves every playlist; the rows go in the same unit, so this does not depend on foreign keys being enforced.
-    await this.db.batch([
-      { sql: `DELETE FROM playlist_tracks WHERE track_id IN (${marks})`, params: ids },
-      { sql: `DELETE FROM tracks WHERE id IN (${marks})`, params: ids },
-      ...(objectIds.length === 0
-        ? []
-        : [
-            {
-              sql: `INSERT OR REPLACE INTO pending_uploads (id, target_id, object_key, expected_bytes, content_type, created_by_user_id, expires_at_utc_ms, created_at_utc_ms)
-                SELECT id, target_id, object_key, bytes, content_type, '', ?, ? FROM stored_objects WHERE ${unused}`,
-              params: [Math.trunc(retryAtUtcMs), Math.trunc(nowUtcMs), ...objectIds],
-            },
-            { sql: `DELETE FROM stored_objects WHERE ${unused}`, params: objectIds },
-          ]),
-    ]);
-    if (objectIds.length === 0) return [];
-    const gone = await this.db.query<{ id: string; target_id: string; object_key: string }>(
-      `SELECT id, target_id, object_key FROM pending_uploads WHERE id IN (${objects})`,
-      objectIds,
-    );
-    return gone.rows.map((row) => ({ storedObjectId: row.id, targetId: row.target_id, objectKey: row.object_key }));
-  }
-
-  async forgetObjects(storedObjectIds: readonly string[]): Promise<void> {
-    for (let from = 0; from < storedObjectIds.length; from += MAX_VALUES) {
-      const part = storedObjectIds.slice(from, from + MAX_VALUES);
-      await this.db.execute(`DELETE FROM pending_uploads WHERE id IN (${placeholders(part.length)})`, part);
-    }
   }
 
   async scheduled(ids: readonly string[], fromDate: string): Promise<ReadonlySet<string>> {

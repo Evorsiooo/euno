@@ -5,6 +5,7 @@ import type { MetricRegistry } from "../platform/adapters/usage/registry";
 import type { NewStoredObject, ObjectStorage, UploadStore, UsageCheckRequest, UsageDecision } from "../platform/contracts";
 import { SETTINGS_GROUPS } from "../platform/settings";
 import type { AppServices } from "./app";
+import type { Trash } from "./trash";
 import { cuesAreValid } from "./library";
 import type { FinishItem, FinishResult, StartFile, StartResult, UploadRuntime } from "./routes/libraryUpload";
 
@@ -21,10 +22,17 @@ interface UploadDeps {
     readonly metric: string;
     readonly provider: string;
   }[];
+  /** A trashed song uploaded again comes back instead of being stored twice. */
+  readonly restore?: (trackId: string) => Promise<unknown>;
+  /** When no storage can take `bytes`: frees space from the trash. True when something was freed. */
+  readonly makeRoom?: (bytes: number, reserved: number) => Promise<boolean>;
   readonly now: () => number;
   readonly newId: () => string;
   readonly log: (detail: string) => void;
 }
+
+/** What one start request has asked of the storage so far. */
+type Room = { made: boolean; reserved: number; coming: number };
 
 const CAMELOT = /^(?:1[0-2]|[1-9])[AB]$/;
 
@@ -79,7 +87,15 @@ export function makeUploadRuntime(deps: UploadDeps): UploadRuntime {
     async start(userId: string, files: readonly StartFile[]): Promise<readonly StartResult[]> {
       const settings = await deps.settings();
       try {
-        const known = new Map((await deps.store.findByHash([...new Set(files.map((file) => file.hash))])).map((object) => [object.hash, object.trackId ?? null]));
+        const known = new Map<string, string | null>();
+        for (const object of await deps.store.findByHash([...new Set(files.map((file) => file.hash))])) {
+          let trackId = object.trackId ?? null;
+          if (trackId === null && object.trashedTrackId != null && deps.restore !== undefined) {
+            await deps.restore(object.trashedTrackId);
+            trackId = object.trashedTrackId;
+          }
+          known.set(object.hash, trackId);
+        }
         const seen = new Set<string>();
         const verdicts = files.map((file): StartResult | null => {
           const refuse = (reason: Extract<StartResult, { status: "refused" }>["reason"]): StartResult => ({ hash: file.hash, status: "refused", reason });
@@ -93,11 +109,7 @@ export function makeUploadRuntime(deps: UploadDeps): UploadRuntime {
         });
         const fresh = verdicts.filter((verdict) => verdict === null).length;
         const stop = await busy(fresh, settings);
-        const results: StartResult[] = [];
-        for (const [index, file] of files.entries()) {
-          results.push(verdicts[index] ?? (stop ? { hash: file.hash, status: "refused", reason: "busy" } : await reserve(userId, file, settings)));
-        }
-        return results;
+        return await answerEach(userId, files, verdicts, stop, settings);
       } catch (error) {
         deps.log(`library: could not start uploads: ${error instanceof Error ? error.message : "unknown_error"}`);
         return files.map((file) => ({ hash: file.hash, status: "refused", reason: "unavailable" }));
@@ -113,14 +125,46 @@ export function makeUploadRuntime(deps: UploadDeps): UploadRuntime {
     },
   };
 
-  async function reserve(userId: string, file: StartFile, settings: UploadSettings): Promise<StartResult> {
-    const contentType = AUDIO_CONTENT_TYPES[file.kind];
-    let target;
+  /**
+   * The storage a new file goes to. When all are full, room is made in the trash once per request, for this file and
+   * those still to come if that is possible.
+   */
+  async function targetFor(bytes: number, room: Room) {
+    const select = () => deps.storage.selectWritableTarget(bytes).catch(() => null);
+    const first = await select();
+    if (first !== null || deps.makeRoom === undefined || room.made) return first;
     try {
-      target = await deps.storage.selectWritableTarget(file.bytes);
-    } catch {
-      return { hash: file.hash, status: "refused", reason: "storage_full" };
+      // Files already given a link in this request are not stored yet, so they are asked for too.
+      room.made = (await deps.makeRoom(room.reserved + room.coming, room.reserved)) || (room.coming > bytes && (await deps.makeRoom(room.reserved + bytes, room.reserved)));
+      return room.made ? await select() : null;
+    } catch (error) {
+      deps.log(`library: could not make room: ${error instanceof Error ? error.message : "unknown_error"}`);
+      return null;
     }
+  }
+
+  /** Gives each new file a link, in order, keeping count of what this request has asked of the storage. */
+  async function answerEach(userId: string, files: readonly StartFile[], verdicts: readonly (StartResult | null)[], stop: boolean, settings: UploadSettings): Promise<StartResult[]> {
+    const results: StartResult[] = [];
+    const room: Room = { made: false, reserved: 0, coming: files.reduce((sum, file, index) => sum + (verdicts[index] === null ? file.bytes : 0), 0) };
+    for (const [index, file] of files.entries()) {
+      const verdict = verdicts[index];
+      if (verdict) {
+        results.push(verdict);
+        continue;
+      }
+      const result: StartResult = stop ? { hash: file.hash, status: "refused", reason: "busy" } : await reserve(userId, file, settings, room);
+      results.push(result);
+      room.coming -= file.bytes;
+      if (result.status === "upload") room.reserved += file.bytes;
+    }
+    return results;
+  }
+
+  async function reserve(userId: string, file: StartFile, settings: UploadSettings, room: Room): Promise<StartResult> {
+    const contentType = AUDIO_CONTENT_TYPES[file.kind];
+    const target = await targetFor(file.bytes, room);
+    if (target === null) return { hash: file.hash, status: "refused", reason: "storage_full" };
     const key = audioObjectKey(file.hash, file.kind);
     try {
       const link = await deps.storage.createPresignedPut({
@@ -223,7 +267,7 @@ export function makeUploadRuntime(deps: UploadDeps): UploadRuntime {
 }
 
 /** Wires uploads to the app's own database, settings, usage limits and object storage. Null when no storage is set up. */
-export function createUploadRuntime(services: AppServices, log: (detail: string) => void = (detail) => logError("upload_error", detail)): UploadRuntime | null {
+export function createUploadRuntime(services: AppServices, trash?: Pick<Trash, "restore" | "makeRoom">, log: (detail: string) => void = (detail) => logError("upload_error", detail)): UploadRuntime | null {
   const storage = services.storage ?? null;
   if (storage === null) return null;
   const registry: MetricRegistry = services.usage.registry;
@@ -237,6 +281,7 @@ export function createUploadRuntime(services: AppServices, log: (detail: string)
         return SETTINGS_GROUPS.library.defaults;
       }
     },
+    ...(trash === undefined ? {} : { restore: (trackId: string) => trash.restore([trackId]), makeRoom: (bytes: number, reserved: number) => trash.makeRoom(bytes, reserved) }),
     checkUsage: (request) => services.usage.evaluator.check(request),
     sources: () => registry.list(),
     now: () => Date.now(),

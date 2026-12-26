@@ -60,13 +60,6 @@ export interface TrackQuery {
   readonly limit: number;
 }
 
-/** A stored object that no track refers to any more, ready to be removed from its bucket. */
-export interface UnusedObject {
-  readonly storedObjectId: string;
-  readonly targetId: string;
-  readonly objectKey: string;
-}
-
 export interface LibraryStore {
   add(track: NewTrack): Promise<void>;
   get(id: string): Promise<Track | null>;
@@ -79,14 +72,6 @@ export interface LibraryStore {
   edit(id: string, edit: TrackEdit): Promise<boolean>;
   /** Takes a track off the air or puts it back. False when there is no such track. */
   setBlocked(id: string, blocked: boolean): Promise<boolean>;
-  /**
-   * Removes the tracks. Stored audio nothing refers to afterwards leaves the inventory in the same step and is noted for
-   * removal, so no new track can point at it and the clean-up sweep retries if its bytes cannot be removed now. Returns
-   * that audio. Unknown ids are ignored.
-   */
-  remove(ids: readonly string[], nowUtcMs: number, retryAtUtcMs: number): Promise<readonly UnusedObject[]>;
-  /** Drops the notes once the bytes are gone from the bucket. */
-  forgetObjects(storedObjectIds: readonly string[]): Promise<void>;
   /** Which of these tracks are in a playlist that a show from `fromDate` (`YYYY-MM-DD`) on plays. */
   scheduled(ids: readonly string[], fromDate: string): Promise<ReadonlySet<string>>;
 }
@@ -126,6 +111,8 @@ export interface KnownObject {
   readonly hash: string;
   /** The oldest track that uses it, when there is one. */
   readonly trackId?: string | null;
+  /** A track in the trash that uses it, when there is one. */
+  readonly trashedTrackId?: string | null;
 }
 
 /** A stored object that `finalize` adds together with its first track. */

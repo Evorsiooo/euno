@@ -23,7 +23,7 @@ export interface LibraryRuntime {
   usedBy?(ids: readonly string[]): Promise<{ readonly playlists: ReadonlyMap<string, readonly string[]>; readonly scheduled: ReadonlySet<string> }>;
   /** Track pictures, for those that have one. */
   coverUrls?(ids: readonly string[]): Promise<ReadonlyMap<string, string>>;
-  /** Removes the tracks and, once nothing refers to them, their audio. */
+  /** Moves the tracks to the trash: they can be put back until they are deleted for good. */
   remove(ids: readonly string[]): Promise<void>;
   /** The album the public catalog gives for a new track, when that lookup is on. */
   lookUpAlbum?(title: string, artist: string): Promise<string | null>;

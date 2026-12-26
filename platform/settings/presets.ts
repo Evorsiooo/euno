@@ -48,6 +48,7 @@ const STANDARD: { readonly [K in SettingsGroupKey]?: string } = {
   security: "Strong password storage, no bot check.",
   accounts: "Passwords of at least ten characters.",
   storage: "Warns when storage is nine tenths full.",
+  trash: "A deleted song can be put back for a month.",
   audit: "Keeps the log for about six months.",
   library: "Suits a normal connection.",
   playlists: "Room for a few hundred playlists.",
@@ -68,6 +69,10 @@ const STANDARD: { readonly [K in SettingsGroupKey]?: string } = {
 };
 
 const CHOICES: Choices = {
+  trash: [
+    ["long", "Keep longer", "A deleted song can be put back for three months.", { keepDays: 90 }],
+    ["manual", "Only by hand", "Nothing in the trash is deleted unless you delete it.", { keepDays: 0, freeSpaceWhenFull: false }],
+  ],
   voice: [
     ["saving", "Save voice minutes", "Shorter joins and one co-host, so less free voice time is counted.", { joinTtlSeconds: 300, sessionIdleSeconds: 3_600, maxCohosts: 1 }],
     ["alone", "Solo DJ", "No co-hosts.", { maxCohosts: 0 }],

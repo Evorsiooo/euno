@@ -74,7 +74,7 @@ export const libraryTools: readonly Tool[] = [
     "POST",
     "/api/admin/library/edit",
   ),
-  passThrough({ name: "delete_songs", title: "Delete songs", description: "Deletes songs from the Library for good. Ask the person first.", scope: library, input: z.object({ ids: trackIds }).strict() }, "POST", "/api/admin/library/delete"),
+  passThrough({ name: "delete_songs", title: "Delete songs", description: "Moves songs to the trash. A person can put them back until they are deleted for good. Ask the person first.", scope: library, input: z.object({ ids: trackIds }).strict() }, "POST", "/api/admin/library/delete"),
   passThrough({ name: "list_playlists", title: "List playlists", description: "Every playlist with its rules and id.", scope: library }, "GET", "/api/admin/playlists"),
   passThrough({ name: "playlist_songs", title: "Songs in a playlist", description: "The songs of one playlist, one page at a time.", scope: library, input: z.object({ id, after }).strict() }, "GET", "/api/admin/playlists/tracks"),
   passThrough({ name: "save_playlist", title: "Make or change a playlist", description: "Saves a playlist's name and rules. Send every field.", scope: library, input: playlist }, "POST", "/api/admin/playlists/save"),
