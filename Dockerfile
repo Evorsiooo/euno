@@ -1,7 +1,7 @@
 # Euno on any container host (Fly, Oracle, a home server, Cloud Run and similar).
 # Build:  docker build -t euno .
 # Run:    docker run -p 8080:8080 -v euno-data:/app/data -e SESSION_SECRET=... -e SETUP_CODE=... euno
-# Every setting is an environment variable; see docs/architecture/multi-host.md.
+# What the site needs to run is an environment variable (docs/architecture/multi-host.md); service keys are typed on the site.
 # The volume at /app/data holds the database and the audio and pictures (/app/data/media), unless a bucket is added on the site.
 # Behind a proxy, set CLIENT_ADDRESS_HEADER to the header your proxy sets with the visitor's address, or every
 # visitor counts as one for the rate limits. The app compresses its pages itself.

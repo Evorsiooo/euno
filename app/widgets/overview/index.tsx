@@ -138,7 +138,7 @@ function storageNeeds(targets: Targets, warnAt: unknown): readonly Need[] {
 
 /** Listeners lose live voice once no provider has any of its allowance left, unless the admin chose not to pause them. */
 function voiceNeeds(usage: Usage, pauses: unknown, setUp: unknown): readonly Need[] {
-  // Every provider is counted, but only the ones set up on the host can run out.
+  // Every provider is counted, but only the ones set up can run out.
   const voice = usage.rows.filter((row) => row.metric.startsWith("voice.") && (!Array.isArray(setUp) || setUp.includes(row.provider)));
   // A provider is used up when any one of its allowances is.
   const providers = [...new Set(voice.map((row) => row.provider))];

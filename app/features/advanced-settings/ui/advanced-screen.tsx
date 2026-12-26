@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { ConnectionForms } from "../../../entities/connections/connection-forms";
+import { Section } from "../../../shared/ui/section";
 import { Button } from "../../../shared/ui/button";
 import { LoadingRows } from "../../../shared/ui/loading";
 import { ErrorState } from "../../../shared/ui/states";
@@ -47,6 +49,9 @@ export function AdvancedScreen() {
           </ErrorState>
         ) : (
           <div className="flex max-w-180 min-w-0 flex-col">
+            <Section title="Sign-in and bot check" description="Accounts at other services that decide who gets in. Keys are saved encrypted and never shown again.">
+              <ConnectionForms ids={["signIn", "siteSignIn", "botCheck"]} />
+            </Section>
             <p className="pb-3 break-anywhere text-fg-muted">Open a group and pick the choice that fits. The shipped values suit most stations. The usual settings have their own pages.</p>
             {load.value
               // The station's name and zone are on its own page; its time limit is for owners who know what it does.

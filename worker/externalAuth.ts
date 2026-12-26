@@ -24,7 +24,8 @@ export function createExternalAuthRuntime(services: AppServices, config: AppConf
         ? null
         : new OAuthSignIn({
             settings,
-            fetch: (url, init) => fetch(url, init),
+            // The addresses are typed on the website, so a host that can reach private networks guards the call.
+            fetch: services.publicFetch ?? ((url, init) => fetch(url, init)),
             timeoutSeconds: async () => (await security()).externalSignInTimeoutSeconds,
             log: (detail) => logError("account_event", detail),
           }),

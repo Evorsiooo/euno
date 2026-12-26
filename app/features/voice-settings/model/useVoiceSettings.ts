@@ -61,6 +61,8 @@ async function fetchAll(signal: AbortSignal): Promise<VoiceLoad> {
 export function useVoiceSettings(): {
   readonly load: VoiceLoad;
   readonly reload: () => void;
+  /** Reads again without the loading state, so what is open on the page stays open. */
+  readonly refresh: () => void;
   readonly saving: boolean;
   readonly result: SaveResult;
   readonly clearResult: () => void;
@@ -87,6 +89,12 @@ export function useVoiceSettings(): {
   }, [round]);
 
   useEffect(() => () => running.current?.abort(), []);
+
+  const refresh = useCallback(() => {
+    fetchAll(new AbortController().signal)
+      .then((fresh) => fresh.status === "ready" && setLoad(fresh))
+      .catch(() => undefined);
+  }, []);
 
   const save = useCallback(
     (limits: { upsertLimits: readonly unknown[] }, group: unknown) => {
@@ -119,9 +127,7 @@ export function useVoiceSettings(): {
           // After a save the page quietly reads the saved values again, so what it compares against is current.
           if (outcome === "saved") {
             refreshStation();
-            fetchAll(new AbortController().signal)
-              .then((fresh) => fresh.status === "ready" && setLoad(fresh))
-              .catch(() => undefined);
+            refresh();
           }
         })
         .catch(() => {
@@ -131,12 +137,13 @@ export function useVoiceSettings(): {
           setResult("failed");
         });
     },
-    [],
+    [refresh],
   );
 
   return {
     load,
     reload: useCallback(() => setRound((n) => n + 1), []),
+    refresh,
     saving,
     result,
     save,

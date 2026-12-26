@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../../shared/ui/button";
 import { SaveBar } from "../../../shared/ui/save-bar";
 import { Section } from "../../../shared/ui/section";
@@ -23,6 +23,7 @@ import {
   type ProviderUsage,
   type VoiceGroup,
 } from "../model/voice";
+import { ConnectionForms } from "../../../entities/connections/connection-forms";
 import { useGroupRules, type GroupRules } from "../../../entities/settings/useDescribed";
 import { NumberField, numberProblem } from "../../../shared/ui/number-field";
 import { ResetDefaults } from "../../../shared/ui/reset-defaults";
@@ -129,17 +130,25 @@ function Form({
   const [autoSwitch, setAutoSwitch] = useState(group.autoSwitch);
   const [pause, setPause] = useState(group.pauseListenersWhenExhausted);
   const [percent, setPercent] = useState(String(group.prepareAtPercent));
-  // A fresh read (after a save or Try again) replaces the values; typing never does.
-  useEffect(() => {
-    setOrder(orderProviders(group.priority, draftsFrom(providers)));
-    setAutoSwitch(group.autoSwitch);
-    setPause(group.pauseListenersWhenExhausted);
-    setPercent(String(group.prepareAtPercent));
-  }, [group, providers]);
 
   // Unsaved changes: the page asks before the tab is closed or reloaded. "Saved" ends it at once; the page then reads the saved values again.
   const baseline = JSON.stringify([orderProviders(group.priority, draftsFrom(providers)), group.autoSwitch, group.pauseListenersWhenExhausted, String(group.prepareAtPercent)]);
   const dirty = result !== "saved" && JSON.stringify([order, autoSwitch, pause, percent]) !== baseline;
+  const unsaved = useRef(dirty);
+  unsaved.current = dirty;
+  // A fresh read (after a save or Try again) replaces the values; typing never does. A service set up further down the
+  // page adds or takes away its row and keeps what was being edited.
+  useEffect(() => {
+    const fresh = orderProviders(group.priority, draftsFrom(providers));
+    if (unsaved.current) {
+      setOrder((typed) => [...typed.filter((d) => fresh.some((f) => f.id === d.id)), ...fresh.filter((f) => !typed.some((d) => d.id === f.id))]);
+      return;
+    }
+    setOrder(fresh);
+    setAutoSwitch(group.autoSwitch);
+    setPause(group.pauseListenersWhenExhausted);
+    setPercent(String(group.prepareAtPercent));
+  }, [group, providers]);
 
   const range = rules.range("prepareAtPercent") ?? { min: 1, max: 100 };
   const percentError = numberProblem(percent, range, true);
@@ -177,7 +186,7 @@ function Form({
       >
         {order.length === 0 ? (
           <EmptyState title="No voice provider yet">
-            DJs can talk live once a voice provider is set up. Add its keys where the station is hosted, then reload this page.
+            DJs can talk live once a voice service is set up under Voice services, below.
           </EmptyState>
         ) : (
           <ul aria-label="Voice providers" className="flex min-w-0 flex-col">
@@ -262,7 +271,7 @@ function Form({
 
 /** The Admin "Voice" settings page (ux-spec 6.5): provider order, allowances, switch points and what happens when one runs out. */
 export function VoiceScreen() {
-  const { load, reload, saving, result, save, clearResult } =
+  const { load, reload, refresh, saving, result, save, clearResult } =
     useVoiceSettings();
   const rules = useGroupRules("voice");
   return (
@@ -272,15 +281,22 @@ export function VoiceScreen() {
       reload={reload}
     >
       {(value) => (
-        <Form
-          rules={rules}
-          group={value.group}
-          providers={value.providers}
-          saving={saving}
-          result={result}
-          onEdit={clearResult}
-          onSave={save}
-        />
+        <>
+          <Form
+            rules={rules}
+            group={value.group}
+            providers={value.providers}
+            saving={saving}
+            result={result}
+            onEdit={clearResult}
+            onSave={save}
+          />
+          <div className="max-w-180 min-w-0">
+            <Section title="Voice services" description="Set up one or more. Keys are saved encrypted and never shown again.">
+              <ConnectionForms ids={["voiceCloudflare", "voiceDaily", "voiceLiveKit"]} onChanged={refresh} />
+            </Section>
+          </div>
+        </>
       )}
     </SettingsPage>
   );

@@ -14,8 +14,10 @@ import { MetricRegistry, declareUsage, DURABLE_OBJECTS_PROVIDER, DURABLE_OBJECTS
 import { BUNDLED_MIGRATIONS } from "../../platform/db/bundledMigrations";
 import { createApp, type AppBindings, type AppServices, type ResponseCache } from "../../worker/app";
 import { BootstrapError, prepareConfig } from "../../worker/bootstrap";
-import { parseAppConfig, type ConfigSource } from "../../worker/config";
+import { parseAppConfig, type AppConfig, type ConfigSource } from "../../worker/config";
 import { createCleanupServices, createUsageRuntime, createVoiceRouter, createVoiceShowService, createStudioSessionService, createObjectStorage } from "../../worker/services";
+import { createConnectedApp, hostOnly } from "../../worker/connections";
+import type { Reloading } from "../../worker/reloadingApp";
 import { importLegacyStorage, legacyLeftovers, legacyR2Storage } from "../../worker/legacyStorage";
 
 /**
@@ -58,7 +60,7 @@ const workerResponseCache: ResponseCache = {
 
 // One runtime per `env`: the first request of an isolate builds it, later ones reuse it.
 // A runtime that failed to start is dropped, so the next request tries again.
-const runtimes = new WeakMap<object, Promise<HostRuntime>>();
+const runtimes = new WeakMap<object, Promise<Reloading<HostRuntime>>>();
 
 function assertRequiredBindings(env: Env): void {
   const missing: string[] = [];
@@ -87,10 +89,10 @@ function readConfigSource(env: Env): ConfigSource {
   return source;
 }
 
-async function buildRuntime(env: Env): Promise<HostRuntime> {
+async function buildRuntime(env: Env): Promise<Reloading<HostRuntime>> {
   // Workers allow at most 100,000 PBKDF2 rounds (ADR 0003); a deploy may set a lower ceiling.
   const source = readConfigSource(env);
-  const parsedConfig = parseAppConfig({ PBKDF2_ITERATIONS_CEILING: "100000", ...source });
+  const parsedConfig = parseAppConfig({ PBKDF2_ITERATIONS_CEILING: "100000", ...hostOnly(source) });
   // The recorder is made just below; calls made while it is being made are not counted.
   let countCall: () => void = () => undefined;
   const coordinator = new CloudflareCoordinator({ namespace: env.COORDINATOR, onCall: () => countCall() });
@@ -119,35 +121,47 @@ async function buildRuntime(env: Env): Promise<HostRuntime> {
     migrations: BUNDLED_MIGRATIONS,
     log: (detail) => console.info(`euno: ${detail}`),
   });
-  const voiceLog = (detail: string): void => console.error(`euno: voice: ${detail}`);
-  const voice = createVoiceRouter({ config: config.voice, usage, log: voiceLog });
   // Every storage is set up on the Storage page. An older install's `R2_*` values are copied there once.
   const oldStorage = { storage: legacyR2Storage(source), database: usage.database, settings: usage.settings, secret: config.session.secret };
   const oldLog = (detail: string): void => console.info(`euno: ${detail}`);
   legacyLeftovers(source, oldStorage.storage, oldLog);
   await importLegacyStorage({ ...oldStorage, log: oldLog });
   const storage = createObjectStorage({ secret: config.session.secret, usage });
-  const services: AppServices = {
-    coordinator,
-    usage,
-    settings: usage.settings,
-    voice,
-    responseCache: workerResponseCache,
-    voiceShows: createVoiceShowService(voice, usage, coordinator, voiceLog),
-    studioSessions: createStudioSessionService(coordinator, usage, voiceLog),
+  const cleanup = createCleanupServices({
+    db: usage.database,
     storage,
-    cleanup: createCleanupServices({
-      db: usage.database,
-      storage,
+    settings: usage.settings,
+    log: (detail) => console.error(`euno: cleanup: ${detail}`),
+  });
+  const voiceLog = (detail: string): void => console.error(`euno: voice: ${detail}`);
+  // Voice and sign-in services are set up on the website, so the app is built again when they change.
+  const assemble = (connected: AppConfig, connectionsChanged: () => void): HostRuntime => {
+    const voice = createVoiceRouter({ config: connected.voice, usage, log: voiceLog });
+    const services: AppServices = {
+      coordinator,
+      usage,
       settings: usage.settings,
-      log: (detail) => console.error(`euno: cleanup: ${detail}`),
-    }),
-    clientAddress: (request) => request.headers.get("cf-connecting-ip"),
+      voice,
+      responseCache: workerResponseCache,
+      voiceShows: createVoiceShowService(voice, usage, coordinator, voiceLog),
+      studioSessions: createStudioSessionService(coordinator, usage, voiceLog),
+      storage,
+      cleanup,
+      clientAddress: (request) => request.headers.get("cf-connecting-ip"),
+      connectionsChanged,
+    };
+    return { app: createApp(services, connected), services };
   };
-  return { app: createApp(services, config), services };
+  return createConnectedApp<HostRuntime>(source, {
+    config,
+    database: usage.database,
+    checkEveryMs: async () => (await usage.settings.get("server")).storageListCacheSeconds * 1_000,
+    log: (detail) => console.info(`euno: ${detail}`),
+    assemble,
+  });
 }
 
-function resolveRuntime(env: Env): Promise<HostRuntime> {
+function resolveRuntime(env: Env): Promise<Reloading<HostRuntime>> {
   const cached = runtimes.get(env);
   if (cached !== undefined) {
     return cached;
@@ -168,7 +182,7 @@ export default {
     const isApi = isServerPath(new URL(request.url).pathname);
     let runtime: HostRuntime;
     try {
-      runtime = await resolveRuntime(env);
+      runtime = await (await resolveRuntime(env)).current();
     } catch (error) {
       if (!(error instanceof BootstrapError)) {
         throw error;

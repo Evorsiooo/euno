@@ -80,5 +80,6 @@ describe("bot check setup", () => {
     await expect(createRuntimeDeps(services, parseAppConfig(keys)).botCheck?.()).resolves.toBeNull();
     const on = { ...services, settings: { get: () => Promise.resolve({ botCheck: true }) } } as unknown as typeof services;
     await expect(createRuntimeDeps(on, parseAppConfig(keys)).botCheck?.()).resolves.toMatchObject({ siteKey: "a" });
+    await expect(createRuntimeDeps(on, parseAppConfig({ ...keys, BOT_CHECK: "off" })).botCheck?.()).resolves.toBeNull();
   });
 });

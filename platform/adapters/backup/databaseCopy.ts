@@ -8,7 +8,7 @@ import type { Database, SqlParam } from "../../contracts";
 /** Never in a backup: short-lived state and codes, counters, the record of migrations, and the backups' own tables. */
 const LEFT_OUT = new Set(["schema_migrations", "rate_limits", "channel_leases", "pending_uploads", "password_reset_codes", "mcp_codes", "webhooks_outbox", "studio_sessions", "studio_cohosts", "voice_sessions", "usage_counters", "backup_storage", "backup_job", "backup_files"]);
 /** Secrets the app made for itself stay with the install: a copy of a backup must not sign anyone in. */
-const KEPT_ROWS: Readonly<Record<string, string>> = { app_settings: "key NOT LIKE 'secret.%' AND key NOT LIKE 'storage.imported.%'" };
+const KEPT_ROWS: Readonly<Record<string, string>> = { app_settings: "key NOT LIKE 'secret.%' AND key NOT LIKE 'storage.imported.%' AND key NOT LIKE 'connections.imported.%'" };
 /**
  * Never emptied, and a row already here wins: the account doing the restore, and the storages connected now, whose keys
  * are known to open (a backup's keys may be sealed with another install's secret).
