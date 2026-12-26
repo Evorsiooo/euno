@@ -19,8 +19,8 @@ import { EditTrackPane } from "./edit-track-pane";
 
 const FILTERS = [
   { id: "all", label: "All" },
+  { id: "no", label: "Songs" },
   { id: "yes", label: "Jingles" },
-  { id: "no", label: "Not jingles" },
 ] as const;
 
 /** What the delete confirmation says about tracks a show relies on. */
