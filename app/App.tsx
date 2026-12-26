@@ -12,6 +12,7 @@ import { isStaffAddress } from "./navigation/staffAddress";
 import { EmbedShell } from "./shells/embed-shell";
 import { CustomFrame, FramePage, NotFoundPage } from "./shells/frame-page";
 import { applyAppearance, useStation, useStationKnown } from "./entities/station/station";
+import { useFavicon } from "./entities/station/favicon";
 import { Home } from "./widgets/home";
 import { LaterPage } from "./shells/later-page";
 import { ShellFrame } from "./shells/shell-frame";
@@ -98,6 +99,7 @@ export function App() {
   const station = useStation();
   const stationName = station.name;
   const known = useStationKnown();
+  useFavicon(station.logoUrl, station.logoDarkUrl);
   // The design showcase sets its own theme to show both, so the station's default is left alone there.
   // Before the first paint, so the colours of the last visit never show wrong for a frame.
   useLayoutEffect(() => {

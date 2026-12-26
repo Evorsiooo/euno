@@ -9,10 +9,11 @@ test.beforeEach(({ page }) => signedIn(page));
 const json = (route: Route, status: number, body: unknown) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 const BLOCKS = ["live", "nowPlaying", "upNext", "recent", "links"].map((id) => ({ id, enabled: true }));
 type Group = Record<string, unknown>;
+const NONE = { light: {}, dark: {} };
 type Mock = { groups: Record<string, Group>; puts: { key: string; body: Group }[]; putStatus: number; failLoad: boolean };
 const fresh = (over: Partial<Mock> = {}): Mock => ({
   groups: {
-    appearance: { accentHue: 150, accentChroma: 0.165, themeDefault: "system", typePreset: "standard" },
+    appearance: { colors: NONE, themeDefault: "system", typePreset: "standard" },
     homepage: { blocks: BLOCKS, links: [] },
   },
   puts: [], putStatus: 200, failLoad: false, ...over,
@@ -35,12 +36,11 @@ async function open(page: Page, mock: Mock, path: string, width = 1280, theme: "
 }
 
 test.describe("accent and theme on the page", () => {
-  test("the station's accent numbers and theme are put on the page, and system leaves the device in charge", async ({ page }) => {
-    const mock = fresh({ groups: { appearance: { accentHue: 250, accentChroma: 0.12, themeDefault: "dark", typePreset: "standard" }, homepage: { blocks: BLOCKS, links: [] } } });
+  test("the station's colours and theme are put on the page, and system leaves the device in charge", async ({ page }) => {
+    const mock = fresh({ groups: { appearance: { colors: { light: {}, dark: { accent: "#ff8800", canvas: "#000000" } }, themeDefault: "dark", typePreset: "standard" }, homepage: { blocks: BLOCKS, links: [] } } });
     await open(page, mock, "/");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    expect(await page.evaluate(() => document.documentElement.style.getPropertyValue("--station-accent-hue"))).toBe("250");
-    expect(await page.evaluate(() => document.documentElement.style.getPropertyValue("--station-accent-chroma"))).toBe("0.12");
+    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(0, 0, 0)");
   });
 
   test("system adds no theme of its own", async ({ page }) => {
@@ -50,19 +50,40 @@ test.describe("accent and theme on the page", () => {
 });
 
 test.describe("Appearance page", () => {
-  test("loads the saved values, previews, and saves a new accent and theme", async ({ page }) => {
+  test("picks a ready-made theme, changes a colour with the picker and saves", async ({ page }) => {
     const mock = fresh();
     await open(page, mock, "/admin/settings/appearance");
     await expect(page.getByRole("heading", { level: 1, name: "Appearance" })).toBeVisible();
-    await expect(page.getByRole("status").filter({ hasText: "easy to read" })).toBeVisible();
-    const hue = page.getByRole("slider", { name: "Accent colour (hue)" });
-    await hue.focus();
-    await page.keyboard.press("End");
-    await page.getByLabel("Default theme").selectOption("dark");
+    await expect(page.getByRole("radio", { name: /Paper/ })).toBeChecked();
+    await page.getByText("Cool greys with a blue button.").click();
+    await page.getByRole("button", { name: /^Main button:/ }).click();
+    await page.getByRole("textbox", { name: "Hex code" }).fill("#ff8800");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Main button: #ff8800. Change" })).toBeVisible();
+    await page.getByLabel("Light or dark").selectOption("dark");
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
-    expect(mock.puts).toEqual([{ key: "appearance", body: { accentHue: 360, accentChroma: 0.165, themeDefault: "dark", typePreset: "standard" } }]);
+    const sent = mock.puts[0]?.body as { colors: { light: Record<string, string>; dark: Record<string, string> } };
+    expect(sent.colors.light).toMatchObject({ accent: "#ff8800", canvas: "#f4f6f8" });
+    expect(sent.colors.dark.canvas).toBe("#0f1318");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  });
+
+  test("the picker works from the keyboard", async ({ page }) => {
+    await open(page, fresh(), "/admin/settings/appearance");
+    await page.getByRole("button", { name: /^Main button:/ }).click();
+    await page.getByRole("slider", { name: "Main button: hue" }).press("Shift+ArrowRight");
+    await page.getByRole("slider", { name: "Main button: strength and brightness" }).press("Shift+ArrowUp");
+    await expect(page.getByRole("textbox", { name: "Hex code" })).not.toHaveValue("#7bc14e");
+  });
+
+  test("text that cannot be read is named and cannot be saved", async ({ page }) => {
+    await open(page, fresh(), "/admin/settings/appearance", 1280, "light");
+    await page.getByRole("button", { name: /^Text:/ }).click();
+    await page.getByRole("textbox", { name: "Hex code" }).fill("#ffffff");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("status").filter({ hasText: 'Light: "Text" is hard to read on "Panels".' })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save changes" })).toBeDisabled();
   });
 
   test("the preview shows the public Home with the unsaved look, and the lettering is saved", async ({ page }) => {
@@ -70,7 +91,8 @@ test.describe("Appearance page", () => {
     await open(page, mock, "/admin/settings/appearance");
     const preview = page.frameLocator('iframe[title="Preview of the public Home"]');
     await page.getByLabel("Lettering").selectOption("device");
-    await page.getByLabel("Default theme").selectOption("dark");
+    await page.getByLabel("Light or dark").selectOption("dark");
+    await page.getByRole("tab", { name: "Dark" }).click();
     // What the page inside the frame really shows, not the text of the style that was added.
     const shown = () => preview.locator("html").evaluate((root) => ({ scheme: getComputedStyle(root).colorScheme, font: getComputedStyle(root).getPropertyValue("--font-display") }));
     await expect.poll(async () => (await shown()).scheme).toBe("dark");
@@ -98,17 +120,17 @@ test.describe("Appearance page", () => {
     await open(page, fresh(), "/admin/settings/appearance");
     await page.setViewportSize({ width: 375, height: 720 });
     await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
-    await page.getByLabel("Default theme").selectOption("dark");
+    await page.getByLabel("Light or dark").selectOption("dark");
     for (const name of ["Discard", "Save changes"]) await expect(page.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
   });
 
   test("a refused save says what to check, and editing again clears the message", async ({ page }) => {
     const mock = fresh({ putStatus: 400 });
     await open(page, mock, "/admin/settings/appearance");
-    await page.getByLabel("Default theme").selectOption("dark");
+    await page.getByLabel("Light or dark").selectOption("dark");
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByRole("alert")).toContainText("Check the details and try again.");
-    await page.getByLabel("Default theme").selectOption("light");
+    await page.getByLabel("Light or dark").selectOption("light");
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
 
@@ -118,7 +140,7 @@ test.describe("Appearance page", () => {
     await expect(page.getByRole("alert")).toContainText("Could not load these settings");
     mock.failLoad = false;
     await page.getByRole("button", { name: "Try again" }).click();
-    await expect(page.getByLabel("Default theme")).toBeVisible();
+    await expect(page.getByLabel("Light or dark")).toBeVisible();
   });
 });
 
@@ -177,7 +199,7 @@ test.describe("Homepage page", () => {
 
   test("the Add button stops at the most links", async ({ page }) => {
     const links = Array.from({ length: 12 }, (_, i) => ({ label: `L${i}`, url: "https://example.org" }));
-    await open(page, fresh({ groups: { appearance: { accentHue: 150, accentChroma: 0.165, themeDefault: "system", typePreset: "standard" }, homepage: { blocks: BLOCKS, links } } }), "/admin/settings/homepage");
+    await open(page, fresh({ groups: { appearance: { colors: NONE, themeDefault: "system", typePreset: "standard" }, homepage: { blocks: BLOCKS, links } } }), "/admin/settings/homepage");
     await expect(page.getByRole("button", { name: "Add a link" })).toBeDisabled();
   });
 });

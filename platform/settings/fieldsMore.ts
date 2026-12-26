@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { HOME_BLOCK_IDS, MAX_LINK_LABEL, MAX_LINK_URL, type HomeBlockSetting, type HomeLink } from "../../core";
+import { HOME_BLOCK_IDS, MAX_LINK_LABEL, MAX_LINK_URL, NO_THEME, THEME_HEX, THEME_KEYS, type ThemeColors, type HomeBlockSetting, type HomeLink } from "../../core";
 import type { FieldSpec } from "./fields";
 
 /** One of a fixed list of words (a theme choice, for example). */
@@ -37,4 +37,10 @@ export function linkList(def: readonly HomeLink[], maxItems: number): FieldSpec<
       .max(maxItems)
       .readonly(),
   };
+}
+
+/** A theme's changed colours, for light and dark: known names only, each `#rrggbb`. */
+export function themeColors(): FieldSpec<ThemeColors> {
+  const mode = z.partialRecord(z.enum(THEME_KEYS), z.string().regex(THEME_HEX));
+  return { default: NO_THEME, schema: z.object({ light: mode, dark: mode }).strict() };
 }

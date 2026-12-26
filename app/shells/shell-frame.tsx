@@ -18,6 +18,7 @@ import { NavLink } from "./nav-link";
 import { NavGroup } from "../shared/ui/nav-item";
 import { cx } from "../shared/ui/cx";
 import { Slot } from "./slot";
+import { ShellLabel, StationBrand } from "./station-brand";
 
 function isInside(pathname: string, entry: NavEntry): boolean {
   return pathname === entry.path || pathname.startsWith(`${entry.path}/`);
@@ -54,11 +55,6 @@ function SubNav({ entry, pathname }: { entry: NavEntry; pathname: string }) {
   );
 }
 
-/** The logo beside the station's name; the name says who it is, so the picture is decoration. */
-function StationLogo({ url }: { url: string | null }) {
-  return url === null ? null : <img src={url} alt="" className="size-8 shrink-0 rounded-control object-contain" />;
-}
-
 /**
  * The outer frame shared by the Public, Studio and Admin shells: a side menu from tablet width, a header with a
  * drawer menu on a phone, the page, and the empty slots where the persistent controllers will mount.
@@ -66,7 +62,8 @@ function StationLogo({ url }: { url: string | null }) {
  * must survive that). The slots are not inside the changing page.
  */
 export function ShellFrame({ shell, pathname, children }: { shell: ShellId; pathname: string; children: ReactNode }) {
-  const { name: stationName, logoUrl } = useStation();
+  const station = useStation();
+  const stationName = station.name;
   const [menuOpen, setMenuOpen] = useState(false);
   useFocusAfterRemoval();
   useFocusInSight();
@@ -89,11 +86,10 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
         <OnAirBar showReturn={pathname !== "/studio"} onReturn={() => navigate("/studio")} />
       </Slot>
       <div className="flex min-w-0 flex-1">
-        <aside className="sticky top-under-onair hidden h-under-onair w-55 shrink-0 flex-col overflow-y-auto border-r border-line bg-side tablet:flex">
-          <p data-testid="brand-row" className="flex min-h-bar shrink-0 items-center gap-2 py-2 border-b border-line px-4 text-title font-bold break-anywhere font-display">
-            <StationLogo url={logoUrl} />
-            <span className="min-w-0">{stationName}</span>
-          </p>
+        <aside className={cx("sticky top-under-onair hidden h-under-onair w-55 shrink-0 flex-col overflow-y-auto border-r border-line tablet:flex", view === "admin" ? "bg-side-admin" : "bg-side")}>
+          <div data-testid="brand-row" className="flex min-h-bar shrink-0 items-center gap-2 border-b border-line px-4 py-2">
+            <StationBrand station={station} label={<ShellLabel shell={view} />} />
+          </div>
           <div className="flex-1">
             <ShellNav shell={view} pathname={pathname} />
           </div>
@@ -108,15 +104,14 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
           )}
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex min-w-0 items-center gap-3 border-b border-line bg-side px-2 py-1 tablet:hidden">
+          <header className={cx("flex min-w-0 items-center gap-3 border-b border-line px-2 py-1 tablet:hidden", view === "admin" ? "bg-side-admin" : "bg-side")}>
             <Drawer trigger={<IconButton label="Open menu" icon="menu" variant="quiet" />} title={stationName} closeLabel="Close menu" open={menuOpen} onOpenChange={setMenuOpen}>
               <ShellNav shell={view} pathname={pathname} children onNavigate={() => setMenuOpen(false)} />
               <div className="border-t border-line p-3">
                 <AccountMenu onNavigate={(path) => { setMenuOpen(false); navigate(path); }} compact={view === "public"} current={view} />
               </div>
             </Drawer>
-            <StationLogo url={logoUrl} />
-            <p className="min-w-0 text-title font-semibold break-anywhere font-display">{stationName}</p>
+            <StationBrand station={station} label={<ShellLabel shell={view} />} />
           </header>
           <main id="main" tabIndex={-1} className={cx("flex min-w-0 flex-1 flex-col outline-none", section !== undefined && "layout-settings")}>
             {section === undefined ? null : <SubNav entry={section} pathname={pathname} />}
