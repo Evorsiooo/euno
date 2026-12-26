@@ -22,7 +22,7 @@ const replay = { id: "r1", title: "Friday Night", hostName: "Sam", startedAtUtcM
 /** Addresses asked for that the stand-in has no answer to. A test prints them when a screen shows an error. */
 const refused: string[] = [];
 
-async function answers(page: Page, role: "admin" | "dj" | "out"): Promise<void> {
+export async function answers(page: Page, role: "admin" | "dj" | "out"): Promise<void> {
   // Anything not named below is refused plainly, so no screen waits for ever.
   await page.route("**/api/**", (route) => {
     refused.push(new URL(route.request().url()).pathname);
@@ -52,6 +52,7 @@ async function answers(page: Page, role: "admin" | "dj" | "out"): Promise<void> 
   await get("**/api/admin/usage", { ok: true, overview: { rows: [], settings: {} }, limits: [], presets: [] });
   await get("**/api/admin/storage", { ok: true, targets: [{ id: "a", provider: "r2", name: null, usable: true, enabled: true, usedBytes: 10, softCapBytes: 100 }] });
   await get("**/api/admin/settings-form", { ok: true, groups });
+  await get("**/api/admin/connections", { ok: true, connections: [] });
   await page.route("**/api/admin/settings/*", (route) => {
     const key = new URL(route.request().url()).pathname.split("/").pop() as keyof typeof SETTINGS_GROUPS;
     return json(route, { ok: true, settings: SETTINGS_GROUPS[key]?.defaults ?? {} });

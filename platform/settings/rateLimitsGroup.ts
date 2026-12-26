@@ -36,6 +36,8 @@ export const RATE_LIMITS_GROUP = defineGroup("rateLimits", "admin", {
   "admin.storage.read": rate(60, 60),
   "admin.storage.test": rate(10, 60),
   "admin.storage.write": rate(20, 60),
+  "admin.connections.read": rate(60, 60),
+  "admin.connections.write": rate(10, 300),
   "admin.setup.read": rate(60, 60),
   "admin.library.read": rate(120, 60),
   /** The catalog asks for no more than one request a second. */

@@ -17,6 +17,7 @@ const fresh = (over: Partial<Mock> = {}): Mock => ({
 
 async function mockVoice(page: Page, mock: Mock): Promise<void> {
   await page.route("**/api/station-settings", (route) => json(route, 200, { ok: true, settings: {} }));
+  await page.route("**/api/admin/connections", (route) => json(route, 200, { ok: true, connections: [] }));
   await page.route("**/api/admin/settings/voice", async (route) => {
     if (route.request().method() === "GET") return mock.failLoad ? json(route, 503, { ok: false }) : json(route, 200, { ok: true, settings: mock.voice });
     mock.voicePuts.push(JSON.parse(route.request().postData() ?? "{}") as Record<string, unknown>);
@@ -109,7 +110,7 @@ test.describe("Voice settings page", () => {
 
   test("no provider shows the empty state", async ({ page }) => {
     await open(page, fresh({ providers: [], voice: { ...fresh().voice, priority: [] } }));
-    await expect(page.getByText("DJs can talk live once a voice provider is set up.")).toBeVisible();
+    await expect(page.getByText("DJs can talk live once a voice service is set up under Voice services, below.")).toBeVisible();
   });
 
   test("a failed load shows a plain error with Try again, which works", async ({ page }) => {

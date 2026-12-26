@@ -18,6 +18,7 @@ describe("parseAppConfig", () => {
       crossOriginSso: null,
       externalSignIn: null,
       botCheck: null,
+      botCheckOff: false,
       ipHashSalt: null,
       setupCode: null,
       databaseMaxBatchSize: null,
