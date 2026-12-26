@@ -70,7 +70,7 @@ function Block({ block, hours }: { block: TimetableBlock; hours: Hours }) {
       onClick={block.onOpen}
       // Position and height come from the block's own times.
       style={{ top: `${share(block.startMin, hours)}%`, height: `calc(${share(block.endMin, hours) - share(block.startMin, hours)}% - var(--spacing) / 2)` }}
-      className={cx("absolute inset-x-1 flex min-w-0 flex-col overflow-hidden rounded-control border px-1.5 text-left text-caption text-fg", TONE[block.tone], block.current && "ring-2 ring-synced", block.past && "opacity-60")}
+      className={cx("absolute inset-x-1 flex min-w-0 flex-col overflow-hidden rounded-control border px-1.5 text-left text-caption text-fg", TONE[block.tone], block.current && "ring-2 ring-synced", block.past && "opacity-70")}
     >
       <span className="flex min-w-0 shrink-0 items-center gap-1 font-semibold">
         {block.warn ? <Icon name="warn" className="size-3 shrink-0 text-warn" /> : null}

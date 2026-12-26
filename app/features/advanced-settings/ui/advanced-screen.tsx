@@ -51,7 +51,7 @@ export function AdvancedScreen() {
           </ErrorState>
         ) : (
           <div className="flex max-w-180 min-w-0 flex-col">
-            <p className="pb-3 break-anywhere text-fg-muted">For owners who know what they are changing. The usual settings have their own pages.</p>
+            <p className="pb-3 break-anywhere text-fg-muted">Open a group and pick the choice that fits. The shipped values suit most stations. The usual settings have their own pages.</p>
             {load.value
               // The station's name and zone are on its own page; its time limit is for owners who know what it does.
               .map((group) => (group.key === "station" ? { ...group, fields: group.fields.filter((f) => f.name === "requestTimeoutSeconds") } : group))

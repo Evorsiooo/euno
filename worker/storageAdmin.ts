@@ -51,17 +51,25 @@ async function addStorage(deps: StorageAdminDeps, input: NewStorage): Promise<"a
   return "added";
 }
 
-async function changeStorage(deps: StorageAdminDeps, targetId: string, change: StorageChange): Promise<"changed" | "invalid" | "not_found"> {
-  const { secretAccessKey, accessKeyId, name, enabled, softCapBytes } = change;
+/** The new key, sealed, when one was typed. `null` when what was typed cannot be taken. */
+async function newKey(secret: string | null, { accessKeyId, secretAccessKey }: StorageChange): Promise<{ accessKeyId: string; secretSealed: string } | Record<string, never> | null> {
+  if (accessKeyId === undefined && secretAccessKey === undefined) return {};
   // Both halves of a key, or neither.
-  if ((secretAccessKey === undefined) !== (accessKeyId === undefined)) return "invalid";
-  const sealer = deps.secret;
-  if (secretAccessKey !== undefined && sealer === null) return "invalid";
+  if (accessKeyId === undefined || secretAccessKey === undefined || secret === null) return null;
+  return { accessKeyId, secretSealed: await seal(secret, secretAccessKey) };
+}
+
+async function changeStorage(deps: StorageAdminDeps, targetId: string, change: StorageChange): Promise<"changed" | "invalid" | "not_found"> {
+  const { name, publicUrl, enabled, softCapBytes } = change;
+  if (publicUrl !== undefined && !secureAddress(publicUrl)) return "invalid";
+  const key = await newKey(deps.secret, change);
+  if (key === null) return "invalid";
   const found = await deps.added.change(targetId, {
     ...(name === undefined ? {} : { name }),
+    ...(publicUrl === undefined ? {} : { publicBaseUrl: publicUrl }),
     ...(enabled === undefined ? {} : { enabled }),
     ...(softCapBytes === undefined ? {} : { softCapBytes }),
-    ...(secretAccessKey === undefined || accessKeyId === undefined || sealer === null ? {} : { accessKeyId, secretSealed: await seal(sealer, secretAccessKey) }),
+    ...key,
   });
   return found ? "changed" : "not_found";
 }

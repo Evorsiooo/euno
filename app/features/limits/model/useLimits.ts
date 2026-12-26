@@ -56,8 +56,8 @@ export function useLimits() {
   const reload = useCallback(() => setRound((n) => n + 1), []);
   const save = useCallback((body: unknown) => run((signal) => put(body, signal)), [run]);
   const applyPreset = useCallback(
-    async (presetId: string) => {
-      const outcome = await run(async (signal) => ((await send("POST", "/api/admin/usage/preset", { presetId }, signal))?.status === 200 ? "saved" : "failed"));
+    async (presetIds: readonly string[]) => {
+      const outcome = await run(async (signal) => ((await send("POST", "/api/admin/usage/preset", { presetIds }, signal))?.status === 200 ? "saved" : "failed"));
       if (outcome === "saved") reload();
     },
     [run, reload],

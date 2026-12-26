@@ -62,12 +62,11 @@ function definedOnly(tuning: StorageTargetTuning | undefined): StorageTargetTuni
 }
 
 /**
- * Multi-bucket `ObjectStorage` adapter supporting R2 primary + S3/B2/Tigris overflow
- * routing (ADR 0002, ADR 0003).
+ * Multi-bucket `ObjectStorage` adapter for any S3-compatible storage (R2, B2, Tigris and others) and the host's own
+ * files, with overflow routing (ADR 0002, ADR 0003).
  *
  * Evaluates enabled targets in ascending `priority` order (`0`/`1` highest priority first),
- * uses R2 bindings directly for `head`/`readRange`/`delete` when attached, and signs
- * presigned `PUT` URLs via WebCrypto HMAC-SHA256 SigV4 without AWS SDK dependencies.
+ * and signs requests and presigned `PUT` URLs via WebCrypto HMAC-SHA256 SigV4 without AWS SDK dependencies.
  */
 export class MultiBucketObjectStorage implements ObjectStorage {
   private readonly targets = new Map<StorageTargetId, StorageTargetBinding>();
@@ -210,38 +209,16 @@ export class MultiBucketObjectStorage implements ObjectStorage {
       const found = await binding.backend.head(safeKey);
       return found === null ? null : { targetId, key: safeKey, ...found };
     }
-    if (binding.bucket) {
-      const obj = await binding.bucket.head(safeKey);
-      if (obj === null) {
-        return null;
-      }
-      return {
-        targetId,
-        key: obj.key,
-        bytes: obj.size,
-        etag: obj.etag ?? null,
-        contentType: obj.httpMetadata?.contentType ?? null,
-      };
-    }
     return this.s3Head(targetId, this.requireS3(binding), safeKey);
   }
 
   async readRange(targetId: StorageTargetId, key: string, range: ByteRange): Promise<Uint8Array> {
     this.onOperation("read");
     const safeKey = sanitizeObjectKey(key);
-    const { startByte, endByte, length } = validateByteRange(range);
+    const { startByte, endByte } = validateByteRange(range);
     await this.refresh([targetId]);
     const binding = this.requireTarget(targetId);
     if (binding.backend) return binding.backend.readRange(safeKey, range);
-    if (binding.bucket) {
-      const obj = await binding.bucket.get(safeKey, {
-        range: { offset: startByte, length },
-      });
-      if (obj === null) {
-        throw new Error(`Object not found: ${targetId}/${safeKey}`);
-      }
-      return new Uint8Array(await obj.arrayBuffer());
-    }
     return this.s3ReadRange(targetId, this.requireS3(binding), safeKey, startByte, endByte);
   }
 
@@ -260,10 +237,6 @@ export class MultiBucketObjectStorage implements ObjectStorage {
     const binding = this.requireTarget(targetId);
     if (binding.backend) {
       await binding.backend.delete(safeKey);
-      return;
-    }
-    if (binding.bucket) {
-      await binding.bucket.delete(safeKey);
       return;
     }
     await this.s3Delete(this.requireS3(binding), safeKey);

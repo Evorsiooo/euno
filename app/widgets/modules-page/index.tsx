@@ -42,7 +42,7 @@ function ModuleSettings({ id }: { id: string }) {
       .then((reply) => {
         if (reply?.status === 404) return setLoad("none");
         const form = reply?.status === 200 ? field(reply.body, "form") : undefined;
-        setLoad(form === undefined ? "error" : { key: `module-${id}`, fields: parseFields(field(form, "fields")), defaults: field(form, "defaults") });
+        setLoad(form === undefined ? "error" : { key: `module-${id}`, fields: parseFields(field(form, "fields")), defaults: field(form, "defaults"), presets: [] });
       })
       .catch(() => undefined);
     return () => controller.abort();

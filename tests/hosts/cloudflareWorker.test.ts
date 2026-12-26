@@ -35,7 +35,6 @@ function makeEnv(vars: Record<string, string> = {}, omit: readonly string[] = []
   const full: Record<string, unknown> = {
     // A real, empty SQLite database: the host migrates it on the first request.
     DB: db,
-    MEDIA_PRIMARY: {},
     COORDINATOR: { getByName: () => stub },
     ASSETS: { fetch: assets },
     ...vars,
@@ -144,21 +143,22 @@ describe("Cloudflare host entry", () => {
     expect(withEnv.db.sqlite.prepare("SELECT key FROM app_settings WHERE key = 'secret.session'").all()).toEqual([]);
   });
 
-  it("wires cleanup with and without the R2 bucket, for storage added from the page", async () => {
-    async function cleanupStatus(vars: Record<string, string>): Promise<number> {
-      const { env, db } = makeEnv({ SESSION_SECRET: STRONG_SESSION_SECRET, ...vars });
-      await host.fetch(new Request("https://euno.test/api/health"), env, makeCtx().ctx);
-      seedAdmin(db);
+  it("copies an older install's R2 values to the Storage page once, and starts with only some of them", async () => {
+    async function open(vars: Record<string, string>) {
+      const fake = makeEnv({ SESSION_SECRET: STRONG_SESSION_SECRET, ...vars });
+      await host.fetch(new Request("https://euno.test/api/health"), fake.env, makeCtx().ctx);
+      seedAdmin(fake.db);
       const provider = new WebCryptoAuthProvider({ session: { cookieName: "euno_session", sessionSecret: STRONG_SESSION_SECRET, ttlSeconds: 60, secure: true, sameSite: "Lax", path: "/" } });
       const cookie = (await provider.issueSessionCookie({ userId: "a", role: "admin", channels: { kind: "all" } })).split(";")[0] ?? "";
-      return (await host.fetch(new Request("https://euno.test/api/admin/cleanup", { headers: { cookie } }), env, makeCtx().ctx)).status;
+      const get = (path: string) => host.fetch(new Request(`https://euno.test${path}`, { headers: { cookie } }), fake.env, makeCtx().ctx);
+      expect((await get("/api/admin/cleanup")).status).toBe(200);
+      const listed: { targets: { id: string; name: string | null }[] } = await (await get("/api/admin/storage")).json();
+      return listed.targets;
     }
-    expect(await cleanupStatus({})).toBe(200);
-    expect(await cleanupStatus({ R2_PUBLIC_URL: "https://media.example.com" })).toBe(200);
-  });
-
-  it("fails at start on a partly set up R2 configuration", async () => {
-    await expect(host.fetch(new Request("https://euno.test/api/health"), makeEnv({ R2_ACCOUNT_ID: "x" }).env, makeCtx().ctx)).rejects.toThrow(ConfigError);
+    const all = { R2_PUBLIC_URL: "https://media.example.com", R2_ACCOUNT_ID: "acc", R2_BUCKET_NAME: "media", R2_ACCESS_KEY_ID: "key", R2_SECRET_ACCESS_KEY: "secret" };
+    expect((await open(all)).map((target) => [target.id, target.name])).toEqual([["r2-primary", "Main storage"]]);
+    expect(await open({})).toEqual([]);
+    expect(await open({ R2_ACCOUNT_ID: "x" })).toEqual([]);
   });
 
   it("answers 503 on /api/ and still serves pages when the database cannot be prepared, then recovers", async () => {

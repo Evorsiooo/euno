@@ -1,11 +1,9 @@
 import { defineGroup, flag, int } from "./fields";
 
 /**
- * The main storage bucket (group 17): whether new uploads may go there, its order among buckets,
- * and the size where uploads move on to the next bucket. The seed cap is the R2 free allowance
- * (10 GB-month a month, VERIFIED in Cloudflare's R2 pricing page on 2026-12-11), counted as
- * 10,000,000,000 bytes to stay on the safe side of either meaning of "GB". Uploads stop there
- * until the admin raises it.
+ * Storage (group 17). The `primary*` values are for the files a server keeps on its own disk: whether new uploads may
+ * go there, its order among storages, and the size where uploads move on. Storages added on the Storage page hold
+ * their own. The seed cap is 10,000,000,000 bytes, until the admin raises it.
  */
 export const STORAGE_GROUP = defineGroup("storage", "admin", {
   primaryEnabled: flag(true),

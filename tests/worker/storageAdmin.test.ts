@@ -86,6 +86,17 @@ describe("storage added from the page", () => {
     expect(await admin(t).change("nothing", { name: "x" })).toBe("not_found");
   });
 
+  it("can be given a new public address, held to the same rule as a first one", async () => {
+    const t = build();
+    await admin(t).add(NEW);
+    const [row] = await new SqlStorageTargetStore(t.db).list();
+    expect(await admin(t).change(row?.id ?? "", { publicUrl: "http://files.example.com" })).toBe("invalid");
+    expect(await admin(t).change(row?.id ?? "", { publicUrl: "https://cdn.example.com" })).toBe("changed");
+    const storage = pool(t);
+    await storage.refresh(true);
+    expect(storage.getPublicUrl(row?.id ?? "", "a.mp3")).toBe("https://cdn.example.com/a.mp3");
+  });
+
   it("removes a storage only while nothing is on it", async () => {
     const t = build();
     await admin(t).add(NEW);
