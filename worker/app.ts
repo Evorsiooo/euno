@@ -341,7 +341,8 @@ export function createApp(
   const deps = createRuntimeDeps(services, config, auth, modules, async (path) => {
     await forModules(path);
     // Listeners count too: a station with an audience gets its backups without anyone opening the admin pages.
-    if (/^\/api\/(admin|studio|now-playing)\b/.test(path)) await backups.visit();
+    // Not after the backup routes themselves: one request must not do two steps, past a host's request limit.
+    if (/^\/api\/(admin(?!\/backups)|studio|now-playing)\b/.test(path)) await backups.visit();
   });
   const all: RegisteredRoute<AppBindings>[] = [...routes];
   const moduleApi = createModuleApi(() => all, deps, audit === null ? null : (principal, entry) => audit.record(principal, entry, "ai"), deps.recordAudit ?? null);

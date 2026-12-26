@@ -19,6 +19,8 @@ export interface StepContext {
   /** Sends a restored file to its upload link. */
   readonly fetchFn: (url: string, init: RequestInit) => Promise<Response>;
   readonly now: () => number;
+  /** Whether this is the last try of the piece before the work is given up. */
+  readonly lastTry: boolean;
   /** Outside requests this step may still make. */
   left: number;
   readonly spend: (requests: number) => void;

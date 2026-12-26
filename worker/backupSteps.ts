@@ -1,7 +1,7 @@
 import type { FileRow } from "../platform/adapters/backup/SqlBackupState";
 import type { BackupSummary } from "../platform/contracts";
 import type { StepContext } from "./backupContext";
-import { INDEX_KEY, getJson, listKey, manifestKey, pieceKey, poolKey, putJson, readIndex, type BackupWork, type ListedFile, type Manifest, type Work } from "./backupLayout";
+import { INDEX_KEY, getJson, giveUpOn, listKey, manifestKey, pieceKey, poolKey, putJson, readIndex, type BackupWork, type ListedFile, type Manifest, type Work } from "./backupLayout";
 
 /**
  * One small piece of a backup: database rows, then the list of files, then the copies, then the manifest, then the
@@ -49,15 +49,16 @@ async function listPiece(context: StepContext, work: BackupWork): Promise<void> 
 }
 
 /** The file from the station's storage, or `null` when that storage does not give it. */
-async function original(context: StepContext, file: FileRow): Promise<Uint8Array | null> {
+async function original(context: StepContext, work: BackupWork, file: FileRow): Promise<Uint8Array | null> {
   const storage = context.storage;
   if (storage === null || file.bytes > context.maxFileBytes) return null;
   context.spend(2);
   try {
     if ((await storage.head(file.target, file.key)) === null) return null;
     return await storage.readRange(file.target, file.key, { startByte: 0, endByte: file.bytes - 1 });
-  } catch {
+  } catch (error) {
     // A storage that is gone or refuses must not stop the rest, above all the backup made before a restore.
+    giveUpOn(work, file.target, context.lastTry, error);
     return null;
   }
 }
@@ -66,7 +67,7 @@ async function original(context: StepContext, file: FileRow): Promise<Uint8Array
 async function copyFile(context: StepContext, work: BackupWork, file: FileRow): Promise<void> {
   context.spend(1);
   if ((await context.bucket.size(poolKey(file.key))) !== file.bytes) {
-    const bytes = await original(context, file);
+    const bytes = await original(context, work, file);
     if (bytes === null) {
       work.left += 1;
       return;
@@ -95,6 +96,8 @@ async function copyPiece(context: StepContext, work: BackupWork): Promise<void> 
       // The rest of the page is for the next step.
       if (context.left <= 0) break;
       await copyFile(context, work, file);
+      // Progress: the tries counted are for one file, not for the whole list.
+      work.failures = 0;
     }
     work.fileAfter = file.id;
   }

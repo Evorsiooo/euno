@@ -8,7 +8,12 @@ import type { Database, SqlParam } from "../../contracts";
 /** Never in a backup: short-lived state and codes, counters, the record of migrations, and the backups' own tables. */
 const LEFT_OUT = new Set(["schema_migrations", "rate_limits", "channel_leases", "pending_uploads", "password_reset_codes", "mcp_codes", "webhooks_outbox", "studio_sessions", "studio_cohosts", "voice_sessions", "usage_counters", "backup_storage", "backup_job", "backup_files"]);
 /** Secrets the app made for itself stay with the install: a copy of a backup must not sign anyone in. */
-const KEPT_ROWS: Readonly<Record<string, string>> = { app_settings: "key NOT LIKE 'secret.%'" };
+const KEPT_ROWS: Readonly<Record<string, string>> = { app_settings: "key NOT LIKE 'secret.%' AND key NOT LIKE 'storage.imported.%'" };
+/**
+ * Never emptied, and a row already here wins: the account doing the restore, and the storages connected now, whose keys
+ * are known to open (a backup's keys may be sealed with another install's secret).
+ */
+const CURRENT_WINS = new Set(["users", "storage_targets"]);
 /** D1 allows 100 bound values in one statement. */
 const MAX_VALUES = 100;
 const NAME = /^[A-Za-z0-9_]+$/;
@@ -20,7 +25,7 @@ export interface TableCopy {
   tables(): Promise<readonly string[]>;
   /** Up to `limit` rows after `after` (0 at the start), and where to carry on from (`null` at the end). */
   read(table: string, after: number, limit: number): Promise<{ readonly rows: readonly Row[]; readonly next: number | null }>;
-  /** Empties these tables. `keepUser` stays, so whoever restores stays signed in. */
+  /** Empties these tables, but not the storages. `keepUser` stays, so whoever restores stays signed in. */
   clear(tables: readonly string[], keepUser: string): Promise<void>;
   /**
    * `null` when the rows went in together; otherwise they were written one by one, and this many were left out.
@@ -50,8 +55,7 @@ const quoted = (name: string): string => {
 const orphaned = (error: unknown): boolean => /FOREIGN KEY/i.test(error instanceof Error ? `${error.message} ${String(error.cause)}` : String(error));
 
 function inserts(table: string, columns: readonly string[], rows: readonly Row[], perStatement: number): { sql: string; params: SqlParam[] }[] {
-  // The account doing the restore keeps its row; everything else takes the backup's.
-  const clash = table === "users" ? "IGNORE" : "REPLACE";
+  const clash = CURRENT_WINS.has(table) ? "IGNORE" : "REPLACE";
   const statements = [];
   for (let at = 0; at < rows.length; at += perStatement) {
     const slice = rows.slice(at, at + perStatement);
@@ -89,7 +93,7 @@ export function createTableCopy(db: Database): TableCopy {
 
     async clear(tables, keepUser) {
       // Children first.
-      const statements = [...tables].reverse().map((table) => {
+      const statements = [...tables].reverse().filter((table) => table !== "storage_targets").map((table) => {
         if (table === "users") return { sql: "DELETE FROM users WHERE id != ?", params: [keepUser] };
         const filter = KEPT_ROWS[table];
         return { sql: `DELETE FROM ${quoted(table)}${filter === undefined ? "" : ` WHERE ${filter}`}`, params: [] };

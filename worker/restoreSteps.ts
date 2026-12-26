@@ -1,6 +1,6 @@
 import type { Row } from "../platform/adapters/backup/databaseCopy";
 import type { StepContext } from "./backupContext";
-import { getJson, listKey, manifestKey, pieceKey, poolKey, type ListedFile, type Manifest, type RestoreWork } from "./backupLayout";
+import { getJson, giveUpOn, listKey, manifestKey, pieceKey, poolKey, type ListedFile, type Manifest, type RestoreWork } from "./backupLayout";
 
 /**
  * One small piece of a restore: check the backup, empty the tables, write the rows back, then look for each file and
@@ -58,19 +58,23 @@ async function rows(context: StepContext, work: RestoreWork): Promise<void> {
   work.piece += 1;
 }
 
-async function reachable(context: StepContext, target: string, file: ListedFile): Promise<boolean> {
+async function reachable(context: StepContext, work: RestoreWork, target: string, file: ListedFile): Promise<boolean> {
   context.spend(1);
   try {
     return (await context.storage?.head(target, file.key))?.bytes === file.bytes;
-  } catch {
+  } catch (error) {
     // A storage that is gone or refuses holds nothing as far as a restore can tell.
+    giveUpOn(work, target, context.lastTry, error);
     return false;
   }
 }
 
 /** A file that cannot be brought back is listed as missing; the others still are. */
-async function bringBack(context: StepContext, file: ListedFile): Promise<boolean> {
-  return putBack(context, file).catch(() => false);
+async function bringBack(context: StepContext, work: RestoreWork, file: ListedFile): Promise<boolean> {
+  return putBack(context, file).catch((error: unknown) => {
+    giveUpOn(work, file.target, context.lastTry, error);
+    return false;
+  });
 }
 
 async function putBack(context: StepContext, file: ListedFile): Promise<boolean> {
@@ -89,14 +93,14 @@ async function putBack(context: StepContext, file: ListedFile): Promise<boolean>
 }
 
 /** Where it should be, then every other storage, then the backup's own copy. */
-async function findFile(context: StepContext, file: ListedFile): Promise<boolean> {
-  if (await reachable(context, file.target, file)) return true;
+async function findFile(context: StepContext, work: RestoreWork, file: ListedFile): Promise<boolean> {
+  if (await reachable(context, work, file.target, file)) return true;
   for (const { targetId } of (await context.storage?.listTargets()) ?? []) {
-    if (targetId === file.target || !(await reachable(context, targetId, file))) continue;
+    if (targetId === file.target || !(await reachable(context, work, targetId, file))) continue;
     await context.state.moveFile(file.id, targetId);
     return true;
   }
-  return bringBack(context, file);
+  return bringBack(context, work, file);
 }
 
 async function files(context: StepContext, work: RestoreWork): Promise<void> {
@@ -111,12 +115,13 @@ async function files(context: StepContext, work: RestoreWork): Promise<void> {
   do {
     const file = listed[work.at];
     if (file === undefined) break;
-    if (!(await findFile(context, file))) {
+    if (!(await findFile(context, work, file))) {
       work.missing += 1;
       const name = await context.state.songName(file.id);
       if (name !== null && work.names.length < NAMED) work.names.push(name);
     }
     work.at += 1;
+    work.failures = 0;
   } while (context.left > 0);
   if (work.at >= listed.length) {
     work.list += 1;

@@ -47,6 +47,8 @@ export interface BackupWork {
   /** Older backups being removed, and how far into the first one. */
   dropped: string[];
   removed: number;
+  /** Storages that failed every retry once: their other errors are not retried. */
+  failing: string[];
   swept: string[];
   /** A restore to run once this backup is safe. */
   then?: RestoreWork;
@@ -68,12 +70,24 @@ export interface RestoreWork {
   skipped: number;
   /** Some of what could not be found, by name. */
   names: string[];
+  failing: string[];
   /** Why it stopped part way. The station is then incomplete until a restore finishes. */
   stopped?: string;
   failures: number;
 }
 
 export type Work = BackupWork | RestoreWork;
+
+/**
+ * A song storage that did not answer. Thrown on, so the step is tried again, until the last try: then the file counts
+ * as not there, so one dead storage cannot stop the rest. A host's own request limit says nothing about the file and
+ * is always tried again.
+ */
+export function giveUpOn(work: Work, target: string, lastTry: boolean, error: unknown): void {
+  const limit = /too many subrequests/i.test(error instanceof Error ? error.message : String(error));
+  if (limit || (!lastTry && !work.failing.includes(target))) throw error;
+  if (!work.failing.includes(target)) work.failing.push(target);
+}
 
 export const newBackup = (id: string, preset: BackupPreset, then?: RestoreWork): BackupWork => ({
   kind: "backup",
@@ -91,12 +105,13 @@ export const newBackup = (id: string, preset: BackupPreset, then?: RestoreWork):
   bytes: 0,
   dropped: [],
   removed: 0,
+  failing: [],
   swept: [],
   failures: 0,
   ...(then === undefined ? {} : { then }),
 });
 
-export const newRestore = (id: string, keepUser: string): RestoreWork => ({ kind: "restore", id, keepUser, phase: "check", piece: 0, list: 0, at: 0, missing: 0, skipped: 0, names: [], failures: 0 });
+export const newRestore = (id: string, keepUser: string): RestoreWork => ({ kind: "restore", id, keepUser, phase: "check", piece: 0, list: 0, at: 0, missing: 0, skipped: 0, names: [], failing: [], failures: 0 });
 
 export async function putJson(bucket: BackupBucket, key: string, value: unknown): Promise<void> {
   await bucket.put(key, new TextEncoder().encode(JSON.stringify(value)), "application/json");

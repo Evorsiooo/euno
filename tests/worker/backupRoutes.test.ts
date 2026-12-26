@@ -1,92 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createApp } from "../../worker/app";
-import { parseAppConfig } from "../../worker/config";
-import { adminCookie, build, cookieOf, finish, hashOf, meta, MP3, PASSWORD, send, SESSION, SETUP, start, type Built } from "./support/uploadRig";
-
-/** A backup storage kept in memory, answering the signed requests the app makes. */
-function fakeS3() {
-  const objects = new Map<string, Uint8Array>();
-  let down = false;
-  const fetch = async (url: string, init: RequestInit): Promise<Response> => {
-    if (down) return new Response(null, { status: 500 });
-    const key = decodeURIComponent(new URL(url).pathname.slice("/backups/".length));
-    if (init.method === "PUT") {
-      objects.set(key, new Uint8Array(init.body as Uint8Array));
-      return new Response(null);
-    }
-    if (init.method === "DELETE") {
-      objects.delete(key);
-      return new Response(null, { status: 204 });
-    }
-    const found = objects.get(key);
-    if (found === undefined) return new Response(null, { status: 404 });
-    return new Response(init.method === "HEAD" ? null : (found as Uint8Array<ArrayBuffer>), { headers: { "content-length": String(found.length) } });
-  };
-  return { objects, fetch, break: (value: boolean) => void (down = value) };
-}
-
-const TARGET = { endpointUrl: "https://s3.example.com", region: "auto", bucket: "backups", accessKeyId: "key", secretAccessKey: "very-secret" };
-
-function rig() {
-  const t = build();
-  const s3 = fakeS3();
-  Object.assign(t.services, {
-    publicFetch: s3.fetch,
-    storageFetch: async (url: string, init: RequestInit) => {
-      await t.storage.putFromPresignedUrl(url, init.body as Uint8Array, new Headers(init.headers).get("content-type") ?? "");
-      return new Response(null);
-    },
-  });
-  const app = createApp(t.services, parseAppConfig({ SESSION_SECRET: SESSION, SETUP_CODE: SETUP }));
-  const call: Built["call"] = (method, path, cookie, body) =>
-    app.request(`https://euno.test${path}`, { method, headers: { "content-type": "application/json", ...(cookie === undefined ? {} : { cookie }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-  return { ...t, call, s3 };
-}
-type Rig = ReturnType<typeof rig>;
-
-async function upload(t: Rig, admin: string, n: number, title: string) {
-  const [file] = await start(t, admin, [{ hash: hashOf(n), bytes: MP3.length, kind: "mp3" }]);
-  await send(t, file!, MP3);
-  const [done] = await finish(t, admin, [meta(file!.uploadId!, { title })]);
-  return done!.trackId!;
-}
-
-interface View {
-  storage: { bucket: string; usable: boolean } | null;
-  progress: { kind: string; phase: string; missing?: number; names?: string[] } | null;
-  error: string | null;
-  backups: { id: string; preset: string; files: number; beforeRestore: boolean }[] | null;
-}
-const view = async (t: Rig, admin: string) => (await t.call("GET", "/api/admin/backups", admin)).json<View>();
-
-/** Steps until nothing is under way, as the Backups page does. */
-async function run(t: Rig, admin: string): Promise<View> {
-  for (let i = 0; i < 200; i += 1) {
-    await t.call("POST", "/api/admin/backups/step", admin, {});
-    const now = await view(t, admin);
-    if (now.progress === null || now.progress.phase === "done") return now;
-  }
-  throw new Error("never finished");
-}
-
-async function connected() {
-  const t = rig();
-  const admin = await adminCookie(t);
-  // No backups of their own: each test asks for the ones it needs.
-  await t.services.settings.save("backups", { ...(await t.services.settings.get("backups")), everyHours: 0 });
-  expect((await t.call("POST", "/api/admin/backups/storage", admin, TARGET)).status).toBe(200);
-  const id = await upload(t, admin, 1, "Kept song");
-  return { t, admin, id };
-}
-
-async function backUp(t: Rig, admin: string, preset: "full" | "light") {
-  expect((await t.call("POST", "/api/admin/backups/start", admin, { preset })).status).toBe(200);
-  return run(t, admin);
-}
-
-const songKey = async (t: Rig) => String((await t.db.query<{ object_key: string }>("SELECT object_key FROM stored_objects")).rows[0]?.object_key);
-const titles = async (t: Rig) => (await t.db.query<{ title: string }>("SELECT title FROM tracks ORDER BY title")).rows.map((row) => row.title);
-const pooled = (t: Rig) => [...t.s3.objects.keys()].filter((key) => key.startsWith("files/"));
+import { backUp, connected, pooled, rig, run, songKey, TARGET, titles, upload, view } from "./support/backupRig";
+import { adminCookie, cookieOf, MP3, PASSWORD } from "./support/uploadRig";
 
 describe("backups", () => {
   it("copies songs in a full backup, leaves them in a light one, and never writes a key or secret", async () => {
@@ -175,8 +89,11 @@ describe("backups", () => {
   it("makes a backup on its own when one is due, one visit after another", async () => {
     const { t, admin } = await connected();
     await t.services.settings.save("backups", { ...(await t.services.settings.get("backups")), visitSeconds: 1, everyHours: 1, requestsPerStep: 500 });
-    // The visit after any admin request starts it.
-    for (let i = 0; i < 20 && (await view(t, admin)).backups!.length === 0; i += 1) await new Promise((done) => setTimeout(done, 100));
+    // The visit after any other admin request starts it.
+    for (let i = 0; i < 20 && (await view(t, admin)).backups!.length === 0; i += 1) {
+      await t.call("GET", "/api/admin/ping", admin);
+      await new Promise((done) => setTimeout(done, 100));
+    }
     expect((await view(t, admin)).backups).toHaveLength(1);
   });
 
@@ -273,12 +190,9 @@ describe("backups", () => {
     await backUp(t, admin, "full");
     const old = pooled(t)[0]!;
     await upload(t, admin, 2, "Second");
-    // The new file cannot be read once.
-    const read = t.storage.readRange.bind(t.storage);
-    let failures = 1;
-    t.storage.readRange = async (...args) => {
-      if (failures-- > 0) throw new Error("blip");
-      return read(...args);
+    // The new file cannot be read.
+    t.storage.readRange = async () => {
+      throw new Error("gone");
     };
     const after = await backUp(t, admin, "full");
     expect(after.backups).toMatchObject([{ left: 1, files: 2 }]);
@@ -292,7 +206,10 @@ describe("backups", () => {
     await run(t, admin);
     await t.services.settings.save("backups", { ...(await t.services.settings.get("backups")), everyHours: 1, visitSeconds: 1, requestsPerStep: 500 });
     await t.db.execute("UPDATE backup_job SET last_started_utc_ms = 0");
-    for (let i = 0; i < 60 && (await view(t, admin)).backups!.length < 3; i += 1) await new Promise((done) => setTimeout(done, 100));
+    for (let i = 0; i < 60 && (await view(t, admin)).backups!.length < 3; i += 1) {
+      await t.call("GET", "/api/admin/ping", admin);
+      await new Promise((done) => setTimeout(done, 100));
+    }
     expect((await view(t, admin)).backups!.length).toBeGreaterThanOrEqual(3);
   });
 
@@ -319,5 +236,28 @@ describe("backups", () => {
     const head = t.storage.head.bind(t.storage);
     t.storage.head = async (target, key) => (key.startsWith("backups/checks/") ? { targetId: target, key, bytes: 2, etag: null, contentType: null } : head(target, key));
     expect((await t.call("POST", "/api/admin/backups/storage", admin, TARGET)).status).toBe(400);
+  });
+
+  it("tries again when a song storage does not answer, and does not call the file missing", async () => {
+    const { t, admin } = await connected();
+    const first = (await backUp(t, admin, "light")).backups![0]!.id;
+    const head = t.storage.head.bind(t.storage);
+    let failures = 2;
+    t.storage.head = async (target, key) => {
+      if (key.startsWith("audio/") && failures-- > 0) throw new Error("Too many subrequests.");
+      return head(target, key);
+    };
+    await t.call("POST", "/api/admin/backups/restore", admin, { id: first });
+    expect((await run(t, admin)).progress).toMatchObject({ phase: "done", missing: 0 });
+  });
+
+  it("keeps the storages connected now when it restores", async () => {
+    const { t, admin } = await connected();
+    await t.db.execute("INSERT INTO storage_targets (id, name, endpoint_url, region, bucket, public_base_url, access_key_id, secret_sealed, soft_cap_bytes, priority, enabled, created_at_utc_ms) VALUES ('added-1', 'Old', 'https://a.example.com', 'auto', 'songs', 'https://m.example.com', 'k', 'then', 1, 1, 0, 1)");
+    const first = (await backUp(t, admin, "light")).backups![0]!.id;
+    await t.db.execute("UPDATE storage_targets SET secret_sealed = 'now'");
+    await t.call("POST", "/api/admin/backups/restore", admin, { id: first });
+    await run(t, admin);
+    expect((await t.db.query("SELECT secret_sealed FROM storage_targets")).rows).toEqual([{ secret_sealed: "now" }]);
   });
 });

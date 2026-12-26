@@ -103,6 +103,8 @@ export function createBackupEngine(deps: BackupDeps) {
   /** Where backups go may have been made a song storage since it was connected: looked at as each one starts. */
   async function refuseShared(context: StepContext, work: Work): Promise<void> {
     if (work.kind !== "backup" || work.table > 0 || work.pieces.length > 0) return;
+    // The check asks every storage up to twice.
+    context.spend(2 + 2 * ((await context.storage?.listTargets())?.length ?? 0));
     if (await sharedWithSongs(context.bucket, (await deps.state.storage())?.bucket ?? "", context.storage, deps.newId())) throw new CannotRestore("The backup storage is also a song storage. Connect another one.");
   }
 
@@ -127,7 +129,7 @@ export function createBackupEngine(deps: BackupDeps) {
     }
   }
 
-  function contextFor(settings: BackupSettings, target: BackupBucket): StepContext {
+  function contextFor(settings: BackupSettings, target: BackupBucket, work: Work): StepContext {
     const context: StepContext = {
       bucket: target,
       storage: deps.storage,
@@ -140,6 +142,10 @@ export function createBackupEngine(deps: BackupDeps) {
       fileTimeoutMs: settings.fileSeconds * 1_000,
       fetchFn: deps.fetchFn,
       now: deps.now,
+      // Counted already for this step, see `advance`.
+      get lastTry() {
+        return work.failures >= settings.attempts;
+      },
       left: settings.requestsPerStep,
       spend: (requests) => void (context.left -= requests),
     };
@@ -158,7 +164,7 @@ export function createBackupEngine(deps: BackupDeps) {
       const work = read((await deps.state.job()).state);
       if (work === null || !active(work)) return;
       // Stops well before the step could be taken over.
-      await advance(contextFor(settings, target), work, settings.attempts, ticket, started + (settings.stepSeconds * 1_000) / 3);
+      await advance(contextFor(settings, target, work), work, settings.attempts, ticket, started + (settings.stepSeconds * 1_000) / 3);
     } finally {
       await deps.state.release(ticket);
     }
