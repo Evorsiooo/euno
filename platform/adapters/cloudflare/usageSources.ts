@@ -45,6 +45,13 @@ export const CLOUDFLARE_USAGE_SOURCES: readonly UsageSource[] = [
   },
 ];
 
+/** What RealtimeKit voice counts, for a host that is not Cloudflare. Call once per registry. */
+export function declareCloudflareVoiceUsage(registry: MetricRegistry): void {
+  for (const source of CLOUDFLARE_USAGE_SOURCES) {
+    if (source.provider === CLOUDFLARE_VOICE_PROVIDER) registry.declare(source);
+  }
+}
+
 /** Declares what the Cloudflare adapters count. Call once per registry. */
 export function declareCloudflareUsage(registry: MetricRegistry): void {
   for (const source of CLOUDFLARE_USAGE_SOURCES) {

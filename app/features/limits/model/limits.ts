@@ -17,7 +17,16 @@ export type Row = {
 export type Boxes = { readonly soft: string; readonly hard: string; readonly on: boolean };
 export type Switches = { readonly limitsEnabled: boolean; readonly protectionEnabled: boolean; readonly cacheSeconds: string; readonly flushIntervalSeconds: string };
 export type Draft = { readonly switches: Switches; readonly rows: Readonly<Record<string, Boxes>> };
-export type Preset = { readonly id: string; readonly name: string; readonly checkedOn: string; readonly sourceUrl: string };
+export type Preset = {
+  readonly id: string;
+  readonly name: string;
+  readonly checkedOn: string;
+  readonly sourceUrl: string;
+  /** Every number of the plan is the one in force now. */
+  readonly inUse: boolean;
+  /** A voice plan for a service this site has no keys for. */
+  readonly voiceNotSetUp: boolean;
+};
 type Bounds = { readonly min?: number; readonly max?: number };
 export type Ranges = { readonly cacheSeconds: Bounds | undefined; readonly flushIntervalSeconds: Bounds | undefined };
 export type Usage = { readonly rows: readonly Row[]; readonly presets: readonly Preset[]; readonly draft: Draft; readonly shipped: Switches | null; readonly ranges: Ranges };
@@ -84,13 +93,28 @@ function boundsOf(range: unknown): Bounds | undefined {
 }
 
 /** Reads `GET /api/admin/usage`; null when the answer has another shape. */
+const VOICE_PROVIDERS: ReadonlySet<string> = new Set(["cloudflare", "daily", "livekit"]);
+
+function presetsOf(body: unknown): readonly Preset[] {
+  const setUp = field(body, "voiceProviders");
+  const missing = (provider: string): boolean => VOICE_PROVIDERS.has(provider) && Array.isArray(setUp) && !setUp.includes(provider);
+  return list(field(body, "presets")).map((p) => ({
+    id: text(field(p, "id")),
+    name: text(field(p, "name")),
+    checkedOn: text(field(p, "checkedOn")),
+    sourceUrl: text(field(p, "sourceUrl")),
+    inUse: field(p, "inUse") === true,
+    voiceNotSetUp: missing(text(field(p, "provider"))),
+  }));
+}
+
 export function parseUsage(body: unknown): Usage | null {
   const rows = field(body, "overview", "rows");
   const settings = field(body, "overview", "settings");
   if (!Array.isArray(rows) || settings === undefined) return null;
   const stored = new Map(list(field(body, "limits")).map((limit) => [idOf({ provider: text(field(limit, "provider")), metric: text(field(limit, "metric")) }), limit]));
   const parsed = rows.map((entry: unknown) => rowOf(entry, stored));
-  const presets = list(field(body, "presets")).map((p) => ({ id: text(field(p, "id")), name: text(field(p, "name")), checkedOn: text(field(p, "checkedOn")), sourceUrl: text(field(p, "sourceUrl")) }));
+  const presets = presetsOf(body);
   const shipped = field(body, "defaults");
   const ranges = { cacheSeconds: boundsOf(field(body, "ranges", "cacheSeconds")), flushIntervalSeconds: boundsOf(field(body, "ranges", "flushIntervalSeconds")) };
   return { rows: parsed, presets, ranges, shipped: shipped === undefined ? null : switchesOf(shipped), draft: { switches: switchesOf(settings), rows: Object.fromEntries(parsed.map((row) => [idOf(row), boxesOf(stored.get(idOf(row)), row)])) } };

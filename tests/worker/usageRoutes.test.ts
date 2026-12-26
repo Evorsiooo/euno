@@ -49,7 +49,7 @@ const json = (method: string, body: unknown) => ({ method, headers: { "content-t
 const REQUESTS: readonly (readonly [string, string, unknown])[] = [
   ["GET", "/api/admin/usage", undefined],
   ["PUT", "/api/admin/usage", {}],
-  ["POST", "/api/admin/usage/preset", { presetId: "cloudflare-workers-free" }],
+  ["POST", "/api/admin/usage/preset", { presetIds: ["cloudflare-workers-free"] }],
 ];
 const call = (app: Hono<{ Bindings: Bindings }>, [method, path, body]: readonly [string, string, unknown]) =>
   app.request(`http://localhost${path}`, body === undefined ? { method } : json(method, body));
@@ -130,10 +130,10 @@ describe("admin usage routes behaviour", () => {
   it("POST preset applies editable limits explicitly, and answers 404 for an unknown preset", async () => {
     const { app, settingsStore } = build(admin);
     expect(await settingsStore.listLimits()).toEqual([]);
-    const res = await call(app, ["POST", "/api/admin/usage/preset", { presetId: "cloudflare-d1-free" }]);
+    const res = await call(app, ["POST", "/api/admin/usage/preset", { presetIds: ["cloudflare-d1-free"] }]);
     expect(await res.json()).toEqual({ ok: true, applied: 2 });
     expect((await settingsStore.listLimits()).map((l) => l.metric).sort()).toEqual(["db.rows_read", "db.rows_written"]);
-    const missing = await call(app, ["POST", "/api/admin/usage/preset", { presetId: "nope" }]);
+    const missing = await call(app, ["POST", "/api/admin/usage/preset", { presetIds: ["nope"] }]);
     expect(missing.status).toBe(404);
     expect(await missing.json()).toEqual({ ok: false, error: { code: "NOT_FOUND", message: "Not found" } });
   });

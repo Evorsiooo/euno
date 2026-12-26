@@ -94,6 +94,8 @@ export function makeLibraryRuntime(deps: LibraryDeps): LibraryRuntime {
       // A retry waits until no upload link made before the delete can still write the same file.
       const now = deps.now();
       const unused = await deps.store.remove(ids, now, now + (await deps.settings()).uploadLinkSeconds * 1_000);
+      // Covers first: audio that is not removed here is tried again later, a cover is not.
+      await deps.pictures?.removeMany("track_cover", ids);
       const gone: string[] = [];
       for (const object of unused) {
         if (deps.storage === null) continue;
@@ -106,7 +108,6 @@ export function makeLibraryRuntime(deps: LibraryDeps): LibraryRuntime {
         }
       }
       await deps.store.forgetObjects(gone);
-      await deps.pictures?.removeMany("track_cover", ids);
     },
   };
 }
