@@ -3,7 +3,7 @@ import { IconButton } from "../../../shared/ui/button";
 import { cx } from "../../../shared/ui/cx";
 import { Cover } from "../../../shared/ui/media";
 import { TextField } from "../../../shared/ui/field";
-import { SaveBar } from "../../../shared/ui/save-bar";
+import { SaveBar, Seen } from "../../../shared/ui/save-bar";
 import { Notice } from "../../../shared/ui/notice";
 import { Switch } from "../../../shared/ui/toggle";
 import { CUE_FIELDS, cueProblem, cuesFromTexts, cueText, lengthText, type CueKey } from "../model/cues";
@@ -111,11 +111,11 @@ function Form({ track, maxTagLength, onSaved, onDirty }: FormProps) {
             <TextField key={key} label={label} name={key} inputMode="decimal" autoComplete="off" value={cues[key]} onChange={(e) => setCues({ ...cues, [key]: e.target.value })} />
           ))}
         </div>
-        {tried && cueError !== undefined ? <Notice tone="error">{cueError}</Notice> : null}
+        {tried && cueError !== undefined ? <Seen><Notice tone="error">{cueError}</Notice></Seen> : null}
       </fieldset>
       <Switch label="Jingle" checked={isJingle} onCheckedChange={setIsJingle} />
       <Switch label="Allow loop mix" checked={allowLoopMix} onCheckedChange={setAllowLoopMix} />
-      {action.outcome === null ? null : action.outcome.kind === "ok" ? <Notice tone="synced">Changes saved.</Notice> : <Notice tone="error">{editMessage(action.outcome)}</Notice>}
+      {action.outcome === null ? null : <Seen>{action.outcome.kind === "ok" ? <Notice tone="synced">Changes saved.</Notice> : <Notice tone="error">{editMessage(action.outcome)}</Notice>}</Seen>}
       <SaveBar
         guarded
         dirty={boxes.dirty}

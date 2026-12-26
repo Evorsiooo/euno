@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button } from "./button";
 import { ResultNotice, type SaveResult } from "./result-notice";
 import { useUnsavedForm } from "./unsaved";
@@ -70,7 +70,10 @@ export function SaveDock() {
   const all = [...parts.values()];
   const open = all.filter((part) => part.dirty || part.saving);
   const saving = open.some((part) => part.saving);
-  const blocked = open.find((part) => part.blocked === true);
+  // A form that cannot be saved yet does not stop the others; it stays in the bar.
+  const ready = open.filter((part) => part.dirty && part.blocked !== true);
+  const stuck = saving || (ready.length === 0 && open.some((part) => part.blocked === true));
+  const why = open.find((part) => part.blocked === true)?.describedBy;
   const result = said(all, open);
   const shown = open.length > 0 || result !== null;
   return (
@@ -86,11 +89,25 @@ export function SaveDock() {
           <Button variant="quiet" className="shrink-0 whitespace-nowrap" onClick={() => open.forEach((part) => part.onDiscard())} disabled={saving} focusableWhenDisabled>
             Discard
           </Button>
-          <Button variant="primary" className="shrink-0 whitespace-nowrap" onClick={() => open.filter((part) => part.dirty).forEach((part) => part.submit())} disabled={saving || blocked !== undefined} focusableWhenDisabled aria-describedby={blocked?.describedBy}>
+          <Button variant="primary" className="shrink-0 whitespace-nowrap" onClick={() => ready.forEach((part) => part.submit())} disabled={stuck} focusableWhenDisabled aria-describedby={why}>
             {saving ? "Saving" : "Save changes"}
           </Button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** A save's own message, brought into view: the button that caused it is in the bar, which may be far from it. */
+export function Seen({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Braces matter: a newer browser returns a promise here, which an effect must not hand back.
+    box.current?.scrollIntoView({ block: "nearest" });
+  }, []);
+  return (
+    <div ref={box} className="min-w-0 scroll-mb-20">
+      {children}
     </div>
   );
 }

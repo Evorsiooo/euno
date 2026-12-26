@@ -143,7 +143,7 @@ A box marked **(no phase named)** had no phase in the documents, or was promised
 - [x] One next step highlighted; a failed check shows on its own line; "Setup is complete." announced; "Show setup checklist" in the page menu (UX5.1, R pr-59) Built.
 - [x] Overview: on air now (mode, DJ, track) (UX5.1) (no phase named) Built.
 - [x] Overview: warnings (limit near cap, voice paused, storage nearly full) (UX5.1) (no phase named) Built; "nearly full" is the Storage page setting (starting value 90 percent).
-- [x] Overview: quick links (Upload tracks, Go to Studio) (UX5.1) (no phase named) Built.
+- [x] Overview: quick links (Upload tracks, Go to Studio) (UX5.1) (no phase named) Built. "Upload tracks" removed again in Phase 6 (note 6).
 
 #### Admin pages with no step until now
 - [x] Limits and usage page: storage, database, requests, voice against limits, "estimated by Euno", edit and switch off, plan presets with source and date (UX6.7, ADR3.5)
@@ -359,7 +359,7 @@ Checked screen by screen on 2026-12-22 against the [layout rules](design-guide.m
 - [x] **Schedule** (the schedule calendar): the grid matches, blocks name their DJs, and the line under the page bar opens the Studio when a hosted show is on or next.
 - [x] **DJs and users** (the people table): initials in the rows; the row opens the account.
 - [x] **History** (a table page): filters in the page bar (on their own row under it on narrow screens). No cover art: the history answer carries none.
-- [x] **Settings pages** (settings with a save bar): one floating bar with Discard and Save appears once something has changed.
+- [x] **Settings pages** (settings with a save bar): one bar with Discard and Save appears once something has changed (docked at the foot of the window since Phase 6, note 4).
 - [x] **Audit log** (a table page): filters in the page bar (on their own row under it on narrow screens).
 
 ## Phase 5: Built-in Optional Modules
@@ -413,7 +413,7 @@ Testing notes, 2026-12-26. The owner approved building all of them with the reco
 - [ ] **2. "Use these limits":** nothing shows which plan is in use. Proposed: mark a plan whose numbers match the current limits.
 - [ ] **3. Choosing plans:** one button per plan. Wanted: a "select all free plans" or similar. Proposed: a tick box per plan, one confirm.
 - [ ] **4. Save bar:** its styling is out of place, it sits at the end of its own form (mid-page on short pages), and some parts have their own save button (station logo, added storage, track editor, playlist editor, studio replays, some modules). Built: one bar per page, docked at the foot of the window; dialogs keep their own buttons. The logo and added storage parts move onto it with items 13 and 7.
-- [ ] **5. Load times:** first load of the public Home took about 3.3 s to show what is playing (measured 2026-12-26 from the US; the database is in Western Europe). Causes: one now-playing answer makes many database calls in turn, and hashed app files are sent with `max-age=0`. Built: the Auto-DJ reads the library in two queries instead of up to nine, Cloudflare Smart Placement is on, and hashed files are cached for a year. Still to measure on the live site after a redeploy.
+- [ ] **5. Load times:** first load of the public Home took about 3.3 s to show what is playing (measured 2026-12-26 from the US; the database is in Western Europe). Causes: one now-playing answer makes many database calls in turn, and hashed app files are sent with `max-age=0`. Built: the Auto-DJ reads the library in two queries instead of up to nine, Cloudflare Smart Placement is on, and a browser keeps hashed files for a day, then reuses them while it checks again. Still to measure on the live site after a redeploy.
 - [ ] **6. "Upload tracks" on Admin Overview:** the owner sees no sense in it; it repeats the setup step and the Library ([ux-spec 5.1](ux-spec.md)). Proposed: remove it.
 - [ ] **7. Storage:** can the main storage and added storages be one thing, set on the website? The main one's keys are host secrets; nothing technically requires that. Proposed: one list, keys typed on the Storage page and stored sealed (weaker than host secrets when the session secret is the generated one).
 - [ ] **8. Plans by host:** the site does not fit the plan list to where it is hosted; all five show everywhere. Proposed: show the plans that fit the host. Free or paid stays the owner's choice.

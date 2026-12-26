@@ -86,7 +86,6 @@ function Details({ trackId, track, onChange }: { trackId: string; track: Track; 
         />
         <TextField label="Record label" value={label} maxLength={200} onChange={(e) => (setLabel(e.target.value), setNote(null))} />
         <SaveBar
-          guarded
           dirty={isrc !== track.isrc || label !== track.label}
           saving={busy}
           blocked={badIsrc}

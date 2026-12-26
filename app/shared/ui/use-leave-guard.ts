@@ -40,6 +40,8 @@ export function useLeaveGuard(dirty: boolean, ask: (leave: () => void) => void, 
     };
     const hold = (event: Event) => {
       const carryOn = (event as CustomEvent<(() => void) & { to?: string }>).detail;
+      // Another guard is already asking: one question is enough.
+      if (event.defaultPrevented) return;
       // A move that stays here passes; `moved` notes where it went.
       if (carryOn.to !== undefined && stays(carryOn.to)) return;
       event.preventDefault();

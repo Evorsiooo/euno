@@ -6,7 +6,7 @@ import { Button } from "../../../app/shared/ui/button";
 import { ConfirmDialog } from "../../../app/shared/ui/dialog";
 import { TextField } from "../../../app/shared/ui/field";
 import { Skeleton } from "../../../app/shared/ui/loading";
-import { SaveBar } from "../../../app/shared/ui/save-bar";
+import { SaveBar, Seen } from "../../../app/shared/ui/save-bar";
 import { SelectField } from "../../../app/shared/ui/select";
 import { Checkbox } from "../../../app/shared/ui/toggle";
 import { EVENT_LABELS, EVENTS, type Kind, type WebhookEvent } from "../events";
@@ -62,6 +62,7 @@ function lastResult({ lastOk, lastStatus, lastAtUtcMs }: Address): string {
 function Row({ entry, milestones, changed }: { entry: Address; milestones: boolean; changed: () => void }) {
   const [events, setEvents] = useState<ReadonlySet<WebhookEvent>>(() => new Set(entry.events));
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const dirty = events.size !== entry.events.length || entry.events.some((event) => !events.has(event));
@@ -76,7 +77,10 @@ function Row({ entry, milestones, changed }: { entry: Address; milestones: boole
         changed();
       })
       .catch(() => setNote("That did not work. Try again."))
-      .finally(() => setBusy(false));
+      .finally(() => {
+        setBusy(false);
+        setSaving(false);
+      });
   };
   return (
     <li aria-label={name} className="flex min-w-0 flex-col gap-2 border-b border-line py-3">
@@ -85,11 +89,12 @@ function Row({ entry, milestones, changed }: { entry: Address; milestones: boole
       <form
         onSubmit={(event) => {
           event.preventDefault();
+          setSaving(true);
           run(() => send(PATH, "PUT", { id: entry.id, events: [...events] }), () => "Saved.");
         }}
       >
         <EventChoices chosen={events} onChange={setEvents} milestones={milestones} />
-        <SaveBar dirty={dirty} saving={busy && dirty} blocked={events.size === 0} result={null} onDiscard={() => setEvents(new Set(entry.events))} />
+        <SaveBar dirty={dirty} saving={saving} blocked={events.size === 0} result={null} onDiscard={() => setEvents(new Set(entry.events))} />
       </form>
       <div className="flex min-w-0 flex-wrap gap-2">
         <Button disabled={busy} onClick={() => run(() => send(`${PATH}/test`, "POST", { id: entry.id }), (body) => (field(body, "delivered") === true ? "The test message arrived." : "The test message did not arrive. Check the address."))}>
@@ -99,7 +104,7 @@ function Row({ entry, milestones, changed }: { entry: Address; milestones: boole
           Remove
         </Button>
       </div>
-      <p role="status" className="text-caption font-semibold text-fg empty:hidden">{note}</p>
+      <p role="status" className="text-caption font-semibold text-fg empty:hidden">{note === null ? null : <Seen key={note}>{note}</Seen>}</p>
       <ConfirmDialog
         open={asking}
         onOpenChange={setAsking}
