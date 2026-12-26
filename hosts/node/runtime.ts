@@ -98,14 +98,16 @@ export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntim
   declareCloudflareVoiceUsage(registry);
   declareDailyUsage(registry);
   declareLiveKitUsage(registry);
-  declareUsage(registry, [...STORAGE_USAGE_SOURCES, ...LIBSQL_USAGE_SOURCES, ...NODE_USAGE_SOURCES]);
+  // A database file on this machine has no plan to run out of, so its rows are not counted or shown.
+  const hosted = databaseFile(databaseAt.url) === null;
+  declareUsage(registry, [...STORAGE_USAGE_SOURCES, ...(hosted ? LIBSQL_USAGE_SOURCES : []), ...NODE_USAGE_SOURCES]);
   const usage = createUsageRuntime({
     registry,
     store: coordinator,
     presets: [...CLOUDFLARE_VOICE_PRESETS, ...DAILY_USAGE_PRESETS, ...LIVEKIT_USAGE_PRESETS],
     log,
     openDatabase: (recorder) => {
-      countRows = (read, written) => {
+      if (hosted) countRows = (read, written) => {
         recorder.recordUsage("db.rows_read", LIBSQL_PROVIDER, read);
         recorder.recordUsage("db.rows_written", LIBSQL_PROVIDER, written);
       };

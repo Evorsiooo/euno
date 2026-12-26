@@ -25,6 +25,14 @@ export function InstallSetup({ state, onChanged }: { state: InstallState; onChan
       </Section>
     );
   }
+  if (state.kind === "github") {
+    return (
+      <Section title="Installing from Admin" description="On. This page installs updates and modules into your station's repository.">
+        <Ready ready={state.ready} />
+        <ConnectionForms ids={["stationRepository"]} onChanged={onChanged} />
+      </Section>
+    );
+  }
   return (
     <Section title="Installing from Admin" description="Off until you add a key. It lets this page install updates and modules into your station's repository.">
       <ol className="flex min-w-0 list-decimal flex-col gap-2 pl-5 break-anywhere">
@@ -37,7 +45,6 @@ export function InstallSetup({ state, onChanged }: { state: InstallState; onChan
         <li>In your repository, open Settings, Actions, General and allow actions. A check runs only when you install something.</li>
         <li>Save the repository and the key here.</li>
       </ol>
-      <Ready ready={state.ready} />
       <ConnectionForms ids={["stationRepository"]} onChanged={onChanged} />
     </Section>
   );

@@ -73,6 +73,14 @@ describe("Node host runtime", { timeout: 30_000 }, () => {
     expect(lease.acquired).toBe(true);
   });
 
+  it("does not count or show database rows when the database is a file on this machine", async () => {
+    const runtime = await start();
+    const { registry } = runtime.services.usage;
+    expect(registry.get({ provider: "libsql", metric: "db.rows_read" })).toBeUndefined();
+    expect(registry.get({ provider: "node", metric: "http.requests" })).toBeDefined();
+    expect((await runtime.app.fetch(new Request("https://euno.test/api/health"))).status).toBe(200);
+  });
+
   it("keeps files on its own disk, beside the database, when no S3 storage is set", async () => {
     const url = freshDatabaseUrl();
     const runtime = await start({ DATABASE_URL: url });
