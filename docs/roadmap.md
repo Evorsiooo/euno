@@ -110,7 +110,7 @@ A box marked **(no phase named)** had no phase in the documents, or was promised
 - [x] Audit log screen with date and person filters, "by AI" mark, retention setting (UX6.10)
 - [x] Station page: name, tagline, time zone, request time limit (the limit is under Advanced) (UX6.1)
 - [x] Station logo upload, shown in the top bar (UX6.1, F2, H library-rest)
-- [x] Appearance page: hue, strength, default theme, measured contrast, refused if unreadable (UX6.2) UNKNOWN: how a browser maps an out-of-range colour (blue hues at the highest strength); a real-browser pixel check would settle it.
+- [x] Appearance page: theme colours for light and dark, default light or dark, contrast check, refused if unreadable (UX6.2) UNKNOWN: how a browser maps an out-of-range colour (blue hues at the highest strength); a real-browser pixel check would settle it.
 - [x] Appearance: preview of the whole Public Home (UX6.2) Built: the Home shown with the unsaved look under the Appearance form.
 - [x] Typography presets in Appearance (F5, ADR5.4) (no phase named) Built: Standard, Plain and Device lettering.
 - [x] Homepage page: block switch and order, custom links (at most 12, http or https) (UX6.3)
@@ -418,13 +418,13 @@ Testing notes, 2026-12-26. The owner approved building all of them with the reco
 - [ ] **7. Storage:** can the main storage and added storages be one thing, set on the website? The main one's keys are host secrets; nothing technically requires that. Proposed: one list, keys typed on the Storage page and stored sealed (weaker than host secrets when the session secret is the generated one).
 - [ ] **8. Plans by host:** the site does not fit the plan list to where it is hosted; all five show everywhere. Proposed: show the plans that fit the host. Free or paid stays the owner's choice.
 - [ ] **9. Alignment:** headers with filters or tools are 57 px high and the sidebar's top row 56 px (Live, Library, Schedule, DJs and users, History, Audit log, at 1280 px).
-- [ ] **10. Admin and Studio look alike:** only the menu and the account links differ. Proposed: a clear label at the top of the sidebar and a different sidebar shade.
+- [x] **10. Admin and Studio look alike:** a label under the station name (Admin or Studio) and a darker Admin side menu.
 - [ ] **11. Too many settings:** 349 fields in 38 groups. Wanted: presets for every set of settings, each explained in a sentence or two. Proposed: fields folded under the presets.
-- [ ] **12. Accent colour:** two sliders. Wanted: a real colour picker of Euno's own, not the browser's. Proposed: colour square, hue strip and hex box, keeping the readability check.
-- [ ] **13. Logo variants:** one logo, shown only in the sidebar and phone header. Wanted: several variants. Proposed: square icon and wide logo, each with an optional dark version.
-- [ ] **14. Default favicon:** there is none.
-- [ ] **15. Themes:** only the accent can be changed. Wanted: themes covering all colours, the owner's own or ready-made ones.
-- [ ] **16. Dark mode:** harsh white around embeds, dropdowns and similar. Found: dropdowns, fields and the Appearance page's preview frame have a light grey outline (`line-strong`, 60% lightness) that reads as white on dark; the embedded player follows the visitor's device, so it is a light box on a dark site seen from a light device. Proposed: faint lines around frames, a softer field style that stays visible, and check the open dropdown list on a real device.
+- [x] **12. Accent colour:** Euno's own picker (colour square, hue strip, hex box) on every theme colour.
+- [x] **13. Logo variants:** square and wide logos, each with an optional dark one (ux-spec 6.1).
+- [x] **14. Default favicon:** Euno's own icon; a station's square logo replaces it.
+- [x] **15. Themes:** six ready-made themes, or the owner's own colours for light and dark (ux-spec 6.2).
+- [x] **16. Dark mode:** softer field outlines, and Chromium with a mouse draws dropdown lists in the station's colours. Other browsers keep their own list, and the embedded player still follows its own theme setting (Advanced).
 - [ ] **Public site redesign:** it must look like a good webradio, not the admin interface applied to it. Admin and Studio keep the current look.
 - [ ] **DJ Desk redesign:** look and layout much closer to Mixxx, with real CD or platter style decks. Step one is research into what Mixxx actually looks like.
 

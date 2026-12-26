@@ -36,7 +36,7 @@
   --color-surface-muted: light-dark(oklch(95.5% 0.006 90deg), oklch(24.5% 0.004 80deg));
 
   /* The Admin side menu: a step darker than the Studio's, so the two are told apart at a glance. */
-  --color-side-admin: color-mix(in oklab, var(--color-side), var(--color-fg) 5%);
+  --color-side-admin: color-mix(in srgb, var(--color-side), var(--color-fg) 5%);
 
   /* Secondary and quiet buttons: surface fill, hover tone step. */
   --color-control: light-dark(oklch(100% 0 0deg), oklch(21% 0.004 80deg));

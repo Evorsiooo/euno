@@ -136,7 +136,7 @@ export function themeProblems(colors: ThemeColors): readonly ThemeProblem[] {
   return THEME_MODES.flatMap((mode) => {
     if (Object.keys(colors[mode]).length === 0) return [];
     const p = paletteOf(colors, mode);
-    const fills = { ...p, adminSide: mixHex(p.side, p.text, 0.06) };
+    const fills = { ...p, adminSide: mixHex(p.side, p.text, 0.05) };
     return PAIRS.filter(([text, on]) => hexContrast(p[text], fills[on]) < 4.5).map(([text, on]) => ({ mode, text, on }));
   });
 }
