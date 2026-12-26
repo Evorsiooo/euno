@@ -185,6 +185,9 @@ async function cachedAnswer<TBindings>(deps: RouteRuntimeDeps<TBindings>, key: s
 /**
  * What to answer without running the handler: the stored answer, or else the refusal of a visitor over the route's
  * miss limit. Null when the handler should run.
+ *
+ * A signed-in caller that asks past its own stored copy (`Cache-Control: no-cache`, as a screen does after saving) is
+ * not given the stored answer either, so it sees what it saved; the new answer then replaces the stored one.
  */
 export async function storedOrRefused<TBindings>(
   key: string | null,
@@ -194,7 +197,8 @@ export async function storedOrRefused<TBindings>(
   bindings: TBindings,
   deps: RouteRuntimeDeps<TBindings>,
 ): Promise<Response | null> {
-  const hit = await cachedAnswer(deps, key);
+  const asksFresh = principal !== null && (request.headers.get("cache-control")?.includes("no-cache") ?? false);
+  const hit = asksFresh ? null : await cachedAnswer(deps, key);
   if (hit !== null || policy.mode !== "cacheable-read" || policy.onMiss === undefined) return hit;
   return enforceRateLimit(policy.onMiss, request, principal, bindings, deps);
 }

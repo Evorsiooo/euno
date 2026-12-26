@@ -10,7 +10,8 @@ export function useFavicon(logoUrl: string | null, logoDarkUrl: string | null): 
     // The tab bar follows the device, not the page, so the device's setting picks the picture.
     const device = window.matchMedia("(prefers-color-scheme: dark)");
     const show = () => {
-      const url = (device.matches ? logoDarkUrl : null) ?? logoUrl;
+      // A dark logo is used only beside a light one.
+      const url = device.matches && logoUrl !== null ? (logoDarkUrl ?? logoUrl) : logoUrl;
       if (url === null) link.setAttribute("type", "image/svg+xml");
       else link.removeAttribute("type");
       link.setAttribute("href", url ?? BUILT_IN);

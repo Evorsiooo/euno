@@ -23,7 +23,7 @@ export function ShellLabel({ shell }: { shell: "public" | "studio" | "admin" }) 
  * The station at the head of the menu: its wide logo alone (the name is its description), or its square logo, if it has
  * one, beside the name. The square picture is decoration, as the name says who it is.
  */
-export function StationBrand({ station, label }: { station: StationSettings; label: ReactNode }) {
+export function StationBrand({ station, label, labelled }: { station: StationSettings; label: ReactNode; labelled: boolean }) {
   const { name, logoUrl, logoDarkUrl, wideLogoUrl, wideLogoDarkUrl } = station;
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -32,7 +32,8 @@ export function StationBrand({ station, label }: { station: StationSettings; lab
         {wideLogoUrl === null ? (
           <p className="min-w-0 font-display text-title font-bold break-anywhere">{name}</p>
         ) : (
-          <Picture light={wideLogoUrl} dark={wideLogoDarkUrl} alt={name} className="h-8 max-w-full object-contain object-left" />
+          // Smaller above the Admin or Studio label, so the row stays as high as the page's own bar.
+          <Picture light={wideLogoUrl} dark={wideLogoDarkUrl} alt={name} className={`${labelled ? "h-5" : "h-8"} max-w-full object-contain object-left`} />
         )}
         {label}
       </div>

@@ -29,7 +29,7 @@ describe("cache key of public reads", () => {
 });
 
 describe("shared answer store for public reads", () => {
-  function cached(cacheControl = "public, max-age=5", failing = false) {
+  function cached(cacheControl = "public, max-age=5", failing = false, signedIn = false) {
     let runs = 0;
     const store = new Map<string, Response>();
     const cache: ResponseCache = {
@@ -43,7 +43,7 @@ describe("shared answer store for public reads", () => {
       handler: ({ input }) => { runs += 1; return Response.json({ ok: true, channelId: input.channelId ?? null }); },
     });
     const deps: RouteRuntimeDeps<B> = {
-      authenticate: async () => ({ authenticated: false, principal: null }),
+      authenticate: async () => (signedIn ? { authenticated: true, principal: { userId: "u", role: "admin" } as never } : { authenticated: false, principal: null }),
       checkRateLimit: async () => ({ allowed: true, remaining: 1, resetAtUtcMs: Date.now() }),
       recheckPrincipal: async (p) => p, resolveHttpPolicy: async () => POLICY, deriveActorKey: async () => "k",
       responseCache: cache,
@@ -61,6 +61,20 @@ describe("shared answer store for public reads", () => {
     expect(a).toEqual({ ok: true, channelId: "a" });
     await t.app.request("http://localhost/api/c?channelId=a&junk=2");
     expect(t.runs()).toBe(2);
+  });
+
+  it("reads anew for a signed-in caller that asks past its own copy, and never for a visitor", async () => {
+    const fresh = { headers: { "cache-control": "no-cache" } };
+    const admin = cached(undefined, false, true);
+    await admin.app.request("http://localhost/api/c");
+    await admin.app.request("http://localhost/api/c");
+    expect(admin.runs()).toBe(1);
+    await admin.app.request("http://localhost/api/c", fresh);
+    expect(admin.runs()).toBe(2);
+    const visitor = cached();
+    await visitor.app.request("http://localhost/api/c");
+    await visitor.app.request("http://localhost/api/c", fresh);
+    expect(visitor.runs()).toBe(1);
   });
 
   it("counts a miss limit only when the stored answer is missed, and refuses before the handler runs", async () => {
