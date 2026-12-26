@@ -17,7 +17,11 @@ const usage = {
   limits: [{ scope: "site", provider: "cloudflare-workers", metric: "http.requests", softLimit: 80_000, hardLimit: 100_000, enabled: true }],
   defaults: { limitsEnabled: true, protectionEnabled: true, cacheSeconds: 30, flushIntervalSeconds: 10 },
   ranges: { cacheSeconds: { min: 0, max: 86_400 }, flushIntervalSeconds: { min: 1, max: 86_400 } },
-  presets: [{ id: "cloudflare-free", name: "Cloudflare free plan", provider: "cloudflare-workers", checkedOn: "2026-12-10", sourceUrl: "https://developers.cloudflare.com/workers/platform/limits/" }],
+  presets: [
+    { id: "cloudflare-free", name: "Cloudflare free plan", provider: "cloudflare-workers", checkedOn: "2026-12-10", sourceUrl: "https://developers.cloudflare.com/workers/platform/limits/", inUse: true },
+    { id: "daily-free", name: "Daily, free plan", provider: "daily", checkedOn: "2026-12-11", sourceUrl: "https://www.daily.co/pricing/webrtc-infrastructure", inUse: false },
+  ],
+  voiceProviders: ["cloudflare"],
 };
 
 async function mock(page: Page): Promise<unknown[]> {
@@ -65,13 +69,18 @@ test("names a timing's range on leaving the box, and resets how limits work", as
   expect(sent).toEqual([]);
 });
 
-test("a plan is applied only after asking", async ({ page }) => {
+test("ticked plans are applied together, only after asking", async ({ page }) => {
   const sent = await mock(page);
   await openPage(page, "/admin/settings/limits", { width: 375 }, "dark");
-  await page.getByRole("button", { name: "Use these limits" }).click();
+  await expect(page.getByText("In use")).toHaveCount(1);
+  await expect(page.getByText("Voice service not set up on this site.")).toBeVisible();
+  const use = page.getByRole("button", { name: "Use these limits" });
+  await expect(use).toHaveAttribute("aria-disabled", "true");
+  await page.getByRole("checkbox", { name: "Select all free plans" }).click();
+  await use.click();
   expect(sent).toEqual([]);
   await page.getByRole("alertdialog").getByRole("button", { name: "Use these limits" }).click();
-  await expect.poll(() => sent).toEqual([{ presetId: "cloudflare-free" }]);
+  await expect.poll(() => sent).toEqual([{ presetIds: ["cloudflare-free", "daily-free"] }]);
 });
 
 for (const theme of THEMES) {

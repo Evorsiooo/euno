@@ -51,6 +51,9 @@ export function makeTrash(deps: TrashDeps): Trash {
     // A retry waits until no upload link made before the delete can still write the same file.
     const now = deps.now();
     const { trackIds, unused } = await deps.store.purge(ids, now, now + (await deps.uploadLinkSeconds()) * 1_000);
+    // Covers first: audio that is not removed here is tried again later, a cover is not. Only the pictures of songs
+    // that are gone: a song restored meanwhile keeps its own.
+    if (trackIds.length > 0) await deps.pictures?.removeMany("track_cover", trackIds);
     const gone: string[] = [];
     for (const object of unused) {
       if (deps.storage === null) continue;
@@ -63,8 +66,6 @@ export function makeTrash(deps: TrashDeps): Trash {
       }
     }
     await deps.store.forgetObjects(gone);
-    // Only the pictures of songs that are gone: a song restored meanwhile keeps its own.
-    if (trackIds.length > 0) await deps.pictures?.removeMany("track_cover", trackIds);
     return trackIds.length;
   }
 

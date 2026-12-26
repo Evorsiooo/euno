@@ -24,7 +24,7 @@ export const GROUPS: Readonly<Record<string, readonly [title: string, about: str
   schedule: ["Schedule", "How many shows there may be and what the public page lists."],
   accounts: ["Accounts", "Rules for usernames, passwords and reset codes."],
   security: ["Security", "Sign-in sessions and other protections."],
-  storage: ["File storage", "Upload and clean-up limits."],
+  storage: ["File storage", "When storage counts as full."],
   trash: ["Song trash", "How long a deleted song can be put back."],
   backups: ["Backups", "When the station is backed up and how much each step does."],
   audit: ["Audit log", "How long entries are kept."],

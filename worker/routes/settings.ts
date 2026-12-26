@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { hasPermission } from "../../platform/contracts";
-import { SERVER_GROUP, SETTINGS_GROUPS, SETTINGS_GROUP_KEYS, publicCacheControl, type SettingsGroup, type SettingsGroupKey, type SettingsOf } from "../../platform/settings";
+import { SERVER_GROUP, SETTINGS_GROUPS, SETTINGS_GROUP_KEYS, presetsOf, publicCacheControl, type SettingsGroup, type SettingsGroupKey, type SettingsOf } from "../../platform/settings";
 import type { ImageRouteServices, ImageRuntime } from "./images";
 import { STATION_LOGO_OWNER } from "../../core";
 import { routeRateLimit } from "./rateLimitSeed";
@@ -67,7 +67,7 @@ function createGroupRoutes<TBindings>(
 }
 
 /**
- * `GET /api/admin/settings-form`: what each group holds (field kinds, ranges and seed defaults), so the Advanced and
+ * `GET /api/admin/settings-form`: what each group holds (field kinds, ranges, seed defaults and ready-made choices), so the Advanced and
  * Studio defaults pages can draw their forms without knowing any number themselves. It carries no saved values.
  */
 function createFormRoute<TBindings>(): RegisteredRoute<TBindings> {
@@ -76,7 +76,7 @@ function createFormRoute<TBindings>(): RegisteredRoute<TBindings> {
   const describe = () =>
     SETTINGS_GROUP_KEYS.map((key) => {
       const schema = z.toJSONSchema(SETTINGS_GROUPS[key].schema as z.ZodType<unknown>, { unrepresentable: "any" });
-      return { key, fields: schema.properties ?? {}, defaults: SETTINGS_GROUPS[key].defaults };
+      return { key, fields: schema.properties ?? {}, defaults: SETTINGS_GROUPS[key].defaults, presets: presetsOf(key) };
     });
   return defineRoute({
     method: "GET",

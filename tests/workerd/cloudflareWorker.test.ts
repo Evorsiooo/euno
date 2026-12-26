@@ -20,11 +20,18 @@ const server = createTestHarness({
         main: "./hosts/cloudflare/worker.ts",
         compatibility_date: "2026-11-23",
         compatibility_flags: ["nodejs_compat"],
-        vars: { R2_PUBLIC_URL: "https://files.example.test", SETUP_CODE: "a setup code" },
+        vars: {
+          SETUP_CODE: "a setup code",
+          // An older install's storage settings: copied to the Storage page on the first start.
+          R2_PUBLIC_URL: "https://files.example.test",
+          R2_ACCOUNT_ID: "0123456789abcdef",
+          R2_BUCKET_NAME: "media",
+          R2_ACCESS_KEY_ID: "key",
+          R2_SECRET_ACCESS_KEY: "secret",
+        },
         define: { __EUNO_MODULES_ENABLED__: "true" },
         assets: { directory: assets, binding: "ASSETS", run_worker_first: ["/api/*"] },
         d1_databases: [{ binding: "DB", database_name: "euno-test", database_id: "00000000-0000-0000-0000-000000000000" }],
-        r2_buckets: [{ binding: "MEDIA_PRIMARY", bucket_name: "euno-test-media" }],
         durable_objects: { bindings: [{ name: "COORDINATOR", class_name: "ChannelCoordinator" }] },
         migrations: [{ tag: "v1", new_sqlite_classes: ["ChannelCoordinator"] }],
       },
@@ -53,7 +60,7 @@ describe("Cloudflare host in workerd", () => {
     expect(response.status).toBe(200);
   });
 
-  it("shows the bytes the main bucket holds among the usage sources", async () => {
+  it("copies the storage from older host settings, and shows its bytes among the usage sources", async () => {
     const setup = await server.fetch("/api/auth/setup", {
       method: "POST",
       headers: { "content-type": "application/json", origin: "http://localhost" },

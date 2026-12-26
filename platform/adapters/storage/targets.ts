@@ -16,6 +16,7 @@ type Row = {
 
 const COLUMNS: Readonly<Record<keyof StorageTargetChange, string>> = {
   name: "name",
+  publicBaseUrl: "public_base_url",
   softCapBytes: "soft_cap_bytes",
   priority: "priority",
   enabled: "enabled",

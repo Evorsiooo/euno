@@ -35,7 +35,7 @@ describe("setup checklist route", () => {
     const first = await (await t.call("GET", "/api/admin/setup", admin)).json<Items>();
     expect(first.items).toEqual([{ id: "admin", done: true }, { id: "limits", done: false }, { id: "storage", done: false }, { id: "branding", done: false }, { id: "tracks", done: false }, { id: "fallback", done: false }, { id: "broadcast", done: false }]);
     const preset = (await (await t.call("GET", "/api/admin/usage", admin)).json<{ presets: { id: string }[] }>()).presets[0];
-    expect((await t.call("POST", "/api/admin/usage/preset", admin, { presetId: preset?.id })).status).toBe(200);
+    expect((await t.call("POST", "/api/admin/usage/preset", admin, { presetIds: [preset?.id] })).status).toBe(200);
     const after = await (await t.call("GET", "/api/admin/setup", admin)).json<Items>();
     expect(after.items.find((i) => i.id === "limits")?.done).toBe(true);
   });
