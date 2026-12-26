@@ -107,12 +107,12 @@ If the station has its bot check switched on, a player of your own on another we
 
 If you run the station and another website, people signed in there can be signed in to the station without a second password.
 
-1. Set `CROSS_ORIGIN_SSO_SECRET` on the station's host (32 characters or more) and give your website's server the same value. Never put it in a web page.
+1. In the station's Admin, Settings, Advanced, open "Sign-in from your own website" and save a shared secret (32 characters or more). Give your website's server the same value. Never put it in a web page.
 2. Your server makes a JSON Web Token signed with HS256 and that secret:
 
 | Claim | Value |
 |---|---|
-| `iss`, `aud` | `euno`, `euno-api` (or your `CROSS_ORIGIN_SSO_ISSUER` and `_AUDIENCE`) |
+| `iss`, `aud` | `euno`, `euno-api` (or the issuer and audience you saved there) |
 | `sub` | your own id for the person |
 | `role` | `admin`, `dj` or `listener` |
 | `channels` | `"all"` |

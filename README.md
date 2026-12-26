@@ -100,7 +100,9 @@ It listens on port 8080 and keeps its database in `data/euno.db` and its audio a
 
 ## Settings
 
-Storage is set up on the site. Other secrets and connections are set on the host. All are optional, but without `SETUP_CODE` you cannot create the first admin. The full list, with voice, sign-in with another provider and bot check, is in [Settings read at start](docs/architecture/multi-host.md). A bad value stops the app from serving until you fix it.
+Keys for storage, voice, sign-in and the bot check are typed on the site and saved encrypted. Only what the site needs before it can run is set on the host. All of it is optional, but without `SETUP_CODE` you cannot create the first admin. The full list is in [Settings read at start](docs/architecture/multi-host.md). A bad value there stops the app from serving until you fix it.
+
+An older install that set voice, sign-in or bot check values on the host has them copied to the site on its first start; delete them from the host afterwards.
 
 Everything else (names, colours, limits, timings) is changed in Admin, Settings.
 

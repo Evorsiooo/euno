@@ -23,6 +23,7 @@ import {
   type ProviderUsage,
   type VoiceGroup,
 } from "../model/voice";
+import { ConnectionForms } from "../../../entities/connections/connection-forms";
 import { useGroupRules, type GroupRules } from "../../../entities/settings/useDescribed";
 import { NumberField, numberProblem } from "../../../shared/ui/number-field";
 import { ResetDefaults } from "../../../shared/ui/reset-defaults";
@@ -177,7 +178,7 @@ function Form({
       >
         {order.length === 0 ? (
           <EmptyState title="No voice provider yet">
-            DJs can talk live once a voice provider is set up. Add its keys where the station is hosted, then reload this page.
+            DJs can talk live once a voice service is set up under Voice services, below.
           </EmptyState>
         ) : (
           <ul aria-label="Voice providers" className="flex min-w-0 flex-col">
@@ -262,7 +263,7 @@ function Form({
 
 /** The Admin "Voice" settings page (ux-spec 6.5): provider order, allowances, switch points and what happens when one runs out. */
 export function VoiceScreen() {
-  const { load, reload, saving, result, save, clearResult } =
+  const { load, reload, refresh, saving, result, save, clearResult } =
     useVoiceSettings();
   const rules = useGroupRules("voice");
   return (
@@ -272,15 +273,22 @@ export function VoiceScreen() {
       reload={reload}
     >
       {(value) => (
-        <Form
-          rules={rules}
-          group={value.group}
-          providers={value.providers}
-          saving={saving}
-          result={result}
-          onEdit={clearResult}
-          onSave={save}
-        />
+        <>
+          <Form
+            rules={rules}
+            group={value.group}
+            providers={value.providers}
+            saving={saving}
+            result={result}
+            onEdit={clearResult}
+            onSave={save}
+          />
+          <div className="max-w-180 min-w-0">
+            <Section title="Voice services" description="Set up one or more. Keys are saved encrypted and never shown again.">
+              <ConnectionForms ids={["voiceCloudflare", "voiceDaily", "voiceLiveKit"]} onChanged={refresh} />
+            </Section>
+          </div>
+        </>
       )}
     </SettingsPage>
   );

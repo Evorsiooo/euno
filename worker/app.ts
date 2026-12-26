@@ -18,6 +18,7 @@ import { createReplayVoice } from "./replayVoice";
 import { createPublicReplays } from "./replaysPublic";
 import { createStudioCohosts } from "./studioCohosts";
 import { createStorageAdmin } from "./storageAdmin";
+import { makeConnectionsAdmin } from "./connections";
 import { createNowPlayingRuntime } from "./nowPlaying";
 import { createDeskAir, settledHistory } from "./deskAir";
 import { createUploadRuntime } from "./libraryUpload";
@@ -86,6 +87,8 @@ export interface AppServices {
   readonly responseCache?: ResponseCache | null;
   /** Sends a storage check to its upload link. A host that takes uploads itself answers its own links here. */
   readonly storageFetch?: (url: string, init: RequestInit) => Promise<Response>;
+  /** The host's way of building the app again after a voice or sign-in service is set up. */
+  readonly connectionsChanged?: () => void;
   /** Calls an address a person typed. A host whose own `fetch` can reach a private network gives a guarded one. */
   readonly publicFetch?: (url: string, init: RequestInit) => Promise<Response>;
   /** The visitor's network address as this host sees it, or null. Used only to derive a hashed key. */
@@ -279,6 +282,13 @@ export function createApp(
   const playlists = { ...createPlaylistRuntime(services), coverUrls: async (ids: readonly string[]) => (await library.coverUrls?.(ids)) ?? new Map<string, string>() };
   const history = createPlayHistory(services);
   const storageAdmin = createStorageAdmin(services, config.session.secret);
+  const connections =
+    config.session.secret === null || accounts === null
+      ? null
+      : {
+          ...makeConnectionsAdmin(services.usage.database, config.session.secret, () => services.connectionsChanged?.()),
+          confirmPassword: (userId: string, password: string) => accounts.service.confirmPassword(userId, password),
+        };
   const replays = createReplays(services, async (id) => (await accounts?.service.describeAccount(id))?.username ?? "");
   const replayVoice = createReplayVoice(services);
   const publicReplays = createPublicReplays(services, async (ids) => (await library.coverUrls?.(ids)) ?? new Map<string, string>());
@@ -309,6 +319,7 @@ export function createApp(
     resolvePublicReplays: () => publicReplays,
     resolveStudioCohosts: () => studioCohosts,
     resolveStorageAdmin: () => storageAdmin,
+    resolveConnections: () => connections,
     resolveLibrary: () => libraryAndTimeline,
     resolvePlaylists: () => livePlaylists,
     resolveNowPlaying: () => nowPlaying,

@@ -13,7 +13,7 @@ import { declareUsage, LIBSQL_PROVIDER, LIBSQL_USAGE_SOURCES, MetricRegistry, NO
 import { BUNDLED_MIGRATIONS } from "../../platform/db/bundledMigrations";
 import { prepareConfig } from "../../worker/bootstrap";
 import { createApp, type AppBindings, type AppServices } from "../../worker/app";
-import { ConfigError, parseAppConfig, type ConfigSource } from "../../worker/config";
+import { ConfigError, parseAppConfig, type AppConfig, type ConfigSource } from "../../worker/config";
 import {
   createCleanupServices,
   createObjectStorage,
@@ -22,6 +22,7 @@ import {
   createVoiceShowService,
   createStudioSessionService,
 } from "../../worker/services";
+import { createConnectedApp, hostOnly } from "../../worker/connections";
 import { importLegacyStorage, legacyLeftovers, legacyS3Storage } from "../../worker/legacyStorage";
 import { createPublicFetch } from "./publicFetch";
 import { createMemoryResponseCache } from "./responseCache";
@@ -34,7 +35,7 @@ import { createNodeDisk, databaseFile, readPlacement } from "./storage";
  * storage added on the website.
  */
 export interface NodeRuntime {
-  readonly app: Hono<{ Bindings: AppBindings }>;
+  readonly app: Pick<Hono<{ Bindings: AppBindings }>, "fetch" | "request">;
   readonly services: AppServices;
   /** Serves the files kept on this server's disk (`/media`), or `null` when none are. */
   readonly media: ((request: Request) => Promise<Response>) | null;
@@ -69,7 +70,7 @@ function makeDatabaseFolder(url: string): void {
 
 export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntimeOptions = {}): Promise<NodeRuntime> {
   const log = options.log ?? ((detail: string) => console.error(`euno: ${detail}`));
-  const parsedConfig = parseAppConfig(source);
+  const parsedConfig = parseAppConfig(hostOnly(source));
   const databaseAt = readDatabase(source);
   const placement = readPlacement(source, databaseAt.url);
   makeDatabaseFolder(databaseAt.url);
@@ -103,13 +104,6 @@ export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntim
   });
   // First start: bring the schema up to date and make the secrets the owner did not set (shared code).
   const config = await prepareConfig({ database, config: parsedConfig, migrations: BUNDLED_MIGRATIONS, log });
-  const voiceLog = (detail: string): void => log(`voice: ${detail}`);
-  const voice = createVoiceRouter({
-    config: config.voice,
-    usage,
-    log: voiceLog,
-    ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
-  });
   // A start with no session secret set has one by now: `prepareConfig` made it.
   const disk = createNodeDisk({ placement, secret: config.session.secret ?? crypto.randomUUID(), settings: usage.settings, log });
   // Every other storage is set up on the Storage page. An older install's `S3_*` values are copied there once.
@@ -122,27 +116,56 @@ export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntim
     usage,
     ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
   });
-  const services: AppServices = {
-    coordinator,
-    usage,
-    settings: usage.settings,
-    voice,
-    voiceShows: createVoiceShowService(voice, usage, coordinator, voiceLog),
-    studioSessions: createStudioSessionService(coordinator, usage, voiceLog),
-    storage,
-    cleanup: createCleanupServices({ db: database, storage, settings: usage.settings, log }),
-    // `server.ts` overwrites this header on every request, so a visitor cannot set it.
-    clientAddress: (request) => request.headers.get(CLIENT_ADDRESS_HEADER),
-    publicFetch: createPublicFetch(),
-    responseCache: createMemoryResponseCache(async () => {
-      const server = await usage.settings.get("server");
-      return { maxEntries: server.answerCacheMaxEntries, maxBytes: server.answerCacheMaxBytes };
-    }),
-    ...(disk === null ? {} : { storageFetch: disk.fetch }),
+  const cleanup = createCleanupServices({ db: database, storage, settings: usage.settings, log });
+  const responseCache = createMemoryResponseCache(async () => {
+    const server = await usage.settings.get("server");
+    return { maxEntries: server.answerCacheMaxEntries, maxBytes: server.answerCacheMaxBytes };
+  });
+  const voiceLog = (detail: string): void => log(`voice: ${detail}`);
+  const publicFetch = createPublicFetch();
+  // Voice and sign-in services are set up on the website, so the app is built again when they change.
+  let latest: AppServices | null = null;
+  const assemble = (connected: AppConfig, connectionsChanged: () => void) => {
+    const voice = createVoiceRouter({
+      config: connected.voice,
+      usage,
+      log: voiceLog,
+      ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
+    });
+    const services: AppServices = {
+      coordinator,
+      usage,
+      settings: usage.settings,
+      voice,
+      voiceShows: createVoiceShowService(voice, usage, coordinator, voiceLog),
+      studioSessions: createStudioSessionService(coordinator, usage, voiceLog),
+      storage,
+      cleanup,
+      // `server.ts` overwrites this header on every request, so a visitor cannot set it.
+      clientAddress: (request) => request.headers.get(CLIENT_ADDRESS_HEADER),
+      publicFetch,
+      responseCache,
+      ...(disk === null ? {} : { storageFetch: disk.fetch }),
+      connectionsChanged,
+    };
+    latest = services;
+    return createApp(services, connected);
   };
+  const reloading = await createConnectedApp(source, {
+    config,
+    database,
+    checkEveryMs: async () => (await usage.settings.get("server")).storageListCacheSeconds * 1_000,
+    log,
+    assemble,
+  });
   return {
-    app: createApp(services, config),
-    services,
+    app: {
+      fetch: async (request) => (await reloading.current()).fetch(request),
+      request: async (input, init) => (await reloading.current()).request(input, init),
+    },
+    get services() {
+      return latest!;
+    },
     media: disk?.handle ?? null,
     close: async () => {
       await usage.recorder.flush();

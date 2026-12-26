@@ -65,6 +65,8 @@ const SENTENCES: Readonly<Record<AuditAction, (target: string | null) => string>
   "storage.add": (t) => `Added storage ${t ?? ""}`.trim(),
   "storage.change": () => "Changed a storage",
   "storage.remove": () => "Removed a storage",
+  "connection.save": (t) => `Changed an outside service ${t ?? ""}`.trim(),
+  "connection.remove": (t) => `Removed an outside service ${t ?? ""}`.trim(),
   "library.track_delete": (t) => `Deleted ${t ?? "some"} ${t === "1" ? "track" : "tracks"}`,
   "picture.set": (t) => `Changed ${pictureOf(t)}`,
   "picture.remove": (t) => `Removed ${pictureOf(t)}`,

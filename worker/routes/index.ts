@@ -5,6 +5,7 @@ import { createHistoryRoutes, type HistoryRouteServices } from "./history";
 import { createReplayVoiceRoutes, type ReplayVoiceRouteServices } from "./replayVoice";
 import { createReplayRoutes, type ReplayRouteServices } from "./replays";
 import { createPublicReplayRoutes, type PublicReplayRouteServices } from "./replaysPublic";
+import { createConnectionRoutes, type ConnectionRouteServices } from "./connections";
 import { createStorageRoutes, type StorageRouteServices } from "./storage";
 import { createAccountRoutes, type AccountRouteServices } from "./accounts";
 import { createAdminCleanupRoutes, type CleanupRouteServices } from "./cleanup";
@@ -36,6 +37,7 @@ export type { LibraryRouteServices, LibraryRuntime } from "./library";
 export type { PlaylistRouteServices, PlaylistRuntime } from "./playlists";
 export type { AuditRouteServices, AuditRuntime } from "./audit";
 export type { HistoryRouteServices, HistoryRuntime } from "./history";
+export type { ConnectionRouteServices, ConnectionsRuntime } from "./connections";
 export type { StorageRouteServices, StorageAdminRuntime } from "./storage";
 export type { AccountRouteServices, AccountRuntime } from "./accounts";
 export type { ExternalAuthRouteServices, ExternalAuthRuntime } from "./externalAuth";
@@ -66,6 +68,7 @@ export interface WorkerRouteServices<TBindings>
     PublicReplayRouteServices<TBindings>,
     ReplayVoiceRouteServices<TBindings>,
     StorageRouteServices<TBindings>,
+    ConnectionRouteServices<TBindings>,
     LibraryRouteServices<TBindings>,
     PlaylistRouteServices<TBindings>,
     UploadRouteServices<TBindings>,
@@ -99,6 +102,7 @@ export function createApiRoutes<TBindings>(
     ...createPublicReplayRoutes<TBindings>(services),
     ...createReplayVoiceRoutes<TBindings>(services),
     ...createStorageRoutes<TBindings>(services),
+    ...createConnectionRoutes<TBindings>(services),
     ...createSetupRoutes<TBindings>(services),
     ...createLibraryRoutes<TBindings>(services),
     ...createPlaylistRoutes<TBindings>(services),

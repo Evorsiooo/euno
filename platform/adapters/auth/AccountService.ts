@@ -209,6 +209,16 @@ export class AccountService implements AccountOperations {
     return (await this.options.users.updatePasswordHash(user.id, passwordHash)) ? "done" : "refused";
   }
 
+  /** Asked again before a change that decides who gets in. */
+  async confirmPassword(userId: string, password: string): Promise<boolean> {
+    if (userId.startsWith("sso:")) return false;
+    const policy = await this.options.policy();
+    const user = await this.options.users.findById(userId);
+    const stored = user?.passwordHash ?? (await this.getDummyHash());
+    const ok = password.length > 0 && password.length <= policy.passwordMaxLength && (await this.options.hasher.verifyPassword(password, stored));
+    return user !== null && ok;
+  }
+
   async describeAccount(userId: string): Promise<{ readonly username: string; readonly role: UserRole } | null> {
     if (userId.startsWith("sso:")) {
       return null;
