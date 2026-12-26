@@ -60,7 +60,7 @@ export function presetOf(colors: ThemeColors, presets: readonly ThemePreset[]): 
 
 /** Why a theme cannot be saved, one sentence for each pair that cannot be read. */
 export function problemText({ mode, text, on }: ThemeProblem): string {
-  return `${MODE_LABELS[mode]}: "${COLOR_LABELS[text]}" is hard to read on "${COLOR_LABELS[on]}".`;
+  return `${MODE_LABELS[mode]}: "${COLOR_LABELS[text]}" is hard to read on "${on === "adminSide" ? "Admin side menu" : COLOR_LABELS[on]}".`;
 }
 
 export const problemsOf = (colors: ThemeColors): readonly string[] => themeProblems(colors).map(problemText);

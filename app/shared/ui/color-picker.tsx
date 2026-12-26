@@ -11,7 +11,7 @@ function placeIn(event: PointerEvent<HTMLElement>): { readonly x: number; readon
   return { x: clamp((event.clientX - box.left) / box.width), y: clamp((event.clientY - box.top) / box.height) };
 }
 
-const ARROWS: Readonly<Record<string, readonly [number, number]>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+const ARROWS: Readonly<Record<string, readonly [number, number]>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1], PageUp: [0, 10], PageDown: [0, -10], Home: [-360, 0], End: [360, 0] };
 
 type AreaProps = {
   label: string;
@@ -142,7 +142,7 @@ function Panel({ label, value, onChange }: { label: string; value: string; onCha
 }
 
 /** One colour of a theme: a button that shows it, opening Euno's own picker (square, hue strip and hex box). */
-export function ColorPicker({ label, value, onChange, onReset }: { label: string; value: string; onChange: (hex: string) => void; onReset?: (() => void) | undefined }) {
+export function ColorPicker({ label, value, onChange, onReset, changed }: { label: string; value: string; onChange: (hex: string) => void; onReset: () => void; changed: boolean }) {
   const trigger = useRef<HTMLButtonElement>(null);
   return (
     <Popover.Root>
@@ -157,11 +157,10 @@ export function ColorPicker({ label, value, onChange, onReset }: { label: string
         <Popover.Positioner side="bottom" align="start" sideOffset={4} collisionPadding={8} className="z-5">
           <Popover.Popup aria-label={`${label} colour`} className="flex max-w-full flex-col gap-3 rounded-surface border border-line bg-surface p-3 shadow-overlay motion-fade data-starting-style:opacity-0 data-ending-style:opacity-0">
             <Panel label={label} value={value} onChange={onChange} />
-            {onReset === undefined ? null : (
-              <Button variant="secondary" onClick={onReset}>
-                Use the built-in colour
-              </Button>
-            )}
+            {/* Stays in place when there is nothing to undo, so focus is not lost on pressing it. */}
+            <Button variant="secondary" onClick={onReset} disabled={!changed} focusableWhenDisabled>
+              Use the built-in colour
+            </Button>
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>

@@ -1,8 +1,5 @@
-import { DEFAULT_PALETTES, NO_THEME, THEME_HEX, THEME_KEYS, THEME_MODES, paletteTokens, themeProblems, themeTokens, type Palette, type ThemeColors } from "../../../core";
+import { NO_THEME, THEME_HEX, THEME_KEYS, THEME_MODES, themeProblems, themeTokens, type Palette, type ThemeColors } from "../../../core";
 import { field } from "../session/json";
-
-/** Every colour token a theme may set. */
-const TOKEN_NAMES = Object.keys(paletteTokens(DEFAULT_PALETTES.light));
 
 /** The known, well-formed colours of an answer. A theme that could not be read is left out whole. */
 export function colorsFromAnswer(value: unknown): ThemeColors {
@@ -18,18 +15,26 @@ export function colorsFromAnswer(value: unknown): ThemeColors {
   return themeProblems(colors).length === 0 ? colors : NO_THEME;
 }
 
+const STYLE_ID = "station-theme";
+
+/** The style that sets these tokens: the light ones, then the dark ones where the device or the person asks for dark. */
+export function themeCss(colors: ThemeColors): string {
+  const tokens = [...themeTokens(colors)];
+  if (tokens.length === 0) return "";
+  const [light, dark] = [0, 1].map((at) => tokens.map(([name, pair]) => `--color-${name}: ${pair[at] ?? ""};`).join(" "));
+  // Plain values, not `light-dark()`: the build rewrites that only in style sheets, and older browsers do not know it.
+  return `:root { ${light} } @media (prefers-color-scheme: dark) { :root { ${dark} } } :root[data-theme="light"] { ${light} } :root[data-theme="dark"] { ${dark} }`;
+}
+
 /**
- * Puts a theme's colours over the built-in tokens, and takes away the ones it no longer changes. It only writes what
- * differs, so it may be called again from a watcher of the same element.
+ * Puts a theme's colours over the built-in tokens of a page, or takes them away. It only writes what differs, so it may
+ * be called again from a watcher of the same page.
  */
-export function applyColors(root: HTMLElement, colors: ThemeColors): void {
-  const tokens = themeTokens(colors);
-  for (const name of TOKEN_NAMES) {
-    const property = `--color-${name}`;
-    const pair = tokens.get(name);
-    const value = pair === undefined ? "" : `light-dark(${pair[0]}, ${pair[1]})`;
-    if (root.style.getPropertyValue(property) === value) continue;
-    if (value === "") root.style.removeProperty(property);
-    else root.style.setProperty(property, value);
-  }
+export function applyColors(page: Document, colors: ThemeColors): void {
+  const css = themeCss(colors);
+  const existing = page.getElementById(STYLE_ID);
+  if ((existing?.textContent ?? "") === css) return;
+  if (css === "") existing?.remove();
+  else if (existing === null) page.head.appendChild(Object.assign(page.createElement("style"), { id: STYLE_ID, textContent: css }));
+  else existing.textContent = css;
 }

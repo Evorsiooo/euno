@@ -34,18 +34,24 @@ describe("the theme answer", () => {
 
 describe("putting the look on the page", () => {
   function fakeRoot() {
-    const props = new Map<string, string>();
-    const style = { setProperty: (k: string, v: string) => props.set(k, v), removeProperty: (k: string) => props.delete(k), getPropertyValue: (k: string) => props.get(k) ?? "" };
-    return { props, root: { style, dataset: {} as Record<string, string | undefined> } };
+    let style: { id: string; textContent: string; remove: () => void } | null = null;
+    const ownerDocument = {
+      getElementById: () => style,
+      createElement: () => ({ id: "", textContent: "", remove: () => (style = null) }),
+      head: { appendChild: (element: NonNullable<typeof style>) => (style = element) },
+    };
+    return { css: () => style?.textContent ?? "", root: { ownerDocument, dataset: {} as Record<string, string | undefined> } };
   }
 
-  it("sets the changed colours and takes them away again", () => {
-    const { props, root } = fakeRoot();
+  it("sets the changed colours in plain values and takes them away again", () => {
+    const { css, root } = fakeRoot();
     applyAppearance({ ...STATION_FALLBACK, colors: { light: { accent: "#123456" }, dark: {} } }, root as unknown as HTMLElement);
-    expect(props.get("--color-accent")).toBe("light-dark(#123456, #7bc14e)");
-    expect(props.has("--color-canvas")).toBe(false);
+    expect(css()).toContain(':root[data-theme="light"] { --color-accent: #123456;');
+    expect(css()).toContain(':root[data-theme="dark"] { --color-accent: #7bc14e;');
+    expect(css()).not.toContain("light-dark(");
+    expect(css()).not.toContain("--color-canvas");
     applyAppearance(STATION_FALLBACK, root as unknown as HTMLElement);
-    expect(props.size).toBe(0);
+    expect(css()).toBe("");
   });
 
   it("forces a chosen theme and leaves the device to decide for system", () => {

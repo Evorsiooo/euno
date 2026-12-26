@@ -54,7 +54,7 @@ Anything not listed here for V1 is **out of V1 scope** until it is approved and 
   - Volume and mute, quality level, and an optional **"Are you still listening?"** pause set by the station.
   - Has loading, empty (station not set up), filled and recoverable-error states.
 - **Customizable Public Station Pages:**
-  - **Station Home:** Customizable station branding (name, logo, tagline, Light/Dark + station accent via `station.tokens.css`), toggleable/ordered content blocks (Now Playing hero, Up Next lookahead, Recent Play History excluding Jingle Mode items, Live Show banner, custom links/info).
+  - **Station Home:** Customizable station branding (name, logo, tagline, light and dark theme colours set in Admin), toggleable/ordered content blocks (Now Playing hero, Up Next lookahead, Recent Play History excluding Jingle Mode items, Live Show banner, custom links/info).
   - **Schedule View:** Upcoming shows and recurring blocks rendered in the visitor's local timezone with live/on-air highlight and show/host descriptions.
   - **Show Replays View:** published replays of live shows: the recorded voice plays in time over the music. Listeners can jump between tracks unless the station or that replay has jumping switched off.
 - **Embeds & External-Site Integration:**

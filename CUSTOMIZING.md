@@ -8,7 +8,7 @@ Admin settings cover the name, logos, tagline, theme colours for light and dark,
 
 ## Colour
 
-`app/styles/station.tokens.css` holds the accent hue and strength. They set the built-in theme's accent; a colour saved in Admin replaces it. The ready-made themes and `core/color/theme.ts` hold the same default green as hex.
+`app/styles/station.tokens.css` holds the accent hue and strength. They set the built-in theme's accent; a colour saved in Admin replaces it. Once other colours are changed in Admin, the accent comes from there too. The ready-made themes and `core/color/theme.ts` hold the same default green as hex.
 
 ## Your own styles
 

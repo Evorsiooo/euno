@@ -90,6 +90,9 @@
 
 /* The open list of a dropdown in our own colours with a faint line, where the browser lets a page draw it (Chromium); the
    others keep their own list. Elsewhere the list is the system's, which puts a light frame round it on dark. */
+
+/* Touch devices keep their own picker, which is made for fingers. */
+@media (pointer: fine) {
 @supports (appearance: base-select) {
   select,
   ::picker(select) {
@@ -118,6 +121,7 @@
   select option:is(:hover, :focus, :checked) {
     background: var(--color-control-hover);
   }
+}
 }
 
 /* A settings page: the list of settings pages in its own column under the page bar (tablet width up). */

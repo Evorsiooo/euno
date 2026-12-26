@@ -62,21 +62,21 @@ function strongLine(p: Palette): string {
 /** Hover goes away from the label on the fill, so the label only gets easier to read. */
 const hovered = (fill: string): string => mixHex(fill, readableOn(fill) === "#000000" ? "#ffffff" : "#000000", 0.14);
 
-/** A quiet tint of a signal colour on the panel, as much as keeps the text and the signal readable on it. */
-function tint(p: Palette, colour: string): string {
-  for (let amount = 0.12; amount > 0.02; amount -= 0.02) {
-    const soft = mixHex(p.panel, colour, amount);
-    if (hexContrast(colour, soft) >= 4.5 && hexContrast(p.text, soft) >= 4.5) return soft;
+/** `over` laid on the panel, as much of it (up to `amount`) as keeps each of these colours readable on the result. */
+function shade(p: Palette, over: string, amount: number, readers: readonly string[]): string {
+  for (let step = amount; step > 0.005; step -= 0.01) {
+    const mixed = mixHex(p.panel, over, step);
+    if (readers.every((colour) => hexContrast(colour, mixed) >= 4.5)) return mixed;
   }
   return p.panel;
 }
 
 function signal(name: string, p: Palette, colour: string): Readonly<Record<string, string>> {
-  return { [name]: colour, [`${name}-fg`]: readableOn(colour), [`${name}-soft`]: tint(p, colour) };
+  return { [name]: colour, [`${name}-fg`]: readableOn(colour), [`${name}-soft`]: shade(p, colour, 0.12, [colour, p.text, p.muted]) };
 }
 
 function accentTokens(p: Palette): Readonly<Record<string, string>> {
-  return { accent: p.accent, "accent-hover": hovered(p.accent), "accent-fg": readableOn(p.accent), "accent-soft": mixHex(p.panel, p.accent, 0.14) };
+  return { accent: p.accent, "accent-hover": hovered(p.accent), "accent-fg": readableOn(p.accent), "accent-soft": shade(p, p.accent, 0.14, [p.text, p.muted]) };
 }
 
 /** Every colour token (the names in tokens.css without `--color-`) for one full palette. */
@@ -85,9 +85,9 @@ export function paletteTokens(p: Palette): Readonly<Record<string, string>> {
     canvas: p.canvas,
     surface: p.panel,
     side: p.side,
-    "surface-muted": mixHex(p.panel, p.text, 0.05),
+    "surface-muted": shade(p, p.text, 0.05, [p.text, p.muted]),
     control: p.panel,
-    "control-hover": mixHex(p.panel, p.text, 0.08),
+    "control-hover": shade(p, p.text, 0.08, [p.text, p.muted]),
     fg: p.text,
     "fg-muted": p.muted,
     line: p.line,
@@ -119,11 +119,12 @@ export function themeTokens(colors: ThemeColors): ReadonlyMap<string, readonly [
   return new Map(Object.keys(light).map((name) => [name, [light[name] ?? "", dark[name] ?? ""] as const]));
 }
 
-export type ThemeProblem = { readonly mode: ThemeMode; readonly text: ThemeKey; readonly on: ThemeKey };
+/** `adminSide` is the Admin menu, a step from the side menu towards the text (tokens.css). */
+export type ThemeProblem = { readonly mode: ThemeMode; readonly text: ThemeKey; readonly on: ThemeKey | "adminSide" };
 
 /** Text colours and what they are written on. Each pair needs 4.5 to 1. */
-const PAIRS: readonly (readonly [ThemeKey, ThemeKey])[] = [
-  ...(["text", "muted"] as const).flatMap((text) => (["canvas", "panel", "side"] as const).map((on) => [text, on] as const)),
+const PAIRS: readonly (readonly [ThemeKey, ThemeProblem["on"]])[] = [
+  ...(["text", "muted"] as const).flatMap((text) => (["canvas", "panel", "side", "adminSide"] as const).map((on) => [text, on] as const)),
   ...(["onAir", "synced", "warn", "error"] as const).flatMap((text) => (["canvas", "panel"] as const).map((on) => [text, on] as const)),
   // The strong button must stand out from the page, and doubles as the fill of checked boxes.
   ["ink", "canvas"],
@@ -135,7 +136,8 @@ export function themeProblems(colors: ThemeColors): readonly ThemeProblem[] {
   return THEME_MODES.flatMap((mode) => {
     if (Object.keys(colors[mode]).length === 0) return [];
     const p = paletteOf(colors, mode);
-    return PAIRS.filter(([text, on]) => hexContrast(p[text], p[on]) < 4.5).map(([text, on]) => ({ mode, text, on }));
+    const fills = { ...p, adminSide: mixHex(p.side, p.text, 0.06) };
+    return PAIRS.filter(([text, on]) => hexContrast(p[text], fills[on]) < 4.5).map(([text, on]) => ({ mode, text, on }));
   });
 }
 

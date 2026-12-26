@@ -174,7 +174,7 @@ export function refreshStation(): void {
  * Puts the station's theme colours, lettering and default light or dark on the page. "System" leaves the theme to the person's device.
  */
 export function applyAppearance(settings: StationSettings, root: HTMLElement = document.documentElement, ownTheme = false): void {
-  applyColors(root, settings.colors);
+  applyColors(root.ownerDocument, settings.colors);
   if (settings.typePreset === DEFAULT_TYPE_CHOICE) delete root.dataset.type;
   else root.dataset.type = settings.typePreset;
   // The embedded player has a theme setting of its own.

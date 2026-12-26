@@ -55,7 +55,8 @@ export function LogoForm() {
     void sendAll(choices).then((done) => {
       setSaving(false);
       setResult(done.result);
-      setChoices(done.left);
+      // A picture chosen while this was running stays chosen.
+      setChoices((now) => Object.fromEntries(Object.entries(now).filter(([slot, choice]) => choices[slot as Slot] !== choice || done.left[slot as Slot] !== undefined)));
       refreshStation();
     });
   };
@@ -73,7 +74,7 @@ export function LogoForm() {
   return (
     <form onSubmit={submit} className="flex max-w-180 min-w-0 flex-col gap-4" aria-label="Station logo">
       <p className="break-anywhere text-fg-muted">
-        The square logo stands beside the station name and is the icon of the browser tab. A wide logo takes the place of both in the menu. The dark mode ones are optional.
+        The square logo stands beside the station name and is the icon of the browser tab. A wide logo takes the place of both in the menu. The dark mode ones are optional and are used only beside the light one.
       </p>
       <div className="grid min-w-0 grid-cols-1 gap-4 tablet:grid-cols-2">
         {SLOTS.map(({ slot, label, wide }) => (

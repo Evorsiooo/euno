@@ -18,13 +18,12 @@ function useObjectUrl(file: File | null): string | null {
 /** Chooses, previews or removes one picture. Nothing is sent from here: the form that holds it does that when it saves. */
 export function PictureField({ label, url, choice, onChange, wide = false }: { wide?: boolean; label: string; url: string | null; choice: PictureChoice; onChange: (choice: PictureChoice) => void }) {
   const id = useId();
-  const labelId = `${id}-label`;
   const input = useRef<HTMLInputElement>(null);
   const chosen = useObjectUrl(choice === null || choice === "remove" ? null : choice.file);
   const shown = choice === "remove" ? null : (chosen ?? url);
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <label id={labelId} htmlFor={id} className="text-caption font-semibold break-anywhere text-fg">
+      <label htmlFor={id} className="text-caption font-semibold break-anywhere text-fg">
         {label}
       </label>
       {shown === null ? null : <img src={shown} alt="" className={wide ? "h-24 w-full max-w-60 rounded-control border border-line object-contain" : "size-24 rounded-control border border-line object-cover"} />}
@@ -42,11 +41,11 @@ export function PictureField({ label, url, choice, onChange, wide = false }: { w
           if (file !== undefined) onChange({ file });
         }}
       />
-      <Button className="self-start" aria-describedby={labelId} onClick={() => input.current?.click()}>
+      <Button className="self-start" aria-label={`${shown === null ? "Choose picture" : "Change picture"}: ${label}`} onClick={() => input.current?.click()}>
         {shown === null ? "Choose picture" : "Change picture"}
       </Button>
       {shown === null ? null : (
-        <Button className="self-start" aria-label={`Remove ${label.toLowerCase()}`} onClick={() => onChange(url === null ? null : "remove")}>
+        <Button className="self-start" aria-label={`Remove picture: ${label}`} onClick={() => onChange(url === null ? null : "remove")}>
           Remove picture
         </Button>
       )}

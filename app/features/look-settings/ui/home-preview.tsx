@@ -14,11 +14,12 @@ function showTheme(page: Document, look: Appearance, mode: ThemeMode): () => voi
   const root = page.documentElement;
   const apply = () => {
     if (root.getAttribute("data-theme") !== mode) root.setAttribute("data-theme", mode);
-    applyColors(root, look.colors);
+    applyColors(page, look.colors);
   };
   apply();
   const watch = new MutationObserver(apply);
-  watch.observe(root, { attributes: true, attributeFilter: ["data-theme", "style"] });
+  watch.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+  watch.observe(page.head, { childList: true, subtree: true, characterData: true });
   return () => watch.disconnect();
 }
 

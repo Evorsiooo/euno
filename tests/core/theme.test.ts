@@ -31,7 +31,7 @@ describe("a theme", () => {
       expect([preset.id, themeProblems(preset.colors)]).toEqual([preset.id, []]);
       for (const mode of THEME_MODES) {
         const t = paletteTokens(paletteOf(preset.colors, mode)) as Record<string, string>;
-        const pairs: [string, string, number][] = [["accent-fg", "accent", 4.5], ["accent-fg", "accent-hover", 4.5], ["ink-fg", "ink", 4.5], ["line-strong", "surface", 3], ["line-strong", "canvas", 3], ["fg", "accent-soft", 4.5], ["fg", "control-hover", 4.5]];
+        const pairs: [string, string, number][] = [["accent-fg", "accent", 4.5], ["accent-fg", "accent-hover", 4.5], ["ink-fg", "ink", 4.5], ["line-strong", "surface", 3], ["line-strong", "canvas", 3], ["fg", "accent-soft", 4.5], ["fg", "control-hover", 4.5], ["fg-muted", "surface-muted", 4.5], ["fg-muted", "control-hover", 4.5], ["fg-muted", "accent-soft", 4.5]];
         for (const signal of ["on-air", "synced", "warn", "error"]) pairs.push([`${signal}-fg`, signal, 4.5], [signal, `${signal}-soft`, 4.5], ["fg", `${signal}-soft`, 4.5]);
         const low = pairs.filter(([a, b, min]) => hexContrast(t[a]!, t[b]!) < min).map(([a, b]) => `${preset.id} ${mode} ${a}/${b} ${hexContrast(t[a]!, t[b]!).toFixed(2)}`);
         expect(low).toEqual([]);
@@ -40,7 +40,17 @@ describe("a theme", () => {
   });
 
   it("names the pairs that cannot be read, only in a mode the owner changed", () => {
-    expect(themeProblems({ light: { muted: "#eeeeee" }, dark: {} }).map((p) => `${p.mode} ${p.text} ${p.on}`)).toEqual(["light muted canvas", "light muted panel", "light muted side"]);
+    expect(themeProblems({ light: { muted: "#eeeeee" }, dark: {} }).map((p) => `${p.mode} ${p.text} ${p.on}`)).toEqual(["light muted canvas", "light muted panel", "light muted side", "light muted adminSide"]);
+  });
+
+  it("keeps text readable on the shaded and tinted fills of any theme the server takes", () => {
+    for (const light of [{ muted: "#767676", canvas: "#ffffff", side: "#ffffff", accent: "#000000" }, { accent: "#000000" }, { muted: "#6a6a6a", text: "#5a5a5a", onAir: "#900000" }]) {
+      const t = paletteTokens(paletteOf({ light, dark: {} }, "light")) as Record<string, string>;
+      const accepted = themeProblems({ light, dark: {} }).length === 0;
+      for (const fill of ["surface-muted", "control-hover", "accent-soft", "on-air-soft", "synced-soft", "warn-soft", "error-soft"]) {
+        for (const text of ["fg", "fg-muted"]) if (accepted) expect(hexContrast(t[text]!, t[fill]!), `${text} on ${fill}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 
   it("always has a readable label for a fill", () => {

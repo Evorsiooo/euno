@@ -54,7 +54,8 @@ export function ThemeFields({ colors, mode, onMode, onChange }: { colors: ThemeC
                 label={COLOR_LABELS[key]}
                 value={palette[key]}
                 onChange={(hex) => onChange(withColor(colors, mode, key, hex))}
-                onReset={colors[mode][key] === undefined ? undefined : () => onChange(withColor(colors, mode, key, null))}
+                changed={colors[mode][key] !== undefined}
+                onReset={() => onChange(withColor(colors, mode, key, null))}
               />
             </li>
           ))}
