@@ -49,7 +49,11 @@ async function rows(context: StepContext, work: RestoreWork): Promise<void> {
     // Songs in the trash get their full time again: an old date would have them deleted for good at once.
     const rows = piece.table === "track_trash" ? found.map((row) => ({ ...row, deleted_at_utc_ms: context.now() })) : found;
     // A piece that needed writing row by row used many queries: the step ends there.
-    if (!(await context.tables.write(piece.table, rows))) context.spend(context.left);
+    const left = await context.tables.write(piece.table, rows);
+    if (left !== null) {
+      work.skipped += left;
+      context.spend(context.left);
+    }
   }
   work.piece += 1;
 }

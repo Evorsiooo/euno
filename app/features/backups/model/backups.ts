@@ -3,7 +3,7 @@ import { send, type Reply } from "../../../entities/http/send";
 import { field } from "../../../entities/session/json";
 
 export type BackupRow = { readonly id: string; readonly atUtcMs: number; readonly preset: "full" | "light"; readonly files: number; readonly bytes: number; readonly beforeRestore: boolean; readonly left: number };
-export type Progress = { readonly kind: "backup" | "restore"; readonly phase: string; readonly missing: number | null; readonly names: readonly string[]; readonly stopped: string | null };
+export type Progress = { readonly kind: "backup" | "restore"; readonly phase: string; readonly missing: number | null; readonly names: readonly string[]; readonly stopped: string | null; readonly skipped: number };
 export type BackupView = {
   readonly storage: { readonly endpointUrl: string; readonly bucket: string; readonly usable: boolean } | null;
   readonly progress: Progress | null;
@@ -18,9 +18,9 @@ export type BackupsState = { readonly status: "loading" } | { readonly status: "
 
 function progressOf(value: unknown): Progress | null {
   const [kind, phase, missing, names] = ["kind", "phase", "missing", "names"].map((key) => field(value, key));
-  const stopped = field(value, "stopped");
+  const [stopped, skipped] = [field(value, "stopped"), field(value, "skipped")];
   if ((kind !== "backup" && kind !== "restore") || typeof phase !== "string") return null;
-  return { kind, phase, missing: typeof missing === "number" ? missing : null, names: Array.isArray(names) ? (names as unknown[]).filter((name) => typeof name === "string") : [], stopped: typeof stopped === "string" ? stopped : null };
+  return { kind, phase, missing: typeof missing === "number" ? missing : null, names: Array.isArray(names) ? (names as unknown[]).filter((name) => typeof name === "string") : [], stopped: typeof stopped === "string" ? stopped : null, skipped: typeof skipped === "number" ? skipped : 0 };
 }
 
 function rowOf(value: unknown): BackupRow | null {

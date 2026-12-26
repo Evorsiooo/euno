@@ -113,7 +113,8 @@ export class SqlBackupState {
   /** Notes that `backupId` uses these (at most 90) copies: one query, however many. */
   async markCopied(keys: readonly string[], backupId: string): Promise<void> {
     if (keys.length === 0) return;
-    await this.db.batch(keys.map((key) => ({ sql: "INSERT OR IGNORE INTO backup_files (object_key, backup_id) VALUES (?, ?)", params: [key, backupId] })));
+    const statements = keys.map((key) => ({ sql: "INSERT OR IGNORE INTO backup_files (object_key, backup_id) VALUES (?, ?)", params: [key, backupId] }));
+    for (let at = 0; at < statements.length; at += this.db.maxBatchSize) await this.db.batch(statements.slice(at, at + this.db.maxBatchSize));
   }
 
   /** Every backup that has copies noted here. */

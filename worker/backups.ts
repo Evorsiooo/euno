@@ -59,13 +59,13 @@ export function createBackups(services: AppServices, secret: string | null): Bac
     try {
       if (target === null) return "failed";
       // Songs and backups in one place would put the backups, with their account details, in reach of anyone.
-      if (await sharedWithSongs(target, services.storage ?? null, crypto.randomUUID())) return "invalid";
+      if (await sharedWithSongs(target, record.bucket, services.storage ?? null, crypto.randomUUID())) return "invalid";
       await engine.prepare(target);
     } catch (error) {
       log(`backups: connection test failed: ${error instanceof Error ? error.message : "unknown_error"}`);
       return "failed";
     }
-    await state.setStorage(record);
+    await engine.changeStorage(record);
     return "saved";
   }
 
@@ -79,14 +79,14 @@ export function createBackups(services: AppServices, secret: string | null): Bac
       },
       list: () => engine.list(),
       connect,
-      disconnect: () => state.setStorage(null),
+      disconnect: () => engine.changeStorage(null),
       start: (preset) => engine.start(preset),
       step: async () => {
         await engine.step();
         return engine.status();
       },
       restore: (id, userId) => engine.restore(id, userId),
-      cancel: () => engine.cancel(),
+      cancel: (accept) => engine.cancel(accept),
     },
     async visit() {
       try {

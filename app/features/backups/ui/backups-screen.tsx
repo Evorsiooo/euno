@@ -25,8 +25,18 @@ function Missing({ progress }: { progress: Progress }) {
     );
   }
   const missing = progress.missing ?? 0;
-  if (missing === 0) return <Notice tone="synced">The backup is restored and every file was found.</Notice>;
+  const skipped = progress.skipped === 0 ? null : <Notice tone="warn">{progress.skipped === 1 ? "1 record" : `${progress.skipped} records`} made while that backup was being taken could not be brought back.</Notice>;
+  if (missing === 0) {
+    return (
+      <>
+        <Notice tone="synced">The backup is restored and every file was found.</Notice>
+        {skipped}
+      </>
+    );
+  }
   return (
+    <>
+      {skipped}
     <Notice tone="warn" title={`Restored. ${missing === 1 ? "1 file" : `${missing} files`} could not be found.`}>
       {progress.names.length === 0 ? (
         <p>None of them is a song.</p>
@@ -38,17 +48,19 @@ function Missing({ progress }: { progress: Progress }) {
         </ul>
       )}
     </Notice>
+    </>
   );
 }
 
 const RESTORING = new Set(["check", "clear", "rows", "files"]);
 
-function UnderWay({ backups, progress }: { backups: Backups; progress: Progress }) {
+function UnderWay({ backups, progress, usable }: { backups: Backups; progress: Progress; usable: boolean }) {
   const restore = progress.kind === "restore";
   const doing = restore && !RESTORING.has(progress.phase) ? "Backing up what is there now first" : (PHASES[progress.phase] ?? "Working");
   return (
     <Section title={restore ? "Restoring" : "Backing up"} description="Leaving this page is fine. It carries on more slowly, as the station is used.">
       <p role="status">{doing}</p>
+      {usable ? null : <Notice tone="error">The backup storage key cannot be read. Stop this, then connect the storage again.</Notice>}
       <ConfirmDialog
         trigger={<Button className="self-start">Stop</Button>}
         title={restore ? "Stop the restore?" : "Stop this backup?"}
@@ -67,25 +79,37 @@ function Report({ backups, progress }: { backups: Backups; progress: Progress })
   return (
     <>
       <Missing progress={progress} />
-      <Button className="self-start" onClick={() => void backups.act("cancel", {})}>
-        Dismiss
-      </Button>
+      {progress.stopped === null ? (
+        <Button className="self-start" onClick={() => void backups.act("cancel", {})}>
+          Dismiss
+        </Button>
+      ) : (
+        <ConfirmDialog
+          trigger={<Button variant="danger" className="self-start">Keep it as it is</Button>}
+          title="Keep the station as it is?"
+          description="Backups start again, of the station as it is now. Older good backups are removed as new ones are made."
+          confirmLabel="Keep it as it is"
+          cancelLabel="I will restore again"
+          onConfirm={() => void backups.act("cancel", { accept: true })}
+        />
+      )}
     </>
   );
 }
 
+const cannotStart = (backups: Backups, view: BackupView): boolean => backups.busy || view.storage?.usable !== true || (view.progress !== null && view.progress.stopped !== null);
+
 function Now({ backups, view }: { backups: Backups; view: BackupView }) {
   const [preset, setPreset] = useState<string>(view.preset);
-  const blocked = backups.busy || view.storage?.usable !== true || (view.progress !== null && view.progress.stopped !== null);
   const progress = view.progress;
-  if (progress !== null && running(progress)) return <UnderWay backups={backups} progress={progress} />;
+  if (progress !== null && running(progress)) return <UnderWay backups={backups} progress={progress} usable={view.storage?.usable === true} />;
   return (
     <Section title="Back up now" description={view.lastFinishedUtcMs === null ? "No backup has been made from here yet." : `Last finished ${dateTimeText(view.lastFinishedUtcMs)}.`}>
       {view.error === null ? null : <Notice tone="error">{view.error}</Notice>}
       {progress === null ? null : <Report backups={backups} progress={progress} />}
       {backups.result === null || backups.result === "ok" ? null : <Notice tone="error">{WENT_WRONG[backups.result]}</Notice>}
       <SelectField label="What to back up" name="backup-now" options={PRESETS} value={preset} onChange={(e) => setPreset(e.target.value)} />
-      <Button variant="primary" className="self-start" disabled={blocked} focusableWhenDisabled onClick={() => void backups.act("start", { preset })}>
+      <Button variant="primary" className="self-start" disabled={cannotStart(backups, view)} focusableWhenDisabled onClick={() => void backups.act("start", { preset })}>
         Back up now
       </Button>
     </Section>

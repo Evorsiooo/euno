@@ -33,15 +33,25 @@ export interface Progress {
   readonly missing?: number;
   readonly names?: readonly string[];
   readonly stopped?: string;
+  /** Records left out because what they point at was not in the backup. */
+  readonly skipped?: number;
 }
 
 function progressOf(work: Work): Progress {
   if (work.kind === "backup") return { kind: work.then === undefined ? "backup" : "restore", phase: work.phase, files: work.files };
   if (work.phase !== "done") return { kind: "restore", phase: work.phase, files: 0 };
-  return { kind: "restore", phase: "done", files: 0, missing: work.missing, names: work.names, ...(work.stopped === undefined ? {} : { stopped: work.stopped }) };
+  return { kind: "restore", phase: "done", files: 0, missing: work.missing, names: work.names, skipped: work.skipped, ...(work.stopped === undefined ? {} : { stopped: work.stopped }) };
 }
 
 const active = (work: Work): boolean => work.kind === "backup" || work.phase !== "done";
+/** What must survive a stop or a change of storage: that a restore left the station incomplete. */
+function leftover(work: Work | null): RestoreWork | null {
+  if (work?.kind !== "restore") return null;
+  if (work.stopped !== undefined) return work;
+  const halfway = work.phase !== "done" && (work.phase !== "check" || work.again === true);
+  return halfway ? stopped(work, "The restore was stopped part way. Restore again.") : null;
+}
+
 /** A restore that stopped after emptying tables. A backup of the station now would be of half a station. */
 const incomplete = (work: Work | null): boolean => work?.kind === "restore" && work.stopped !== undefined;
 /** What is left of a restore that stops now, when the tables are already touched. */
@@ -93,7 +103,7 @@ export function createBackupEngine(deps: BackupDeps) {
   /** Where backups go may have been made a song storage since it was connected: looked at as each one starts. */
   async function refuseShared(context: StepContext, work: Work): Promise<void> {
     if (work.kind !== "backup" || work.table > 0 || work.pieces.length > 0) return;
-    if (await sharedWithSongs(context.bucket, context.storage, deps.newId())) throw new CannotRestore("The backup storage is also a song storage. Connect another one.");
+    if (await sharedWithSongs(context.bucket, (await deps.state.storage())?.bucket ?? "", context.storage, deps.newId())) throw new CannotRestore("The backup storage is also a song storage. Connect another one.");
   }
 
   async function advance(context: StepContext, work: Work, attempts: number, ticket: number, deadline: number): Promise<void> {
@@ -188,11 +198,20 @@ export function createBackupEngine(deps: BackupDeps) {
       return (await begin(work)) ? "started" : "busy";
     },
 
-    /** Stops what is under way, or puts away a finished restore's report. */
-    async cancel(): Promise<void> {
-      const work = read((await deps.state.job()).state);
-      const halfway = work?.kind === "restore" && work.phase !== "done" && (work.phase !== "check" || work.again === true);
-      await deps.state.replace(halfway ? JSON.stringify(stopped(work, "The restore was stopped part way. Restore again.")) : null);
+    /**
+     * Stops what is under way, or puts away a finished restore's report. That the station is incomplete is only
+     * forgotten when the admin says to keep it as it is (`accept`).
+     */
+    async cancel(accept = false): Promise<void> {
+      const left = accept ? null : leftover(read((await deps.state.job()).state));
+      await deps.state.replace(left === null ? null : JSON.stringify(left));
+    },
+
+    async changeStorage(record: BackupStorageRecord | null): Promise<void> {
+      const left = leftover(read((await deps.state.job()).state));
+      await deps.state.setStorage(record);
+      // Also takes the ticket from a step under way, which would write the old storage's work over the new one.
+      await deps.state.replace(left === null ? null : JSON.stringify(left));
     },
 
     /** Starts the next backup when it is due, and moves work on. Called after visits. */

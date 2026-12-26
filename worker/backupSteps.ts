@@ -171,8 +171,9 @@ async function sweepPiece(context: StepContext, work: BackupWork): Promise<boole
     return work.swept.length === 0;
   }
   context.spend(1);
-  await context.bucket.delete(poolKey(key));
+  // Forgotten first: a step cut off between the two leaves a spare file, not a note of one that is gone.
   await context.state.forgetCopy(key);
+  await context.bucket.delete(poolKey(key));
   return false;
 }
 

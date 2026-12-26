@@ -235,6 +235,7 @@ describe("backups", () => {
     await t.call("POST", "/api/admin/backups/restore", admin, { id: first });
     const after = await run(t, admin);
     expect(after.progress).toMatchObject({ kind: "restore", phase: "done", missing: 0 });
+    expect(after.progress).toMatchObject({ skipped: 1 });
     expect(after.progress).not.toHaveProperty("stopped");
     expect(await titles(t)).toEqual(["Kept song"]);
     expect((await t.db.query("SELECT * FROM playlist_tracks")).rows).toEqual([]);
@@ -251,6 +252,12 @@ describe("backups", () => {
     const failed = await run(t, admin);
     expect(failed.progress).toMatchObject({ phase: "done", stopped: "That backup is not complete." });
     const safety = failed.backups!.find((backup) => backup.beforeRestore)!.id;
+    expect((await t.call("POST", "/api/admin/backups/start", admin, {})).status).toBe(409);
+    // Neither dismissing nor connecting the storage again forgets it.
+    await t.call("POST", "/api/admin/backups/cancel", admin, {});
+    await t.call("POST", "/api/admin/backups/disconnect", admin, {});
+    await t.call("POST", "/api/admin/backups/storage", admin, TARGET);
+    expect((await view(t, admin)).progress).toMatchObject({ phase: "done" });
     expect((await t.call("POST", "/api/admin/backups/start", admin, {})).status).toBe(409);
     t.s3.objects.set(piece, good);
     await t.call("POST", "/api/admin/backups/restore", admin, { id: first });
@@ -296,5 +303,21 @@ describe("backups", () => {
     t.storage.head = async (target, key) => (t.s3.objects.has(key) ? { targetId: target, key, bytes: 2, etag: null, contentType: null } : head(target, key));
     expect((await t.call("POST", "/api/admin/backups/storage", admin, TARGET)).status).toBe(400);
     expect((await view(t, admin)).storage).toBeNull();
+  });
+
+  it("starts backups again once the admin keeps a half-restored station, and refuses a folder of the songs' bucket", async () => {
+    const { t, admin } = await connected();
+    await t.services.settings.save("backups", { ...(await t.services.settings.get("backups")), attempts: 1 });
+    const first = (await backUp(t, admin, "light")).backups![0]!.id;
+    t.s3.objects.delete([...t.s3.objects.keys()].find((name) => name.startsWith(`backups/${first}/database-`))!);
+    await t.call("POST", "/api/admin/backups/restore", admin, { id: first });
+    await run(t, admin);
+    await t.call("POST", "/api/admin/backups/cancel", admin, { accept: true });
+    expect((await view(t, admin)).progress).toBeNull();
+    expect((await t.call("POST", "/api/admin/backups/start", admin, {})).status).toBe(200);
+
+    const head = t.storage.head.bind(t.storage);
+    t.storage.head = async (target, key) => (key.startsWith("backups/checks/") ? { targetId: target, key, bytes: 2, etag: null, contentType: null } : head(target, key));
+    expect((await t.call("POST", "/api/admin/backups/storage", admin, TARGET)).status).toBe(400);
   });
 });

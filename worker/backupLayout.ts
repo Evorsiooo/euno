@@ -64,6 +64,8 @@ export interface RestoreWork {
   list: number;
   at: number;
   missing: number;
+  /** Records left out because what they point at was not in the backup. */
+  skipped: number;
   /** Some of what could not be found, by name. */
   names: string[];
   /** Why it stopped part way. The station is then incomplete until a restore finishes. */
@@ -94,7 +96,7 @@ export const newBackup = (id: string, preset: BackupPreset, then?: RestoreWork):
   ...(then === undefined ? {} : { then }),
 });
 
-export const newRestore = (id: string, keepUser: string): RestoreWork => ({ kind: "restore", id, keepUser, phase: "check", piece: 0, list: 0, at: 0, missing: 0, names: [], failures: 0 });
+export const newRestore = (id: string, keepUser: string): RestoreWork => ({ kind: "restore", id, keepUser, phase: "check", piece: 0, list: 0, at: 0, missing: 0, skipped: 0, names: [], failures: 0 });
 
 export async function putJson(bucket: BackupBucket, key: string, value: unknown): Promise<void> {
   await bucket.put(key, new TextEncoder().encode(JSON.stringify(value)), "application/json");

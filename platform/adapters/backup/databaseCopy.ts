@@ -22,8 +22,10 @@ export interface TableCopy {
   read(table: string, after: number, limit: number): Promise<{ readonly rows: readonly Row[]; readonly next: number | null }>;
   /** Empties these tables. `keepUser` stays, so whoever restores stays signed in. */
   clear(tables: readonly string[], keepUser: string): Promise<void>;
-  /** `false` when some rows had to be written one by one. */
-  write(table: string, rows: readonly Row[]): Promise<boolean>;
+  /**
+   * `null` when the rows went in together; otherwise they were written one by one, and this many were left out.
+   */
+  write(table: string, rows: readonly Row[]): Promise<number | null>;
 }
 
 /** Orders tables so each comes after the ones its foreign keys name. */
@@ -97,25 +99,27 @@ export function createTableCopy(db: Database): TableCopy {
 
     async write(table, rows) {
       const first = rows[0];
-      if (first === undefined) return true;
+      if (first === undefined) return null;
       const have = await columnsOf(table);
       const columns = Object.keys(first).filter((column) => have.has(column));
-      if (columns.length === 0) return true;
+      if (columns.length === 0) return null;
       try {
         const statements = inserts(table, columns, rows, Math.max(1, Math.floor(MAX_VALUES / columns.length)));
         for (let at = 0; at < statements.length; at += db.maxBatchSize) await db.batch(statements.slice(at, at + db.maxBatchSize));
-        return true;
+        return null;
       } catch (error) {
         if (!orphaned(error)) throw error;
       }
       // The copy was taken while the station was in use, so a row may point at one made after its table was read.
       // Such a row is left out; the rest go in.
+      let left = 0;
       for (const statement of inserts(table, columns, rows, 1)) {
         await db.execute(statement.sql, statement.params).catch((error: unknown) => {
           if (!orphaned(error)) throw error;
+          left += 1;
         });
       }
-      return false;
+      return left;
     },
   };
 }

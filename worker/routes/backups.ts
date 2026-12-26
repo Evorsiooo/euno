@@ -12,7 +12,7 @@ export interface NewBackupStorage {
 }
 
 export interface BackupStatus {
-  readonly progress: { readonly kind: "backup" | "restore"; readonly phase: string; readonly files: number; readonly missing?: number; readonly names?: readonly string[]; readonly stopped?: string } | null;
+  readonly progress: { readonly kind: "backup" | "restore"; readonly phase: string; readonly files: number; readonly missing?: number; readonly names?: readonly string[]; readonly stopped?: string; readonly skipped?: number } | null;
   readonly lastFinishedUtcMs: number | null;
   readonly error: string | null;
 }
@@ -27,7 +27,8 @@ export interface BackupRuntime {
   start(preset?: BackupPreset): Promise<boolean>;
   step(): Promise<BackupStatus>;
   restore(id: string, userId: string): Promise<"started" | "busy" | "not_found">;
-  cancel(): Promise<void>;
+  /** `accept`: also forget that a stopped restore left the station incomplete. */
+  cancel(accept: boolean): Promise<void>;
 }
 
 export interface BackupRouteServices<TBindings> {
@@ -39,6 +40,7 @@ const storageSchema = z.object({ endpointUrl: z.string().trim().max(500), region
 const startSchema = z.object({ preset: z.enum(["full", "light"]).optional() }).strict();
 const restoreSchema = z.object({ id: z.string().regex(/^[A-Za-z0-9-]{1,64}$/) }).strict();
 const empty = z.object({}).strict();
+const cancelSchema = z.object({ accept: z.boolean().optional() }).strict();
 
 const answer = (body: object): Response => Response.json({ ok: true, ...body }, { headers: { "cache-control": "no-store" } });
 const unavailable = (): Response => jsonError(503, "SERVICE_UNAVAILABLE", "Service unavailable");
@@ -142,12 +144,12 @@ export function createBackupRoutes<TBindings>(services?: BackupRouteServices<TBi
       auth: { mode: "required" },
       authorize: admin,
       rateLimit: routeRateLimit("admin.backups.write"),
-      inputSchema: empty,
+      inputSchema: cancelSchema,
       audit: () => ({ action: "backups.cancel", target: null }),
-      handler: async ({ bindings }) => {
+      handler: async ({ bindings, input }) => {
         const runtime = runtimeFor(bindings);
         if (runtime === null) return unavailable();
-        await runtime.cancel();
+        await runtime.cancel(input.accept === true);
         return answer({});
       },
     }),
