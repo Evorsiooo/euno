@@ -24,13 +24,46 @@ test.describe("DJ desk", () => {
     await expect(deckA).toContainText(/0:0[2-9] played/);
     await page.getByRole("button", { name: "Deck B", exact: true }).click();
     await expect(page.getByRole("slider", { name: "Crossfader, from deck A to deck B" })).toHaveAttribute("aria-valuenow", "100");
-    await deckA.getByRole("button", { name: "Headphones only, deck A" }).click();
-    await expect(deckA.getByRole("button", { name: "Headphones only, deck A" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Load on deck A: Singer, Found song" })).toBeDisabled();
+    const headphones = page.getByRole("region", { name: "Mixer" }).getByRole("button", { name: "Headphones only, deck A" });
+    await headphones.click();
+    await expect(headphones).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("button", { name: "Simple", exact: true }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Stop the decks" }).click();
     await expect(page.getByRole("region", { name: "Add music" })).toBeVisible();
     await expect.poll(() => mock.commands).toEqual(["broadcast.start", "deck.load", "deck.play", "crossfader.set", "deck.pause"]);
     expect(errors).toEqual([]);
+  });
+
+  test("hot cues and a turned record each move the deck once, and the knobs answer the keyboard", async ({ page }) => {
+    const mock = fresh();
+    await open(page, mock);
+    await goLive(page);
+    await page.getByRole("button", { name: "DJ desk", exact: true }).click();
+    await page.getByRole("button", { name: "Load on deck A: Singer, Found song" }).click();
+    const deckA = page.getByRole("region", { name: "Deck A" });
+    await deckA.getByRole("button", { name: "Set hot cue 1, deck A" }).click();
+    await deckA.getByRole("button", { name: "Jump to hot cue 1, at 0:00, deck A" }).click();
+    await expect.poll(() => mock.commands).toEqual(["broadcast.start", "deck.load", "deck.seek"]);
+
+    const platter = deckA.locator("[data-platter]");
+    await platter.scrollIntoViewIfNeeded();
+    const box = (await platter.boundingBox())!;
+    const [x, y, r] = [box.x + box.width / 2, box.y + box.height / 2, box.width * 0.4];
+    await page.mouse.move(x + r, y);
+    await page.mouse.down();
+    // Three quarters of a turn, clockwise.
+    for (let step = 1; step <= 9; step += 1) await page.mouse.move(x + r * Math.cos((step * Math.PI) / 6), y + r * Math.sin((step * Math.PI) / 6));
+    expect(mock.commands).toHaveLength(3);
+    await page.mouse.up();
+    await expect.poll(() => mock.commands).toEqual(["broadcast.start", "deck.load", "deck.seek", "deck.seek"]);
+    await expect(deckA).toContainText("0:01 played");
+
+    const low = page.getByRole("slider", { name: "Low, A" });
+    await low.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(low).toHaveAttribute("aria-valuetext", "-1 dB");
+    await expect.poll(() => mock.commands.at(-1)).toBe("deck.eq");
   });
 
   for (const theme of THEMES) {

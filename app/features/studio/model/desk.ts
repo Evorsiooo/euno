@@ -11,7 +11,11 @@ import { screenTimings } from "../../../entities/station/timings";
 
 export const SEND_EVERY_MS = 500;
 
-export type DeskView = { readonly on: boolean; /** The decks are stopped and listeners are getting the last of the show. */ readonly ending: boolean; readonly state: StudioSnapshot; readonly tracks: DeskTracks; readonly positions: Readonly<Record<StudioDeckId, number>> };
+/** Places a DJ marked to jump back to, by track: kept in this browser for the length of the show. */
+export type HotCues = Readonly<Record<string, readonly (number | null)[]>>;
+export const HOT_CUES = 4;
+
+export type DeskView = { readonly on: boolean; readonly hot: HotCues; /** The decks are stopped and listeners are getting the last of the show. */ readonly ending: boolean; readonly state: StudioSnapshot; readonly tracks: DeskTracks; readonly positions: Readonly<Record<StudioDeckId, number>> };
 
 export type DeskDeps = {
   /** The station's pace for a moving fader, in ms. */
@@ -41,7 +45,7 @@ export function deskFromAnswer(body: unknown): { readonly snapshot: StudioSnapsh
 export function createDesk(deps: DeskDeps) {
   const now = deps.now ?? (() => Date.now());
   const listeners = new Set<() => void>();
-  let view: DeskView = { on: false, ending: false, state: createStudioSnapshot(), tracks: {}, positions: { A: 0, B: 0 } };
+  let view: DeskView = { on: false, hot: {}, ending: false, state: createStudioSnapshot(), tracks: {}, positions: { A: 0, B: 0 } };
   let mix: DeskMix | null = null;
   let timer: ReturnType<typeof setInterval> | undefined;
   /** By fader: the send that is waiting its turn. */
@@ -134,6 +138,26 @@ export function createDesk(deps: DeskDeps) {
       if (still) set({ ending: false });
       return still;
     },
+    /** Loudness of a deck as the DJ's browser has it, `0` to `1` and over. */
+    level: (deck: StudioDeckId): number => (mix === null || !view.state.decks[deck].playing ? 0 : mix.level(deck)),
+    /** Hot cue `slot`: marks here when empty, else moves the deck there. A playing deck plays on from there. */
+    hotCue(deck: StudioDeckId, slot: number): void {
+      const id = view.state.decks[deck].trackId;
+      if (id === null) return;
+      const marks = view.hot[id] ?? Array<number | null>(HOT_CUES).fill(null);
+      const at = marks[slot] ?? null;
+      if (at === null) set({ hot: { ...view.hot, [id]: marks.map((mark, index) => (index === slot ? position(deck) : mark)) } });
+      else act({ type: "deck.seek", payload: { deckId: deck, positionMs: at } });
+    },
+    clearHotCue(deck: StudioDeckId, slot: number): void {
+      const id = view.state.decks[deck].trackId;
+      if (id === null) return;
+      set({ hot: { ...view.hot, [id]: (view.hot[id] ?? []).map((mark, index) => (index === slot ? null : mark)) } });
+    },
+    /** One move to a place, sent at once: a platter let go. */
+    jump(deck: StudioDeckId, positionMs: number): void {
+      if (view.state.decks[deck].trackId !== null) act({ type: "deck.seek", payload: { deckId: deck, positionMs: Math.max(0, Math.round(positionMs)) } });
+    },
     load(deck: StudioDeckId, id: string, track: DeskTrack, cueInMs: number): void {
       set({ tracks: { ...view.tracks, [id]: track } });
       act({ type: "deck.load", payload: { deckId: deck, trackId: id, cueInMs } });
@@ -180,7 +204,7 @@ export function createDesk(deps: DeskDeps) {
       waiting.clear();
       run(false);
       mix?.stop();
-      set({ on: false, ending: false, state: createStudioSnapshot(), tracks: {}, positions: { A: 0, B: 0 } });
+      set({ on: false, hot: {}, ending: false, state: createStudioSnapshot(), tracks: {}, positions: { A: 0, B: 0 } });
     },
   };
 }

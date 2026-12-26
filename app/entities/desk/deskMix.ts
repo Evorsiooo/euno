@@ -8,18 +8,20 @@ import { studioDeckPositionAt, type StudioSnapshot } from "../../../core/studio/
 import type { StudioDeckId } from "../../../core/studio/protocolTypes";
 
 export type DeskState = Pick<StudioSnapshot, "decks" | "crossfader">;
-export type DeskTrack = { readonly url: string; readonly title: string; readonly artist: string; readonly durationMs: number; readonly gainDb: number; /** Sent with a replay, which lists and shows the songs. */ readonly coverUrl?: string | null };
+export type DeskTrack = { readonly url: string; readonly title: string; readonly artist: string; readonly durationMs: number; readonly gainDb: number; /** Sent with a replay, which lists and shows the songs. */ readonly coverUrl?: string | null; /** Known only where the desk was loaded from the Library; drawn on the desk, not used to play. */ readonly bpm?: number | null; readonly beatOffsetMs?: number | null };
 export type DeskTracks = Readonly<Record<string, DeskTrack>>;
 
 /** `HTMLMediaElement.HAVE_CURRENT_DATA`: there is sound for the current moment. */
 const HAVE_CURRENT_DATA = 2;
+/** Samples a deck's meter looks at: about a hundredth of a second. */
+const METER_SAMPLES = 512;
 /** A share of the crossfader below this is not heard at all. */
 const SILENT_SHARE = 0.001;
 /** The corner frequencies of the low and high shelves and the middle of the mid band. */
 const EQ_HZ = { low: 250, mid: 1_000, high: 4_000 } as const;
 const DECKS: readonly StudioDeckId[] = ["A", "B"];
 
-type Channel = { readonly element: HTMLAudioElement; readonly low: BiquadFilterNode; readonly mid: BiquadFilterNode; readonly high: BiquadFilterNode; readonly gain: GainNode; trackId: string | null };
+type Channel = { meter?: { readonly node: AnalyserNode; readonly samples: Float32Array<ArrayBuffer> }; readonly element: HTMLAudioElement; readonly low: BiquadFilterNode; readonly mid: BiquadFilterNode; readonly high: BiquadFilterNode; readonly gain: GainNode; trackId: string | null };
 
 export type DeskMixOptions = {
   readonly context: AudioContext;
@@ -111,7 +113,22 @@ export function createDeskMix(o: DeskMixOptions) {
     return !element.paused && element.error === null && element.readyState >= HAVE_CURRENT_DATA;
   };
 
+  /** The loudest sample of a deck just now, before its level and the crossfader. A side tap: what is heard does not pass through it. */
+  const peak = (channel: Channel): number => {
+    if (channel.meter === undefined) {
+      const node = o.context.createAnalyser();
+      node.fftSize = METER_SAMPLES;
+      channel.high.connect(node);
+      channel.meter = { node, samples: new Float32Array(METER_SAMPLES) };
+    }
+    const { node, samples } = channel.meter;
+    node.getFloatTimeDomainData(samples);
+    return samples.reduce((top, sample) => Math.max(top, Math.abs(sample)), 0);
+  };
+
   return {
+    /** How loud a deck is, `0` to `1` and over, before its own level. 0 while it is silent or not built. */
+    level: (id: StudioDeckId): number => (channels === null || channels[id].element.paused ? 0 : peak(channels[id])),
     /**
      * Brings both decks to `state` as of `nowUtcMs`, at `level` (`0` to `1`). With `cue`, only the cued decks are
      * heard, whatever the crossfader says (the DJ's headphones). True when a deck is sounding.

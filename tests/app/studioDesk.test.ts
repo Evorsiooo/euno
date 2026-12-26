@@ -55,6 +55,21 @@ describe("the DJ's desk", () => {
     expect(done).toBe(true);
   });
 
+  it("marks a hot cue without telling listeners, jumps to it as one move, and clears it", () => {
+    const t = build();
+    t.desk.hotCue("A", 0);
+    expect(t.desk.view().hot).toEqual({});
+    t.desk.load("A", "a", track, 2_000);
+    t.desk.hotCue("A", 0);
+    expect(t.desk.view().hot.a).toEqual([2_000, null, null, null]);
+    expect(t.sent.map((c) => c.type)).toEqual(["deck.load"]);
+    t.desk.jump("A", 9_000);
+    t.desk.hotCue("A", 0);
+    expect(t.sent.slice(1).map((c) => c.payload)).toEqual([{ deckId: "A", positionMs: 9_000 }, { deckId: "A", positionMs: 2_000 }]);
+    t.desk.clearHotCue("A", 0);
+    expect(t.desk.view().hot.a).toEqual([null, null, null, null]);
+  });
+
   it("keeps the headphone cue to this browser, and puts a restored desk back at the DJ's time", () => {
     const t = build();
     t.desk.cueDeck("B");

@@ -35,7 +35,7 @@ async function studioTracks(library: LibraryRuntime, tracks: readonly Track[]) {
   const covers = await library.coverUrls?.(tracks.map((t) => t.id)).catch(() => undefined);
   return tracks.map((t) => {
     const url = urls.get(t.id);
-    const shown = { id: t.id, title: t.title, artist: t.artist, durationMs: t.durationMs, cues: t.cues, isJingle: t.isJingle, integratedLufs: t.integratedLufs, coverUrl: covers?.get(t.id) ?? null };
+    const shown = { id: t.id, title: t.title, artist: t.artist, durationMs: t.durationMs, cues: t.cues, isJingle: t.isJingle, integratedLufs: t.integratedLufs, bpm: t.bpm, beatOffsetMs: t.beatOffsetMs, coverUrl: covers?.get(t.id) ?? null };
     return url === undefined ? shown : { ...shown, url };
   });
 }

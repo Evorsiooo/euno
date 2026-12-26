@@ -13,7 +13,9 @@ type Found = { readonly status: "loading" } | { readonly status: "failed" } | { 
 
 const nameOf = (track: FoundTrack): string => (track.artist === "" ? track.title : `${track.artist}, ${track.title}`);
 
-function Results({ found, actions, retry }: { found: Found; actions: (track: FoundTrack) => ReactNode; retry: () => void }) {
+type List = (tracks: readonly FoundTrack[]) => ReactNode;
+
+function Results({ found, actions, list, retry }: { found: Found; actions: (track: FoundTrack) => ReactNode; list: List | undefined; retry: () => void }) {
   if (found.status === "loading") return <Spinner label="Searching" />;
   if (found.status === "failed") {
     return (
@@ -23,6 +25,7 @@ function Results({ found, actions, retry }: { found: Found; actions: (track: Fou
     );
   }
   if (found.tracks.length === 0) return <EmptyState compact title="No tracks match.">Try another search.</EmptyState>;
+  if (list !== undefined) return list(found.tracks);
   return (
     <ul aria-label="Library tracks" className="@container flex min-w-0 flex-col">
       {found.tracks.map((track) => (
@@ -39,7 +42,7 @@ function Results({ found, actions, retry }: { found: Found; actions: (track: Fou
 }
 
 /** Search of the Library, with the given buttons on each track found. */
-function Search({ actions, said }: { actions: (track: FoundTrack) => ReactNode; said: string }) {
+function Search({ actions = () => null, list, said }: { actions?: (track: FoundTrack) => ReactNode; list?: List; said: string }) {
   const [term, setTerm] = useState("");
   const [found, setFound] = useState<Found>({ status: "loading" });
   const latest = useRef(0);
@@ -63,7 +66,7 @@ function Search({ actions, said }: { actions: (track: FoundTrack) => ReactNode; 
       <p role="status" className="min-w-0 text-caption text-fg-muted empty:hidden">
         {said}
       </p>
-      <Results found={found} actions={actions} retry={() => void search(term)} />
+      <Results found={found} actions={actions} list={list} retry={() => void search(term)} />
     </>
   );
 }
@@ -93,30 +96,12 @@ export function AddPanel({ onAdd }: { onAdd: (trackId: string, position: "next" 
   );
 }
 
-/** The Library beside the decks: search, then load a track on a deck. */
-export function LoadPanel({ onLoad }: { onLoad: (deck: "A" | "B", track: FoundTrack & { readonly url: string }) => void }) {
+/** The Library under the decks: search, then load a track on a deck. `list` draws what was found. */
+export function LoadPanel({ list }: { list: (tracks: readonly FoundTrack[], said: (words: string) => void) => ReactNode }) {
   const [said, setSaid] = useState("");
   return (
     <Panel title="Load music">
-      <Search
-        said={said}
-        actions={(track) =>
-          (["A", "B"] as const).map((deck) => (
-            <Button
-              key={deck}
-              aria-label={`Load on deck ${deck}: ${nameOf(track)}`}
-              disabled={track.url === null}
-              onClick={() => {
-                if (track.url === null) return;
-                onLoad(deck, { ...track, url: track.url });
-                setSaid(`"${track.title}" is on deck ${deck}.`);
-              }}
-            >
-              {deck}
-            </Button>
-          ))
-        }
-      />
+      <Search said={said} list={(tracks) => list(tracks, setSaid)} />
     </Panel>
   );
 }

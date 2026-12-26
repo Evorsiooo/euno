@@ -234,10 +234,23 @@ A vendor blog describes the split: radio needs show timing, transitions, mic han
 | Configurable single-key hotkeys | Should-have | StationPlaylist: "configurable single key shortcuts" ([SPL](https://www.stationplaylist.com/studio.html)). Needs the WCAG 2.1.4 rule in section 5. |
 | Full mixer: two decks, crossfader, EQ, headphone cue | Keep, but built after Simple Mode and the pads, and cut first if Phase 4 runs long (decided 2026-12-12) | Radio tools centre on live assist; Mixxx's own Auto DJ is "not intended to be a replacement for a human DJ" but "good enough to give a human DJ a break" ([Mixxx manual](https://manual.mixxx.org/2.4/en/chapters/djing_with_mixxx)). |
 | Voice tracking (pre-recorded links between songs) | Out of V1 (decided 2026-12-12; features.md section 7) | RadioDJ, Rivendell and StationPlaylist Studio Pro offer it ([RadioDJ](https://www.radiodj.ro/radiodj-features), [Rivendell](https://www.rivendellaudio.org/), [SPL](https://www.stationplaylist.com/studio.html)). |
-| Beat sync, key lock, loops, hot cues, effects, stems, vinyl control, controllers | Skip | Club-performance features ([Serato](https://serato.com/dj/pro), [rekordbox](https://www.rekordbox.com/en/), [Mixxx](https://manual.mixxx.org/2.4/en/chapters/djing_with_mixxx)). Euno's Automix tempo matching is separate and already decided. |
+| Beat sync, key lock, loops, effects, stems, vinyl control, controllers | Skip (hot cues were added with the desk redesign, below) | Club-performance features ([Serato](https://serato.com/dj/pro), [rekordbox](https://www.rekordbox.com/en/), [Mixxx](https://manual.mixxx.org/2.4/en/chapters/djing_with_mixxx)). Euno's Automix tempo matching is separate and already decided. |
 | Scenes, video, multiview | Skip | OBS is built around video scenes ([OBS](https://obsproject.com/)); Euno is audio only. |
 
 **Studio design consequences** (INFERRED): the first screen is live assist (mic, queue, pads, on-air state), as in the tools above; anything resembling a club mixer sits one step behind it. Mixxx hides its microphone section by default and lets you hide the sampler, which supports layering ([Mixxx manual](https://manual.mixxx.org/2.4/en/chapters/user_interface)). Use the radio word "live assist" in help text, since it is what StationPlaylist, PlayIt Live and Rivendell call it; keep Euno's own labels Simple Mode and DJ Desk Mode unless the user decides otherwise.
+
+#### The DJ desk, after Mixxx
+
+What Mixxx 2.4's default look shows, from its manual's [user interface chapter](https://manual.mixxx.org/2.4/en/chapters/user_interface) and screenshots (read 2026-12-26): dark throughout; the two decks' waveforms scrolling across the top, playing point in the middle; a deck each side with title, times and BPM, an overview of the whole track, a spinning record widget, hot cue buttons, Cue and Play; a mixer between them with EQ knobs, upright faders, level meters, headphone buttons and the crossfader; the library as a table underneath.
+
+Euno's desk takes that layout, drawn with its own code and art (Mixxx is GPL: none of its code, skins or images are used). It differs where Euno works differently (our choices):
+
+- Listeners' players copy what the decks do a few seconds later, so only things they can copy are offered. There is no pitch or sync, loop, effect or scratch sound.
+- Turning a record finds a place and moves there on letting go, so listeners hear one jump.
+- Hot cues are four per track, kept in the DJ's browser until the show ends.
+- The Library will not load over a deck that is playing.
+- Jingle pads stand beside the Library, above the On air card.
+- The waveform is read in the DJ's browser from the file (listeners never do this); `screenTiming.deskWaveformMaxMs` sets the longest track read, 0 for none.
 
 ### 10.2 Admin and public: familiar names and layout
 

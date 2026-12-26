@@ -1,0 +1,77 @@
+import { useRef, useState, type PointerEvent } from "react";
+import type { StudioDeckId } from "../../../../../core/studio/protocolTypes";
+import { clockText, studioDesk, useStudioDesk } from "../../model/show";
+import { useFrames } from "../../model/useFrames";
+import { deckNow } from "./waveform";
+
+/** One turn of a record at 33⅓ turns a minute, in ms of music. */
+const MS_PER_TURN = 1_800;
+
+type Drag = { angle: number; positionMs: number };
+
+/** The pointer's angle round the middle of the record, in turns. */
+function angleOf(event: PointerEvent<HTMLElement>): number {
+  const box = event.currentTarget.getBoundingClientRect();
+  return Math.atan2(event.clientY - box.top - box.height / 2, event.clientX - box.left - box.width / 2) / (2 * Math.PI);
+}
+
+/**
+ * The record of a deck: it turns as the deck plays, with the cover as its label. Turning it by hand finds a place; the
+ * deck moves there when let go, so listeners hear one clean jump and not the searching. The position bar above does the
+ * same from the keyboard, so this is left out of the keyboard and screen reader order.
+ */
+export function Platter({ id }: { id: StudioDeckId }) {
+  const view = useStudioDesk();
+  const deck = view.state.decks[id];
+  const track = deck.trackId === null ? undefined : view.tracks[deck.trackId];
+  const disc = useRef<HTMLDivElement>(null);
+  const drag = useRef<Drag | null>(null);
+  const [held, setHeld] = useState<number | null>(null);
+
+  useFrames(() => {
+    const turns = (drag.current?.positionMs ?? deckNow(id)) / MS_PER_TURN;
+    if (disc.current !== null) disc.current.style.transform = `rotate(${(turns % 1) * 360}deg)`;
+  }, deck.playing && held === null);
+
+  const down = (event: PointerEvent<HTMLDivElement>) => {
+    if (track === undefined) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { angle: angleOf(event), positionMs: deckNow(id) };
+    setHeld(drag.current.positionMs);
+  };
+  const move = (event: PointerEvent<HTMLDivElement>) => {
+    const from = drag.current;
+    if (from === null || track === undefined) return;
+    const angle = angleOf(event);
+    // The shortest way round, so passing the back of the circle does not count as a whole turn the other way.
+    const turned = ((((angle - from.angle) % 1) + 1.5) % 1) - 0.5;
+    drag.current = { angle, positionMs: Math.min(track.durationMs, Math.max(0, from.positionMs + turned * MS_PER_TURN)) };
+    setHeld(drag.current.positionMs);
+  };
+  const release = (keep: boolean) => () => {
+    const at = drag.current?.positionMs;
+    drag.current = null;
+    setHeld(null);
+    if (keep && at !== undefined) studioDesk.jump(id, at);
+  };
+
+  return (
+    <div
+      aria-hidden="true"
+      data-platter={track === undefined ? "empty" : "loaded"}
+      title={track === undefined ? undefined : "Turn to find a place"}
+      className="desk-platter"
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={release(true)}
+      onPointerCancel={release(false)}
+    >
+      <div ref={disc} className="desk-disc">
+        {track?.coverUrl ? <img src={track.coverUrl} alt="" draggable={false} className="desk-label object-cover" /> : <span className="desk-label bg-surface-muted" />}
+        <span className="desk-marker" />
+      </div>
+      <span className="desk-spindle" />
+      {held === null ? null : <span className="absolute bottom-1 left-1/2 -translate-x-1/2 rounded-control bg-surface px-2 text-caption font-semibold tabular-nums">{clockText(held)}</span>}
+    </div>
+  );
+}
