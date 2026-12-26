@@ -10,6 +10,7 @@ import { createAccountRuntime } from "./accounts";
 import { createExternalAuthRuntime } from "./externalAuth";
 import { createAuditRuntime } from "./audit";
 import { createTrash } from "./trash";
+import { createBackups } from "./backups";
 import { createLibraryRuntime } from "./library";
 import { createPlaylistRuntime } from "./playlists";
 import { createAutoDjRuntime } from "./autoDj";
@@ -300,6 +301,7 @@ export function createApp(
   const trash = createTrash(services, images);
   cleanup?.register?.("trash", () => trash.purgeExpired());
   const upload = createUploadRuntime(services, trash);
+  const backups = createBackups(services, config.session.secret);
   const schedule = createScheduleRuntime(services, (id) => accounts?.service.describeAccount(id) ?? Promise.resolve(null), images);
   // A change on the Playlists or Schedule screens is heard at once, not after the songs already lined up.
   const { playlists: livePlaylists, schedule: liveSchedule } = repickingAfterChanges(autoDj, playlists, schedule);
@@ -316,6 +318,7 @@ export function createApp(
     resolveStorageAdmin: () => storageAdmin,
     resolveLibrary: () => libraryAndTimeline,
     resolveTrash: () => trash,
+    resolveBackups: () => backups.routes,
     resolvePlaylists: () => livePlaylists,
     resolveNowPlaying: () => nowPlaying,
     resolveDeskAir: () => desk,
@@ -334,7 +337,13 @@ export function createApp(
       cleanup === null ? null : { settingsStore: cleanup.settingsStore, invalidate: cleanup.invalidate },
   });
   const host = { queue: createModuleQueue(services, autoDj), vault: vaultOf(config.session.secret) };
-  const deps = createRuntimeDeps(services, config, auth, modules, moduleBackground(services, modules, host.queue, host.vault));
+  const forModules = moduleBackground(services, modules, host.queue, host.vault);
+  const deps = createRuntimeDeps(services, config, auth, modules, async (path) => {
+    await forModules(path);
+    // Listeners count too: a station with an audience gets its backups without anyone opening the admin pages.
+    // Not after the backup routes themselves: one request must not do two steps, past a host's request limit.
+    if (/^\/api\/(admin(?!\/backups)|studio|now-playing)\b/.test(path)) await backups.visit();
+  });
   const all: RegisteredRoute<AppBindings>[] = [...routes];
   const moduleApi = createModuleApi(() => all, deps, audit === null ? null : (principal, entry) => audit.record(principal, entry, "ai"), deps.recordAudit ?? null);
   const coverUrls = async (ids: readonly string[]) => (await library.coverUrls?.(ids)) ?? new Map<string, string>();

@@ -441,8 +441,8 @@ Testing notes, 2026-12-26. The owner approved building all of them with the reco
 - [ ] **Public site redesign:** it must look like a good webradio, not the admin interface applied to it. Admin and Studio keep the current look.
 - [ ] **DJ Desk redesign:** look and layout much closer to Mixxx, with real CD or platter style decks. Step one is research into what Mixxx actually looks like.
 
-- [x] **Song trash** (asked 2026-12-26): every removal of a song goes to a trash in the Library; songs can be restored, are deleted for good after `trash.keepDays` or oldest first when storage is full, and modules cannot delete for good (ADR 0002, ux-spec 5.2).
-- [ ] **Backups** (asked 2026-12-26): to a separate S3 storage set on the website, with a schedule and a number of copies; a full preset (with song files) and a light one (songs relinked from the connected storages); restore from the website, with a list of missing songs; modules have no access.
+- [x] **Song trash** (asked 2026-12-26): every removal of a song goes to a trash in the Library; songs can be restored, are deleted for good after `trash.keepDays` or oldest first when storage is full, and modules cannot delete for good (ADR 0002, ux-spec 5.2). Built and reviewed; modules are blocked from it since [PR 237](https://github.com/Evorsiooo/euno/pull/237).
+- [x] **Backups** (asked 2026-12-26): to a separate S3 storage set on the website, with a schedule and a number of copies; a full preset (with song files) and a light one (songs relinked from the connected storages); restore from the website, with a list of missing songs; modules have no access. Built and reviewed; modules are blocked from it since [PR 237](https://github.com/Evorsiooo/euno/pull/237).
 
 ### Waiting for real testing or the owner
 

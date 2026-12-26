@@ -119,6 +119,7 @@ Which studio features comparable radio tools put first, and which Euno skips, is
   - Write-once two-phase presigned upload directly to storage, single atomic `finalize` magic-byte/size/bounds gate, batched DB commits, and automatic sweep of expired `pending` uploads.
 - **Library Management:**
   - Cursor-paginated search/filter, inline tag/cue/jingle/`allowLoopMix` editing, batch playlist assignment, and a song trash: a removed track can be put back until it is deleted for good (after a set time, when storage is full, or by hand); its audio goes only when no track uses it.
+  - Backups to a separate S3 storage set on the site: on a schedule or by hand, with or without song audio, a chosen number kept, restored from the site with a list of anything that could not be found. Modules cannot reach them.
 - **Usage Tracking & Admin-Configurable Limits ([ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md)):**
   - Host-independent tracking of storage, database, request and voice usage shown in Admin. Limits are never hardcoded caps; admins set them and can turn limits and automatic protection off (for example to spend money deliberately). Works on any supported host.
 - **Multi-Bucket Storage & Quota Circuit-Breakers:**
