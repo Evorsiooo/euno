@@ -96,6 +96,10 @@ test("Back still asks about the track after the rights form has nothing left to 
   await page.getByRole("button", { name: "Leave without saving" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(pane).toHaveCount(0);
+  // Nothing is left to ask about.
+  await page.getByRole("navigation", { name: "Main" }).first().getByRole("link", { name: "Overview" }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("a report downloads as a file made in the browser", async ({ page }) => {

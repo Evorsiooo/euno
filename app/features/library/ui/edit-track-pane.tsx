@@ -47,6 +47,8 @@ function useBoxes(track: TrackRow, onDirty: (dirty: boolean) => void) {
   const typed = snapshot(title, artist, album, isJingle, allowLoopMix, cues);
   const [kept, setKept] = useState(typed);
   useEffect(() => onDirty(typed !== kept), [typed, kept, onDirty]);
+  // A pane that is closed holds nothing unsaved, also when another guard was the one that asked.
+  useEffect(() => () => onDirty(false), [onDirty]);
   const show = (next: Pick<TrackRow, "title" | "artist" | "album" | "isJingle" | "allowLoopMix">, nextCues: Record<CueKey, string>) => {
     setTitle(next.title);
     setArtist(next.artist);
