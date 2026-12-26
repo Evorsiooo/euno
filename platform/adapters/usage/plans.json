@@ -1,0 +1,60 @@
+{
+  "plans": [
+    {
+      "id": "cloudflare-workers-free",
+      "name": "Cloudflare Workers, free plan",
+      "provider": "cloudflare-workers",
+      "checkedOn": "2026-12-26",
+      "sourceUrl": "https://developers.cloudflare.com/workers/platform/limits/",
+      "softPercent": 80,
+      "limits": [
+        { "metric": "http.requests", "window": "day", "hardLimit": 100000 }
+      ]
+    },
+    {
+      "id": "cloudflare-d1-free",
+      "name": "Cloudflare D1, free plan",
+      "provider": "cloudflare-d1",
+      "checkedOn": "2026-12-26",
+      "sourceUrl": "https://developers.cloudflare.com/d1/platform/pricing/",
+      "softPercent": 80,
+      "limits": [
+        { "metric": "db.rows_read", "window": "day", "hardLimit": 5000000 },
+        { "metric": "db.rows_written", "window": "day", "hardLimit": 100000 }
+      ]
+    },
+    {
+      "id": "cloudflare-realtimekit-free",
+      "name": "Cloudflare RealtimeKit voice, free plan",
+      "provider": "cloudflare",
+      "checkedOn": "2026-12-26",
+      "sourceUrl": "https://developers.cloudflare.com/realtime/realtimekit/platform/pricing/",
+      "softPercent": 80,
+      "limits": [
+        { "metric": "voice.minutes", "window": "month", "hardLimit": 10000 }
+      ]
+    },
+    {
+      "id": "daily-free",
+      "name": "Daily, free plan",
+      "provider": "daily",
+      "checkedOn": "2026-12-26",
+      "sourceUrl": "https://www.daily.co/pricing/webrtc-infrastructure",
+      "softPercent": 80,
+      "limits": [
+        { "metric": "voice.minutes", "window": "month", "hardLimit": 10000 }
+      ]
+    },
+    {
+      "id": "livekit-free",
+      "name": "LiveKit Cloud, Build (free) plan",
+      "provider": "livekit",
+      "checkedOn": "2026-12-26",
+      "sourceUrl": "https://docs.livekit.io/deploy/admin/quotas-and-limits/",
+      "softPercent": 80,
+      "limits": [
+        { "metric": "voice.minutes", "window": "month", "hardLimit": 5000 }
+      ]
+    }
+  ]
+}

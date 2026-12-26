@@ -13,6 +13,7 @@ export type AuditAction =
   | "settings.save"
   | "usage.save"
   | "usage.preset_applied"
+  | "usage.preset_kept"
   | "cleanup.save"
   | "library.track_edit"
   | "library.track_delete"

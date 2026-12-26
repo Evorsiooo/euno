@@ -62,5 +62,12 @@ export function useLimits() {
     },
     [run, reload],
   );
-  return { load, reload, busy, result, save, applyPreset, clearResult: useCallback(() => setResult(null), []) };
+  const keepNumbers = useCallback(
+    async (presetIds: readonly string[]) => {
+      const outcome = await run(async (signal) => ((await send("POST", "/api/admin/usage/preset/keep", { presetIds }, signal))?.status === 200 ? "saved" : "failed"));
+      if (outcome === "saved") reload();
+    },
+    [run, reload],
+  );
+  return { load, reload, busy, result, save, applyPreset, keepNumbers, clearResult: useCallback(() => setResult(null), []) };
 }

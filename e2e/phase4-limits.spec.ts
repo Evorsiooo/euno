@@ -119,3 +119,21 @@ test("stored bytes are a current total, and byte limits are typed in GB", async 
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   expect(sent).toEqual([{ settings: usage.overview.settings, upsertLimits: [{ scope: "site", provider: "primary", metric: "storage.bytes", softLimit: 8_000_000_000, hardLimit: 9_500_000_000, enabled: true }] }]);
 });
+
+test("shows what a plan changed and takes or passes over it only when asked", async ({ page }) => {
+  const sent = await mock(page);
+  const changes = [{ label: "Voice minutes", unit: "minutes", window: "month", kind: "stop", from: 10_000, to: 8_000 }];
+  await page.route("**/api/admin/usage", (route) => json(route, { ...usage, presets: [{ ...usage.presets[1], changes }] }));
+  await page.route("**/api/admin/usage/preset/keep", (route) => {
+    sent.push("keep");
+    return json(route, { ok: true });
+  });
+  await openPage(page, "/admin/settings/limits", { width: 375 }, "light");
+  await expect(page.getByText("Voice minutes a month: stop at 8,000 (was 10,000)")).toBeVisible();
+  await page.getByRole("button", { name: "Use the new limits of Daily, free plan" }).click();
+  expect(sent).toEqual([]);
+  await page.getByRole("alertdialog").getByRole("button", { name: "Use new limits" }).click();
+  await expect.poll(() => sent).toEqual([{ presetIds: ["daily-free"] }]);
+  await page.getByRole("button", { name: "Keep my numbers for Daily, free plan" }).click();
+  await expect.poll(() => sent).toContain("keep");
+});

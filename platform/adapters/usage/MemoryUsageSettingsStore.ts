@@ -1,4 +1,5 @@
 import type {
+  PlanRecords,
   UsageLimit,
   UsageSettings,
   UsageSettingsChange,
@@ -20,6 +21,7 @@ function assertChangeSize(change: UsageSettingsChange): void {
 /** In-memory settings store for tests and single-process use. */
 export class MemoryUsageSettingsStore implements UsageSettingsStore {
   private settings: UsageSettings | null = null;
+  private planRecords: PlanRecords = {};
   private readonly limits = new Map<string, UsageLimit>();
 
   loadSettings(): Promise<UsageSettings | null> {
@@ -30,6 +32,10 @@ export class MemoryUsageSettingsStore implements UsageSettingsStore {
     return Promise.resolve([...this.limits.values()].map((limit) => ({ ...limit })));
   }
 
+  loadPlanRecords(): Promise<PlanRecords> {
+    return Promise.resolve(this.planRecords);
+  }
+
   async saveChange(change: UsageSettingsChange): Promise<void> {
     assertChangeSize(change);
     // Validate everything first so a bad entry changes nothing (atomic like the SQL store).
@@ -38,6 +44,7 @@ export class MemoryUsageSettingsStore implements UsageSettingsStore {
     if (settings !== null) {
       this.settings = settings;
     }
+    this.planRecords = { ...this.planRecords, ...change.planRecords };
     for (const limit of upserts) {
       this.limits.set(limitKey(limit), limit);
     }

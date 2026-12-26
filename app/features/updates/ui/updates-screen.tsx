@@ -75,7 +75,7 @@ function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults:
   };
   return (
     <form onSubmit={submit} className="flex min-w-0 flex-col" aria-label="Update check">
-      <Section title="Check" description="Your server asks GitHub for the newest release. Nothing about your station is sent.">
+      <Section title="Check" description="Your server asks GitHub for the newest release and free-plan limits. Nothing about your station is sent.">
         <Switch
           label="Check for updates"
           checked={enabled}

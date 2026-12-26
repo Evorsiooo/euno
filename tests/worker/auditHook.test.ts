@@ -14,8 +14,7 @@ function build(record: (principal: typeof admin, audit: RouteAudit) => Promise<v
   const usage = {
     evaluator: { invalidate: vi.fn() },
     settingsStore: { saveChange: vi.fn(async () => undefined) },
-    listPresets: () => [],
-    presetLimits: (id: string) => (id === "known" ? [] : null),
+    plans: () => Promise.resolve([{ id: "known", limits: [] }]),
   } as unknown as UsageAdminServices;
   const cleanup = { settingsStore: { save: vi.fn(async () => undefined), load: vi.fn() }, invalidate: vi.fn() } as unknown as CleanupAdminServices;
   const deps: RouteRuntimeDeps<Bindings> = {

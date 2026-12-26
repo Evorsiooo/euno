@@ -23,13 +23,11 @@ const VOICE_ENV = {
 const SHOW: VoiceSessionState = { channelId: "c", sessionId: "s", activeProviderId: null, usedProviderIds: [], rooms: {} };
 
 describe("createUsageRuntime", () => {
-  it("lists dated presets without their numbers, resolves known ones and returns null for unknown ones", () => {
+  it("gives the dated plans with the limits each would set", async () => {
     const { usage } = makeServices();
-    const listed = usage.admin.listPresets();
-    expect(listed.map((p) => p.id)).toEqual([...CLOUDFLARE_USAGE_PRESETS, ...DAILY_USAGE_PRESETS, ...LIVEKIT_USAGE_PRESETS].map((p) => p.id));
-    expect(Object.keys(listed[0] ?? {}).sort()).toEqual(["checkedOn", "id", "name", "provider", "sourceUrl"]);
-    expect(usage.admin.presetLimits(CLOUDFLARE_USAGE_PRESETS[0]?.id ?? "")?.length).toBeGreaterThan(0);
-    expect(usage.admin.presetLimits("no-such-preset")).toBeNull();
+    const plans = await usage.admin.plans();
+    expect(plans.map((p) => p.id)).toEqual([...CLOUDFLARE_USAGE_PRESETS, ...DAILY_USAGE_PRESETS, ...LIVEKIT_USAGE_PRESETS].map((p) => p.id));
+    for (const plan of plans) expect(plan.limits.length).toBeGreaterThan(0);
   });
 
   it("hands the recorder to the database opener so the adapter can count its own rows", () => {

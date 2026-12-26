@@ -1,5 +1,6 @@
 import type {
   Database,
+  PlanRecords,
   SqlStatement,
   UsageLimit,
   UsageSettings,
@@ -9,6 +10,7 @@ import type {
 import { MAX_SETTINGS_CHANGE_STATEMENTS, validateUsageLimit, validateUsageSettings } from "./validate";
 
 const SETTINGS_KEY = "usage";
+const PLANS_KEY = "usage.plans";
 
 interface SettingsRow extends Record<string, unknown> {
   readonly value_json: string;
@@ -67,6 +69,15 @@ export class SqlUsageSettingsStore implements UsageSettingsStore {
     }));
   }
 
+  async loadPlanRecords(): Promise<PlanRecords> {
+    const result = await this.db.query<SettingsRow>("SELECT value_json FROM app_settings WHERE key = ?", [PLANS_KEY]);
+    try {
+      return (JSON.parse(result.rows[0]?.value_json ?? "{}") ?? {}) as PlanRecords;
+    } catch {
+      return {};
+    }
+  }
+
   /** One `batch` call, so a rejected statement rolls the whole change back. */
   async saveChange(change: UsageSettingsChange): Promise<void> {
     const now = Math.trunc(this.nowFn());
@@ -76,6 +87,14 @@ export class SqlUsageSettingsStore implements UsageSettingsStore {
         sql: `INSERT INTO app_settings (key, value_json, updated_at_utc_ms) VALUES (?, ?, ?)
               ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at_utc_ms = excluded.updated_at_utc_ms`,
         params: [SETTINGS_KEY, JSON.stringify(validateUsageSettings(change.settings)), now],
+      });
+    }
+    if (change.planRecords !== undefined) {
+      // Merged by plan id in the statement itself, so two saves cannot drop each other's record.
+      statements.push({
+        sql: `INSERT INTO app_settings (key, value_json, updated_at_utc_ms) VALUES (?, ?, ?)
+              ON CONFLICT(key) DO UPDATE SET value_json = json_patch(app_settings.value_json, excluded.value_json), updated_at_utc_ms = excluded.updated_at_utc_ms`,
+        params: [PLANS_KEY, JSON.stringify(change.planRecords), now],
       });
     }
     for (const raw of change.upsertLimits ?? []) {

@@ -24,6 +24,8 @@ export type Preset = {
   readonly sourceUrl: string;
   /** Every number of the plan is the one in force now. */
   readonly inUse: boolean;
+  /** Published numbers that changed since this plan's were taken, in words. */
+  readonly changes: readonly string[];
   /** A voice plan for a service this site has no keys for. */
   readonly voiceNotSetUp: boolean;
 };
@@ -95,6 +97,17 @@ function boundsOf(range: unknown): Bounds | undefined {
 /** Reads `GET /api/admin/usage`; null when the answer has another shape. */
 const VOICE_PROVIDERS: ReadonlySet<string> = new Set(["cloudflare", "daily", "livekit"]);
 
+const amount = (value: unknown, unit: string): string =>
+  typeof value !== "number" ? "none" : unit === "bytes" ? `${gbText(value)} GB` : value.toLocaleString("en-US");
+
+/** One changed number, for example "Voice minutes a month: stop at 8,000 (was 10,000)". */
+function changeText(change: unknown): string {
+  const unit = text(field(change, "unit"));
+  const kind = field(change, "kind") === "warn" ? "warn at" : "stop at";
+  const span = field(change, "window") === "month" ? "a month" : "a day";
+  return `${text(field(change, "label"))} ${span}: ${kind} ${amount(field(change, "to"), unit)} (was ${amount(field(change, "from"), unit)})`;
+}
+
 function presetsOf(body: unknown): readonly Preset[] {
   const setUp = field(body, "voiceProviders");
   const missing = (provider: string): boolean => VOICE_PROVIDERS.has(provider) && Array.isArray(setUp) && !setUp.includes(provider);
@@ -104,6 +117,7 @@ function presetsOf(body: unknown): readonly Preset[] {
     checkedOn: text(field(p, "checkedOn")),
     sourceUrl: text(field(p, "sourceUrl")),
     inUse: field(p, "inUse") === true,
+    changes: list(field(p, "changes")).map(changeText),
     voiceNotSetUp: missing(text(field(p, "provider"))),
   }));
 }

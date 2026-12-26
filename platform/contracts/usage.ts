@@ -86,12 +86,18 @@ export interface UsageSettingsChange {
   readonly settings?: UsageSettings;
   readonly upsertLimits?: readonly UsageLimit[];
   readonly deleteLimits?: readonly Pick<UsageLimit, "scope" | "provider" | "metric">[];
+  /** What was last accepted of each plan named here, by plan id. Plans not named keep their record. */
+  readonly planRecords?: PlanRecords;
 }
+
+/** The numbers of each plan the admin took or chose to pass over, so a later change can be told apart. */
+export type PlanRecords = Readonly<Record<string, readonly Pick<UsageLimit, "provider" | "metric" | "softLimit" | "hardLimit">[]>>;
 
 /** Admin settings kept in the app's own database. A change is applied atomically. */
 export interface UsageSettingsStore {
   loadSettings(): Promise<UsageSettings | null>;
   listLimits(): Promise<readonly UsageLimit[]>;
+  loadPlanRecords(): Promise<PlanRecords>;
   saveChange(change: UsageSettingsChange): Promise<void>;
 }
 

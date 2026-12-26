@@ -409,7 +409,7 @@ The owner tests the live site and sends notes; this phase fixes them, redoes two
 
 Testing notes, 2026-12-26. The owner approved building all of them with the recommended choices (2026-12-26). The two redesigns (DJ Desk and public site) are saved for later: ask what the owner wants first.
 
-- [ ] **1. Free-plan limits:** say in the app's docs how they are found. Today they are typed by hand from each provider's page, with a source link and the date checked (`platform/adapters/*/presets/`); nothing updates them.
+- [x] **1. Free-plan limits:** say in the app's docs how they are found. Built: [provider-limits.md](provider-limits.md) lists every number, its source and date, checked weekly; stations read changed plan numbers without a rebuild and ask before using them.
 - [x] **2. "Use these limits":** nothing shows which plan is in use. Proposed: mark a plan whose numbers match the current limits. Built: the matching plan is marked "In use".
 - [x] **3. Choosing plans:** one button per plan. Wanted: a "select all free plans" or similar. Proposed: a tick box per plan, one confirm. Built: a tick box per plan, "Select all free plans", one confirm.
 - [ ] **4. Save bar:** its styling is out of place, it sits at the end of its own form (mid-page on short pages), and some parts have their own save button (station logo, added storage, track editor, playlist editor, studio replays, some modules). Built: one bar per page, docked at the foot of the window; dialogs keep their own buttons. The added storage forms use it (note 7); the station logo moves onto it with note 13.

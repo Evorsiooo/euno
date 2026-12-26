@@ -161,6 +161,13 @@ function limitNeeds(usage: Usage): readonly Need[] {
     .map((row) => ({ id: idOf(row), title: titleOf(row), detail: row.state === "hard" ? "At the limit" : "Near the limit", path: "/admin/settings/limits" }));
 }
 
+/** A provider changed a plan the station took its numbers from. */
+function planNeeds(usage: Usage): readonly Need[] {
+  return usage.presets
+    .filter((plan) => plan.changes.length > 0)
+    .map((plan) => ({ id: `plan-${plan.id}`, title: `${plan.name}: limits changed`, detail: "Check the new numbers.", path: "/admin/settings/limits" }));
+}
+
 /** What the server itself says needs a person. The thresholds are the admin's own settings. */
 async function readNeeds(signal: AbortSignal): Promise<readonly Need[] | null> {
   const [usageReply, storageReply, warnReply, voiceReply, scheduleReply] = await Promise.all(
@@ -173,6 +180,7 @@ async function readNeeds(signal: AbortSignal): Promise<readonly Need[] | null> {
     ...storageNeeds(targets, field(warnReply?.body, "settings", "warnAtPercent")),
     ...voiceNeeds(usage, field(voiceReply?.body, "settings", "pauseListenersWhenExhausted"), field(usageReply?.body, "voiceProviders")),
     ...limitNeeds(usage),
+    ...planNeeds(usage),
     ...overlapNeeds(scheduleReply?.body),
   ];
 }

@@ -50,7 +50,7 @@ export type { StudioSessionRouteServices, StudioSessions } from "./studio";
 export type { VoiceRouteServices } from "./voice";
 export type { NowPlayingRouteServices, NowPlayingRuntime } from "./nowPlaying";
 export type { UpdatesAnswer, UpdatesRouteServices, UpdatesRuntime } from "./updates";
-export type { UsageAdminServices, UsagePresetInfo, UsageRouteServices } from "./usage";
+export type { UsageAdminServices, UsagePlan, UsageRouteServices } from "./usage";
 
 /**
  * Optional service resolvers injected by the host entry (`hosts/<host>/`)

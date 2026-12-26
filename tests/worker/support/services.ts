@@ -38,6 +38,8 @@ export function makeServices(
     store: coordinator,
     presets: [...CLOUDFLARE_USAGE_PRESETS, ...DAILY_USAGE_PRESETS, ...LIVEKIT_USAGE_PRESETS],
     openDatabase: openTestDatabase,
+    // No test reaches the internet: the plans are the shipped ones.
+    makePlanFeed: () => ({ latest: () => Promise.resolve(null) }),
   });
   return { coordinator, local: coordinator, usage, voice: null, cleanup: null, clientAddress: () => null, ...overrides, settings: usage.settings };
 }
