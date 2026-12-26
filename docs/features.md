@@ -1,6 +1,6 @@
 # Feature Specification (`euno`)
 
-This document lists what `euno` does, in four groups: **Core**, **Base app**, **Built-in optional modules** and **Later (Phase 6)**. Related: [architecture](architecture.md), [ADRs](decisions/README.md), [roadmap](roadmap.md).
+This document lists what `euno` does, in four groups: **Core**, **Base app**, **Built-in optional modules** and **Later (Phase 7)**. Related: [architecture](architecture.md), [ADRs](decisions/README.md), [roadmap](roadmap.md).
 
 A line marked **not built yet** is still a promise. See the [roadmap](roadmap.md) for when.
 
@@ -33,7 +33,7 @@ Anything not listed here for V1 is **out of V1 scope** until it is approved and 
   - Progress/stall watchdogs and jittered exponential-backoff recovery on drops.
 - **Gradual Adaptive Device Tiering:**
   - Runtime health ladder with cooldown/hysteresis (stepping down cleanly at safe boundaries; samples from a hidden or throttled tab are ignored) plus manual listener override (`Auto / Full / Lite`):
-    1. *Full Quality*: beatmatched, tempo-aligned Automix. Now playing shows a level meter. Listeners' own EQ or effects are **not built**: Phase 6.
+    1. *Full Quality*: beatmatched, tempo-aligned Automix. Now playing shows a level meter. Listeners' own EQ or effects are **not built**: Phase 7.
     2. *Visual Trim* (reduced high-frequency meter/UI animations; full audio untouched).
     3. *Lightweight Crossfade* (drops tempo matching and PCM RAM decoding; preserves cue-aligned fades).
     4. *Minimal Mode* (clean gapless/simple fades, minimal timers).
@@ -150,11 +150,11 @@ All are built and off by default. An admin switches them on under Settings, Modu
   - Limits on how often one artist or album may play in a row.
   - Play reports as CSV, TSV, JSON, listening-hours total (CSV) and a SoundExchange layout. Own layouts for PRO/PPL/SACEM are **not built yet** (see roadmap).
   - Country blocking, a cookie question (only if something needs consent), take songs off the air, and copyright complaints with counter-notices.
-- **`modules/importers`:** Upload API for external tools, and a move from AzuraCast through its API (read only): playlists, rotation rules, schedules, metadata, cues, LRC lyrics, DJ accounts, with a report of what did not come over. Never tried against a real AzuraCast. Reading an AzuraCast backup file is Phase 6 (section 7).
+- **`modules/importers`:** Upload API for external tools, and a move from AzuraCast through its API (read only): playlists, rotation rules, schedules, metadata, cues, LRC lyrics, DJ accounts, with a report of what did not come over. Never tried against a real AzuraCast. Reading an AzuraCast backup file is Phase 7 (section 7).
 
 ---
 
-## 7. Explicitly Out of V1 / Phase 6 Scope
+## 7. Explicitly Out of V1 / Phase 7 Scope
 
 - Zero-VPS local PC Companion CLI/app (`yt-dlp` YouTube video/playlist import + Mixxx/BUTT DJ audio bridge).
 - Moving from an AzuraCast backup file.
