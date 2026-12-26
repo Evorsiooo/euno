@@ -112,6 +112,14 @@ describe("what a module is handed", () => {
     expect(await scopedContext(full, asking({ id: "other" }), []).vault.unseal(await context.vault.seal("mine"))).toBeNull();
   });
 
+  it("still opens a webhook address saved before values carried their module, and no storage key", async () => {
+    const full = moduleContext(makeServices(), [], undefined, { vault: vaultOf("euno-session-secret-0123456789abcdef") });
+    const { vault } = scopedContext(full, asking({ id: "webhooks" }), []);
+    for (const old of ["https://hooks.example/x/token", "a1".repeat(24)]) expect(await vault.unseal(await full.vault.seal(old))).toBe(old);
+    expect(await vault.unseal(await full.vault.seal("b2".repeat(32)))).toBeNull();
+    expect(await scopedContext(full, asking({}), []).vault.unseal(await full.vault.seal("https://x.test"))).toBeNull();
+  });
+
   it("reads the station's settings and its own, never the switches", async () => {
     const context = hand();
     await expect(context.readSettings(SETTINGS_GROUPS.station)).resolves.toBeDefined();
@@ -213,6 +221,8 @@ describe("the build check", () => {
     ["ui/index.ts", "export const a = () => document.createElement('dialog');", "may not create"],
     ["ui/note-box.tsx", "export const A = () => <div popover='manual' />;", "may not use popover"],
     ["server/index.ts", "export const a = 'PRAGMA foreign_keys=OFF';", "its SQL is refused"],
+    ["server/index.ts", "export const a = 'CREATE VIRTUAL TABLE template_s USING fts5(x)';", "its SQL is refused"],
+    ["server/index.ts", "export const a = 'INSERT INTO tracks (id) VALUES (1)';", "only write its own"],
     ["server/index.ts", "export const a = { mayListen: () => Promise.resolve(false) };", "listeners.refuse"],
     ["server/index.ts", "import { a as b } from '../ui/index';\nexport const a = b;", "cannot use ui/"],
   ])("refuses in %s: %s", (file, text, message) => expect(checked(append(file, text))).toContain(message));

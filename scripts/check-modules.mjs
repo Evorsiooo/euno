@@ -19,7 +19,7 @@ const { refusedNames, createdTables } = await import(`data:text/javascript,${enc
 
 const NEEDS = new Set(["library.read", "library.add", "library.off_air", "autodj", "listeners.refuse", "queue", "voice", "people.names", "people.act"]);
 const DECLARATIONS = new Set(["needs", "connects", "appCalls"]);
-const SQL = /^\s*(SELECT\s|INSERT\s|UPDATE\s\S+\s+SET\s|DELETE\s+FROM\s|WITH\s|REPLACE\s+INTO\s|CREATE\s+(UNIQUE\s+)?(TABLE|INDEX|TRIGGER|VIEW)\s|ALTER\s+TABLE\s|DROP\s|PRAGMA\s|ATTACH\s|FROM\s|JOIN\s)/i;
+const SQL = /^\s*(SELECT\s|INSERT\s|UPDATE\s\S+\s+SET\s|DELETE\s+FROM\s|WITH\s|REPLACE\s+INTO\s|CREATE\s+((UNIQUE|VIRTUAL|TEMP|TEMPORARY)\s+)?(TABLE|INDEX|TRIGGER|VIEW)\s|ALTER\s+TABLE\s|DROP\s|PRAGMA\s|ATTACH\s|FROM\s|JOIN\s)/i;
 
 /** What module code may import besides its own folder; types may come from anywhere. */
 const SHARED = {
@@ -132,8 +132,14 @@ function checkText(node, at) {
   // A class list kept in a variable reaches `className` too. A lone "fixed" is an ordinary word.
   if (area === "browser" && /(^|\s)fixed\s|\sfixed(\s|$)/.test(node.text) && /(^|\s)(inset|top|left|right|bottom|z)-/.test(node.text)) problem(file, "its class names may not place things over the page");
   if (area !== "server" || !SQL.test(node.text)) return;
-  const why = /^\s*(PRAGMA|ATTACH|CREATE\s+(TRIGGER|VIEW))\s/i.test(node.text) ? "this kind of statement is not allowed" : refusedNames(node.text, at.rules);
+  const why = /^\s*(PRAGMA|ATTACH|CREATE\s+(TRIGGER|VIEW|VIRTUAL|TEMP|TEMPORARY))\s/i.test(node.text) ? "this kind of statement is not allowed" : (refusedNames(node.text, at.rules) ?? wrongWrite(node.text, at.rules.prefix));
   if (why !== null) problem(file, `its SQL is refused: ${why}`);
+}
+
+/** A module only ever writes its own tables, whatever it may read. */
+function wrongWrite(sql, prefix) {
+  const written = /^\s*(?:(?:INSERT(?:\s+OR\s+\w+)?|REPLACE)\s+INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+["`[]?(\w+)/i.exec(sql)?.[1]?.toLowerCase();
+  return written === undefined || written.startsWith(prefix) || written === "set" ? null : `it may only write its own tables, not ${written}`;
 }
 
 /** `createElement("dialog")` makes what `<dialog>` does. */

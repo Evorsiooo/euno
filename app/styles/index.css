@@ -220,3 +220,10 @@
   margin: -4px;
   padding: 4px;
 }
+
+/* A popover or dialog is drawn above everything, outside any box, so a module's own is never shown. The app's dialogs are
+   placed at the end of the page, not inside the module's box. */
+.module-box [popover],
+.module-box dialog {
+  display: none !important;
+}
