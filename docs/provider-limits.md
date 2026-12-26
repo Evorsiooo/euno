@@ -7,7 +7,7 @@ Every outside price, free allowance and limit that Euno states or ships, checked
 1. Open each source below and compare the value.
 2. Change a value only from the provider's own page, and only when it states the value clearly. Otherwise leave it and label it UNKNOWN.
 3. A change goes to every place listed for that value, with the new date.
-4. Plan numbers live in [`plans.json`](../platform/adapters/usage/plans.json): change `hardLimit`, `checkedOn` and `sourceUrl` there. Running stations read that file from `main` and ask their admin before using a new number, so merging is enough. Set `checkedOn` to today on every plan you confirm.
+4. Plan numbers live in [`plans.json`](../platform/adapters/usage/plans.json): change `hardLimit`, `checkedOn` and `sourceUrl` there. A new number needs a later `checkedOn` than before, or stations ignore it. Running stations read that file from `main` and ask their admin before using a new number, so merging is enough. Set `checkedOn` to today on every plan you confirm.
 5. Also search for new provider numbers that are not listed here, and add them.
 
 Do not change the file's path, or a plan's `id`, `provider` or metric names: stations already installed depend on them.

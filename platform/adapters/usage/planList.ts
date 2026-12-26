@@ -51,13 +51,13 @@ function fits(plan: UsagePreset, registry: MetricRegistry): readonly UsageLimit[
 }
 
 /**
- * The plans in force: each shipped one, replaced by the fetched one of the same id when that was checked no earlier
+ * The plans in force: each shipped one, replaced by the fetched one of the same id when that was checked later
  * and names things this build counts. A fetched plan can never add a plan or move one to another provider.
  */
 export function newerPlans(built: readonly UsagePreset[], fetched: readonly UsagePreset[], registry: MetricRegistry): readonly UsagePreset[] {
   return built.map((plan) => {
     const other = fetched.find((entry) => entry.id === plan.id);
-    const usable = other !== undefined && other.provider === plan.provider && other.checkedOn >= plan.checkedOn && fits(other, registry) !== null;
+    const usable = other !== undefined && other.provider === plan.provider && other.checkedOn > plan.checkedOn && fits(other, registry) !== null;
     return usable ? other : plan;
   });
 }

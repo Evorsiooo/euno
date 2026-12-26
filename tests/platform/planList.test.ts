@@ -32,7 +32,7 @@ describe("the shipped plan list", () => {
 });
 
 describe("newer plan numbers", () => {
-  it("replace the shipped ones when checked no earlier", () => {
+  it("replace the shipped ones when checked later", () => {
     expect(newerPlans(built, fetched({ limits: fewer }), registry)[0]?.limits).toEqual(fewer);
   });
 
