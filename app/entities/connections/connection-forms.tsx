@@ -15,6 +15,8 @@ const WORDS: Record<Exclude<ConnectionResult, null>, string> = {
   failed: "Could not save. Try again.",
 };
 
+const barResult = (result: ConnectionResult) => (result === null || result === "saved" || result === "invalid" ? result : "failed");
+
 const typedFrom = (connection: Connection): Record<string, string> => Object.fromEntries(connection.fields.map((field) => [field.name, field.value]));
 
 const hintOf = (field: ConnectionField): string | undefined => {
@@ -38,6 +40,14 @@ function Fields({ connection, onChanged }: { connection: Connection; onChanged: 
     setSaved(kept);
     setPassword("");
   };
+  const remove = async () => {
+    if (!(await writer.write("remove", { id: connection.id, ...proof }))) return;
+    const empty = Object.fromEntries(connection.fields.map((field) => [field.name, ""]));
+    writer.clear();
+    setTyped(empty);
+    setSaved(empty);
+    setPassword("");
+  };
   return (
     <form onSubmit={(event) => void submit(event)} noValidate aria-label={connection.title} className="flex min-w-0 flex-col gap-3">
       {connection.readable ? null : <Notice tone="error">The keys have to be entered again.</Notice>}
@@ -56,8 +66,8 @@ function Fields({ connection, onChanged }: { connection: Connection; onChanged: 
           />
         );
       })}
-      {connection.sensitive ? <TextField label="Your password" name={`password-${connection.id}`} type="password" autoComplete="current-password" hint="Asked again, because this decides who gets in." value={password} onChange={(e) => (writer.clear(), setPassword(e.target.value))} /> : null}
-      {writer.result === null ? null : <Notice tone={writer.result === "saved" ? "synced" : "error"}>{WORDS[writer.result]}</Notice>}
+      {connection.sensitive ? <TextField label="Your password" name={`password-${connection.id}`} type="password" autoComplete="current-password" hint="Asked again, because this decides who gets in. Only an account made on this site can change it." value={password} onChange={(e) => (writer.clear(), setPassword(e.target.value))} /> : null}
+      {writer.result === null || writer.result === "saved" ? null : <Notice tone="error">{WORDS[writer.result]}</Notice>}
       {connection.configured ? (
         <ConfirmDialog
           trigger={<Button variant="danger" className="self-start">Remove</Button>}
@@ -65,10 +75,10 @@ function Fields({ connection, onChanged }: { connection: Connection; onChanged: 
           description={connection.sensitive ? "Its details are deleted here. Type your password on the form first." : "Its details are deleted here."}
           confirmLabel="Remove it"
           cancelLabel="Keep it"
-          onConfirm={() => void writer.write("remove", { id: connection.id, ...proof })}
+          onConfirm={() => void remove()}
         />
       ) : null}
-      <SaveBar result={null} dirty={dirty} saving={writer.busy} onDiscard={() => { writer.clear(); setTyped(saved); setPassword(""); }} />
+      <SaveBar result={barResult(writer.result)} dirty={dirty} saving={writer.busy} onDiscard={() => { writer.clear(); setTyped(saved); setPassword(""); }} />
     </form>
   );
 }
@@ -85,8 +95,7 @@ function Block({ connection, onChanged }: { connection: Connection; onChanged: (
       </summary>
       {opened ? (
         <div className="min-w-0 pb-5">
-          {/* A new form once it is set up or removed, so it starts from what is stored. */}
-          <Fields key={String(connection.configured)} connection={connection} onChanged={onChanged} />
+          <Fields connection={connection} onChanged={onChanged} />
         </div>
       ) : null}
     </details>

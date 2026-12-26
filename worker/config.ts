@@ -66,6 +66,8 @@ export interface AppConfig {
   readonly externalSignIn: OAuthSettings | null;
   /** Null when no bot check keys are set up. */
   readonly botCheck: BotCheckConfig | null;
+  /** `BOT_CHECK=off` on the host: the way back in when saved bot check keys are wrong. */
+  readonly botCheckOff: boolean;
   /** Salt for anonymous rate-limit keys. Null makes the app use a random one per start. */
   readonly ipHashSalt: string | null;
   /**
@@ -208,6 +210,7 @@ export function parseAppConfig(source: ConfigSource): AppConfig {
     crossOriginSso: parseSso(source),
     externalSignIn: parseExternalSignIn(source),
     botCheck: parseBotCheck(source),
+    botCheckOff: read(source, "BOT_CHECK") === "off",
     ipHashSalt: read(source, "IP_HASH_SALT"),
     setupCode: read(source, "SETUP_CODE"),
     databaseMaxBatchSize: readPositiveInt(source, "DB_MAX_BATCH_SIZE"),

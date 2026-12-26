@@ -38,8 +38,9 @@ Adding a host means writing one entry file and, at most, one new adapter for a s
 
 | Setting | Meaning | Default |
 |---|---|---|
-| `SESSION_SECRET` | Signs sessions. At least 32 characters; a weaker value fails at start. Unset: the app makes a random one on first start and keeps it in its database (`secret.session`); setting this replaces it and is never stored | generated |
+| `SESSION_SECRET` | Signs sessions. At least 32 characters; a weaker value fails at start. Unset: the app makes a random one on first start and keeps it in its database (`secret.session`); setting this replaces it and is never stored. **Changing it later** (or setting it for the first time) means every key saved on the website, storage keys included, has to be typed again, and the bot check is off until then | generated |
 | `SESSION_COOKIE_NAME`, `SESSION_TTL_SECONDS`, `SESSION_COOKIE_SECURE` | Session cookie name, lifetime (whole seconds, 1 to 31,536,000, a safety bound) and the `Secure` flag (`true` or `false`) | `euno_session`, 86400, `true` |
+| `BOT_CHECK` | `off` switches the bot check off whatever the website says. Only for getting back in after wrong keys | unset |
 | `SETUP_CODE` | The one-time code that creates the first admin (any string you choose, kept private). Works only while no admin exists, so it is ignored once one does. Unset: first-admin setup is off and the setup route answers its generic failure. To recover when the only admin is locked out, see [ADR 0004](../decisions/0004-control-plane-concurrency-and-auth.md), decision 4 | unset |
 | `IP_HASH_SALT` | Salt for hashed anonymous rate-limit keys. Unset: generated once and kept in the database (`secret.ipHash`) | generated |
 | `DB_MAX_BATCH_SIZE` | Largest database batch the plan allows (whole number, at least 1) | the adapter's own default |
@@ -56,7 +57,7 @@ Adding a host means writing one entry file and, at most, one new adapter for a s
 
 **Set up on the website.** Keys of other services are typed on the site, by an admin, and kept in the database with secrets encrypted under the session secret (the same limit as for storage keys, [ADR 0003](../decisions/0003-runtime-stack-platform-adapters-and-portability.md)): storage (Settings, Storage), voice (Settings, Voice), and sign-in with another account, sign-in from your own website and the bot check (Settings, Advanced; the password is asked again and the change is in the audit log). A change applies at once on the server that saved it and within `server.storageListCacheSeconds` (seed 30) on others. Server-called addresses typed there must be public `https` or `wss`.
 
-**Older installs** that set these on the host (`CLOUDFLARE_VOICE_*`, `DAILY_API_KEY`, `LIVEKIT_*`, `TURNSTILE_*`, `OAUTH_*`, `CROSS_ORIGIN_SSO_*`): the first start copies each complete set to the website once, and they are not read after that, so delete them. An incomplete set is logged and not used. If a wrong bot check key locks everyone out, delete the row `connection.botCheck` from the `app_settings` table.
+**Older installs** that set these on the host (`CLOUDFLARE_VOICE_*`, `DAILY_API_KEY`, `LIVEKIT_*`, `TURNSTILE_*`, `OAUTH_*`, `CROSS_ORIGIN_SSO_*`): the first start copies each complete set to the website once, and they are not read after that, so delete them. An incomplete set is logged and not used. If wrong bot check keys lock everyone out, set `BOT_CHECK=off` on the host, sign in, fix the keys or switch the check off, then remove the setting.
 
 **Web pages on the Node host:** `npm run build:node` builds the pages (`dist/client/`) and the server, and the server sends them itself (`hosts/node/pages.ts`): real files as they are, any other address outside `/api` gets the app page. Cloudflare does the same with its static assets.
 

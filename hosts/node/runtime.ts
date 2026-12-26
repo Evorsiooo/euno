@@ -123,14 +123,16 @@ export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntim
   });
   const voiceLog = (detail: string): void => log(`voice: ${detail}`);
   const publicFetch = createPublicFetch();
-  // Voice and sign-in services are set up on the website, so the app is built again when they change.
+  // Voice and sign-in services are set up on the website, so the app is built again when they change. Their addresses
+  // are typed there, so the calls are kept off this machine's own network.
+  const voiceFetch: typeof fetch = options.fetchFn ?? ((url, init) => publicFetch(url instanceof Request ? url.url : url.toString(), init ?? {}));
   let latest: AppServices | null = null;
   const assemble = (connected: AppConfig, connectionsChanged: () => void) => {
     const voice = createVoiceRouter({
       config: connected.voice,
       usage,
       log: voiceLog,
-      ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
+      fetchFn: voiceFetch,
     });
     const services: AppServices = {
       coordinator,

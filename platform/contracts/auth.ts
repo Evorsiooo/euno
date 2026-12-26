@@ -195,9 +195,9 @@ export interface AccountOperations {
   issueResetCode(username: string): Promise<IssueResetCodeResult>;
   redeemResetCode(code: string, newPassword: string): Promise<RedeemResetCodeResult>;
   recheck(principal: SessionPrincipal): Promise<SessionPrincipal | null>;
-  /** A signed-in person changes their own password. `refused` covers a wrong current password and an account that is gone, with no way to tell them apart. */
   /** Asked again before a change that decides who gets in. False for a sign-in from outside, which has no password here. */
   confirmPassword(userId: string, password: string): Promise<boolean>;
+  /** A signed-in person changes their own password. `refused` covers a wrong current password and an account that is gone, with no way to tell them apart. */
   changePassword(userId: string, currentPassword: string, newPassword: string): Promise<ChangePasswordResult>;
   /** The name and role to show for a signed-in person, or null when the account is gone. */
   describeAccount(userId: string): Promise<{ readonly username: string; readonly role: UserRole } | null>;

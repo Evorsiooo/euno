@@ -40,7 +40,7 @@ export const CONNECTIONS: readonly ConnectionKind[] = [
     title: "LiveKit voice",
     about: "Live voice through LiveKit Cloud.",
     sensitive: false,
-    fields: [address(value("LIVEKIT_URL", "Project address", "Starts with wss:// or https://.")), value("LIVEKIT_API_KEY", "API key"), secret("LIVEKIT_API_SECRET", "API secret")],
+    fields: [address(value("LIVEKIT_URL", "Project address", "Starts with wss:// or https://. Type the secret again if you change it.")), value("LIVEKIT_API_KEY", "API key"), secret("LIVEKIT_API_SECRET", "API secret")],
   },
   {
     id: "botCheck",
@@ -163,7 +163,8 @@ export async function importHostConnections(source: ConfigSource, database: Data
   for (const kind of CONNECTIONS) {
     const values = Object.fromEntries(kind.fields.flatMap((field) => (source[field.name]?.trim() ? [[field.name, source[field.name]]] : [])));
     if (Object.keys(values).length === 0) continue;
-    if (accepted(values) === null) {
+    // A stray label or issuer alone is not a set up service, and must not block a full set added later.
+    if (accepted(values) === null || kind.fields.some((field) => field.optional !== true && values[field.name] === undefined)) {
       log(`connections: the host values for "${kind.title}" are incomplete or not valid, so they are not used; set it up on the website`);
       continue;
     }
@@ -193,8 +194,15 @@ function box(field: ConnectionField, before: string, typed: string): string | nu
   return field.name === "CROSS_ORIGIN_SSO_SECRET" && text.length < MIN_SHARED_SECRET ? null : text;
 }
 
+/** A kept secret is only ever sent where it was typed for: a new address needs it typed again. */
+function movedWithoutSecret(kind: ConnectionKind, before: ConnectionValues, typed: ConnectionValues): boolean {
+  const moved = kind.fields.some((field) => field.address === true && (typed[field.name]?.trim() ?? "") !== (before[field.name] ?? ""));
+  return moved && kind.fields.some((field) => field.secret === true && before[field.name] !== undefined && (typed[field.name]?.trim() ?? "") === "");
+}
+
 /** What would be stored: an empty secret box keeps the secret there is; any other empty box clears its value. */
 function merged(kind: ConnectionKind, before: ConnectionValues, typed: ConnectionValues): ConnectionValues | null {
+  if (movedWithoutSecret(kind, before, typed)) return null;
   const next: Record<string, string> = {};
   for (const field of kind.fields) {
     const text = box(field, before[field.name] ?? "", typed[field.name]?.trim() ?? "");

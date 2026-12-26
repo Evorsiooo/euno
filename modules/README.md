@@ -50,7 +50,7 @@ Settings: how much likes count (50%), extra in busy hours (50%), days used to ju
 
 ## Call-ins (`call-ins`)
 
-Needs live voice set up on the host ([settings](../docs/architecture/multi-host.md)). During a live show the DJ turns "Take calls" on; a listener asks to speak; the DJ puts them on air, mutes them or ends the call. Calls can be recorded with the show, and callers are told so.
+Needs live voice set up (Admin, Settings, Voice). During a live show the DJ turns "Take calls" on; a listener asks to speak; the DJ puts them on air, mutes them or ends the call. Calls can be recorded with the show, and callers are told so.
 
 Settings: 10 waiting at most, 2 on air at once, calls up to 10 minutes.
 

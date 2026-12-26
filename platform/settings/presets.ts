@@ -130,7 +130,7 @@ const CHOICES: Choices = {
     ["slow", "Slow fade", "A fade of one and a half seconds.", { handoffFadeMs: 1_500 }],
   ],
   security: [
-    ["bot", "Bot check", "Also checks for bots at sign-in and live voice. Needs the two bot check keys on the host.", { botCheck: true }],
+    ["bot", "Bot check", "Also checks for bots at sign-in and live voice. Needs the bot check keys, saved above.", { botCheck: true }],
     ["light", "Lighter sign-in", "Uses less processor time, but stored passwords are easier to guess if the database leaks.", { pbkdf2Iterations: 50_000 }],
   ],
   accounts: [["strict", "Longer passwords", "New passwords need at least fourteen characters.", { passwordMinLength: 14 }]],

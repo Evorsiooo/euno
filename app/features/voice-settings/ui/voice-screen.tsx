@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../../shared/ui/button";
 import { SaveBar } from "../../../shared/ui/save-bar";
 import { Section } from "../../../shared/ui/section";
@@ -130,17 +130,25 @@ function Form({
   const [autoSwitch, setAutoSwitch] = useState(group.autoSwitch);
   const [pause, setPause] = useState(group.pauseListenersWhenExhausted);
   const [percent, setPercent] = useState(String(group.prepareAtPercent));
-  // A fresh read (after a save or Try again) replaces the values; typing never does.
-  useEffect(() => {
-    setOrder(orderProviders(group.priority, draftsFrom(providers)));
-    setAutoSwitch(group.autoSwitch);
-    setPause(group.pauseListenersWhenExhausted);
-    setPercent(String(group.prepareAtPercent));
-  }, [group, providers]);
 
   // Unsaved changes: the page asks before the tab is closed or reloaded. "Saved" ends it at once; the page then reads the saved values again.
   const baseline = JSON.stringify([orderProviders(group.priority, draftsFrom(providers)), group.autoSwitch, group.pauseListenersWhenExhausted, String(group.prepareAtPercent)]);
   const dirty = result !== "saved" && JSON.stringify([order, autoSwitch, pause, percent]) !== baseline;
+  const unsaved = useRef(dirty);
+  unsaved.current = dirty;
+  // A fresh read (after a save or Try again) replaces the values; typing never does. A service set up further down the
+  // page adds or takes away its row and keeps what was being edited.
+  useEffect(() => {
+    const fresh = orderProviders(group.priority, draftsFrom(providers));
+    if (unsaved.current) {
+      setOrder((typed) => [...typed.filter((d) => fresh.some((f) => f.id === d.id)), ...fresh.filter((f) => !typed.some((d) => d.id === f.id))]);
+      return;
+    }
+    setOrder(fresh);
+    setAutoSwitch(group.autoSwitch);
+    setPause(group.pauseListenersWhenExhausted);
+    setPercent(String(group.prepareAtPercent));
+  }, [group, providers]);
 
   const range = rules.range("prepareAtPercent") ?? { min: 1, max: 100 };
   const percentError = numberProblem(percent, range, true);

@@ -80,6 +80,22 @@ describe("outside services set up on the website", () => {
     expect(audit).not.toContain("very-private");
   });
 
+  it("asks for the secret again when its address changes, so it is never sent somewhere it was not typed for", async () => {
+    const t = build();
+    const values = { LIVEKIT_URL: "wss://one.example.com", LIVEKIT_API_KEY: "k", LIVEKIT_API_SECRET: "s3cret" };
+    expect(await admin(t).save("voiceLiveKit", values)).toBe("saved");
+    expect(await admin(t).save("voiceLiveKit", { ...values, LIVEKIT_URL: "wss://other.example.com", LIVEKIT_API_SECRET: "" })).toBe("invalid");
+    expect(await admin(t).save("voiceLiveKit", { ...values, LIVEKIT_API_SECRET: "" })).toBe("saved");
+  });
+
+  it("does not copy a stray optional host value, so a full set added later still is", async () => {
+    const t = build();
+    await importHostConnections({ OAUTH_LABEL: "Work" }, t.db, SECRET, quiet);
+    expect((await view(t, "signIn"))?.configured).toBe(false);
+    await importHostConnections({ OAUTH_CLIENT_ID: "id", OAUTH_ISSUER: "https://id.example.com" }, t.db, SECRET, quiet);
+    expect((await view(t, "signIn"))?.configured).toBe(true);
+  });
+
   it("builds the app again after a change, and keeps the old one when that fails", async () => {
     const t = build();
     let at = 0;

@@ -156,7 +156,7 @@ function createAuth(config: AppConfig, settings: SettingsRuntime | null): WebCry
 
 /** The bot check, when the host has its keys and the admin has switched it on. */
 function botCheckFor(services: AppServices, config: AppConfig): () => Promise<BotCheck | null> {
-  const keys = config.botCheck;
+  const keys = config.botCheckOff ? null : config.botCheck;
   const settings = services.settings;
   if (keys === null || settings === undefined || settings === null) return () => Promise.resolve(null);
   const check: BotCheck = { siteKey: keys.siteKey, guard: createBotGuard({ secretKey: keys.secretKey, usage: { settings } }) };
