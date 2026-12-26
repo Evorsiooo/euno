@@ -222,7 +222,7 @@ describe("the build check", () => {
     ["ui/note-box.tsx", "export const A = () => <div popover='manual' />;", "may not use popover"],
     ["server/index.ts", "export const a = 'PRAGMA foreign_keys=OFF';", "its SQL is refused"],
     ["server/index.ts", "export const a = 'CREATE VIRTUAL TABLE template_s USING fts5(x)';", "its SQL is refused"],
-    ["server/index.ts", "export const a = 'INSERT INTO tracks (id) VALUES (1)';", "only write its own"],
+    ["server/index.ts", "export const a = 'INSERT INTO tracks (id) VALUES (1)';", "may not reach the table tracks"],
     ["server/index.ts", "export const a = { mayListen: () => Promise.resolve(false) };", "listeners.refuse"],
     ["server/index.ts", "import { a as b } from '../ui/index';\nexport const a = b;", "cannot use ui/"],
   ])("refuses in %s: %s", (file, text, message) => expect(checked(append(file, text))).toContain(message));
