@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { NumberField } from "../../../shared/ui/number-field";
 import { ResetDefaults } from "../../../shared/ui/reset-defaults";
+import { PresetPicker } from "../../../entities/settings/preset-picker";
 import { useGroupRules, type GroupRules } from "../../../entities/settings/useDescribed";
 import { Section } from "../../../shared/ui/section";
 import { useGroup } from "../../../entities/settings/useGroup";
@@ -25,6 +26,10 @@ function Form({ initial, rules, onSave, onEdit, saving, result }: { rules: Group
   // "Saved" ends "unsaved" in the same render; the baseline catches up in a later effect.
   const dirty = result !== "saved" && !sameRotation(form, baseline);
   const defaults = rotationFromSettings(rules.defaults);
+  const choices = rules.presets.flatMap((preset) => {
+    const values = rotationFromSettings(preset.values);
+    return values === null ? [] : [{ preset, values }];
+  });
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
@@ -35,6 +40,21 @@ function Form({ initial, rules, onSave, onEdit, saving, result }: { rules: Group
   return (
     <form onSubmit={submit} noValidate className="flex max-w-180 min-w-0 flex-col" aria-label="Rotation">
       <Section title="Repeat avoidance" description="How long Auto-DJ waits before it plays the same track, artist or album again. If every choice is blocked, it relaxes the rules rather than going silent.">
+        {choices.length === 0 ? null : (
+          <PresetPicker
+            name="rotation-preset"
+            label="Rotation choices"
+            presets={choices.map((choice) => choice.preset)}
+            chosen={choices.find((choice) => sameRotation(form, choice.values))?.preset.id ?? null}
+            onPick={(picked) => {
+              const found = choices.find((choice) => choice.preset.id === picked.id);
+              if (found === undefined) return;
+              onEdit();
+              setTried(false);
+              setForm(found.values);
+            }}
+          />
+        )}
         {FIELDS.map((f) => (
           <NumberField
             key={f.key}

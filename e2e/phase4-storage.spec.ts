@@ -90,6 +90,22 @@ test("asks before removing an added storage and says why it cannot", async ({ pa
   await expect(page.getByText("Files are still stored there")).toBeVisible();
 });
 
+test("an added storage is saved from the bar that appears once something changes", async ({ page }) => {
+  await mock(page, [second]);
+  const sent: unknown[] = [];
+  await page.route("**/api/admin/storage/change", (route) => {
+    sent.push(route.request().postDataJSON());
+    return json(route, { ok: true });
+  });
+  await openPage(page, "/admin/settings/storage", { width: 375 }, "light");
+  const form = page.getByRole("form", { name: "Settings for Second" });
+  await expect(form.getByRole("button", { name: "Save changes" })).toHaveCount(0);
+  await form.getByLabel("Stop uploading at (GB)").fill("7");
+  await form.getByRole("button", { name: "Save changes" }).click();
+  await expect(form.getByText("Saved.", { exact: true })).toBeVisible();
+  expect(sent).toEqual([{ targetId: "added-1", softCapBytes: 7_000_000_000, enabled: true }]);
+});
+
 for (const theme of THEMES) {
   for (const width of WIDTHS) {
     test(`fits without sideways scrolling at ${width}px, ${theme}`, async ({ page }) => {

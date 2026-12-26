@@ -30,6 +30,11 @@ const S3_SETTINGS = {
   S3_PUBLIC_BASE_URL: "https://cdn.example.test",
 };
 
+const S3_TARGET = {
+  config: { targetId: "primary", provider: "s3" as const, publicBaseUrl: S3_SETTINGS.S3_PUBLIC_BASE_URL, softCapBytes: 1_000, priority: 0, enabled: true },
+  s3: { endpointUrl: S3_SETTINGS.S3_ENDPOINT_URL, region: "auto", bucketName: "media", accessKeyId: "key", secretAccessKey: "secret" },
+};
+
 async function start(extra: Record<string, string> = {}, fetchFn?: typeof fetch): Promise<NodeRuntime> {
   const runtime = await buildNodeRuntime(
     { DATABASE_URL: freshDatabaseUrl(), SESSION_SECRET: "euno-session-secret-0123456789abcdef", ...extra },
@@ -37,6 +42,11 @@ async function start(extra: Record<string, string> = {}, fetchFn?: typeof fetch)
   );
   runtimes.push(runtime);
   return runtime;
+}
+
+async function putOnDisk(runtime: NodeRuntime, key: string): Promise<void> {
+  const link = await runtime.services.storage!.createPresignedPut({ targetId: "local", key, contentType: "audio/mpeg", maxBytes: 3, expiresInSeconds: 60, ifNoneMatchStar: true });
+  await runtime.services.storageFetch!(link.uploadUrl, { method: "PUT", headers: { "content-type": "audio/mpeg", "if-none-match": "*" }, body: "abc" });
 }
 
 // Each start applies every migration to a real database file; on a slow CI disk that alone can pass 5 seconds.
@@ -107,32 +117,36 @@ describe("Node host runtime", { timeout: 30_000 }, () => {
     }
   });
 
-  it("once S3 storage is set, still serves what is on disk and sends nothing new there", async () => {
+  it("copies an older install's S3 values to the Storage page once, and still serves what is on disk", async () => {
     const url = freshDatabaseUrl();
     const before = await start({ DATABASE_URL: url });
-    const link = await before.services.storage?.createPresignedPut({ targetId: "local", key: "old.mp3", contentType: "audio/mpeg", maxBytes: 3, expiresInSeconds: 60, ifNoneMatchStar: true });
-    await before.services.storageFetch?.(link?.uploadUrl ?? "", { method: "PUT", headers: { "content-type": "audio/mpeg", "if-none-match": "*" }, body: "abc" });
+    await putOnDisk(before, "old.mp3");
+    const settings = before.services.usage.settings;
+    await settings.save("storage", { ...(await settings.get("storage")), primarySoftCapBytes: 1_000 });
 
     const after = await start({ DATABASE_URL: url, ...S3_SETTINGS });
     const storage = after.services.storage;
     if (!storage || after.media === null) throw new Error("storage expected");
-    expect((await storage.listTargets()).map((t) => t.targetId)).toEqual(["primary"]);
+    expect((await storage.listTargets()).map((t) => [t.targetId, t.enabled, t.softCapBytes])).toEqual([["local", false, 1_000], ["primary", true, 1_000]]);
     expect((await storage.selectWritableTarget(1)).targetId).toBe("primary");
     expect(await storage.head("local", "old.mp3")).toMatchObject({ bytes: 3 });
     expect(storage.getPublicUrl("local", "old.mp3")).toBe("/media/old.mp3");
     expect((await after.media(new Request("http://x/media/old.mp3"))).status).toBe(200);
-    await expect(storage.createPresignedPut({ targetId: "local", key: "new.mp3", contentType: "audio/mpeg", maxBytes: 3, expiresInSeconds: 60, ifNoneMatchStar: true })).rejects.toThrow(/disabled/);
-    await expect(buildNodeRuntime({ DATABASE_URL: url, ...S3_SETTINGS, S3_TARGET_ID: "local" })).rejects.toThrow(/S3_TARGET_ID/);
+    expect(storage.getPublicUrl("primary", "a.mp3")).toBe("https://cdn.example.test/a.mp3");
 
-    const clean = await start(S3_SETTINGS);
-    expect(clean.media).toBeNull();
+    // The values are gone from the host; the storage stays, and removing it on the website is final.
+    const later = await start({ DATABASE_URL: url });
+    await later.services.storage?.refresh?.(true);
+    expect((await later.services.storage?.listTargets())?.map((t) => t.targetId)).toEqual(["local", "primary"]);
+    await later.services.usage.database.execute("DELETE FROM storage_targets WHERE id = 'primary'");
+    const again = await start({ DATABASE_URL: url, ...S3_SETTINGS });
+    expect((await again.services.storage?.listTargets())?.map((t) => t.targetId)).toEqual(["local"]);
   });
 
-  it("refuses several instances on a SQLite file or on this server's disk", async () => {
+  it("refuses several instances on a SQLite file, and keeps no files on any one instance's disk", async () => {
     const file = freshDatabaseUrl();
-    await expect(buildNodeRuntime({ DATABASE_URL: file, INSTANCE_COUNT: "2", ...S3_SETTINGS })).rejects.toThrow(/file: database cannot be shared/);
-    await expect(buildNodeRuntime({ INSTANCE_COUNT: "2", ...S3_SETTINGS })).rejects.toThrow(/file: database cannot be shared/);
-    await expect(buildNodeRuntime({ DATABASE_URL: "libsql://db.example.test", INSTANCE_COUNT: "2" })).rejects.toThrow(/disk cannot be shared/);
+    await expect(buildNodeRuntime({ DATABASE_URL: file, INSTANCE_COUNT: "2" })).rejects.toThrow(/file: database cannot be shared/);
+    await expect(buildNodeRuntime({ INSTANCE_COUNT: "2" })).rejects.toThrow(/file: database cannot be shared/);
     for (const bad of ["0", "-1", "two", "1.5"]) {
       await expect(buildNodeRuntime({ DATABASE_URL: file, INSTANCE_COUNT: bad })).rejects.toThrow(/INSTANCE_COUNT must be/);
     }
@@ -148,23 +162,15 @@ describe("Node host runtime", { timeout: 30_000 }, () => {
     expect((await runtime.app.fetch(new Request("https://euno.test/api/clock"))).headers.get("age")).toBeNull();
   });
 
-  it("fails at start with a plain message on a bad database address or half-set storage", async () => {
+  it("fails at start with a plain message on a bad database address", async () => {
     await expect(buildNodeRuntime({ DATABASE_URL: "postgres://x" })).rejects.toThrow(ConfigError);
-    await expect(buildNodeRuntime({ DATABASE_URL: "file:./x.db", S3_BUCKET: "media" })).rejects.toThrow(/Storage is partly set up; also set: S3_ENDPOINT_URL/);
-    await expect(buildNodeRuntime({ DATABASE_URL: "file:./x.db", ...S3_SETTINGS, S3_ENDPOINT_URL: "ftp://x" })).rejects.toThrow(ConfigError);
   });
 
   it("shows stored bytes per storage and voice data among the usage sources", async () => {
     const runtime = await start(S3_SETTINGS);
     const rows = (await runtime.services.usage.evaluator.overview()).rows;
-    expect(rows.filter((row) => row.source.metric === "storage.bytes").map((row) => [row.source.provider, row.source.window, row.decision.used])).toEqual([["primary", "current", 0]]);
+    expect(rows.filter((row) => row.source.metric === "storage.bytes").map((row) => [row.source.provider, row.source.window, row.decision.used])).toEqual([["local", "current", 0], ["primary", "current", 0]]);
     expect(rows.filter((row) => row.source.metric === "voice.egress_bytes").map((row) => row.source.provider).sort()).toEqual(["cloudflare", "daily", "livekit"]);
-  });
-
-  it("fails at start with a plain message on a bad database address or half-set storage", async () => {
-    await expect(buildNodeRuntime({ DATABASE_URL: "postgres://x" })).rejects.toThrow(ConfigError);
-    await expect(buildNodeRuntime({ DATABASE_URL: "file:./x.db", S3_BUCKET: "media" })).rejects.toThrow(/Storage is partly set up; also set: S3_ENDPOINT_URL/);
-    await expect(buildNodeRuntime({ DATABASE_URL: "file:./x.db", ...S3_SETTINGS, S3_ENDPOINT_URL: "ftp://x" })).rejects.toThrow(ConfigError);
   });
 
   it("reads the storage and Turnstile timeouts from the admin settings on every call", async () => {
@@ -172,10 +178,7 @@ describe("Node host runtime", { timeout: 30_000 }, () => {
     const usage = runtime.services.usage;
     const hang: typeof fetch = (_input, init) =>
       new Promise((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(new Error("aborted"))));
-    const { parseS3Target } = await import("../../worker/storageConfig");
-    const target = parseS3Target(S3_SETTINGS);
-    if (target === null) throw new Error("target expected");
-    const storage = createObjectStorage({ secret: null, target, usage, fetchFn: hang });
+    const storage = createObjectStorage({ secret: null, own: S3_TARGET, usage, fetchFn: hang });
     const guard = createBotGuard({ secretKey: "s", usage, fetchFn: hang });
     const server = await usage.settings.get("server");
     await usage.settings.save("server", { ...server, storageRequestTimeoutMs: 100, turnstileTimeoutMs: 100 });
@@ -187,12 +190,9 @@ describe("Node host runtime", { timeout: 30_000 }, () => {
 
   it("counts open upload reservations as used bytes, and the admin's storage cap decides", async () => {
     const runtime = await start();
-    const { parseS3Target } = await import("../../worker/storageConfig");
-    const target = parseS3Target(S3_SETTINGS);
-    if (target === null) throw new Error("target expected");
     const settings = runtime.services.usage.settings;
     await settings.save("storage", { ...(await settings.get("storage")), primarySoftCapBytes: 1_000 });
-    const storage = createObjectStorage({ secret: null, target, usage: runtime.services.usage });
+    const storage = createObjectStorage({ secret: null, own: S3_TARGET, usage: runtime.services.usage });
     expect((await storage.selectWritableTarget(1_000)).targetId).toBe("primary");
     await runtime.services.usage.database.execute(
       "INSERT INTO pending_uploads (id, target_id, object_key, expected_bytes, content_type, created_by_user_id, expires_at_utc_ms, created_at_utc_ms) VALUES ('p','primary','k',600,'audio/ogg','u',9999999999999,0)",

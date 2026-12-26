@@ -1,12 +1,11 @@
 import type { ObjectBackend, StorageTargetConfig } from "../../contracts";
 import { validateS3Config, type S3SigV4Config } from "./sigV4";
 
-/** Storage target wiring binding a `StorageTargetConfig` to an R2 binding, S3 SigV4 config or other backend. */
+/** A `StorageTargetConfig` with what reaches it: an S3 SigV4 config, or a backend the host keeps itself. */
 export interface StorageTargetBinding {
   readonly config: StorageTargetConfig;
-  readonly bucket?: R2Bucket;
   readonly s3?: S3SigV4Config;
-  /** Takes the place of both: its `publicBaseUrl` may be a path on the app's own address. */
+  /** Takes the place of `s3`: its `publicBaseUrl` may be a path on the app's own address. */
   readonly backend?: ObjectBackend;
   /** Its files are still read and deleted, but it is not listed and takes no new ones. */
   readonly readOnly?: true;
@@ -14,7 +13,7 @@ export interface StorageTargetBinding {
 
 /** Throws on a target that could never work. */
 export function validateTargetBinding(binding: StorageTargetBinding): void {
-  const { config, bucket, s3, backend } = binding;
+  const { config, s3, backend } = binding;
   if (config.targetId.trim().length === 0) {
     throw new Error("StorageTargetConfig.targetId must be non-empty");
   }
@@ -29,10 +28,8 @@ export function validateTargetBinding(binding: StorageTargetBinding): void {
   if (publicUrl.protocol !== "https:" && publicUrl.protocol !== "http:") {
     throw new Error(`publicBaseUrl for "${config.targetId}" must use http or https`);
   }
-  if (!bucket && !s3) {
-    throw new Error(`Storage target "${config.targetId}" requires an R2Bucket binding or s3 config`);
+  if (s3 === undefined) {
+    throw new Error(`Storage target "${config.targetId}" requires an s3 config`);
   }
-  if (s3 !== undefined) {
-    validateS3Config(s3);
-  }
+  validateS3Config(s3);
 }

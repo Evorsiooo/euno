@@ -5,7 +5,6 @@ import { createMediaHandler, DiskObjectStore, MEDIA_PATH } from "../../platform/
 import type { SettingsService } from "../../platform/adapters/settings";
 import { SETTINGS_GROUPS } from "../../platform/settings";
 import { ConfigError, type ConfigSource } from "../../worker/config";
-import type { S3TargetSettings } from "../../worker/storageConfig";
 
 /** The id files on this server's disk are recorded under (`stored_objects.target_id`). */
 export const DISK_TARGET_ID = "local";
@@ -16,6 +15,8 @@ export interface NodePlacement {
   readonly mediaDir: string;
   /** What file addresses start with: a path on the site's own address unless `PUBLIC_URL` is set. */
   readonly mediaBaseUrl: string;
+  /** Several copies of the server run, so this one's disk takes no files. */
+  readonly shared: boolean;
 }
 
 /** The database file a `file:` address names, or `null` when it names none. */
@@ -48,49 +49,47 @@ function readPublicOrigin(source: ConfigSource): string {
  * Reads where files go, and refuses a set of instances that would each keep their own data: a SQLite file and files
  * on disk belong to one process (ADR 0003). `INSTANCE_COUNT` is what the deployer declares; nothing counts them.
  */
-export function readPlacement(source: ConfigSource, databaseUrl: string, s3: S3TargetSettings | null): NodePlacement {
-  if (readInstanceCount(source) > 1) {
-    if (databaseUrl.startsWith("file:")) {
-      throw new ConfigError("INSTANCE_COUNT is above 1: a file: database cannot be shared; set DATABASE_URL to a libsql:, https: or wss: address");
-    }
-    if (s3 === null) {
-      throw new ConfigError("INSTANCE_COUNT is above 1: files on this server's disk cannot be shared; set the S3_* storage settings");
-    }
+export function readPlacement(source: ConfigSource, databaseUrl: string): NodePlacement {
+  const shared = readInstanceCount(source) > 1;
+  if (shared && databaseUrl.startsWith("file:")) {
+    throw new ConfigError("INSTANCE_COUNT is above 1: a file: database cannot be shared; set DATABASE_URL to a libsql:, https: or wss: address");
   }
   const database = databaseFile(databaseUrl);
   // Beside the database, so one volume holds everything.
   const mediaDir = path.resolve(source.MEDIA_DIR?.trim() || path.join(database === null ? "data" : path.dirname(database), "media"));
-  // Files stored before the S3 settings stay readable from this disk only.
-  if (readInstanceCount(source) > 1 && holdsFiles(path.join(mediaDir, "objects"))) {
+  if (shared && holdsFiles(path.join(mediaDir, "objects"))) {
     throw new ConfigError(`INSTANCE_COUNT is above 1: ${mediaDir} still holds files that only one instance can serve`);
   }
   return {
     mediaDir,
     mediaBaseUrl: `${readPublicOrigin(source)}${MEDIA_PATH}`,
+    shared,
   };
 }
 
 export interface NodeDiskOptions {
   readonly placement: NodePlacement;
-  readonly s3: S3TargetSettings | null;
   readonly secret: string;
   readonly settings: SettingsService;
   readonly log: (detail: string) => void;
 }
 
 /**
- * Files on this server's disk: the storage set at install when no S3 storage is, and read-only once one is (so files
- * stored before stay reachable). `null` when S3 storage is set and nothing was ever stored here.
+ * Files on this server's disk: the storage a fresh install starts with, until the admin adds one that takes over
+ * or switches it off. `null` when several copies of the server run.
  */
 export function createNodeDisk(options: NodeDiskOptions) {
-  const { placement, s3, settings } = options;
-  if (s3 !== null && !existsSync(path.join(placement.mediaDir, "objects"))) return null;
-  if (s3?.config.targetId === DISK_TARGET_ID) throw new ConfigError(`S3_TARGET_ID cannot be ${DISK_TARGET_ID}: files on disk are recorded under it`);
+  const { placement, settings } = options;
+  if (placement.shared) return null;
   let store: DiskObjectStore;
   try {
     store = new DiskObjectStore({ root: placement.mediaDir, secret: options.secret, baseUrl: placement.mediaBaseUrl });
   } catch (error) {
-    throw new ConfigError(`MEDIA_DIR cannot be written: ${error instanceof Error ? error.message : "unknown error"}`);
+    const why = error instanceof Error ? error.message : "unknown error";
+    // A container with a read-only disk and a bucket has nothing to keep here; with files on it, that is a fault.
+    if (holdsFiles(path.join(placement.mediaDir, "objects"))) throw new ConfigError(`MEDIA_DIR cannot be written: ${why}`);
+    options.log(`MEDIA_DIR cannot be written, so files only go to storage added on the Storage page: ${why}`);
+    return null;
   }
   const handle = createMediaHandler({
     store,
@@ -105,13 +104,12 @@ export function createNodeDisk(options: NodeDiskOptions) {
         targetId: DISK_TARGET_ID,
         provider: "local" as const,
         publicBaseUrl: store.baseUrl,
-        // Starting values: the admin's `storage` settings replace them while this is the storage set at install.
+        // Starting values: the admin's `storage` settings replace them.
         softCapBytes: seed.primarySoftCapBytes,
         priority: seed.primaryPriority,
-        enabled: s3 === null && seed.primaryEnabled,
+        enabled: seed.primaryEnabled,
       },
       backend: store,
-      ...(s3 === null ? {} : { readOnly: true as const }),
     },
     handle,
     /** The storage check's upload: this server's own links are answered here, without going out over the network. */
