@@ -25,6 +25,9 @@ async function databasePiece(context: StepContext, work: BackupWork): Promise<vo
   work.after = next ?? 0;
 }
 
+/** As many values as one statement takes on D1, less one for the backup's id. */
+const MAX_KEYS = 90;
+
 const wanted = (work: BackupWork, file: FileRow): boolean => work.preset === "full" || !file.song;
 
 async function listPiece(context: StepContext, work: BackupWork): Promise<void> {
@@ -39,14 +42,14 @@ async function listPiece(context: StepContext, work: BackupWork): Promise<void> 
   context.spend(1);
   await putJson(context.bucket, listKey(work.id, work.lists), listed);
   work.lists += 1;
-  work.files += files.length;
-  work.bytes += files.reduce((sum, file) => sum + file.bytes, 0);
+  const held = files.filter((file) => wanted(work, file));
+  work.files += held.length;
+  work.bytes += held.reduce((sum, file) => sum + file.bytes, 0);
   work.fileAfter = last.id;
 }
 
-/** Copies one file unless the backup storage has it already. A file its own storage lost is left out. */
+/** Copies one file this install has no note of, unless the backup storage has it already (another install made it). A file its own storage lost is left out. */
 async function copyFile(context: StepContext, work: BackupWork, file: FileRow): Promise<void> {
-  if (await context.state.copied(file.key)) return context.state.markCopied(file.key, work.id);
   context.spend(1);
   if ((await context.bucket.size(poolKey(file.key))) !== file.bytes) {
     if (context.storage === null) return;
@@ -56,17 +59,31 @@ async function copyFile(context: StepContext, work: BackupWork, file: FileRow): 
     context.spend(1);
     await context.bucket.put(poolKey(file.key), bytes, file.contentType);
   }
-  await context.state.markCopied(file.key, work.id);
+  await context.state.markCopied([file.key], work.id);
 }
 
+/**
+ * A page of files at a time: those copied before cost no request, only a note that this backup uses them too, so one
+ * step gets through many and stays within a database's queries per request (1,000 on Cloudflare's free plan).
+ */
 async function copyPiece(context: StepContext, work: BackupWork): Promise<void> {
-  const [file] = await context.state.files(work.fileAfter, 1);
-  if (file === undefined) {
+  const files = await context.state.files(work.fileAfter, Math.min(context.rowsPerPiece, MAX_KEYS));
+  if (files.length === 0) {
     work.phase = "finish";
     return;
   }
-  if (wanted(work, file)) await copyFile(context, work, file);
-  work.fileAfter = file.id;
+  const known = await context.state.copiedAmong(files.filter((file) => wanted(work, file)).map((file) => file.key));
+  const used: string[] = [];
+  for (const file of files) {
+    if (wanted(work, file)) {
+      if (known.has(file.key)) used.push(file.key);
+      else if (context.left > 0) await copyFile(context, work, file);
+      // The rest of the page is for the next step.
+      else break;
+    }
+    work.fileAfter = file.id;
+  }
+  await context.state.markCopied(used, work.id);
 }
 
 /** Which backups stay: the newest `keep`, and apart from those the newest one made before a restore. */

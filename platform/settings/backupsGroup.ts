@@ -9,7 +9,7 @@ export const BACKUPS_GROUP = defineGroup("backups", "admin", {
   keep: int(7, 1, 365),
   /** `full` copies every file; `light` leaves song audio in the storages it is already in. */
   preset: choice<"light" | "full">("light", ["light", "full"]),
-  /** Most outside requests one step makes. Cloudflare's free plan allows 50 in one request. */
+  /** How much one step does: most outside requests (and pieces of work). Cloudflare's free plan allows 50 in one request. */
   requestsPerStep: int(30, 6, 5_000),
   /** Database rows or files listed in one piece of a backup. */
   rowsPerPiece: int(200, 10, 2_000),

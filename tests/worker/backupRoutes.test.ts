@@ -92,7 +92,7 @@ describe("backups", () => {
   it("copies songs in a full backup, leaves them in a light one, and never writes a key or secret", async () => {
     const { t, admin } = await connected();
     const light = await backUp(t, admin, "light");
-    expect(light.backups).toMatchObject([{ preset: "light", files: 1 }]);
+    expect(light.backups).toMatchObject([{ preset: "light", files: 0 }]);
     expect(pooled(t)).toEqual([]);
     await backUp(t, admin, "full");
     expect(pooled(t)).toEqual([`files/${await songKey(t)}`]);
@@ -115,6 +115,21 @@ describe("backups", () => {
     expect(await titles(t)).toEqual(["Kept song"]);
     // Whoever restored is still signed in.
     expect((await t.call("GET", "/api/admin/backups", admin)).status).toBe(200);
+  });
+
+  it("restores onto a new install whose admin has the same name", async () => {
+    const old = await connected();
+    const first = (await backUp(old.t, old.admin, "full")).backups![0]!.id;
+    await old.t.call("POST", "/api/admin/users/reset-code", old.admin, { username: "admin" });
+    const t = rig();
+    for (const [key, value] of old.t.s3.objects) t.s3.objects.set(key, value);
+    const admin = await adminCookie(t);
+    await t.services.settings.save("backups", { ...(await t.services.settings.get("backups")), everyHours: 0 });
+    await t.call("POST", "/api/admin/backups/storage", admin, TARGET);
+    await t.call("POST", "/api/admin/backups/restore", admin, { id: first });
+    expect((await run(t, admin)).progress).toMatchObject({ kind: "restore", phase: "done", missing: 0 });
+    expect(await titles(t)).toEqual(["Kept song"]);
+    expect((await t.db.query("SELECT username FROM users")).rows).toEqual([{ username: "admin" }]);
   });
 
   it("brings a lost file back from a full backup", async () => {
@@ -147,9 +162,19 @@ describe("backups", () => {
     expect([...t.s3.objects.keys()].filter((key) => key.endsWith("manifest.json"))).toHaveLength(1);
   });
 
+  it("gets through a library larger than one step, a little at a time", async () => {
+    const { t, admin } = await connected();
+    await upload(t, admin, 2, "Second");
+    await t.services.settings.save("backups", { ...(await t.services.settings.get("backups")), requestsPerStep: 6, rowsPerPiece: 10 });
+    const done = await backUp(t, admin, "full");
+    expect(done.backups).toMatchObject([{ files: 2 }]);
+    expect(pooled(t)).toHaveLength(2);
+    expect((await backUp(t, admin, "full")).backups).toHaveLength(2);
+  });
+
   it("makes a backup on its own when one is due, one visit after another", async () => {
     const { t, admin } = await connected();
-    await t.services.settings.save("backups", { ...(await t.services.settings.get("backups")), visitSeconds: 1, everyHours: 1 });
+    await t.services.settings.save("backups", { ...(await t.services.settings.get("backups")), visitSeconds: 1, everyHours: 1, requestsPerStep: 500 });
     // The visit after any admin request starts it.
     for (let i = 0; i < 20 && (await view(t, admin)).backups!.length === 0; i += 1) await new Promise((done) => setTimeout(done, 100));
     expect((await view(t, admin)).backups).toHaveLength(1);

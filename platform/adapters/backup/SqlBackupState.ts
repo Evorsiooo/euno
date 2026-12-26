@@ -102,12 +102,17 @@ export class SqlBackupState {
     return found.rows.map((row) => ({ id: row.id, key: row.object_key, target: row.target_id, bytes: Number(row.bytes), contentType: row.content_type, song: Number(row.song) === 1 }));
   }
 
-  async copied(key: string): Promise<boolean> {
-    return (await this.db.query("SELECT object_key FROM backup_files WHERE object_key = ?", [key])).rows.length > 0;
+  /** Which of these (at most 90) have been copied to the backup storage. */
+  async copiedAmong(keys: readonly string[]): Promise<ReadonlySet<string>> {
+    if (keys.length === 0) return new Set();
+    const found = await this.db.query<{ object_key: string }>(`SELECT object_key FROM backup_files WHERE object_key IN (${keys.map(() => "?").join(", ")})`, [...keys]);
+    return new Set(found.rows.map((row) => row.object_key));
   }
 
-  async markCopied(key: string, backupId: string): Promise<void> {
-    await this.db.execute("INSERT INTO backup_files (object_key, last_backup_id) VALUES (?, ?) ON CONFLICT(object_key) DO UPDATE SET last_backup_id = excluded.last_backup_id", [key, backupId]);
+  /** Notes that `backupId` uses these (at most 90) copies: one query, however many. */
+  async markCopied(keys: readonly string[], backupId: string): Promise<void> {
+    if (keys.length === 0) return;
+    await this.db.batch(keys.map((key) => ({ sql: "INSERT INTO backup_files (object_key, last_backup_id) VALUES (?, ?) ON CONFLICT(object_key) DO UPDATE SET last_backup_id = excluded.last_backup_id", params: [key, backupId] })));
   }
 
   /** Copied files no kept backup uses: their newest backup is one of `dropped`. */

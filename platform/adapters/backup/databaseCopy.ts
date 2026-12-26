@@ -5,8 +5,8 @@ import type { Database, SqlParam } from "../../contracts";
  * tables come too and a new table needs nothing here.
  */
 
-/** Never in a backup: short-lived state, counters, the record of migrations, and the backups' own tables. */
-const LEFT_OUT = new Set(["schema_migrations", "rate_limits", "channel_leases", "pending_uploads", "studio_sessions", "studio_cohosts", "voice_sessions", "usage_counters", "backup_storage", "backup_job", "backup_files"]);
+/** Never in a backup: short-lived state and codes, counters, the record of migrations, and the backups' own tables. */
+const LEFT_OUT = new Set(["schema_migrations", "rate_limits", "channel_leases", "pending_uploads", "password_reset_codes", "studio_sessions", "studio_cohosts", "voice_sessions", "usage_counters", "backup_storage", "backup_job", "backup_files"]);
 /** Secrets the app made for itself stay with the install: a copy of a backup must not sign anyone in. */
 const KEPT_ROWS: Readonly<Record<string, string>> = { app_settings: "key NOT LIKE 'secret.%'" };
 /** D1 allows 100 bound values in one statement. */

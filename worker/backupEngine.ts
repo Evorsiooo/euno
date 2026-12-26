@@ -67,7 +67,9 @@ export function createBackupEngine(deps: BackupDeps) {
   async function advance(context: StepContext, work: Work, attempts: number, deadline: number): Promise<void> {
     let current: Work = work;
     try {
+      // A piece that asks nothing outside still counts as one, so a step's database queries stay few too.
       while (context.left > 0 && deps.now() < deadline) {
+        context.spend(1);
         const next = current.kind === "backup" ? await backupPiece(context, current) : await restorePiece(context, current);
         if (next === null) return await deps.state.end({ finishedAt: deps.now() });
         next.failures = 0;
