@@ -10,18 +10,16 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*", "/mcp", "/.well-known/oauth-*"]
   },
+  // Runs the Worker near the database when that is faster: one request reads it several times. Cloudflare decides from
+  // real traffic, so a quiet station may stay where its visitors are.
+  // https://developers.cloudflare.com/workers/configuration/smart-placement/ (read 2026-12-26)
+  "placement": { "mode": "smart" },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "euno-db",
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "drizzle/migrations"
-    }
-  ],
-  "r2_buckets": [
-    {
-      "binding": "MEDIA_PRIMARY",
-      "bucket_name": "euno-media-primary"
     }
   ],
   "durable_objects": {

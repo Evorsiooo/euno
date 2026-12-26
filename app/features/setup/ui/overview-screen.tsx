@@ -78,16 +78,11 @@ export function OverviewScreen({ onNavigate, notice, station }: { onNavigate: (p
       <TopBar
         title="Overview"
         end={
-          <>
-            {finished ? (
-              <Button variant="secondary" onClick={() => setShowDone((v) => !v)}>
-                {showDone ? "Hide setup checklist" : "Show setup checklist"}
-              </Button>
-            ) : null}
-            <Button variant="secondary" onClick={() => onNavigate("/admin/library")}>
-              Upload tracks
+          finished ? (
+            <Button variant="secondary" onClick={() => setShowDone((v) => !v)}>
+              {showDone ? "Hide setup checklist" : "Show setup checklist"}
             </Button>
-          </>
+          ) : undefined
         }
       />
       <div className="min-w-0 px-3 py-6 tablet:px-5">

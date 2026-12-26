@@ -22,26 +22,6 @@ function requestToUrl(input: string | URL | Request): string {
   return input instanceof URL ? input.href : input.url;
 }
 
-function createMockR2Bucket(store: Map<string, { bytes: Uint8Array; contentType: string }>): R2Bucket {
-  return {
-    async head(key: string) {
-      const item = store.get(key);
-      if (!item) return null;
-      return { key, size: item.bytes.byteLength, etag: `"r2-${item.bytes.byteLength}"`, httpMetadata: { contentType: item.contentType } } as unknown as R2Object;
-    },
-    async get(key: string, options?: R2GetOptions) {
-      const item = store.get(key);
-      if (!item) return null;
-      const range = options?.range as { offset?: number; length?: number } | undefined;
-      const slice = item.bytes.slice(range?.offset ?? 0, (range?.offset ?? 0) + (range?.length ?? item.bytes.byteLength));
-      return { key, size: slice.byteLength, async arrayBuffer() { return slice.buffer.slice(slice.byteOffset, slice.byteOffset + slice.byteLength); } } as unknown as R2ObjectBody;
-    },
-    async delete(keys: string | string[]) {
-      for (const k of Array.isArray(keys) ? keys : [keys]) store.delete(k);
-    },
-  } as unknown as R2Bucket;
-}
-
 function applyBaselineMigrations(db: LocalDatabase): void {
   const dir = path.resolve("drizzle/migrations");
   for (const file of ["0000_married_madrox.sql", "0001_dapper_harry_osborn.sql", "0004_sql_coordinator_tables.sql"]) {
@@ -110,14 +90,11 @@ describe("LocalObjectStorage", () => {
 describe("MultiBucketObjectStorage & SigV4", () => {
   it("spills across priority targets and signs SigV4 presigned PUTs with if-none-match", async () => {
     const used = new Map<string, number>([["r2-primary", 80], ["b2-overflow", 200]]);
-    const r2Store = new Map<string, { bytes: Uint8Array; contentType: string }>([
-      ["art/cover.webp", { bytes: new Uint8Array([1, 2, 3, 4, 5, 6]), contentType: "image/webp" }],
-    ]);
     const fixedNow = Date.UTC(2026, 3, 5, 12, 0, 0);
 
     const storage = new MultiBucketObjectStorage({
       targets: [
-        { config: R2_TARGET, bucket: createMockR2Bucket(r2Store) },
+        { config: R2_TARGET, s3: { ...S3_CONFIG, bucketName: "euno-main" } },
         { config: B2_TARGET, s3: S3_CONFIG },
         { config: DISABLED_TARGET, s3: S3_CONFIG },
       ],
@@ -131,17 +108,6 @@ describe("MultiBucketObjectStorage & SigV4", () => {
     used.set("r2-primary", 100);
     used.set("b2-overflow", 1_000);
     await expect(storage.selectWritableTarget(1)).rejects.toThrow(/No enabled writable/);
-
-    await expect(
-      storage.createPresignedPut({
-        targetId: "r2-primary",
-        key: "tracks/x.opus",
-        contentType: "audio/ogg",
-        maxBytes: 1024,
-        expiresInSeconds: 300,
-        ifNoneMatchStar: true,
-      }),
-    ).rejects.toThrow(/lacks S3 SigV4/);
 
     const signed = await storage.createPresignedPut({
       targetId: "b2-overflow",
@@ -169,14 +135,6 @@ describe("MultiBucketObjectStorage & SigV4", () => {
       ifNoneMatchStar: false,
     });
     expect(new URL(mutablePut.uploadUrl).searchParams.get("X-Amz-SignedHeaders")).toBe("content-length;content-type;host");
-
-    expect((await storage.head("r2-primary", "art/cover.webp"))?.bytes).toBe(6);
-    expect(await storage.readRange("r2-primary", "art/cover.webp", { startByte: 2, endByte: 4 })).toEqual(
-      new Uint8Array([3, 4, 5]),
-    );
-    expect(storage.getPublicUrl("r2-primary", "art/cover.webp")).toBe("https://cdn-r2.example.com/art/cover.webp");
-    await storage.delete("r2-primary", "art/cover.webp");
-    expect(await storage.head("r2-primary", "art/cover.webp")).toBeNull();
   });
 
   it("handles S3 HEAD, Range GET, DELETE, and error statuses via fetch spy", async () => {

@@ -9,6 +9,7 @@ import { WebCryptoAuthProvider } from "../platform/adapters/auth";
 import { createAccountRuntime } from "./accounts";
 import { createExternalAuthRuntime } from "./externalAuth";
 import { createAuditRuntime } from "./audit";
+import { createTrash } from "./trash";
 import { createLibraryRuntime } from "./library";
 import { createPlaylistRuntime } from "./playlists";
 import { createAutoDjRuntime } from "./autoDj";
@@ -98,6 +99,8 @@ export interface CleanupServices {
   readonly poke: () => Promise<void>;
   /** Drops remembered settings after an admin save. */
   readonly invalidate: () => void;
+  /** Adds a job to every sweep, by name (a later one of the same name replaces it). */
+  readonly register?: (name: string, task: () => Promise<unknown>) => void;
 }
 
 /** The app does not read bindings; hosts pass whatever they like to `fetch`. */
@@ -294,7 +297,9 @@ export function createApp(
       await autoDj.drop?.(ids).catch((error: unknown) => logError("timeline_drop_failed", error));
     },
   };
-  const upload = createUploadRuntime(services);
+  const trash = createTrash(services, images);
+  cleanup?.register?.("trash", () => trash.purgeExpired());
+  const upload = createUploadRuntime(services, trash);
   const schedule = createScheduleRuntime(services, (id) => accounts?.service.describeAccount(id) ?? Promise.resolve(null), images);
   // A change on the Playlists or Schedule screens is heard at once, not after the songs already lined up.
   const { playlists: livePlaylists, schedule: liveSchedule } = repickingAfterChanges(autoDj, playlists, schedule);
@@ -310,6 +315,7 @@ export function createApp(
     resolveStudioCohosts: () => studioCohosts,
     resolveStorageAdmin: () => storageAdmin,
     resolveLibrary: () => libraryAndTimeline,
+    resolveTrash: () => trash,
     resolvePlaylists: () => livePlaylists,
     resolveNowPlaying: () => nowPlaying,
     resolveDeskAir: () => desk,

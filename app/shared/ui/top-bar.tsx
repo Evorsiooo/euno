@@ -20,7 +20,7 @@ export function TopBar({ title, level = 1, beside, tools, end, pinned = false, l
         className,
       )}
     >
-      <div className="flex min-h-bar min-w-0 items-center gap-2 pl-3 tablet:pl-5">
+      <div className="flex min-h-bar-row min-w-0 items-center gap-2 pl-3 tablet:pl-5">
         <Heading level={level} size="heading" className="max-w-full">
           {title}
         </Heading>

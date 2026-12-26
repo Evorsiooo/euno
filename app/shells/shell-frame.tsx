@@ -11,6 +11,7 @@ import { NoAccess, useShellAccess } from "../widgets/shell-access";
 import { useFocusAfterRemoval } from "../shared/ui/use-focus-after-removal";
 import { useFocusInSight } from "../shared/ui/use-focus-in-sight";
 import { UnsavedPrompt } from "../shared/ui/unsaved";
+import { SaveDock } from "../shared/ui/save-bar";
 import { OnAirBar } from "../widgets/on-air";
 import { PlayerBar } from "../widgets/player";
 import { NavLink } from "./nav-link";
@@ -116,6 +117,7 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
             {section === undefined ? null : <SubNav entry={section} pathname={pathname} />}
             {access === "open" ? children : <NoAccess access={access} onSignIn={signIn} />}
           </main>
+          <SaveDock />
           {view === "public" ? (
             <div className="sticky bottom-0 z-3">
               <ConsentQuestion />

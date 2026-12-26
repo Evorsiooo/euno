@@ -71,7 +71,7 @@ const config = {
     "platform/adapters/daily/DailyVoiceTransport.ts",
     "platform/adapters/livekit/LiveKitVoiceTransport.ts",
     "platform/adapters/libsql/LibsqlDatabase.ts",
-    "worker/storageConfig.ts",
+    "worker/legacyStorage.ts",
     "hosts/node/clientAddress.ts",
     "worker/voiceShows.ts",
     "worker/routes/voice.ts",

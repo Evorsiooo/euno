@@ -118,6 +118,9 @@
   /* Height of the bar at the top of a page and of the station name row above the side menu, so the two meet. */
   --spacing-bar: 4.5rem;
 
+  /* The row inside such a bar: the bar less its 1 px bottom line, so a bar that grows is not a pixel taller. */
+  --spacing-bar-row: calc(var(--spacing-bar) - 1px);
+
   /* Widths: a confirm box, the side panel that creates or edits, the detail column of a list, the side menu. */
   --spacing-dialog: 26.25rem;
   --spacing-sheet: 32.5rem;

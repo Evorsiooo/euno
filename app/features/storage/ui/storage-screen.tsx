@@ -33,7 +33,7 @@ const percent = (used: number, cap: number): number => (cap > 0 ? Math.min(100, 
 
 function TargetBlock({ target, state, onTest, children }: { target: Target; state: TestState | undefined; onTest: () => void; children?: ReactNode }) {
   return (
-    <Section title={target.name ?? "Main storage"} description={`${sizeText(target.usedBytes)} used of ${sizeText(target.softCapBytes)}, estimated by Euno.`}>
+    <Section title={target.name ?? "This server"} description={`${sizeText(target.usedBytes)} used of ${sizeText(target.softCapBytes)}, estimated by Euno.`}>
       <ProgressBar label="Space used" value={percent(target.usedBytes, target.softCapBytes)} />
       {target.usedBytes >= target.softCapBytes ? <Notice tone="error">Storage is full. New uploads are refused.</Notice> : null}
       {target.enabled ? (
@@ -53,7 +53,7 @@ function TargetBlock({ target, state, onTest, children }: { target: Target; stat
   );
 }
 
-/** `main`: the station has the storage set up at installation, so its switch and size limit are shown too. */
+/** `main`: the station keeps files on its own server, so that storage's switch and size limit are shown too. */
 function CapForm({ initial, rules, saver, main }: { rules: GroupRules; initial: Saved; saver: ReturnType<typeof useGroup<Saved>>; main: boolean }) {
   const [saved, setSaved] = useState(initial);
   const [on, setOn] = useState(initial.primaryEnabled);

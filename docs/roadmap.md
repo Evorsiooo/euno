@@ -143,7 +143,7 @@ A box marked **(no phase named)** had no phase in the documents, or was promised
 - [x] One next step highlighted; a failed check shows on its own line; "Setup is complete." announced; "Show setup checklist" in the page menu (UX5.1, R pr-59) Built.
 - [x] Overview: on air now (mode, DJ, track) (UX5.1) (no phase named) Built.
 - [x] Overview: warnings (limit near cap, voice paused, storage nearly full) (UX5.1) (no phase named) Built; "nearly full" is the Storage page setting (starting value 90 percent).
-- [x] Overview: quick links (Upload tracks, Go to Studio) (UX5.1) (no phase named) Built.
+- [x] Overview: quick links (Upload tracks, Go to Studio) (UX5.1) (no phase named) Built. "Upload tracks" removed again in Phase 6 (note 6).
 
 #### Admin pages with no step until now
 - [x] Limits and usage page: storage, database, requests, voice against limits, "estimated by Euno", edit and switch off, plan presets with source and date (UX6.7, ADR3.5)
@@ -359,7 +359,7 @@ Checked screen by screen on 2026-12-22 against the [layout rules](design-guide.m
 - [x] **Schedule** (the schedule calendar): the grid matches, blocks name their DJs, and the line under the page bar opens the Studio when a hosted show is on or next.
 - [x] **DJs and users** (the people table): initials in the rows; the row opens the account.
 - [x] **History** (a table page): filters in the page bar (on their own row under it on narrow screens). No cover art: the history answer carries none.
-- [x] **Settings pages** (settings with a save bar): one floating bar with Discard and Save appears once something has changed.
+- [x] **Settings pages** (settings with a save bar): one bar with Discard and Save appears once something has changed (docked at the foot of the window since Phase 6, note 4).
 - [x] **Audit log** (a table page): filters in the page bar (on their own row under it on narrow screens).
 
 ## Phase 5: Built-in Optional Modules
@@ -410,23 +410,36 @@ The owner tests the live site and sends notes; this phase fixes them, redoes two
 Testing notes, 2026-12-26. The owner approved building all of them with the recommended choices (2026-12-26). The two redesigns (DJ Desk and public site) are saved for later: ask what the owner wants first.
 
 - [ ] **1. Free-plan limits:** say in the app's docs how they are found. Today they are typed by hand from each provider's page, with a source link and the date checked (`platform/adapters/*/presets/`); nothing updates them.
-- [ ] **2. "Use these limits":** nothing shows which plan is in use. Proposed: mark a plan whose numbers match the current limits.
-- [ ] **3. Choosing plans:** one button per plan. Wanted: a "select all free plans" or similar. Proposed: a tick box per plan, one confirm.
-- [ ] **4. Save bar:** its styling is out of place, it sits at the end of its own form (mid-page on short pages), and some parts have their own save button (station logo, added storage, track editor, playlist editor, studio replays, some modules). Proposed: one bar per page, at the foot of the window.
-- [ ] **5. Load times:** first load of the public Home took about 3.3 s to show what is playing (measured 2026-12-26 from the US; the database is in Western Europe). Causes: one now-playing answer makes many database calls in turn, and hashed app files are sent with `max-age=0`. Proposed: fewer calls, run the server near the database (check Cloudflare's docs first), cache the files for a long time.
+- [x] **2. "Use these limits":** nothing shows which plan is in use. Proposed: mark a plan whose numbers match the current limits. Built: the matching plan is marked "In use".
+- [x] **3. Choosing plans:** one button per plan. Wanted: a "select all free plans" or similar. Proposed: a tick box per plan, one confirm. Built: a tick box per plan, "Select all free plans", one confirm.
+- [x] **4. Save bar:** its styling is out of place, it sits at the end of its own form (mid-page on short pages), and some parts had their own save button (station logo, added storage, track editor, playlist editor, studio replays, some modules). Built: one bar per page, docked at the foot of the window; dialogs keep their own buttons. The added storage forms (note 7) and the station logo (note 13) use it too.
+- [ ] **5. Load times:** first load of the public Home took about 3.3 s to show what is playing (measured 2026-12-26 from the US; the database is in Western Europe). Causes: one now-playing answer makes many database calls in turn, and hashed app files are sent with `max-age=0`. Built: the Auto-DJ reads the library in two queries instead of up to nine, Cloudflare Smart Placement is on, and a browser keeps hashed files for a day, then reuses them while it checks again. Still to measure on the live site after a redeploy.
 - [ ] **6. "Upload tracks" on Admin Overview:** the owner sees no sense in it; it repeats the setup step and the Library ([ux-spec 5.1](ux-spec.md)). Proposed: remove it.
-- [ ] **7. Storage:** can the main storage and added storages be one thing, set on the website? The main one's keys are host secrets; nothing technically requires that. Proposed: one list, keys typed on the Storage page and stored sealed (weaker than host secrets when the session secret is the generated one).
-- [ ] **8. Plans by host:** the site does not fit the plan list to where it is hosted; all five show everywhere. Proposed: show the plans that fit the host. Free or paid stays the owner's choice.
+- [x] **7. Storage:** can the main storage and added storages be one thing, set on the website? The main one's keys are host secrets; nothing technically requires that. Proposed: one list, keys typed on the Storage page and stored sealed (weaker than host secrets when the session secret is the generated one). Built: one list on the Storage page; keys an older install kept on the host are copied into it once.
+- [x] **8. Plans by host:** the site does not fit the plan list to where it is hosted; all five show everywhere. Proposed: show the plans that fit the host. Free or paid stays the owner's choice. Built: only the host's plans are offered.
 - [ ] **9. Alignment:** headers with filters or tools are 57 px high and the sidebar's top row 56 px (Live, Library, Schedule, DJs and users, History, Audit log, at 1280 px).
 - [x] **10. Admin and Studio look alike:** a label under the station name (Admin or Studio) and a darker Admin side menu.
-- [ ] **11. Too many settings:** 349 fields in 38 groups. Wanted: presets for every set of settings, each explained in a sentence or two. Proposed: fields folded under the presets.
+- [x] **11. Too many settings:** 349 fields in 38 groups. Wanted: presets for every set of settings, each explained in a sentence or two. Proposed: fields folded under the presets. Built: each settings group has ready-made choices with a sentence each, and its fields are folded under them.
 - [x] **12. Accent colour:** Euno's own picker (colour square, hue strip, hex box) on every theme colour.
 - [x] **13. Logo variants:** square and wide logos, each with an optional dark one (ux-spec 6.1).
 - [x] **14. Default favicon:** Euno's own icon; a station's square logo replaces it.
 - [x] **15. Themes:** six ready-made themes, or the owner's own colours for light and dark (ux-spec 6.2).
 - [x] **16. Dark mode:** softer field outlines, and Chromium with a mouse draws dropdown lists in the station's colours. Other browsers keep their own list, and the embedded player still follows its own theme setting (Advanced).
+- [ ] **17. Library filter:** "All / Jingles / Not jingles" reads oddly. Built: "All / Songs / Jingles".
+- [ ] **18. Library "No tracks match":** it filled the whole table, unlike the Users list. Built: the same spacing.
+- [ ] **19. Things built twice:** check every screen for the same thing built twice or styled differently (empty states, tables, forms, buttons, dialogs, loading, errors) and list them. Merge none until the owner says. Found 2026-12-26:
+  - a. Empty lists: a grey box on most screens, a plain grey line in about a dozen places (Playlists, Schedule, parts of modules and settings), and the box's margin differs between screens.
+  - b. "Could not load": a red box with "Try again" on most screens, a plain line with no button in about ten places, mostly modules.
+  - c. "Leave without saving?": three separate dialogs (Library, Playlists, everywhere else).
+  - d. Save results: the bar says "Saved.", the track editor "Changes saved.", rights "Rights details saved.", webhooks a bold line.
+  - e. Loading placeholders: written out by hand on each screen, with different spacing.
+  - f. Delete buttons: outlined red everywhere, solid red (the one for ending a broadcast) on Delete playlist.
+  - g. "Show more": the same button written on each list; the public Replays list has its own, with other words and look.
 - [ ] **Public site redesign:** it must look like a good webradio, not the admin interface applied to it. Admin and Studio keep the current look.
 - [ ] **DJ Desk redesign:** look and layout much closer to Mixxx, with real CD or platter style decks. Step one is research into what Mixxx actually looks like.
+
+- [ ] **Song trash** (asked 2026-12-26): every removal of a song goes to a trash in the Library; songs can be restored, are deleted for good after `trash.keepDays` or oldest first when storage is full, and modules cannot delete for good (ADR 0002, ux-spec 5.2).
+- [ ] **Backups** (asked 2026-12-26): to a separate S3 storage set on the website, with a schedule and a number of copies; a full preset (with song files) and a light one (songs relinked from the connected storages); restore from the website, with a list of missing songs; modules have no access.
 
 ### Waiting for real testing or the owner
 

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Button, IconButton } from "../../../shared/ui/button";
+import { IconButton } from "../../../shared/ui/button";
 import { cx } from "../../../shared/ui/cx";
 import { Cover } from "../../../shared/ui/media";
 import { TextField } from "../../../shared/ui/field";
+import { SaveBar, Seen } from "../../../shared/ui/save-bar";
 import { Notice } from "../../../shared/ui/notice";
 import { Switch } from "../../../shared/ui/toggle";
 import { CUE_FIELDS, cueProblem, cuesFromTexts, cueText, lengthText, type CueKey } from "../model/cues";
@@ -46,16 +47,25 @@ function useBoxes(track: TrackRow, onDirty: (dirty: boolean) => void) {
   const typed = snapshot(title, artist, album, isJingle, allowLoopMix, cues);
   const [kept, setKept] = useState(typed);
   useEffect(() => onDirty(typed !== kept), [typed, kept, onDirty]);
-  useNewerRead(track, typed, kept, (next, stored) => {
+  // A pane that is closed holds nothing unsaved, also when another guard was the one that asked.
+  useEffect(() => () => onDirty(false), [onDirty]);
+  const show = (next: Pick<TrackRow, "title" | "artist" | "album" | "isJingle" | "allowLoopMix">, nextCues: Record<CueKey, string>) => {
     setTitle(next.title);
     setArtist(next.artist);
     setAlbum(next.album);
     setIsJingle(next.isJingle);
     setAllowLoopMix(next.allowLoopMix);
-    setCues(cueTexts(next.cues));
+    setCues(nextCues);
+  };
+  useNewerRead(track, typed, kept, (next, stored) => {
+    show(next, cueTexts(next.cues));
     setKept(stored);
   });
-  return { title, setTitle, artist, setArtist, album, setAlbum, isJingle, setIsJingle, allowLoopMix, setAllowLoopMix, cues, setCues, keep: () => setKept(typed) };
+  const discard = () => {
+    const [keptTitle, keptArtist, keptAlbum, keptJingle, keptLoopMix, keptCues] = JSON.parse(kept) as [string, string, string, boolean, boolean, Record<CueKey, string>];
+    show({ title: keptTitle, artist: keptArtist, album: keptAlbum, isJingle: keptJingle, allowLoopMix: keptLoopMix }, keptCues);
+  };
+  return { dirty: typed !== kept, discard, title, setTitle, artist, setArtist, album, setAlbum, isJingle, setIsJingle, allowLoopMix, setAllowLoopMix, cues, setCues, keep: () => setKept(typed) };
 }
 
 type TagProps = { boxes: ReturnType<typeof useBoxes>; maxTagLength: number | undefined; titleError: string | undefined };
@@ -75,14 +85,17 @@ function Form({ track, maxTagLength, onSaved, onDirty }: FormProps) {
   const action = useLibraryAction();
   const boxes = useBoxes(track, onDirty);
   const { title, artist, album, isJingle, setIsJingle, allowLoopMix, setAllowLoopMix, cues, setCues, keep } = boxes;
-  const [tried, setTried] = useState(false);
+  // How many times Save was pressed, so that the same complaint is brought into view again.
+  const [tries, setTries] = useState(0);
+  const tried = tries > 0;
   const titleError = title.trim() === "" ? "Give the track a title." : undefined;
   const cueError = cueProblem(cues, track.durationMs) ?? undefined;
-  const saved = action.outcome?.kind === "ok";
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    setTried(true);
+    setTries(tries + 1);
+    // The title is at the head of the pane, which may be scrolled away from the button that was pressed.
+    if (titleError !== undefined) (event.currentTarget as HTMLFormElement).querySelector<HTMLInputElement>('[name="title"]')?.focus();
     if (titleError !== undefined || cueError !== undefined) return;
     void action
       .run("/api/admin/library/edit", { id: track.id, title, artist, album, cues: cuesFromTexts(cues), isJingle, allowLoopMix })
@@ -104,14 +117,21 @@ function Form({ track, maxTagLength, onSaved, onDirty }: FormProps) {
             <TextField key={key} label={label} name={key} inputMode="decimal" autoComplete="off" value={cues[key]} onChange={(e) => setCues({ ...cues, [key]: e.target.value })} />
           ))}
         </div>
-        {tried && cueError !== undefined ? <Notice tone="error">{cueError}</Notice> : null}
+        {tried && cueError !== undefined ? <Seen key={tries}><Notice tone="error">{cueError}</Notice></Seen> : null}
       </fieldset>
       <Switch label="Jingle" checked={isJingle} onCheckedChange={setIsJingle} />
       <Switch label="Allow loop mix" checked={allowLoopMix} onCheckedChange={setAllowLoopMix} />
-      {action.outcome === null ? null : action.outcome.kind === "ok" ? <Notice tone="synced">Changes saved.</Notice> : <Notice tone="error">{editMessage(action.outcome)}</Notice>}
-      <Button type="submit" variant="strong" className="self-start" disabled={action.pending} focusableWhenDisabled>
-        {action.pending ? "Saving changes" : saved ? "Save again" : "Save changes"}
-      </Button>
+      {action.outcome === null ? null : <Seen>{action.outcome.kind === "ok" ? <Notice tone="synced">Changes saved.</Notice> : <Notice tone="error">{editMessage(action.outcome)}</Notice>}</Seen>}
+      <SaveBar
+        guarded
+        dirty={boxes.dirty}
+        saving={action.pending}
+        result={null}
+        onDiscard={() => {
+          setTries(0);
+          boxes.discard();
+        }}
+      />
     </form>
   );
 }

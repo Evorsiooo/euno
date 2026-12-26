@@ -27,7 +27,6 @@ import type { BotGuard, Coordinator, Database, ObjectStorage, UsageRecorder, Usa
 import type { CleanupServices } from "./app";
 import type { VoiceConfig } from "./config";
 import type { UsageAdminServices } from "./routes";
-import type { S3TargetSettings } from "./storageConfig";
 import { SqlStudioSessionStore } from "../platform/adapters/studio";
 import { SqlLibraryStore } from "../platform/adapters/library";
 import { countStorageBytes, storageLimitGate } from "./storageUsage";
@@ -204,26 +203,27 @@ export interface CleanupRuntimeOptions {
 export function createCleanupServices(options: CleanupRuntimeOptions): CleanupServices {
   const settingsStore = new SqlCleanupSettingsStore(options.db, options.nowFn);
   const appSettings = options.settings;
+  const sweepExpired = createSweepRunner(options.db, options.storage);
+  // Jobs the app adds, by name, so building the app twice does not run one twice.
+  const tasks = new Map<string, () => Promise<unknown>>();
   const trigger = new CleanupTrigger({
     db: options.db,
     settings: settingsStore,
-    sweep: createSweepRunner(options.db, options.storage),
+    sweep: async (now, settings) => {
+      for (const [name, task] of tasks) await task().catch((error: unknown) => options.log(`${name} failed: ${error instanceof Error ? error.message : String(error)}`));
+      return sweepExpired(now, settings);
+    },
     ...(appSettings === undefined
       ? {}
       : { refreshMs: async () => (await appSettings.get("server")).cleanupRereadSeconds * 1_000 }),
     log: options.log,
     ...(options.nowFn === undefined ? {} : { nowFn: options.nowFn }),
   });
-  return { settingsStore, poke: () => trigger.poke(), invalidate: () => trigger.invalidate() };
+  return { settingsStore, poke: () => trigger.poke(), invalidate: () => trigger.invalidate(), register: (name, task) => void tasks.set(name, task) };
 }
 
 export interface ObjectStorageRuntimeOptions {
-  /** The storage set at install, or `null` when there is none. */
-  readonly target: S3TargetSettings | null;
-  /**
-   * Files kept by the host itself. Where there is no `target` this is the storage set at install; beside one it
-   * should be `readOnly`, so files stored before the change stay reachable.
-   */
+  /** Files kept by the host itself, or `null` when it keeps none. Every other storage is set up on the website. */
   readonly own?: StorageTargetBinding | null;
   /** The session secret, which opens the keys of the storages the admin added. */
   readonly secret: string | null;
@@ -233,17 +233,16 @@ export interface ObjectStorageRuntimeOptions {
 
 /**
  * S3-compatible object storage for any host. Bytes in use come from the app database (stored
- * objects plus open upload reservations). The on/off switch, order and size cap are the admin's
- * `storage` settings and the request timeout is the admin setting
+ * objects plus open upload reservations). The host's own files follow the admin's `storage`
+ * settings; added storages carry their own. The request timeout is the admin setting
  * `server.storageRequestTimeoutMs`, read on every request.
  */
 export function createObjectStorage(options: ObjectStorageRuntimeOptions): ObjectStorage {
-  const { target, usage } = options;
+  const { usage } = options;
   const own = options.own ?? null;
-  const installed: StorageTargetBinding | null = target === null ? own : { config: target.config, s3: target.s3 };
   const storage = new MultiBucketObjectStorage({
     mayTake: storageLimitGate(usage),
-    targets: [installed, target === null ? null : own].filter((binding) => binding !== null),
+    targets: own === null ? [] : [own],
     addedTargets: addedStorageTargets(usage.database, options.secret),
     getTargetUsedBytes: createTargetUsedBytes(usage.database),
     onOperation: (kind) => {
@@ -254,9 +253,9 @@ export function createObjectStorage(options: ObjectStorageRuntimeOptions): Objec
     addedCacheMsFn: async () => (await usage.settings.get("server")).storageListCacheSeconds * 1_000,
     timeoutMsFn: async () => (await usage.settings.get("server")).storageRequestTimeoutMs,
     tuningFn: async () => {
-      if (installed === null) return {};
+      if (own === null) return {};
       const storage = await usage.settings.get("storage");
-      return { [installed.config.targetId]: { enabled: storage.primaryEnabled, priority: storage.primaryPriority, softCapBytes: storage.primarySoftCapBytes } };
+      return { [own.config.targetId]: { enabled: own.readOnly !== true && storage.primaryEnabled, priority: storage.primaryPriority, softCapBytes: storage.primarySoftCapBytes } };
     },
     ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
   });

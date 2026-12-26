@@ -13,6 +13,8 @@ const toObject = (row: ObjectRow): PictureObject => ({ storedObjectId: row.id, t
 const PICTURES = "o.object_key LIKE 'images/%'";
 /** How many owners one query may name (one query carries at most 100 values on the smallest supported database). */
 const CHUNK = 90;
+/** Each file removed is a request to storage, and a host's free plan allows few per request. The rest wait for the next. */
+const RELEASE = 20;
 
 /** Picture ownership in the app's own database (`image_refs` over `stored_objects`). */
 export class SqlImageStore implements ImageStore {
@@ -71,7 +73,7 @@ export class SqlImageStore implements ImageStore {
 
   async releaseUnused(): Promise<readonly PictureObject[]> {
     const unused = `${PICTURES} AND NOT EXISTS (SELECT 1 FROM image_refs r WHERE r.stored_object_id = o.id)`;
-    const found = await this.db.query<ObjectRow>(`SELECT o.id, o.target_id, o.object_key FROM stored_objects o WHERE ${unused} LIMIT ${CHUNK}`);
+    const found = await this.db.query<ObjectRow>(`SELECT o.id, o.target_id, o.object_key FROM stored_objects o WHERE ${unused} LIMIT ${RELEASE}`);
     if (found.rows.length === 0) return [];
     // Checked again in the delete: a picture attached in the meantime keeps its row, and so its file.
     const marks = found.rows.map(() => "?").join(", ");

@@ -19,8 +19,8 @@ import { EditTrackPane } from "./edit-track-pane";
 
 const FILTERS = [
   { id: "all", label: "All" },
+  { id: "no", label: "Songs" },
   { id: "yes", label: "Jingles" },
-  { id: "no", label: "Not jingles" },
 ] as const;
 
 /** What the delete confirmation says about tracks a show relies on. */
@@ -55,7 +55,7 @@ function Selection({ picked, maxDelete, removal, onRemove, onClear, onAdded }: S
           <ConfirmDialog
             trigger={<Button variant="danger" disabled={removal.pending || tooMany} focusableWhenDisabled>Delete</Button>}
             title={count === 1 ? "Delete 1 track?" : `Delete ${count} tracks?`}
-            description={`They are also removed from playlists. This cannot be undone.${inShowText(picked)}`}
+            description={`They move to the trash and leave their playlists. You can put them back from there for a while.${inShowText(picked)}`}
             confirmLabel={count === 1 ? "Delete track" : "Delete tracks"}
             cancelLabel="Keep tracks"
             onConfirm={onRemove}

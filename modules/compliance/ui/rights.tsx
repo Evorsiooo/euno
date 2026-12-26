@@ -6,6 +6,7 @@ import { ConfirmDialog } from "../../../app/shared/ui/dialog";
 import { TextField } from "../../../app/shared/ui/field";
 import { Skeleton } from "../../../app/shared/ui/loading";
 import { Notice } from "../../../app/shared/ui/notice";
+import { SaveBar } from "../../../app/shared/ui/save-bar";
 import { ErrorState } from "../../../app/shared/ui/states";
 import type { ModuleSlotProps } from "../../clientTypes";
 import { complianceManifest } from "../manifest";
@@ -50,8 +51,15 @@ function Details({ trackId, track, onChange }: { trackId: string; track: Track; 
     if (ok) done();
     else setNote("failed");
   };
-  const save = () => void run(() => post(`${PATH}/rights`, { trackId, isrc, label }), () => setNote("saved"));
-  const block = (blocked: boolean) => void run(() => post(`${PATH}/block`, { trackId, blocked }), () => onChange({ isrc, label, blocked }));
+  const save = () =>
+    void run(
+      () => post(`${PATH}/rights`, { trackId, isrc, label }),
+      () => {
+        setNote("saved");
+        onChange({ ...track, isrc, label });
+      },
+    );
+  const block = (blocked: boolean) => void run(() => post(`${PATH}/block`, { trackId, blocked }), () => onChange({ ...track, blocked }));
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
@@ -60,18 +68,39 @@ function Details({ trackId, track, onChange }: { trackId: string; track: Track; 
           Listeners do not hear this track. The file stays in storage until you delete the track.
         </Notice>
       ) : null}
-      <TextField
-        label="ISRC"
-        hint="The recording's 12-character code, if you know it."
-        value={isrc}
-        onChange={(e) => (setIsrc(e.target.value), setNote(null))}
-        {...(badIsrc ? { error: "An ISRC has 2 letters, 3 letters or digits, then 7 digits." } : {})}
-      />
-      <TextField label="Record label" value={label} maxLength={200} onChange={(e) => (setLabel(e.target.value), setNote(null))} />
+      <form
+        noValidate
+        aria-label="Rights details"
+        className="flex min-w-0 flex-col gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save();
+        }}
+      >
+        <TextField
+          label="ISRC"
+          hint="The recording's 12-character code, if you know it."
+          value={isrc}
+          onChange={(e) => (setIsrc(e.target.value), setNote(null))}
+          {...(badIsrc ? { error: "An ISRC has 2 letters, 3 letters or digits, then 7 digits." } : {})}
+        />
+        <TextField label="Record label" value={label} maxLength={200} onChange={(e) => (setLabel(e.target.value), setNote(null))} />
+        <SaveBar
+          dirty={isrc !== track.isrc || label !== track.label}
+          saving={busy}
+          blocked={badIsrc}
+          result={null}
+          onDiscard={() => {
+            setIsrc(track.isrc);
+            setLabel(track.label);
+            setNote(null);
+          }}
+        />
+      </form>
       {note === null ? null : (
         <Notice tone={note === "saved" ? "info" : "error"}>{note === "saved" ? "Rights details saved." : "That did not work. Try again."}</Notice>
       )}
-      <div className="flex min-w-0 flex-wrap justify-between gap-2">
+      <div className="flex min-w-0 flex-wrap gap-2">
         {track.blocked ? (
           <Button disabled={busy} onClick={() => block(false)}>
             Put back on the air
@@ -81,9 +110,6 @@ function Details({ trackId, track, onChange }: { trackId: string; track: Track; 
             Take off the air
           </Button>
         )}
-        <Button disabled={busy || badIsrc} onClick={save}>
-          Save rights
-        </Button>
       </div>
       <ConfirmDialog
         open={asking}
