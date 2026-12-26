@@ -43,6 +43,10 @@ export const RATE_LIMITS_GROUP = defineGroup("rateLimits", "admin", {
   /** The catalog asks for no more than one request a second. */
   "admin.library.lookup": rate(60, 60),
   "admin.library.write": rate(60, 60),
+  "admin.backups.read": rate(120, 60),
+  "admin.backups.write": rate(30, 60),
+  /** The Backups page asks for one step after another while it is open. */
+  "admin.backups.step": rate(120, 60),
   "admin.playlists.read": rate(120, 60),
   "admin.playlists.write": rate(60, 60),
   "admin.library.upload": rate(600, 60),

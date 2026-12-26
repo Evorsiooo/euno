@@ -33,7 +33,7 @@ export function stationFetch(baseUrl: string, seconds: () => number, fetchImpl?:
   };
 }
 
-const ADDRESS_KEYS = new Set(["mediaUrl", "coverUrl", "artworkUrl", "logoUrl", "url"]);
+const ADDRESS_KEYS = new Set(["mediaUrl", "coverUrl", "artworkUrl", "logoUrl", "logoDarkUrl", "wideLogoUrl", "wideLogoDarkUrl", "url"]);
 
 /** Rewrites every file address that starts with one `/` (not `//`) to start with the station's address. */
 export function withWholeAddresses(json: string, base: string): string {

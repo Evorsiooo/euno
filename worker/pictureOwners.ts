@@ -1,4 +1,4 @@
-import { STATION_LOGO_OWNER } from "../core";
+import { STATION_LOGO_OWNERS } from "../core";
 import { SqlScheduleStore } from "../platform/adapters/schedule";
 import type { PictureOwnerKind } from "../platform/contracts";
 import type { AppServices } from "./app";
@@ -7,7 +7,7 @@ import type { AppServices } from "./app";
 export function pictureOwnerExists(services: AppServices): (kind: PictureOwnerKind, id: string) => Promise<boolean> {
   const db = services.usage.database;
   return async (kind, id) => {
-    if (kind === "station_logo") return id === STATION_LOGO_OWNER;
+    if (kind === "station_logo") return Object.values<string>(STATION_LOGO_OWNERS).includes(id);
     if (kind === "show") return (await new SqlScheduleStore(db).read(null)).shows.some((show) => show.id === id);
     return (await db.query("SELECT 1 AS present FROM tracks WHERE id = ?", [id])).rows.length > 0;
   };

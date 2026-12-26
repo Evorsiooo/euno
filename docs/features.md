@@ -54,7 +54,7 @@ Anything not listed here for V1 is **out of V1 scope** until it is approved and 
   - Volume and mute, quality level, and an optional **"Are you still listening?"** pause set by the station.
   - Has loading, empty (station not set up), filled and recoverable-error states.
 - **Customizable Public Station Pages:**
-  - **Station Home:** Customizable station branding (name, logo, tagline, Light/Dark + station accent via `station.tokens.css`), toggleable/ordered content blocks (Now Playing hero, Up Next lookahead, Recent Play History excluding Jingle Mode items, Live Show banner, custom links/info).
+  - **Station Home:** Customizable station branding (name, logo, tagline, light and dark theme colours set in Admin), toggleable/ordered content blocks (Now Playing hero, Up Next lookahead, Recent Play History excluding Jingle Mode items, Live Show banner, custom links/info).
   - **Schedule View:** Upcoming shows and recurring blocks rendered in the visitor's local timezone with live/on-air highlight and show/host descriptions.
   - **Show Replays View:** published replays of live shows: the recorded voice plays in time over the music. Listeners can jump between tracks unless the station or that replay has jumping switched off.
 - **Embeds & External-Site Integration:**
@@ -119,6 +119,7 @@ Which studio features comparable radio tools put first, and which Euno skips, is
   - Write-once two-phase presigned upload directly to storage, single atomic `finalize` magic-byte/size/bounds gate, batched DB commits, and automatic sweep of expired `pending` uploads.
 - **Library Management:**
   - Cursor-paginated search/filter, inline tag/cue/jingle/`allowLoopMix` editing, batch playlist assignment, and a song trash: a removed track can be put back until it is deleted for good (after a set time, when storage is full, or by hand); its audio goes only when no track uses it.
+  - Backups to a separate S3 storage set on the site: on a schedule or by hand, with or without song audio, a chosen number kept, restored from the site with a list of anything that could not be found. Modules cannot reach them.
 - **Usage Tracking & Admin-Configurable Limits ([ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md)):**
   - Host-independent tracking of storage, database, request and voice usage shown in Admin. Limits are never hardcoded caps; admins set them and can turn limits and automatic protection off (for example to spend money deliberately). Works on any supported host.
 - **Multi-Bucket Storage & Quota Circuit-Breakers:**

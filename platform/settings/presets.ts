@@ -49,6 +49,7 @@ const STANDARD: { readonly [K in SettingsGroupKey]?: string } = {
   accounts: "Passwords of at least ten characters.",
   storage: "Warns when storage is nine tenths full.",
   trash: "A deleted song can be put back for a month.",
+  backups: "A backup a day without song audio, the last seven kept.",
   audit: "Keeps the log for about six months.",
   library: "Suits a normal connection.",
   playlists: "Room for a few hundred playlists.",
@@ -69,6 +70,11 @@ const STANDARD: { readonly [K in SettingsGroupKey]?: string } = {
 };
 
 const CHOICES: Choices = {
+  backups: [
+    ["full", "Songs included", "A backup a day that copies song audio too.", { preset: "full" }],
+    ["sparing", "Now and then", "One a week, the last four kept.", { everyHours: 168, keep: 4 }],
+    ["gentle", "Small steps", "Less work per request, if a host cuts backups off.", { requestsPerStep: 12, rowsPerPiece: 50 }],
+  ],
   trash: [
     ["long", "Keep longer", "A deleted song can be put back for three months.", { keepDays: 90 }],
     ["manual", "Only by hand", "Nothing in the trash is deleted unless you delete it.", { keepDays: 0, freeSpaceWhenFull: false }],

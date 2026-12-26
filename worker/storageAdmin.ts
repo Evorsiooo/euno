@@ -27,7 +27,7 @@ interface StorageAdminDeps {
 export { privateHost };
 
 /** A web address the server may be told to call: public `https` only, with nothing secret or odd in it. */
-function secureAddress(value: string): boolean {
+export function secureAddress(value: string): boolean {
   try {
     const url = new URL(value);
     return url.protocol === "https:" && !privateHost(url.hostname) && url.username === "" && url.password === "" && url.search === "" && url.hash === "";

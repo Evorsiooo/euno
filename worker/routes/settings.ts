@@ -2,7 +2,7 @@ import { z } from "zod";
 import { hasPermission } from "../../platform/contracts";
 import { SERVER_GROUP, SETTINGS_GROUPS, SETTINGS_GROUP_KEYS, presetsOf, publicCacheControl, type SettingsGroup, type SettingsGroupKey, type SettingsOf } from "../../platform/settings";
 import type { ImageRouteServices, ImageRuntime } from "./images";
-import { STATION_LOGO_OWNER } from "../../core";
+import { STATION_LOGO_OWNERS } from "../../core";
 import { routeRateLimit } from "./rateLimitSeed";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
 
@@ -14,6 +14,8 @@ export interface SettingsRuntime {
   /** A group that is not built in: an optional module's own settings. */
   read<T>(group: SettingsGroup<T>): Promise<T>;
   write<T>(group: SettingsGroup<T>, input: unknown): Promise<T>;
+  /** Forgets what is remembered, after something else changed the database. */
+  invalidate?(): void;
 }
 
 export interface SettingsRouteServices<TBindings> {
@@ -90,13 +92,15 @@ function createFormRoute<TBindings>(): RegisteredRoute<TBindings> {
   });
 }
 
-/** The station logo's address. A failure to read it only leaves the logo out. */
-async function logoOf(images: ImageRuntime | null): Promise<string | null> {
+/** The addresses of the station's logos, null where there is none. A failure to read them only leaves the logos out. */
+async function logosOf(images: ImageRuntime | null): Promise<Readonly<Record<string, string | null>>> {
+  let urls: ReadonlyMap<string, string> | undefined;
   try {
-    return (await images?.urls("station_logo", [STATION_LOGO_OWNER]))?.get(STATION_LOGO_OWNER) ?? null;
+    urls = await images?.urls("station_logo", Object.values(STATION_LOGO_OWNERS));
   } catch {
-    return null;
+    urls = undefined;
   }
+  return Object.fromEntries(Object.entries(STATION_LOGO_OWNERS).map(([name, owner]) => [name, urls?.get(owner) ?? null]));
 }
 
 /**
@@ -120,9 +124,9 @@ function createPublicRoute<TBindings>(services?: SettingsRouteServices<TBindings
       const all = await settings.getAll();
       const server = all.server;
       const pub = Object.fromEntries(SETTINGS_GROUP_KEYS.filter((k) => SETTINGS_GROUPS[k].audience === "public").map((k) => [k, all[k]]));
-      const logoUrl = await logoOf(services?.resolveImages?.(bindings) ?? null);
+      const logos = await logosOf(services?.resolveImages?.(bindings) ?? null);
       return Response.json(
-        { ok: true, settings: pub, logoUrl },
+        { ok: true, settings: pub, ...logos },
         {
           headers: { "cache-control": publicCacheControl(server) },
         },

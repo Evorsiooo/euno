@@ -1,29 +1,38 @@
 import { previewStyle } from "../../app/features/look-settings/model/previewStyle";
 import { placeBlock } from "../../app/features/look-settings/model/homepage";
 import { describe, expect, it } from "vitest";
-import { appearanceFromSettings, labelContrast, roundTo } from "../../app/features/look-settings/model/appearance";
+import { NO_THEME, THEME_PRESETS } from "../../core";
+import { appearanceFromSettings, presetOf, problemsOf, withColor } from "../../app/features/look-settings/model/appearance";
 import { homepageFromSettings, linksForSave, linksLookValid, moveBlock } from "../../app/features/look-settings/model/homepage";
 
 const BLOCKS = ["live", "nowPlaying", "upNext", "recent", "links"].map((id) => ({ id, enabled: true }));
 
 describe("appearance form", () => {
+  const saved = { colors: { light: { accent: "#123456" }, dark: {} }, themeDefault: "light", typePreset: "plain" };
+
   it("reads the group and refuses another shape", () => {
-    expect(appearanceFromSettings({ accentHue: 150, accentChroma: 0.165, themeDefault: "light", typePreset: "plain" })).toEqual({ accentHue: 150, accentChroma: 0.165, themeDefault: "light", typePreset: "plain" });
-    expect(appearanceFromSettings({ accentHue: "150", accentChroma: 0.1, themeDefault: "light" })).toBeNull();
-    expect(appearanceFromSettings({ accentHue: 1, accentChroma: 0.1, themeDefault: "sepia" })).toBeNull();
+    expect(appearanceFromSettings(saved)).toEqual(saved);
+    expect(appearanceFromSettings({ ...saved, colors: "green" })).toBeNull();
+    expect(appearanceFromSettings({ ...saved, themeDefault: "sepia" })).toBeNull();
     expect(appearanceFromSettings(null)).toBeNull();
   });
 
-  it("measures the label contrast and says whether the server will accept it", () => {
-    expect(labelContrast({ accentHue: 150, accentChroma: 0.165 }).readable).toBe(true);
-    expect(labelContrast({ accentHue: 150, accentChroma: 0.165 }).ratio).toBeGreaterThan(6);
-    for (let hue = 0; hue < 360; hue += 30) expect(labelContrast({ accentHue: hue, accentChroma: 0.17 }).readable).toBe(true);
+  it("stores only the colours that differ from the built-in ones", () => {
+    const changed = withColor(NO_THEME, "dark", "side", "#101010");
+    expect(changed).toEqual({ light: {}, dark: { side: "#101010" } });
+    expect(withColor(changed, "dark", "side", null)).toEqual(NO_THEME);
+    expect(withColor(NO_THEME, "light", "panel", "#ffffff")).toEqual(NO_THEME);
   });
 
-  it("rounds slider values to their step", () => {
-    expect(roundTo(0.1 + 0.2, 0.005)).toBe(0.3);
-    expect(roundTo(149.6, 1)).toBe(150);
-    expect(roundTo(0.0024, 0.005)).toBe(0);
+  it("knows a ready-made theme from the owner's own colours", () => {
+    expect(presetOf(NO_THEME, THEME_PRESETS)?.id).toBe("default");
+    expect(presetOf(THEME_PRESETS[2]!.colors, THEME_PRESETS)?.id).toBe(THEME_PRESETS[2]!.id);
+    expect(presetOf(withColor(NO_THEME, "light", "accent", "#000000"), THEME_PRESETS)).toBeUndefined();
+  });
+
+  it("says which text cannot be read, in words", () => {
+    expect(problemsOf(NO_THEME)).toEqual([]);
+    expect(problemsOf(withColor(NO_THEME, "light", "text", "#ffffff"))).toContain('Light: "Text" is hard to read on "Panels".');
   });
 });
 
@@ -56,17 +65,16 @@ describe("homepage form", () => {
 });
 
 describe("the preview of a draft look", () => {
-  const look = { accentHue: 200, accentChroma: 0.1, themeDefault: "system", typePreset: "standard" } as const;
+  const look = { colors: NO_THEME, themeDefault: "system", typePreset: "standard" } as const;
 
-  it("sets the draft's colour and leaves the lettering alone for the standard choice", () => {
-    expect(previewStyle(look)).toContain("--station-accent-hue: 200 !important");
-    expect(previewStyle(look)).toContain("color-scheme: light dark");
-    expect(previewStyle(look)).not.toContain("--font-");
+  it("shows the mode being edited and leaves the lettering alone for the standard choice", () => {
+    expect(previewStyle(look, "dark")).toContain("color-scheme: dark !important");
+    expect(previewStyle(look, "light")).not.toContain("--font-");
   });
 
   it("swaps the fonts for the other lettering choices", () => {
-    expect(previewStyle({ ...look, typePreset: "plain" })).toContain("--font-display: var(--font-sans)");
-    expect(previewStyle({ ...look, typePreset: "device" })).toContain("--font-sans: system-ui");
+    expect(previewStyle({ ...look, typePreset: "plain" }, "light")).toContain("--font-display: var(--font-sans)");
+    expect(previewStyle({ ...look, typePreset: "device" }, "light")).toContain("--font-sans: system-ui");
   });
 });
 
