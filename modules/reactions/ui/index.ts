@@ -8,3 +8,5 @@ export const reactionsClientModule: ClientModule = {
     counts: () => import("./counts").then((m) => m.VoteCounts),
   },
 };
+
+export default reactionsClientModule;

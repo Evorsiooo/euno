@@ -93,3 +93,5 @@ export const reportsServerModule: ServerModule = {
   migrations: REPORT_MIGRATIONS,
   routes: <TBindings>(context: ModuleContext) => [sendRoute<TBindings>(context), ...adminRoutes<TBindings>(context)],
 };
+
+export default reportsServerModule;

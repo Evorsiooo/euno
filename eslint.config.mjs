@@ -87,7 +87,7 @@ export default tseslint.config(
           capture: ["moduleName"],
           partialMatch: false,
         },
-        { type: "modules-meta", pattern: "modules/{types,registry}.ts", mode: "full" },
+        { type: "modules-meta", pattern: "modules/{types,registry,order}.ts", mode: "full" },
         { type: "modules-server-list", pattern: "modules/{server,serverTypes}.ts", mode: "full" },
         { type: "modules-client-list", pattern: "modules/{client,clientTypes}.ts", mode: "full" },
         { type: "packages-client", pattern: "packages/client/src", partialMatch: false },

@@ -144,3 +144,5 @@ export const chatServerModule: ServerModule = {
   migrations: CHAT_MIGRATIONS,
   routes: <TBindings>(context: ModuleContext) => [...publicRoutes<TBindings>(context), ...djRoutes<TBindings>(context), ...adminRoutes<TBindings>(context)],
 };
+
+export default chatServerModule;

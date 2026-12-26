@@ -315,7 +315,7 @@ test.describe("show artwork", () => {
     await openAdmin(page, mock);
     await mockPictures(page, calls);
     await page.getByRole("button", { name: /^Edit Morning Show/ }).click();
-    await page.getByLabel("Artwork (optional)").setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: PNG });
+    await page.getByLabel("Artwork (optional)", { exact: true }).setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: PNG });
     await page.getByRole("button", { name: "Save show" }).click();
     await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
     expect(calls).toEqual(["start", "put", "attach"]);
@@ -326,7 +326,7 @@ test.describe("show artwork", () => {
     await openAdmin(page, { shows: [show()], posts: [] });
     await mockPictures(page, calls);
     await page.getByRole("button", { name: /^Edit Morning Show/ }).click();
-    await page.getByLabel("Artwork (optional)").setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: Buffer.from("not a picture") });
+    await page.getByLabel("Artwork (optional)", { exact: true }).setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: Buffer.from("not a picture") });
     await page.getByRole("button", { name: "Save show" }).click();
     await expect(page.getByText("Saved, but that file cannot be used as a picture.")).toBeVisible();
     expect(calls).toEqual([]);

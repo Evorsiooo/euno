@@ -188,3 +188,5 @@ export const complianceServerModule: ServerModule = {
     return hasCaps(caps) ? { historyMs: caps.windowMs, wrap: (selector) => capped(selector, caps) } : null;
   },
 };
+
+export default complianceServerModule;

@@ -5,7 +5,7 @@
  * whatever those load later. Only the few on-demand imports listed below, which a listener's page never makes, are not
  * followed.
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
@@ -27,7 +27,8 @@ function moduleScreens() {
   const forListeners = [];
   const forStaff = new Set();
   // The modules that ship: `_template` is only an example.
-  for (const [, id] of readFileSync(path.join(root, "modules/client.ts"), "utf8").matchAll(/from "\.\/([\w-]+)\/ui"/g)) {
+  const shipped = readdirSync(path.join(root, "modules"), { withFileTypes: true }).filter((entry) => entry.isDirectory() && entry.name !== "_template");
+  for (const { name: id } of shipped) {
     const read = (file) => readFileSync(path.join(root, "modules", id, file), "utf8");
     const slots = [...read("manifest.ts").matchAll(/slotId:\s*"([^"]+)",\s*componentId:\s*"([^"]+)"/g)];
     if (slots.length === 0) continue;

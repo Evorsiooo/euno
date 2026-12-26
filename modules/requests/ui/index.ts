@@ -9,3 +9,5 @@ export const requestsClientModule: ClientModule = {
     playlists: () => import("./playlists").then((m) => m.OpenPlaylists),
   },
 };
+
+export default requestsClientModule;

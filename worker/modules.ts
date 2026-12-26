@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { AutoDjAdjustment, AutoDjFill, ServerModule, ModuleApi, ModuleContext, ModuleIngest, ModuleQueue, ModuleSignals, ModuleVault } from "../modules/serverTypes";
 import { activeModules } from "../modules/registry";
+import { checkedMigrations, scopedContext, withoutCookie } from "./moduleAccess";
 import { SqlPlayHistoryStore } from "../platform/adapters/history";
 import { SqlLibraryStore } from "../platform/adapters/library/SqlLibraryStore";
 import type { Migration } from "../platform/db/migrator";
@@ -10,7 +11,7 @@ import type { AppServices } from "./app";
 import { seal, unseal } from "../platform/adapters/storage";
 import { usageGate } from "./usageGate";
 import { logError } from "./http/log";
-import { defineRoute, jsonError, type RegisteredRoute } from "./http/defineRoute";
+import { definedByApp, defineRoute, jsonError, type RegisteredRoute } from "./http/defineRoute";
 import { routeRateLimit } from "./routes/rateLimitSeed";
 
 /**
@@ -19,11 +20,7 @@ import { routeRateLimit } from "./routes/rateLimitSeed";
  */
 
 export function moduleMigrations(modules: readonly ServerModule[]): readonly Migration[] {
-  return modules.flatMap(({ manifest, migrations = [] }) => {
-    const stray = migrations.find((migration) => !migration.tag.startsWith(`${manifest.id}/`));
-    if (stray !== undefined) throw new Error(`Module ${manifest.id} has a migration tagged ${stray.tag}`);
-    return migrations;
-  });
+  return modules.flatMap((module) => checkedMigrations(module, modules));
 }
 
 async function onNow(services: AppServices, modules: readonly ServerModule[]): Promise<readonly ServerModule[]> {
@@ -99,7 +96,8 @@ async function mayListen(services: AppServices, modules: readonly ServerModule[]
   const answers = await Promise.all(
     (await onNow(services, modules)).map(async (module) => {
       try {
-        return (await module.mayListen?.(context, request)) ?? true;
+        if (!module.manifest.needs.includes("listeners.refuse")) return true;
+        return (await module.mayListen?.(scopedContext(context, module, modules), withoutCookie(request))) ?? true;
       } catch (error) {
         logError("module_listen_error", error);
         return true;
@@ -115,7 +113,8 @@ export async function moduleAdjustments(services: AppServices, modules: readonly
   const found = await Promise.all(
     (await onNow(services, modules)).map(async (module) => {
       try {
-        return (await module.autoDj?.(context, fill)) ?? null;
+        if (!module.manifest.needs.includes("autodj")) return null;
+        return (await module.autoDj?.(scopedContext(context, module, modules), fill)) ?? null;
       } catch (error) {
         logError("module_auto_dj_error", error);
         return null;
@@ -135,10 +134,11 @@ export function moduleBackground(services: AppServices, modules: readonly Server
     const due = modules.filter((module) => module.background?.paths.some((prefix) => path.startsWith(prefix)));
     if (due.length === 0) return;
     const on = new Set((await onNow(services, modules)).map((module) => module.manifest.id));
-    for (const { manifest, background } of due) {
+    for (const module of due) {
+      const { manifest, background } = module;
       if (background === undefined || !on.has(manifest.id)) continue;
       let run = runners.get(manifest.id);
-      if (run === undefined) runners.set(manifest.id, (run = background.create(moduleContext(services, modules, undefined, { queue, vault }))));
+      if (run === undefined) runners.set(manifest.id, (run = background.create(scopedContext(moduleContext(services, modules, undefined, { queue, vault }), module, modules))));
       await run().catch((error: unknown) => logError("module_background_failed", error, { module: manifest.id }));
     }
   };
@@ -221,12 +221,10 @@ export function moduleContext(services: AppServices, modules: readonly ServerMod
     },
     played: (channelId, fromUtcMs, beforeUtcMs, limit) => history.list({ channelId, includeJingles: false, fromUtcMs, beforeUtcMs, limit }),
     database: services.usage.database,
-    coordinator: services.coordinator,
-    storage: services.storage ?? null,
     readSettings: <T>(group: SettingsGroup<T>) => (services.settings === undefined || services.settings === null ? Promise.resolve(group.defaults) : services.settings.read(group)),
     busy: usageGate(services.usage),
     signals: async () => {
-      const offered = (await onNow(services, modules)).map((module) => module.signals?.(context));
+      const offered = (await onNow(services, modules)).map((module) => module.signals?.(scopedContext(context, module, modules)));
       return Object.assign({}, ...offered) as ModuleSignals;
     },
   };
@@ -276,16 +274,38 @@ function settingsRoutes<TBindings>(services: AppServices, id: string, group: Set
 /** The only addresses outside its own prefix that a module may answer: the ones a standard fixes. */
 const OUTSIDE = /^(\/mcp|\/\.well-known\/oauth-[a-z-]+(\/mcp)?)$/;
 
-/** The module's own routes, each behind the switch. A path outside what it may answer stops the start. */
-function ownRoutes<TBindings>(services: AppServices, modules: readonly ServerModule[], module: ServerModule, context: ModuleContext): readonly RegisteredRoute<TBindings>[] {
+/**
+ * The module's own routes, each behind the switch. A path outside what it may answer stops the start. The module's
+ * code is given a stand-in for the host's bindings (which hold its secrets), a request without the sign-in cookie,
+ * and may set no cookie.
+ */
+function ownRoutes<TBindings>(services: AppServices, modules: readonly ServerModule[], module: ServerModule, full: ModuleContext): readonly RegisteredRoute<TBindings>[] {
   const { id, apiPrefix } = module.manifest;
   const outside = new Set(module.outside?.filter((path) => OUTSIDE.test(path)));
+  const hidden = new WeakMap<object, unknown>();
+  const standIn = (bindings: TBindings): TBindings => {
+    const token = Object.freeze({});
+    hidden.set(token, bindings);
+    return token as TBindings;
+  };
+  const scoped = scopedContext(full, module, modules);
+  // `app.call` is the one thing that needs the real bindings: the stand-in is swapped back on the way in.
+  const context: ModuleContext = { ...scoped, app: { ...scoped.app, call: (token, actor, request) => scoped.app.call(hidden.get(token as object), actor, request) } };
   return (module.routes?.<TBindings>(context) ?? []).map((route) => {
+    if (!definedByApp(route)) throw new Error(`Module ${id} has a route not made with defineRoute`);
     if (!route.path.startsWith(`${apiPrefix}/`) && !outside.has(route.path)) throw new Error(`Module ${id} has a route outside ${apiPrefix}: ${route.path}`);
+    const { dispatch, path, method, auth, rateLimit, admits, noDatabase } = route;
     return {
-      ...route,
-      dispatch: async (bindings, request, deps, ref) =>
-        (await isOn(services, modules, id)) ? route.dispatch(bindings, request, deps, ref) : jsonError(404, "NOT_FOUND", "Not found"),
+      method, path, auth, rateLimit, admits,
+      ...(noDatabase === undefined ? {} : { noDatabase }),
+      dispatch: async (bindings, request, deps, ref) => {
+        if (!(await isOn(services, modules, id))) return jsonError(404, "NOT_FOUND", "Not found");
+        const answer = await dispatch(bindings, request, deps, ref, () => ({ bindings: standIn(bindings), request: withoutCookie(request) }));
+        if (!answer.headers.has("set-cookie")) return answer;
+        const headers = new Headers(answer.headers);
+        headers.delete("set-cookie");
+        return new Response(answer.body, { status: answer.status, headers });
+      },
     };
   });
 }
