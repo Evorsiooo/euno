@@ -85,7 +85,7 @@ function List({ modules, details }: { modules: readonly ListedModule[]; details:
       {(enabled) => (
         <>
           <Form initial={enabled} modules={modules} saver={saver} details={details} />
-          <div className="flex max-w-180 min-w-0 flex-col">
+          <div className="mt-4 flex max-w-180 min-w-0 flex-col">
             <AddModule updatesPath="/admin/settings/updates" />
           </div>
         </>

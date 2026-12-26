@@ -34,7 +34,7 @@ function Outcome({ job }: { job: InstallJob }) {
     return (
       <>
         <Notice tone="info" title="Done">
-          {job.kind === "update" ? `Your station now runs ${job.target}.` : `The ${job.target} module is in. Switch it on under Modules.`}
+          {job.kind === "update" ? `Your station now runs ${job.target}.` : `The ${job.target} module is in. Reload the page, then switch it on under Modules.`}
         </Notice>
         <Button variant="primary" className="self-start" onClick={() => window.location.reload()}>
           Reload the page
