@@ -427,7 +427,14 @@ Testing notes, 2026-12-26. The owner approved building all of them with the reco
 - [ ] **16. Dark mode:** harsh white around embeds, dropdowns and similar. Found: dropdowns, fields and the Appearance page's preview frame have a light grey outline (`line-strong`, 60% lightness) that reads as white on dark; the embedded player follows the visitor's device, so it is a light box on a dark site seen from a light device. Proposed: faint lines around frames, a softer field style that stays visible, and check the open dropdown list on a real device.
 - [ ] **17. Library filter:** "All / Jingles / Not jingles" reads oddly. Built: "All / Songs / Jingles".
 - [ ] **18. Library "No tracks match":** it filled the whole table, unlike the Users list. Built: the same spacing.
-- [ ] **19. Things built twice:** check every screen for the same thing built twice or styled differently (empty states, tables, forms, buttons, dialogs, loading, errors) and list them. Merge none until the owner says.
+- [ ] **19. Things built twice:** check every screen for the same thing built twice or styled differently (empty states, tables, forms, buttons, dialogs, loading, errors) and list them. Merge none until the owner says. Found 2026-12-26:
+  - a. Empty lists: a grey box on most screens, a plain grey line in about a dozen places (Playlists, Schedule, parts of modules and settings), and the box's margin differs between screens.
+  - b. "Could not load": a red box with "Try again" on most screens, a plain line with no button in about ten places, mostly modules.
+  - c. "Leave without saving?": three separate dialogs (Library, Playlists, everywhere else).
+  - d. Save results: the bar says "Saved.", the track editor "Changes saved.", rights "Rights details saved.", webhooks a bold line.
+  - e. Loading placeholders: written out by hand on each screen, with different spacing.
+  - f. Delete buttons: outlined red everywhere, solid red (the one for ending a broadcast) on Delete playlist.
+  - g. "Show more": the same button written on each list; the public Replays list has its own, with other words and look.
 - [ ] **Public site redesign:** it must look like a good webradio, not the admin interface applied to it. Admin and Studio keep the current look.
 - [ ] **DJ Desk redesign:** look and layout much closer to Mixxx, with real CD or platter style decks. Step one is research into what Mixxx actually looks like.
 
