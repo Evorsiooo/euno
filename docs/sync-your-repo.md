@@ -25,7 +25,7 @@ If git says the histories are unrelated, add `--allow-unrelated-histories` to th
 
 ## 3. If there are conflicts
 
-- Keep your own values in `wrangler.jsonc`: the deploy button writes your database and bucket names and ids there ([Cloudflare's guide](https://developers.cloudflare.com/workers/platform/deploy-buttons/), read 2026-12-21).
+- Keep your own values in `wrangler.jsonc`: the deploy button writes your database name and id there ([Cloudflare's guide](https://developers.cloudflare.com/workers/platform/deploy-buttons/), read 2026-12-21).
 - Keep your own changes in `app/custom/`, and check that they still work.
 
 ## 4. Redeploy

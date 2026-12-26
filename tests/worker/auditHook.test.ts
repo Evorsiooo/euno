@@ -40,7 +40,7 @@ describe("the audit line on a route", () => {
     const seen: RouteAudit[] = [];
     const t = build(async (_p, audit) => void seen.push(audit));
     expect((await t.send("PUT", "/api/admin/usage", {})).status).toBe(200);
-    expect((await t.send("POST", "/api/admin/usage/preset", { presetId: "known" })).status).toBe(200);
+    expect((await t.send("POST", "/api/admin/usage/preset", { presetIds: ["known"] })).status).toBe(200);
     expect((await t.send("PUT", "/api/admin/cleanup", DEFAULT_CLEANUP)).status).toBe(200);
     expect(seen).toEqual([
       { action: "usage.save", target: null },
@@ -52,7 +52,7 @@ describe("the audit line on a route", () => {
   it("records nothing when the route refused (unknown preset)", async () => {
     const record = vi.fn(async () => undefined);
     const t = build(record);
-    expect((await t.send("POST", "/api/admin/usage/preset", { presetId: "nope" })).status).toBe(404);
+    expect((await t.send("POST", "/api/admin/usage/preset", { presetIds: ["nope"] })).status).toBe(404);
     expect(record).not.toHaveBeenCalled();
   });
 

@@ -5,7 +5,7 @@ import { routeRateLimit } from "./rateLimitSeed";
 
 export interface StorageTargetView {
   readonly id: string;
-  /** The name the admin gave an added storage; `null` for the one set at install. */
+  /** The name the admin gave an added storage; `null` for the files the server keeps itself. */
   readonly name: string | null;
   /** `false` when an added storage's key has to be typed again. */
   readonly usable: boolean;
@@ -28,6 +28,7 @@ export interface NewStorage {
 
 export interface StorageChange {
   readonly name?: string | undefined;
+  readonly publicUrl?: string | undefined;
   readonly enabled?: boolean | undefined;
   readonly softCapBytes?: number | undefined;
   readonly accessKeyId?: string | undefined;
@@ -55,7 +56,7 @@ const addSchema = z
   .object({ name: text.max(60), endpointUrl: address, region: text, bucket: text, publicUrl: address, accessKeyId: text, secretAccessKey: text, softCapBytes: bytes })
   .strict();
 const changeSchema = z
-  .object({ targetId: z.string().min(1).max(64), name: text.max(60).optional(), enabled: z.boolean().optional(), softCapBytes: bytes.optional(), accessKeyId: text.optional(), secretAccessKey: text.optional() })
+  .object({ targetId: z.string().min(1).max(64), name: text.max(60).optional(), publicUrl: address.optional(), enabled: z.boolean().optional(), softCapBytes: bytes.optional(), accessKeyId: text.optional(), secretAccessKey: text.optional() })
   .strict();
 const removeSchema = z.object({ targetId: z.string().min(1).max(64) }).strict();
 

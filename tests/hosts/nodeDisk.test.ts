@@ -32,14 +32,13 @@ const files = (): string[] => fs.readdirSync(root, { recursive: true, withFileTy
 describe("files on the Node host's disk", () => {
   it("refuses several instances while this disk still holds files", () => {
     const source = { INSTANCE_COUNT: "2", MEDIA_DIR: root };
-    const s3 = { config: { targetId: "primary" } } as never;
     fs.rmSync(path.join(root, "objects"), { recursive: true, force: true });
-    expect(() => readPlacement(source, "libsql://db.example.test", s3)).not.toThrow();
+    expect(() => readPlacement(source, "libsql://db.example.test")).not.toThrow();
     // An empty folder, left by a start that never stored anything, is no reason to refuse.
     fs.mkdirSync(path.join(root, "objects", "audio"), { recursive: true });
-    expect(() => readPlacement(source, "libsql://db.example.test", s3)).not.toThrow();
+    expect(() => readPlacement(source, "libsql://db.example.test")).not.toThrow();
     fs.writeFileSync(path.join(root, "objects", "audio", "a.mp3"), "x");
-    expect(() => readPlacement(source, "libsql://db.example.test", s3)).toThrow(/only one instance/);
+    expect(() => readPlacement(source, "libsql://db.example.test")).toThrow(/only one instance/);
   });
 
   it("takes a signed upload once and serves it, whole or by range, for any site", async () => {

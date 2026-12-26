@@ -18,6 +18,7 @@ export interface AddedStorageTarget {
 /** What an admin may change later. Left out means unchanged. */
 export interface StorageTargetChange {
   readonly name?: string;
+  readonly publicBaseUrl?: string;
   readonly softCapBytes?: number;
   readonly priority?: number;
   readonly enabled?: boolean;

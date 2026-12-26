@@ -81,7 +81,7 @@ export function LimitsScreen() {
           </ErrorState>
         ) : (
           <div className="flex max-w-180 min-w-0 flex-col">
-            <PlanSection presets={load.value.presets} busy={limits.busy} onApply={(id) => void limits.applyPreset(id)} />
+            <PlanSection presets={load.value.presets} busy={limits.busy} onApply={(ids) => void limits.applyPreset(ids)} />
             <StorageSection />
             {/* A fresh read (after a plan is applied) starts the form again from the new numbers. */}
             <Form key={load.round} usage={load.value} limits={limits} />
