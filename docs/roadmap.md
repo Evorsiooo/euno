@@ -424,7 +424,7 @@ Testing notes, 2026-12-26. Nothing here is built yet; a "proposed" fix is not ag
 - [ ] **13. Logo variants:** one logo, shown only in the sidebar and phone header. Wanted: several variants. Proposed: square icon and wide logo, each with an optional dark version.
 - [ ] **14. Default favicon:** there is none.
 - [ ] **15. Themes:** only the accent can be changed. Wanted: themes covering all colours, the owner's own or ready-made ones.
-- [ ] **16. Dark mode:** harsh white around embeds, dropdowns and similar. Cause not found yet.
+- [ ] **16. Dark mode:** harsh white around embeds, dropdowns and similar. Found: dropdowns, fields and the Appearance page's preview frame have a light grey outline (`line-strong`, 60% lightness) that reads as white on dark; the embedded player follows the visitor's device, so it is a light box on a dark site seen from a light device. Proposed: faint lines around frames, a softer field style that stays visible, and check the open dropdown list on a real device.
 - [ ] **Public site redesign:** it must look like a good webradio, not the admin interface applied to it. Admin and Studio keep the current look.
 - [ ] **DJ Desk redesign:** look and layout much closer to Mixxx, with real CD or platter style decks. Step one is research into what Mixxx actually looks like.
 
