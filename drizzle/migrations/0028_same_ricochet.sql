@@ -1,8 +1,10 @@
 CREATE TABLE `backup_files` (
-	`object_key` text PRIMARY KEY NOT NULL,
-	`last_backup_id` text NOT NULL
+	`object_key` text NOT NULL,
+	`backup_id` text NOT NULL,
+	PRIMARY KEY(`object_key`, `backup_id`)
 );
 --> statement-breakpoint
+CREATE INDEX `backup_files_backup_idx` ON `backup_files` (`backup_id`);--> statement-breakpoint
 CREATE TABLE `backup_job` (
 	`id` text PRIMARY KEY NOT NULL,
 	`state_json` text,

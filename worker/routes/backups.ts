@@ -12,14 +12,14 @@ export interface NewBackupStorage {
 }
 
 export interface BackupStatus {
-  readonly progress: { readonly kind: "backup" | "restore"; readonly phase: string; readonly files: number; readonly missing?: number; readonly names?: readonly string[] } | null;
+  readonly progress: { readonly kind: "backup" | "restore"; readonly phase: string; readonly files: number; readonly missing?: number; readonly names?: readonly string[]; readonly stopped?: string } | null;
   readonly lastFinishedUtcMs: number | null;
   readonly error: string | null;
 }
 
 /** What the backup routes need from the host (built in `worker/backups/runtime.ts`). No key ever leaves the server. */
 export interface BackupRuntime {
-  view(): Promise<BackupStatus & { readonly storage: { readonly endpointUrl: string; readonly bucket: string; readonly usable: boolean } | null }>;
+  view(): Promise<BackupStatus & { readonly preset: BackupPreset; readonly storage: { readonly endpointUrl: string; readonly bucket: string; readonly usable: boolean } | null }>;
   list(): Promise<readonly BackupSummary[] | null>;
   connect(storage: NewBackupStorage): Promise<"saved" | "invalid" | "failed">;
   /** Forgets the storage. What is in it stays. */

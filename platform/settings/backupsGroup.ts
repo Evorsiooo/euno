@@ -7,6 +7,12 @@ export const BACKUPS_GROUP = defineGroup("backups", "admin", {
   everyHours: int(24, 0, 720),
   /** Finished backups kept; older ones are removed. */
   keep: int(7, 1, 365),
+  /** Backups made just before a restore that are kept, apart from `keep`. */
+  safetyKeep: int(3, 1, 50),
+  /** Larger files are left out: each passes through memory whole (128 MB on Cloudflare). */
+  maxFileMb: int(100, 1, 2_000),
+  /** Seconds one file may take to copy. */
+  fileSeconds: int(25, 5, 600),
   /** `full` copies every file; `light` leaves song audio in the storages it is already in. */
   preset: choice<"light" | "full">("light", ["light", "full"]),
   /** How much one step does: most outside requests (and pieces of work). Cloudflare's free plan allows 50 in one request. */

@@ -48,14 +48,29 @@ async function listPiece(context: StepContext, work: BackupWork): Promise<void> 
   work.fileAfter = last.id;
 }
 
-/** Copies one file this install has no note of, unless the backup storage has it already (another install made it). A file its own storage lost is left out. */
+/** The file from the station's storage, or `null` when that storage does not give it. */
+async function original(context: StepContext, file: FileRow): Promise<Uint8Array | null> {
+  const storage = context.storage;
+  if (storage === null || file.bytes > context.maxFileBytes) return null;
+  context.spend(2);
+  try {
+    if ((await storage.head(file.target, file.key)) === null) return null;
+    return await storage.readRange(file.target, file.key, { startByte: 0, endByte: file.bytes - 1 });
+  } catch {
+    // A storage that is gone or refuses must not stop the rest, above all the backup made before a restore.
+    return null;
+  }
+}
+
+/** Copies one file this install has no note of, unless the backup storage has it already (another install made it). */
 async function copyFile(context: StepContext, work: BackupWork, file: FileRow): Promise<void> {
   context.spend(1);
   if ((await context.bucket.size(poolKey(file.key))) !== file.bytes) {
-    if (context.storage === null) return;
-    context.spend(2);
-    if ((await context.storage.head(file.target, file.key)) === null) return;
-    const bytes = await context.storage.readRange(file.target, file.key, { startByte: 0, endByte: file.bytes - 1 });
+    const bytes = await original(context, file);
+    if (bytes === null) {
+      work.left += 1;
+      return;
+    }
     context.spend(1);
     await context.bucket.put(poolKey(file.key), bytes, file.contentType);
   }
@@ -73,30 +88,41 @@ async function copyPiece(context: StepContext, work: BackupWork): Promise<void> 
     return;
   }
   const known = await context.state.copiedAmong(files.filter((file) => wanted(work, file)).map((file) => file.key));
-  const used: string[] = [];
+  // Noted before anything can fail: the place reached is kept even when a later copy is not.
+  await context.state.markCopied([...known], work.id);
   for (const file of files) {
-    if (wanted(work, file)) {
-      if (known.has(file.key)) used.push(file.key);
-      else if (context.left > 0) await copyFile(context, work, file);
+    if (wanted(work, file) && !known.has(file.key)) {
       // The rest of the page is for the next step.
-      else break;
+      if (context.left <= 0) break;
+      await copyFile(context, work, file);
     }
     work.fileAfter = file.id;
   }
-  await context.state.markCopied(used, work.id);
 }
 
-/** Which backups stay: the newest `keep`, and apart from those the newest one made before a restore. */
-export function keptAndDropped(index: readonly BackupSummary[], keep: number, holding?: string): { readonly kept: BackupSummary[]; readonly dropped: BackupSummary[] } {
+/** Which backups stay: the newest `keep`, and apart from those the newest ones made before a restore. */
+export function keptAndDropped(index: readonly BackupSummary[], keep: number, safetyKeep: number, holding?: string): { readonly kept: BackupSummary[]; readonly dropped: BackupSummary[] } {
   let ordinary = 0;
   let safety = 0;
   const kept: BackupSummary[] = [];
   const dropped: BackupSummary[] = [];
   for (const entry of index) {
-    const place = entry.beforeRestore ? (safety += 1) <= 1 : (ordinary += 1) <= keep;
+    const place = entry.beforeRestore ? (safety += 1) <= safetyKeep : (ordinary += 1) <= keep;
     (place || entry.id === holding ? kept : dropped).push(entry);
   }
   return { kept, dropped };
+}
+
+/**
+ * Which backups' notes can be cleared, with the copies only they use. None while a kept backup was made elsewhere:
+ * what it uses is not noted here, so nothing is known to be unused.
+ */
+async function sweepable(context: StepContext, kept: readonly BackupSummary[]): Promise<string[]> {
+  const noted = new Set(await context.state.backupsWithCopies());
+  if (kept.some((entry) => entry.files > 0 && !noted.has(entry.id))) return [];
+  const staying = new Set(kept.map((entry) => entry.id));
+  // Includes backups that were stopped or failed: they are on no index.
+  return [...noted].filter((id) => !staying.has(id));
 }
 
 /** Writes the manifest, then puts the backup on the index: only then does it exist. */
@@ -104,12 +130,12 @@ async function finishPiece(context: StepContext, work: BackupWork): Promise<void
   const manifest: Manifest = { version: 1, id: work.id, preset: work.preset, migrations: await context.state.appliedMigrations(), pieces: work.pieces, lists: work.lists };
   context.spend(3);
   await putJson(context.bucket, manifestKey(work.id), manifest);
-  const summary: BackupSummary = { id: work.id, atUtcMs: context.now(), preset: work.preset, rows: work.pieces.reduce((sum, piece) => sum + piece.rows, 0), files: work.files, bytes: work.bytes, beforeRestore: work.beforeRestore };
+  const summary: BackupSummary = { id: work.id, atUtcMs: context.now(), preset: work.preset, rows: work.pieces.reduce((sum, piece) => sum + piece.rows, 0), files: work.files, bytes: work.bytes, beforeRestore: work.beforeRestore, left: work.left };
   const index = [summary, ...(await readIndex(context.bucket)).filter((entry) => entry.id !== work.id)];
-  const { kept, dropped } = keptAndDropped(index, context.keep, work.then?.id);
+  const { kept, dropped } = keptAndDropped(index, context.keep, context.safetyKeep, work.then?.id);
   await putJson(context.bucket, INDEX_KEY, kept);
   work.dropped = dropped.map((entry) => entry.id);
-  work.swept = [...work.dropped];
+  work.swept = await sweepable(context, kept);
   work.phase = "remove";
 }
 
@@ -136,14 +162,17 @@ async function removePiece(context: StepContext, work: BackupWork): Promise<void
 
 /** Deletes one copied file that no kept backup uses. `true` when there is none left. */
 async function sweepPiece(context: StepContext, work: BackupWork): Promise<boolean> {
-  const [key] = await context.state.unused(work.swept.slice(0, 90), 1);
-  if (key === undefined) {
-    work.swept = work.swept.slice(90);
+  const id = work.swept[0];
+  if (id === undefined) return true;
+  const key = await context.state.onlyUsedBy(id);
+  if (key === null) {
+    await context.state.forgetBackup(id);
+    work.swept.shift();
     return work.swept.length === 0;
   }
   context.spend(1);
   await context.bucket.delete(poolKey(key));
-  await context.state.forgetCopied(key);
+  await context.state.forgetCopy(key);
   return false;
 }
 

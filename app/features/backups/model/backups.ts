@@ -2,13 +2,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { send, type Reply } from "../../../entities/http/send";
 import { field } from "../../../entities/session/json";
 
-export type BackupRow = { readonly id: string; readonly atUtcMs: number; readonly preset: "full" | "light"; readonly files: number; readonly bytes: number; readonly beforeRestore: boolean };
-export type Progress = { readonly kind: "backup" | "restore"; readonly phase: string; readonly missing: number | null; readonly names: readonly string[] };
+export type BackupRow = { readonly id: string; readonly atUtcMs: number; readonly preset: "full" | "light"; readonly files: number; readonly bytes: number; readonly beforeRestore: boolean; readonly left: number };
+export type Progress = { readonly kind: "backup" | "restore"; readonly phase: string; readonly missing: number | null; readonly names: readonly string[]; readonly stopped: string | null };
 export type BackupView = {
   readonly storage: { readonly endpointUrl: string; readonly bucket: string; readonly usable: boolean } | null;
   readonly progress: Progress | null;
   readonly lastFinishedUtcMs: number | null;
   readonly error: string | null;
+  /** What a backup holds unless asked otherwise. */
+  readonly preset: "full" | "light";
   /** `null` when the backup storage could not be read. */
   readonly backups: readonly BackupRow[] | null;
 };
@@ -16,14 +18,16 @@ export type BackupsState = { readonly status: "loading" } | { readonly status: "
 
 function progressOf(value: unknown): Progress | null {
   const [kind, phase, missing, names] = ["kind", "phase", "missing", "names"].map((key) => field(value, key));
+  const stopped = field(value, "stopped");
   if ((kind !== "backup" && kind !== "restore") || typeof phase !== "string") return null;
-  return { kind, phase, missing: typeof missing === "number" ? missing : null, names: Array.isArray(names) ? (names as unknown[]).filter((name) => typeof name === "string") : [] };
+  return { kind, phase, missing: typeof missing === "number" ? missing : null, names: Array.isArray(names) ? (names as unknown[]).filter((name) => typeof name === "string") : [], stopped: typeof stopped === "string" ? stopped : null };
 }
 
 function rowOf(value: unknown): BackupRow | null {
   const [id, atUtcMs, preset, files, bytes, beforeRestore] = ["id", "atUtcMs", "preset", "files", "bytes", "beforeRestore"].map((key) => field(value, key));
+  const left = field(value, "left");
   if (typeof id !== "string" || typeof atUtcMs !== "number" || (preset !== "full" && preset !== "light") || typeof files !== "number" || typeof bytes !== "number") return null;
-  return { id, atUtcMs, preset, files, bytes, beforeRestore: beforeRestore === true };
+  return { id, atUtcMs, preset, files, bytes, beforeRestore: beforeRestore === true, left: typeof left === "number" ? left : 0 };
 }
 
 /** Reads the answer of `GET /api/admin/backups`. Null when it does not have the expected shape. Exported for tests. */
@@ -37,6 +41,7 @@ export function backupsFromAnswer(body: unknown): BackupView | null {
     progress: progressOf(progress),
     lastFinishedUtcMs: typeof lastFinishedUtcMs === "number" ? lastFinishedUtcMs : null,
     error: typeof error === "string" ? error : null,
+    preset: field(body, "preset") === "full" ? "full" : "light",
     backups: Array.isArray(backups) ? (backups as unknown[]).map(rowOf).filter((row) => row !== null) : null,
   };
 }

@@ -11,6 +11,11 @@ export interface StepContext {
   readonly tables: TableCopy;
   readonly rowsPerPiece: number;
   readonly keep: number;
+  readonly safetyKeep: number;
+  /** Larger files are not copied: they pass through memory whole. */
+  readonly maxFileBytes: number;
+  /** Milliseconds one file may take to send. */
+  readonly fileTimeoutMs: number;
   /** Sends a restored file to its upload link. */
   readonly fetchFn: (url: string, init: RequestInit) => Promise<Response>;
   readonly now: () => number;

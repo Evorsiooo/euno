@@ -1,7 +1,7 @@
 import { createTableCopy } from "../platform/adapters/backup/databaseCopy";
 import { createS3BackupBucket } from "../platform/adapters/backup/s3Bucket";
 import { SqlBackupState } from "../platform/adapters/backup/SqlBackupState";
-import { SqlStorageTargetStore, seal, unseal } from "../platform/adapters/storage";
+import { seal, unseal } from "../platform/adapters/storage";
 import type { BackupBucket, BackupStorageRecord } from "../platform/contracts";
 import { SETTINGS_GROUPS } from "../platform/settings";
 import type { AppServices } from "./app";
@@ -9,6 +9,7 @@ import { logError } from "./http/log";
 import type { BackupRuntime, NewBackupStorage } from "./routes/backups";
 import { secureAddress } from "./storageAdmin";
 import { createBackupEngine, type BackupSettings } from "./backupEngine";
+import { sharedWithSongs } from "./backupShared";
 
 export interface Backups {
   readonly routes: BackupRuntime;
@@ -29,7 +30,8 @@ export function createBackups(services: AppServices, secret: string | null): Bac
     const secretAccessKey = secret === null ? null : await unseal(secret, record.secretSealed);
     if (secretAccessKey === null) return null;
     const config = { endpointUrl: record.endpointUrl, region: record.region, bucketName: record.bucket, accessKeyId: record.accessKeyId, secretAccessKey };
-    return createS3BackupBucket({ config, fetchFn, timeoutMs: await timeoutMs() });
+    // Files are sent whole, so the backup storage gets the longer time a file may take.
+    return createS3BackupBucket({ config, fetchFn, timeoutMs: Math.max(await timeoutMs(), (await settings()).fileSeconds * 1_000) });
   }
 
   const engine = createBackupEngine({
@@ -51,14 +53,13 @@ export function createBackups(services: AppServices, secret: string | null): Bac
   /** Keeps the storage only once something could be written to it and read back. */
   async function connect(input: NewBackupStorage): Promise<"saved" | "invalid" | "failed"> {
     if (secret === null || !secureAddress(input.endpointUrl) || /[/\\?#]/.test(input.bucket)) return "invalid";
-    // Songs and backups in one place would put the backups within reach of everything that handles song files.
-    const shared = (await new SqlStorageTargetStore(db).list()).some((target) => target.endpointUrl === input.endpointUrl && target.bucket === input.bucket);
-    if (shared) return "invalid";
     const { secretAccessKey, ...rest } = input;
     const record = { ...rest, secretSealed: await seal(secret, secretAccessKey) };
     const target = await bucketFor(record);
     try {
       if (target === null) return "failed";
+      // Songs and backups in one place would put the backups, with their account details, in reach of anyone.
+      if (await sharedWithSongs(target, services.storage ?? null, crypto.randomUUID())) return "invalid";
       await engine.prepare(target);
     } catch (error) {
       log(`backups: connection test failed: ${error instanceof Error ? error.message : "unknown_error"}`);
@@ -74,7 +75,7 @@ export function createBackups(services: AppServices, secret: string | null): Bac
       async view() {
         const record = await state.storage();
         const target = record === null ? null : { endpointUrl: record.endpointUrl, bucket: record.bucket, usable: (await bucketFor(record)) !== null };
-        return { storage: target, ...(await engine.status()) };
+        return { storage: target, preset: (await settings()).preset, ...(await engine.status()) };
       },
       list: () => engine.list(),
       connect,

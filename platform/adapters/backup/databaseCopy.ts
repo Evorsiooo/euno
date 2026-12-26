@@ -6,7 +6,7 @@ import type { Database, SqlParam } from "../../contracts";
  */
 
 /** Never in a backup: short-lived state and codes, counters, the record of migrations, and the backups' own tables. */
-const LEFT_OUT = new Set(["schema_migrations", "rate_limits", "channel_leases", "pending_uploads", "password_reset_codes", "studio_sessions", "studio_cohosts", "voice_sessions", "usage_counters", "backup_storage", "backup_job", "backup_files"]);
+const LEFT_OUT = new Set(["schema_migrations", "rate_limits", "channel_leases", "pending_uploads", "password_reset_codes", "mcp_codes", "webhooks_outbox", "studio_sessions", "studio_cohosts", "voice_sessions", "usage_counters", "backup_storage", "backup_job", "backup_files"]);
 /** Secrets the app made for itself stay with the install: a copy of a backup must not sign anyone in. */
 const KEPT_ROWS: Readonly<Record<string, string>> = { app_settings: "key NOT LIKE 'secret.%'" };
 /** D1 allows 100 bound values in one statement. */
@@ -22,7 +22,8 @@ export interface TableCopy {
   read(table: string, after: number, limit: number): Promise<{ readonly rows: readonly Row[]; readonly next: number | null }>;
   /** Empties these tables. `keepUser` stays, so whoever restores stays signed in. */
   clear(tables: readonly string[], keepUser: string): Promise<void>;
-  write(table: string, rows: readonly Row[]): Promise<void>;
+  /** `false` when some rows had to be written one by one. */
+  write(table: string, rows: readonly Row[]): Promise<boolean>;
 }
 
 /** Orders tables so each comes after the ones its foreign keys name. */
@@ -43,6 +44,23 @@ const quoted = (name: string): string => {
   if (!NAME.test(name)) throw new Error(`backup: bad name ${name}`);
   return `"${name}"`;
 };
+
+const orphaned = (error: unknown): boolean => /FOREIGN KEY/i.test(error instanceof Error ? `${error.message} ${String(error.cause)}` : String(error));
+
+function inserts(table: string, columns: readonly string[], rows: readonly Row[], perStatement: number): { sql: string; params: SqlParam[] }[] {
+  // The account doing the restore keeps its row; everything else takes the backup's.
+  const clash = table === "users" ? "IGNORE" : "REPLACE";
+  const statements = [];
+  for (let at = 0; at < rows.length; at += perStatement) {
+    const slice = rows.slice(at, at + perStatement);
+    const marks = slice.map(() => `(${columns.map(() => "?").join(", ")})`).join(", ");
+    statements.push({
+      sql: `INSERT OR ${clash} INTO ${quoted(table)} (${columns.map(quoted).join(", ")}) VALUES ${marks}`,
+      params: slice.flatMap((row) => columns.map((column): SqlParam => row[column] ?? null)),
+    });
+  }
+  return statements;
+}
 
 export function createTableCopy(db: Database): TableCopy {
   /** The columns the table has now: a backup from an older version may lack some, and a damaged one may invent some. */
@@ -68,35 +86,36 @@ export function createTableCopy(db: Database): TableCopy {
     },
 
     async clear(tables, keepUser) {
-      // Children first. One batch, so a failure empties nothing.
-      await db.batch(
-        [...tables].reverse().map((table) => {
-          if (table === "users") return { sql: "DELETE FROM users WHERE id != ?", params: [keepUser] };
-          const filter = KEPT_ROWS[table];
-          return { sql: `DELETE FROM ${quoted(table)}${filter === undefined ? "" : ` WHERE ${filter}`}`, params: [] };
-        }),
-      );
+      // Children first.
+      const statements = [...tables].reverse().map((table) => {
+        if (table === "users") return { sql: "DELETE FROM users WHERE id != ?", params: [keepUser] };
+        const filter = KEPT_ROWS[table];
+        return { sql: `DELETE FROM ${quoted(table)}${filter === undefined ? "" : ` WHERE ${filter}`}`, params: [] };
+      });
+      for (let at = 0; at < statements.length; at += db.maxBatchSize) await db.batch(statements.slice(at, at + db.maxBatchSize));
     },
 
     async write(table, rows) {
       const first = rows[0];
-      if (first === undefined) return;
+      if (first === undefined) return true;
       const have = await columnsOf(table);
       const columns = Object.keys(first).filter((column) => have.has(column));
-      if (columns.length === 0) return;
-      // The account doing the restore keeps its row; everything else takes the backup's.
-      const clash = table === "users" ? "IGNORE" : "REPLACE";
-      const perStatement = Math.max(1, Math.floor(MAX_VALUES / columns.length));
-      const statements = [];
-      for (let at = 0; at < rows.length; at += perStatement) {
-        const slice = rows.slice(at, at + perStatement);
-        const marks = slice.map(() => `(${columns.map(() => "?").join(", ")})`).join(", ");
-        statements.push({
-          sql: `INSERT OR ${clash} INTO ${quoted(table)} (${columns.map(quoted).join(", ")}) VALUES ${marks}`,
-          params: slice.flatMap((row) => columns.map((column): SqlParam => row[column] ?? null)),
+      if (columns.length === 0) return true;
+      try {
+        const statements = inserts(table, columns, rows, Math.max(1, Math.floor(MAX_VALUES / columns.length)));
+        for (let at = 0; at < statements.length; at += db.maxBatchSize) await db.batch(statements.slice(at, at + db.maxBatchSize));
+        return true;
+      } catch (error) {
+        if (!orphaned(error)) throw error;
+      }
+      // The copy was taken while the station was in use, so a row may point at one made after its table was read.
+      // Such a row is left out; the rest go in.
+      for (const statement of inserts(table, columns, rows, 1)) {
+        await db.execute(statement.sql, statement.params).catch((error: unknown) => {
+          if (!orphaned(error)) throw error;
         });
       }
-      for (let at = 0; at < statements.length; at += db.maxBatchSize) await db.batch(statements.slice(at, at + db.maxBatchSize));
+      return false;
     },
   };
 }

@@ -23,6 +23,8 @@ export interface BackupSummary {
   readonly bytes: number;
   /** Made by itself just before a restore. */
   readonly beforeRestore: boolean;
+  /** Files that could not be copied. */
+  readonly left: number;
 }
 
 /** What the backup code does with its storage. Every call is one outside request. */

@@ -221,4 +221,80 @@ describe("backups", () => {
       expect((await t.call(method, path, dj, body)).status).toBe(403);
     }
   });
+
+  it("restores a copy taken while rows were being added, leaving out the ones with nothing to hang on", async () => {
+    const { t, admin, id } = await connected();
+    const first = (await backUp(t, admin, "light")).backups![0]!.id;
+    // What a playlist made between the two tables being read looks like: a row in a list the copy does not hold.
+    const key = [...t.s3.objects.keys()].find((name) => name.startsWith(`backups/${first}/database-`))!;
+    const manifest = JSON.parse(new TextDecoder().decode(t.s3.objects.get(`backups/${first}/manifest.json`))) as { pieces: { table: string; rows: number }[] };
+    manifest.pieces.push({ table: "playlist_tracks", rows: 1 });
+    t.s3.objects.set(`backups/${first}/manifest.json`, new TextEncoder().encode(JSON.stringify(manifest)));
+    t.s3.objects.set(`backups/${first}/database-${manifest.pieces.length - 1}.json`, new TextEncoder().encode(JSON.stringify([{ playlist_id: "gone", track_id: id, position: 0 }])));
+    expect(key).toBeDefined();
+    await t.call("POST", "/api/admin/backups/restore", admin, { id: first });
+    const after = await run(t, admin);
+    expect(after.progress).toMatchObject({ kind: "restore", phase: "done", missing: 0 });
+    expect(after.progress).not.toHaveProperty("stopped");
+    expect(await titles(t)).toEqual(["Kept song"]);
+    expect((await t.db.query("SELECT * FROM playlist_tracks")).rows).toEqual([]);
+  });
+
+  it("says the station is incomplete after a restore stops, and keeps the backup made before it", async () => {
+    const { t, admin } = await connected();
+    await t.services.settings.save("backups", { ...(await t.services.settings.get("backups")), attempts: 1, keep: 1, safetyKeep: 1, everyHours: 0 });
+    const first = (await backUp(t, admin, "light")).backups![0]!.id;
+    const piece = [...t.s3.objects.keys()].find((name) => name.startsWith(`backups/${first}/database-`))!;
+    const good = t.s3.objects.get(piece)!;
+    t.s3.objects.delete(piece);
+    await t.call("POST", "/api/admin/backups/restore", admin, { id: first });
+    const failed = await run(t, admin);
+    expect(failed.progress).toMatchObject({ phase: "done", stopped: "That backup is not complete." });
+    const safety = failed.backups!.find((backup) => backup.beforeRestore)!.id;
+    expect((await t.call("POST", "/api/admin/backups/start", admin, {})).status).toBe(409);
+    t.s3.objects.set(piece, good);
+    await t.call("POST", "/api/admin/backups/restore", admin, { id: first });
+    const again = await run(t, admin);
+    expect(again.progress).toMatchObject({ phase: "done" });
+    expect(again.progress).not.toHaveProperty("stopped");
+    expect(again.backups!.map((backup) => backup.id)).toContain(safety);
+  });
+
+  it("keeps a copy that a kept backup uses, when a copy fails part way and older backups go", async () => {
+    const { t, admin } = await connected();
+    await t.services.settings.save("backups", { ...(await t.services.settings.get("backups")), keep: 1, everyHours: 0 });
+    await backUp(t, admin, "full");
+    const old = pooled(t)[0]!;
+    await upload(t, admin, 2, "Second");
+    // The new file cannot be read once.
+    const read = t.storage.readRange.bind(t.storage);
+    let failures = 1;
+    t.storage.readRange = async (...args) => {
+      if (failures-- > 0) throw new Error("blip");
+      return read(...args);
+    };
+    const after = await backUp(t, admin, "full");
+    expect(after.backups).toMatchObject([{ left: 1, files: 2 }]);
+    expect(pooled(t)).toContain(old);
+  });
+
+  it("goes on making backups after a restore", async () => {
+    const { t, admin } = await connected();
+    const first = (await backUp(t, admin, "light")).backups![0]!.id;
+    await t.call("POST", "/api/admin/backups/restore", admin, { id: first });
+    await run(t, admin);
+    await t.services.settings.save("backups", { ...(await t.services.settings.get("backups")), everyHours: 1, visitSeconds: 1, requestsPerStep: 500 });
+    await t.db.execute("UPDATE backup_job SET last_started_utc_ms = 0");
+    for (let i = 0; i < 60 && (await view(t, admin)).backups!.length < 3; i += 1) await new Promise((done) => setTimeout(done, 100));
+    expect((await view(t, admin)).backups!.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("refuses a bucket the songs are in, however its address is written", async () => {
+    const t = rig();
+    const admin = await adminCookie(t);
+    const head = t.storage.head.bind(t.storage);
+    t.storage.head = async (target, key) => (t.s3.objects.has(key) ? { targetId: target, key, bytes: 2, etag: null, contentType: null } : head(target, key));
+    expect((await t.call("POST", "/api/admin/backups/storage", admin, TARGET)).status).toBe(400);
+    expect((await view(t, admin)).storage).toBeNull();
+  });
 });

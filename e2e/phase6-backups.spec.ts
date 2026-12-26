@@ -17,7 +17,7 @@ async function mockBackups(page: Page, connected = true) {
   await page.route("**/api/admin/settings/backups", (route) => json(route, { ok: true, settings: saved }));
   await page.route("**/api/admin/backups**", (route) => {
     const request = route.request();
-    if (request.method() === "GET") return json(route, { ok: true, storage: store.storage, progress: store.progress, lastFinishedUtcMs: store.storage === null ? null : Date.UTC(2026, 11, 23, 9, 30), error: null, backups: store.storage === null ? [] : [row(3, "light"), row(2, "full"), row(1, "light", true)] });
+    if (request.method() === "GET") return json(route, { ok: true, storage: store.storage, progress: store.progress, preset: "light", lastFinishedUtcMs: store.storage === null ? null : Date.UTC(2026, 11, 23, 9, 30), error: null, backups: store.storage === null ? [] : [row(3, "light"), row(2, "full"), row(1, "light", true)] });
     const action = new URL(request.url()).pathname.split("/").at(-1) ?? "";
     if (action === "step") {
       // A restore ends on its first step, with one song it could not find.

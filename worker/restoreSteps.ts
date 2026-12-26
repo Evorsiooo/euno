@@ -24,6 +24,11 @@ async function check(context: StepContext, work: RestoreWork): Promise<void> {
   const manifest = await manifestOf(context, work);
   const applied = new Set(await context.state.appliedMigrations());
   if (manifest.version !== 1 || manifest.migrations.some((tag) => !applied.has(tag))) throw new CannotRestore("That backup is from a newer version. Update the site first.");
+  work.phase = "clear";
+}
+
+/** Apart from the check, so that "emptying" is on record before anything is emptied. */
+async function clear(context: StepContext, work: RestoreWork): Promise<void> {
   await context.tables.clear(await context.tables.tables(), work.keepUser);
   work.phase = "rows";
 }
@@ -41,7 +46,10 @@ async function rows(context: StepContext, work: RestoreWork): Promise<void> {
     context.spend(1);
     const found = await getJson<Row[]>(context.bucket, pieceKey(work.id, work.piece));
     if (found === null) throw new CannotRestore("That backup is not complete.");
-    await context.tables.write(piece.table, found);
+    // Songs in the trash get their full time again: an old date would have them deleted for good at once.
+    const rows = piece.table === "track_trash" ? found.map((row) => ({ ...row, deleted_at_utc_ms: context.now() })) : found;
+    // A piece that needed writing row by row used many queries: the step ends there.
+    if (!(await context.tables.write(piece.table, rows))) context.spend(context.left);
   }
   work.piece += 1;
 }
@@ -56,7 +64,12 @@ async function reachable(context: StepContext, target: string, file: ListedFile)
   }
 }
 
+/** A file that cannot be brought back is listed as missing; the others still are. */
 async function bringBack(context: StepContext, file: ListedFile): Promise<boolean> {
+  return putBack(context, file).catch(() => false);
+}
+
+async function putBack(context: StepContext, file: ListedFile): Promise<boolean> {
   const storage = context.storage;
   if (storage === null || !file.copied) return false;
   context.spend(2);
@@ -64,7 +77,7 @@ async function bringBack(context: StepContext, file: ListedFile): Promise<boolea
   if (bytes === null) return false;
   const target = await storage.selectWritableTarget(bytes.byteLength);
   const link = await storage.createPresignedPut({ targetId: target.targetId, key: file.key, contentType: file.contentType, maxBytes: bytes.byteLength, expiresInSeconds: 600, ifNoneMatchStar: false });
-  const sent = await context.fetchFn(link.uploadUrl, { method: "PUT", headers: { "content-type": file.contentType }, body: bytes as Uint8Array<ArrayBuffer> });
+  const sent = await context.fetchFn(link.uploadUrl, { method: "PUT", headers: { "content-type": file.contentType }, body: bytes as Uint8Array<ArrayBuffer>, signal: AbortSignal.timeout(context.fileTimeoutMs) });
   await sent.body?.cancel();
   if (!sent.ok) throw new Error(`restoring a file answered ${sent.status}`);
   await context.state.moveFile(file.id, target.targetId);
@@ -107,7 +120,7 @@ async function files(context: StepContext, work: RestoreWork): Promise<void> {
   }
 }
 
-const PHASES = { check, rows, files } as const;
+const PHASES = { check, clear, rows, files } as const;
 
 export async function restorePiece(context: StepContext, work: RestoreWork): Promise<RestoreWork> {
   if (work.phase !== "done") await PHASES[work.phase](context, work);

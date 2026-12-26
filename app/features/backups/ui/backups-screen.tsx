@@ -14,9 +14,16 @@ import { ScheduleForm } from "./schedule-form";
 import { ConnectForm, Connected } from "./storage-form";
 import { PRESETS } from "./words";
 
-const PHASES: Readonly<Record<string, string>> = { database: "Saving the database", list: "Listing files", copy: "Copying files", finish: "Finishing", remove: "Removing old backups", sweep: "Removing old backups", check: "Checking the backup", rows: "Putting the database back", files: "Checking the files" };
+const PHASES: Readonly<Record<string, string>> = { database: "Saving the database", list: "Listing files", copy: "Copying files", finish: "Finishing", remove: "Removing old backups", sweep: "Removing old backups", check: "Checking the backup", clear: "Putting the database back", rows: "Putting the database back", files: "Checking the files" };
 
 function Missing({ progress }: { progress: Progress }) {
+  if (progress.stopped !== null) {
+    return (
+      <Notice tone="error" title="The station is incomplete.">
+        {progress.stopped}
+      </Notice>
+    );
+  }
   const missing = progress.missing ?? 0;
   if (missing === 0) return <Notice tone="synced">The backup is restored and every file was found.</Notice>;
   return (
@@ -34,7 +41,7 @@ function Missing({ progress }: { progress: Progress }) {
   );
 }
 
-const RESTORING = new Set(["check", "rows", "files"]);
+const RESTORING = new Set(["check", "clear", "rows", "files"]);
 
 function UnderWay({ backups, progress }: { backups: Backups; progress: Progress }) {
   const restore = progress.kind === "restore";
@@ -54,16 +61,31 @@ function UnderWay({ backups, progress }: { backups: Backups; progress: Progress 
   );
 }
 
+const WENT_WRONG = { invalid: "That did not work.", unreachable: "The backup storage did not answer.", busy: "Something is already under way.", failed: "That did not work. Try again in a moment." } as const;
+
+function Report({ backups, progress }: { backups: Backups; progress: Progress }) {
+  return (
+    <>
+      <Missing progress={progress} />
+      <Button className="self-start" onClick={() => void backups.act("cancel", {})}>
+        Dismiss
+      </Button>
+    </>
+  );
+}
+
 function Now({ backups, view }: { backups: Backups; view: BackupView }) {
-  const [preset, setPreset] = useState("light");
+  const [preset, setPreset] = useState<string>(view.preset);
+  const blocked = backups.busy || view.storage?.usable !== true || (view.progress !== null && view.progress.stopped !== null);
   const progress = view.progress;
   if (progress !== null && running(progress)) return <UnderWay backups={backups} progress={progress} />;
   return (
     <Section title="Back up now" description={view.lastFinishedUtcMs === null ? "No backup has been made from here yet." : `Last finished ${dateTimeText(view.lastFinishedUtcMs)}.`}>
       {view.error === null ? null : <Notice tone="error">{view.error}</Notice>}
-      {progress === null ? null : <Missing progress={progress} />}
+      {progress === null ? null : <Report backups={backups} progress={progress} />}
+      {backups.result === null || backups.result === "ok" ? null : <Notice tone="error">{WENT_WRONG[backups.result]}</Notice>}
       <SelectField label="What to back up" name="backup-now" options={PRESETS} value={preset} onChange={(e) => setPreset(e.target.value)} />
-      <Button variant="primary" className="self-start" disabled={backups.busy} focusableWhenDisabled onClick={() => void backups.act("start", { preset })}>
+      <Button variant="primary" className="self-start" disabled={blocked} focusableWhenDisabled onClick={() => void backups.act("start", { preset })}>
         Back up now
       </Button>
     </Section>
@@ -78,6 +100,7 @@ function Row({ row, backups, locked }: { row: BackupRow; backups: Backups; locke
         <p className="font-semibold break-anywhere">{when}</p>
         <p className="text-caption text-fg-muted">
           {row.preset === "full" ? "With songs" : "Without song audio"}, {sizeText(row.bytes)} of files{row.beforeRestore ? ", made before a restore" : ""}
+          {row.left === 0 ? "" : `. ${row.left === 1 ? "1 file" : `${row.left} files`} could not be copied`}
         </p>
       </div>
       <ConfirmDialog

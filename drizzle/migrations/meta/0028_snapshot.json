@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "b7a4db6a-3c18-46f2-a0de-b1cc1364abca",
+  "id": "a52d0532-3d75-4f86-b0f1-b334a51418b4",
   "prevId": "c6eeb9fc-916d-4e4a-8007-6914a8e923c2",
   "tables": {
     "app_settings": {
@@ -160,21 +160,37 @@
         "object_key": {
           "name": "object_key",
           "type": "text",
-          "primaryKey": true,
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
-        "last_backup_id": {
-          "name": "last_backup_id",
+        "backup_id": {
+          "name": "backup_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "backup_files_backup_idx": {
+          "name": "backup_files_backup_idx",
+          "columns": [
+            "backup_id"
+          ],
+          "isUnique": false
+        }
+      },
       "foreignKeys": {},
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "backup_files_object_key_backup_id_pk": {
+          "columns": [
+            "object_key",
+            "backup_id"
+          ],
+          "name": "backup_files_object_key_backup_id_pk"
+        }
+      },
       "uniqueConstraints": {},
       "checkConstraints": {}
     },

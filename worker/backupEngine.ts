@@ -4,8 +4,9 @@ import type { BackupBucket, BackupPreset, BackupStorageRecord, BackupSummary, Ob
 import type { SettingsOf } from "../platform/settings/groups";
 import { backupPiece } from "./backupSteps";
 import type { StepContext } from "./backupContext";
-import { INDEX_KEY, newBackup, newRestore, putJson, readIndex, type Work } from "./backupLayout";
+import { INDEX_KEY, newBackup, newRestore, putJson, readIndex, type RestoreWork, type Work } from "./backupLayout";
 import { CannotRestore, restorePiece } from "./restoreSteps";
+import { sharedWithSongs } from "./backupShared";
 
 export type BackupSettings = SettingsOf<"backups">;
 
@@ -28,17 +29,29 @@ export interface Progress {
   readonly kind: "backup" | "restore";
   readonly phase: string;
   readonly files: number;
-  /** Set when a restore has finished: what it could not find. */
+  /** Set when a restore has finished or stopped: what it could not find, and why it stopped. */
   readonly missing?: number;
   readonly names?: readonly string[];
+  readonly stopped?: string;
 }
 
-const progressOf = (work: Work): Progress =>
-  work.kind === "backup"
-    ? { kind: work.then === undefined ? "backup" : "restore", phase: work.phase, files: work.files }
-    : { kind: "restore", phase: work.phase, files: 0, ...(work.phase === "done" ? { missing: work.missing, names: work.names } : {}) };
+function progressOf(work: Work): Progress {
+  if (work.kind === "backup") return { kind: work.then === undefined ? "backup" : "restore", phase: work.phase, files: work.files };
+  if (work.phase !== "done") return { kind: "restore", phase: work.phase, files: 0 };
+  return { kind: "restore", phase: "done", files: 0, missing: work.missing, names: work.names, ...(work.stopped === undefined ? {} : { stopped: work.stopped }) };
+}
 
 const active = (work: Work): boolean => work.kind === "backup" || work.phase !== "done";
+/** A restore that stopped after emptying tables. A backup of the station now would be of half a station. */
+const incomplete = (work: Work | null): boolean => work?.kind === "restore" && work.stopped !== undefined;
+/** What is left of a restore that stops now, when the tables are already touched. */
+const stopped = (work: RestoreWork, why: string): RestoreWork => ({ ...work, phase: "done", stopped: why });
+
+const FAILED = {
+  backup: "The last backup failed. Check the backup storage.",
+  safety: "Nothing was restored: the backup of what is there now failed. Check the backup storage.",
+  restore: "The restore stopped part way. Check the backup storage and restore again.",
+} as const;
 
 export function createBackupEngine(deps: BackupDeps) {
   const read = (state: string | null): Work | null => (state === null ? null : (JSON.parse(state) as Work));
@@ -51,35 +64,76 @@ export function createBackupEngine(deps: BackupDeps) {
   async function begin(work: Work): Promise<boolean> {
     const current = read((await deps.state.job()).state);
     // A finished restore's report makes way for new work.
-    if (current !== null && !active(current)) await deps.state.cancel();
+    if (current !== null && !active(current)) await deps.state.replace(null);
     return deps.state.begin(JSON.stringify(work), deps.now());
   }
 
-  /** Saves where the work got to; a step that failed too often ends it. */
-  async function failed(work: Work, error: unknown, attempts: number): Promise<void> {
-    deps.log(`backups: ${work.kind} failed: ${error instanceof Error ? error.message : "unknown_error"}`);
-    work.failures += 1;
-    if (error instanceof CannotRestore) return deps.state.end({ error: error.message });
-    if (work.failures >= attempts) return deps.state.end({ error: work.kind === "backup" ? "The last backup failed. Check the backup storage." : "The restore stopped. Check the backup storage and start it again." });
-    await deps.state.save(JSON.stringify(work));
+  /** Ends work that cannot go on. A restore that has emptied tables leaves a report that says so. */
+  async function giveUp(work: Work, why: string | null, ticket: number): Promise<void> {
+    if (work.kind === "restore") {
+      if (work.phase === "check" && work.again !== true) return deps.state.end({ error: why ?? FAILED.safety }, ticket);
+      await deps.state.save(JSON.stringify(stopped(work, why ?? FAILED.restore)), ticket);
+      return deps.reload();
+    }
+    await deps.state.end({ error: why ?? (work.then === undefined ? FAILED.backup : FAILED.safety) }, ticket);
   }
 
-  async function advance(context: StepContext, work: Work, attempts: number, deadline: number): Promise<void> {
-    let current: Work = work;
+  /** One piece and the saving of it; `null` when the step is over. */
+  async function piece(context: StepContext, work: Work, ticket: number): Promise<Work | null> {
+    const next = work.kind === "backup" ? await backupPiece(context, work) : await restorePiece(context, work);
+    if (next === null) {
+      await deps.state.end({ finishedAt: deps.now() }, ticket);
+      return null;
+    }
+    next.failures = 0;
+    if (!active(next)) deps.reload();
+    return (await deps.state.save(JSON.stringify(next), ticket)) && active(next) ? next : null;
+  }
+
+  /** Where backups go may have been made a song storage since it was connected: looked at as each one starts. */
+  async function refuseShared(context: StepContext, work: Work): Promise<void> {
+    if (work.kind !== "backup" || work.table > 0 || work.pieces.length > 0) return;
+    if (await sharedWithSongs(context.bucket, context.storage, deps.newId())) throw new CannotRestore("The backup storage is also a song storage. Connect another one.");
+  }
+
+  async function advance(context: StepContext, work: Work, attempts: number, ticket: number, deadline: number): Promise<void> {
+    // Counted before the piece runs, so a step the host cuts off counts too, and work that can never finish ends.
+    work.failures += 1;
+    if (work.failures > attempts) return giveUp(work, null, ticket);
+    if (!(await deps.state.save(JSON.stringify(work), ticket))) return;
+    let current: Work | null = work;
     try {
+      await refuseShared(context, work);
       // A piece that asks nothing outside still counts as one, so a step's database queries stay few too.
-      while (context.left > 0 && deps.now() < deadline) {
+      while (current !== null && context.left > 0 && deps.now() < deadline) {
         context.spend(1);
-        const next = current.kind === "backup" ? await backupPiece(context, current) : await restorePiece(context, current);
-        if (next === null) return await deps.state.end({ finishedAt: deps.now() });
-        next.failures = 0;
-        if (current.kind === "restore" && next.kind === "restore" && next.phase === "done") deps.reload();
-        if (!(await deps.state.save(JSON.stringify(next))) || !active(next)) return;
-        current = next;
+        current = await piece(context, current, ticket);
       }
     } catch (error) {
-      await failed(current, error, attempts);
+      const failing = current ?? work;
+      deps.log(`backups: ${failing.kind} failed: ${error instanceof Error ? error.message : "unknown_error"}`);
+      if (error instanceof CannotRestore || failing.failures >= attempts) return giveUp(failing, error instanceof CannotRestore ? error.message : null, ticket);
+      await deps.state.save(JSON.stringify(failing), ticket);
     }
+  }
+
+  function contextFor(settings: BackupSettings, target: BackupBucket): StepContext {
+    const context: StepContext = {
+      bucket: target,
+      storage: deps.storage,
+      state: deps.state,
+      tables: deps.tables,
+      rowsPerPiece: settings.rowsPerPiece,
+      keep: settings.keep,
+      safetyKeep: settings.safetyKeep,
+      maxFileBytes: settings.maxFileMb * 1_000_000,
+      fileTimeoutMs: settings.fileSeconds * 1_000,
+      fetchFn: deps.fetchFn,
+      now: deps.now,
+      left: settings.requestsPerStep,
+      spend: (requests) => void (context.left -= requests),
+    };
+    return context;
   }
 
   /** Moves whatever is under way on by one step. Does nothing while another request is doing so. */
@@ -88,26 +142,15 @@ export function createBackupEngine(deps: BackupDeps) {
     const target = await bucket();
     if (target === null) return;
     const started = deps.now();
-    if (!(await deps.state.lease(started, started + settings.stepSeconds * 1_000))) return;
+    const ticket = started + settings.stepSeconds * 1_000;
+    if (!(await deps.state.lease(started, ticket))) return;
     try {
       const work = read((await deps.state.job()).state);
       if (work === null || !active(work)) return;
-      const context: StepContext = {
-        bucket: target,
-        storage: deps.storage,
-        state: deps.state,
-        tables: deps.tables,
-        rowsPerPiece: settings.rowsPerPiece,
-        keep: settings.keep,
-        fetchFn: deps.fetchFn,
-        now: deps.now,
-        left: settings.requestsPerStep,
-        spend: (requests) => void (context.left -= requests),
-      };
       // Stops well before the step could be taken over.
-      await advance(context, work, settings.attempts, started + (settings.stepSeconds * 1_000) / 3);
+      await advance(contextFor(settings, target), work, settings.attempts, ticket, started + (settings.stepSeconds * 1_000) / 3);
     } finally {
-      await deps.state.release();
+      await deps.state.release(ticket);
     }
   }
 
@@ -131,7 +174,7 @@ export function createBackupEngine(deps: BackupDeps) {
     },
 
     async start(preset?: BackupPreset): Promise<boolean> {
-      if ((await bucket()) === null) return false;
+      if ((await bucket()) === null || incomplete(read((await deps.state.job()).state))) return false;
       return begin(newBackup(deps.newId(), preset ?? (await deps.settings()).preset));
     },
 
@@ -139,22 +182,28 @@ export function createBackupEngine(deps: BackupDeps) {
     async restore(id: string, keepUser: string): Promise<"started" | "busy" | "not_found"> {
       const target = await bucket();
       if (target === null || !(await readIndex(target)).some((entry) => entry.id === id)) return "not_found";
-      return (await begin(newBackup(deps.newId(), "light", newRestore(id, keepUser)))) ? "started" : "busy";
+      // After a restore that stopped part way there is nothing worth saving, and saving it would push out what is.
+      const again = incomplete(read((await deps.state.job()).state));
+      const work = again ? { ...newRestore(id, keepUser), again: true } : newBackup(deps.newId(), "light", newRestore(id, keepUser));
+      return (await begin(work)) ? "started" : "busy";
     },
 
-    cancel: () => deps.state.cancel(),
+    /** Stops what is under way, or puts away a finished restore's report. */
+    async cancel(): Promise<void> {
+      const work = read((await deps.state.job()).state);
+      const halfway = work?.kind === "restore" && work.phase !== "done" && (work.phase !== "check" || work.again === true);
+      await deps.state.replace(halfway ? JSON.stringify(stopped(work, "The restore was stopped part way. Restore again.")) : null);
+    },
 
     /** Starts the next backup when it is due, and moves work on. Called after visits. */
     async tick(): Promise<void> {
-      const record = await deps.state.storage();
-      if (record === null) return;
+      if ((await deps.state.storage()) === null) return;
       const settings = await deps.settings();
       const job = await deps.state.job();
       const work = read(job.state);
       if (work === null || !active(work)) {
         const due = settings.everyHours > 0 && deps.now() - job.lastStartedUtcMs >= settings.everyHours * 3_600_000;
-        // A finished restore's report stays until someone has seen it.
-        if (!due || work !== null) return;
+        if (!due || incomplete(work)) return;
         await begin(newBackup(deps.newId(), settings.preset));
       }
       await step();

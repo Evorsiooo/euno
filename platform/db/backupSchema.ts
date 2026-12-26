@@ -1,4 +1,4 @@
-import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 /**
  * Backups (ADR 0002). None of these three tables goes into a backup: they describe this install's backup storage and
@@ -27,8 +27,12 @@ export const backupJob = sqliteTable("backup_job", {
   leaseUntilUtcMs: integer("lease_until_utc_ms").notNull(),
 });
 
-/** Files already copied to the backup storage, and the newest backup that uses each. */
-export const backupFiles = sqliteTable("backup_files", {
-  objectKey: text("object_key").primaryKey(),
-  lastBackupId: text("last_backup_id").notNull(),
-});
+/** Which backups use each file copied to the backup storage, so a copy goes only when the last of them does. */
+export const backupFiles = sqliteTable(
+  "backup_files",
+  {
+    objectKey: text("object_key").notNull(),
+    backupId: text("backup_id").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.objectKey, table.backupId] }), index("backup_files_backup_idx").on(table.backupId)],
+);

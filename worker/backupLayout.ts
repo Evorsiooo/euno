@@ -34,6 +34,8 @@ export interface BackupWork {
   readonly id: string;
   readonly preset: BackupPreset;
   readonly beforeRestore: boolean;
+  /** Files that could not be copied: their storage did not give them, or they are too large. */
+  left: number;
   phase: "database" | "list" | "copy" | "finish" | "remove" | "sweep";
   table: number;
   after: number;
@@ -55,13 +57,17 @@ export interface RestoreWork {
   readonly kind: "restore";
   readonly id: string;
   readonly keepUser: string;
-  phase: "check" | "rows" | "files" | "done";
+  phase: "check" | "clear" | "rows" | "files" | "done";
+  /** Started over a restore that had stopped, so the station is incomplete even before this one empties anything. */
+  again?: boolean;
   piece: number;
   list: number;
   at: number;
   missing: number;
   /** Some of what could not be found, by name. */
   names: string[];
+  /** Why it stopped part way. The station is then incomplete until a restore finishes. */
+  stopped?: string;
   failures: number;
 }
 
@@ -72,6 +78,7 @@ export const newBackup = (id: string, preset: BackupPreset, then?: RestoreWork):
   id,
   preset,
   beforeRestore: then !== undefined,
+  left: 0,
   phase: "database",
   table: 0,
   after: 0,
