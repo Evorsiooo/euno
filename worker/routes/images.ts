@@ -36,12 +36,12 @@ export interface ImageRouteServices<TBindings> {
 }
 
 /** Who may change whose picture. */
-const NEEDS: Readonly<Record<PictureOwnerKind, Permission>> = {
+const NEEDS: Readonly<Record<Exclude<PictureOwnerKind, "avatar">, Permission>> = {
   show: "schedule:write",
   station_logo: "admin:danger",
   track_cover: "library:write",
 };
-const KINDS = ["show", "station_logo", "track_cover"] as const;
+const KINDS = ["show", "station_logo", "track_cover", "avatar"] as const;
 
 const ownerIdSchema = z.string().regex(/^[0-9a-z-]{1,64}$/);
 const hashSchema = z.string().regex(SHA256_HEX);
@@ -54,7 +54,11 @@ function noStore(response: Response): Response {
   return response;
 }
 
-const allowed = ({ principal, input }: { readonly principal: SessionPrincipal | null; readonly input: { readonly ownerKind: PictureOwnerKind } }) => hasPermission(principal, NEEDS[input.ownerKind]);
+/** A profile picture is the signed-in person's own, never anyone else's. A sign-in from another site has no account here. */
+const allowed = ({ principal, input }: { readonly principal: SessionPrincipal | null; readonly input: { readonly ownerKind: PictureOwnerKind; readonly ownerId?: string } }) => {
+  if (input.ownerKind !== "avatar") return hasPermission(principal, NEEDS[input.ownerKind]);
+  return principal !== null && !principal.userId.startsWith("sso:") && (input.ownerId === undefined || input.ownerId === principal.userId);
+};
 
 function answer(result: PictureResult): Response {
   if (result.status === "done") return noStore(Response.json({ ok: true, url: result.url }));

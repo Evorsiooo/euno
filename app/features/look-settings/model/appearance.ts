@@ -20,6 +20,12 @@ import { field } from "../../../entities/session/json";
 export type Appearance = { readonly colors: ThemeColors; readonly themeDefault: ThemeChoice; readonly typePreset: TypeChoice };
 
 export const THEME_LABELS: Readonly<Record<ThemeChoice, string>> = { system: "Follow the device", light: "Light", dark: "Dark" };
+export const TYPE_ABOUT: Readonly<Record<TypeChoice, string>> = {
+  standard: "A display face for headings, a clean one for text.",
+  plain: "One face for everything.",
+  device: "The fonts of the visitor's own device.",
+};
+
 export const TYPE_LABELS: Readonly<Record<TypeChoice, string>> = { standard: "Standard", plain: "Plain headings", device: "Device fonts" };
 export const MODE_LABELS: Readonly<Record<ThemeMode, string>> = { light: "Light", dark: "Dark" };
 export const COLOR_LABELS: Readonly<Record<ThemeKey, string>> = {

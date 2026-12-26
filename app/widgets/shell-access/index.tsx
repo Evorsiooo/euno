@@ -35,6 +35,14 @@ export function useShellAccess(shell: ShellId, pathname: string): Access {
   return failed.current ? "open" : "asking";
 }
 
+/** Whether the menu shows the admin pages: the signed-in role, or the shell being opened while that is still being asked. */
+export function useStaffIsAdmin(shell: ShellId): boolean {
+  const session = useSession({ onlyIfHinted: shell === "public" });
+  const last = useRef<boolean | null>(null);
+  if (session.status === "signed-in") last.current = session.role === "admin";
+  return last.current ?? shell === "admin";
+}
+
 /** What stands in the page's place when it may not show. */
 export function NoAccess({ access, onSignIn }: { access: Exclude<Access, "open">; onSignIn: () => void }) {
   if (access === "asking") {

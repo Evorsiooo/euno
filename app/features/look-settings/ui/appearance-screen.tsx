@@ -1,14 +1,37 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useGroupRules } from "../../../entities/settings/useDescribed";
 import { ResetDefaults } from "../../../shared/ui/reset-defaults";
-import { SelectField } from "../../../shared/ui/select";
-import { THEME_CHOICES, TYPE_CHOICES, type ThemeChoice, type ThemeMode, type TypeChoice } from "../../../../core";
-import { THEME_LABELS, TYPE_LABELS, appearanceFromSettings, problemsOf, type Appearance } from "../model/appearance";
+import { applyColors } from "../../../entities/station/colors";
+import { applyAppearance, currentStation } from "../../../entities/station/station";
+import { ChoiceCard } from "../../../shared/ui/choice-card";
+import { Section } from "../../../shared/ui/section";
+import { THEME_CHOICES, TYPE_CHOICES, type ThemeMode } from "../../../../core";
+import { THEME_LABELS, TYPE_ABOUT, TYPE_LABELS, appearanceFromSettings, problemsOf, type Appearance } from "../model/appearance";
 import { useGroup, type SaveResult } from "../../../entities/settings/useGroup";
 import { SaveBar, useBaseline } from "../../../shared/ui/save-bar";
 import { SettingsPage } from "../../../shared/ui/settings-page";
 import { HomePreview } from "./home-preview";
 import { ThemeFields } from "./theme-fields";
+
+/**
+ * Puts the unsaved look on this very page while it is being edited, in the mode whose colours are being edited. Colours
+ * that cannot be read are not put on, so the page stays usable. Leaving puts the saved look back.
+ */
+function useLiveLook(draft: Appearance, mode: ThemeMode, readable: boolean): void {
+  const [touched, setTouched] = useState(false);
+  const [first] = useState(() => JSON.stringify([draft, mode]));
+  const changed = touched || JSON.stringify([draft, mode]) !== first;
+  useEffect(() => {
+    if (!changed) return;
+    setTouched(true);
+    const root = document.documentElement;
+    if (readable) applyColors(document, draft.colors);
+    if (draft.typePreset === "standard") delete root.dataset.type;
+    else root.dataset.type = draft.typePreset;
+    root.dataset.theme = mode;
+  }, [changed, draft, mode, readable]);
+  useEffect(() => () => applyAppearance(currentStation()), []);
+}
 
 /** The mode the page shows now, so the colours being edited first are the ones in front of the person. */
 function shownMode(): ThemeMode {
@@ -24,6 +47,7 @@ function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults:
   const problems = problemsOf(draft.colors);
   const readable = problems.length === 0;
   const saved = useBaseline(initial, result);
+  useLiveLook(draft, mode, readable);
   const change = (next: Partial<Appearance>) => {
     onEdit();
     setDraft({ ...draft, ...next });
@@ -35,31 +59,36 @@ function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults:
     onSave(draft);
   };
   return (
-    <form onSubmit={submit} className="flex max-w-180 min-w-0 flex-col gap-4" aria-label="Appearance">
-      <ThemeFields colors={draft.colors} mode={mode} onMode={setMode} onChange={(colors) => change({ colors })} />
-      {/* Always on the page, so that a problem that appears is announced. */}
-      <div id="theme-problems" role="status" className="flex min-w-0 flex-col gap-1 text-label font-semibold break-anywhere text-error empty:-mt-4">
-        {problems.map((problem) => (
-          <p key={problem}>{problem}</p>
-        ))}
-      </div>
-      <SelectField
-        label="Light or dark"
-        value={draft.themeDefault}
-        onChange={(e) => change({ themeDefault: e.target.value as ThemeChoice })}
-        options={THEME_CHOICES.map((value) => ({ value, label: THEME_LABELS[value] }))}
-        hint="What visitors see until they choose for themselves."
-      />
-      <SelectField
-        label="Lettering"
-        value={draft.typePreset}
-        onChange={(e) => change({ typePreset: e.target.value as TypeChoice })}
-        options={TYPE_CHOICES.map((value) => ({ value, label: TYPE_LABELS[value] }))}
-      />
-      <HomePreview look={draft} mode={mode} />
-      {defaults === null ? null : <ResetDefaults page="appearance" onReset={() => change(defaults)} />}
-      <SaveBar result={result} dirty={saved.dirty(draft)} saving={saving} blocked={!readable} {...(readable ? {} : { describedBy: "theme-problems" })} onDiscard={() => change(saved.baseline)} />
-    </form>
+    <div className="flex min-w-0 flex-col gap-4 desktop:flex-row desktop:items-start desktop:gap-6">
+      <form onSubmit={submit} className="flex max-w-180 min-w-0 flex-col desktop:flex-1" aria-label="Appearance">
+        <ThemeFields colors={draft.colors} mode={mode} onMode={setMode} onChange={(colors) => change({ colors })} />
+        {/* Always on the page, so that a problem that appears is announced. */}
+        <div id="theme-problems" role="status" className="flex min-w-0 flex-col gap-1 pb-4 text-label font-semibold break-anywhere text-error empty:pb-0">
+          {problems.map((problem) => (
+            <p key={problem}>{problem}</p>
+          ))}
+        </div>
+        <Section title="What visitors see first" description="Light or dark until they choose for themselves. This is not the set of colours you are editing above.">
+          <div role="radiogroup" aria-label="Light or dark for visitors" className="grid min-w-0 grid-cols-1 gap-2 tablet:grid-cols-3">
+            {THEME_CHOICES.map((value) => (
+              <ChoiceCard key={value} name="theme-default" title={THEME_LABELS[value]} checked={draft.themeDefault === value} onChange={() => change({ themeDefault: value })} />
+            ))}
+          </div>
+        </Section>
+        <Section title="Lettering">
+          <div role="radiogroup" aria-label="Lettering" className="grid min-w-0 grid-cols-1 gap-2 tablet:grid-cols-3">
+            {TYPE_CHOICES.map((value) => (
+              <ChoiceCard key={value} name="type-preset" title={TYPE_LABELS[value]} about={TYPE_ABOUT[value]} checked={draft.typePreset === value} onChange={() => change({ typePreset: value })} />
+            ))}
+          </div>
+        </Section>
+        {defaults === null ? null : <ResetDefaults page="appearance" onReset={() => change(defaults)} />}
+        <SaveBar result={result} dirty={saved.dirty(draft)} saving={saving} blocked={!readable} {...(readable ? {} : { describedBy: "theme-problems" })} onDiscard={() => change(saved.baseline)} />
+      </form>
+      <aside className="min-w-0 desktop:sticky desktop:top-below-bar desktop:w-90 desktop:shrink-0">
+        <HomePreview look={draft} mode={mode} />
+      </aside>
+    </div>
   );
 }
 

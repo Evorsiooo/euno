@@ -1,7 +1,7 @@
 import type { NewStoredObject } from "./library";
 
 /** What a stored picture can belong to. Each owner has at most one. */
-export type PictureOwnerKind = "show" | "station_logo" | "track_cover";
+export type PictureOwnerKind = "show" | "station_logo" | "track_cover" | "avatar";
 
 export interface PictureObject {
   readonly storedObjectId: string;

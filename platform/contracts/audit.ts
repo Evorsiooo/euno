@@ -10,6 +10,7 @@ export type AuditAction =
   | "account.delete"
   | "account.reset_code_issued"
   | "account.password_changed"
+  | "account.name_changed"
   | "settings.save"
   | "usage.save"
   | "usage.preset_applied"

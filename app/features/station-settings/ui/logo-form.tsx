@@ -73,9 +73,6 @@ export function LogoForm() {
   };
   return (
     <form onSubmit={submit} className="flex max-w-180 min-w-0 flex-col gap-4" aria-label="Station logo">
-      <p className="break-anywhere text-fg-muted">
-        The square logo stands beside the station name and is the icon of the browser tab. A wide logo takes the place of both in the menu. The dark mode ones are optional and are used only beside the light one.
-      </p>
       <div className="grid min-w-0 grid-cols-1 gap-4 tablet:grid-cols-2">
         {SLOTS.map(({ slot, label, wide }) => (
           <PictureField key={slot} label={label} wide={wide} url={station[slot]} choice={choices[slot] ?? null} onChange={(next) => change(slot, next)} />

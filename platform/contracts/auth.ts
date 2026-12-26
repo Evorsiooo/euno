@@ -148,6 +148,8 @@ export interface UserStore {
   hasAdmin(): Promise<boolean>;
   /** Replaces the stored password hash. False when the account no longer exists. */
   updatePasswordHash(id: string, passwordHash: string): Promise<boolean>;
+  /** Gives the account another sign-in name. `"username_taken"` when another account has it; nothing is written then. */
+  updateUsername(id: string, username: string): Promise<"changed" | "username_taken" | "not_found">;
   /** Accounts in username order, one page. `afterUsername` continues after that name; `limit` is the page size. */
   list(query: UserListQuery): Promise<readonly UserRecord[]>;
   /**
@@ -199,6 +201,8 @@ export interface AccountOperations {
   confirmPassword(userId: string, password: string): Promise<boolean>;
   /** A signed-in person changes their own password. `refused` covers a wrong current password and an account that is gone, with no way to tell them apart. */
   changePassword(userId: string, currentPassword: string, newPassword: string): Promise<ChangePasswordResult>;
+  /** A signed-in person changes their own sign-in name, proving it with their password. `refused` as for `changePassword`. */
+  changeUsername(userId: string, currentPassword: string, username: string): Promise<"done" | "refused" | "invalid_input" | "username_taken">;
   /** The name and role to show for a signed-in person, or null when the account is gone. */
   describeAccount(userId: string): Promise<{ readonly username: string; readonly role: UserRole } | null>;
   /** Admin: one page of accounts in username order, optionally one role. `next` is where the next page starts, or null at the end. */

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button } from "./button";
-import { ResultNotice, type SaveResult } from "./result-notice";
+import { ResultLine, type SaveResult } from "./result-notice";
 import { useUnsavedForm } from "./unsaved";
 
 type Props = {
@@ -77,10 +77,10 @@ export function SaveDock() {
   const result = said(all, open);
   const shown = open.length > 0 || result !== null;
   return (
-    <div className={shown ? "sticky bottom-0 z-2 flex min-w-0 flex-wrap items-center gap-2 border-t border-line bg-surface px-3 py-2 tablet:px-5" : "flex flex-col"}>
+    <div className={shown ? "sticky bottom-0 z-2 flex min-h-bar min-w-0 flex-wrap items-center gap-2 border-t border-line bg-surface px-3 py-2 tablet:px-5" : "flex flex-col"}>
       {/* Always on the page, so that "Saved." arriving in it is announced. */}
       <div aria-live="polite" className="mr-auto min-w-0">
-        <ResultNotice result={result} />
+        <ResultLine result={result} />
       </div>
       {open.length === 0 ? null : (
         <div role="group" aria-label="Unsaved changes" className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
