@@ -186,3 +186,5 @@ export const requestsServerModule: ServerModule = {
   migrations: MIGRATIONS,
   routes: <TBindings>(context: ModuleContext) => [...listenerRoutes<TBindings>(context), ...studioRoutes<TBindings>(context), ...adminRoutes<TBindings>(context)],
 };
+
+export default requestsServerModule;

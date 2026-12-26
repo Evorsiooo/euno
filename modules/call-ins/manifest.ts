@@ -9,6 +9,7 @@ export const callInsModuleManifest: ModuleManifest = {
   description: "Lets listeners call a live show. Needs live voice.",
   requires: [],
   capabilities: ["public.write", "studio.panel"],
+  needs: ["voice"],
   apiPrefix: "/api/modules/call-ins",
   uiSlots: [
     { slotId: "station.homeBlock", componentId: "caller", title: "Call the show", order: 20 },

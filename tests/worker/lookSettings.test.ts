@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { accentIsReadable } from "../../platform/settings/lookGroups";
 import { createApp } from "../../worker/app";
 import { parseAppConfig } from "../../worker/config";
 import { makeServices } from "./support/services";
@@ -21,42 +20,33 @@ function build() {
 }
 const BLOCKS = ["live", "nowPlaying", "upNext", "recent", "links"].map((id) => ({ id, enabled: true }));
 
+const LOOK = { colors: { light: {}, dark: {} }, themeDefault: "system", typePreset: "standard" };
+
 describe("appearance settings", () => {
-  it("starts green with the system theme, readable by anyone", async () => {
+  it("starts with the built-in colours and the system theme, readable by anyone", async () => {
     const t = build();
     const body = await (await t.call("GET", "/api/station-settings", undefined)).json<{ settings: { appearance: unknown } }>();
-    expect(body.settings.appearance).toEqual({ accentHue: 135, accentChroma: 0.165, themeDefault: "system", typePreset: "standard" });
+    expect(body.settings.appearance).toEqual(LOOK);
   });
 
-  it("saves a new accent and theme, and refuses values outside the bounds or an unknown theme", async () => {
+  it("saves a theme, and refuses unknown names, broken colours and text that cannot be read", async () => {
     const t = build();
     const admin = await t.admin();
     const put = (body: unknown) => t.call("PUT", "/api/admin/settings/appearance", admin, body);
-    expect((await put({ accentHue: 250, accentChroma: 0.12, themeDefault: "dark", typePreset: "plain" })).status).toBe(200);
-    for (const bad of [{ accentHue: 361 }, { accentHue: -1 }, { accentChroma: 0.171 }, { accentChroma: -0.01 }, { themeDefault: "sepia" }, { extra: 1 }]) {
-      expect((await put({ accentHue: 150, accentChroma: 0.165, themeDefault: "system", typePreset: "standard", ...bad })).status).toBe(400);
+    expect((await put({ ...LOOK, colors: { light: { accent: "#123456" }, dark: { canvas: "#000000" } }, themeDefault: "dark" })).status).toBe(200);
+    for (const bad of [{ colors: { light: { accent: "red" }, dark: {} } }, { colors: { light: { nope: "#000000" }, dark: {} } }, { colors: { light: {} } }, { colors: { light: { text: "#ffffff" }, dark: {} } }, { themeDefault: "sepia" }, { extra: 1 }]) {
+      expect((await put({ ...LOOK, ...bad })).status).toBe(400);
     }
-    expect((await put({ accentHue: 0, accentChroma: 0, themeDefault: "light", typePreset: "plain" })).status).toBe(200);
-    expect((await put({ accentHue: 360, accentChroma: 0.17, themeDefault: "system", typePreset: "standard" })).status).toBe(200);
-  });
-});
-
-describe("the accent readability rule", () => {
-  it("accepts every hue at the strengths the picker allows, and refuses a colour whose label cannot be read", () => {
-    for (let hue = 0; hue <= 360; hue += 10) {
-      expect(accentIsReadable(hue, 0.17)).toBe(true);
-      expect(accentIsReadable(hue, 0)).toBe(true);
-    }
-    // Far outside what the picker allows, the maths does say no, so the rule is not a stub.
-    expect([0, 90, 180, 270].some((hue) => !accentIsReadable(hue, 0.4))).toBe(true);
   });
 
-  it("refuses values that are not plain numbers", async () => {
+  it("reads an accent saved as hue and strength as that colour", async () => {
     const t = build();
     const admin = await t.admin();
-    for (const bad of [{ accentHue: "150" }, { accentChroma: null }, { accentHue: 1e400 }]) {
-      expect((await t.call("PUT", "/api/admin/settings/appearance", admin, { accentHue: 150, accentChroma: 0.165, themeDefault: "system", typePreset: "standard", ...bad })).status).toBe(400);
-    }
+    const old = { accentHue: 250, accentChroma: 0.12, themeDefault: "dark", typePreset: "plain" };
+    expect((await t.call("PUT", "/api/admin/settings/appearance", admin, old)).status).toBe(200);
+    const body = await (await t.call("GET", "/api/admin/settings/appearance", admin)).json<{ settings: { colors: { light: { accent: string }; dark: { accent: string } } } }>();
+    expect(body.settings.colors.light.accent).toMatch(/^#[0-9a-f]{6}$/);
+    expect(body.settings.colors.dark).toEqual(body.settings.colors.light);
   });
 });
 

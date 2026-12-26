@@ -42,11 +42,4 @@ export const MODULE_ONLY_PATHS: readonly string[] = ["/admin/listeners", "/conne
 `,
 );
 
-for (const [file, type, list] of [
-  ["modules/server.ts", "ServerModule", "SERVER_MODULES"],
-  ["modules/client.ts", "ClientModule", "CLIENT_MODULES"],
-]) {
-  const from = type === "ServerModule" ? "./serverTypes" : "./clientTypes";
-  writeFileSync(file, `import type { ${type} } from "${from}";\n\nexport const ${list}: readonly ${type}[] = [];\n`);
-}
 console.log(`removed ${removed.length} modules`);

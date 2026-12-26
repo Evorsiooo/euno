@@ -15,10 +15,11 @@ import { Button } from "../../shared/ui/button";
 import { LoadingRows } from "../../shared/ui/loading";
 import { ErrorState } from "../../shared/ui/states";
 import { ModuleSlot } from "../module-slot";
+import { usesOf } from "./uses";
 
 type Load = "loading" | "error" | "none" | Described;
 
-const ADDS_MUSIC = new Set(CLIENT_MODULES.filter(({ manifest }) => manifest.capabilities.includes("library.add")).map(({ manifest }) => manifest.id));
+const ADDS_MUSIC = new Set(CLIENT_MODULES.filter(({ manifest }) => manifest.needs.includes("library.add")).map(({ manifest }) => manifest.id));
 
 /** A module's part that brings music in, handed the Library's own way of adding it. */
 function AddingPart({ id }: { id: string }) {
@@ -28,7 +29,7 @@ function AddingPart({ id }: { id: string }) {
 
 const HAS_PART = new Set(CLIENT_MODULES.filter(({ manifest }) => manifest.uiSlots.some((slot) => slot.slotId === "admin.tab")).map(({ manifest }) => manifest.id));
 
-const LISTED = CLIENT_MODULES.map(({ manifest }) => ({ id: manifest.id, name: manifest.displayName, description: manifest.description, requires: manifest.requires }));
+const LISTED = CLIENT_MODULES.map(({ manifest }) => ({ id: manifest.id, name: manifest.displayName, description: manifest.description, requires: manifest.requires, uses: usesOf(manifest) })).sort((a, b) => a.name.localeCompare(b.name));
 
 /** The form of one module's settings. A module with none has no such route, which is not an error. */
 function ModuleSettings({ id }: { id: string }) {

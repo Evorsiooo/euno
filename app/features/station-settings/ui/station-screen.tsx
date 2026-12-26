@@ -54,7 +54,7 @@ function Form({ initial, rules, saving, result, onSave }: { rules: GroupRules; i
   );
 }
 
-/** The Admin "Station" settings page (ux-spec 6.1): name, tagline, time zone. The logo has its own save. */
+/** The Admin "Station" settings page (ux-spec 6.1): name, tagline, time zone, and the logos. */
 export function StationScreen() {
   const { load, reload, saving, result, save } = useStationSettings();
   const rules = useGroupRules("station");

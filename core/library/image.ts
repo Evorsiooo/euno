@@ -41,3 +41,10 @@ export function hashOfImageKey(key: string): string | null {
 
 /** The station has one logo, kept under this owner id. */
 export const STATION_LOGO_OWNER = "station";
+/** The logo's four forms: square or wide, each with an optional one for dark mode. Keyed by the name of its address. */
+export const STATION_LOGO_OWNERS = {
+  logoUrl: STATION_LOGO_OWNER,
+  logoDarkUrl: "station-dark",
+  wideLogoUrl: "station-wide",
+  wideLogoDarkUrl: "station-wide-dark",
+} as const;

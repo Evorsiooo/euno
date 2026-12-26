@@ -6,7 +6,7 @@ import { Component, Fragment, lazy, Suspense, useEffect, useRef, useState, type 
 import { CLIENT_MODULES } from "../../../modules/client";
 import type { ClientModule, ModuleSlotProps } from "../../../modules/clientTypes";
 import { activeModules, slotItems } from "../../../modules/registry";
-import type { ModuleCapability, UiSlotId } from "../../../modules/types";
+import type { ModuleNeed, UiSlotId } from "../../../modules/types";
 import { answerOf, saveAnswer } from "../../entities/consent/consent";
 import { useStation } from "../../entities/station/station";
 import { Button } from "../../shared/ui/button";
@@ -14,6 +14,18 @@ import { Group } from "../../shared/ui/group";
 import { Skeleton } from "../../shared/ui/loading";
 import { Section } from "../../shared/ui/section";
 import { ErrorState } from "../../shared/ui/states";
+
+/**
+ * The way out when a module gets in the way: open any page with `?modules=off` and no module draws or runs on screen
+ * until the next full load, so Admin and the switches are always reachable.
+ */
+const SAFE_MODE = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("modules") === "off";
+const NONE: readonly string[] = [];
+
+function useSwitchedOn(): readonly string[] {
+  const { modules } = useStation();
+  return SAFE_MODE ? NONE : modules;
+}
 
 /** A module that cannot load or draw must not take the screen with it. */
 class Contain extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -44,19 +56,19 @@ function componentOf(modules: readonly ClientModule[], moduleId: string, compone
 
 /** The slots that have something in them now: the menu shows a screen only when it has something on it. */
 export function useFilledSlots(): ReadonlySet<UiSlotId> {
-  const { modules } = useStation();
+  const modules = useSwitchedOn();
   return new Set(activeModules(CLIENT_MODULES, modules).flatMap((module) => module.manifest.uiSlots.map((slot) => slot.slotId)));
 }
 
 /** Whether a switched-on module says it can do this. */
-export function useModuleCan(capability: ModuleCapability): boolean {
-  const { modules } = useStation();
-  return activeModules(CLIENT_MODULES, modules).some((module) => module.manifest.capabilities.includes(capability));
+export function useModuleCan(need: ModuleNeed): boolean {
+  const modules = useSwitchedOn();
+  return activeModules(CLIENT_MODULES, modules).some((module) => module.manifest.needs.includes(need));
 }
 
 /** Tells the switched-on modules that ask that a player wants sound (`ClientModule.listening`). */
 export function useModuleListening(wantsSound: boolean, heard: boolean): void {
-  const { modules } = useStation();
+  const modules = useSwitchedOn();
   const now = useRef(heard);
   now.current = heard;
   const ids = activeModules(CLIENT_MODULES, modules)
@@ -90,7 +102,7 @@ export function unanswered(modules: readonly ClientModule[], answered: (id: stri
 
 /** Asks before a module keeps something on the visitor's device. Draws nothing when no module needs to. */
 export function ConsentQuestion() {
-  const { modules } = useStation();
+  const modules = useSwitchedOn();
   const [, setAnswers] = useState(0);
   const [next] = unanswered(activeModules(CLIENT_MODULES, modules), (id) => answerOf(id) !== null);
   if (next === undefined) return null;
@@ -120,8 +132,9 @@ type Props = ModuleSlotProps & {
 export function ModuleSlot({ id, only, bare = false, empty = null, ...props }: Props) {
   // Home is a column of named groups; other screens with slots are divided blocks.
   const Frame = id === "station.homeBlock" ? Group : Section;
-  const { modules: switchedOn } = useStation();
-  const shown = only === undefined ? activeModules(CLIENT_MODULES, switchedOn) : CLIENT_MODULES.filter((module) => module.manifest.id === only);
+  const switchedOn = useSwitchedOn();
+  const one = SAFE_MODE ? [] : CLIENT_MODULES.filter((module) => module.manifest.id === only);
+  const shown = only === undefined ? activeModules(CLIENT_MODULES, switchedOn) : one;
   const items = slotItems(shown, id);
   if (items.length === 0) return <>{empty}</>;
   return (
@@ -130,12 +143,15 @@ export function ModuleSlot({ id, only, bare = false, empty = null, ...props }: P
         const Part = componentOf(shown, item.moduleId, item.componentId);
         if (Part === null) return null;
         const key = `${item.moduleId}/${item.componentId}`;
+        // The box keeps whatever a module draws inside its own place: it cannot be laid over the app's controls.
         const part = (
-          <Contain>
-            <Suspense fallback={<Skeleton className="h-touch w-full" />}>
-              <Part {...props} />
-            </Suspense>
-          </Contain>
+          <div className="module-box">
+            <Contain>
+              <Suspense fallback={<Skeleton className="h-touch w-full" />}>
+                <Part {...props} />
+              </Suspense>
+            </Contain>
+          </div>
         );
         // A part with nothing to show marks itself `data-module-empty`, and its heading goes with it.
         return bare ? (

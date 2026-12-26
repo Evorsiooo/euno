@@ -93,6 +93,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
 - **Verified scripts:**
   - `npm run db:bundle` (`node scripts/bundle-migrations.mjs`) — Rewrite `platform/db/bundledMigrations.ts` from `drizzle/migrations`; `db:bundle:check` only compares.
   - `npm run cf-typegen` (`wrangler types`) — Regenerate `worker-configuration.d.ts` from `wrangler.jsonc`.
+  - `npm run check:modules` (`node scripts/check-modules.mjs`) — Refuses a module that reaches past what its manifest asks for; runs before `build` and `build:node`.
   - `npm run dev` (`vite`) — Start local Vite + Cloudflare Workers (`workerd`) dev server.
   - `npm run build:node` (`node scripts/build-node.mjs`) — Bundle the Node host into `dist/node/server.mjs` (the Dockerfile runs it); `npm run start:node` runs it.
   - `npm run build` (`vite build`) / `npm run build:no-modules` (`node scripts/build-no-modules.mjs`) — Build client + Worker bundles with optional modules enabled or stripped.
@@ -115,7 +116,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
   - `platform/contracts/` & `platform/adapters/` — Provider interfaces and their adapters (database, storage, coordinator, voice, usage and more).
   - `platform/db/` — The Drizzle schema, the self-migrating `migrator.ts`, the generated-secrets store, and `bundledMigrations.ts` (generated: run `npm run db:bundle` after `drizzle-kit generate`).
   - `platform/settings/` — The admin setting groups: each setting's seed default and safety bounds. A new tuning number goes here, not into code ([multi-host.md](docs/architecture/multi-host.md), "Admin settings").
-  - `modules/` — Optional modules: contracts (`types.ts`, `serverTypes.ts`, `clientTypes.ts`), rules (`registry.ts`), the two lists of what ships (`server.ts`, `client.ts`) and a working template ([`_template/README.md`](modules/_template/README.md): read it before writing a module). The app side is `worker/modules.ts` and `app/widgets/module-slot`.
+  - `modules/` — Optional modules: contracts (`types.ts`, `serverTypes.ts`, `clientTypes.ts`), rules (`registry.ts`), `server.ts` and `client.ts`, which find every module folder, and a working template ([`_template/README.md`](modules/_template/README.md): read it before writing a module). The app side is `worker/modules.ts` and `app/widgets/module-slot`; what each module is handed is cut down in `worker/moduleAccess.ts` and `worker/moduleSql.ts`, and checked at build by `scripts/check-modules.mjs`.
   - `packages/client/` — `@euno/client` headless external-site SDK.
   - `worker/` — shared app: `config.ts` (checked settings), `app.ts` (`createApp(services, config)`), `modules.ts` (module wiring), `services.ts` (usage and voice builders), secure-by-default `http/defineRoute.ts`, and `routes/`.
   - `hosts/` — one thin entry per host (`cloudflare/worker.ts`, `node/server.ts`): reads that host's bindings and settings, builds the services, calls `createApp`. No routes or rules.

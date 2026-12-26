@@ -137,3 +137,5 @@ export function createWebhooksModule(fetcher?: Fetcher): ServerModule {
 }
 
 export const webhooksServerModule = createWebhooksModule();
+
+export default webhooksServerModule;

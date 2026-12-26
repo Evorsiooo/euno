@@ -8,6 +8,7 @@ export const requestsManifest: ModuleManifest = {
   description: "Listeners ask for songs from the playlists you choose.",
   requires: [],
   capabilities: ["public.write", "studio.panel", "admin.manage"],
+  needs: ["library.read", "queue"],
   apiPrefix: "/api/modules/requests",
   uiSlots: [
     { slotId: "station.homeBlock", componentId: "ask", title: "Requests", order: 10 },

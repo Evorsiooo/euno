@@ -8,3 +8,5 @@ export const callInsClientModule: ClientModule = {
     desk: () => import("./call-desk").then((m) => m.CallDesk),
   },
 };
+
+export default callInsClientModule;

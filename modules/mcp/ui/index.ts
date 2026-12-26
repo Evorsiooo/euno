@@ -9,3 +9,5 @@ export const mcpClientModule: ClientModule = {
     connect: () => import("./connect").then((m) => m.Connect),
   },
 };
+
+export default mcpClientModule;

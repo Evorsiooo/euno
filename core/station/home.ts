@@ -21,10 +21,6 @@ export const MAX_HOME_LINKS = 12;
 export const MAX_LINK_LABEL = 60;
 export const MAX_LINK_URL = 300;
 
-export const DEFAULT_ACCENT_HUE = 135;
-export const DEFAULT_ACCENT_CHROMA = 0.165;
-/** Highest chroma the picker may save (tokens.test.ts sweeps the hues at this value). */
-export const MAX_ACCENT_CHROMA = 0.17;
 export const THEME_CHOICES = ["system", "light", "dark"] as const;
 export type ThemeChoice = (typeof THEME_CHOICES)[number];
 export const DEFAULT_THEME_CHOICE: ThemeChoice = "system";

@@ -8,3 +8,5 @@ export const reportsClientModule: ClientModule = {
     list: () => import("./report-list").then((m) => m.ReportList),
   },
 };
+
+export default reportsClientModule;

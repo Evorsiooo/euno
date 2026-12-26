@@ -18,16 +18,30 @@ export type UiSlotId =
   | "library.track"
   | "connect.screen";
 
-export type ModuleCapability =
-  | "public.read"
-  | "public.write"
-  | "studio.onair"
-  | "studio.panel"
-  | "admin.manage"
-  /** Its admin part is handed `addTrack`. */
+export type ModuleCapability = "public.read" | "public.write" | "studio.onair" | "studio.panel" | "admin.manage";
+
+/**
+ * What a module asks the app for, beyond keeping its own data. The app hands it nothing else, and the Modules page
+ * lists these before it is switched on.
+ */
+export type ModuleNeed =
+  /** See songs, playlists, replays and play history. */
+  | "library.read"
+  /** Add songs and playlists; its admin part is handed `addTrack`. */
   | "library.add"
-  /** It takes tracks off the air and puts them back, so the Library does not offer the way back itself. */
-  | "library.off_air";
+  /** Take songs off the air and put them back, so the Library does not offer the way back itself. */
+  | "library.off_air"
+  /** Change which songs the Auto-DJ picks (`ServerModule.autoDj`). */
+  | "autodj"
+  /** Refuse to let a visitor listen (`ServerModule.mayListen`). */
+  | "listeners.refuse"
+  /** Add songs to what plays next. */
+  | "queue"
+  /** Bring people into live voice. */
+  | "voice"
+  | "people.names"
+  /** Use the app in the name of any account, admins included. */
+  | "people.act";
 
 export interface ModuleUiSlotContribution {
   readonly slotId: UiSlotId;
@@ -49,8 +63,13 @@ export interface ModuleManifest {
   readonly description: string;
   /** Ids of modules that must be on for this one to work. */
   readonly requires: readonly string[];
-  /** Access is set on each route, never here. Only `library.add` and `library.off_air` change what the app shows. */
+  /** Where its own routes and screens sit. Information only: access is set on each route. */
   readonly capabilities: readonly ModuleCapability[];
+  readonly needs: readonly ModuleNeed[];
+  /** Hosts its server part connects to, or `*` for addresses an admin types. */
+  readonly connects?: readonly string[];
+  /** The app's own routes its browser part calls, as the person looking at the page. */
+  readonly appCalls?: readonly string[];
   readonly apiPrefix: `/api/modules/${string}`;
   readonly uiSlots: readonly ModuleUiSlotContribution[];
 }

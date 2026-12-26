@@ -110,7 +110,7 @@ A box marked **(no phase named)** had no phase in the documents, or was promised
 - [x] Audit log screen with date and person filters, "by AI" mark, retention setting (UX6.10)
 - [x] Station page: name, tagline, time zone, request time limit (the limit is under Advanced) (UX6.1)
 - [x] Station logo upload, shown in the top bar (UX6.1, F2, H library-rest)
-- [x] Appearance page: hue, strength, default theme, measured contrast, refused if unreadable (UX6.2) UNKNOWN: how a browser maps an out-of-range colour (blue hues at the highest strength); a real-browser pixel check would settle it.
+- [x] Appearance page: theme colours for light and dark, default light or dark, contrast check, refused if unreadable (UX6.2)
 - [x] Appearance: preview of the whole Public Home (UX6.2) Built: the Home shown with the unsaved look under the Appearance form.
 - [x] Typography presets in Appearance (F5, ADR5.4) (no phase named) Built: Standard, Plain and Device lettering.
 - [x] Homepage page: block switch and order, custom links (at most 12, http or https) (UX6.3)
@@ -412,19 +412,19 @@ Testing notes, 2026-12-26. The owner approved building all of them with the reco
 - [ ] **1. Free-plan limits:** say in the app's docs how they are found. Today they are typed by hand from each provider's page, with a source link and the date checked (`platform/adapters/*/presets/`); nothing updates them.
 - [x] **2. "Use these limits":** nothing shows which plan is in use. Proposed: mark a plan whose numbers match the current limits. Built: the matching plan is marked "In use".
 - [x] **3. Choosing plans:** one button per plan. Wanted: a "select all free plans" or similar. Proposed: a tick box per plan, one confirm. Built: a tick box per plan, "Select all free plans", one confirm.
-- [ ] **4. Save bar:** its styling is out of place, it sits at the end of its own form (mid-page on short pages), and some parts have their own save button (station logo, added storage, track editor, playlist editor, studio replays, some modules). Built: one bar per page, docked at the foot of the window; dialogs keep their own buttons. Still open: the station logo keeps its own button and moves onto the bar with note 13.
+- [x] **4. Save bar:** its styling is out of place, it sits at the end of its own form (mid-page on short pages), and some parts had their own save button (station logo, added storage, track editor, playlist editor, studio replays, some modules). Built: one bar per page, docked at the foot of the window; dialogs keep their own buttons. The added storage forms (note 7) and the station logo (note 13) use it too.
 - [ ] **5. Load times:** first load of the public Home took about 3.3 s to show what is playing (measured 2026-12-26 from the US; the database is in Western Europe). Causes: one now-playing answer makes many database calls in turn, and hashed app files are sent with `max-age=0`. Built: the Auto-DJ reads the library in two queries instead of up to nine, Cloudflare Smart Placement is on, and a browser keeps hashed files for a day, then reuses them while it checks again. Still to measure on the live site after a redeploy.
 - [x] **6. "Upload tracks" on Admin Overview:** the owner sees no sense in it; it repeats the setup step and the Library ([ux-spec 5.1](ux-spec.md)). Proposed: remove it. Built: removed; the setup step stays.
 - [x] **7. Storage:** can the main storage and added storages be one thing, set on the website? The main one's keys are host secrets; nothing technically requires that. Proposed: one list, keys typed on the Storage page and stored sealed (weaker than host secrets when the session secret is the generated one). Built: one list on the Storage page; keys an older install kept on the host are copied into it once.
 - [x] **8. Plans by host:** the site does not fit the plan list to where it is hosted; all five show everywhere. Proposed: show the plans that fit the host. Free or paid stays the owner's choice. Built: only the host's plans are offered.
 - [x] **9. Alignment:** headers with filters or tools are 57 px high and the sidebar's top row 56 px (Live, Library, Schedule, DJs and users, History, Audit log, at 1280 px). Built: the header row is the sidebar's height.
-- [ ] **10. Admin and Studio look alike:** only the menu and the account links differ. Proposed: a clear label at the top of the sidebar and a different sidebar shade.
+- [x] **10. Admin and Studio look alike:** a label under the station name (Admin or Studio) and a darker Admin side menu.
 - [x] **11. Too many settings:** 349 fields in 38 groups. Wanted: presets for every set of settings, each explained in a sentence or two. Proposed: fields folded under the presets. Built: each settings group has ready-made choices with a sentence each, and its fields are folded under them.
-- [ ] **12. Accent colour:** two sliders. Wanted: a real colour picker of Euno's own, not the browser's. Proposed: colour square, hue strip and hex box, keeping the readability check.
-- [ ] **13. Logo variants:** one logo, shown only in the sidebar and phone header. Wanted: several variants. Proposed: square icon and wide logo, each with an optional dark version.
-- [ ] **14. Default favicon:** there is none.
-- [ ] **15. Themes:** only the accent can be changed. Wanted: themes covering all colours, the owner's own or ready-made ones.
-- [ ] **16. Dark mode:** harsh white around embeds, dropdowns and similar. Found: dropdowns, fields and the Appearance page's preview frame have a light grey outline (`line-strong`, 60% lightness) that reads as white on dark; the embedded player follows the visitor's device, so it is a light box on a dark site seen from a light device. Proposed: faint lines around frames, a softer field style that stays visible, and check the open dropdown list on a real device.
+- [x] **12. Accent colour:** Euno's own picker (colour square, hue strip, hex box) on every theme colour.
+- [x] **13. Logo variants:** square and wide logos, each with an optional dark one (ux-spec 6.1).
+- [x] **14. Default favicon:** Euno's own icon; a station's square logo replaces it.
+- [x] **15. Themes:** six ready-made themes, or the owner's own colours for light and dark (ux-spec 6.2).
+- [x] **16. Dark mode:** softer field outlines, and Chromium with a mouse draws dropdown lists in the station's colours. Other browsers keep their own list, and the embedded player still follows its own theme setting (Advanced).
 - [x] **17. Library filter:** "All / Jingles / Not jingles" reads oddly. Built: "All / Songs / Jingles".
 - [x] **18. Library "No tracks match":** it filled the whole table, unlike the Users list. Built: the same spacing.
 - [x] **19. Things built twice:** check every screen for the same thing built twice or styled differently (empty states, tables, forms, buttons, dialogs, loading, errors) and list them. Merge none until the owner says. Found 2026-12-26; the owner said to fix all seven, built the same day as one shared block for each:
@@ -435,11 +435,14 @@ Testing notes, 2026-12-26. The owner approved building all of them with the reco
   - e. Loading placeholders: written out by hand on each screen, with different spacing.
   - f. Delete buttons: solid red everywhere, outlined (the one for ending a broadcast) on Delete playlist.
   - g. "Show more": the same button written on each list; the public Replays list has its own, with other words and look.
+- [x] **Modules: add by folder, limited access:** dropping a folder in `modules/` adds it; each module is handed only what its manifest asks for and only its own tables; the build refuses plain ways around that; the Modules page lists it before the switch; `?modules=off` gets past a module on screen ([what it stops and does not](../modules/README.md#add-a-module)).
+- [ ] **Updates and module installs from Admin:** through a GitHub key limited to the station's repository. Off by default, the password asked each time, merged only when the checks pass, with a progress display showing which stage an install is at. Not to be built yet.
+- [ ] **Self-hosted servers without GitHub:** on your own server or VPS, updates and module installs should not need GitHub. Also look for other things done only for serverless or free-tier limits that needlessly complicate running on a server. Not to be built yet.
 - [ ] **Public site redesign:** it must look like a good webradio, not the admin interface applied to it. Admin and Studio keep the current look.
 - [ ] **DJ Desk redesign:** look and layout much closer to Mixxx, with real CD or platter style decks. Step one is research into what Mixxx actually looks like.
 
-- [ ] **Song trash** (asked 2026-12-26): every removal of a song goes to a trash in the Library; songs can be restored, are deleted for good after `trash.keepDays` or oldest first when storage is full, and modules cannot delete for good (ADR 0002, ux-spec 5.2). Built and reviewed; the module block is [PR 237](https://github.com/Evorsiooo/euno/pull/237).
-- [ ] **Backups** (asked 2026-12-26): to a separate S3 storage set on the website, with a schedule and a number of copies; a full preset (with song files) and a light one (songs relinked from the connected storages); restore from the website, with a list of missing songs; modules have no access. Built and reviewed; the module block is [PR 237](https://github.com/Evorsiooo/euno/pull/237).
+- [x] **Song trash** (asked 2026-12-26): every removal of a song goes to a trash in the Library; songs can be restored, are deleted for good after `trash.keepDays` or oldest first when storage is full, and modules cannot delete for good (ADR 0002, ux-spec 5.2). Built and reviewed; modules are blocked from it since [PR 237](https://github.com/Evorsiooo/euno/pull/237).
+- [x] **Backups** (asked 2026-12-26): to a separate S3 storage set on the website, with a schedule and a number of copies; a full preset (with song files) and a light one (songs relinked from the connected storages); restore from the website, with a list of missing songs; modules have no access. Built and reviewed; modules are blocked from it since [PR 237](https://github.com/Evorsiooo/euno/pull/237).
 
 ### Waiting for real testing or the owner
 

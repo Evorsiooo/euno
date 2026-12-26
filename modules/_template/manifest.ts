@@ -12,6 +12,7 @@ export const templateModuleManifest: ModuleManifest = {
   description: "Lets listeners send one short note.",
   requires: [],
   capabilities: ["public.write"],
+  needs: [],
   apiPrefix: "/api/modules/template",
   uiSlots: [{ slotId: "station.homeBlock", componentId: "note-box", title: "Send a note", order: 100 }],
 };

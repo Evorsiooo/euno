@@ -22,10 +22,10 @@ describe("the settings form description", () => {
     expect((await t.call("GET", "/api/admin/settings-form", dj)).status).toBe(403);
   });
 
-  it("draws every group but the Home's so that saving the untouched form keeps the values", async () => {
+  it("draws every group without a page of its own, so that saving the untouched form keeps the values", async () => {
     const groups = await read();
     expect(groups.map((group) => group.key)).toEqual(SETTINGS_GROUP_KEYS);
-    for (const group of groups.filter((candidate) => candidate.key !== "homepage")) {
+    for (const group of groups.filter((candidate) => candidate.key !== "homepage" && candidate.key !== "appearance")) {
       const fields = parseFields(group.fields);
       expect(fields.map((field) => field.name), group.key).toEqual(Object.keys(group.fields));
       const values = SETTINGS_GROUPS[group.key].defaults;
