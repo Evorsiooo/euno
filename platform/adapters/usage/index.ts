@@ -3,6 +3,7 @@ export { MemoryUsageSettingsStore } from "./MemoryUsageSettingsStore";
 export { MemoryUsageStore } from "./MemoryUsageStore";
 export { MetricRegistry } from "./registry";
 export type { UsageTotals } from "./totals";
+export { PLAN_LIST_PATH, newerPlans, parsePlanList, shippedPlans } from "./planList";
 export { findUsagePreset, presetToLimits, type UsagePreset } from "./presets";
 export { SqlUsageSettingsStore } from "./SqlUsageSettingsStore";
 export { BatchedUsageRecorder, type BatchedUsageRecorderOptions } from "./UsageRecorder";

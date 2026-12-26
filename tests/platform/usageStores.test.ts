@@ -150,7 +150,7 @@ describe("CachedUsageEvaluator", () => {
     let first = true;
     const settingsStore: UsageSettingsStore = {
       loadSettings: async () => { const old = await inner.loadSettings(); if (first) { first = false; await gate; } return old; },
-      listLimits: () => inner.listLimits(),
+      listLimits: () => inner.listLimits(), loadPlanRecords: () => inner.loadPlanRecords(),
       saveChange: (c) => inner.saveChange(c),
     };
     const evaluator = new CachedUsageEvaluator({ registry: makeRegistry(), store, settingsStore, nowFn: () => T0 });
@@ -169,7 +169,7 @@ describe("CachedUsageEvaluator", () => {
     let first = true;
     const settingsStore: UsageSettingsStore = {
       loadSettings: async () => { const old = await inner.loadSettings(); if (first) { first = false; await gate; } return old; },
-      listLimits: () => inner.listLimits(),
+      listLimits: () => inner.listLimits(), loadPlanRecords: () => inner.loadPlanRecords(),
       saveChange: (c) => inner.saveChange(c),
     };
     const evaluator = new CachedUsageEvaluator({ registry: makeRegistry(), store: new MemoryUsageStore(), settingsStore, nowFn: () => T0 });

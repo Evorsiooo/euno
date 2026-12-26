@@ -67,3 +67,14 @@ test("each row of the other lists opens the screen that handles it", async ({ pa
   await page.getByRole("region", { name: "Recently played" }).getByRole("link", { name: /Earlier song/ }).click();
   await expect(page).toHaveURL(/\/admin\/history$/);
 });
+
+test("says when a plan the station uses changed its limits", async ({ page }) => {
+  await page.route("**/api/admin/setup", (route) => json(route, { ok: true, items: [{ id: "admin", done: true }] }));
+  const preset = { id: "daily-free", name: "Daily, free plan", provider: "daily", checkedOn: "2026-12-30", sourceUrl: "https://www.daily.co/pricing/webrtc-infrastructure", inUse: false, changes: [{ label: "Voice minutes", unit: "minutes", window: "month", kind: "stop", from: 10_000, to: 8_000 }] };
+  await page.route("**/api/admin/usage", (route) => json(route, { ok: true, overview: { rows: [], settings: {} }, limits: [], presets: [preset] }));
+  await page.route("**/api/admin/storage", (route) => json(route, { ok: true, targets: [store(10)] }));
+  await openPage(page, "/admin", { width: 375, height: 800 }, "dark");
+  await expect(list(page)).toContainText("Daily, free plan: limits changed");
+  await list(page).getByRole("link", { name: /limits changed/ }).click();
+  await expect(page).toHaveURL(/\/admin\/settings\/limits$/);
+});

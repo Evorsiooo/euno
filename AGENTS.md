@@ -18,6 +18,7 @@ Do not assume or introduce a framework, styling system, database or runtime that
 | UI, modules, lint locks, CI, reviews | [ADR 0005](docs/decisions/0005-ui-architecture-ux-process-and-modules.md) |
 | Which screens exist, their flows and states | [`docs/ux-spec.md`](docs/ux-spec.md) |
 | Designing or building any screen, UI wording, accessibility numbers | [`docs/design-guide.md`](docs/design-guide.md) (read before UI work) |
+| Provider prices, free-plan limits, the weekly check | [`docs/provider-limits.md`](docs/provider-limits.md) |
 | Layers and code layout | [`docs/architecture.md`](docs/architecture.md) |
 | Optional modules | [`modules/README.md`](modules/README.md) (what each does), [`modules/_template/README.md`](modules/_template/README.md) (writing one) |
 | Sites and tools that use a station from outside | [`INTEGRATING.md`](INTEGRATING.md) |
