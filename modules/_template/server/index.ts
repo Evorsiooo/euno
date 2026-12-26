@@ -29,3 +29,5 @@ export const templateServerModule: ServerModule = {
   migrations: [{ tag: "template/0001_create", sql: "CREATE TABLE template_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL)" }],
   routes,
 };
+
+export default templateServerModule;

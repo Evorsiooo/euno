@@ -8,6 +8,7 @@ export const reactionsManifest: ModuleManifest = {
   description: "Listeners like or dislike a track or a replay. You see the counts in the Library.",
   requires: [],
   capabilities: ["public.write"],
+  needs: ["library.read"],
   apiPrefix: "/api/modules/reactions",
   uiSlots: [
     { slotId: "player.belowControls", componentId: "vote", title: "This track", order: 10 },

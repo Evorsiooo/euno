@@ -17,12 +17,18 @@ import {
   parseRawInput,
   resolvePrincipal,
   cacheKeyOf,
+  botCheckNeeded,
+  handedTo,
   storeAnswer,
   storedOrRefused,
   withCacheControlIfNeeded,
 } from "./routeSteps";
 
 export { jsonError };
+
+/** Routes made by `defineRoute`, so a module cannot hand in one of its own making that skips the checks. */
+const DEFINED = new WeakSet<object>();
+export const definedByApp = (route: object): boolean => DEFINED.has(route) && Object.isFrozen(route);
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -147,6 +153,8 @@ export interface RegisteredRoute<TBindings> {
     deps: RouteRuntimeDeps<TBindings>,
     /** The request's reference number, for the log line of a failure. */
     ref?: string,
+    /** What the route's own code sees in place of the real bindings and request (modules get less). */
+    seenByRoute?: () => { readonly bindings: TBindings; readonly request: Request },
   ) => Promise<Response>;
 }
 
@@ -209,7 +217,7 @@ export function defineRoute<
 >(
   definition: RouteDefinition<TBindings, TMethod, TAuth, TInput>,
 ): RegisteredRoute<TBindings> {
-  return {
+  const route: RegisteredRoute<TBindings> = {
     method: definition.method,
     path: definition.path,
     auth: definition.auth,
@@ -217,7 +225,7 @@ export function defineRoute<
     ...(definition.noDatabase === undefined ? {} : { noDatabase: definition.noDatabase }),
     admits: async (principal, channelId) =>
       definition.authorize({ principal, input: { channelId } as TInput, request: new Request("http://localhost/") }),
-    dispatch: async (bindings, request, deps, ref = newReference()) => {
+    dispatch: async (bindings, request, deps, ref = newReference(), seenByRoute) => {
       try {
         // The body cap is checked first: an oversized request costs nothing else.
         const { policy, who } = await readFor(definition, deps);
@@ -230,12 +238,13 @@ export function defineRoute<
           return jsonError(401, "UNAUTHORIZED", "Authentication required");
         }
 
+        const seen = handedTo(seenByRoute, bindings, request);
         const turnedAway = await throughGates(
           request,
           definition.botCheck === undefined ? undefined : deps.botCheck,
           () => enforceRateLimit(definition.rateLimit, request, principal, bindings, deps),
           () => deps.deriveActorKey(request, principal, bindings),
-          botCheckNeeded(definition.botCheck, bindings, request, policy.maxBodyBytes),
+          botCheckNeeded(definition.botCheck, seen.bindings, request, policy.maxBodyBytes),
         );
         if (turnedAway !== null) {
           return turnedAway;
@@ -254,7 +263,7 @@ export function defineRoute<
         const authorized = await definition.authorize({
           principal,
           input: validated.data,
-          request,
+          request: seen.request,
         });
         if (!authorized) {
           return jsonError(403, "FORBIDDEN", "Insufficient permissions");
@@ -265,10 +274,10 @@ export function defineRoute<
         if (ready !== null) return ready;
 
         const response = await definition.handler({
-          bindings,
+          bindings: seen.bindings,
           principal,
           input: validated.data,
-          request,
+          request: seen.request,
         });
         await auditChange(definition, deps, principal, validated.data, response.status);
         const answer = withCacheControlIfNeeded(response, definition.rateLimit);
@@ -280,20 +289,8 @@ export function defineRoute<
       }
     },
   };
-}
-
-/** Reads a copy of the body, under the same size cap, for a route that decides from it whether a check is needed. */
-function botCheckNeeded<TBindings>(
-  rule: RouteDefinition<TBindings, HttpMethod, AuthPolicy, unknown>["botCheck"],
-  bindings: TBindings,
-  request: Request,
-  maxBodyBytes: number,
-): (() => Promise<boolean>) | undefined {
-  if (typeof rule !== "function") return undefined;
-  return async () => {
-    const raw = await parseRawInput("POST", request.clone() as Request, maxBodyBytes);
-    return rule({ bindings, body: raw.ok ? raw.data : undefined });
-  };
+  DEFINED.add(route);
+  return Object.freeze(route);
 }
 
 /** Records the change in the audit log. Never throws: the answer to the admin does not depend on it. */

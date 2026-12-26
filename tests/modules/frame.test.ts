@@ -31,7 +31,7 @@ describe("a module's own ways of listening", () => {
   it("are gated like the app's, and only when they are the module's own", async () => {
     const services = makeServices();
     await services.settings.save("modules", { enabled: ["gate"] });
-    const gate: ServerModule = { manifest: listed("gate").manifest, listeningPaths: ["/api/modules/gate/join", "/api/health"], mayListen: () => Promise.resolve(false) };
+    const gate: ServerModule = { manifest: listed("gate", [], { needs: ["listeners.refuse"] }).manifest, listeningPaths: ["/api/modules/gate/join", "/api/health"], mayListen: () => Promise.resolve(false) };
     const route = (path: `/api/${string}`): RegisteredRoute<Record<string, never>> =>
       defineRoute({ method: "GET", path, auth: { mode: "public" }, authorize: () => true, rateLimit: { mode: "cacheable-read", cacheControl: "no-store" }, inputSchema: z.object({}), handler: () => Promise.resolve(Response.json({ ok: true })) });
     const gated = listeningGated<Record<string, never>>(services, [gate], [route("/api/modules/gate/join"), route("/api/health")]);

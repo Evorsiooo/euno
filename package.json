@@ -6,10 +6,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "check:modules": "node scripts/check-modules.mjs",
+    "prebuild": "npm run check:modules",
     "build": "vite build",
     "build:client": "vite build --config vite.client.config.ts",
     "check:bundles": "node scripts/check-listener-bundles.mjs",
     "build:no-modules": "node scripts/build-no-modules.mjs",
+    "prebuild:node": "npm run check:modules",
     "build:node": "vite build && node scripts/build-node.mjs",
     "start:node": "node dist/node/server.mjs",
     "preview": "vite preview",

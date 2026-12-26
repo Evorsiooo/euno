@@ -5,3 +5,5 @@ export const templateClientModule: ClientModule = {
   manifest: templateModuleManifest,
   components: { "note-box": () => import("./note-box").then((m) => m.NoteBox) },
 };
+
+export default templateClientModule;

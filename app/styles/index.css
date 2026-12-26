@@ -266,3 +266,20 @@
 :root[data-embed-pending] main {
   background: transparent;
 }
+
+/* A module's own place (app/widgets/module-slot). Containment makes even `position: fixed` stay inside it and clips
+   what spills out; the matching padding and margin leave room for focus rings. */
+.module-box {
+  contain: layout paint;
+  isolation: isolate;
+  min-width: 0;
+  margin: -4px;
+  padding: 4px;
+}
+
+/* A popover or dialog is drawn above everything, outside any box, so a module's own is never shown. The app's dialogs are
+   placed at the end of the page, not inside the module's box. */
+.module-box [popover],
+.module-box dialog {
+  display: none !important;
+}

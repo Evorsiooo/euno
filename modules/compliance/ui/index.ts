@@ -10,3 +10,5 @@ export const complianceClientModule: ClientModule = {
     reports: () => import("./reports").then((m) => m.LegalReports),
   },
 };
+
+export default complianceClientModule;

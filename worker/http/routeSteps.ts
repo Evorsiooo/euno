@@ -204,3 +204,22 @@ export async function storeAnswer<TBindings>(deps: RouteRuntimeDeps<TBindings>, 
   if (key === null || !deps.responseCache || !isCacheable(answer)) return;
   await deps.responseCache.put(key, answer.clone()).catch(() => undefined);
 }
+
+/** What the route's own code is handed: the real bindings and request, unless the caller stands something in. */
+export function handedTo<TBindings>(seen: (() => { readonly bindings: TBindings; readonly request: Request }) | undefined, bindings: TBindings, request: Request) {
+  return seen === undefined ? { bindings, request } : seen();
+}
+
+/** Reads a copy of the body, under the same size cap, for a route that decides from it whether a check is needed. */
+export function botCheckNeeded<TBindings>(
+  rule: true | ((ctx: { readonly bindings: TBindings; readonly body: unknown }) => Promise<boolean>) | undefined,
+  bindings: TBindings,
+  request: Request,
+  maxBodyBytes: number,
+): (() => Promise<boolean>) | undefined {
+  if (typeof rule !== "function") return undefined;
+  return async () => {
+    const raw = await parseRawInput("POST", request.clone() as Request, maxBodyBytes);
+    return rule({ bindings, body: raw.ok ? raw.data : undefined });
+  };
+}

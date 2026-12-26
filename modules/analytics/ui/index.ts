@@ -6,3 +6,5 @@ export const analyticsClientModule: ClientModule = {
   components: { report: () => import("./report").then((m) => m.ListeningReport) },
   listening: () => import("./listening").then((m) => m.startListening),
 };
+
+export default analyticsClientModule;

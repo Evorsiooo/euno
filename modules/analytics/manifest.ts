@@ -8,6 +8,7 @@ export const analyticsManifest: ModuleManifest = {
   description: "Counts how many people listen, for how long and from which parts of the world. It keeps no names or addresses.",
   requires: [],
   capabilities: ["public.write", "admin.manage"],
+  needs: [],
   apiPrefix: "/api/modules/analytics",
   uiSlots: [{ slotId: "admin.listeners", componentId: "report", title: "Listening", order: 10 }],
 };

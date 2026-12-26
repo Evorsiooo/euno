@@ -57,3 +57,5 @@ export const reactionsServerModule: ServerModule = {
   routes,
   signals: (context) => ({ trackScores: (trackIds) => trackScores(context.database, trackIds) }),
 };
+
+export default reactionsServerModule;

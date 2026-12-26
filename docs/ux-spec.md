@@ -251,7 +251,8 @@ Decided 2026-12-23. A module adds to screens that already exist. It never adds a
 
 ### 9.1 Switching modules on (Settings, Modules)
 - **Purpose:** choose which extras the station has.
-- **Path:** each module has a switch, one line saying what it does, and its settings, closed until opened. **All modules start off.**
+- **Path:** each module has a switch, one line saying what it does, one line saying what it can use beyond its own data, and its settings, closed until opened. **All modules start off.**
+- **Way out:** `?modules=off` at the end of any address draws no module until a page is loaded without it.
 - **Main action:** Save changes (the bar of every Settings page). Turning a module on also turns on the modules it needs; turning one off turns off the modules that need it.
 - **Off:** the module shows nowhere for listeners and DJs, and its addresses answer "Not found". Its settings can still be read and saved here, and what it stored is kept. A song the Legal module took off the air stays off; while Legal is off or removed, an admin can put it back from the track's Library panel.
 - **Before saving:** until a module is saved as on, its own panel says "Turn the module on and save first." Its plain settings can be set first.

@@ -197,3 +197,5 @@ export const callInsServerModule: ServerModule = {
   migrations: CALL_MIGRATIONS,
   routes: <TBindings>(context: ModuleContext) => [openRoute<TBindings>(context), askRoute<TBindings>(context), ...callerRoutes<TBindings>(context), ...deskRoutes<TBindings>(context)],
 };
+
+export default callInsServerModule;

@@ -8,6 +8,8 @@ export const lyricsManifest: ModuleManifest = {
   description: "Shows the words of the song playing. Songs without a file are looked up on lrclib.net.",
   requires: [],
   capabilities: ["public.read", "admin.manage"],
+  needs: ["library.read"],
+  connects: ["lrclib.net"],
   apiPrefix: "/api/modules/lyrics",
   uiSlots: [
     { slotId: "player.belowControls", componentId: "words", title: "Lyrics", order: 20 },

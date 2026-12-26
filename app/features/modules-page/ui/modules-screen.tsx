@@ -27,6 +27,7 @@ function ModuleRow({ module, modules, on, savedOn, onChange, details }: { module
         {module.description}
         {needs.length === 0 ? "" : ` Also turns on ${needs.join(" and ")}.`}
       </p>
+      {module.uses === undefined ? null : <p className="text-caption break-anywhere text-fg-muted">{module.uses}</p>}
       <details
         className="min-w-0"
         onToggle={(event) => {

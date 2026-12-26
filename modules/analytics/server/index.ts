@@ -81,3 +81,5 @@ export const analyticsServerModule: ServerModule = {
     },
   }),
 };
+
+export default analyticsServerModule;

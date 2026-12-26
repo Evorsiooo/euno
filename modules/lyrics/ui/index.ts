@@ -8,3 +8,5 @@ export const lyricsClientModule: ClientModule = {
     track: () => import("./track").then((m) => m.TrackLyrics),
   },
 };
+
+export default lyricsClientModule;

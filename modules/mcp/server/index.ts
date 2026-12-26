@@ -26,3 +26,5 @@ export function createMcpServer(fetcher?: Fetcher): ServerModule {
 }
 
 export const mcpServerModule = createMcpServer();
+
+export default mcpServerModule;
