@@ -138,8 +138,12 @@ function checkText(node, at) {
 
 /** A module only ever writes its own tables, whatever it may read. */
 function wrongWrite(sql, prefix) {
-  const written = /^\s*(?:(?:INSERT(?:\s+OR\s+\w+)?|REPLACE)\s+INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+["`[]?(\w+)/i.exec(sql)?.[1]?.toLowerCase();
-  return written === undefined || written.startsWith(prefix) || written === "set" ? null : `it may only write its own tables, not ${written}`;
+  const statements = sql.replace(/--> statement-breakpoint/g, ";").replace(/--[^\n]*|\/\*[\s\S]*?\*\//g, "").split(";");
+  for (const statement of statements) {
+    const written = /^\s*(?:WITH\b[\s\S]*\)\s*)?(?:(?:INSERT(?:\s+OR\s+\w+)?|REPLACE)\s+INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+["`[]?(\w+)/i.exec(statement)?.[1]?.toLowerCase();
+    if (written !== undefined && written !== "set" && !written.startsWith(prefix)) return `it may only write its own tables, not ${written}`;
+  }
+  return null;
 }
 
 /** `createElement("dialog")` makes what `<dialog>` does. */

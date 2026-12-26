@@ -115,7 +115,7 @@ describe("what a module is handed", () => {
   it("still opens a webhook address saved before values carried their module, and no storage key", async () => {
     const full = moduleContext(makeServices(), [], undefined, { vault: vaultOf("euno-session-secret-0123456789abcdef") });
     const { vault } = scopedContext(full, asking({ id: "webhooks" }), []);
-    for (const old of ["https://hooks.example/x/token", "a1".repeat(24)]) expect(await vault.unseal(await full.vault.seal(old))).toBe(old);
+    for (const old of ["https://hooks.example/x/token", " HTTPS://hooks.example/x", "a1".repeat(24)]) expect(await vault.unseal(await full.vault.seal(old))).toBe(old);
     expect(await vault.unseal(await full.vault.seal("b2".repeat(32)))).toBeNull();
     expect(await scopedContext(full, asking({}), []).vault.unseal(await full.vault.seal("https://x.test"))).toBeNull();
   });

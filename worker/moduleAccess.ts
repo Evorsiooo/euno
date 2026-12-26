@@ -113,11 +113,11 @@ function settingsFor(full: ModuleContext, moduleId: string): Pick<ModuleContext,
 /**
  * A vault that opens only what this module sealed. The server seals other things with the same secret (storage keys),
  * so each value carries its owner's name. Webhook addresses saved before that carry none: that module alone still
- * opens them, and only when they look like one (an address, or its 48 character signing secret), which no storage key does.
+ * opens them, and only when they look like one (an address, or its 48 character signing secret).
  */
 function ownSeals(vault: ModuleContext["vault"], moduleId: string): ModuleContext["vault"] {
   const mark = `module:${moduleId}\n`;
-  const earlier = (opened: string | null) => (moduleId === "webhooks" && opened !== null && /^(https?:\/\/|[0-9a-f]{48}$)/.test(opened) ? opened : null);
+  const earlier = (opened: string | null) => (moduleId === "webhooks" && opened !== null && /^(\s*https?:\/\/|[0-9a-f]{48}$)/i.test(opened) ? opened : null);
   return Object.freeze<ModuleContext["vault"]>({
     seal: (value) => vault.seal(mark + value),
     unseal: async (sealed) => {
