@@ -31,7 +31,7 @@ test("library rows and the jingle filter stay readable", async ({ page }) => {
   await library.open(page, library.fresh(), 375);
   await enlarge(page);
   await whole(page.getByText("Station ID", { exact: true }));
-  await whole(page.getByRole("tab", { name: "Not jingles" }));
+  await whole(page.getByRole("tab", { name: "Songs" }));
   await page.getByRole("button", { name: /^Edit Morning\b/ }).click();
   await expect(page.getByRole("button", { name: "Preview" })).toBeVisible();
   await whole(page.getByText("Morning", { exact: true }).last());

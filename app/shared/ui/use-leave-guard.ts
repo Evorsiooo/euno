@@ -5,10 +5,22 @@ import { entryIndex, pushEntry } from "./history-entry";
 const LEAVE = "euno:leave";
 const CHANGE = "euno:navigate";
 
-// The guarding screen's handling of Back and Forward. The one listener below is added when this module loads, so it runs
-// before the screens' own listeners: added later it would run after them, and they would already have left the screen.
-let onBack: ((event: PopStateEvent) => void) | null = null;
-if (typeof window !== "undefined") window.addEventListener("popstate", (event) => onBack?.(event), true);
+// The guards' handling of Back and Forward, newest last: the newest one asks. The one listener below is added when this
+// module loads, so it runs before the screens' own listeners: added later it would run after them, and they would
+// already have left the screen.
+const backs: ((event: PopStateEvent) => void)[] = [];
+// The person has agreed to the move that is about to arrive, so the other guards must not ask about it again.
+let agreed = false;
+if (typeof window !== "undefined") {
+  window.addEventListener(
+    "popstate",
+    (event) => {
+      if (!agreed) backs.at(-1)?.(event);
+      agreed = false;
+    },
+    true,
+  );
+}
 
 /**
  * While `dirty`, leaving this screen (a menu link, Back or Forward) calls `ask` with the way to carry on, and closing
@@ -35,11 +47,14 @@ export function useLeaveGuard(dirty: boolean, ask: (leave: () => void) => void, 
     const stop = () => {
       window.removeEventListener(LEAVE, hold);
       window.removeEventListener(CHANGE, moved);
-      if (onBack === back) onBack = null;
+      const at = backs.indexOf(back);
+      if (at >= 0) backs.splice(at, 1);
       window.removeEventListener("beforeunload", warn);
     };
     const hold = (event: Event) => {
       const carryOn = (event as CustomEvent<(() => void) & { to?: string }>).detail;
+      // Another guard is already asking: one question is enough.
+      if (event.defaultPrevented) return;
       // A move that stays here passes; `moved` notes where it went.
       if (carryOn.to !== undefined && stays(carryOn.to)) return;
       event.preventDefault();
@@ -64,6 +79,7 @@ export function useLeaveGuard(dirty: boolean, ask: (leave: () => void) => void, 
         window.history.go(-steps);
         latest.current(() => {
           stop();
+          agreed = true;
           window.history.go(steps);
         });
         return;
@@ -74,6 +90,7 @@ export function useLeaveGuard(dirty: boolean, ask: (leave: () => void) => void, 
       latest.current(() => {
         stop();
         pushEntry(target);
+        agreed = true;
         window.dispatchEvent(new PopStateEvent("popstate"));
       });
     };
@@ -82,7 +99,7 @@ export function useLeaveGuard(dirty: boolean, ask: (leave: () => void) => void, 
     };
     window.addEventListener(LEAVE, hold);
     window.addEventListener(CHANGE, moved);
-    onBack = back;
+    backs.push(back);
     window.addEventListener("beforeunload", warn);
     return stop;
   }, [dirty, running]);

@@ -50,5 +50,5 @@ test("a failed preview says so and keeps the form", async ({ page }) => {
   const pane = await openTrack(page, { status: 503 });
   await pane.getByRole("button", { name: "Preview" }).click();
   await expect(pane.getByRole("alert")).toContainText("Could not play this track");
-  await expect(pane.getByRole("button", { name: "Save changes" })).toBeVisible();
+  await expect(pane.getByRole("textbox", { name: "Title" })).toBeVisible();
 });
