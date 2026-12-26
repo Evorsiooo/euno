@@ -1,6 +1,6 @@
 /** Reading and copying a server's own source folder. */
 import { createHash } from "node:crypto";
-import { cp, readdir, readFile } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import type { FileMap } from "../../../core/install/plan";
 
@@ -29,5 +29,9 @@ export async function fingerprints(root: string): Promise<FileMap> {
 
 /** A copy of the source folder to build in. */
 export async function copySource(from: string, to: string): Promise<void> {
-  await cp(from, to, { recursive: true, filter: (item) => item === from || source(path.relative(from, item).split(path.sep).join("/")) });
+  await mkdir(to, { recursive: true });
+  // One top entry at a time: the copy lives inside the folder it is made from, which `cp` refuses as a whole.
+  for (const name of await readdir(from)) {
+    if (source(name)) await cp(path.join(from, name), path.join(to, name), { recursive: true });
+  }
 }
