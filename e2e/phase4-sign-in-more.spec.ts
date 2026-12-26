@@ -128,12 +128,12 @@ for (const delay of [0, 100, 600]) test(`after deleting an account, focus goes t
   await expect(page.getByRole("button", { name: "Manage cat" })).toBeFocused();
 });
 
-test("on a phone, closing Change password from the menu returns to its button", async ({ page }) => {
+test("on a phone, closing Your settings returns to its button", async ({ page }) => {
   await page.route("**/api/auth/session", (route) => json(route, signedInAs("admin")));
   await openPage(page, "/admin", { width: 375, height: 700 }, "light");
   await page.getByRole("button", { name: "Open menu" }).click();
-  const opener = page.getByRole("dialog").locator('button[title="Change password"]');
+  const opener = page.getByRole("dialog").locator('button[title="Your settings"]');
   await opener.click();
-  await page.getByRole("dialog", { name: "Change password" }).getByRole("button", { name: "Close" }).click();
+  await page.getByRole("dialog", { name: "Your settings" }).getByRole("button", { name: "Close" }).click();
   await expect(opener).toBeFocused();
 });

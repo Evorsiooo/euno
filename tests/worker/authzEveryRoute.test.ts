@@ -20,7 +20,7 @@ const modules = createModuleRoutes<Bindings>(services, shipped, () => Promise.re
 const nonPublic = [...createApiRoutes<Bindings>(), ...modules].filter((route) => route.auth.mode === "required");
 
 /** Routes a signed-in account of any role uses on itself. */
-const ANY_ACCOUNT = ["GET /api/auth/session", "POST /api/auth/change-password"];
+const ANY_ACCOUNT = ["GET /api/auth/session", "POST /api/auth/change-name", "POST /api/auth/change-password"];
 
 function account(role: SessionPrincipal["role"], channelIds: readonly string[]): SessionPrincipal {
   return makePrincipal({ userId: `user-${role}`, role, channels: { kind: "channels", channelIds }, issuedAtUtcMs: 1, expiresAtUtcMs: 2 ** 50 });

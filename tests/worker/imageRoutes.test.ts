@@ -127,5 +127,24 @@ describe("Picture routes", () => {
       expect((await t.call("POST", "/api/admin/images/remove", dj, { ownerKind, ownerId: "x" })).status).toBe(403);
     }
   });
-});
 
+  it("lets anyone signed in set their own profile picture, and nobody else's", async () => {
+    const t = build();
+    const admin = await adminCookie(t);
+    expect((await t.call("POST", "/api/admin/users", admin, { username: "dee", password: PASSWORD, role: "listener" })).status).toBe(200);
+    const listener = cookieOf(await t.call("POST", "/api/auth/sign-in", undefined, { username: "dee", password: PASSWORD }));
+    const idOf = async (cookie: string) => (await (await t.call("GET", "/api/auth/session", cookie)).json<{ user: { id: string } }>()).user.id;
+    const own = await idOf(listener);
+    const started = await (await t.call("POST", "/api/admin/images/start", listener, { ownerKind: "avatar", hash: hashOf(7), bytes: PNG.length, contentType: "image/png" })).json<Start>();
+    await put(t, started, PNG);
+    const attached = { ownerKind: "avatar", hash: hashOf(7), uploadId: started.uploadId };
+    expect((await t.call("POST", "/api/admin/images/attach", listener, { ...attached, ownerId: await idOf(admin) })).status).toBe(403);
+    expect((await t.call("POST", "/api/admin/images/attach", admin, { ...attached, ownerId: own })).status).toBe(403);
+    expect((await t.call("POST", "/api/admin/images/remove", admin, { ownerKind: "avatar", ownerId: own })).status).toBe(403);
+    expect((await t.call("POST", "/api/admin/images/attach", listener, { ...attached, ownerId: own })).status).toBe(200);
+    const list = await (await t.call("GET", "/api/admin/users", admin)).json<{ users: { username: string; pictureUrl: string | null }[] }>();
+    expect(list.users.find((u) => u.username === "dee")?.pictureUrl).toContain(imageObjectKey(hashOf(7), "png"));
+    expect((await t.call("POST", "/api/admin/users/delete", admin, { username: "dee" })).status).toBe(200);
+    expect(await count(t, "image_refs")).toBe(0);
+  });
+});

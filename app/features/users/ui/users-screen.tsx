@@ -28,7 +28,7 @@ const FILTERS = [
 function Person({ user, onManage }: { user: UserRow; onManage: (user: UserRow) => void }) {
   const words = (
     <>
-      <Avatar small name={user.username} />
+      <Avatar small name={user.username} pictureUrl={user.pictureUrl} />
       <span className="min-w-0 font-semibold break-anywhere">
         {user.username}
         {user.you ? <span className="font-normal text-fg-muted"> (you)</span> : null}

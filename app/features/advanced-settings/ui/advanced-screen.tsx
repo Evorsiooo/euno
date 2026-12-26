@@ -42,10 +42,10 @@ export function AdvancedScreen() {
           </ErrorState>
         ) : (
           <div className="flex max-w-180 min-w-0 flex-col">
+            <p className="pb-4 break-anywhere text-fg-muted">Open a group and pick the choice that fits. The shipped values suit most stations. The usual settings have their own pages.</p>
             <Section title="Sign-in and bot check" description="Accounts at other services that decide who gets in. Keys are saved encrypted and never shown again.">
               <ConnectionForms ids={["signIn", "siteSignIn", "botCheck"]} />
             </Section>
-            <p className="pb-4 break-anywhere text-fg-muted">Open a group and pick the choice that fits. The shipped values suit most stations. The usual settings have their own pages.</p>
             {CATEGORIES.map(([heading, keys]) => {
               const groups = shown.filter((group) => (heading === OTHER ? !listed(group.key) : keys.includes(group.key)));
               return groups.length === 0 ? null : (
