@@ -3,10 +3,11 @@ import { declareCloudflareUsage } from "../../platform/adapters/cloudflare/usage
 import { declareDailyUsage } from "../../platform/adapters/daily";
 import { declareLiveKitUsage } from "../../platform/adapters/livekit";
 import { GitHubPlanFeed } from "../../platform/adapters/github/GitHubPlanFeed";
-import { MetricRegistry, newerPlans, parsePlanList, shippedPlans, type UsagePreset } from "../../platform/adapters/usage";
+import { MetricRegistry, SqlUsageSettingsStore, newerPlans, parsePlanList, shippedPlans, type UsagePreset } from "../../platform/adapters/usage";
 import shipped from "../../platform/adapters/usage/plans.json";
 import { SETTINGS_GROUPS } from "../../platform/settings";
 import { makePlanSource } from "../../worker/plans";
+import { openTestDatabase } from "../worker/support/services";
 
 const registry = new MetricRegistry();
 declareCloudflareUsage(registry);
@@ -80,5 +81,17 @@ describe("reading the list", () => {
       const feed = new GitHubPlanFeed({ repository: "a/b", path: "p.json", timeoutMs: 1_000, fetch: () => Promise.resolve(response) });
       expect(await feed.latest()).toBeNull();
     }
+  });
+});
+
+describe("the record of plans taken", () => {
+  it("is merged by plan in the app database", async () => {
+    const store = new SqlUsageSettingsStore(openTestDatabase());
+    const numbers = (hardLimit: number) => [{ provider: "daily", metric: "voice.minutes", softLimit: 1, hardLimit }];
+    expect(await store.loadPlanRecords()).toEqual({});
+    await store.saveChange({ planRecords: { a: numbers(5) } });
+    await store.saveChange({ planRecords: { b: numbers(6) } });
+    await store.saveChange({ planRecords: { a: numbers(7) } });
+    expect(await store.loadPlanRecords()).toEqual({ a: numbers(7), b: numbers(6) });
   });
 });
