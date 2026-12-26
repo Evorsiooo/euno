@@ -186,7 +186,7 @@ export function createGitHubInstaller(options: GitHubInstallerOptions): Installe
   async function keep(job: InstallJob, data: Data, revision: number): Promise<InstallJob | null> {
     if ((await store.write({ job, data, busyUntilUtcMs: 0 }, revision)) !== null) return seen(job);
     const stands = await store.read();
-    if (stands?.value.job.startedAtUtcMs !== job.startedAtUtcMs && data.change !== null) await close(data.change);
+    if (stands?.value.job.startedAtUtcMs !== job.startedAtUtcMs) await tidy({ job, data });
     return stands?.value.job ?? null;
   }
 
@@ -232,9 +232,8 @@ export function createGitHubInstaller(options: GitHubInstallerOptions): Installe
       const held = await store.read();
       // A merge may already be on its way: stopping then could not promise that nothing changed.
       if (held === null || held.value.job.stage === "merging") return;
-      const { change } = held.value.data;
       await store.clear();
-      if (change !== null && !FINISHED.has(held.value.job.stage)) await close(change);
+      if (!FINISHED.has(held.value.job.stage)) await tidy(held.value);
     },
   };
 }

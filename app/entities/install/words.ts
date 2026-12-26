@@ -33,7 +33,7 @@ const REASONS: Readonly<Record<InstallReason, string>> = {
   check_slow: "The check is taking too long, so nothing was changed.",
   moved: "Your repository changed during the check, so nothing was changed. Start again.",
   not_started: "The new version did not start, so the old one was put back.",
-  interrupted: "The server stopped part way, so nothing was changed. Start again.",
+  interrupted: "The server stopped before the install was finished. Check the version on the Updates page, then start again if needed.",
 };
 
 export const reasonText = (reason: InstallReason | null): string => (reason === null ? REASONS.unavailable : REASONS[reason]);

@@ -21,6 +21,8 @@ SETUP_CODE=your-private-text npm run serve
 Start it with `npm run serve`, not `npm run start:node`. Then in **Admin, Settings, Updates**, type your password and press **Install**. The server builds the new version beside the running one, switches to it and restarts. If the new version does not start, the old one is put back.
 
 - A file changed both by you and by the new release stops the update, and Admin names the file.
+- One copy of the server only: with `INSTANCE_COUNT` above 1 there is no install from Admin.
+- Keep the database and uploaded files in `data/` (the default) or outside the folder; anything else inside it is copied on every install. Links (symlinks) inside the folder are not supported.
 - Changes the new version made to the database stay if the old version is put back.
 - It needs Linux or macOS with `npm` and `tar`, and room on the disk for a second copy of the folder. Tested on Linux only. UNKNOWN: how much memory a build needs on a small server.
 - It does not work in a Docker container, which holds no source code: build the image again instead ([By hand](#by-hand)).
