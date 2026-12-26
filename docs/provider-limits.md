@@ -22,7 +22,7 @@ Do not change the file's path, or a plan's `id`, `provider` or metric names: sta
 | `daily-free` | 10,000 participant-minutes a month | [Daily pricing](https://www.daily.co/pricing/webrtc-infrastructure) | 2026-12-26 |
 | `livekit-free` | 5,000 WebRTC participant-minutes a month | [LiveKit quotas](https://docs.livekit.io/deploy/admin/quotas-and-limits/) | 2026-12-26 |
 
-These also appear in [multi-host.md](architecture/multi-host.md) sections 4 and 5 and [ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md) section 7.
+These also appear in [multi-host.md](architecture/multi-host.md) section 4, [ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md) section 7 and, for the 100,000 requests a day (and a figure worked out from it), two ticked boxes in the [roadmap](roadmap.md).
 
 ## Numbers the code is built around
 
@@ -38,6 +38,8 @@ A change here can break something, so it needs code work, not only a new number.
 | Durable Objects free: 100,000 rows written a day | multi-host 2 and 5 | [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) | 2026-12-26 |
 | Workers: at most 100,000 password hashing rounds. **UNKNOWN**: not in Cloudflare's docs, and the local runtime accepts more | `WebCryptoAuthProvider.ts`, `hosts/cloudflare/worker.ts`, `worker/config.ts`, security settings | none found | 2026-12-26 |
 | Signed storage links last at most 7 days (604,800 s) | `platform/adapters/cloudflare/storageRequests.ts`, upload link setting | [R2 presigned URLs](https://developers.cloudflare.com/r2/api/s3/presigned-urls/) | 2026-12-26 |
+| MusicBrainz: about 1 request a second from one address | `worker/catalogLookup.ts`, `platform/settings/rateLimitsGroup.ts`, `app/features/library-upload/model/catalog.ts` | [MusicBrainz rate limiting](https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting) | 2026-12-26 |
+| Daily `user_id`: 36 characters. **UNKNOWN**: not found on the pages read | `platform/adapters/daily/DailyVoiceTransport.ts` | none found | 2026-12-26 |
 | Discord webhook message: 2,000 characters | `modules/webhooks/events.ts` | [Discord webhooks](https://docs.discord.com/developers/resources/webhook) | 2026-12-26 |
 
 ## Numbers only the docs state
@@ -52,7 +54,8 @@ A change here can break something, so it needs code work, not only a new number.
 | Daily free needs a card. **UNKNOWN** | multi-host 4 | not stated on the pricing page | 2026-12-26 |
 | Turso free: 100 databases, 5 GB, 500M rows read and 10M written a month, no card, blocked past a limit | multi-host 3 | [Turso pricing](https://turso.tech/pricing.md) | 2026-12-26 |
 | Backblaze B2: 10 GB free | multi-host 3 | [B2 pricing](https://www.backblaze.com/cloud-storage/pricing) | 2026-12-26 |
-| Tigris: 5 GB and 100,000 reads free a month | multi-host 3 | [Tigris pricing](https://www.tigrisdata.com/pricing/) | 2026-12-26 |
+| Tigris: 5 GB, 10,000 writes and lists, and 100,000 reads free a month | multi-host 3 | [Tigris pricing](https://www.tigrisdata.com/pricing/) | 2026-12-26 |
 | Netlify Database free: 48 compute units per database a period, sleeps after 5 idle minutes | multi-host 3 | [Netlify docs](https://docs.netlify.com/build/data-and-storage/netlify-database/billing-and-usage/) | 2026-12-26 |
+| Oracle has Always Free virtual machines | multi-host 1 and 3 | [Oracle Always Free](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) | 2026-12-26 |
 | Vercel Hobby: cron at most once a day | multi-host 3 | [Vercel cron](https://vercel.com/docs/cron-jobs/usage-and-pricing) | 2026-12-26 |
 | Cloud Run needs billing enabled (whether that means a card is INFERRED) | multi-host 3 | [Cloud Run setup](https://docs.cloud.google.com/run/docs/setup) | 2026-12-26 |

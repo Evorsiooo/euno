@@ -21,6 +21,9 @@ export function makePlanSource(deps: PlanSourceDeps): () => Promise<readonly Usa
   const makeFeed = deps.makeFeed ?? ((options) => new GitHubPlanFeed(options));
   const read = remembered<readonly UsagePreset[]>(deps.now ?? Date.now);
 
+  // The last list that could be read, kept through a failed read.
+  let good: readonly UsagePreset[] = [];
+
   const fetched = async (): Promise<readonly UsagePreset[]> => {
     const settings = await deps.settings();
     if (!settings.checkEnabled) return [];
@@ -29,7 +32,8 @@ export function makePlanSource(deps: PlanSourceDeps): () => Promise<readonly Usa
       const plans = parsePlanList(await makeFeed({ repository, path: PLAN_LIST_PATH, timeoutMs }).latest());
       return plans.length === 0 ? null : plans;
     });
-    return list ?? [];
+    good = list ?? good;
+    return good;
   };
 
   return async () =>

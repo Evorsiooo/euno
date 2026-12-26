@@ -24,6 +24,8 @@ export type Preset = {
   readonly sourceUrl: string;
   /** Every number of the plan is the one in force now. */
   readonly inUse: boolean;
+  /** Sent back with a choice, so it applies to the numbers shown. */
+  readonly version: string;
   /** Published numbers that changed since this plan's were taken, in words. */
   readonly changes: readonly string[];
   /** A voice plan for a service this site has no keys for. */
@@ -117,6 +119,7 @@ function presetsOf(body: unknown): readonly Preset[] {
     checkedOn: text(field(p, "checkedOn")),
     sourceUrl: text(field(p, "sourceUrl")),
     inUse: field(p, "inUse") === true,
+    version: text(field(p, "version")),
     changes: list(field(p, "changes")).map(changeText),
     voiceNotSetUp: missing(text(field(p, "provider"))),
   }));

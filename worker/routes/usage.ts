@@ -9,7 +9,7 @@ import {
   type UsageLimit,
   type UsageSettingsStore,
 } from "../../platform/contracts";
-import { numbersOf, planViews, type Sources } from "./planChanges";
+import { notOlder, planViews, recordOf, versionOf, type Sources } from "./planChanges";
 import { routeRateLimit } from "./rateLimitSeed";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
 
@@ -75,16 +75,22 @@ const changeSchema = z
   // One request is one atomic database batch, so it is capped at the batch size.
   .refine((c) => (c.settings === undefined ? 0 : 1) + (c.upsertLimits?.length ?? 0) + (c.deleteLimits?.length ?? 0) <= MAX_CHANGES);
 
-const presetSchema = z.object({ presetIds: z.array(idSchema).min(1).max(20) }).strict();
+const presetSchema = z
+  .object({ presetIds: z.array(idSchema).min(1).max(20), versions: z.record(idSchema, z.string().max(2_000)).optional() })
+  .strict();
 
-/** The chosen plans, or null when one of them does not exist. */
-async function chosenPlans(admin: UsageAdminServices, ids: readonly string[]): Promise<readonly UsagePlan[] | null> {
-  const plans = await admin.plans();
-  const chosen = [...new Set(ids)].map((id) => plans.find((plan) => plan.id === id));
-  return chosen.every((plan) => plan !== undefined) ? chosen : null;
+type Choice = z.infer<typeof presetSchema>;
+
+/** The chosen plans, or the answer to give: one does not exist, or no longer has the numbers the admin saw. */
+async function chosenPlans(admin: UsageAdminServices, choice: Choice): Promise<readonly UsagePlan[] | Response> {
+  const plans = notOlder(await admin.plans(), await admin.settingsStore.loadPlanRecords());
+  const chosen = [...new Set(choice.presetIds)].map((id) => plans.find((plan) => plan.id === id));
+  if (!chosen.every((plan) => plan !== undefined)) return jsonError(404, "NOT_FOUND", "Not found");
+  const moved = chosen.some((plan) => choice.versions !== undefined && choice.versions[plan.id] !== versionOf(plan));
+  return moved ? jsonError(409, "CONFLICT", "This changed. Reload and try again.") : chosen;
 }
 
-const recordsOf = (plans: readonly UsagePlan[]) => Object.fromEntries(plans.map((plan) => [plan.id, numbersOf(plan.limits)]));
+const recordsOf = (plans: readonly UsagePlan[]) => Object.fromEntries(plans.map((plan) => [plan.id, recordOf(plan)]));
 
 /**
  * Admin usage and limits routes (site-wide, so admins with access to every channel only):
@@ -148,9 +154,9 @@ export function createAdminUsageRoutes<TBindings>(
         if (admin === null) {
           return unavailable();
         }
-        const chosen = await chosenPlans(admin, input.presetIds);
-        if (chosen === null) {
-          return jsonError(404, "NOT_FOUND", "Not found");
+        const chosen = await chosenPlans(admin, input);
+        if (chosen instanceof Response) {
+          return chosen;
         }
         const limits = chosen.flatMap((plan) => plan.limits);
         await admin.settingsStore.saveChange({ upsertLimits: limits, planRecords: recordsOf(chosen) });
@@ -171,9 +177,9 @@ export function createAdminUsageRoutes<TBindings>(
         if (admin === null) {
           return unavailable();
         }
-        const chosen = await chosenPlans(admin, input.presetIds);
-        if (chosen === null) {
-          return jsonError(404, "NOT_FOUND", "Not found");
+        const chosen = await chosenPlans(admin, input);
+        if (chosen instanceof Response) {
+          return chosen;
         }
         await admin.settingsStore.saveChange({ planRecords: recordsOf(chosen) });
         return Response.json({ ok: true });

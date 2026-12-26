@@ -91,7 +91,13 @@ export interface UsageSettingsChange {
 }
 
 /** The numbers of each plan the admin took or chose to pass over, so a later change can be told apart. */
-export type PlanRecords = Readonly<Record<string, readonly Pick<UsageLimit, "provider" | "metric" | "softLimit" | "hardLimit">[]>>;
+export type PlanRecords = Readonly<Record<string, PlanRecord>>;
+
+export interface PlanRecord {
+  /** The date the taken numbers were checked: a plan checked earlier than this is out of date. */
+  readonly checkedOn: string;
+  readonly numbers: readonly Pick<UsageLimit, "provider" | "metric" | "softLimit" | "hardLimit">[];
+}
 
 /** Admin settings kept in the app's own database. A change is applied atomically. */
 export interface UsageSettingsStore {

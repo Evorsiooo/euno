@@ -87,7 +87,7 @@ describe("reading the list", () => {
 describe("the record of plans taken", () => {
   it("is merged by plan in the app database", async () => {
     const store = new SqlUsageSettingsStore(openTestDatabase());
-    const numbers = (hardLimit: number) => [{ provider: "daily", metric: "voice.minutes", softLimit: 1, hardLimit }];
+    const numbers = (hardLimit: number) => ({ checkedOn: "2026-12-26", numbers: [{ provider: "daily", metric: "voice.minutes", softLimit: 1, hardLimit }] });
     expect(await store.loadPlanRecords()).toEqual({});
     await store.saveChange({ planRecords: { a: numbers(5) } });
     await store.saveChange({ planRecords: { b: numbers(6) } });

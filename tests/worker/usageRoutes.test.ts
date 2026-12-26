@@ -163,7 +163,7 @@ describe("a plan whose numbers changed", () => {
     const built = build(ADMIN, true, published);
     await post(built.app, "/api/admin/usage/preset");
     published.splice(0, published.length, ...newer);
-    return built;
+    return { ...built, published };
   }
 
   it("is reported with the old and new numbers and leaves the limits alone", async () => {
@@ -199,5 +199,19 @@ describe("a plan whose numbers changed", () => {
   it("is not reported to a station that never took the plan", async () => {
     const { app } = build(ADMIN, true, newer);
     expect((await workers(app))?.changes).toEqual([]);
+  });
+
+  it("is never offered back to the old numbers when the list can no longer be read", async () => {
+    const { app, published } = await changed();
+    await post(app, "/api/admin/usage/preset");
+    published.splice(0, published.length, ...CLOUDFLARE_USAGE_PRESETS);
+    expect(await workers(app)).toMatchObject({ inUse: true, changes: [] });
+  });
+
+  it("refuses a choice made on numbers that have moved since", async () => {
+    const { app, settingsStore } = await changed();
+    const response = await app.request("http://localhost/api/admin/usage/preset", json("POST", { presetIds: [WORKERS], versions: { [WORKERS]: "seen before" } }));
+    expect(response.status).toBe(409);
+    expect((await settingsStore.listLimits()).find((l) => l.metric === "http.requests")?.hardLimit).toBe(100_000);
   });
 });

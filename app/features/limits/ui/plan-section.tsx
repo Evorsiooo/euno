@@ -6,7 +6,7 @@ import { StatusBadge } from "../../../shared/ui/status-badge";
 import { Checkbox } from "../../../shared/ui/toggle";
 import type { Preset } from "../model/limits";
 
-type PlanActions = { busy: boolean; onApply: (ids: readonly string[]) => void; onKeep: (ids: readonly string[]) => void };
+type PlanActions = { busy: boolean; onApply: (plans: readonly Preset[]) => void; onKeep: (plans: readonly Preset[]) => void };
 
 /** What the provider changed, with the choice to take it or not. Nothing changes until one is picked. */
 function PlanChanged({ preset, busy, onApply, onKeep }: { preset: Preset } & PlanActions) {
@@ -29,11 +29,21 @@ function PlanChanged({ preset, busy, onApply, onKeep }: { preset: Preset } & Pla
           confirmLabel="Use new limits"
           cancelLabel="Not now"
           tone="primary"
-          onConfirm={() => onApply([preset.id])}
+          onConfirm={() => onApply([preset])}
         />
-        <Button variant="secondary" disabled={busy} focusableWhenDisabled aria-label={`Keep my numbers for ${preset.name}`} onClick={() => onKeep([preset.id])}>
-          Keep my numbers
-        </Button>
+        <ConfirmDialog
+          trigger={
+            <Button variant="secondary" disabled={busy} focusableWhenDisabled aria-label={`Keep my numbers for ${preset.name}`}>
+              Keep my numbers
+            </Button>
+          }
+          title={`Keep your numbers for ${preset.name}?`}
+          description="This change is not shown again. Changes you have not saved are lost."
+          confirmLabel="Keep my numbers"
+          cancelLabel="Not now"
+          tone="primary"
+          onConfirm={() => onKeep([preset])}
+        />
       </div>
     </div>
   );
@@ -93,7 +103,7 @@ export function PlanSection({ presets, busy, onApply, onKeep }: { presets: reado
         confirmLabel="Use these limits"
         cancelLabel="Keep my numbers"
         tone="primary"
-        onConfirm={() => onApply(chosen.map((preset) => preset.id))}
+        onConfirm={() => onApply(chosen)}
       />
     </Section>
   );

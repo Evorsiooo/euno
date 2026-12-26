@@ -80,7 +80,7 @@ test("ticked plans are applied together, only after asking", async ({ page }) =>
   await use.click();
   expect(sent).toEqual([]);
   await page.getByRole("alertdialog").getByRole("button", { name: "Use these limits" }).click();
-  await expect.poll(() => sent).toEqual([{ presetIds: ["cloudflare-free", "daily-free"] }]);
+  await expect.poll(() => sent).toEqual([{ presetIds: ["cloudflare-free", "daily-free"], versions: { "cloudflare-free": "", "daily-free": "" } }]);
 });
 
 for (const theme of THEMES) {
@@ -133,7 +133,8 @@ test("shows what a plan changed and takes or passes over it only when asked", as
   await page.getByRole("button", { name: "Use the new limits of Daily, free plan" }).click();
   expect(sent).toEqual([]);
   await page.getByRole("alertdialog").getByRole("button", { name: "Use new limits" }).click();
-  await expect.poll(() => sent).toEqual([{ presetIds: ["daily-free"] }]);
+  await expect.poll(() => sent).toEqual([{ presetIds: ["daily-free"], versions: { "daily-free": "" } }]);
   await page.getByRole("button", { name: "Keep my numbers for Daily, free plan" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Keep my numbers" }).click();
   await expect.poll(() => sent).toContain("keep");
 });

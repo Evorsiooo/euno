@@ -99,6 +99,7 @@ export type {
   UsageReading,
   UsageRecorder,
   UsageSettings,
+  PlanRecord,
   PlanRecords,
   UsageSettingsChange,
   UsageSettingsStore,
