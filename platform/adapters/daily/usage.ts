@@ -1,7 +1,7 @@
 import type { UsageSource } from "../../contracts";
+import { shippedPlans } from "../usage/planList";
 import type { UsagePreset } from "../usage/presets";
 import type { MetricRegistry } from "../usage/registry";
-import dailyFree from "./presets/daily-free.json";
 
 /** Same id as the Daily voice transport, so the router counts and checks one source. */
 export const DAILY_VOICE_PROVIDER = "daily";
@@ -12,7 +12,7 @@ export const DAILY_USAGE_SOURCES: readonly UsageSource[] = [
 ];
 
 /** Dated Daily free-plan limits. Applied only when an admin asks (ADR 0003). */
-export const DAILY_USAGE_PRESETS: readonly UsagePreset[] = [dailyFree] as readonly UsagePreset[];
+export const DAILY_USAGE_PRESETS: readonly UsagePreset[] = shippedPlans("daily-free");
 
 /** Declares what the Daily adapter counts. Call once per registry. */
 export function declareDailyUsage(registry: MetricRegistry): void {

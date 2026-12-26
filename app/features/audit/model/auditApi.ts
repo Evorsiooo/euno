@@ -43,6 +43,7 @@ const SENTENCES: Readonly<Record<AuditAction, (target: string | null) => string>
   "account.password_changed": () => "Changed their own password",
   "settings.save": (t) => `Saved the ${t ?? ""} settings`.replace("  ", " "),
   "usage.save": () => "Saved the usage limits",
+  "usage.preset_kept": (t) => `Kept the limits despite the ${t ?? ""} change`.replace("  ", " "),
   "usage.preset_applied": (t) => `Applied the ${t ?? ""} limits preset`.replace("  ", " "),
   "cleanup.save": () => "Saved the cleanup settings",
   "library.track_edit": () => "Edited a track",

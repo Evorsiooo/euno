@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { send } from "../../../entities/http/send";
 import type { SaveResult } from "../../../shared/ui/result-notice";
-import { parseUsage, type Usage } from "./limits";
+import { parseUsage, type Preset, type Usage } from "./limits";
 import { sessionFetch } from "../../../entities/session/sessionFetch";
 
 export type LimitsLoad = { readonly status: "loading" } | { readonly status: "error" } | { readonly status: "ready"; readonly value: Usage; readonly round: number };
@@ -55,12 +55,21 @@ export function useLimits() {
 
   const reload = useCallback(() => setRound((n) => n + 1), []);
   const save = useCallback((body: unknown) => run((signal) => put(body, signal)), [run]);
-  const applyPreset = useCallback(
-    async (presetIds: readonly string[]) => {
-      const outcome = await run(async (signal) => ((await send("POST", "/api/admin/usage/preset", { presetIds }, signal))?.status === 200 ? "saved" : "failed"));
-      if (outcome === "saved") reload();
+  const choose = useCallback(
+    async (path: string, plans: readonly Preset[]) => {
+      const body = { presetIds: plans.map((plan) => plan.id), versions: Object.fromEntries(plans.map((plan) => [plan.id, plan.version])) };
+      let moved = false;
+      const outcome = await run(async (signal) => {
+        const reply = await send("POST", path, body, signal);
+        moved = reply?.status === 409;
+        return reply?.status === 200 ? "saved" : "failed";
+      });
+      // Read again when the numbers moved, so the ones now in force are shown.
+      if (outcome === "saved" || moved) reload();
     },
     [run, reload],
   );
-  return { load, reload, busy, result, save, applyPreset, clearResult: useCallback(() => setResult(null), []) };
+  const applyPreset = useCallback((plans: readonly Preset[]) => choose("/api/admin/usage/preset", plans), [choose]);
+  const keepNumbers = useCallback((plans: readonly Preset[]) => choose("/api/admin/usage/preset/keep", plans), [choose]);
+  return { load, reload, busy, result, save, applyPreset, keepNumbers, clearResult: useCallback(() => setResult(null), []) };
 }

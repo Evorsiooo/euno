@@ -15,8 +15,6 @@ import {
   BatchedUsageRecorder,
   CachedUsageEvaluator,
   SqlUsageSettingsStore,
-  findUsagePreset,
-  presetToLimits,
   type MetricRegistry,
   type UsagePreset,
   STORAGE_PROVIDER,
@@ -29,6 +27,7 @@ import type { VoiceConfig } from "./config";
 import type { UsageAdminServices } from "./routes";
 import { SqlStudioSessionStore } from "../platform/adapters/studio";
 import { SqlLibraryStore } from "../platform/adapters/library";
+import { makePlanSource, type PlanSourceDeps } from "./plans";
 import { countStorageBytes, storageLimitGate } from "./storageUsage";
 import { StudioSessionService } from "./studioSessions";
 import { VoiceShowService } from "./voiceShows";
@@ -57,6 +56,8 @@ export interface UsageRuntimeOptions {
    * rows; the settings are stored in this same database.
    */
   readonly openDatabase: (recorder: UsageRecorder) => Database;
+  /** Where newer plan numbers are read from. Replaceable for tests. */
+  readonly makePlanFeed?: PlanSourceDeps["makeFeed"];
   /** Receives detail for server logs. Never shown to visitors. */
   readonly log?: (detail: string) => void;
 }
@@ -96,12 +97,13 @@ export function createUsageRuntime(options: UsageRuntimeOptions): UsageRuntime {
     admin: {
       evaluator: created,
       settingsStore,
-      listPresets: () =>
-        presets.map(({ id, name, provider, checkedOn, sourceUrl }) => ({ id, name, provider, checkedOn, sourceUrl })),
-      presetLimits: (id) => {
-        const preset = findUsagePreset(presets, id);
-        return preset === undefined ? null : presetToLimits(preset, registry);
-      },
+      plans: makePlanSource({
+        built: presets,
+        registry,
+        settings: () => appSettings.get("updates"),
+        ...(options.makePlanFeed === undefined ? {} : { makeFeed: options.makePlanFeed }),
+      }),
+      registry,
     },
   };
 }

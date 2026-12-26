@@ -62,6 +62,7 @@ Auditing an earlier prototype surfaced major control-plane and security gaps:
    - S3-compatible storage and a Turso database.
    - MusicBrainz, to fill a missing album (off by default).
    - The optional modules: lyrics from lrclib.net (can be switched off), webhooks, and reading an AI app's description.
+   - The free-plan list: the same repository's `plans.json` on `main`, read with the update notice's switch, times and request rules (plain, unauthenticated, names no station), from Admin usage routes only. Its numbers are only shown; an admin applies them ([multi-host.md](../architecture/multi-host.md), section 5).
    - The Admin update notice, described here:
    - **Admin-only notice.** The Admin console shows "Update available" (with release notes) when the latest GitHub release is newer than the build's version. Never on Public or Studio surfaces. Built.
    - **Version source.** The deployed version is a build-time constant, never read from the network. The latest is read from the public GitHub Releases API for the upstream repository (non-draft, non-prerelease, semver comparison). Repository coordinates are config so a fork can point to its own.

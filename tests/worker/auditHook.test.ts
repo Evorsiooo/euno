@@ -13,9 +13,9 @@ const admin = makePrincipal({ userId: "u1", role: "admin", channels: { kind: "al
 function build(record: (principal: typeof admin, audit: RouteAudit) => Promise<void>) {
   const usage = {
     evaluator: { invalidate: vi.fn() },
-    settingsStore: { saveChange: vi.fn(async () => undefined) },
-    listPresets: () => [],
-    presetLimits: (id: string) => (id === "known" ? [] : null),
+    settingsStore: { saveChange: vi.fn(async () => undefined), loadPlanRecords: () => Promise.resolve({}) },
+    plans: () => Promise.resolve([{ id: "known", checkedOn: "2026-12-26", limits: [], shippedLimits: [] }]),
+    registry: { get: () => undefined },
   } as unknown as UsageAdminServices;
   const cleanup = { settingsStore: { save: vi.fn(async () => undefined), load: vi.fn() }, invalidate: vi.fn() } as unknown as CleanupAdminServices;
   const deps: RouteRuntimeDeps<Bindings> = {

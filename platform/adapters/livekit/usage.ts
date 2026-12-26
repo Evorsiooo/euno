@@ -1,7 +1,7 @@
 import type { UsageSource } from "../../contracts";
+import { shippedPlans } from "../usage/planList";
 import type { UsagePreset } from "../usage/presets";
 import type { MetricRegistry } from "../usage/registry";
-import livekitFree from "./presets/livekit-free.json";
 
 /** Same id as the LiveKit voice transport, so the router counts and checks one source. */
 export const LIVEKIT_VOICE_PROVIDER = "livekit";
@@ -23,4 +23,4 @@ export function declareLiveKitUsage(registry: MetricRegistry): void {
 }
 
 /** Dated LiveKit Build-plan limit. Applied only when an admin asks (ADR 0003). */
-export const LIVEKIT_USAGE_PRESETS: readonly UsagePreset[] = [livekitFree] as readonly UsagePreset[];
+export const LIVEKIT_USAGE_PRESETS: readonly UsagePreset[] = shippedPlans("livekit-free");
