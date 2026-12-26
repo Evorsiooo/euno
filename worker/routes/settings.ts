@@ -14,6 +14,8 @@ export interface SettingsRuntime {
   /** A group that is not built in: an optional module's own settings. */
   read<T>(group: SettingsGroup<T>): Promise<T>;
   write<T>(group: SettingsGroup<T>, input: unknown): Promise<T>;
+  /** Forgets what is remembered, after something else changed the database. */
+  invalidate?(): void;
 }
 
 export interface SettingsRouteServices<TBindings> {

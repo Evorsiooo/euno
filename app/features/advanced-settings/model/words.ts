@@ -26,6 +26,7 @@ export const GROUPS: Readonly<Record<string, readonly [title: string, about: str
   security: ["Security", "Sign-in sessions and other protections."],
   storage: ["File storage", "When storage counts as full."],
   trash: ["Song trash", "How long a deleted song can be put back."],
+  backups: ["Backups", "When the station is backed up and how much each step does."],
   audit: ["Audit log", "How long entries are kept."],
   history: ["Play history", "How long the list of played tracks is kept."],
   replays: ["Replays", "Whether live shows are saved for replay, and the limits of what is kept."],

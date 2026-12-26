@@ -39,9 +39,9 @@ export function createPublicFetch(resolve: Resolve = resolveAll): (url: string, 
         fail(new TypeError("address not allowed"));
         return;
       }
-      const body = typeof init.body === "string" ? init.body : null;
+      const body = typeof init.body === "string" || init.body instanceof Uint8Array ? init.body : null;
       const headers = Object.fromEntries(new Headers(init.headers));
-      if (body !== null) headers["content-length"] = String(Buffer.byteLength(body));
+      if (body !== null) headers["content-length"] = String(typeof body === "string" ? Buffer.byteLength(body) : body.byteLength);
       const request = httpsRequest(target, { method: init.method ?? "GET", headers, lookup, agent: false, ...(init.signal ? { signal: init.signal } : {}) }, (answer) => {
         const status = answer.statusCode ?? 0;
         const answered = new Headers();
