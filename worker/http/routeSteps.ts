@@ -217,8 +217,8 @@ export function tooLargeAsDeclared(route: { readonly method: HttpMethod; readonl
 }
 
 /** The usual cap, or a route's own larger one for somebody signed in. */
-export async function bodyCapOf<TBindings>(own: ((bindings: TBindings) => Promise<number>) | undefined, bindings: TBindings, principal: SessionPrincipal | null, usual: number): Promise<number> {
-  return own === undefined || principal === null ? usual : Math.max(usual, await own(bindings));
+export async function bodyCapOf<TBindings>(own: ((bindings: TBindings, principal: SessionPrincipal) => Promise<number>) | undefined, bindings: TBindings, principal: SessionPrincipal | null, usual: number): Promise<number> {
+  return own === undefined || principal === null ? usual : Math.max(usual, await own(bindings, principal));
 }
 
 /** Reads a copy of the body, under the same size cap, for a route that decides from it whether a check is needed. */

@@ -107,6 +107,7 @@ export class FakeSourceHost implements SourceHost {
     return sha;
   }
   async createBranch(repository: string, branch: string, commit: string) {
+    if (this.refs.has(`${repository}@${branch}`)) throw new SourceHostError("unavailable", "the branch exists");
     this.refs.set(`${repository}@${branch}`, commit);
   }
   async deleteBranch(repository: string, branch: string) {

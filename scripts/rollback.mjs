@@ -19,7 +19,16 @@ export const pending = (root) => existsSync(paths(root).record);
 
 export function restore(root) {
   const at = paths(root);
-  const { added, saved } = JSON.parse(readFileSync(at.record, "utf8"));
+  let record;
+  try {
+    record = JSON.parse(readFileSync(at.record, "utf8"));
+  } catch {
+    // The record is written whole before anything is replaced: one that cannot be read means nothing was.
+    console.error("euno: the record of the last install cannot be read; keeping the files as they are");
+    rmSync(at.record, { force: true });
+    return;
+  }
+  const { added, saved } = record;
   for (const file of added) rmSync(path.join(root, file), { force: true });
   for (const file of saved) {
     const kept = path.join(at.rollback, "files", file);

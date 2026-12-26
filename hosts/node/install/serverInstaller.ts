@@ -13,6 +13,7 @@ import { planUpdate } from "../../../core/install/plan";
 import type { Database } from "../../../platform/contracts";
 import type { Installer, RunningBuild } from "../../../core/install/installer";
 import { createJobStore } from "../../../worker/install/jobStore";
+import { pending } from "../../../scripts/rollback.mjs";
 import { applyBuild, type Changes } from "./apply";
 import { copySource, fingerprints } from "./files";
 import { serverTools, type Tools } from "./tools";
@@ -26,6 +27,8 @@ export interface ServerInstallerOptions {
   readonly restart: () => void;
   readonly tools?: Tools;
   readonly now?: () => number;
+  /** When this process started. Only a process started after an install can say how it went. */
+  readonly startedAtUtcMs?: number;
 }
 
 /** An install that stopped for a reason the screen has words for. */
@@ -45,6 +48,7 @@ export function createServerInstaller(options: ServerInstallerOptions): Installe
   const { root, running } = options;
   const tools = options.tools ?? serverTools;
   const now = options.now ?? Date.now;
+  const startedAt = options.startedAtUtcMs ?? Date.now() - process.uptime() * 1_000;
   const store = createJobStore<null>(options.database, now);
   const stage = path.join(root, ".install", "stage");
   const rolledBack = path.join(root, ".install", "rolled-back");
@@ -108,7 +112,8 @@ export function createServerInstaller(options: ServerInstallerOptions): Installe
   }
 
   async function begin(job: InstallJob, prepare: () => Promise<Changes>): Promise<InstallJob | "busy"> {
-    if (working.has(root) || !(await store.start(job, null))) return "busy";
+    // Not while the last one is still waiting to be seen to start.
+    if (working.has(root) || pending(root) || !(await store.start(job, null))) return "busy";
     working.add(root);
     void install(prepare)
       .catch(async (error: unknown) => {
@@ -126,8 +131,13 @@ export function createServerInstaller(options: ServerInstallerOptions): Installe
   function seen(job: InstallJob): InstallJob {
     if (job.stage === "building") {
       if (existsSync(rolledBack)) return { ...job, stage: "failed", reason: "not_started" };
-      const live = job.kind === "update" ? running.version === job.target : running.modules.has(job.target);
-      return live && !working.has(root) ? { ...job, stage: "done" } : job;
+      // The old process is still the one answering until it stops: it cannot tell yet.
+      if (startedAt <= job.changedAtUtcMs) return job;
+      const version = running.modules.get(job.target);
+      const live = job.kind === "update" ? running.version === job.target : version !== undefined && (job.targetVersion === null || version === job.targetVersion);
+      if (live) return { ...job, stage: "done" };
+      // Started again without the new version and with nothing left to undo: it stopped before anything was replaced.
+      return pending(root) || working.has(root) ? job : { ...job, stage: "failed", reason: "interrupted" };
     }
     // Unfinished with nobody working on it: the server stopped part way, and nothing was changed.
     return FINISHED.has(job.stage) || working.has(root) ? job : { ...job, stage: "failed", reason: "interrupted" };

@@ -108,8 +108,8 @@ export function createInstallRoutes<TBindings>(services?: InstallRouteServices<T
       rateLimit: routeRateLimit("admin.install.write"),
       inputSchema: moduleSchema,
       // Room for the files as base64, with their names.
-      bodyLimit: async (bindings) => {
-        const limits = await services?.resolveInstall?.(bindings)?.limits();
+      bodyLimit: async (bindings, principal) => {
+        const limits = hasPermission(principal, "admin:danger") ? await services?.resolveInstall?.(bindings)?.limits() : undefined;
         return limits === undefined ? 0 : Math.ceil((limits.maxBytes * 4) / 3) + limits.maxFiles * 400 + 4_096;
       },
       audit: ({ input }) => ({ action: "install.module", target: input.folder.slice(0, 40) }),

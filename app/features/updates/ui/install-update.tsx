@@ -4,7 +4,7 @@ import { TextField } from "../../../shared/ui/field";
 import { Notice } from "../../../shared/ui/notice";
 
 /** Installs the release on show. The password is asked every time. */
-export function InstallUpdate({ version, repository, onStart }: { version: string; repository: string; onStart: (password: string) => Promise<string | null> }) {
+export function InstallUpdate({ version, repository, unusual, onStart }: { version: string; repository: string; unusual: boolean; onStart: (password: string) => Promise<string | null> }) {
   const [password, setPassword] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -20,6 +20,7 @@ export function InstallUpdate({ version, repository, onStart }: { version: strin
       <p className="break-anywhere text-fg-muted">
         Installs {version} from {repository}. Your settings, music and your own files stay as they are.
       </p>
+      {unusual ? <Notice tone="error">This is not where releases usually come from. Only go on if you set it up that way.</Notice> : null}
       <TextField label="Your password" name="install-password" type="password" autoComplete="current-password" value={password} onChange={(e) => (setProblem(null), setPassword(e.target.value))} />
       {problem === null ? null : <Notice tone="error">{problem}</Notice>}
       <Button type="submit" variant="primary" className="self-start" disabled={busy || password === ""} focusableWhenDisabled>

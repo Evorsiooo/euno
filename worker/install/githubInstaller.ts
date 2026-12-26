@@ -8,7 +8,7 @@ import { SourceHostError, type Database, type SourceHost, type SourceTreeEntry }
 import { logError } from "../http/log";
 import { CHECK_WORKFLOW, planRelease, type Plan, type PlannedFile } from "./githubPlan";
 import type { Installer, RunningBuild } from "../../core/install/installer";
-import { createJobStore, type Stored } from "./jobStore";
+import { createJobStore } from "./jobStore";
 
 export interface InstallTuning {
   readonly checkStartSeconds: number;
@@ -90,6 +90,8 @@ export function createGitHubInstaller(options: GitHubInstallerOptions): Installe
     return { ...file, sha: await host.writeFile(repository, content), from: null };
   }
 
+  const workName = (job: InstallJob): string => `euno-admin/${job.kind}-${job.target}-${job.startedAtUtcMs}`;
+
   async function open({ job, data }: Next, plan: Plan): Promise<Next> {
     const entries: SourceTreeEntry[] = [
       ...plan.files.map(({ path, mode, sha }) => ({ path, mode, file: { sha: sha! } })),
@@ -97,9 +99,11 @@ export function createGitHubInstaller(options: GitHubInstallerOptions): Installe
       ...plan.removes.map(({ path, mode }) => ({ path, mode, file: null })),
     ];
     const title = job.kind === "update" ? `Update Euno to ${job.target}` : `Add the ${job.target} module`;
-    const work = `euno-admin/${job.kind}-${job.target}-${job.startedAtUtcMs}`;
+    const work = workName(job);
     const tree = await host.writeTree(repository, data.tree, entries);
     const commit = await host.writeCommit(repository, title, tree, data.head);
+    // A try that got half way may have left the branch behind; removing it also closes what was opened from it.
+    await host.deleteBranch(repository, work);
     await host.createBranch(repository, work, commit);
     const body = "Opened from the station's Admin pages. It is merged there once the Station check passes.";
     const change = await host.openChange(repository, { branch: work, into: data.branch, title, body });
@@ -138,15 +142,19 @@ export function createGitHubInstaller(options: GitHubInstallerOptions): Installe
     await host.deleteBranch(repository, change.work).catch((error: unknown) => logError("install_close_failed", error));
   }
 
+  /** The station's branch holds the change: it was merged, even if the answer saying so was lost. */
+  async function holds(head: string, commit: string): Promise<boolean> {
+    return head === commit || (await host.isAhead(repository, commit, head));
+  }
+
   async function merge(current: Next): Promise<Next> {
     const { job, data } = current;
     const change = data.change!;
     // The checks ran on top of `head`. If the station moved since, what they passed is not what would be merged.
     const head = await host.commit(repository, data.branch);
-    if (head?.sha !== data.head || !(await host.merge(repository, change.number, change.commit))) {
-      await close(change);
-      return stopped(current, "moved");
-    }
+    const moved = head?.sha !== data.head;
+    const merged = moved ? head !== null && (await holds(head.sha, change.commit)) : await host.merge(repository, change.number, change.commit);
+    if (!merged) return stopped(current, "moved");
     await host.deleteBranch(repository, change.work).catch((error: unknown) => logError("install_close_failed", error));
     return { job: { ...job, stage: "building" }, data: { ...data, change: null } };
   }
@@ -166,6 +174,20 @@ export function createGitHubInstaller(options: GitHubInstallerOptions): Installe
     if (job.stage !== "building") return job;
     const live = job.kind === "update" ? running.version === job.target : running.modules.has(job.target) && (job.targetVersion === null || running.modules.get(job.target) === job.targetVersion);
     return live ? { ...job, stage: "done" } : job;
+  }
+
+  /** Nothing is left open on the repository by an install that stopped. */
+  async function tidy({ job, data }: Next): Promise<void> {
+    if (data.change !== null) return close(data.change);
+    await host.deleteBranch(repository, workName(job)).catch((error: unknown) => logError("install_close_failed", error));
+  }
+
+  /** Saves what a step did, unless the install was stopped meanwhile: then what the step opened is closed again. */
+  async function keep(job: InstallJob, data: Data, revision: number): Promise<InstallJob | null> {
+    if ((await store.write({ job, data, busyUntilUtcMs: 0 }, revision)) !== null) return seen(job);
+    const stands = await store.read();
+    if (stands?.value.job.startedAtUtcMs !== job.startedAtUtcMs && data.change !== null) await close(data.change);
+    return stands?.value.job ?? null;
   }
 
   async function begin(job: InstallJob, data: Data): Promise<InstallJob | "busy"> {
@@ -201,15 +223,15 @@ export function createGitHubInstaller(options: GitHubInstallerOptions): Installe
       if (claimed === null) return seen(held.value.job);
       const current: Next = { job: held.value.job, data: held.value.data };
       const next = await run(current).catch((error: unknown) => failed(current, error));
+      if (next.job.stage === "failed") await tidy(next);
       // An install that waits keeps its time of last change, which is how one that never moves is given up.
       const job = next === current ? current.job : { ...next.job, changedAtUtcMs: now() };
-      const saved: Stored<Data> = { job, data: next.data, busyUntilUtcMs: 0 };
-      // Cancelled while this step ran: what was saved there stands.
-      return (await store.write(saved, claimed.revision)) === null ? ((await store.read())?.value.job ?? null) : seen(job);
+      return keep(job, next.data, claimed.revision);
     },
     async cancel() {
       const held = await store.read();
-      if (held === null) return;
+      // A merge may already be on its way: stopping then could not promise that nothing changed.
+      if (held === null || held.value.job.stage === "merging") return;
       const { change } = held.value.data;
       await store.clear();
       if (change !== null && !FINISHED.has(held.value.job.stage)) await close(change);

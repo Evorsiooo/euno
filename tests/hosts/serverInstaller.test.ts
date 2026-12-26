@@ -6,6 +6,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createServerInstaller } from "../../hosts/node/install/serverInstaller";
 import type { Tools } from "../../hosts/node/install/tools";
+import { applyBuild } from "../../hosts/node/install/apply";
 import { pending, restore } from "../../scripts/rollback.mjs";
 import { openTestDatabase } from "../worker/support/services";
 
@@ -50,8 +51,10 @@ function setup(own: Readonly<Record<string, string>> = {}, options: { fails?: st
   };
   const restart = vi.fn();
   const db = openTestDatabase();
-  const make = (version = options.running ?? "1.0.0", modules = new Map<string, string>()) => createServerInstaller({ root, database: db, running: { version, modules }, restart, tools });
-  const installer = make();
+  const server = (version: string, modules: ReadonlyMap<string, string>, startedAtUtcMs: number) => createServerInstaller({ root, database: db, running: { version, modules }, restart, tools, startedAtUtcMs });
+  const installer = server(options.running ?? "1.0.0", new Map(), 0);
+  /** The server as started again after the install. */
+  const make = (version = options.running ?? "1.0.0", modules = new Map<string, string>()) => server(version, modules, Date.now() + 60_000);
   const settled = () => vi.waitFor(async () => expect(["building", "failed", "done"]).toContain((await installer.job())?.stage));
   return { root, installer, make, restart, commands, settled };
 }
@@ -72,7 +75,36 @@ describe("installing on a server that builds itself", () => {
     expect(read(t.root, "dist/node/server.mjs")).toBe("new build");
     expect(read(t.root, "node_modules/p/index.js")).toBe("new packages");
     expect(pending(t.root)).toBe(true);
+    // The old process is still answering: it does not know yet how it went.
+    expect((await t.installer.job())?.stage).toBe("building");
     expect((await t.make("1.1.0").job())?.stage).toBe("done");
+    // Not another one until this one has been seen to start.
+    expect(await t.installer.startUpdate(update)).toBe("busy");
+  });
+
+  it("puts everything back at once when the switch fails half way", async () => {
+    const t = setup();
+    const stage = path.join(t.root, ".install", "stage");
+    // No packages in the stage: the last move fails, after files and the build have been replaced.
+    write(stage, { "core/version.ts": "1.1.0", "core/new.ts": "new", "dist/node/server.mjs": "new build" });
+    await expect(applyBuild(t.root, stage, { write: ["core/version.ts", "core/new.ts"], remove: ["core/old.ts"] })).rejects.toThrow();
+    expect([read(t.root, "core/version.ts"), read(t.root, "core/old.ts"), read(t.root, "core/new.ts")]).toEqual(["1.0.0", "old", null]);
+    expect([read(t.root, "dist/old.js"), read(t.root, "node_modules/p/index.js")]).toEqual(["old build", "old packages"]);
+    expect(pending(t.root)).toBe(false);
+  });
+
+  it("keeps the files when the record of an install cannot be read", () => {
+    const t = setup({ ".install/rollback/record.json": '{"added":[' });
+    restore(t.root);
+    expect([read(t.root, "core/version.ts"), pending(t.root)]).toEqual(["1.0.0", false]);
+  });
+
+  it("says it was interrupted when the server stopped before anything was replaced", async () => {
+    const t = setup();
+    await t.installer.startUpdate(update);
+    await vi.waitFor(() => expect(t.restart).toHaveBeenCalled());
+    rmSync(path.join(t.root, ".install", "rollback"), { recursive: true });
+    expect(await t.make("1.0.0").job()).toMatchObject({ stage: "failed", reason: "interrupted" });
   });
 
   it("can put everything back as it was, and says the new version did not start", async () => {

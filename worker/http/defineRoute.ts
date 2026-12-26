@@ -121,8 +121,8 @@ export interface RouteDefinition<
    * needs one at all; it sees the body before it is validated and is only called while the check is on.
    */
   readonly botCheck?: true | ((ctx: { readonly bindings: TBindings; readonly body: unknown }) => Promise<boolean>);
-  /** A larger body than the usual cap, for a signed-in caller only: the most this route takes, in bytes. */
-  readonly bodyLimit?: (bindings: TBindings) => Promise<number>;
+  /** A larger body than the usual cap, for a signed-in caller only: the most this route takes from them, in bytes. */
+  readonly bodyLimit?: (bindings: TBindings, principal: SessionPrincipal) => Promise<number>;
   readonly handler: (ctx: RouteHandlerContext<TBindings, TInput>) => Response | Promise<Response>;
   /**
    * For a public `GET` whose answer needs nothing stored (the server clock): no settings are read (the body cap and the

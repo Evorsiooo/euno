@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SourceHostError } from "../../platform/contracts";
 import type { InstallJob } from "../../core/install/job";
 import { createGitHubInstaller } from "../../worker/install/githubInstaller";
 import { CHECK_WORKFLOW } from "../../worker/install/githubPlan";
@@ -124,6 +125,8 @@ describe("installing an update through the station's repository", () => {
     t.wait(seconds);
     expect(await t.installer.step()).toMatchObject({ stage: "failed", reason });
     expect(t.host.read(MINE)["core/version.ts"]).toBe("1.0.0");
+    // Nothing that did not pass is left open to be merged by mistake.
+    expect(t.host.changes[0]?.state).toBe("closed");
   });
 
   it("does not merge when the station's repository moved during the check", async () => {
@@ -135,6 +138,55 @@ describe("installing an update through the station's repository", () => {
     expect(await t.run()).toMatchObject({ stage: "failed", reason: "moved" });
     expect(t.host.read(MINE)["core/version.ts"]).toBe("1.0.0");
     expect(t.host.changes[0]?.state).toBe("closed");
+  });
+
+  it("knows it merged when the answer to the merge was lost", async () => {
+    const t = setup();
+    await t.installer.startUpdate(update);
+    await t.run("checking");
+    t.host.results = PASSED;
+    const merge = t.host.merge.bind(t.host);
+    t.host.merge = async (...args) => {
+      await merge(...args);
+      t.host.merge = merge;
+      throw new SourceHostError("unavailable", "no answer");
+    };
+    expect((await t.run()).stage).toBe("building");
+    expect(t.host.read(MINE)["core/version.ts"]).toBe("1.1.0");
+  });
+
+  it("tries again after opening the change failed half way", async () => {
+    const t = setup();
+    const open = t.host.openChange.bind(t.host);
+    t.host.openChange = async () => {
+      t.host.openChange = open;
+      throw new SourceHostError("unavailable", "no answer");
+    };
+    await t.installer.startUpdate(update);
+    t.host.results = PASSED;
+    expect((await t.run()).stage).toBe("building");
+    expect(t.host.changes).toHaveLength(1);
+  });
+
+  it("cannot be stopped while it merges, and closes what a stopped step had opened", async () => {
+    const merging = setup();
+    await merging.installer.startUpdate(update);
+    await merging.run("checking");
+    merging.host.results = PASSED;
+    await merging.run("merging");
+    await merging.installer.cancel();
+    expect((await merging.installer.job())?.stage).toBe("merging");
+
+    const opening = setup();
+    const open = opening.host.openChange.bind(opening.host);
+    opening.host.openChange = async (...args) => {
+      await opening.installer.cancel();
+      return open(...args);
+    };
+    await opening.installer.startUpdate(update);
+    await opening.run("checking");
+    expect(await opening.installer.job()).toBeNull();
+    expect(opening.host.changes.map((change) => change.state)).toEqual(["closed"]);
   });
 
   it("builds on the newest Euno commit in the copy's history, not only on its version's tag", async () => {

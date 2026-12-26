@@ -105,7 +105,7 @@ function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults:
 }
 
 /** The button that installs the release on show, the progress of an install, and how to switch installing on. */
-function Installing({ install, status, repository }: { install: Install; status: StatusLoad; repository: string }) {
+function Installing({ install, status, repository, usual }: { install: Install; status: StatusLoad; repository: string; usual: string | null }) {
   const { load } = install;
   if (load.status !== "ready") return null;
   const offered = status.status === "ready" ? status.value.update : null;
@@ -115,7 +115,7 @@ function Installing({ install, status, repository }: { install: Install; status:
       {load.job === null || load.kind === null ? null : <InstallProgress job={load.job} kind={load.kind} onDismiss={() => void install.dismiss()} />}
       {offered === null || load.kind === null || busy ? null : (
         <Section title="Install it">
-          <InstallUpdate version={offered.version} repository={repository} onStart={(password) => install.startUpdate(password, offered.version, repository)} />
+          <InstallUpdate version={offered.version} repository={repository} unusual={usual !== null && usual !== repository} onStart={(password) => install.startUpdate(password, offered.version, repository)} />
         </Section>
       )}
       <InstallSetup state={load} onChanged={install.reload} />
@@ -141,7 +141,7 @@ export function UpdatesScreen() {
           <Section title="This version">
             <StatusBody load={status} again={() => setRound((n) => n + 1)} />
           </Section>
-          <Installing install={install} status={status} repository={value.repository} />
+          <Installing install={install} status={status} repository={value.repository} usual={updatesGroupFromSettings(rules.defaults)?.repository ?? null} />
           <Form initial={value} defaults={updatesGroupFromSettings(rules.defaults)} saving={saving} result={result} onSave={save} onEdit={clearResult} />
         </div>
       )}

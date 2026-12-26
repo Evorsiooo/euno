@@ -69,7 +69,7 @@ function Actions({ job, kind, onDismiss }: { job: InstallJob; kind: InstallerKin
       </Button>
     );
   }
-  if (waiting || kind !== "github") return null;
+  if (waiting || kind !== "github" || job.stage === "merging") return null;
   return (
     <ConfirmDialog
       trigger={<Button className="self-start">Stop</Button>}

@@ -32,6 +32,6 @@ export async function copySource(from: string, to: string): Promise<void> {
   await mkdir(to, { recursive: true });
   // One top entry at a time: the copy lives inside the folder it is made from, which `cp` refuses as a whole.
   for (const name of await readdir(from)) {
-    if (source(name)) await cp(path.join(from, name), path.join(to, name), { recursive: true });
+    if (source(name)) await cp(path.join(from, name), path.join(to, name), { recursive: true, verbatimSymlinks: true });
   }
 }

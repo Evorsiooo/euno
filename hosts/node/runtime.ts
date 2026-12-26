@@ -72,10 +72,11 @@ function makeDatabaseFolder(url: string): void {
   if (file !== null) mkdirSync(path.dirname(file), { recursive: true });
 }
 
-/** Only under `npm run serve`, which restarts after an install and undoes one that will not start. */
+/** Only under `npm run serve`, which restarts after an install and undoes one that will not start, and only for one copy. */
 function selfInstall(source: ConfigSource, database: Database, restart: (() => void) | undefined): Pick<AppServices, "installer"> {
   const root = source.EUNO_ROOT?.trim() || null;
-  return root === null || restart === undefined ? {} : { installer: (running) => createServerInstaller({ root, database, running, restart }) };
+  const several = Number(source.INSTANCE_COUNT?.trim() || "1") > 1;
+  return root === null || restart === undefined || several ? {} : { installer: (running) => createServerInstaller({ root, database, running, restart }) };
 }
 
 export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntimeOptions = {}): Promise<NodeRuntime> {
