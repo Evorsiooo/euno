@@ -1,12 +1,16 @@
-import { Slider as BaseSlider } from "@base-ui/react/slider";
-import { useRef } from "react";
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { StudioDeckId } from "../../../../../core/studio/protocolTypes";
 import type { DeskTrack } from "../../../../entities/desk/deskMix";
 import { clockText, studioDesk, useStudioDesk } from "../../model/show";
 import { useFrames } from "../../model/useFrames";
-import { BandColours, canvasPaint, drawBands, useWaveform } from "./waveform";
+import { BandColours, canvasPaint, drawBands, drawMark, useWaveform } from "./waveform";
 
-/** The whole track of a deck at a glance, and the way to move in it by pressing, dragging or the arrow keys. */
+const PAGE_SECONDS = 30;
+
+/**
+ * The whole track of a deck at a glance, and the way to move in it: press or drag and let go, or the arrow keys. The
+ * deck moves on letting go, so listeners hear one jump, and a swipe that scrolls the page moves nothing.
+ */
 export function Overview({ id, track, position }: { id: StudioDeckId; track: DeskTrack; position: number }) {
   const view = useStudioDesk();
   const deck = view.state.decks[id];
@@ -14,41 +18,65 @@ export function Overview({ id, track, position }: { id: StudioDeckId; track: Des
   const canvas = useRef<HTMLCanvasElement>(null);
   const probe = useRef<HTMLSpanElement>(null);
   const hot = deck.trackId === null ? undefined : view.hot[deck.trackId];
+  const pressed = useRef(false);
+  const [aim, setAim] = useState<number | null>(null);
+  const shown = aim ?? position;
+  const length = Math.max(1, track.durationMs);
 
   useFrames(() => {
     const paint = canvasPaint(canvas.current);
     if (paint === null) return;
-    const { context, width, height } = paint;
-    const x = (ms: number) => Math.round((ms / Math.max(1, track.durationMs)) * width);
-    const at = x(position);
+    const x = (ms: number) => Math.min(paint.width - 3, Math.round((ms / length) * paint.width));
     if (wave) {
-      const per = wave.low.length / width;
-      drawBands(paint, probe, wave, (column) => [column * per, (column + 1) * per], (column) => (column < at ? 0.35 : 1));
+      const per = wave.low.length / paint.width;
+      drawBands(paint, probe, wave, (column) => [column * per, (column + 1) * per], x(position), 0.35);
     }
-    const mark = (left: number, colour: string) => {
-      context.fillStyle = paint.colour(colour);
-      context.fillRect(Math.min(width - 3, left), 0, 3, height);
-    };
-    if (deck.cueMs !== null) mark(x(deck.cueMs), "--color-warn");
-    for (const ms of hot ?? []) if (ms !== null) mark(x(ms), "--color-synced");
+    if (deck.cueMs !== null) drawMark(paint, x(deck.cueMs), "--color-warn", "C");
+    hot?.forEach((ms, slot) => (ms === null ? undefined : drawMark(paint, x(ms), "--color-accent", String(slot + 1))));
   }, false);
 
+  const under = (event: PointerEvent<HTMLDivElement>): number => {
+    const box = event.currentTarget.getBoundingClientRect();
+    return Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)) * track.durationMs;
+  };
+  const down = (event: PointerEvent<HTMLDivElement>) => {
+    pressed.current = true;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setAim(under(event));
+  };
+  const release = (event: PointerEvent<HTMLDivElement>, keep: boolean) => {
+    if (keep && pressed.current) studioDesk.jump(id, under(event));
+    pressed.current = false;
+    setAim(null);
+  };
+  const seconds = Math.round(shown / 1_000);
+  const keys: Partial<Record<string, number>> = { ArrowRight: position + 1_000, ArrowUp: position + 1_000, ArrowLeft: position - 1_000, ArrowDown: position - 1_000, PageUp: position + PAGE_SECONDS * 1_000, PageDown: position - PAGE_SECONDS * 1_000, Home: 0, End: track.durationMs };
+  const onKeyDown = (event: KeyboardEvent) => {
+    const next = keys[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    studioDesk.seek(id, Math.min(track.durationMs, Math.max(0, next)));
+  };
+
   return (
-    <BaseSlider.Root
-      value={Math.round(position / 1_000)}
-      min={0}
-      max={Math.max(1, Math.round(track.durationMs / 1_000))}
-      step={1}
-      onValueChange={(next) => studioDesk.seek(id, (typeof next === "number" ? next : (next[0] ?? 0)) * 1_000)}
-      className="min-w-0"
+    <div
+      role="slider"
+      tabIndex={0}
+      aria-label={`Position, deck ${id}`}
+      aria-valuemin={0}
+      aria-valuemax={Math.round(length / 1_000)}
+      aria-valuenow={seconds}
+      aria-valuetext={clockText(shown)}
+      className="relative h-touch w-full min-w-0 cursor-pointer touch-pan-y rounded-control border border-line bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      onKeyDown={onKeyDown}
+      onPointerDown={down}
+      onPointerMove={(event) => (pressed.current ? setAim(under(event)) : undefined)}
+      onPointerUp={(event) => release(event, true)}
+      onPointerCancel={(event) => release(event, false)}
     >
       <BandColours at={probe} />
-      <BaseSlider.Control className="relative flex h-touch w-full min-w-0 touch-none items-center rounded-control border border-line bg-canvas">
-        <canvas ref={canvas} aria-hidden="true" className="absolute inset-0 size-full" />
-        <BaseSlider.Track className="h-full w-full">
-          <BaseSlider.Thumb aria-label={`Position, deck ${id}`} getAriaValueText={(_formatted, seconds) => clockText(seconds * 1_000)} className="h-full w-0.5 bg-fg has-focus-visible:outline-2 has-focus-visible:outline-focus" />
-        </BaseSlider.Track>
-      </BaseSlider.Control>
-    </BaseSlider.Root>
+      <canvas ref={canvas} aria-hidden="true" className="absolute inset-0 size-full" />
+      <span aria-hidden="true" className="absolute inset-y-0 w-0.5 bg-fg" style={{ left: `${Math.min(100, (shown / length) * 100)}%` }} />
+    </div>
   );
 }

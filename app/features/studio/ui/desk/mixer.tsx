@@ -3,7 +3,6 @@ import type { StudioDeckId } from "../../../../../core/studio/protocolTypes";
 import { Button } from "../../../../shared/ui/button";
 import { Fader } from "../../../../shared/ui/fader";
 import { Knob } from "../../../../shared/ui/knob";
-import { Slider } from "../../../../shared/ui/slider";
 import { studioDesk, useStudioDesk } from "../../model/show";
 import { Meter } from "./meter";
 
@@ -54,7 +53,7 @@ function Crossfader() {
   );
   return (
     <section aria-label="Crossfader" className="flex w-full max-w-72 min-w-0 flex-col gap-1">
-      <Slider label="Crossfader, from deck A to deck B" showLabel={false} value={at} min={-100} max={100} step={5} valueText={(v) => (v === 0 ? "Middle" : `${Math.abs(v)}% to deck ${v < 0 ? "A" : "B"}`)} onValueChange={(v) => studioDesk.crossfade(v / 100)} />
+      <Fader flat label="Crossfader, from deck A to deck B" value={at} min={-100} max={100} step={5} valueText={(v) => (v === 0 ? "Middle" : `${Math.abs(v)}% to deck ${v < 0 ? "A" : "B"}`)} onValueChange={(v) => studioDesk.crossfade(v / 100)} />
       <div className="grid min-w-0 grid-cols-3 gap-1">
         {end("Deck A", "A", -1)}
         {end("Middle", "Middle", 0)}

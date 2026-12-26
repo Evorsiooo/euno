@@ -19,9 +19,12 @@ const TRAVEL_PX = 160;
 /** The knob turns this far each side of straight up, in degrees. */
 const SWEEP = 135;
 const PAGE_STEPS = 6;
+/** How far a finger goes sideways before it is turning the knob. */
+const TOUCH_SLOP_PX = 8;
 
 /**
- * A rotary control, as on a mixer: drag up or right to raise, double click to go back to the middle (0). The keyboard
+ * A rotary control, as on a mixer: drag up or right to raise (a finger drags sideways, so scrolling past it changes
+ * nothing), double click to go back to the middle (0). The keyboard
  * works as on a slider: arrows by one step, Page keys by several, Home and End to the ends.
  */
 export function Knob({ label, caption, value, min, max, step, onValueChange, valueText, disabled = false }: KnobProps) {
@@ -44,7 +47,11 @@ export function Knob({ label, caption, value, min, max, step, onValueChange, val
   };
   const onPointerMove = (event: PointerEvent) => {
     const start = from.current;
-    if (start !== null) set(start.value + ((event.clientX - start.x + start.y - event.clientY) / TRAVEL_PX) * (max - min));
+    if (start === null) return;
+    const across = event.clientX - start.x;
+    const touch = event.pointerType === "touch";
+    if (touch && Math.abs(across) < TOUCH_SLOP_PX) return;
+    set(start.value + ((across + (touch ? 0 : start.y - event.clientY)) / TRAVEL_PX) * (max - min));
   };
   const release = () => {
     from.current = null;
@@ -63,7 +70,7 @@ export function Knob({ label, caption, value, min, max, step, onValueChange, val
         aria-valuetext={valueText(value)}
         aria-disabled={disabled || undefined}
         title={`${label}: ${valueText(value)}`}
-        className="flex size-touch shrink-0 cursor-ns-resize touch-none items-center justify-center rounded-pill focus-visible:outline-2 focus-visible:outline-focus aria-disabled:cursor-default aria-disabled:opacity-50"
+        className="flex size-touch shrink-0 cursor-ns-resize touch-pan-y items-center justify-center rounded-pill focus-visible:outline-2 focus-visible:outline-focus aria-disabled:cursor-default aria-disabled:opacity-50"
         onKeyDown={onKeyDown}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}

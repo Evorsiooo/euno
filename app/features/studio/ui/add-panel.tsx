@@ -63,7 +63,7 @@ function Search({ actions = () => null, list, said }: { actions?: (track: FoundT
       <div role="search">
         <TextField label="Search the Library" hideLabel placeholder="Search the Library" name="queue-track-search" type="search" value={term} onChange={(e) => setTerm(e.target.value)} />
       </div>
-      <p role="status" className="min-w-0 text-caption text-fg-muted empty:hidden">
+      <p role="status" className="min-w-0 text-caption break-anywhere text-fg-muted empty:hidden">
         {said}
       </p>
       <Results found={found} actions={actions} list={list} retry={() => void search(term)} />

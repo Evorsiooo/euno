@@ -7,7 +7,7 @@ import { cx } from "./cx";
  */
 export function Workspace({ children, desk = false }: { children: ReactNode; desk?: boolean }) {
   return (
-    <div data-workspace {...(desk ? { "data-desk": true } : {})} className={desk ? "flex min-w-0 flex-col tablet:min-h-0 tablet:flex-1 tablet:content-start tablet:overflow-y-auto" : "flex min-w-0 flex-col tablet:min-h-0 tablet:flex-1 tablet:flex-row"}>
+    <div data-workspace {...(desk ? { "data-desk": true } : {})} className={desk ? "relative flex min-w-0 flex-col tablet:min-h-0 tablet:flex-1 tablet:content-start tablet:overflow-y-auto" : "flex min-w-0 flex-col tablet:min-h-0 tablet:flex-1 tablet:flex-row"}>
       {children}
     </div>
   );

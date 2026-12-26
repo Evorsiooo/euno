@@ -66,6 +66,48 @@ test.describe("DJ desk", () => {
     await expect.poll(() => mock.commands.at(-1)).toBe("deck.eq");
   });
 
+  test("tapping or resting on a playing record moves nothing", async ({ page }) => {
+    const mock = fresh();
+    await open(page, mock);
+    await goLive(page);
+    await page.getByRole("button", { name: "DJ desk", exact: true }).click();
+    await page.getByRole("button", { name: "Load on deck A: Singer, Found song" }).click();
+    const deckA = page.getByRole("region", { name: "Deck A" });
+    await deckA.getByRole("button", { name: "Play deck A" }).click();
+    const platter = deckA.locator("[data-platter]");
+    await platter.click({ position: { x: 20, y: 60 } });
+    await platter.click({ position: { x: 20, y: 60 }, delay: 600 });
+    await expect(deckA).toContainText(/0:0[1-9] played/);
+    expect(mock.commands).toEqual(["broadcast.start", "deck.load", "deck.play"]);
+  });
+
+  test("swiping down the desk on a phone changes nothing on air", async ({ browser }) => {
+    const context = await browser.newContext({ hasTouch: true, viewport: { width: 375, height: 800 } });
+    const page = await context.newPage();
+    await signedIn(page);
+    const mock = fresh();
+    await open(page, mock, 375);
+    await goLive(page);
+    await page.getByRole("button", { name: "DJ desk", exact: true }).click();
+    await page.getByRole("button", { name: "Load on deck A: Singer, Found song" }).click();
+    const cdp = await context.newCDPSession(page);
+    const starts = [page.locator("[data-platter]").first(), page.getByRole("slider", { name: "Position, deck A" }), page.getByRole("slider", { name: "Mid, A" })];
+    // A fader is swiped beside its cap: the cap is the one thing a finger is meant to drag.
+    const places = [...starts, page.getByRole("slider", { name: "Level, A" })];
+    for (const [index, start] of places.entries()) {
+      await start.scrollIntoViewIfNeeded();
+      const box = (await start.boundingBox())!;
+      const [x, y] = [box.x + box.width / 2, box.y + (index === places.length - 1 ? 60 : box.height / 2)];
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+      for (let step = 1; step <= 10; step += 1) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - step * 15 }] });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    }
+    // Longer than a fader's wait before it sends.
+    await page.waitForTimeout(1_000);
+    expect(mock.commands).toEqual(["broadcast.start", "deck.load"]);
+    await context.close();
+  });
+
   for (const theme of THEMES) {
     for (const width of WIDTHS) {
       test(`the desk fits without sideways scrolling at ${width}px, ${theme}`, async ({ page }) => {

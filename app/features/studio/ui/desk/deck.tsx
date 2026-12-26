@@ -3,6 +3,7 @@ import type { StudioDeckId } from "../../../../../core/studio/protocolTypes";
 import { Button } from "../../../../shared/ui/button";
 import { cx } from "../../../../shared/ui/cx";
 import { Icon } from "../../../../shared/ui/icons";
+import type { DeskTrack } from "../../../../entities/desk/deskMix";
 import { HOT_CUES } from "../../model/desk";
 import { clockText, studioDesk, useStudioDesk } from "../../model/show";
 import { Overview } from "./overview";
@@ -24,7 +25,7 @@ function HotCueRow({ id }: { id: StudioDeckId }) {
           <Button
             key={slot}
             className="min-w-0 px-0"
-            variant={at === null ? "secondary" : "strong"}
+            variant={at === null ? "secondary" : clearing ? "end" : "strong"}
             aria-label={`${what}, deck ${id}`}
             title={at === null ? "Mark this place" : clockText(at)}
             disabled={trackId === null}
@@ -34,7 +35,7 @@ function HotCueRow({ id }: { id: StudioDeckId }) {
               setClearing(false);
             }}
           >
-            {slot + 1}
+            {clearing && at !== null ? `✕ ${slot + 1}` : slot + 1}
           </Button>
         );
       })}
@@ -62,30 +63,9 @@ function Transport({ id, playing, empty }: { id: StudioDeckId; playing: boolean;
   );
 }
 
-/** One deck: what is on it, its whole track, its record and its buttons. A track from the Library can be dropped on it. */
-export function Deck({ id, onDrop }: { id: StudioDeckId; onDrop: (deck: StudioDeckId, trackId: string) => void }) {
-  const view = useStudioDesk();
-  const deck = view.state.decks[id];
-  const track = deck.trackId === null ? undefined : view.tracks[deck.trackId];
-  const position = view.positions[id];
-  const playing = track !== undefined && deck.playing && position < track.durationMs;
-  const [over, setOver] = useState(false);
+/** The deck's letter, what is on it and its tempo. */
+function Title({ id, track }: { id: StudioDeckId; track: DeskTrack | undefined }) {
   return (
-    <section
-      aria-label={`Deck ${id}`}
-      className={cx(id === "A" ? "desk-a" : "desk-b", "flex min-w-0 flex-col gap-2 rounded-surface border bg-surface p-2", over ? "border-accent" : "border-line")}
-      onDragOver={(event) => {
-        if (!event.dataTransfer.types.includes(TRACK_DRAG)) return;
-        event.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(event) => {
-        event.preventDefault();
-        setOver(false);
-        onDrop(id, event.dataTransfer.getData(TRACK_DRAG));
-      }}
-    >
       <div className="flex min-w-0 items-start gap-2">
         <h2 className="flex size-8 shrink-0 items-center justify-center rounded-control bg-surface-muted text-body font-semibold">
           <span className="sr-only">Deck </span>
@@ -106,13 +86,42 @@ export function Deck({ id, onDrop }: { id: StudioDeckId; onDrop: (deck: StudioDe
           <span className="block text-caption font-normal text-fg-muted">BPM</span>
         </p>
       </div>
+  );
+}
+
+/** One deck: what is on it, its whole track, its record and its buttons. A track from the Library can be dropped on it. */
+export function Deck({ id, onDrop }: { id: StudioDeckId; onDrop: (deck: StudioDeckId, trackId: string) => void }) {
+  const view = useStudioDesk();
+  const deck = view.state.decks[id];
+  const track = deck.trackId === null ? undefined : view.tracks[deck.trackId];
+  const position = view.positions[id];
+  const playing = track !== undefined && deck.playing && position < track.durationMs;
+  const [over, setOver] = useState(false);
+  return (
+    <section
+      aria-label={`Deck ${id}`}
+      className={cx(id === "A" ? "desk-a" : "desk-b", "flex min-w-0 flex-col gap-2 rounded-surface border bg-surface p-2", over ? "border-accent" : "border-line")}
+      onDragOver={(event) => {
+        // A playing deck does not take a drop, and does not light up as if it would.
+        if (!event.dataTransfer.types.includes(TRACK_DRAG) || playing) return;
+        event.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(event) => {
+        event.preventDefault();
+        setOver(false);
+        onDrop(id, event.dataTransfer.getData(TRACK_DRAG));
+      }}
+    >
+      <Title id={id} track={track} />
       <p className="flex min-w-0 flex-wrap justify-between gap-x-2 text-caption text-fg-muted tabular-nums">
         <span>{clockText(position)} played</span>
         <span>{clockText(Math.max(0, (track?.durationMs ?? 0) - position))} left</span>
       </p>
       {track === undefined ? <div className="h-touch rounded-control border border-line bg-canvas" /> : <Overview id={id} track={track} position={position} />}
       <Platter id={id} />
-      <HotCueRow id={id} />
+      <HotCueRow key={deck.trackId ?? ""} id={id} />
       <Transport id={id} playing={playing} empty={track === undefined} />
     </section>
   );

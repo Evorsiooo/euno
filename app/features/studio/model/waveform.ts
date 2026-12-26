@@ -55,12 +55,15 @@ async function read(url: string): Promise<Waveform | null> {
 }
 
 const known = new Map<string, Promise<Waveform | null>>();
+/** Tracks are read one at a time, so two long ones are never decoded in memory at once. */
+let queue: Promise<unknown> = Promise.resolve();
 
 /** The waveform of a file, or null when it cannot be had. Asked once per file. */
 export function waveformOf(url: string): Promise<Waveform | null> {
   let found = known.get(url);
   if (found === undefined) {
-    found = read(url).catch(() => null);
+    found = queue.then(() => read(url).catch(() => null));
+    queue = found;
     known.set(url, found);
     for (const old of [...known.keys()].slice(0, -KEPT)) known.delete(old);
     // A file that could not be read is asked for again next time.

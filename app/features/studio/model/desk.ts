@@ -11,6 +11,10 @@ import { screenTimings } from "../../../entities/station/timings";
 
 export const SEND_EVERY_MS = 500;
 
+/** What the DJ's browser keeps of the desk across a reload of the same show: marks, and what the server does not send back. */
+export type DeskKept = { readonly hot: HotCues; readonly tracks: Readonly<Record<string, Pick<DeskTrack, "bpm" | "beatOffsetMs" | "coverUrl">>> };
+export type DeskStore = { readonly read: () => DeskKept | null; readonly write: (kept: DeskKept | null) => void };
+
 /** Places a DJ marked to jump back to, by track: kept in this browser for the length of the show. */
 export type HotCues = Readonly<Record<string, readonly (number | null)[]>>;
 export const HOT_CUES = 4;
@@ -22,6 +26,7 @@ export type DeskDeps = {
   readonly sendEveryMs?: () => number;
   /** Sends one command of the live show. */
   readonly send: (command: CommandBody) => Promise<boolean>;
+  readonly store?: DeskStore;
   /** Made at the DJ's first press on the desk, which is when a browser lets audio start. */
   readonly mix: () => DeskMix | null;
   /** How far behind the desk listeners run, in ms: the voice is held back to match. */
@@ -51,8 +56,13 @@ export function createDesk(deps: DeskDeps) {
   /** By fader: the send that is waiting its turn. */
   const waiting = new Map<string, { command: CommandBody; timer: ReturnType<typeof setTimeout> }>();
 
+  const keep = (): void => {
+    const extras = Object.entries(view.tracks).map(([id, { bpm, beatOffsetMs, coverUrl }]) => [id, { bpm, beatOffsetMs, coverUrl }] as const);
+    deps.store?.write({ hot: view.hot, tracks: Object.fromEntries(extras) });
+  };
   const set = (next: Partial<DeskView>): void => {
     view = { ...view, ...next };
+    if (next.hot !== undefined || next.tracks !== undefined) keep();
     for (const listener of [...listeners]) listener();
   };
 
@@ -68,7 +78,9 @@ export function createDesk(deps: DeskDeps) {
   const look = (): void => {
     mix ??= deps.mix();
     mix?.update(view.state, view.tracks, now(), 1, true);
-    set({ positions: positions(view.state, view.tracks) });
+    const next = positions(view.state, view.tracks);
+    // A desk standing still is not drawn again.
+    if (next.A !== view.positions.A || next.B !== view.positions.B) set({ positions: next });
   };
 
   const apply = (command: CommandBody): void => {
@@ -195,7 +207,9 @@ export function createDesk(deps: DeskDeps) {
     /** After a reload: the desk as listeners will have it, moved back to the DJ's own time. */
     restore(snapshot: StudioSnapshot, tracks: DeskTracks): void {
       const back = (id: StudioDeckId) => ({ ...snapshot.decks[id], positionAtUtcMs: Math.max(0, snapshot.decks[id].positionAtUtcMs - deps.delayMs()) });
-      set({ on: true, tracks, state: { ...snapshot, decks: { A: back("A"), B: back("B") } } });
+      const kept = deps.store?.read() ?? null;
+      const known = Object.fromEntries(Object.entries(tracks).map(([id, track]) => [id, { ...kept?.tracks[id], ...track }]));
+      set({ on: true, hot: kept?.hot ?? {}, tracks: known, state: { ...snapshot, decks: { A: back("A"), B: back("B") } } });
       run(true);
     },
     /** The show is over: the decks are emptied. */
@@ -205,6 +219,7 @@ export function createDesk(deps: DeskDeps) {
       run(false);
       mix?.stop();
       set({ on: false, hot: {}, ending: false, state: createStudioSnapshot(), tracks: {}, positions: { A: 0, B: 0 } });
+      deps.store?.write(null);
     },
   };
 }

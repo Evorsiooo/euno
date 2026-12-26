@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { Button, IconButton } from "../../../shared/ui/button";
 import { ConfirmDialog } from "../../../shared/ui/dialog";
 import { Icon } from "../../../shared/ui/icons";
@@ -232,7 +232,7 @@ function Desk({ show, name, isAdmin, control, onAir, panels }: { onAir: ReactNod
       {show.commandFailed ? <Notice tone="error" className="rounded-none">That did not work. Try again.</Notice> : null}
       <Workspace {...(on ? { desk: true } : {})}>
         {/* Keyed, so switching moves them without starting the pads or the Library over. The desk puts the decks first. */}
-        {on ? deskColumns({ who, pads, panels }) : simpleColumns({ who, pads, panels, queue: <QueueSection state={queue} />, adding: <AddPanel onAdd={add} /> })}
+        {on ? deskColumns({ who, pads: <PadsSection key="pads" isAdmin={isAdmin} noticeLast />, panels }) : simpleColumns({ who, pads, panels, queue: <QueueSection state={queue} />, adding: <AddPanel onAdd={add} /> })}
       </Workspace>
     </>
   );
@@ -249,8 +249,7 @@ function simpleColumns({ who, pads, panels, queue, adding }: Parts & { queue: Re
     </Column>,
     <ColumnGroup key="group">
       <Column key="music" className="desktop:basis-0 desktop:grow-3">
-        {queue}
-        {panels}
+        {[<Fragment key="main">{queue}</Fragment>, <Fragment key="panels">{panels}</Fragment>]}
       </Column>
       <Column key="add" className="desktop:basis-0 desktop:grow-2">{adding}</Column>
     </ColumnGroup>,
@@ -261,12 +260,12 @@ function simpleColumns({ who, pads, panels, queue, adding }: Parts & { queue: Re
 function deskColumns({ who, pads, panels }: Parts) {
   return [
     <ColumnGroup key="group" desk>
+      {/* The modules' panels keep their place in this column across the switch, so nothing half typed is lost. */}
       <Column key="music" className="desk-decks">
-        <Decks />
+        {[<Fragment key="main"><Decks /></Fragment>, <Fragment key="panels">{panels}</Fragment>]}
       </Column>
       <Column key="add" className="desk-library">
         <DeskLibrary />
-        {panels}
       </Column>
     </ColumnGroup>,
     <Column key="side" className="desk-side">
@@ -304,7 +303,7 @@ export function LiveScreen({ isAdmin, name, onAir, panels, schedule }: { isAdmin
         }
         {...(show.phase === "live" ? { beside: micInSight ? null : <MicButton />, end: <LiveActions show={show} /> } : {})}
       />
-      {show.phase === "live" ? <Desk show={show} name={name} isAdmin={isAdmin} control={setMicControl} onAir={<div className="flex min-w-0 flex-col border-b border-line px-4 empty:hidden">{onAir}</div>} panels={<div className="flex min-w-0 flex-col border-t border-line px-4 empty:hidden">{panels}</div>} /> : cohosting ? <CohostDesk name={name} /> : show.phase === "off" ? <OffAir show={show} isAdmin={isAdmin} schedule={
+      {show.phase === "live" ? <Desk show={show} name={name} isAdmin={isAdmin} control={setMicControl} onAir={<div className="flex min-w-0 flex-col border-b border-line px-4 empty:hidden">{onAir}</div>} panels={<div className="desk-panels flex min-w-0 flex-col border-t border-line px-4 empty:hidden">{panels}</div>} /> : cohosting ? <CohostDesk name={name} /> : show.phase === "off" ? <OffAir show={show} isAdmin={isAdmin} schedule={
         <>
           {onAir}
           {panels}

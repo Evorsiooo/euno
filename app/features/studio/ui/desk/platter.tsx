@@ -1,13 +1,16 @@
 import { useRef, useState, type PointerEvent } from "react";
 import type { StudioDeckId } from "../../../../../core/studio/protocolTypes";
 import { clockText, studioDesk, useStudioDesk } from "../../model/show";
-import { useFrames } from "../../model/useFrames";
+import { still, useFrames } from "../../model/useFrames";
 import { deckNow } from "./waveform";
 
 /** One turn of a record at 33⅓ turns a minute, in ms of music. */
 const MS_PER_TURN = 1_800;
 
-type Drag = { angle: number; positionMs: number };
+type Drag = { angle: number; /** How far the hand has turned the record, in turns. */ turned: number; positionMs: number };
+
+/** Less turning than this is a tap or a resting hand: nothing moves. */
+const LEAST_TURN = 0.02;
 
 /** The pointer's angle round the middle of the record, in turns. */
 function angleOf(event: PointerEvent<HTMLElement>): number {
@@ -29,15 +32,15 @@ export function Platter({ id }: { id: StudioDeckId }) {
   const [held, setHeld] = useState<number | null>(null);
 
   useFrames(() => {
-    const turns = (drag.current?.positionMs ?? deckNow(id)) / MS_PER_TURN;
+    // With less movement asked for, the record stands still; the bar above shows where the track is.
+    const turns = still() ? 0 : (drag.current?.positionMs ?? deckNow(id)) / MS_PER_TURN;
     if (disc.current !== null) disc.current.style.transform = `rotate(${(turns % 1) * 360}deg)`;
-  }, deck.playing && held === null);
+  }, deck.playing && held === null && track !== undefined && view.positions[id] < track.durationMs);
 
   const down = (event: PointerEvent<HTMLDivElement>) => {
     if (track === undefined) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { angle: angleOf(event), positionMs: deckNow(id) };
-    setHeld(drag.current.positionMs);
+    drag.current = { angle: angleOf(event), turned: 0, positionMs: deckNow(id) };
   };
   const move = (event: PointerEvent<HTMLDivElement>) => {
     const from = drag.current;
@@ -45,14 +48,15 @@ export function Platter({ id }: { id: StudioDeckId }) {
     const angle = angleOf(event);
     // The shortest way round, so passing the back of the circle does not count as a whole turn the other way.
     const turned = ((((angle - from.angle) % 1) + 1.5) % 1) - 0.5;
-    drag.current = { angle, positionMs: Math.min(track.durationMs, Math.max(0, from.positionMs + turned * MS_PER_TURN)) };
-    setHeld(drag.current.positionMs);
+    drag.current = { angle, turned: from.turned + turned, positionMs: Math.min(track.durationMs, Math.max(0, from.positionMs + turned * MS_PER_TURN)) };
+    if (Math.abs(drag.current.turned) >= LEAST_TURN) setHeld(drag.current.positionMs);
   };
   const release = (keep: boolean) => () => {
-    const at = drag.current?.positionMs;
+    const end = drag.current;
     drag.current = null;
     setHeld(null);
-    if (keep && at !== undefined) studioDesk.jump(id, at);
+    // Only the distance turned counts: a playing record has moved on while it was held.
+    if (keep && end !== null && Math.abs(end.turned) >= LEAST_TURN) studioDesk.jump(id, deckNow(id) + end.turned * MS_PER_TURN);
   };
 
   return (

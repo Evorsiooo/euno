@@ -6,7 +6,7 @@ export const SCREEN_TIMINGS = {
   /** The DJ desk reads where its decks are. */
   deskLookMs: { seed: 200, min: 50, max: 2_000 },
   /** The longest track the desk reads in full to draw its waveform; 0 switches waveforms off. */
-  deskWaveformMaxMs: { seed: 1_200_000, min: 0, max: 7_200_000 },
+  deskWaveformMaxMs: { seed: 900_000, min: 0, max: 7_200_000 },
   /** The longest the desk waits for a track it reads to draw its waveform. */
   deskWaveformReadMs: { seed: 60_000, min: 5_000, max: 600_000 },
   /** A listener's player moves its decks to follow the desk. */

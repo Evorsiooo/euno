@@ -10,16 +10,19 @@
 
 /* With room beside the side menu: the decks across the top, the Library under them, pads and microphone at its side. */
 @media (width >= 64rem) {
+  /* The decks stay put; the Library and the pads each scroll under them. A window too short for that scrolls whole. */
   [data-desk] {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--spacing-pane);
-    grid-template-areas:
-      "decks decks"
-      "library side";
+    grid-template:
+      "decks decks" auto
+      "library side" minmax(14rem, 1fr)
+      / minmax(0, 1fr) var(--spacing-pane);
   }
 
   [data-desk] > .desk-side {
     grid-area: side;
+    min-height: 0;
+    overflow-y: auto;
     border-left: 1px solid var(--color-line);
   }
 
@@ -33,7 +36,8 @@
   [data-desk] .desk-library {
     grid-area: library;
     border-right: 0;
-    overflow: visible;
+    min-height: 0;
+    overflow-y: auto;
   }
 }
 
@@ -63,6 +67,12 @@
   }
 }
 
+/* What modules add during a show sits under the decks, in sight, and never pushes the Library far. */
+[data-desk] .desk-panels {
+  max-height: 10rem;
+  overflow-y: auto;
+}
+
 .desk-a {
   grid-area: a;
 }
@@ -75,17 +85,8 @@
   grid-area: mixer;
 }
 
-/* Two decks side by side with the mixer under them, then, with room for all three, the mixer between. */
-@container desk (min-width: 32rem) {
-  .desk-board {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas:
-      "a b"
-      "mixer mixer";
-  }
-}
-
-@container desk (min-width: 54rem) {
+/* Stacked as A, mixer, B (the order the keyboard goes), then, with room for all three, side by side. */
+@container desk (min-width: 47rem) {
   .desk-board {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     grid-template-areas: "a mixer b";
@@ -129,7 +130,9 @@
   aspect-ratio: 1;
   margin-inline: auto;
   cursor: grab;
-  touch-action: none;
+
+  /* A finger moving down the screen scrolls the page; turning starts sideways, at the top or bottom of the record. */
+  touch-action: pan-y;
   user-select: none;
 }
 

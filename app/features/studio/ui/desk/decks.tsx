@@ -1,7 +1,8 @@
 import { computeLoudnessAdjustment } from "../../../../../core/automix/loudness";
 import type { StudioDeckId } from "../../../../../core/studio/protocolTypes";
+import { useSyncExternalStore } from "react";
 import type { FoundTrack } from "../../model/queueApi";
-import { studioDesk, useOthersInRoom, useStudioDesk } from "../../model/show";
+import { studioDesk, useOthersInRoom } from "../../model/show";
 import { studioSettings } from "../../model/studioSettings";
 import { LoadPanel } from "../add-panel";
 import { Deck } from "./deck";
@@ -24,6 +25,10 @@ function isPlaying(deck: StudioDeckId): boolean {
   const { state, tracks, positions } = studioDesk.view();
   const { playing, trackId } = state.decks[deck];
   return playing && trackId !== null && positions[deck] < (tracks[trackId]?.durationMs ?? 0);
+}
+
+function useDeskPlaying(): string {
+  return useSyncExternalStore(studioDesk.subscribe, () => (isPlaying("A") ? "A" : "") + (isPlaying("B") ? "B" : ""));
 }
 
 const drop = (deck: StudioDeckId, trackId: string): void => {
@@ -53,14 +58,17 @@ export function Decks() {
 }
 
 export function DeskLibrary() {
-  // Read so the buttons follow the decks.
-  useStudioDesk();
-  const busy = { A: isPlaying("A"), B: isPlaying("B") };
+  // Only which decks play, so the table is not drawn again as they move along.
+  const playing = useDeskPlaying();
+  const busy = { A: playing.includes("A"), B: playing.includes("B") };
   return (
     <LoadPanel
       list={(tracks, said) => {
+        shown.clear();
         for (const track of tracks) shown.set(track.id, track);
         return (
+          <>
+          {busy.A || busy.B ? <p className="text-caption text-fg-muted">A playing deck cannot be loaded. Pause it first.</p> : null}
           <LibraryTable
             tracks={tracks}
             busy={busy}
@@ -69,6 +77,7 @@ export function DeskLibrary() {
               said(`"${track.title}" is on deck ${deck}.`);
             }}
           />
+          </>
         );
       }}
     />

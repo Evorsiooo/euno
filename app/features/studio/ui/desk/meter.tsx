@@ -20,7 +20,7 @@ export function Meter({ id }: { id: StudioDeckId }) {
     const share = level <= 0 ? 0 : Math.max(0, 1 - (20 * Math.log10(level)) / FLOOR_DB);
     const lit = Math.round(Math.min(1, share) * SEGMENTS);
     column.current?.childNodes.forEach((node, index) => (node as HTMLElement).toggleAttribute("data-lit", index < lit));
-  }, deck.playing);
+  }, deck.playing && track !== undefined && view.positions[id] < track.durationMs);
 
   return (
     <span ref={column} aria-hidden="true" className="flex h-40 w-2 flex-col-reverse gap-px">

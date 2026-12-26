@@ -70,6 +70,20 @@ describe("the DJ's desk", () => {
     expect(t.desk.view().hot.a).toEqual([null, null, null, null]);
   });
 
+  it("keeps marks and tempo across a reload of the show, and forgets them when it ends", () => {
+    let kept: unknown = null;
+    const make = () => createDesk({ send: () => Promise.resolve(true), mix: () => null, delayMs: () => 0, holdVoice: () => undefined, store: { read: () => kept as never, write: (next) => (kept = next) } });
+    const first = make();
+    first.load("A", "a", { ...track, bpm: 120 }, 2_000);
+    first.hotCue("A", 1);
+    const again = make();
+    again.restore(first.view().state, { a: track });
+    expect(again.view().hot.a).toEqual([null, 2_000, null, null]);
+    expect(again.view().tracks.a?.bpm).toBe(120);
+    again.reset();
+    expect(kept).toBeNull();
+  });
+
   it("keeps the headphone cue to this browser, and puts a restored desk back at the DJ's time", () => {
     const t = build();
     t.desk.cueDeck("B");

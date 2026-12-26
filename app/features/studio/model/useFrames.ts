@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { screenTimings } from "../../../entities/station/timings";
 
 /** Whether the person or the station asked for less movement. */
-const still = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.hasAttribute("data-lighter");
+export const still = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.hasAttribute("data-lighter");
 
 /**
  * Calls `draw` for a picture that moves with the music: every frame while `moving`, or only as often as the desk reads
