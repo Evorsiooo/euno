@@ -39,5 +39,7 @@ export function restore(root) {
 
 /** The install started well: the way back is no longer needed. */
 export function confirm(root) {
+  // The record goes first: a stop during the long delete must not leave a half-empty way back to be used.
+  rmSync(paths(root).record, { force: true });
   rmSync(paths(root).rollback, { recursive: true, force: true });
 }
