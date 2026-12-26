@@ -4,6 +4,7 @@ import { ConfirmDialog } from "../../../shared/ui/dialog";
 import { useLeaveGuard } from "../../../shared/ui/use-leave-guard";
 import { TextField } from "../../../shared/ui/field";
 import { Notice } from "../../../shared/ui/notice";
+import { SaveBar } from "../../../shared/ui/save-bar";
 import { SelectField } from "../../../shared/ui/select";
 import { Switch } from "../../../shared/ui/toggle";
 import { PaneHead } from "../../../shared/ui/list-detail";
@@ -117,7 +118,6 @@ export function PlaylistEditor({ playlist, justCreated, limits, atLimit, onChang
       <PaneHead>
         <IconButton icon="back" label="Back to playlists" className="wide:hidden" onClick={onBack} />
         <h2 className="min-w-0 text-body font-semibold break-anywhere">{playlist === null ? "New playlist" : playlist.name}</h2>
-        <span className="text-caption text-fg-muted">{dirty ? "Unsaved changes" : ""}</span>
         <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
           {playlist === null ? null : (
             <ConfirmDialog
@@ -129,11 +129,8 @@ export function PlaylistEditor({ playlist, justCreated, limits, atLimit, onChang
               onConfirm={remove}
             />
           )}
-          <Button type="submit" form="playlist-details" variant="primary" disabled={pending} focusableWhenDisabled>
-            {pending ? "Saving" : "Save changes"}
-          </Button>
         </span>
-        {/* Beside the buttons that cause it, so it is seen however far the page is scrolled. */}
+        {/* In the head of the pane, so it is seen however far the page is scrolled. */}
         {message === null ? null : (
           <Notice tone={message.tone} className="basis-full">
             {message.text}
@@ -149,6 +146,18 @@ export function PlaylistEditor({ playlist, justCreated, limits, atLimit, onChang
         }} />
         <form id="playlist-details" onSubmit={submit} noValidate className="flex min-w-0 flex-col gap-4" aria-label="Playlist details">
           <DetailFields form={form} limits={limits} problem={problem} onChange={set} />
+          {/* A new playlist is unsaved from the start. */}
+          <SaveBar
+            guarded
+            dirty={dirty || playlist === null}
+            saving={pending}
+            result={null}
+            onDiscard={() => {
+              setForm(saved);
+              setTried(false);
+              setMessage(null);
+            }}
+          />
         </form>
         {playlist === null ? null : <PlaylistTracks playlist={playlist} limits={limits} onChanged={onChanged} />}
       </div>

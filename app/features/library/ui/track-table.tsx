@@ -90,18 +90,18 @@ export function TrackList({ state, filtered, reload, more, onClear, ...rows }: B
   }
   if (state.status === "error") {
     return (
-      <ErrorState title="Could not load tracks" action={<Button onClick={reload}>Try again</Button>}>
+      <ErrorState className="m-3" title="Could not load tracks" action={<Button onClick={reload}>Try again</Button>}>
         Check your connection and try again.
       </ErrorState>
     );
   }
   if (state.tracks.length === 0) {
     return filtered ? (
-      <EmptyState title="No tracks match." action={<Button variant="secondary" onClick={onClear}>Clear filters</Button>}>
+      <EmptyState className="m-3" title="No tracks match." action={<Button variant="secondary" onClick={onClear}>Clear filters</Button>}>
         Try another search or filter.
       </EmptyState>
     ) : (
-      <EmptyState title="Your library is empty.">Add tracks to start the station.</EmptyState>
+      <EmptyState className="m-3" title="Your library is empty.">Add tracks to start the station.</EmptyState>
     );
   }
   return (

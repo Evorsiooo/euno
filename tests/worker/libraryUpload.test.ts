@@ -5,7 +5,7 @@ import { parseAppConfig } from "../../worker/config";
 import { SETTINGS_GROUPS } from "../../platform/settings";
 import { makeServices } from "./support/services";
 import { MP3, M4A, NO_CUES, PASSWORD, SESSION, SETUP, adminCookie, build, cookieOf, count, finish, hashOf, meta, send, start } from "./support/uploadRig";
-import { SqlLibraryStore, SqlUploadStore } from "../../platform/adapters/library";
+import { SqlUploadStore, SqlTrashStore } from "../../platform/adapters/library";
 
 describe("Library upload", () => {
   it("takes a file from start to a track: link, bytes, check, track", async () => {
@@ -222,9 +222,10 @@ describe("delete and finish", () => {
     await send(t, first!, MP3);
     const [done] = await finish(t, admin, [meta(first!.uploadId!)]);
     expect(done?.status).toBe("added");
-    const library = new SqlLibraryStore(t.db);
     const known = (await t.db.query<{ id: string }>("SELECT id FROM stored_objects")).rows[0]!.id;
-    await library.remove([done!.trackId!], Date.now(), Date.now());
+    const trash = new SqlTrashStore(t.db);
+    await trash.add([done!.trackId!], Date.now());
+    await trash.purge([done!.trackId!], Date.now(), Date.now());
     const uploads = new SqlUploadStore(t.db);
     const added = await uploads.commit({
       pendingId: second!.uploadId!,

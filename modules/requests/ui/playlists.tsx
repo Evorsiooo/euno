@@ -3,9 +3,9 @@ import { field } from "../../../app/entities/session/json";
 import { sessionFetch } from "../../../app/entities/session/sessionFetch";
 import { Button } from "../../../app/shared/ui/button";
 import { Skeleton } from "../../../app/shared/ui/loading";
-import { ResultNotice, type SaveResult } from "../../../app/shared/ui/result-notice";
+import type { SaveResult } from "../../../app/shared/ui/result-notice";
+import { SaveBar } from "../../../app/shared/ui/save-bar";
 import { Checkbox } from "../../../app/shared/ui/toggle";
-import { useUnsavedForm } from "../../../app/shared/ui/unsaved";
 
 type Playlist = { readonly id: string; readonly name: string; readonly open: boolean };
 
@@ -17,7 +17,6 @@ function Choices({ initial }: { initial: readonly Playlist[] }) {
   const [open, setOpen] = useState(() => new Set(initial.filter((p) => p.open).map((p) => p.id)));
   const [saved, setSaved] = useState(() => new Set(open));
   const dirty = open.size !== saved.size || [...open].some((id) => !saved.has(id));
-  useUnsavedForm(dirty);
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<SaveResult>(null);
   const change = (id: string, on: boolean) => {
@@ -42,10 +41,7 @@ function Choices({ initial }: { initial: readonly Playlist[] }) {
       {initial.map((playlist) => (
         <Checkbox key={playlist.id} label={playlist.name} checked={open.has(playlist.id)} onCheckedChange={(on) => change(playlist.id, on)} />
       ))}
-      <Button type="submit" className="self-start" disabled={saving || !dirty} focusableWhenDisabled>
-        Save playlists
-      </Button>
-      <ResultNotice result={result} />
+      <SaveBar result={result} dirty={dirty} saving={saving} onDiscard={() => { setResult(null); setOpen(new Set(saved)); }} />
     </form>
   );
 }

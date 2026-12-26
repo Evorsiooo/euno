@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SqlLibraryStore } from "../../platform/adapters/library";
+import { SqlLibraryStore, SqlTrashStore } from "../../platform/adapters/library";
 import { SqlPlaylistStore } from "../../platform/adapters/playlists";
 import { createApp } from "../../worker/app";
 import { parseAppConfig } from "../../worker/config";
@@ -262,7 +262,7 @@ describe("Playlist routes", () => {
     const id = await create(t, admin);
     const a = await t.track(1);
     await t.call("POST", "/api/admin/playlists/tracks/add", admin, { id, trackIds: [a] });
-    await t.library.remove([a], Date.now(), Date.now());
+    await new SqlTrashStore(t.db).add([a], Date.now());
     expect((await t.db.query("SELECT 1 FROM playlist_tracks")).rows).toEqual([]);
   });
 

@@ -45,12 +45,34 @@ test("the open playlists save only when changed, and unsaved ticks are asked abo
   await page.route("**/api/modules/requests/playlists", (route) => route.fulfill({ json: { ok: true, playlists: [{ id: "p1", name: "Morning mix", open: false }] } }));
   await openPage(page, "/admin/settings/modules", { width: 1280 }, "light");
   await page.getByText("Song requests settings").click();
-  const save = page.getByRole("button", { name: "Save playlists" });
-  await expect(save).toBeDisabled();
+  const save = page.getByRole("button", { name: "Save changes" });
+  await expect(page.getByRole("checkbox", { name: "Morning mix" })).toBeVisible();
+  await expect(save).toHaveCount(0);
   await page.getByRole("checkbox", { name: "Morning mix" }).click();
   await expect(save).toBeEnabled();
   await page.getByRole("navigation", { name: "Main" }).first().getByRole("link", { name: "Overview" }).click();
   await expect(page.getByRole("dialog", { name: "Leave without saving?" })).toBeVisible();
+});
+
+test("two changed forms share one bar, and its button saves both", async ({ page }) => {
+  await signedIn(page);
+  const station = await stub(page, ["requests"]);
+  const sent: unknown[] = [];
+  await page.route("**/api/modules/requests/playlists", (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { ok: true, playlists: [{ id: "p1", name: "Morning mix", open: false }] } });
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ json: { ok: true } });
+  });
+  await openPage(page, "/admin/settings/modules", { width: 1280 }, "light");
+  await page.getByText("Song requests settings").click();
+  await page.getByRole("checkbox", { name: "Morning mix" }).click();
+  await page.getByRole("switch", { name: "Song requests" }).click();
+  const save = page.getByRole("button", { name: "Save changes" });
+  await expect(save).toHaveCount(1);
+  await save.click();
+  await expect.poll(() => sent.length).toBe(1);
+  await expect.poll(() => station.enabled).toEqual([]);
+  await expect(save).toHaveCount(0);
 });
 
 test("the module switches go back to the shipped state, all off", async ({ page }) => {

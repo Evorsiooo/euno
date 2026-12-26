@@ -11,7 +11,10 @@ for (const screen of SCREENS) {
     for (const theme of THEMES) {
       for (const width of [375, 1280]) {
         await show(page, screen, width, theme);
-        const picture = () => page.screenshot({ animations: "disabled", caret: "hide" });
+        // The caret is hidden once, up front. Playwright's own way restyles every box for each picture, and the repaint
+        // can round a button corner a shade differently.
+        await page.addStyleTag({ content: "* { caret-color: transparent !important; }" });
+        const picture = () => page.screenshot({ animations: "disabled", caret: "initial" });
         const first = await picture();
         await page.waitForTimeout(1_200);
         expect((await picture()).equals(first), `${screen.path} changed by itself at ${width}px, ${theme}`).toBe(true);

@@ -7,3 +7,11 @@
 # The embedded player may be framed by any site.
 /embed
   ! Content-Security-Policy
+
+# Built files carry a hash of their content in the name, so a browser may use its copy without asking first.
+# Without this Cloudflare has the browser check each one on every visit. Not for a year and not "immutable": a
+# file that is missing here is answered with index.html (the single-page fallback, which the Worker never sees), and
+# such a copy must be able to heal. https://developers.cloudflare.com/workers/static-assets/headers/ and
+# https://developers.cloudflare.com/workers/static-assets/routing/single-page-application/ (read 2026-12-26)
+/assets/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000

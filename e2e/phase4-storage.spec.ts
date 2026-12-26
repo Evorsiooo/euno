@@ -33,7 +33,7 @@ test("shows what is used, tests the connection and saves a new cap", async ({ pa
   await expect(page.getByText("Could not connect. Check the details and try again.")).toBeVisible();
   const limits = page.getByRole("form", { name: "Storage limits" });
   await limits.getByLabel("Stop uploading at (GB)").fill("8.5");
-  await limits.getByRole("button", { name: "Save changes" }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   expect(sent).toEqual([{ targetId: "primary" }, { ...settings, primarySoftCapBytes: 8_500_000_000 }]);
 });
@@ -50,7 +50,7 @@ test("the number of added storages can be changed with no main storage", async (
   const limits = page.getByRole("form", { name: "Storage limits" });
   await expect(limits.getByLabel("Stop uploading at (GB)")).toHaveCount(0);
   await limits.getByLabel("Most storages that can be added").fill("8");
-  await limits.getByRole("button", { name: "Save changes" }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   expect(sent).toEqual([{ ...settings, maxAddedTargets: 8 }]);
 });
@@ -99,9 +99,9 @@ test("an added storage is saved from the bar that appears once something changes
   });
   await openPage(page, "/admin/settings/storage", { width: 375 }, "light");
   const form = page.getByRole("form", { name: "Settings for Second" });
-  await expect(form.getByRole("button", { name: "Save changes" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(0);
   await form.getByLabel("Stop uploading at (GB)").fill("7");
-  await form.getByRole("button", { name: "Save changes" }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
   await expect(form.getByText("Saved.", { exact: true })).toBeVisible();
   expect(sent).toEqual([{ targetId: "added-1", softCapBytes: 7_000_000_000, enabled: true }]);
 });

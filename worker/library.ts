@@ -1,7 +1,7 @@
 import { logError } from "./http/log";
-import { SqlLibraryStore } from "../platform/adapters/library";
+import { SqlLibraryStore, SqlTrashStore } from "../platform/adapters/library";
 import { SqlPlaylistStore } from "../platform/adapters/playlists";
-import { type LibraryStore, type ObjectStorage, type PlaylistStore, type Track, type TrackCues, type TrackEdit } from "../platform/contracts";
+import { type LibraryStore, type ObjectStorage, type PlaylistStore, type Track, type TrackCues, type TrackEdit, type TrashStore } from "../platform/contracts";
 import { SETTINGS_GROUPS } from "../platform/settings";
 import type { AppServices } from "./app";
 import { lookUpAlbum } from "./catalogLookup";
@@ -10,12 +10,14 @@ import type { LibraryRuntime } from "./routes/library";
 
 interface LibraryDeps {
   readonly store: LibraryStore;
-  /** Null when no object storage is set up: tracks can be edited but their audio cannot be removed. */
+  /** Where removed tracks go. */
+  readonly trash: Pick<TrashStore, "add">;
+  /** Null when no object storage is set up: tracks can be edited but not heard. */
   readonly storage: ObjectStorage | null;
-  readonly settings: () => Promise<{ readonly listPageSize: number; readonly maxTagLength: number; readonly maxBulkTracks: number; readonly searchMaxLength: number; readonly uploadLinkSeconds: number }>;
+  readonly settings: () => Promise<{ readonly listPageSize: number; readonly maxTagLength: number; readonly maxBulkTracks: number; readonly searchMaxLength: number }>;
   readonly log: (detail: string) => void;
-  /** Takes away the cover pictures of removed tracks. Null when no storage is set up. */
-  readonly pictures: Pick<PictureService, "removeMany" | "urls"> | null;
+  /** The cover pictures. Null when no storage is set up. */
+  readonly pictures: Pick<PictureService, "urls"> | null;
   /** For the Playlists column. */
   readonly playlists: Pick<PlaylistStore, "namesForTracks" | "inJingleMode">;
   readonly now: () => number;
@@ -90,25 +92,8 @@ export function makeLibraryRuntime(deps: LibraryDeps): LibraryRuntime {
     async coverUrls(ids: readonly string[]) {
       return (await deps.pictures?.urls("track_cover", ids)) ?? new Map();
     },
-    async remove(ids: readonly string[]) {
-      // A retry waits until no upload link made before the delete can still write the same file.
-      const now = deps.now();
-      const unused = await deps.store.remove(ids, now, now + (await deps.settings()).uploadLinkSeconds * 1_000);
-      // Covers first: audio that is not removed here is tried again later, a cover is not.
-      await deps.pictures?.removeMany("track_cover", ids);
-      const gone: string[] = [];
-      for (const object of unused) {
-        if (deps.storage === null) continue;
-        try {
-          await deps.storage.delete(object.targetId, object.objectKey);
-          gone.push(object.storedObjectId);
-        } catch (error) {
-          // The track is already gone; the clean-up sweep tries the audio again.
-          deps.log(`library: could not remove stored audio: ${error instanceof Error ? error.message : "unknown_error"}`);
-        }
-      }
-      await deps.store.forgetObjects(gone);
-    },
+    // Removing moves to the trash (`worker/trash.ts`): nothing here deletes audio.
+    remove: (ids: readonly string[]) => deps.trash.add(ids, deps.now()),
   };
 }
 
@@ -123,6 +108,7 @@ export function createLibraryRuntime(services: AppServices, pictures: LibraryDep
   };
   const runtime = makeLibraryRuntime({
     store: new SqlLibraryStore(services.usage.database),
+    trash: new SqlTrashStore(services.usage.database),
     playlists: new SqlPlaylistStore(services.usage.database),
     now: () => Date.now(),
     storage: services.storage ?? null,
