@@ -31,7 +31,7 @@ export function NowStrip({ shows, timeZone, nowMs, today, onOpenStudio }: NowStr
       {[current, next].some((airing) => airing !== null && airing.show.djs.length > 0) ? (
         <Button variant="strong" onClick={onOpenStudio}>
           <Icon name="mic" />
-          Open Studio
+          Open Live
         </Button>
       ) : null}
     </Strip>

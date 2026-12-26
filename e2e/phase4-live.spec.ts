@@ -91,7 +91,6 @@ test.describe("Live page", () => {
     const mock = fresh({ role: "admin" });
     await open(page, mock);
     await goLive(page);
-    await page.getByRole("link", { name: "Admin" }).click();
     await page.getByRole("link", { name: "Library" }).click();
     await expect(page.getByText("Track 59")).toBeAttached();
     await page.mouse.wheel(0, 1500);

@@ -56,7 +56,9 @@ export function createUserAdminRoutes<TBindings>(services?: AccountRouteServices
           ...(input.role === undefined ? {} : { role: input.role }),
           ...(input.after === undefined ? {} : { afterUsername: input.after }),
         });
-        return noStore(Response.json({ ok: true, users: page.users, next: page.next }));
+        const pictures = await services?.resolveImages?.(bindings)?.urls("avatar", page.users.map((user) => user.id));
+        const users = page.users.map((user) => ({ ...user, pictureUrl: pictures?.get(user.id) ?? null }));
+        return noStore(Response.json({ ok: true, users, next: page.next }));
       },
     }),
     defineRoute({

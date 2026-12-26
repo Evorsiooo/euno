@@ -110,7 +110,7 @@ test.describe("Voice settings page", () => {
 
   test("no provider shows the empty state", async ({ page }) => {
     await open(page, fresh({ providers: [], voice: { ...fresh().voice, priority: [] } }));
-    await expect(page.getByText("DJs can talk live once a voice service is set up under Voice services, below.")).toBeVisible();
+    await expect(page.getByText("DJs can talk live once a voice service is set up under Voice services, above.")).toBeVisible();
   });
 
   test("a failed load shows a plain error with Try again, which works", async ({ page }) => {

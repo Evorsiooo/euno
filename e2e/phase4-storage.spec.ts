@@ -31,8 +31,7 @@ test("shows what is used, tests the connection and saves a new cap", async ({ pa
   await expect(page.getByText("2.3 GB used of 10 GB, estimated by Euno.")).toBeVisible();
   await page.getByRole("button", { name: "Test connection" }).click();
   await expect(page.getByText("Could not connect. Check the details and try again.")).toBeVisible();
-  const limits = page.getByRole("form", { name: "Storage limits" });
-  await limits.getByLabel("Stop uploading at (GB)").fill("8.5");
+  await page.getByLabel("Stop uploading at (GB)").fill("8.5");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   expect(sent).toEqual([{ targetId: "primary" }, { ...settings, primarySoftCapBytes: 8_500_000_000 }]);
@@ -47,9 +46,8 @@ test("says when there is no storage", async ({ page }) => {
 test("the number of added storages can be changed with no main storage", async ({ page }) => {
   const sent = await mock(page, []);
   await openPage(page, "/admin/settings/storage", { width: 1280 }, "light");
-  const limits = page.getByRole("form", { name: "Storage limits" });
-  await expect(limits.getByLabel("Stop uploading at (GB)")).toHaveCount(0);
-  await limits.getByLabel("Most storages that can be added").fill("8");
+  await expect(page.getByLabel("Stop uploading at (GB)")).toHaveCount(0);
+  await page.getByLabel("Most storages that can be added").fill("8");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   expect(sent).toEqual([{ ...settings, maxAddedTargets: 8 }]);
@@ -66,6 +64,8 @@ test("adds a storage, keeps what was typed when refused, and clears it once save
     return route.fulfill({ status, contentType: "application/json", body: JSON.stringify({ ok: status === 200 }) });
   });
   await openPage(page, "/admin/settings/storage", { width: 375 }, "light");
+  const open = page.getByRole("button", { name: "Add storage" }).first();
+  await open.click();
   const form = page.getByRole("form", { name: "Add storage" });
   await form.getByRole("button", { name: "Add storage" }).click();
   await expect(form.getByText("Fill in every field.")).toBeVisible();
@@ -76,7 +76,8 @@ test("adds a storage, keeps what was typed when refused, and clears it once save
   await expect(form.getByLabel("Bucket", { exact: true })).toHaveValue("media");
   status = 200;
   await form.getByRole("button", { name: "Add storage" }).click();
-  await expect(form.getByText("Saved.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await open.click();
   await expect(form.getByLabel("Bucket", { exact: true })).toHaveValue("");
   expect(sent[1]).toMatchObject({ name: "Second", softCapBytes: 10_000_000_000, secretAccessKey: "private" });
 });

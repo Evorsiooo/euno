@@ -245,7 +245,7 @@ describe("session read, change password and account rules", () => {
     const cookie = await setupAdmin(t, "Boss");
     const res = await get(t, "/api/auth/session", cookie);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, user: { username: "boss", role: "admin" } });
+    expect(await res.json()).toEqual({ ok: true, user: { id: expect.any(String) as string, username: "boss", role: "admin", pictureUrl: null } });
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect((await get(t, "/api/auth/session")).status).toBe(401);
   });
@@ -274,6 +274,26 @@ describe("session read, change password and account rules", () => {
     const short = await t.send("/api/auth/change-password", { currentPassword: PASSWORD, newPassword: "x" }, cookie);
     expect((await short.json<{ error: { code: string } }>()).error.code).toBe("INVALID_INPUT");
     expect((await t.send("/api/auth/sign-in", { username: "admin", password: PASSWORD })).status).toBe(200);
+  });
+
+  it("changes one's own name only with the current password, and never to a taken one", async () => {
+    const t = build();
+    const cookie = await setupAdmin(t);
+    expect((await t.send("/api/admin/users", { username: "other", password: PASSWORD, role: "dj" }, cookie)).status).toBe(200);
+    expect((await t.send("/api/auth/change-name", { username: "newname", currentPassword: PASSWORD })).status).toBe(401);
+    const vague = { ok: false, error: { code: "CHANGE_FAILED", message: "Change failed." } };
+    for (const body of [
+      { username: "newname", currentPassword: "not the password" },
+      { username: "OTHER", currentPassword: PASSWORD },
+    ]) {
+      const res = await t.send("/api/auth/change-name", body, cookie);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual(vague);
+    }
+    expect((await t.send("/api/auth/change-name", { username: "no spaces", currentPassword: PASSWORD }, cookie)).status).toBe(400);
+    expect((await t.send("/api/auth/change-name", { username: "NewName", currentPassword: PASSWORD }, cookie)).status).toBe(200);
+    expect((await t.send("/api/auth/sign-in", { username: "admin", password: PASSWORD })).status).toBe(401);
+    expect((await t.send("/api/auth/sign-in", { username: "newname", password: PASSWORD })).status).toBe(200);
   });
 
   it("reports a person signed in from another site by role only, and a deleted account as signed out", async () => {

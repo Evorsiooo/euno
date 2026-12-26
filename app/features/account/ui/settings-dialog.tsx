@@ -58,7 +58,7 @@ function PictureForm({ id, url }: { id: string; url: string | null }) {
   );
 }
 
-const NAME_WORDS = { saved: "Saved.", taken: "That name is taken.", invalid: "Check the new name. It may be too short, or use letters that are not allowed.", refused: "Could not change the name. Check your password and try again.", failed: "Could not save. Try again." } as const;
+const NAME_WORDS = { saved: "Saved.", invalid: "Check the new name. It may be too short, or use letters that are not allowed.", refused: "Could not change the name. Check your password, or try another name.", failed: "Could not save. Try again." } as const;
 type NameResult = keyof typeof NAME_WORDS | null;
 
 async function changeName(username: string, currentPassword: string): Promise<Exclude<NameResult, null>> {
@@ -67,7 +67,6 @@ async function changeName(username: string, currentPassword: string): Promise<Ex
     if (response.ok) return "saved";
     const body: unknown = await response.json().catch(() => null);
     const code = field(body, "error", "code");
-    if (code === "USERNAME_TAKEN") return "taken";
     return code === "INVALID_INPUT" ? "invalid" : code === "CHANGE_FAILED" ? "refused" : "failed";
   } catch {
     return "failed";
@@ -144,7 +143,7 @@ function PasswordForm() {
 }
 
 const THEMES: readonly (readonly [OwnTheme, string, string])[] = [
-  [null, "As the station", "What the station starts everyone on."],
+  [null, "Same as the station", "Follows the choice the station makes for everyone."],
   ["light", "Light", "Always light."],
   ["dark", "Dark", "Always dark."],
 ];
