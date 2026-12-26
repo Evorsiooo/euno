@@ -99,9 +99,9 @@ test("an added storage is saved from the bar that appears once something changes
   });
   await openPage(page, "/admin/settings/storage", { width: 375 }, "light");
   const form = page.getByRole("form", { name: "Settings for Second" });
-  await expect(form.getByRole("button", { name: "Save changes" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(0);
   await form.getByLabel("Stop uploading at (GB)").fill("7");
-  await form.getByRole("button", { name: "Save changes" }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
   await expect(form.getByText("Saved.", { exact: true })).toBeVisible();
   expect(sent).toEqual([{ targetId: "added-1", softCapBytes: 7_000_000_000, enabled: true }]);
 });
