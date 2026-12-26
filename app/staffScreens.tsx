@@ -12,7 +12,7 @@ const AdvancedScreen = later(() => import("./features/advanced-settings/ui/advan
 const StudioDefaultsScreen = later(() => import("./features/advanced-settings/ui/studio-defaults-screen").then((m) => m.StudioDefaultsScreen));
 const HistoryScreen = later(() => import("./features/history/ui/history-screen").then((m) => m.HistoryScreen));
 const LimitsScreen = later(() => import("./features/limits/ui/limits-screen").then((m) => m.LimitsScreen));
-const StorageScreen = later(() => import("./features/storage/ui/storage-screen").then((m) => m.StorageScreen));
+const StoragePage = later(() => import("./widgets/storage-page").then((m) => m.StoragePage));
 const ModulesPage = later(() => import("./widgets/modules-page").then((m) => m.ModulesPage));
 const ListenersPage = later(() => import("./widgets/listeners-page").then((m) => m.ListenersPage));
 const AudioCheckScreen = later(() => import("./features/studio/ui/audio-check-screen").then((m) => m.AudioCheckScreen));
@@ -46,6 +46,11 @@ const StudioReplaysRoute = addressed(ReplaysScreen);
 /** The Admin schedule; the address holds the view, the day and the open show. */
 function ScheduleRoute() {
   return <ScheduleScreen search={useSearch()} onNavigate={navigate} onOpenStudio={() => navigate("/studio")} />;
+}
+
+/** Storage; the address says whether its backups are shown. */
+function StorageRoute() {
+  return <StoragePage search={useSearch()} onNavigate={navigate} />;
 }
 
 /** The Library; the address holds its search, filter and open track. */
@@ -87,7 +92,7 @@ const SCREENS: Readonly<Record<string, () => ReactNode>> = {
   "/admin/settings/studio-defaults": () => <StudioDefaultsScreen />,
   "/admin/settings/modules": () => <ModulesPage />,
   "/admin/listeners": () => <ListenersPage />,
-  "/admin/settings/storage": () => <StorageScreen />,
+  "/admin/settings/storage": () => <StorageRoute />,
   "/admin/settings/limits": () => <LimitsScreen />,
 };
 

@@ -176,10 +176,10 @@ function Body() {
 }
 
 /** The Admin "Storage" settings page (ux-spec 6.4). */
-export function StorageScreen() {
+export function StorageScreen({ onBackups }: { onBackups: () => void }) {
   return (
     <>
-      <TopBar title="Storage" />
+      <TopBar title="Storage" end={<Button onClick={onBackups}>Backups</Button>} />
       <div className="min-w-0 p-3 tablet:p-6">
         <Body />
       </div>

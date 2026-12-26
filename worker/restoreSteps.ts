@@ -1,0 +1,115 @@
+import type { Row } from "../platform/adapters/backup/databaseCopy";
+import type { StepContext } from "./backupContext";
+import { getJson, listKey, manifestKey, pieceKey, poolKey, type ListedFile, type Manifest, type RestoreWork } from "./backupLayout";
+
+/**
+ * One small piece of a restore: check the backup, empty the tables, write the rows back, then look for each file and
+ * bring back the ones the backup holds. Writing a piece twice gives the same result.
+ */
+
+/** A backup this version cannot read: trying again would not help. */
+export class CannotRestore extends Error {}
+
+/** How many missing files are named. The count covers the rest. */
+const NAMED = 100;
+
+async function manifestOf(context: StepContext, work: RestoreWork): Promise<Manifest> {
+  context.spend(1);
+  const manifest = await getJson<Manifest>(context.bucket, manifestKey(work.id));
+  if (manifest === null) throw new CannotRestore("That backup is not there any more.");
+  return manifest;
+}
+
+async function check(context: StepContext, work: RestoreWork): Promise<void> {
+  const manifest = await manifestOf(context, work);
+  const applied = new Set(await context.state.appliedMigrations());
+  if (manifest.version !== 1 || manifest.migrations.some((tag) => !applied.has(tag))) throw new CannotRestore("That backup is from a newer version. Update the site first.");
+  await context.tables.clear(await context.tables.tables(), work.keepUser);
+  work.phase = "rows";
+}
+
+async function rows(context: StepContext, work: RestoreWork): Promise<void> {
+  const manifest = await manifestOf(context, work);
+  const piece = manifest.pieces[work.piece];
+  if (piece === undefined) {
+    work.phase = "files";
+    await context.storage?.refresh?.(true);
+    return;
+  }
+  // A table this version no longer has is skipped.
+  if ((await context.tables.tables()).includes(piece.table)) {
+    context.spend(1);
+    const found = await getJson<Row[]>(context.bucket, pieceKey(work.id, work.piece));
+    if (found === null) throw new CannotRestore("That backup is not complete.");
+    await context.tables.write(piece.table, found);
+  }
+  work.piece += 1;
+}
+
+async function reachable(context: StepContext, target: string, file: ListedFile): Promise<boolean> {
+  context.spend(1);
+  try {
+    return (await context.storage?.head(target, file.key))?.bytes === file.bytes;
+  } catch {
+    // A storage that is gone or refuses holds nothing as far as a restore can tell.
+    return false;
+  }
+}
+
+async function bringBack(context: StepContext, file: ListedFile): Promise<boolean> {
+  const storage = context.storage;
+  if (storage === null || !file.copied) return false;
+  context.spend(2);
+  const bytes = await context.bucket.get(poolKey(file.key));
+  if (bytes === null) return false;
+  const target = await storage.selectWritableTarget(bytes.byteLength);
+  const link = await storage.createPresignedPut({ targetId: target.targetId, key: file.key, contentType: file.contentType, maxBytes: bytes.byteLength, expiresInSeconds: 600, ifNoneMatchStar: false });
+  const sent = await context.fetchFn(link.uploadUrl, { method: "PUT", headers: { "content-type": file.contentType }, body: bytes as Uint8Array<ArrayBuffer> });
+  await sent.body?.cancel();
+  if (!sent.ok) throw new Error(`restoring a file answered ${sent.status}`);
+  await context.state.moveFile(file.id, target.targetId);
+  return true;
+}
+
+/** Where it should be, then every other storage, then the backup's own copy. */
+async function findFile(context: StepContext, file: ListedFile): Promise<boolean> {
+  if (await reachable(context, file.target, file)) return true;
+  for (const { targetId } of (await context.storage?.listTargets()) ?? []) {
+    if (targetId === file.target || !(await reachable(context, targetId, file))) continue;
+    await context.state.moveFile(file.id, targetId);
+    return true;
+  }
+  return bringBack(context, file);
+}
+
+async function files(context: StepContext, work: RestoreWork): Promise<void> {
+  const manifest = await manifestOf(context, work);
+  if (work.list >= manifest.lists) {
+    work.phase = "done";
+    return;
+  }
+  context.spend(1);
+  const listed = (await getJson<ListedFile[]>(context.bucket, listKey(work.id, work.list))) ?? [];
+  // As many as this step has room for; the list is read again next time.
+  do {
+    const file = listed[work.at];
+    if (file === undefined) break;
+    if (!(await findFile(context, file))) {
+      work.missing += 1;
+      const name = await context.state.songName(file.id);
+      if (name !== null && work.names.length < NAMED) work.names.push(name);
+    }
+    work.at += 1;
+  } while (context.left > 0);
+  if (work.at >= listed.length) {
+    work.list += 1;
+    work.at = 0;
+  }
+}
+
+const PHASES = { check, rows, files } as const;
+
+export async function restorePiece(context: StepContext, work: RestoreWork): Promise<RestoreWork> {
+  if (work.phase !== "done") await PHASES[work.phase](context, work);
+  return work;
+}

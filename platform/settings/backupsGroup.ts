@@ -1,0 +1,22 @@
+import { defineGroup, int } from "./fields";
+import { choice } from "./fieldsMore";
+
+/** Backups (ADR 0002). Starting values, not product rules. */
+export const BACKUPS_GROUP = defineGroup("backups", "admin", {
+  /** Hours between backups made by themselves. 0 makes none. */
+  everyHours: int(24, 0, 720),
+  /** Finished backups kept; older ones are removed. */
+  keep: int(7, 1, 365),
+  /** `full` copies every file; `light` leaves song audio in the storages it is already in. */
+  preset: choice<"light" | "full">("light", ["light", "full"]),
+  /** Most outside requests one step makes. Cloudflare's free plan allows 50 in one request. */
+  requestsPerStep: int(30, 6, 5_000),
+  /** Database rows or files listed in one piece of a backup. */
+  rowsPerPiece: int(200, 10, 2_000),
+  /** While something is under way, a visit moves it on at most this often. */
+  visitSeconds: int(20, 1, 3_600),
+  /** A step that has not finished in this time may be taken over. */
+  stepSeconds: int(60, 10, 900),
+  /** Steps that may fail in a row before the work is given up. */
+  attempts: int(5, 1, 100),
+});

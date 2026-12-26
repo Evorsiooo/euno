@@ -28,6 +28,7 @@ import { createStudioCohostRoutes, type StudioCohostRouteServices } from "./stud
 import { createUpdatesRoutes, type UpdatesRouteServices } from "./updates";
 import { createAdminUsageRoutes, type UsageRouteServices } from "./usage";
 import { createTrashRoutes, type TrashRouteServices } from "./trash";
+import { createBackupRoutes, type BackupRouteServices } from "./backups";
 
 export type { FinishItem, FinishResult, StartFile, StartResult, UploadRouteServices, UploadRuntime } from "./libraryUpload";
 export type { ScheduleRouteServices, ScheduleRuntime } from "./schedule";
@@ -38,6 +39,7 @@ export type { PlaylistRouteServices, PlaylistRuntime } from "./playlists";
 export type { AuditRouteServices, AuditRuntime } from "./audit";
 export type { HistoryRouteServices, HistoryRuntime } from "./history";
 export type { TrashRouteServices, TrashRuntime } from "./trash";
+export type { BackupRouteServices, BackupRuntime } from "./backups";
 export type { StorageRouteServices, StorageAdminRuntime } from "./storage";
 export type { AccountRouteServices, AccountRuntime } from "./accounts";
 export type { ExternalAuthRouteServices, ExternalAuthRuntime } from "./externalAuth";
@@ -70,6 +72,7 @@ export interface WorkerRouteServices<TBindings>
     StorageRouteServices<TBindings>,
     LibraryRouteServices<TBindings>,
     TrashRouteServices<TBindings>,
+    BackupRouteServices<TBindings>,
     PlaylistRouteServices<TBindings>,
     UploadRouteServices<TBindings>,
     ScheduleRouteServices<TBindings>,
@@ -104,6 +107,7 @@ export function createApiRoutes<TBindings>(
     ...createStorageRoutes<TBindings>(services),
     ...createSetupRoutes<TBindings>(services),
     ...createTrashRoutes<TBindings>(services),
+    ...createBackupRoutes<TBindings>(services),
     ...createLibraryRoutes<TBindings>(services),
     ...createPlaylistRoutes<TBindings>(services),
     ...createLibraryUploadRoutes<TBindings>(services),

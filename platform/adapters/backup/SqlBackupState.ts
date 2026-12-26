@@ -1,0 +1,134 @@
+import type { BackupStorageRecord } from "../../contracts/backup";
+import type { Database, StorageTargetId } from "../../contracts";
+
+/** A stored file, with what the backup needs to know about it. */
+export interface FileRow {
+  readonly id: string;
+  readonly key: string;
+  readonly target: StorageTargetId;
+  readonly bytes: number;
+  readonly contentType: string;
+  /** Audio of a song, in the Library or in the trash. */
+  readonly song: boolean;
+}
+
+export interface JobRow {
+  readonly state: string | null;
+  readonly lastStartedUtcMs: number;
+  readonly lastFinishedUtcMs: number | null;
+  readonly lastError: string | null;
+}
+
+const EMPTY: JobRow = { state: null, lastStartedUtcMs: 0, lastFinishedUtcMs: null, lastError: null };
+
+/** What the backup code keeps and looks up in the app database. */
+export class SqlBackupState {
+  constructor(private readonly db: Database) {}
+
+  async storage(): Promise<BackupStorageRecord | null> {
+    const row = (await this.db.query<Record<string, string>>("SELECT * FROM backup_storage WHERE id = 'main'")).rows[0];
+    return row === undefined ? null : { endpointUrl: row.endpoint_url ?? "", region: row.region ?? "", bucket: row.bucket ?? "", accessKeyId: row.access_key_id ?? "", secretSealed: row.secret_sealed ?? "" };
+  }
+
+  /** A new storage holds none of the files copied to the old one. */
+  async setStorage(record: BackupStorageRecord | null): Promise<void> {
+    await this.db.batch([
+      { sql: "DELETE FROM backup_storage", params: [] },
+      { sql: "DELETE FROM backup_files", params: [] },
+      { sql: "UPDATE backup_job SET state_json = NULL, last_error = NULL, last_started_utc_ms = 0, last_finished_utc_ms = NULL", params: [] },
+      ...(record === null
+        ? []
+        : [{ sql: "INSERT INTO backup_storage (id, endpoint_url, region, bucket, access_key_id, secret_sealed) VALUES ('main', ?, ?, ?, ?, ?)", params: [record.endpointUrl, record.region, record.bucket, record.accessKeyId, record.secretSealed] }]),
+    ]);
+  }
+
+  async job(): Promise<JobRow> {
+    const row = (await this.db.query<Record<string, string | number | null>>("SELECT * FROM backup_job WHERE id = 'job'")).rows[0];
+    if (row === undefined) return EMPTY;
+    return {
+      state: row.state_json === null ? null : String(row.state_json),
+      lastStartedUtcMs: Number(row.last_started_utc_ms),
+      lastFinishedUtcMs: row.last_finished_utc_ms === null ? null : Number(row.last_finished_utc_ms),
+      lastError: row.last_error === null ? null : String(row.last_error),
+    };
+  }
+
+  private async ensureJob(): Promise<void> {
+    await this.db.execute("INSERT INTO backup_job (id, last_started_utc_ms, lease_until_utc_ms) VALUES ('job', 0, 0) ON CONFLICT(id) DO NOTHING");
+  }
+
+  /** `false` while another request works on the job. */
+  async lease(now: number, until: number): Promise<boolean> {
+    await this.ensureJob();
+    return (await this.db.query("UPDATE backup_job SET lease_until_utc_ms = ? WHERE id = 'job' AND lease_until_utc_ms <= ? RETURNING id", [until, now])).rows.length > 0;
+  }
+
+  async release(): Promise<void> {
+    await this.db.execute("UPDATE backup_job SET lease_until_utc_ms = 0 WHERE id = 'job'");
+  }
+
+  /** `false` when something is already under way. */
+  async begin(state: string, now: number): Promise<boolean> {
+    await this.ensureJob();
+    return (await this.db.query("UPDATE backup_job SET state_json = ?, last_started_utc_ms = ?, last_error = NULL WHERE id = 'job' AND state_json IS NULL RETURNING id", [state, now])).rows.length > 0;
+  }
+
+  /** Saves progress, unless the job was cancelled meanwhile: then `false`. */
+  async save(state: string): Promise<boolean> {
+    return (await this.db.query("UPDATE backup_job SET state_json = ? WHERE id = 'job' AND state_json IS NOT NULL RETURNING id", [state])).rows.length > 0;
+  }
+
+  async end(outcome: { readonly error: string } | { readonly finishedAt: number }): Promise<void> {
+    if ("error" in outcome) await this.db.execute("UPDATE backup_job SET state_json = NULL, last_error = ? WHERE id = 'job'", [outcome.error]);
+    else await this.db.execute("UPDATE backup_job SET state_json = NULL, last_error = NULL, last_finished_utc_ms = ? WHERE id = 'job'", [outcome.finishedAt]);
+  }
+
+  async cancel(): Promise<void> {
+    await this.db.execute("UPDATE backup_job SET state_json = NULL WHERE id = 'job'");
+  }
+
+  async appliedMigrations(): Promise<readonly string[]> {
+    // A database set up by hand (in tests) has no record.
+    if ((await this.db.query("SELECT 1 AS present FROM sqlite_master WHERE name = 'schema_migrations'")).rows.length === 0) return [];
+    return (await this.db.query<{ tag: string }>("SELECT tag FROM schema_migrations ORDER BY tag")).rows.map((row) => row.tag);
+  }
+
+  /** Stored files after `after` (an id), in id order. */
+  async files(after: string, limit: number): Promise<readonly FileRow[]> {
+    const found = await this.db.query<{ id: string; object_key: string; target_id: string; bytes: number; content_type: string; song: number }>(
+      "SELECT o.id, o.object_key, o.target_id, o.bytes, o.content_type, (EXISTS (SELECT 1 FROM tracks t WHERE t.stored_object_id = o.id) OR EXISTS (SELECT 1 FROM track_trash x WHERE x.stored_object_id = o.id)) AS song FROM stored_objects o WHERE o.id > ? ORDER BY o.id LIMIT ?",
+      [after, limit],
+    );
+    return found.rows.map((row) => ({ id: row.id, key: row.object_key, target: row.target_id, bytes: Number(row.bytes), contentType: row.content_type, song: Number(row.song) === 1 }));
+  }
+
+  async copied(key: string): Promise<boolean> {
+    return (await this.db.query("SELECT object_key FROM backup_files WHERE object_key = ?", [key])).rows.length > 0;
+  }
+
+  async markCopied(key: string, backupId: string): Promise<void> {
+    await this.db.execute("INSERT INTO backup_files (object_key, last_backup_id) VALUES (?, ?) ON CONFLICT(object_key) DO UPDATE SET last_backup_id = excluded.last_backup_id", [key, backupId]);
+  }
+
+  /** Copied files no kept backup uses: their newest backup is one of `dropped`. */
+  async unused(dropped: readonly string[], limit: number): Promise<readonly string[]> {
+    if (dropped.length === 0) return [];
+    const found = await this.db.query<{ object_key: string }>(`SELECT object_key FROM backup_files WHERE last_backup_id IN (${dropped.map(() => "?").join(", ")}) LIMIT ?`, [...dropped, limit]);
+    return found.rows.map((row) => row.object_key);
+  }
+
+  async forgetCopied(key: string): Promise<void> {
+    await this.db.execute("DELETE FROM backup_files WHERE object_key = ?", [key]);
+  }
+
+  /** A restored file's row now says which storage really holds it. */
+  async moveFile(id: string, target: StorageTargetId): Promise<void> {
+    await this.db.execute("UPDATE OR IGNORE stored_objects SET target_id = ? WHERE id = ?", [target, id]);
+  }
+
+  /** What a stored file is called, for the list of what a restore could not find. */
+  async songName(fileId: string): Promise<string | null> {
+    const row = (await this.db.query<{ title: string; artist: string }>("SELECT title, artist FROM tracks WHERE stored_object_id = ?", [fileId])).rows[0];
+    return row === undefined ? null : [row.artist, row.title].filter(Boolean).join(" - ");
+  }
+}
