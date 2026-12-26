@@ -4,6 +4,8 @@ export type ListedModule = {
   readonly name: string;
   readonly description: string;
   readonly requires: readonly string[];
+  /** What it can reach, in plain words, shown before it is switched on. */
+  readonly uses?: string;
 };
 
 /** `id` and everything it needs, or everything that needs it. */

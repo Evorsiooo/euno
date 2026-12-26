@@ -107,13 +107,16 @@ function adminRoutes<TBindings>(context: ModuleContext): readonly RegisteredRout
   ];
 }
 
-export function createLyricsModule(provider: LyricsProvider): ServerModule {
+/** `source` is given the module's own way to connect, which reaches only what the manifest lists. */
+export function createLyricsModule(source: (fetcher: ModuleContext["fetchPublic"]) => LyricsProvider): ServerModule {
   return {
     manifest,
     settings: lyricsSettings,
     migrations: MIGRATIONS,
-    routes: <TBindings>(context: ModuleContext) => [listenerRoute<TBindings>(context, provider), ...adminRoutes<TBindings>(context)],
+    routes: <TBindings>(context: ModuleContext) => [listenerRoute<TBindings>(context, source(context.fetchPublic)), ...adminRoutes<TBindings>(context)],
   };
 }
 
-export const lyricsServerModule = createLyricsModule(lrclibProvider((url, init) => fetch(url, init)));
+export const lyricsServerModule = createLyricsModule(lrclibProvider);
+
+export default lyricsServerModule;

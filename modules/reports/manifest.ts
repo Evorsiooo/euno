@@ -9,6 +9,7 @@ export const reportsModuleManifest: ModuleManifest = {
   description: "Lets listeners report a problem with what they hear.",
   requires: [],
   capabilities: ["public.write", "admin.manage"],
+  needs: ["library.read"],
   apiPrefix: "/api/modules/reports",
   uiSlots: [
     { slotId: "player.belowControls", componentId: "report", title: "Something wrong?", order: 90 },

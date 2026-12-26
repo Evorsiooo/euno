@@ -9,6 +9,8 @@ export const chatModuleManifest: ModuleManifest = {
   description: "Lets listeners and DJs write to each other.",
   requires: [],
   capabilities: ["public.read", "public.write", "studio.panel", "admin.manage"],
+  needs: ["people.names"],
+  appCalls: ["/api/auth/session"],
   apiPrefix: "/api/modules/chat",
   uiSlots: [
     { slotId: "station.homeBlock", componentId: "listener", title: "Chat", order: 30 },

@@ -8,6 +8,15 @@ import type { RegisteredRoute, RouteAudit, RouteRuntimeDeps } from "./http/defin
  * The account's rights are cut down to the actor's scopes before the route sees them.
  */
 
+/**
+ * What no module may do in anybody's name, whatever it asks for: reach backups at all, or empty the trash, change
+ * where files are kept, or switch modules on and off. A route added for one of these goes under these paths.
+ */
+const NEVER = /^\/api\/admin\/backups/;
+const ONLY_READ = /^\/api\/admin\/(trash|storage|settings\/(modules|storage|trash|backups))/;
+
+export const closedToModules = (method: string, path: string): boolean => NEVER.test(path) || (method !== "GET" && ONLY_READ.test(path));
+
 /** Stands for the account until the route re-reads it. It carries no rights of its own. */
 const placeholder = (userId: string): SessionPrincipal => ({
   ...makePrincipal({ userId, role: "listener", channels: { kind: "channels", channelIds: [] }, issuedAtUtcMs: Date.now(), expiresAtUtcMs: Date.now() + 60_000 }),
@@ -33,6 +42,7 @@ export function createModuleApi<TBindings>(
       if (principal !== null) await (by === "person" ? recordPerson : record)?.(principal, entry);
     },
     call: async (bindings, actor, { method, origin, path, input = {} }) => {
+      if (closedToModules(method, path)) return { status: 403, body: null };
       const route = routes().find((candidate) => candidate.method === method && candidate.path === path);
       if (route === undefined) return { status: 404, body: null };
       const url = new URL(path, origin);

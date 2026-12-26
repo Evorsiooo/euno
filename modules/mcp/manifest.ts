@@ -8,6 +8,8 @@ export const mcpManifest = {
   description: "Let an AI app such as Claude or ChatGPT run the station for you, with the rights you allow it.",
   requires: [],
   capabilities: ["admin.manage"],
+  needs: ["library.read", "queue", "people.names", "people.act"],
+  connects: ["*"],
   apiPrefix: "/api/modules/mcp",
   uiSlots: [
     { slotId: "admin.tab", componentId: "connections", title: "Connected apps", order: 90 },

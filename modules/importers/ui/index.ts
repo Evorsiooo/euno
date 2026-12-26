@@ -8,3 +8,5 @@ export const importersClientModule: ClientModule = {
     keys: () => import("./keys").then((m) => m.AccessKeys),
   },
 };
+
+export default importersClientModule;

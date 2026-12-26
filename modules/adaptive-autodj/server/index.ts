@@ -20,3 +20,5 @@ export const adaptiveAutoDjServerModule: ServerModule = {
     return { wrap: (selector) => weighted(selector, scores, weighting) };
   },
 };
+
+export default adaptiveAutoDjServerModule;

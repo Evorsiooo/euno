@@ -181,3 +181,5 @@ export const importersServerModule: ServerModule = {
   settings: importersSettings,
   routes: <TBindings,>(context: ModuleContext) => [...keyRoutes<TBindings>(context), ...uploadRoutes<TBindings>(context)],
 };
+
+export default importersServerModule;

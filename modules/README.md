@@ -6,6 +6,38 @@ Each module's numbers are on the same page. The values below are what a new stat
 
 `npm run build:no-modules` builds the app without any of them.
 
+## Add a module
+
+1. Get the module's folder. It holds `manifest.ts`, `server/` and `ui/`, and its name is the module's id.
+2. Put it in `modules/` in your copy of the station. On GitHub's website: open `modules`, choose **Add file**, then **Upload files**, drag the folder in and commit ([GitHub's guide](https://docs.github.com/en/repositories/working-with-files/managing-files/adding-a-file-to-a-repository), read 2026-12-26). Or copy it on your computer, commit and push.
+3. Redeploy. On Cloudflare, a repository connected to Workers Builds redeploys on each push ([Cloudflare's guide](https://developers.cloudflare.com/workers/ci-cd/builds/), read 2026-12-26; not yet tried on a copy made by the deploy button). Otherwise deploy as you did the first time. In a container, build the image again.
+4. In **Admin, Settings, Modules**, read what it can use, switch it on and save.
+
+No file needs editing. If the build refuses the module, its log names the file and the reason, and nothing new goes live. To remove a module, delete its folder and redeploy; its data stays in the database.
+
+## What a module can and cannot do
+
+A module gets its own database tables and only what its manifest asks for. The Modules page lists this before you switch it on. Every host enforces the same limits:
+
+| Always | Only if its manifest asks |
+|---|---|
+| Keeps its own tables and settings | Read songs, playlists, replays and play history (never change them) |
+| Reads the station's name and looks | Add songs and playlists, or take songs off the air |
+| Answers under its own address | Add songs to what plays next; bring people into live voice |
+| Draws in its own places on screen | See account names, or act as any account |
+| | Connect to the sites it names, or to addresses you type |
+
+It is not given: other tables (accounts, passwords, settings, stored files), the file storage, the host's secrets or the sign-in cookie. It cannot call the routes for backups, or the ones that empty the trash, change storage or switch modules. Its screens cannot be laid over the rest of the page with styles. `npm run build` also refuses module files that reach for these some other plain way.
+
+**What these limits do not stop.** A module's code runs inside your station, so only add modules from someone you trust.
+
+- Someone who sets out to can hide what their code does from the build check, and then read the host's secrets or connect anywhere.
+- A module's screens run in the page of whoever is looking. On an admin's screen it can do what that admin can.
+- A module that asks to act as any account can do nearly everything an admin can.
+- Its code is loaded even while it is switched off, and a broken one can stop the whole station. Redeploy without it.
+
+If a module gets in your way on screen, open the page with `?modules=off` at the end of the address. No module draws until you load a page without it, so you can sign in and switch it off.
+
 ## Likes (`reactions`)
 
 Listeners like or dislike the track playing, or a replay. Admins see the counts in the Library. Jingles cannot be voted on.

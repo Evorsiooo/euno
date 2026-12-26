@@ -210,3 +210,13 @@
 :root[data-embed-pending] main {
   background: transparent;
 }
+
+/* A module's own place (app/widgets/module-slot). Containment makes even `position: fixed` stay inside it and clips
+   what spills out; the matching padding and margin leave room for focus rings. */
+.module-box {
+  contain: layout paint;
+  isolation: isolate;
+  min-width: 0;
+  margin: -4px;
+  padding: 4px;
+}

@@ -9,3 +9,5 @@ export const chatClientModule: ClientModule = {
     muted: () => import("./muted-list").then((m) => m.MutedList),
   },
 };
+
+export default chatClientModule;

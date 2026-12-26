@@ -2,7 +2,7 @@ import type { ModuleManifest, ModuleUiSlotContribution, UiSlotId } from "./types
 
 /**
  * The rules every module list obeys, on the server and in the browser (ADR 0005). The lists
- * themselves are `server.ts` and `client.ts`; a module is added by one line in each.
+ * themselves are `server.ts` and `client.ts`, which find every folder in `modules/`.
  */
 
 const MODULE_ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
@@ -25,6 +25,9 @@ export function checkModules<M extends Listed>(modules: readonly M[]): readonly 
     const missing = manifest.requires.find((needed) => !seen.has(needed));
     if (missing !== undefined) throw new Error(`Module ${id} needs ${missing} listed before it`);
     seen.add(id);
+    // Nothing may widen what a module asks for after the app has read it.
+    Object.values(manifest).forEach(Object.freeze);
+    Object.freeze(manifest);
   }
   return modules;
 }

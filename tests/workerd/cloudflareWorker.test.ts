@@ -1,8 +1,10 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { build } from "esbuild";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestHarness } from "wrangler";
+import { moduleList } from "../../scripts/module-list.mjs";
 
 /**
  * The Cloudflare host in the real Workers runtime, with its local database, storage and Durable
@@ -12,12 +14,16 @@ import { createTestHarness } from "wrangler";
 const assets = mkdtempSync(path.join(tmpdir(), "euno-assets-"));
 writeFileSync(path.join(assets, "index.html"), "<!doctype html><title>test page</title>");
 
+// Wrangler bundles with esbuild, which cannot find the module folders by itself, so bundle that step first.
+const bundled = path.join(assets, "..", `${path.basename(assets)}-worker.mjs`);
+await build({ entryPoints: ["hosts/cloudflare/worker.ts"], outfile: bundled, bundle: true, format: "esm", target: "es2022", external: ["cloudflare:*", "node:*"], conditions: ["workerd", "worker"], plugins: [moduleList] });
+
 const server = createTestHarness({
   workers: [
     {
       config: {
         name: "euno-workerd-test",
-        main: "./hosts/cloudflare/worker.ts",
+        main: bundled,
         compatibility_date: "2026-11-23",
         compatibility_flags: ["nodejs_compat"],
         vars: { R2_PUBLIC_URL: "https://files.example.test", SETUP_CODE: "a setup code" },
@@ -39,6 +45,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await server.close();
   rmSync(assets, { recursive: true, force: true });
+  rmSync(bundled, { force: true });
 });
 
 describe("Cloudflare host in workerd", () => {

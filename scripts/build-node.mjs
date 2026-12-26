@@ -1,4 +1,5 @@
 import { build } from "esbuild";
+import { moduleList } from "./module-list.mjs";
 
 /**
  * Bundles the Node host (`hosts/node/server.ts`) into one file, `dist/node/server.mjs`, so the
@@ -13,6 +14,6 @@ await build({
   format: "esm",
   target: "node22",
   external: ["@libsql/client"],
-  define: { __EUNO_MODULES_ENABLED__: "true" },
+  plugins: [moduleList],
   logLevel: "info",
 });

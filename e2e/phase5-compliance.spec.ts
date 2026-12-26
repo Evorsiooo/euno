@@ -43,6 +43,8 @@ async function reports(page: Page, width: number, theme: "light" | "dark"): Prom
   await openPage(page, "/admin/settings/modules", { width }, theme);
   await page.getByText("Legal settings", { exact: true }).click();
   await expect(page.getByRole("button", { name: "Download report" })).toBeVisible();
+  // Opening it may scroll; the layout check reads the page from the top, where the pinned title bar covers nothing.
+  await page.evaluate(() => window.scrollTo(0, 0));
 }
 
 /** The Library's own row checkboxes are narrower than a touch target on a wide screen; they are not part of this module. */

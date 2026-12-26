@@ -1,5 +1,5 @@
 import type { TrackSelector } from "../core";
-import type { AuditAction, Coordinator, Database, FinishItem, FinishResult, JoinDescriptor, ObjectStorage, Permission, PlayedTrack, PlaylistDraft, RoomMember, SessionPrincipal, StartFile, StartResult } from "../platform/contracts";
+import type { AuditAction, Database, FinishItem, FinishResult, JoinDescriptor, Permission, PlayedTrack, PlaylistDraft, RoomMember, SessionPrincipal, StartFile, StartResult } from "../platform/contracts";
 import type { RateLimitValue, SettingsGroup } from "../platform/settings/fields";
 import type { CoordinatorRateLimitPolicy, RegisteredRoute } from "../worker/http/defineRoute";
 import type { ModuleManifest } from "./types";
@@ -70,14 +70,14 @@ export interface ModuleApi {
   record(actor: ModuleActor, entry: { readonly action: AuditAction; readonly target: string | null }, by?: "person"): Promise<void>;
 }
 
-/** What the app hands a module's routes. A module reaches nothing else. */
+/**
+ * What the app hands a module's code. Each module gets its own, cut down to its manifest's `needs` and `connects`
+ * (`worker/moduleAccess.ts`): the database reaches only its own tables, and the rest throws unless asked for.
+ */
 export interface ModuleContext {
   readonly database: Database;
-  readonly coordinator: Coordinator;
   /** Null when no voice service is set up. */
   readonly voice: ModuleVoice | null;
-  /** Null when the host has no object storage. */
-  readonly storage: ObjectStorage | null;
   /**
    * A short-lived key for whoever sent a request: a hash of their network address that changes every
    * day (ADR 0004; the address itself is never given to a module). Anything that must last longer
