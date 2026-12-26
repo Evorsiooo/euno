@@ -26,6 +26,8 @@ import { createConnectedApp, hostOnly } from "../../worker/connections";
 import { importLegacyStorage, legacyLeftovers, legacyS3Storage } from "../../worker/legacyStorage";
 import { createPublicFetch } from "./publicFetch";
 import { createMemoryResponseCache } from "./responseCache";
+import { createServerInstaller } from "./install/serverInstaller";
+import type { Database } from "../../platform/contracts";
 import { createNodeDisk, databaseFile, readPlacement } from "./storage";
 
 /**
@@ -46,6 +48,8 @@ export interface NodeRuntime {
 export interface NodeRuntimeOptions {
   readonly fetchFn?: typeof fetch;
   readonly log?: (detail: string) => void;
+  /** Stops the process for `scripts/serve.mjs` to start it again. */
+  readonly restart?: () => void;
 }
 
 /** Set by `server.ts` from the connection (or from the deployer's trusted proxy header), never from the visitor. */
@@ -66,6 +70,12 @@ function readDatabase(source: ConfigSource): { url: string; authToken?: string }
 function makeDatabaseFolder(url: string): void {
   const file = databaseFile(url);
   if (file !== null) mkdirSync(path.dirname(file), { recursive: true });
+}
+
+/** Only under `npm run serve`, which restarts after an install and undoes one that will not start. */
+function selfInstall(source: ConfigSource, database: Database, restart: (() => void) | undefined): Pick<AppServices, "installer"> {
+  const root = source.EUNO_ROOT?.trim() || null;
+  return root === null || restart === undefined ? {} : { installer: (running) => createServerInstaller({ root, database, running, restart }) };
 }
 
 export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntimeOptions = {}): Promise<NodeRuntime> {
@@ -149,6 +159,7 @@ export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntim
       responseCache,
       ...(disk === null ? {} : { storageFetch: disk.fetch }),
       connectionsChanged,
+      ...selfInstall(source, database, options.restart),
     };
     latest = services;
     return createApp(services, connected);

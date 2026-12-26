@@ -1,3 +1,4 @@
+import { declaredBodyTooLarge } from "./httpPolicy";
 /**
  * The steps `defineRoute` runs around every handler: error answers, input parsing with the body
  * cap, the rate limit and cache headers. Kept apart so `defineRoute.ts` stays small.
@@ -208,6 +209,16 @@ export async function storeAnswer<TBindings>(deps: RouteRuntimeDeps<TBindings>, 
 /** What the route's own code is handed: the real bindings and request, unless the caller stands something in. */
 export function handedTo<TBindings>(seen: (() => { readonly bindings: TBindings; readonly request: Request }) | undefined, bindings: TBindings, request: Request) {
   return seen === undefined ? { bindings, request } : seen();
+}
+
+/** A route with its own larger cap is measured later, once the caller is known. */
+export function tooLargeAsDeclared(route: { readonly method: HttpMethod; readonly bodyLimit?: unknown }, request: Request, usual: number): boolean {
+  return route.bodyLimit === undefined && declaredBodyTooLarge(route.method, request, usual);
+}
+
+/** The usual cap, or a route's own larger one for somebody signed in. */
+export async function bodyCapOf<TBindings>(own: ((bindings: TBindings) => Promise<number>) | undefined, bindings: TBindings, principal: SessionPrincipal | null, usual: number): Promise<number> {
+  return own === undefined || principal === null ? usual : Math.max(usual, await own(bindings));
 }
 
 /** Reads a copy of the body, under the same size cap, for a route that decides from it whether a check is needed. */
