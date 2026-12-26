@@ -7,3 +7,9 @@
 # The embedded player may be framed by any site.
 /embed
   ! Content-Security-Policy
+
+# Built files carry a hash of their content in the name, so a browser may keep them and never ask again.
+# Without this Cloudflare has the browser check each one on every visit.
+# https://developers.cloudflare.com/workers/static-assets/headers/ (read 2026-12-26)
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

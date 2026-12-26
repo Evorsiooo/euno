@@ -1,41 +1,96 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "./button";
 import { ResultNotice, type SaveResult } from "./result-notice";
 import { useUnsavedForm } from "./unsaved";
 
-type Props = { dirty: boolean; saving: boolean; result: SaveResult; blocked?: boolean; describedBy?: string; onDiscard: () => void };
+type Props = {
+  dirty: boolean;
+  saving: boolean;
+  result: SaveResult;
+  blocked?: boolean;
+  describedBy?: string;
+  onDiscard: () => void;
+  /** The screen already asks before it is left with this form unsaved, so it is not asked a second time. */
+  guarded?: boolean;
+};
+
+/** What one form on the page has told the bar. */
+type Part = Props & { submit: () => void };
+
+const parts = new Map<object, Part>();
+const listeners = new Set<() => void>();
+let version = 0;
+const changed = () => {
+  version += 1;
+  listeners.forEach((listener) => listener());
+};
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
 
 /**
- * A form with this bar counts as unsaved while `dirty` (see `UnsavedPrompt`).
- *
- * The one way a settings form is saved: a bar that appears once something has changed and stays in view at the foot of
- * the window, with the way back beside the way forward. What the last save came to is said right above it, so it is seen
- * wherever the page is scrolled. It goes last inside the form, so its button submits it.
+ * Put this inside every settings form. It draws nothing: it tells the one bar at the foot of the window (`SaveDock`)
+ * what the form holds, and the bar's "Save changes" submits each changed form. The form counts as unsaved while `dirty`
+ * (see `UnsavedPrompt`). The hidden button is what lets Enter still submit the form.
  */
-export function SaveBar({ dirty, saving, result, blocked = false, describedBy, onDiscard }: Props) {
-  useUnsavedForm(dirty);
-  const open = dirty || saving;
-  // "Saved." is about what was saved: once something is typed again it would contradict the bar.
-  const said = open && result === "saved" ? null : result;
+export function SaveBar(props: Props) {
+  useUnsavedForm(props.guarded !== true && props.dirty);
+  const button = useRef<HTMLButtonElement>(null);
+  const [key] = useState(() => ({}));
+  useLayoutEffect(() => {
+    parts.set(key, { ...props, submit: () => button.current?.form?.requestSubmit() });
+    changed();
+  });
+  useEffect(
+    () => () => {
+      parts.delete(key);
+      changed();
+    },
+    [key],
+  );
+  return props.dirty || props.saving ? <button ref={button} type="submit" hidden disabled={props.blocked === true || props.saving} /> : null;
+}
+
+/** A failure is said before a success, so one form's "Saved." never hides that another's did not. */
+function said(all: readonly Part[], open: readonly Part[]): SaveResult {
+  const results = all.map((part) => part.result);
+  if (results.includes("failed")) return "failed";
+  if (results.includes("invalid")) return "invalid";
+  return open.length === 0 && results.includes("saved") ? "saved" : null;
+}
+
+/**
+ * The one way settings are saved: a bar across the foot of the page, in the same place on every screen, that appears
+ * once something has changed. What the last save came to is said in it. Mounted once by the shell.
+ */
+export function SaveDock() {
+  useSyncExternalStore(subscribe, () => version, () => 0);
+  const all = [...parts.values()];
+  const open = all.filter((part) => part.dirty || part.saving);
+  const saving = open.some((part) => part.saving);
+  const blocked = open.find((part) => part.blocked === true);
+  const result = said(all, open);
+  const shown = open.length > 0 || result !== null;
   return (
-    // Stuck for the result too: after a save from high up the page it is still in view.
-    <div className={open || said !== null ? "sticky bottom-3 z-2 mt-4 flex min-w-0 flex-col items-center gap-2 *:max-w-full" : "flex flex-col"}>
+    <div className={shown ? "sticky bottom-0 z-2 flex min-w-0 flex-wrap items-center gap-2 border-t border-line bg-surface px-3 py-2 tablet:px-5" : "flex flex-col"}>
       {/* Always on the page, so that "Saved." arriving in it is announced. */}
-      <div aria-live="polite" className="max-w-full">
-        <ResultNotice result={said} />
+      <div aria-live="polite" className="mr-auto min-w-0">
+        <ResultNotice result={result} />
       </div>
-      {open ? (
-        <div role="group" aria-label="Unsaved changes" className="**:focus-visible:outline-ink-fg flex w-full min-w-0 flex-wrap items-center justify-end gap-2 rounded-surface bg-ink py-1.5 pr-1.5 pl-1.5 text-ink-fg shadow-overlay tablet:w-auto tablet:pl-4">
+      {open.length === 0 ? null : (
+        <div role="group" aria-label="Unsaved changes" className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
           {/* A phone has no room for the words beside the two buttons; they are still read out. */}
-          <span className="sr-only min-w-0 truncate font-medium tablet:not-sr-only tablet:mr-3">Unsaved changes</span>
-          <Button variant="quiet" className="mr-auto shrink-0 whitespace-nowrap text-ink-fg hover:bg-transparent hover:text-ink-fg hover:underline tablet:mr-0" onClick={onDiscard} disabled={saving} focusableWhenDisabled>
+          <span className="sr-only min-w-0 font-medium tablet:not-sr-only tablet:mr-auto">Unsaved changes</span>
+          <Button variant="quiet" className="shrink-0 whitespace-nowrap" onClick={() => open.forEach((part) => part.onDiscard())} disabled={saving} focusableWhenDisabled>
             Discard
           </Button>
-          <Button type="submit" variant="primary" className="shrink-0 whitespace-nowrap" disabled={saving || blocked} focusableWhenDisabled aria-describedby={describedBy}>
+          <Button variant="primary" className="shrink-0 whitespace-nowrap" onClick={() => open.filter((part) => part.dirty).forEach((part) => part.submit())} disabled={saving || blocked !== undefined} focusableWhenDisabled aria-describedby={blocked?.describedBy}>
             {saving ? "Saving" : "Save changes"}
           </Button>
         </div>
-      ) : null}
+      )}
     </div>
   );
 }

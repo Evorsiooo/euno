@@ -89,7 +89,7 @@ test.describe("playlists and the address", () => {
     await mockLibrary(page, mock);
     await openPage(page, `/admin/library?q=morn&jingle=no&track=${id(1)}`, { width: 1280, height: 800 }, "light");
     await expect(page.getByRole("searchbox", { name: "Search tracks" })).toHaveValue("morn");
-    await expect(page.getByRole("tab", { name: "Not jingles" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", { name: "Songs" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("region", { name: "Edit track" }).getByLabel("Title")).toHaveValue("Morning");
     await page.getByRole("region", { name: "Edit track" }).getByRole("button", { name: "Close" }).click();
     await expect(page).toHaveURL(/\?q=morn&jingle=no$/);

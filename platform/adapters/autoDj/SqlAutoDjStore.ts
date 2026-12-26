@@ -169,31 +169,32 @@ export class SqlAutoDjStore implements AutoDjStore {
 
   /**
    * Songs from a few random places in the library's id order, so the rows read follow `limit`, not the library's
-   * size (as long as most songs qualify). The CROSS JOIN makes SQLite look each song up in the few playlists by
-   * key instead of walking every playlist entry for every song.
+   * size (as long as most songs qualify). The places are read in one query, and a second one only when they came up
+   * short: each query is a round trip to the database, and a listener is waiting.
    */
   async librarySample(limit: number): Promise<readonly AutoDjTrackRow[]> {
     const wanted = Math.trunc(limit);
     const slice = Math.max(1, Math.ceil(wanted / LIBRARY_SLICES));
     const found = new Map<string, AutoDjTrackRow>();
-    for (let i = 0; i < LIBRARY_SLICES && found.size < wanted; i += 1) {
-      const pivot = this.pivot();
-      const ahead = await this.librarySlice(">=", pivot, slice);
-      const rest = ahead.length < slice ? await this.librarySlice("<", pivot, slice - ahead.length) : [];
-      for (const row of [...ahead, ...rest]) found.set(row.id, row);
-    }
-    // The places can overlap, above all in a small library: make up the number from the start of the order.
-    if (found.size < wanted) for (const row of await this.librarySlice(">=", "", wanted)) found.set(row.id, row);
+    const add = (rows: readonly AutoDjTrackRow[]) => rows.forEach((row) => found.set(row.id, row));
+    add(await this.librarySlices(Array.from({ length: LIBRARY_SLICES }, () => this.pivot()), slice));
+    // A place near the end of the order, or places that overlap (a small library): make up the number from the start.
+    if (found.size < wanted) add(await this.librarySlices([""], wanted));
     return [...found.values()].slice(0, wanted);
   }
 
-  private async librarySlice(compare: ">=" | "<", pivot: string, limit: number): Promise<readonly AutoDjTrackRow[]> {
-    const result = await this.db.query<TrackSqlRow>(
-      `SELECT '' AS playlist_id, 0 AS position, ${TRACK} FROM tracks t ${AUDIO} WHERE t.id ${compare} ? AND t.is_jingle = 0 AND NOT EXISTS (
+  /**
+   * Up to `limit` songs from each place on, in the library's id order. The CROSS JOIN makes SQLite look each song up
+   * in the few playlists by key instead of walking every playlist entry for every song.
+   */
+  private async librarySlices(pivots: readonly string[], limit: number): Promise<readonly AutoDjTrackRow[]> {
+    const one = `SELECT * FROM (SELECT '' AS playlist_id, 0 AS position, ${TRACK} FROM tracks t ${AUDIO} WHERE t.id >= ? AND t.is_jingle = 0 AND NOT EXISTS (
         SELECT 1 FROM playlists p CROSS JOIN playlist_tracks pt ON pt.playlist_id = p.id AND pt.track_id = t.id
         WHERE p.enabled = 1 AND p.mode IN ('once_per_x_songs', 'once_per_x_minutes')
-      ) ORDER BY t.id LIMIT ?`,
-      [pivot, limit],
+      ) ORDER BY t.id LIMIT ?)`;
+    const result = await this.db.query<TrackSqlRow>(
+      pivots.map(() => one).join(" UNION ALL "),
+      pivots.flatMap((pivot) => [pivot, limit]),
     );
     return result.rows.map(toRow);
   }

@@ -45,8 +45,9 @@ test("the open playlists save only when changed, and unsaved ticks are asked abo
   await page.route("**/api/modules/requests/playlists", (route) => route.fulfill({ json: { ok: true, playlists: [{ id: "p1", name: "Morning mix", open: false }] } }));
   await openPage(page, "/admin/settings/modules", { width: 1280 }, "light");
   await page.getByText("Song requests settings").click();
-  const save = page.getByRole("button", { name: "Save playlists" });
-  await expect(save).toBeDisabled();
+  const save = page.getByRole("button", { name: "Save changes" });
+  await expect(page.getByRole("checkbox", { name: "Morning mix" })).toBeVisible();
+  await expect(save).toHaveCount(0);
   await page.getByRole("checkbox", { name: "Morning mix" }).click();
   await expect(save).toBeEnabled();
   await page.getByRole("navigation", { name: "Main" }).first().getByRole("link", { name: "Overview" }).click();

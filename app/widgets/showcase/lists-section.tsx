@@ -7,7 +7,7 @@ import { NumberField } from "../../shared/ui/number-field";
 import { PictureField, type PictureChoice } from "../../shared/ui/picture-field";
 import { ResetDefaults } from "../../shared/ui/reset-defaults";
 import { ResultNotice } from "../../shared/ui/result-notice";
-import { SaveBar } from "../../shared/ui/save-bar";
+import { SaveBar, SaveDock } from "../../shared/ui/save-bar";
 import { Section } from "../../shared/ui/section";
 import { Strip } from "../../shared/ui/strip";
 import { Timetable, type TimetableColumn } from "../../shared/ui/timetable";
@@ -90,6 +90,7 @@ function Inputs() {
       <Case label="Save bar with a change waiting">
         <div className="min-w-0">
           <SaveBar dirty={false} saving result={null} onDiscard={nothing} />
+          <SaveDock />
         </div>
       </Case>
     </Group>

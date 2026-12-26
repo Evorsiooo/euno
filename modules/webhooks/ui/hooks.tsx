@@ -6,6 +6,7 @@ import { Button } from "../../../app/shared/ui/button";
 import { ConfirmDialog } from "../../../app/shared/ui/dialog";
 import { TextField } from "../../../app/shared/ui/field";
 import { Skeleton } from "../../../app/shared/ui/loading";
+import { SaveBar } from "../../../app/shared/ui/save-bar";
 import { SelectField } from "../../../app/shared/ui/select";
 import { Checkbox } from "../../../app/shared/ui/toggle";
 import { EVENT_LABELS, EVENTS, type Kind, type WebhookEvent } from "../events";
@@ -81,13 +82,16 @@ function Row({ entry, milestones, changed }: { entry: Address; milestones: boole
     <li aria-label={name} className="flex min-w-0 flex-col gap-2 border-b border-line py-3">
       <p className="font-semibold break-anywhere text-fg">{name}</p>
       <p className="text-caption break-anywhere text-fg-muted">{lastResult(entry)}</p>
-      <EventChoices chosen={events} onChange={setEvents} milestones={milestones} />
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          run(() => send(PATH, "PUT", { id: entry.id, events: [...events] }), () => "Saved.");
+        }}
+      >
+        <EventChoices chosen={events} onChange={setEvents} milestones={milestones} />
+        <SaveBar dirty={dirty} saving={busy && dirty} blocked={events.size === 0} result={null} onDiscard={() => setEvents(new Set(entry.events))} />
+      </form>
       <div className="flex min-w-0 flex-wrap gap-2">
-        {dirty ? (
-          <Button disabled={busy || events.size === 0} onClick={() => run(() => send(PATH, "PUT", { id: entry.id, events: [...events] }), () => "Saved.")}>
-            Save events
-          </Button>
-        ) : null}
         <Button disabled={busy} onClick={() => run(() => send(`${PATH}/test`, "POST", { id: entry.id }), (body) => (field(body, "delivered") === true ? "The test message arrived." : "The test message did not arrive. Check the address."))}>
           Send test
         </Button>

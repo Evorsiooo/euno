@@ -33,7 +33,7 @@ test("shows what is used, tests the connection and saves a new cap", async ({ pa
   await expect(page.getByText("Could not connect. Check the details and try again.")).toBeVisible();
   const limits = page.getByRole("form", { name: "Storage limits" });
   await limits.getByLabel("Stop uploading at (GB)").fill("8.5");
-  await limits.getByRole("button", { name: "Save changes" }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   expect(sent).toEqual([{ targetId: "primary" }, { ...settings, primarySoftCapBytes: 8_500_000_000 }]);
 });
@@ -50,7 +50,7 @@ test("the number of added storages can be changed with no main storage", async (
   const limits = page.getByRole("form", { name: "Storage limits" });
   await expect(limits.getByLabel("Stop uploading at (GB)")).toHaveCount(0);
   await limits.getByLabel("Most storages that can be added").fill("8");
-  await limits.getByRole("button", { name: "Save changes" }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   expect(sent).toEqual([{ ...settings, maxAddedTargets: 8 }]);
 });

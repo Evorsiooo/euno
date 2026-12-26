@@ -68,7 +68,7 @@ test.describe("edit", () => {
     await dialog.getByLabel("Intro ends").fill("4.5");
     await dialog.getByLabel("End", { exact: true }).fill("180");
     await dialog.getByRole("switch", { name: "Jingle" }).click();
-    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
     await expect(dialog.getByRole("status")).toHaveText("Changes saved.");
     expect(mock.posts[0]).toEqual({
       path: "/api/admin/library/edit",
@@ -84,13 +84,13 @@ test.describe("edit", () => {
     const dialog = await edit(page, "Morning");
     await dialog.getByLabel("Title").fill("  ");
     await dialog.getByLabel("Outro starts").fill("500");
-    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
     await expect(dialog.getByText("Give the track a title.")).toBeVisible();
     await expect(dialog.getByText("A cue point is after the end of the track.")).toBeVisible();
     await dialog.getByLabel("Title").fill("Morning");
     await dialog.getByLabel("Outro starts").fill("100");
     await dialog.getByLabel("Intro ends").fill("120");
-    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
     await expect(dialog.getByText("Cue points must not go backwards.")).toBeVisible();
     expect(mock.posts).toEqual([]);
   });
@@ -101,8 +101,8 @@ test.describe("edit", () => {
     const dialog = await edit(page, "Night");
     await dialog.getByLabel("Artist").fill("Bobby");
     mock.fail = { status: 400, code: "INVALID_INPUT" };
-    await dialog.getByRole("button", { name: "Save changes" }).click();
-    await expect(dialog.getByRole("button", { name: "Saving changes" })).toBeDisabled();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByRole("button", { name: "Saving" })).toBeDisabled();
     await page.keyboard.press("Enter");
     await expect(dialog.getByRole("alert")).toContainText("Check the title and the cue points.");
     await expect(dialog.getByLabel("Artist")).toHaveValue("Bobby");
@@ -114,7 +114,8 @@ test.describe("edit", () => {
     await open(page, mock);
     const dialog = await edit(page, "Night");
     mock.fail = { status: 404, code: "NOT_FOUND" };
-    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await dialog.getByLabel("Artist").fill("Bobby");
+    await page.getByRole("button", { name: "Save changes" }).click();
     await expect(dialog.getByRole("alert")).toHaveText("This track no longer exists.");
   });
 });
@@ -188,7 +189,7 @@ test.describe("layout and keyboard", () => {
         expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
         expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
         await page.keyboard.press("Escape");
-        await expect(panel.getByRole("button", { name: "Save changes" })).toHaveCount(0);
+        await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(0);
         await expect(page.getByRole("button", { name: `Edit ${long}` })).toBeFocused();
       });
     }
