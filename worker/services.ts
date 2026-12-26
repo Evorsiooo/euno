@@ -204,17 +204,23 @@ export interface CleanupRuntimeOptions {
 export function createCleanupServices(options: CleanupRuntimeOptions): CleanupServices {
   const settingsStore = new SqlCleanupSettingsStore(options.db, options.nowFn);
   const appSettings = options.settings;
+  const sweepExpired = createSweepRunner(options.db, options.storage);
+  // Jobs the app adds, by name, so building the app twice does not run one twice.
+  const tasks = new Map<string, () => Promise<unknown>>();
   const trigger = new CleanupTrigger({
     db: options.db,
     settings: settingsStore,
-    sweep: createSweepRunner(options.db, options.storage),
+    sweep: async (now, settings) => {
+      for (const [name, task] of tasks) await task().catch((error: unknown) => options.log(`${name} failed: ${error instanceof Error ? error.message : String(error)}`));
+      return sweepExpired(now, settings);
+    },
     ...(appSettings === undefined
       ? {}
       : { refreshMs: async () => (await appSettings.get("server")).cleanupRereadSeconds * 1_000 }),
     log: options.log,
     ...(options.nowFn === undefined ? {} : { nowFn: options.nowFn }),
   });
-  return { settingsStore, poke: () => trigger.poke(), invalidate: () => trigger.invalidate() };
+  return { settingsStore, poke: () => trigger.poke(), invalidate: () => trigger.invalidate(), register: (name, task) => void tasks.set(name, task) };
 }
 
 export interface ObjectStorageRuntimeOptions {

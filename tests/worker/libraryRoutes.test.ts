@@ -47,16 +47,15 @@ describe("Library routes", () => {
     expect(seen).toEqual(["Song 5", "Song 4", "Song 3", "Song 2", "Song 1"]);
   });
 
-  it("deletes the track and leaves the audio when no storage is set up", async () => {
+  it("moves the track to the trash and keeps its audio", async () => {
     const t = build(false);
     const admin = await adminCookie(t);
     const id = await t.track(1);
     expect((await t.call("POST", "/api/admin/library/delete", admin, { ids: [id] })).status).toBe(200);
     expect((await list(t, admin)).tracks).toEqual([]);
     expect(t.deleted).toEqual([]);
-    // The audio leaves the inventory and stays noted for the clean-up sweep.
-    expect((await t.db.query("SELECT id FROM stored_objects")).rows).toEqual([]);
-    expect((await t.db.query("SELECT id FROM pending_uploads")).rows).toHaveLength(1);
+    expect((await t.db.query("SELECT id FROM stored_objects")).rows).toHaveLength(1);
+    expect((await t.db.query("SELECT id FROM track_trash")).rows).toEqual([{ id }]);
   });
 
   it("searches title, artist and album in any case, treats % and _ as plain letters, and filters jingles", async () => {
@@ -142,27 +141,25 @@ describe("Library routes", () => {
     expect((await t.store.get(id))?.title).toBe("Song 1");
   });
 
-  it("removes the audio only when the last track that uses it is deleted", async () => {
+  it("removes the audio only when the last track that uses it is deleted for good", async () => {
     const t = build();
     const admin = await adminCookie(t);
     const a = await t.track(1);
     const b = await t.track(2, { storedObjectId: "obj-1" });
     const c = await t.track(3);
     expect((await t.call("POST", "/api/admin/library/delete", admin, { ids: [a] })).status).toBe(200);
+    expect((await t.call("POST", "/api/admin/trash/delete", admin, { ids: [a] })).status).toBe(200);
     expect(t.deleted).toEqual([]);
-    expect(
-      (
-        await t.call("POST", "/api/admin/library/delete", admin, {
-          ids: [b, c],
-        })
-      ).status,
-    ).toBe(200);
+    expect((await t.call("POST", "/api/admin/library/delete", admin, { ids: [b, c] })).status).toBe(200);
+    expect((await t.call("POST", "/api/admin/trash/delete", admin, { ids: [b, c] })).status).toBe(200);
     expect(t.deleted.sort()).toEqual(["main/audio/obj-1", "main/audio/obj-3"]);
     expect((await t.db.query("SELECT id FROM stored_objects")).rows).toEqual([]);
     expect((await list(t, admin)).tracks).toEqual([]);
     const audit = await (await t.call("GET", "/api/admin/audit", admin)).json<{ entries: { action: string; target: string }[] }>();
     expect(audit.entries.map((e) => [e.action, e.target])).toEqual([
+      ["trash.delete", "2"],
       ["library.track_delete", "2"],
+      ["trash.delete", "1"],
       ["library.track_delete", "1"],
     ]);
   });
@@ -177,6 +174,7 @@ describe("Library routes", () => {
     });
     expect(res.status).toBe(200);
     expect((await list(t, admin)).tracks).toEqual([]);
+    expect((await t.call("POST", "/api/admin/trash/delete", admin, { ids: [a] })).status).toBe(200);
     expect((await t.db.query("SELECT id FROM pending_uploads")).rows).toHaveLength(1);
   });
 

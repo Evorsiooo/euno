@@ -5,6 +5,7 @@ import type { MetricRegistry } from "../platform/adapters/usage/registry";
 import type { NewStoredObject, ObjectStorage, UploadStore, UsageCheckRequest, UsageDecision } from "../platform/contracts";
 import { SETTINGS_GROUPS } from "../platform/settings";
 import type { AppServices } from "./app";
+import type { Trash } from "./trash";
 import { cuesAreValid } from "./library";
 import type { FinishItem, FinishResult, StartFile, StartResult, UploadRuntime } from "./routes/libraryUpload";
 
@@ -21,6 +22,10 @@ interface UploadDeps {
     readonly metric: string;
     readonly provider: string;
   }[];
+  /** A trashed song uploaded again comes back instead of being stored twice. */
+  readonly restore?: (trackId: string) => Promise<unknown>;
+  /** When no storage can take `bytes`: frees space from the trash. True when something was freed. */
+  readonly makeRoom?: (bytes: number) => Promise<boolean>;
   readonly now: () => number;
   readonly newId: () => string;
   readonly log: (detail: string) => void;
@@ -79,7 +84,15 @@ export function makeUploadRuntime(deps: UploadDeps): UploadRuntime {
     async start(userId: string, files: readonly StartFile[]): Promise<readonly StartResult[]> {
       const settings = await deps.settings();
       try {
-        const known = new Map((await deps.store.findByHash([...new Set(files.map((file) => file.hash))])).map((object) => [object.hash, object.trackId ?? null]));
+        const known = new Map<string, string | null>();
+        for (const object of await deps.store.findByHash([...new Set(files.map((file) => file.hash))])) {
+          let trackId = object.trackId ?? null;
+          if (trackId === null && object.trashedTrackId != null && deps.restore !== undefined) {
+            await deps.restore(object.trashedTrackId);
+            trackId = object.trashedTrackId;
+          }
+          known.set(object.hash, trackId);
+        }
         const seen = new Set<string>();
         const verdicts = files.map((file): StartResult | null => {
           const refuse = (reason: Extract<StartResult, { status: "refused" }>["reason"]): StartResult => ({ hash: file.hash, status: "refused", reason });
@@ -113,14 +126,23 @@ export function makeUploadRuntime(deps: UploadDeps): UploadRuntime {
     },
   };
 
+  /** The storage a new file of `bytes` goes to, making room in the trash when all are full. */
+  async function targetFor(bytes: number) {
+    const select = () => deps.storage.selectWritableTarget(bytes).catch(() => null);
+    const first = await select();
+    if (first !== null || deps.makeRoom === undefined) return first;
+    try {
+      return (await deps.makeRoom(bytes)) ? await select() : null;
+    } catch (error) {
+      deps.log(`library: could not make room: ${error instanceof Error ? error.message : "unknown_error"}`);
+      return null;
+    }
+  }
+
   async function reserve(userId: string, file: StartFile, settings: UploadSettings): Promise<StartResult> {
     const contentType = AUDIO_CONTENT_TYPES[file.kind];
-    let target;
-    try {
-      target = await deps.storage.selectWritableTarget(file.bytes);
-    } catch {
-      return { hash: file.hash, status: "refused", reason: "storage_full" };
-    }
+    const target = await targetFor(file.bytes);
+    if (target === null) return { hash: file.hash, status: "refused", reason: "storage_full" };
     const key = audioObjectKey(file.hash, file.kind);
     try {
       const link = await deps.storage.createPresignedPut({
@@ -223,7 +245,7 @@ export function makeUploadRuntime(deps: UploadDeps): UploadRuntime {
 }
 
 /** Wires uploads to the app's own database, settings, usage limits and object storage. Null when no storage is set up. */
-export function createUploadRuntime(services: AppServices, log: (detail: string) => void = (detail) => logError("upload_error", detail)): UploadRuntime | null {
+export function createUploadRuntime(services: AppServices, trash?: Pick<Trash, "restore" | "makeRoom">, log: (detail: string) => void = (detail) => logError("upload_error", detail)): UploadRuntime | null {
   const storage = services.storage ?? null;
   if (storage === null) return null;
   const registry: MetricRegistry = services.usage.registry;
@@ -237,6 +259,7 @@ export function createUploadRuntime(services: AppServices, log: (detail: string)
         return SETTINGS_GROUPS.library.defaults;
       }
     },
+    ...(trash === undefined ? {} : { restore: (trackId: string) => trash.restore([trackId]), makeRoom: (bytes: number) => trash.makeRoom(bytes) }),
     checkUsage: (request) => services.usage.evaluator.check(request),
     sources: () => registry.list(),
     now: () => Date.now(),

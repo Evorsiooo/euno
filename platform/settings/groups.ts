@@ -28,6 +28,7 @@ import { ACCOUNTS_GROUP } from "./accountsGroup";
 import { AUDIT_GROUP } from "./auditGroup";
 import { EMBED_GROUP } from "./embedGroup";
 import { STORAGE_GROUP } from "./storageGroup";
+import { TRASH_GROUP } from "./trashGroup";
 import { LIBRARY_GROUP } from "./libraryGroup";
 import { PLAYLISTS_GROUP, ROTATION_GROUP } from "./playlistsGroup";
 import { PLAYER_GROUP, TAB_OWNERSHIP_GROUP } from "./playerGroup";
@@ -330,6 +331,7 @@ export const STUDIO_PROTOCOL_GROUP = defineGroup("studioProtocol", "public", {
 export const SETTINGS_GROUPS = {
   voice: VOICE_GROUP,
   rateLimits: RATE_LIMITS_GROUP,
+  trash: TRASH_GROUP,
   http: HTTP_GROUP,
   studioLease: STUDIO_LEASE_GROUP,
   playback: PLAYBACK_GROUP,

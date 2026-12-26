@@ -129,7 +129,7 @@ test.describe("delete", () => {
     await page.getByRole("button", { name: "Delete", exact: true }).click();
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toContainText("Delete 2 tracks?");
-    await expect(dialog).toContainText("This cannot be undone.");
+    await expect(dialog).toContainText("You can put them back from there");
     await expect(dialog.getByRole("button", { name: "Keep tracks" })).toBeFocused();
     await dialog.getByRole("button", { name: "Keep tracks" }).click();
     expect(mock.posts).toEqual([]);
