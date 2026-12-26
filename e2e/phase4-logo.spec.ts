@@ -22,8 +22,8 @@ test("a saved logo is uploaded and appears beside the station name", async ({ pa
     return json(route, step === "start" ? { ok: true, status: "stored" } : { ok: true, url: null });
   });
   await openPage(page, "/admin/settings/station", { width: 1280, height: 900 }, "light");
-  await page.getByLabel("Logo", { exact: true }).setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: PNG });
-  await page.getByRole("button", { name: "Save logo" }).click();
+  await page.getByLabel("Square logo", { exact: true }).setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: PNG });
+  await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   expect(calls).toEqual(["start", "attach"]);
   await expect(page.getByTestId("brand-row").locator("img")).toBeVisible();
@@ -33,7 +33,7 @@ test("a picture chosen and not saved is asked about before the page is left", as
   await page.route("**/api/station-settings", (route) => json(route, { ok: true, logoUrl: null, settings: {} }));
   await page.route("**/api/admin/settings/station", (route) => json(route, { ok: true, settings: { name: "Test FM", tagline: "", timeZone: "UTC", requestTimeoutSeconds: 15 } }));
   await openPage(page, "/admin/settings/station", { width: 1280, height: 900 }, "light");
-  await page.getByLabel("Logo", { exact: true }).setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: PNG });
+  await page.getByLabel("Square logo", { exact: true }).setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: PNG });
   await page.getByRole("navigation", { name: "Main" }).first().getByRole("link", { name: "Overview" }).click();
   await expect(page.getByRole("dialog", { name: "Leave without saving?" })).toBeVisible();
 });

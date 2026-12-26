@@ -1,24 +1,22 @@
 import { useSyncExternalStore } from "react";
 import {
-  DEFAULT_ACCENT_CHROMA,
-  DEFAULT_ACCENT_HUE,
   DEFAULT_CLIENT_REQUEST_TIMEOUT_SECONDS,
   DEFAULT_STATION_NAME,
   DEFAULT_STATION_TAGLINE,
   DEFAULT_STATION_TIME_ZONE,
   DEFAULT_THEME_CHOICE,
   DEFAULT_TYPE_CHOICE,
-  MAX_ACCENT_CHROMA,
-  MIN_ACCENT_LABEL_CONTRAST,
+  NO_THEME,
   THEME_CHOICES,
   TYPE_CHOICES,
-  accentLabelContrast,
   type ThemeChoice,
   type TypeChoice,
+  type ThemeColors,
 } from "../../../core";
 import { field } from "../session/json";
 import { requestLimit } from "../session/requestLimit";
 import { keepAnswer, keptAnswer } from "./kept";
+import { applyColors, colorsFromAnswer } from "./colors";
 import { applyScreenTimings } from "./timings";
 
 /** The station's public look and the browser's request time limit, from the public settings read. */
@@ -27,13 +25,15 @@ export type StationSettings = {
   readonly tagline: string;
   readonly timeZone: string;
   readonly requestTimeoutSeconds: number;
-  /** The accent colour (hue in degrees, chroma) and the theme the station starts people on. */
-  readonly accentHue: number;
-  readonly accentChroma: number;
+  /** The theme's changed colours, and whether the station starts people on light or dark. */
+  readonly colors: ThemeColors;
   readonly themeDefault: ThemeChoice;
   readonly typePreset: TypeChoice;
-  /** The uploaded station logo, or null. */
+  /** The uploaded station logos, each null when there is none: square and wide, with optional ones for dark mode. */
   readonly logoUrl: string | null;
+  readonly logoDarkUrl: string | null;
+  readonly wideLogoUrl: string | null;
+  readonly wideLogoDarkUrl: string | null;
   /** The ids of the optional modules the admin switched on. */
   readonly modules: readonly string[];
 };
@@ -44,11 +44,13 @@ export const STATION_FALLBACK: StationSettings = {
   tagline: DEFAULT_STATION_TAGLINE,
   timeZone: DEFAULT_STATION_TIME_ZONE,
   requestTimeoutSeconds: DEFAULT_CLIENT_REQUEST_TIMEOUT_SECONDS,
-  accentHue: DEFAULT_ACCENT_HUE,
-  accentChroma: DEFAULT_ACCENT_CHROMA,
+  colors: NO_THEME,
   themeDefault: DEFAULT_THEME_CHOICE,
   typePreset: DEFAULT_TYPE_CHOICE,
   logoUrl: null,
+  logoDarkUrl: null,
+  wideLogoUrl: null,
+  wideLogoDarkUrl: null,
   modules: [],
 };
 
@@ -64,21 +66,22 @@ function numberOr(value: unknown, min: number, max: number, fallback: number): n
 export function stationFromAnswer(body: unknown): StationSettings {
   const station = field(body, "settings", "station");
   const look = field(body, "settings", "appearance");
-  // The server already refuses an unreadable accent; the browser checks again so a bad or old cached answer cannot apply one.
-  const hue = numberOr(field(look, "accentHue"), 0, 360, STATION_FALLBACK.accentHue);
-  const chroma = numberOr(field(look, "accentChroma"), 0, MAX_ACCENT_CHROMA, STATION_FALLBACK.accentChroma);
-  const readable = accentLabelContrast(hue, chroma) >= MIN_ACCENT_LABEL_CONTRAST;
-  const logoUrl = field(body, "logoUrl");
+  const address = (name: string) => {
+    const url = field(body, name);
+    return typeof url === "string" ? url : null;
+  };
   const modules = field(body, "settings", "modules", "enabled");
   return {
     modules: Array.isArray(modules) ? modules.filter((id): id is string => typeof id === "string") : STATION_FALLBACK.modules,
-    logoUrl: typeof logoUrl === "string" ? logoUrl : null,
+    logoUrl: address("logoUrl"),
+    logoDarkUrl: address("logoDarkUrl"),
+    wideLogoUrl: address("wideLogoUrl"),
+    wideLogoDarkUrl: address("wideLogoDarkUrl"),
     name: textOr(field(station, "name"), STATION_FALLBACK.name),
     tagline: textOr(field(station, "tagline"), STATION_FALLBACK.tagline, true),
     timeZone: textOr(field(station, "timeZone"), STATION_FALLBACK.timeZone),
     requestTimeoutSeconds: numberOr(field(station, "requestTimeoutSeconds"), 1, Number.MAX_SAFE_INTEGER, STATION_FALLBACK.requestTimeoutSeconds),
-    accentHue: readable ? hue : STATION_FALLBACK.accentHue,
-    accentChroma: readable ? chroma : STATION_FALLBACK.accentChroma,
+    colors: colorsFromAnswer(field(look, "colors")),
     themeDefault: THEME_CHOICES.find((choice) => choice === field(look, "themeDefault")) ?? STATION_FALLBACK.themeDefault,
     typePreset: TYPE_CHOICES.find((choice) => choice === field(look, "typePreset")) ?? STATION_FALLBACK.typePreset,
   };
@@ -168,12 +171,10 @@ export function refreshStation(): void {
 }
 
 /**
- * Puts the station's accent colour and default theme on the page. Lightness stays fixed in the tokens, so any hue keeps
- * readable contrast (the server refuses one that does not). "System" leaves the theme to the person's device.
+ * Puts the station's theme colours, lettering and default light or dark on the page. "System" leaves the theme to the person's device.
  */
 export function applyAppearance(settings: StationSettings, root: HTMLElement = document.documentElement, ownTheme = false): void {
-  root.style.setProperty("--station-accent-hue", String(settings.accentHue));
-  root.style.setProperty("--station-accent-chroma", String(settings.accentChroma));
+  applyColors(root, settings.colors);
   if (settings.typePreset === DEFAULT_TYPE_CHOICE) delete root.dataset.type;
   else root.dataset.type = settings.typePreset;
   // The embedded player has a theme setting of its own.

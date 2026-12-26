@@ -4,11 +4,11 @@ Keep your own changes in the places below. Updates from the project do not touch
 
 ## Without code
 
-Admin settings cover the name, logo, tagline, accent colour, default theme, the Home blocks and their order, and custom links. Extra features are [modules](modules/README.md) you switch on there too.
+Admin settings cover the name, logos, tagline, theme colours for light and dark, default light or dark, the Home blocks and their order, and custom links. Extra features are [modules](modules/README.md) you switch on there too.
 
 ## Colour
 
-`app/styles/station.tokens.css` holds the accent hue and strength. Settings saved in Admin replace them.
+`app/styles/station.tokens.css` holds the accent hue and strength. They set the built-in theme's accent; a colour saved in Admin replaces it. The ready-made themes and `core/color/theme.ts` hold the same default green as hex.
 
 ## Your own styles
 

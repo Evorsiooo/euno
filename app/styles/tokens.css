@@ -35,6 +35,9 @@
   --color-side: light-dark(oklch(95% 0.006 90deg), oklch(15.5% 0.002 90deg));
   --color-surface-muted: light-dark(oklch(95.5% 0.006 90deg), oklch(24.5% 0.004 80deg));
 
+  /* The Admin side menu: a step darker than the Studio's, so the two are told apart at a glance. */
+  --color-side-admin: color-mix(in oklab, var(--color-side), var(--color-fg) 5%);
+
   /* Secondary and quiet buttons: surface fill, hover tone step. */
   --color-control: light-dark(oklch(100% 0 0deg), oklch(21% 0.004 80deg));
   --color-control-hover: light-dark(oklch(93.2% 0.01 90deg), oklch(29% 0.005 80deg));
@@ -48,7 +51,7 @@
      them); line-strong outlines inputs and passes 3:1. */
   --color-line: light-dark(oklch(91.5% 0.01 90deg), oklch(30.5% 0.005 80deg));
   --color-edge: light-dark(oklch(84.5% 0.012 90deg), oklch(37% 0.006 80deg));
-  --color-line-strong: light-dark(oklch(60% 0.012 90deg), oklch(60% 0.01 80deg));
+  --color-line-strong: light-dark(oklch(60% 0.012 90deg), oklch(54% 0.01 80deg));
   --color-focus: light-dark(oklch(22% 0.006 90deg), oklch(95% 0.006 90deg));
 
   /* The one station accent, used as a fill for the page's main action (as in the reference panel) and never as text. Green, so the "synced" signal is blue, not green. Checked

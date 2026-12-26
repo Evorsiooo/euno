@@ -44,6 +44,26 @@
     color-scheme: dark;
   }
 
+  /* The station's logo for the other mode stays away: the one made for dark shows only on dark, and the other only on light. */
+  .logo-dark,
+  :root[data-theme="dark"] .logo-light {
+    display: none;
+  }
+
+  :root[data-theme="dark"] .logo-dark {
+    display: block;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .logo-light {
+      display: none;
+    }
+
+    :root:not([data-theme="light"]) .logo-dark {
+      display: block;
+    }
+  }
+
   *,
   *::before,
   *::after {
@@ -65,6 +85,38 @@
   :focus-visible {
     outline: 0.125rem solid var(--color-focus);
     outline-offset: 0.125rem;
+  }
+}
+
+/* The open list of a dropdown in our own colours with a faint line, where the browser lets a page draw it (Chromium); the
+   others keep their own list. Elsewhere the list is the system's, which puts a light frame round it on dark. */
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+
+  select {
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  ::picker(select) {
+    border: 0.0625rem solid var(--color-line);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    color: var(--color-fg);
+    padding: 0.25rem;
+  }
+
+  select option {
+    min-height: var(--spacing-touch);
+    padding-inline: 0.5rem;
+    border-radius: var(--radius-control);
+  }
+
+  select option:is(:hover, :focus, :checked) {
+    background: var(--color-control-hover);
   }
 }
 

@@ -1,39 +1,43 @@
-import {
-  DEFAULT_ACCENT_CHROMA,
-  DEFAULT_ACCENT_HUE,
-  DEFAULT_HOME_BLOCKS,
-  DEFAULT_THEME_CHOICE,
-  DEFAULT_TYPE_CHOICE,
-  MAX_ACCENT_CHROMA,
-  MAX_HOME_LINKS,
-  MIN_ACCENT_LABEL_CONTRAST,
-  THEME_CHOICES,
-  TYPE_CHOICES,
-  accentLabelContrast,
-} from "../../core";
-import { defineGroup, num } from "./fields";
-import { choice, homeBlocks, linkList } from "./fieldsMore";
+import { DEFAULT_HOME_BLOCKS, DEFAULT_THEME_CHOICE, DEFAULT_TYPE_CHOICE, MAX_HOME_LINKS, THEME_CHOICES, TYPE_CHOICES, oklchToHex, themeProblems } from "../../core";
+import { z } from "zod";
+import { defineGroup, type SettingsGroup, type GroupValues } from "./fields";
+import { choice, homeBlocks, linkList, themeColors } from "./fieldsMore";
 
-/** True when the button label stays readable on the accent for this hue and strength. Exported for tests. */
-export function accentIsReadable(hue: number, chroma: number): boolean {
-  return accentLabelContrast(hue, chroma) >= MIN_ACCENT_LABEL_CONTRAST;
+const APPEARANCE_FIELDS = {
+  colors: themeColors(),
+  themeDefault: choice(DEFAULT_THEME_CHOICE, THEME_CHOICES),
+  typePreset: choice(DEFAULT_TYPE_CHOICE, TYPE_CHOICES),
+};
+
+const appearance = defineGroup("appearance", "public", APPEARANCE_FIELDS, (v) => themeProblems(v.colors).length === 0);
+
+/**
+ * A station saved before themes holds its accent as `accentHue` and `accentChroma` (fill lightness 74%, default hue 135,
+ * strength 0.165). It reads as a theme with that accent; any other unknown field is still refused.
+ */
+function accentColours(hue: unknown, chroma: unknown): object | null {
+  if (typeof hue !== "number" || typeof chroma !== "number" || (hue === 135 && chroma === 0.165)) return null;
+  const accent = oklchToHex(0.74, Math.min(0.17, Math.max(0, chroma)), hue);
+  return { light: { accent }, dark: { accent } };
+}
+
+function fromSavedAccent(input: unknown): unknown {
+  if (typeof input !== "object" || input === null || !("accentHue" in input || "accentChroma" in input)) return input;
+  const { accentHue: hue = 135, accentChroma: chroma = 0.165, ...rest } = input as Record<string, unknown>;
+  const own = (rest as { colors?: unknown }).colors;
+  const untouched = own === undefined || JSON.stringify(own) === JSON.stringify({ light: {}, dark: {} });
+  const colors = untouched ? accentColours(hue, chroma) : null;
+  return colors === null ? rest : { ...rest, colors };
 }
 
 /**
- * The station's look (ux-spec 6.2): the accent colour and the default theme. Public, because every page applies it. Lightness
- * stays fixed in the tokens; the label on the accent must stay readable, so a hue and chroma that fail it are refused.
+ * The station's look (ux-spec 6.2): its theme colours, the default light or dark, and the lettering. Public, because every
+ * page applies it. A theme whose text could not be read is refused.
  */
-export const APPEARANCE_GROUP = defineGroup(
-  "appearance",
-  "public",
-  {
-    accentHue: num(DEFAULT_ACCENT_HUE, 0, 360),
-    accentChroma: num(DEFAULT_ACCENT_CHROMA, 0, MAX_ACCENT_CHROMA),
-    themeDefault: choice(DEFAULT_THEME_CHOICE, THEME_CHOICES),
-    typePreset: choice(DEFAULT_TYPE_CHOICE, TYPE_CHOICES),
-  },
-  (v) => accentIsReadable(v.accentHue, v.accentChroma),
-);
+export const APPEARANCE_GROUP: SettingsGroup<GroupValues<typeof APPEARANCE_FIELDS>> = {
+  ...appearance,
+  schema: z.preprocess(fromSavedAccent, appearance.schema),
+};
 
 /** The Public Home's blocks and custom links (ux-spec 6.3). Public: the Home reads it. The Home itself is built in step 3. */
 export const HOMEPAGE_GROUP = defineGroup("homepage", "public", {
