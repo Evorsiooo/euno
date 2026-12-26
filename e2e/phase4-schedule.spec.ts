@@ -230,7 +230,9 @@ test.describe("public schedule", () => {
     await openPublic(page, publicShows);
     await expect(page.getByText("Times in your time zone: Europe/Paris")).toBeVisible();
     await expect(page.getByText(/On now/).filter({ visible: true })).toBeVisible();
-    // Wide screen: the week is a timetable, and a block opens the show's words.
+    // Wide screen: the lineup can be swapped for a timetable, where a block opens the show's words.
+    await page.getByRole("button", { name: "Week grid" }).click();
+    await expect(page).toHaveURL(/\/schedule\?view=week$/);
     await page.getByRole("button", { name: /^Morning Show, Monday 21 December, 09:30 to 11:00, on now$/ }).click();
     await expect(page.getByRole("dialog")).toContainText("Coffee and new music");
     await page.getByRole("button", { name: "Close" }).click();

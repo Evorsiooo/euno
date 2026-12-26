@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button, IconButton } from "../../../shared/ui/button";
-import { Group, Row, Rows } from "../../../shared/ui/group";
+import { Row, Rows } from "../../../shared/ui/group";
+import { PublicColumn, PublicSection, RoundPlay } from "../../../shared/ui/public-page";
+import { StationArt } from "../../../shared/ui/station-art";
 import { LoadingRows } from "../../../shared/ui/loading";
 import { Cover } from "../../../shared/ui/media";
 import { Slider } from "../../../shared/ui/slider";
 import { ErrorState } from "../../../shared/ui/states";
-import { TopBar } from "../../../shared/ui/top-bar";
 import { readReplay, type ReplayShow } from "../model/replayData";
 import { listedSongs } from "../model/timeline";
 import { replayPlayer, useReplayPlayer } from "../model/replayPlayer";
@@ -32,11 +33,9 @@ function Playing({ show, volume, onVolume, onBackToLive }: Controls) {
   const playing = mine && player.playing;
   const positionMs = mine ? player.positionMs : 0;
   return (
-    <div className="flex min-w-0 flex-col gap-3 rounded-surface border border-line bg-surface p-4">
-      <div className="flex min-w-0 flex-wrap items-center gap-3">
-        <Button variant="primary" size="primary" onClick={() => (playing ? replayPlayer.pause() : replayPlayer.play(show))}>
-          {playing ? "Pause" : "Play"}
-        </Button>
+    <div className="flex min-w-0 flex-col gap-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-4">
+        <RoundPlay pause={playing} onClick={() => (playing ? replayPlayer.pause() : replayPlayer.play(show))} />
         <span className="text-fg-muted tabular-nums">
           {lengthText(positionMs)} / {lengthText(show.durationMs)}
         </span>
@@ -59,7 +58,7 @@ function Tracks({ show }: { show: ReplayShow }) {
   const songs = listedSongs(show);
   if (songs.length === 0) return null;
   return (
-    <Group title="Tracks">
+    <PublicSection title="Tracks">
       {show.allowJumping ? null : <p className="text-caption text-fg-muted">Jumping is off for this replay.</p>}
       <Rows>
         {songs.map((track, index) => (
@@ -73,7 +72,7 @@ function Tracks({ show }: { show: ReplayShow }) {
           />
         ))}
       </Rows>
-    </Group>
+    </PublicSection>
   );
 }
 
@@ -93,14 +92,19 @@ function Body({ show, reload, ...controls }: { show: Loaded; reload: () => void 
   }
   return (
     <>
-      <div className="flex min-w-0 flex-col gap-1">
-        <h2 className="min-w-0 text-title font-semibold break-anywhere">{titleOf(show)}</h2>
-        <p className="min-w-0 text-caption break-anywhere text-fg-muted">
-          {byLine(show)} · {lengthText(show.durationMs)}
-        </p>
-        {show.description === "" ? null : <p className="min-w-0 break-anywhere whitespace-pre-line">{show.description}</p>}
+      <div className="flex min-w-0 flex-col gap-6 tablet:flex-row tablet:items-end tablet:gap-10">
+        <StationArt seed={titleOf(show)} className="w-40 rounded-surface tablet:w-72 tablet:shrink-0" />
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-1">
+            <h2 className="min-w-0 font-display text-stage font-bold break-anywhere">{titleOf(show)}</h2>
+            <p className="min-w-0 break-anywhere text-fg-muted">
+              {byLine(show)} · {lengthText(show.durationMs)}
+            </p>
+          </div>
+          <Playing show={show} {...controls} />
+        </div>
       </div>
-      <Playing show={show} {...controls} />
+      {show.description === "" ? null : <p className="max-w-190 min-w-0 break-anywhere whitespace-pre-line">{show.description}</p>}
       <Tracks show={show} />
     </>
   );
@@ -110,12 +114,13 @@ function Body({ show, reload, ...controls }: { show: Loaded; reload: () => void 
 export function ReplayShowPage({ id, onBack, below, ...controls }: { id: string; onBack: () => void; below?: ReactNode } & Omit<Controls, "show">) {
   const { show, reload } = useShow(id);
   return (
-    <>
-      <TopBar title="Replay" end={<Button onClick={onBack}>All replays</Button>} />
-      <div className="mx-auto flex w-full max-w-190 min-w-0 flex-col gap-4 p-4 tablet:p-6">
-        <Body show={show} reload={reload} {...controls} />
-        {typeof show === "string" ? null : below}
-      </div>
-    </>
+    <PublicColumn className="!gap-8">
+      <h1 className="sr-only">Replay</h1>
+      <Button className="self-start" onClick={onBack}>
+        All replays
+      </Button>
+      <Body show={show} reload={reload} {...controls} />
+      {typeof show === "string" ? null : below}
+    </PublicColumn>
   );
 }

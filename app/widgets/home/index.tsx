@@ -7,18 +7,14 @@ import { togglePlayback } from "../../features/player/model/controls";
 import { useHeardTrack } from "../../features/player/model/heard";
 import { setPagePreview, usePlayerAvailable, usePlayerChecking, usePlayerSnapshot } from "../../features/player/model/runtime";
 import { showsPause } from "../../features/player/model/wording";
-import { Button } from "../../shared/ui/button";
+import { RoundPlay } from "../../shared/ui/public-page";
 import { ModuleSlot } from "../module-slot";
 
 function HeroPlay() {
   const { status, wantsPlay } = usePlayerSnapshot();
   const available = usePlayerAvailable();
   const checking = usePlayerChecking();
-  return (
-    <Button variant="primary" size="primary" disabled={(!available || checking) && !wantsPlay} focusableWhenDisabled onClick={() => togglePlayback(status, wantsPlay)}>
-      {showsPause(status, wantsPlay) ? "Pause" : "Play"}
-    </Button>
-  );
+  return <RoundPlay pause={showsPause(status, wantsPlay)} disabled={(!available || checking) && !wantsPlay} focusableWhenDisabled onClick={() => togglePlayback(status, wantsPlay)} />;
 }
 
 /** Changes page without reloading it, so what is playing carries on. */

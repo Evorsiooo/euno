@@ -320,3 +320,20 @@ Its weak points are not copied: faint text under 4.5:1 contrast, inputs with no 
 - **Long text rule, found by the showcase:** inside a block, text that can be a long unbroken word uses `break-anywhere` (`overflow-wrap: anywhere`), not `break-words`, because only `anywhere` lowers the minimum width, so a block in a flex or grid row can shrink. Buttons wrap their label and grow taller instead of overflowing; segmented tabs scroll inside their own strip.
 - **Browser specs (see the [roadmap](roadmap.md), Phase 3):** `e2e/phase3-layout.spec.ts`, `e2e/phase3-keyboard.spec.ts`, `e2e/uiHelpers.ts`. Rules they enforce on every new block: 44 px targets (32 in compact Admin and Studio), the label row of a checkbox or switch is the target, the whole control row of a slider is the target, a sideways-scrolling region takes keyboard focus and has a name (`Table` requires `label`), reduced-motion durations live next to the duration tokens in `tokens.css` (outside a cascade layer, an override in a layer loses). A new block goes into the showcase with a 3-character and a 60-character text, and the specs pick it up with no change.
 - **Measured (VERIFIED, 2026-12-12, Chromium, script `measure.mjs`, stored with the screenshots in the project's shared files under `euno/screenshots/phase3-frames/`, not in the repo; replaced by the Playwright specs below):** the page width equals the window width at 320, 375, 768 and 1280 px, light and dark, for 18 addresses (a sample: the three shells' home pages, two Admin pages, the Settings page with its children open, the embed frame, an unknown address and the showcase; 144 checks, 0 failed). The independent reviewers repeated it on all 28 addresses (every registry path, the embed frame, an unknown address and the showcase) with no overflow. WebKit is not installed in the build container; WebKit runs in CI with the next task's specs. The side menu scrolls inside itself when the window is short.
+
+## 12. The public site
+
+The listener's pages are a radio station's site, not the admin with fewer buttons. Built 2026-12-26 after looking at live radio station sites on a desktop and a phone, and written from what a listener comes to do, in this order:
+
+1. **Listen now.** Phone sites of stations put Play at the very top. Here Play sits on the sleeve, on the first screen of a phone, and the Player bar carries it everywhere else.
+2. **What is this, and is someone live?** The song is the largest words on the page; a live DJ gets a full-width red strip above it.
+3. **What is on later?** A day-by-day lineup with the time first. A week grid is a second view for wide screens.
+4. **What did I miss?** Recently played, then Replays with the date and DJ easy to scan.
+
+Rules:
+
+- **No photos needed.** Many stations have no cover art and no show pictures. Anything without a picture gets Euno's own artwork (`shared/ui/station-art.tsx`: rings and level bars drawn from the name, in theme colours), so a page never looks empty or broken.
+- **Theme colours only**, so every theme and owner colour works.
+- **Type and shape:** large display headings on an open page (no page bar, no boxed panels), heavy rules over sections, a round Play. Public blocks are in `shared/ui/public-page.tsx`; Studio and Admin keep sections 1 to 11.
+- **Three pages, always in sight:** Home, Schedule and Replays are never hidden in a menu.
+

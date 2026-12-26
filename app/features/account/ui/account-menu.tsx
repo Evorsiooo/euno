@@ -26,7 +26,7 @@ function Link({ label, path, onNavigate }: { label: string; path: string; onNavi
  * The account menu (ux-spec section 1): who is signed in, the way into the panel or back to the public site, Your settings and Sign out.
  * Signed out, it is one "Sign in" link. `compact` is the foot of the Public side menu, without the name row. The server checks every request; what shows here is only a convenience.
  */
-export function AccountMenu({ onNavigate, compact = false, current = "public" }: { onNavigate: (path: string) => void; compact?: boolean; current?: keyof typeof SHELL_HOMES }) {
+export function AccountMenu({ onNavigate, compact = false, row = false, current = "public" }: { onNavigate: (path: string) => void; compact?: boolean; /** Side by side, for the public header. */ row?: boolean; current?: keyof typeof SHELL_HOMES }) {
   const session = useSession({ onlyIfHinted: compact });
   if (session.status === "unknown") {
     return <Skeleton className="h-touch w-full" />;
@@ -46,7 +46,7 @@ export function AccountMenu({ onNavigate, compact = false, current = "public" }:
   const others = current === "public" ? (panel === SHELL_HOMES.public ? [] : shellsFor(session.role).filter((shell) => shell.path === panel)) : shellsFor(session.role).filter((shell) => shell.path === SHELL_HOMES.public);
   if (compact) {
     return (
-      <nav aria-label="Account" className="flex min-w-0 flex-col items-stretch gap-0.5">
+      <nav aria-label="Account" className={row ? "flex min-w-0 flex-wrap items-center justify-end gap-1" : "flex min-w-0 flex-col items-stretch gap-0.5"}>
         {others.map((shell) => (
           <Link key={shell.path} label={shell.label} path={shell.path} onNavigate={onNavigate} />
         ))}

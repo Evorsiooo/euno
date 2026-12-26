@@ -5,10 +5,11 @@ import { Dialog } from "../../../shared/ui/dialog";
 import { LoadingRows } from "../../../shared/ui/loading";
 import { EmptyState, ErrorState } from "../../../shared/ui/states";
 import { StatusBadge } from "../../../shared/ui/status-badge";
-import { Strip } from "../../../shared/ui/strip";
+import { PageHead, PublicColumn } from "../../../shared/ui/public-page";
+import { Artwork } from "../../../shared/ui/station-art";
+import { cx } from "../../../shared/ui/cx";
 import { timeRange } from "../../../shared/ui/time-range";
 import { Timetable, type TimetableColumn } from "../../../shared/ui/timetable";
-import { TopBar } from "../../../shared/ui/top-bar";
 import { blocksOn, minuteOfDay, usePublicSchedule, weekFrom, type Day, type PublicShow } from "../model/publicSchedule";
 import { screenTimings } from "../../../entities/station/timings";
 
@@ -30,40 +31,60 @@ const month = (day: number) => part(day, { month: "short" });
 /** One airing of a show, as the address names it. */
 const keyOf = (show: PublicShow): string => `${show.showId}-${show.startUtcMs}`;
 
-function ShowRow({ show, day, nowMs, timeZone }: { show: PublicShow; day: number; nowMs: number; timeZone: string }) {
-  const onNow = show.startUtcMs <= nowMs && nowMs < show.endUtcMs;
+function ShowRow({ show, day, today, nowMs, timeZone }: { show: PublicShow; day: number; today: boolean; nowMs: number; timeZone: string }) {
+  // A show past midnight is listed on two days; it is marked on the first only.
+  const onNow = today && show.startUtcMs <= nowMs && nowMs < show.endUtcMs;
   return (
-    <li className="flex min-w-0 items-center gap-3 border-b border-line bg-surface px-3 py-2.5">
-      <span className="w-14 shrink-0 text-caption font-semibold tabular-nums">{timeText(show, timeZone, day)}</span>
-      <span aria-hidden="true" className="w-0.75 shrink-0 self-stretch rounded-pill bg-accent" />
-      <span className="flex min-w-0 flex-1 flex-col items-start">
-        <span className="font-semibold break-anywhere">{show.title}</span>
-        {onNow ? <StatusBadge signal="synced" icon="on-air" className="whitespace-nowrap">On now</StatusBadge> : null}
-        {show.hosts.length === 0 ? null : <span className="text-caption break-anywhere text-fg-muted">With {show.hosts.join(", ")}</span>}
-        {show.description === "" ? null : <span className="text-caption break-anywhere">{show.description}</span>}
+    <li className={cx("flex min-w-0 flex-wrap items-start gap-x-4 gap-y-2 border-b border-line py-4", onNow && "rounded-surface bg-accent-soft px-3")}>
+      <span className="shrink-0 basis-full font-display text-title font-bold tabular-nums tablet:w-32 tablet:basis-auto">{timeText(show, timeZone, day)}</span>
+      <span className="flex min-w-0 flex-1 basis-40 flex-col items-start gap-1">
+        <span className="font-display text-title font-bold break-anywhere">{show.title}</span>
+        {onNow ? <StatusBadge signal="on-air" className="whitespace-nowrap">On now</StatusBadge> : null}
+        {show.hosts.length === 0 ? null : <span className="font-semibold break-anywhere text-fg-muted">With {show.hosts.join(", ")}</span>}
+        {show.description === "" ? null : <span className="break-anywhere">{show.description}</span>}
       </span>
-      {show.artworkUrl === null ? null : <img src={show.artworkUrl} alt="" loading="lazy" className="size-10 shrink-0 rounded-control object-cover" />}
+      <Artwork url={show.artworkUrl} seed={show.title} className="hidden w-24 shrink-0 rounded-control tablet:block" />
     </li>
   );
 }
 
 function DayShows({ day, today, nowMs, timeZone }: { day: Day; today: boolean; nowMs: number; timeZone: string }) {
   return (
-    <section aria-label={label(day.day, "long")} className="flex min-w-0 flex-col">
-      <h2 className="sticky top-under-onair z-1 min-w-0 border-b border-line bg-surface-muted px-3 py-1.5 text-caption font-semibold break-anywhere text-fg-muted">
+    <section id={dayId(day.day)} tabIndex={-1} aria-label={label(day.day, "long")} className="flex min-w-0 scroll-mt-20 flex-col">
+      <h2 className="sticky top-under-onair z-1 min-w-0 border-b-2 border-fg bg-canvas py-2 font-display text-title font-bold break-anywhere tablet:top-below-bar">
         {today ? "Today · " : ""}
         {label(day.day, "long")}
       </h2>
       {day.shows.length === 0 ? (
-        <p className="border-b border-line bg-surface px-3 py-2.5 text-caption break-anywhere text-fg-muted">No shows. Auto-DJ music plays.</p>
+        <p className="py-3 break-anywhere text-fg-muted">No shows. Auto-DJ music plays.</p>
       ) : (
-        <ul className="flex min-w-0 flex-col">
+        <ul className="flex min-w-0 flex-col gap-1">
           {day.shows.map((show) => (
-            <ShowRow key={`${show.showId}-${show.startUtcMs}`} show={show} day={day.day} nowMs={nowMs} timeZone={timeZone} />
+            <ShowRow key={`${show.showId}-${show.startUtcMs}`} show={show} day={day.day} today={today} nowMs={nowMs} timeZone={timeZone} />
           ))}
         </ul>
       )}
     </section>
+  );
+}
+
+const dayId = (day: number) => `schedule-day-${day}`;
+
+/** One press to a day further down. It moves the page and focus, not the address. */
+function DayChips({ days }: { days: readonly Day[] }) {
+  const go = (day: number) => {
+    const section = document.getElementById(dayId(day));
+    section?.focus({ preventScroll: true });
+    section?.scrollIntoView({ block: "start" });
+  };
+  return (
+    <nav aria-label="Days" className="flex min-w-0 flex-wrap gap-2">
+      {days.map(({ day, shows }, index) => (
+        <Button key={day} className={cx("!rounded-pill !px-3", shows.length === 0 && "!text-fg-muted")} onClick={() => go(day)}>
+          {index === 0 ? "Today" : dayAndDate(day)}
+        </Button>
+      ))}
+    </nav>
   );
 }
 
@@ -73,7 +94,7 @@ const timeText = (show: PublicShow, timeZone: string, day?: number) => timeRange
 /** The show whose details are open, as the address names it. */
 function useOpenShow(shows: readonly PublicShow[], { search, onNavigate }: Addressed): [PublicShow | null, (show: PublicShow | null) => void] {
   const asked = new URLSearchParams(search).get("show");
-  const set = (show: PublicShow | null) => onNavigate(withQuery("/schedule", { show: show === null ? null : keyOf(show) }), { keepScroll: true });
+  const set = (show: PublicShow | null) => onNavigate(withQuery("/schedule", { view: "week", show: show === null ? null : keyOf(show) }), { keepScroll: true });
   return [shows.find((show) => keyOf(show) === asked) ?? null, set];
 }
 
@@ -117,14 +138,42 @@ function WideWeek({ days, shows, nowMs, timeZone, search, onNavigate }: { days: 
   );
 }
 
-/** Narrow screens: the whole week as one list grouped by day. */
-function Agenda({ days, nowMs, timeZone }: { days: readonly Day[]; nowMs: number; timeZone: string }) {
+/** The week as one list grouped by day. */
+function Lineup({ days, nowMs, timeZone }: { days: readonly Day[]; nowMs: number; timeZone: string }) {
   return (
-    <div className="flex min-w-0 flex-col tablet:hidden">
+    <div className="flex min-w-0 flex-col gap-8">
+      <DayChips days={days} />
       {days.map((day, index) => (
         <DayShows key={day.day} day={day} today={index === 0} nowMs={nowMs} timeZone={timeZone} />
       ))}
     </div>
+  );
+}
+
+/** From tablet width the week can also be seen side by side; a link to one show opens it there. */
+function Views({ days, shows, nowMs, timeZone, search, onNavigate }: { days: readonly Day[]; shows: readonly PublicShow[]; nowMs: number; timeZone: string } & Addressed) {
+  const asked = new URLSearchParams(search);
+  const grid = asked.get("view") === "week" || asked.get("show") !== null;
+  const show = (view: string | null) => onNavigate(withQuery("/schedule", { view }), { keepScroll: true });
+  return (
+    <>
+      <div role="group" aria-label="View" className="hidden min-w-0 gap-2 self-start tablet:flex">
+        <Button variant={grid ? "secondary" : "strong"} aria-pressed={!grid} onClick={() => show(null)}>
+          Lineup
+        </Button>
+        <Button variant={grid ? "strong" : "secondary"} aria-pressed={grid} onClick={() => show("week")}>
+          Week grid
+        </Button>
+      </div>
+      <div className={grid ? "min-w-0 tablet:hidden" : "min-w-0"}>
+        <Lineup days={days} nowMs={nowMs} timeZone={timeZone} />
+      </div>
+      {grid ? (
+        <div className="hidden min-w-0 flex-col tablet:flex">
+          <WideWeek days={days} shows={shows} nowMs={nowMs} timeZone={timeZone} search={search} onNavigate={onNavigate} />
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -134,30 +183,22 @@ export function SchedulePage(address: Addressed) {
   const nowMs = useNow(state.status === "ready" ? state.clockOffsetMs : 0);
   const timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
   return (
-    <>
-      <TopBar title="Schedule" />
+    <PublicColumn className="!gap-6">
+      <PageHead title="Schedule" note={<p>Times in your time zone: {timeZone}</p>} />
       {state.status === "loading" ? (
-        <LoadingRows label="Loading the schedule" className="p-4 tablet:p-6" />
+        <LoadingRows label="Loading the schedule" />
       ) : state.status === "error" ? (
-        <ErrorState title="Could not load the schedule" action={<Button onClick={reload}>Try again</Button>} className="m-4 tablet:m-6">
+        <ErrorState title="Could not load the schedule" action={<Button onClick={reload}>Try again</Button>}>
           Try again.
         </ErrorState>
       ) : state.shows.length === 0 ? (
-        <EmptyState title="No shows are scheduled." className="m-4 tablet:m-6">
-          Auto-DJ music plays between shows.
-        </EmptyState>
+        <EmptyState title="No shows are scheduled.">Auto-DJ music plays between shows.</EmptyState>
       ) : (
-        <div className="flex min-w-0 flex-1 flex-col">
-          <Strip className="text-caption">
-            <p className="min-w-0 break-anywhere text-fg-muted">Times in your time zone: {timeZone}</p>
-            {state.cut ? <p className="min-w-0 break-anywhere text-fg-muted">The list is long, so later shows are not listed.</p> : null}
-          </Strip>
-          <Agenda days={weekFrom(state.shows, nowMs, timeZone, state.toUtcMs)} nowMs={nowMs} timeZone={timeZone} />
-          <div className="hidden min-w-0 flex-1 flex-col tablet:flex">
-            <WideWeek days={weekFrom(state.shows, nowMs, timeZone, state.toUtcMs)} shows={state.shows} nowMs={nowMs} timeZone={timeZone} {...address} />
-          </div>
-        </div>
+        <>
+          {state.cut ? <p className="min-w-0 break-anywhere text-fg-muted">The list is long, so later shows are not listed.</p> : null}
+          <Views days={weekFrom(state.shows, nowMs, timeZone, state.toUtcMs)} shows={state.shows} nowMs={nowMs} timeZone={timeZone} {...address} />
+        </>
       )}
-    </>
+    </PublicColumn>
   );
 }

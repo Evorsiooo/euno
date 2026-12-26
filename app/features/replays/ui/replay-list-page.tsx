@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "../../../shared/ui/button";
-import { Row, Rows } from "../../../shared/ui/group";
+import { PageHead, PublicColumn } from "../../../shared/ui/public-page";
+import { StationArt } from "../../../shared/ui/station-art";
 import { LoadingRows } from "../../../shared/ui/loading";
 import { EmptyState, ErrorState } from "../../../shared/ui/states";
-import { TopBar } from "../../../shared/ui/top-bar";
 import { readReplays, type ReplaySummary } from "../model/replayData";
 import { byLine, lengthText, titleOf } from "./words";
 import { ShowMore } from "../../../shared/ui/show-more";
@@ -46,20 +46,21 @@ function List({ list, onOpen }: { list: ReturnType<typeof useReplayList>; onOpen
   if (state.replays.length === 0) return <EmptyState title="No replays yet.">Live shows appear here once they are published.</EmptyState>;
   return (
     <>
-      <Rows>
+      <ul className="grid min-w-0 gap-x-6 gap-y-3 tablet:grid-cols-3 tablet:gap-y-8 wide:grid-cols-4">
         {state.replays.map((replay) => (
-          <Row
-            key={replay.id}
-            title={
-              <a href={`/replays?show=${replay.id}`} className="underline" onClick={(event) => { event.preventDefault(); onOpen(replay.id); }}>
+          <li key={replay.id} className="relative flex min-w-0 items-center gap-3 border-b border-line pb-3 tablet:flex-col tablet:items-stretch tablet:border-b-0 tablet:pb-0">
+            <StationArt seed={titleOf(replay)} className="w-20 shrink-0 rounded-surface tablet:w-full" />
+            <span className="flex min-w-0 flex-1 flex-col">
+              {/* The link's cover makes the whole card one target. */}
+              <a href={`/replays?show=${replay.id}`} className="font-display text-title font-bold break-anywhere after:absolute after:inset-0 hover:underline" onClick={(event) => { event.preventDefault(); onOpen(replay.id); }}>
                 {titleOf(replay)}
               </a>
-            }
-            detail={byLine(replay)}
-            end={lengthText(replay.durationMs)}
-          />
+              <span className="text-caption break-anywhere text-fg-muted">{byLine(replay)}</span>
+              <span className="text-caption text-fg-muted tabular-nums">{lengthText(replay.durationMs)}</span>
+            </span>
+          </li>
         ))}
-      </Rows>
+      </ul>
       {older === "failed" ? <ErrorState compact title="Could not load more">Try again in a moment.</ErrorState> : null}
       {state.next === null ? null : (
         <ShowMore busy={older === "busy"} onClick={more} className="self-start" />
@@ -72,11 +73,9 @@ function List({ list, onOpen }: { list: ReturnType<typeof useReplayList>; onOpen
 export function ReplayListPage({ onOpen }: { onOpen: (id: string) => void }) {
   const list = useReplayList();
   return (
-    <>
-      <TopBar title="Replays" />
-      <div className="mx-auto flex w-full max-w-190 min-w-0 flex-col gap-3 p-4 tablet:p-6">
-        <List list={list} onOpen={onOpen} />
-      </div>
-    </>
+    <PublicColumn className="!gap-6">
+      <PageHead title="Replays" />
+      <List list={list} onOpen={onOpen} />
+    </PublicColumn>
   );
 }

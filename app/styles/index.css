@@ -80,6 +80,12 @@
   }
 }
 
+/* The big round Play of the public pages. */
+.round-play svg {
+  width: 2rem;
+  height: 2rem;
+}
+
 /* The open list of a dropdown in our own colours with a faint line, where the browser lets a page draw it (Chromium); the
    others keep their own list. Elsewhere the list is the system's, which puts a light frame round it on dark. */
 
@@ -322,4 +328,60 @@
 .module-box [popover],
 .module-box dialog {
   display: none !important;
+}
+
+/* The sleeve on the public Home: a wide strip on a phone, never so tall that Play and the song's name fall below the
+   screen; a square beside the name from tablet width. */
+.sleeve {
+  width: 100%;
+}
+
+.sleeve > :first-child {
+  aspect-ratio: 4 / 3;
+  max-height: 32svh;
+}
+
+@media (width >= 48rem) {
+  section .sleeve {
+    width: min(42%, 25rem);
+    flex-shrink: 0;
+  }
+
+  section .sleeve > :first-child {
+    aspect-ratio: 1;
+    max-height: none;
+  }
+}
+
+/* A player bar's contents line up with the page above it. */
+.bar-row {
+  max-width: 62.5rem;
+  margin-inline: auto;
+}
+
+/* What modules add to the public Home: two to a row where there is room, under the same heavy rule as the station's own. */
+.home-modules {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 2.5rem 3rem;
+}
+
+.home-modules:not(:has(> *)) {
+  display: none;
+}
+
+.home-modules > section {
+  flex: 1 1 22.5rem;
+}
+
+.home-modules > section > div:first-child {
+  border-bottom: 0.125rem solid var(--color-fg);
+  padding-bottom: 0.5rem;
+}
+
+.home-modules > section > div:first-child > h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  font-weight: 700;
 }
