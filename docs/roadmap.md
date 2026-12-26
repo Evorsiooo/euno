@@ -9,7 +9,7 @@ What is built and what is open. History is in git, the pull requests and [review
 **Open** (every unticked box below):
 - Phases 0 to 5 are complete in code (2026-12-23). What needs real testing or the owner is in [its own list](#waiting-for-real-testing-or-the-owner).
 - One Cloudflare deploy has been made (2026-12-23): pages, the database and refused sign-ins work. Uploads, playback, voice, phones and DJs are not tried. See [Host Tests](#host-tests--deploy-buttons).
-- Later: two redesigns, Phase 6 and the Future list.
+- Next: Phase 6 (testing notes, two redesigns, real checks). Later: Phase 7 and the Future list.
 
 ## Rules ([ADR 0005](decisions/0005-ui-architecture-ux-process-and-modules.md), decision 6)
 
@@ -399,7 +399,36 @@ Versioned modules with their own switch, all off at first: lyrics, reactions, re
 - [x] Browser tests for the chat and report screens (DG8). Built: `e2e/phase5-chat-reports.spec.ts`. [Exit review](reviews/pr-231.md).
 - [x] `analytics` writes one row per playing device per period: the owner allowed this as an exception for the opt-in module (2026-12-23), recorded in ADR 0004 decision 2.
 
-## Waiting for real testing or the owner
+## Phase 6: Testing and tweaks
+
+The owner tests the live site and sends notes; this phase fixes them, redoes two designs and runs the real-account and real-device checks (decided 2026-12-26).
+
+**Exit gate:** none set yet. The host tests below keep their own.
+
+### Phase 6 checklist
+
+Testing notes, 2026-12-26. The owner approved building all of them with the recommended choices (2026-12-26). The two redesigns (DJ Desk and public site) are saved for later: ask what the owner wants first.
+
+- [ ] **1. Free-plan limits:** say in the app's docs how they are found. Today they are typed by hand from each provider's page, with a source link and the date checked (`platform/adapters/*/presets/`); nothing updates them.
+- [ ] **2. "Use these limits":** nothing shows which plan is in use. Proposed: mark a plan whose numbers match the current limits.
+- [ ] **3. Choosing plans:** one button per plan. Wanted: a "select all free plans" or similar. Proposed: a tick box per plan, one confirm.
+- [ ] **4. Save bar:** its styling is out of place, it sits at the end of its own form (mid-page on short pages), and some parts have their own save button (station logo, added storage, track editor, playlist editor, studio replays, some modules). Proposed: one bar per page, at the foot of the window.
+- [ ] **5. Load times:** first load of the public Home took about 3.3 s to show what is playing (measured 2026-12-26 from the US; the database is in Western Europe). Causes: one now-playing answer makes many database calls in turn, and hashed app files are sent with `max-age=0`. Proposed: fewer calls, run the server near the database (check Cloudflare's docs first), cache the files for a long time.
+- [ ] **6. "Upload tracks" on Admin Overview:** the owner sees no sense in it; it repeats the setup step and the Library ([ux-spec 5.1](ux-spec.md)). Proposed: remove it.
+- [ ] **7. Storage:** can the main storage and added storages be one thing, set on the website? The main one's keys are host secrets; nothing technically requires that. Proposed: one list, keys typed on the Storage page and stored sealed (weaker than host secrets when the session secret is the generated one).
+- [ ] **8. Plans by host:** the site does not fit the plan list to where it is hosted; all five show everywhere. Proposed: show the plans that fit the host. Free or paid stays the owner's choice.
+- [ ] **9. Alignment:** headers with filters or tools are 57 px high and the sidebar's top row 56 px (Live, Library, Schedule, DJs and users, History, Audit log, at 1280 px).
+- [ ] **10. Admin and Studio look alike:** only the menu and the account links differ. Proposed: a clear label at the top of the sidebar and a different sidebar shade.
+- [ ] **11. Too many settings:** 349 fields in 38 groups. Wanted: presets for every set of settings, each explained in a sentence or two. Proposed: fields folded under the presets.
+- [ ] **12. Accent colour:** two sliders. Wanted: a real colour picker of Euno's own, not the browser's. Proposed: colour square, hue strip and hex box, keeping the readability check.
+- [ ] **13. Logo variants:** one logo, shown only in the sidebar and phone header. Wanted: several variants. Proposed: square icon and wide logo, each with an optional dark version.
+- [ ] **14. Default favicon:** there is none.
+- [ ] **15. Themes:** only the accent can be changed. Wanted: themes covering all colours, the owner's own or ready-made ones.
+- [ ] **16. Dark mode:** harsh white around embeds, dropdowns and similar. Found: dropdowns, fields and the Appearance page's preview frame have a light grey outline (`line-strong`, 60% lightness) that reads as white on dark; the embedded player follows the visitor's device, so it is a light box on a dark site seen from a light device. Proposed: faint lines around frames, a softer field style that stays visible, and check the open dropdown list on a real device.
+- [ ] **Public site redesign:** it must look like a good webradio, not the admin interface applied to it. Admin and Studio keep the current look.
+- [ ] **DJ Desk redesign:** look and layout much closer to Mixxx, with real CD or platter style decks. Step one is research into what Mixxx actually looks like.
+
+### Waiting for real testing or the owner
 
 Moved out of Phases 4 and 5 at the owner's request (2026-12-23): these cannot be finished by writing code alone. None is dropped, and none holds back a phase.
 
@@ -415,13 +444,13 @@ Moved out of Phases 4 and 5 at the owner's request (2026-12-23): these cannot be
 - [ ] The output delay correction is accurate on real devices (F1) (from Phase 4)
 - [ ] The voice data estimate against a real call and its bill (ADR3.5) (from Phase 4)
 
-## Host Tests & Deploy Buttons
+### Host Tests & Deploy Buttons
 
-After Phase 5, when the whole site is built. Cloudflare is the main test target ([ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md)); other hosts follow in this order (decided 2026-12-10): Docker (covers the most hosts), Fly, Cloud Run, Vercel, Netlify. Real-account and real-device facts are UNKNOWN until run; none blocks an earlier phase.
+The whole site is built, so these can run. Cloudflare is the main test target ([ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md)); other hosts follow in this order (decided 2026-12-10): Docker (covers the most hosts), Fly, Cloud Run, Vercel, Netlify. Real-account and real-device facts are UNKNOWN until run; none blocks an earlier phase.
 
 **Exit gate:** a host is labelled "tested on" only with a recorded run; every other host stays "should work".
 
-### Host tests checklist
+#### Host tests checklist
 - [ ] Recorded runs: Cloudflare (main target), then Docker, Fly, Cloud Run, Vercel, Netlify (ADR3.2)
 - [ ] Deploy buttons and setup steps for hosts that pass (ADR3.4)
 - [x] Listener bundles contain no Admin or Studio code (ADR3)
@@ -447,27 +476,22 @@ After Phase 5, when the whole site is built. Cloudflare is the main test target 
 - [ ] Country blocking with Cloudflare's real `request.cf.country`, and behind a real proxy header.
 - [ ] A SoundExchange report is accepted by SoundExchange.
 
-## Phase 6: Deferred Companion & Post-V1
+## Phase 7: Deferred Companion & Post-V1
 
 A local PC companion and Mixxx/BUTT bridge, an `.m3u8` stream module (Auto-DJ and live, station-set transition sync, CDN caching, session timeout), an OBS bridge, a module registry and a hosted service.
 
 **Exit gate:** none set yet.
 
-### Phase 6 checklist
+### Phase 7 checklist
 - [ ] Local companion (`yt-dlp` import through the Bulk Ingest API) (F7, ADR2.4)
 - [ ] Mixxx and BUTT audio bridge module (F7)
 - [ ] `.m3u8` stream module: CDN cached, idle costs nothing, session timeout and tokens, sync mode setting (F7, ADR1.4)
 - [ ] OBS WHIP bridge (F7)
 - [ ] Public Module Registry and install screen (F7, ADR5.4)
 - [ ] Hosted SaaS control plane (F7)
-- [ ] `importers`: move from an AzuraCast backup file, not only its API (UX 9.3). Wanted, not yet: the owner put it in Phase 6 (2026-12-23). Check AzuraCast's real backup format first.
+- [ ] `importers`: move from an AzuraCast backup file, not only its API (UX 9.3). Wanted, not yet: the owner put it in this phase (2026-12-23). Check AzuraCast's real backup format first.
 - [ ] An optional self-hosted importer (ADR 0002 decision 4).
-- [ ] Listeners' own live EQ or effects (features, ADR1.3): the owner put it in Phase 6 (2026-12-23); what exactly they should be is decided then.
-
-## Later redesigns (asked by the owner 2026-12-23; not started, ask what they want first)
-
-- [ ] **Public site redesign:** it must look like a good webradio, not the admin interface applied to it. Admin and Studio keep the current look.
-- [ ] **DJ Desk redesign:** look and layout much closer to Mixxx, with real CD or platter style decks. Step one is research into what Mixxx actually looks like.
+- [ ] Listeners' own live EQ or effects (features, ADR1.3): the owner put it in this phase (2026-12-23); what exactly they should be is decided then.
 
 ## Future (not scheduled, written down so it is not forgotten)
 - [ ] **Per-listener voice cap, or opt-in voice,** per show, to protect the free voice allowance. Not built; first measure real voice usage ([ADR 0003](decisions/0003-runtime-stack-platform-adapters-and-portability.md)). (The earlier concern that anonymous joins could drain the allowance is fixed in Phase 2, step 13.)
