@@ -9,13 +9,14 @@ import type { RegisteredRoute, RouteAudit, RouteRuntimeDeps } from "./http/defin
  */
 
 /**
- * What no module may do in anybody's name, whatever it asks for: reach backups at all, or empty the trash, change
+ * What no module may do in anybody's name, whatever it asks for: reach backups at all, hand itself a way to sign in
+ * (a new account or a reset code), empty the trash, change
  * where files are kept, or switch modules on and off. A route added for one of these goes under these paths.
  */
-const NEVER = /^\/api\/admin\/backups/;
+const NEVER = /^\/api\/admin\/(backups|accounts\/reset-code)/;
 const ONLY_READ = /^\/api\/admin\/(trash|storage|settings\/(modules|storage|trash|backups))/;
 
-export const closedToModules = (method: string, path: string): boolean => NEVER.test(path) || (method !== "GET" && ONLY_READ.test(path));
+export const closedToModules = (method: string, path: string): boolean => NEVER.test(path) || (method !== "GET" && path === "/api/admin/users") || (method !== "GET" && ONLY_READ.test(path));
 
 /** Stands for the account until the route re-reads it. It carries no rights of its own. */
 const placeholder = (userId: string): SessionPrincipal => ({

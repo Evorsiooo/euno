@@ -134,10 +134,11 @@ describe("what a module is handed", () => {
   });
 
   it("cannot call the routes that restore, delete for good, move storage or switch modules", () => {
-    for (const [method, route] of [["GET", "/api/admin/backups"], ["POST", "/api/admin/trash/delete"], ["POST", "/api/admin/storage/remove"], ["PUT", "/api/admin/settings/modules"], ["PUT", "/api/admin/settings/backups"]] as const) {
+    for (const [method, route] of [["GET", "/api/admin/backups"], ["POST", "/api/admin/trash/delete"], ["POST", "/api/admin/storage/remove"], ["PUT", "/api/admin/settings/modules"], ["PUT", "/api/admin/settings/backups"], ["POST", "/api/admin/accounts/reset-code"], ["POST", "/api/admin/users"]] as const) {
       expect(closedToModules(method, route), route).toBe(true);
     }
     expect(closedToModules("GET", "/api/admin/settings/modules")).toBe(false);
+    expect(closedToModules("GET", "/api/admin/users")).toBe(false);
   });
 });
 

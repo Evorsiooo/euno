@@ -28,7 +28,7 @@ A module gets its own database tables and only what its manifest asks for. The M
 | | Change what the Auto-DJ picks, or stop some visitors from listening |
 | | Connect to the sites it names, or to addresses you type |
 
-Its server code is not given: other tables (accounts, passwords, settings, stored files), the file storage, the host's secrets or the sign-in cookie. Even when it acts as an account it cannot empty the trash, reach backups, change storage or switch modules. Each of its screens sits in a box that ordinary styles cannot draw outside. `npm run build` also refuses module files that reach for these some other plain way.
+Its server code is not given: other tables (accounts, passwords, settings, stored files), the file storage, the host's secrets or the sign-in cookie. Even when it acts as an account it cannot empty the trash, reach backups, change storage, switch modules, create an account or get a password reset code. One that may act as people can still change their roles, so give that only to a module you trust. Each of its screens sits in a box that ordinary styles cannot draw outside. `npm run build` also refuses module files that reach for these some other plain way.
 
 **What these limits do not stop.** A module's code runs inside your station, so only add modules from someone you trust.
 
