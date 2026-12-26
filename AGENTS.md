@@ -97,6 +97,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
   - `npm run check:modules` (`node scripts/check-modules.mjs`) — Refuses a module that reaches past what its manifest asks for; runs before `build` and `build:node`.
   - `npm run dev` (`vite`) — Start local Vite + Cloudflare Workers (`workerd`) dev server.
   - `npm run build:node` (`node scripts/build-node.mjs`) — Bundle the Node host into `dist/node/server.mjs` (the Dockerfile runs it); `npm run start:node` runs it.
+  - `npm run serve` (`node scripts/serve.mjs`) — Run the built Node server under a supervisor, so Admin can install updates and modules and a version that does not start is put back.
   - `npm run build` (`vite build`) / `npm run build:no-modules` (`node scripts/build-no-modules.mjs`) — Build client + Worker bundles with optional modules enabled or stripped.
   - `npm run check:bundles` (`node scripts/check-listener-bundles.mjs`) — Fails if a listener bundle holds Studio or Admin code.
   - `npm run typecheck` (`tsc --noEmit && tsc -p tsconfig.core.json --noEmit`) — Typecheck full workspace and DOM-free `core/`.
@@ -111,6 +112,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
     - `.github/workflows/ci.yml` runs typecheck, lint, styles, unit and workerd tests, the builds (with modules, without modules, client, Node), the listener-bundle check, the deploy dry-run and the browser tests, and the checks again with every optional module removed, on pull requests and pushes to `main`. A pull request that changes only docs skips these jobs.
     - `mutation.yml` runs weekly, on demand, and on pushes to `main` that touch mutated code or its tests.
     - `cla.yml` checks that contributors accepted the CLA.
+    - `station-check.yml` runs only in a station's own copy, on the pull requests its Admin pages open. The other three skip their jobs in copies.
     - A phase exit gate needs a passing CI run.
 - **Directory map:**
   - `core/` — Pure broadcast/clock/audio primitives (zero DOM, UI, vendor SDK, or module imports).
