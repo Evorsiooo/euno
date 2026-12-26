@@ -42,7 +42,7 @@ export function ThemeFields({ colors, mode, onMode, onChange, problems }: { prob
   return (
     <>
       <Section title="Theme" description="Start from a ready-made theme. You can then change any of its colours.">
-        <div role="radiogroup" aria-label="Theme" className="grid min-w-0 grid-cols-1 gap-2 tablet:grid-cols-3">
+        <div role="radiogroup" aria-label="Theme" className="grid min-w-0 grid-cols-1 gap-2 tablet:grid-cols-2 wide:grid-cols-3">
           {THEME_PRESETS.map((preset) => (
             <PresetCard key={preset.id} preset={preset} name={name} checked={current?.id === preset.id} onChoose={() => onChange(preset.colors)} />
           ))}
@@ -57,7 +57,7 @@ export function ThemeFields({ colors, mode, onMode, onChange, problems }: { prob
             <p key={problem}>{problem}</p>
           ))}
         </div>
-        <ul aria-label={`${MODE_LABELS[mode]} colours`} className="grid min-w-0 grid-cols-1 gap-2 tablet:grid-cols-2">
+        <ul aria-label={`${MODE_LABELS[mode]} colours`} className="grid min-w-0 grid-cols-1 gap-2 wide:grid-cols-2">
           {THEME_KEYS.map((key) => (
             <li key={key} className="min-w-0">
               <ColorPicker
