@@ -436,6 +436,7 @@ Testing notes, 2026-12-26. The owner approved building all of them with the reco
   - f. Delete buttons: solid red everywhere, outlined (the one for ending a broadcast) on Delete playlist.
   - g. "Show more": the same button written on each list; the public Replays list has its own, with other words and look.
 - [ ] **20. Update banner:** the "Update available" notice on Admin Overview also says in a sentence what the release is (asked 2026-12-26).
+- [ ] **21. Setup steps:** go through the steps to set up Euno and see whether they can be simpler, including anything redundant on a VPS or other self-hosted server (asked 2026-12-26).
 - [x] **Modules: add by folder, limited access:** dropping a folder in `modules/` adds it; each module is handed only what its manifest asks for and only its own tables; the build refuses plain ways around that; the Modules page lists it before the switch; `?modules=off` gets past a module on screen ([what it stops and does not](../modules/README.md#add-a-module)).
 - [ ] **Updates and module installs from Admin:** through a GitHub key limited to the station's repository. Off by default, the password asked each time, merged only when the checks pass, with a progress display showing which stage an install is at. Not to be built yet.
 - [ ] **Self-hosted servers without GitHub:** on your own server or VPS, updates and module installs should not need GitHub. Also look for other things done only for serverless or free-tier limits that needlessly complicate running on a server. Not to be built yet.
