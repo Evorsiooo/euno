@@ -31,18 +31,18 @@ export const TOP_LEVEL_CAP: Readonly<Record<ShellId, number>> = { public: 5, stu
 export const CHILD_CAP = 12;
 
 const SETTINGS_PAGES: readonly NavEntry[] = [
-  { id: "station", label: "Station", path: "/admin/settings/station" },
-  { id: "appearance", label: "Appearance", path: "/admin/settings/appearance" },
-  { id: "homepage", label: "Homepage", path: "/admin/settings/homepage" },
-  { id: "storage", label: "Storage", path: "/admin/settings/storage" },
-  { id: "voice", label: "Voice", path: "/admin/settings/voice" },
-  { id: "studio-defaults", label: "Studio defaults", path: "/admin/settings/studio-defaults" },
-  { id: "limits", label: "Limits and usage", path: "/admin/settings/limits" },
-  { id: "rotation", label: "Rotation", path: "/admin/settings/rotation" },
-  { id: "advanced", label: "Advanced", path: "/admin/settings/advanced" },
-  { id: "audit-log", label: "Audit log", path: "/admin/settings/audit-log" },
-  { id: "updates", label: "Updates", path: "/admin/settings/updates" },
-  { id: "modules", label: "Modules", path: "/admin/settings/modules" },
+  { id: "station", group: "Your station", label: "Station", path: "/admin/settings/station" },
+  { id: "appearance", group: "Your station", label: "Appearance", path: "/admin/settings/appearance" },
+  { id: "homepage", group: "Your station", label: "Homepage", path: "/admin/settings/homepage" },
+  { id: "voice", group: "On air", label: "Voice", path: "/admin/settings/voice" },
+  { id: "studio-defaults", group: "On air", label: "Studio defaults", path: "/admin/settings/studio-defaults" },
+  { id: "rotation", group: "On air", label: "Rotation", path: "/admin/settings/rotation" },
+  { id: "storage", group: "Files and limits", label: "Storage", path: "/admin/settings/storage" },
+  { id: "limits", group: "Files and limits", label: "Limits and usage", path: "/admin/settings/limits" },
+  { id: "modules", group: "System", label: "Modules", path: "/admin/settings/modules" },
+  { id: "updates", group: "System", label: "Updates", path: "/admin/settings/updates" },
+  { id: "advanced", group: "System", label: "Advanced", path: "/admin/settings/advanced" },
+  { id: "audit-log", group: "System", label: "Audit log", path: "/admin/settings/audit-log" },
 ];
 
 /** The menus. Names and order come from docs/ux-spec.md sections 3, 4, 5 and 7. */
@@ -53,9 +53,9 @@ export const NAVIGATION: Readonly<Record<ShellId, readonly NavEntry[]>> = {
     { id: "replays", label: "Replays", path: "/replays" },
   ],
   studio: [
-    { id: "live", label: "Live", path: "/studio" },
-    { id: "audio-check", label: "Audio check", path: "/studio/audio-check" },
-    { id: "replays", label: "Replays", path: "/studio/replays" },
+    { id: "live", group: "Studio", label: "Live", path: "/studio" },
+    { id: "audio-check", group: "Studio", label: "Audio check", path: "/studio/audio-check" },
+    { id: "replays", group: "Studio", label: "Replays", path: "/studio/replays" },
   ],
   admin: [
     { id: "overview", label: "Overview", path: "/admin" },
@@ -72,6 +72,16 @@ export const NAVIGATION: Readonly<Record<ShellId, readonly NavEntry[]>> = {
 /** A shell's menu as it shows now: entries that wait for a module appear once one fills their slot. */
 export function menuOf(shell: ShellId, filled: ReadonlySet<UiSlotId>): readonly NavEntry[] {
   return NAVIGATION[shell].filter((entry) => entry.needsSlot === undefined || filled.has(entry.needsSlot));
+}
+
+/**
+ * Studio and Admin are one panel with one menu. A DJ sees the Studio entries; an admin also sees Overview above them and
+ * the station's pages below. The addresses stay as they are.
+ */
+export function staffMenu(admin: boolean, filled: ReadonlySet<UiSlotId>): readonly NavEntry[] {
+  if (!admin) return menuOf("studio", filled);
+  const [overview, ...rest] = menuOf("admin", filled);
+  return [...(overview === undefined ? [] : [overview]), ...menuOf("studio", filled), ...rest];
 }
 
 /** The embeddable frame. It has no menu: it is one compact row that another site puts in an iframe. */

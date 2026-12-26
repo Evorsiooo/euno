@@ -111,6 +111,16 @@ export class SqlUserStore implements UserStore {
     return result.rowsWritten > 0;
   }
 
+  async updateUsername(id: string, username: string): Promise<"changed" | "username_taken" | "not_found"> {
+    // One statement, so two people cannot take the same name at once.
+    const result = await this.db.execute(
+      "UPDATE users SET username = ?, updated_at_utc_ms = ? WHERE id = ? AND NOT EXISTS (SELECT 1 FROM users WHERE username = ? AND id != ?)",
+      [username, Math.trunc(this.nowFn()), id, username, id],
+    );
+    if (result.rowsWritten > 0) return "changed";
+    return (await this.findById(id)) === null ? "not_found" : "username_taken";
+  }
+
   async list(query: UserListQuery): Promise<readonly UserRecord[]> {
     const where: string[] = [];
     const params: SqlParam[] = [];
@@ -152,6 +162,8 @@ export class SqlUserStore implements UserStore {
       [id],
     );
     if (result.rowsWritten > 0) {
+      // The profile picture goes with the account; the file itself is removed by the unused-picture clean-up.
+      await this.db.execute("DELETE FROM image_refs WHERE owner_kind = 'avatar' AND owner_id = ?", [id]);
       return "deleted";
     }
     return (await this.findById(id)) === null ? "not_found" : "last_admin";

@@ -291,7 +291,7 @@ export function VoiceScreen() {
             onEdit={clearResult}
             onSave={save}
           />
-          <div className="max-w-180 min-w-0">
+          <div className="max-w-180 min-w-0 pt-4">
             <Section title="Voice services" description="Set up one or more. Keys are saved encrypted and never shown again.">
               <ConnectionForms ids={["voiceCloudflare", "voiceDaily", "voiceLiveKit"]} onChanged={refresh} />
             </Section>

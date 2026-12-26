@@ -31,6 +31,7 @@ const pictureOf = (target: string | null): string => PICTURES[target?.split(":")
 
 const PICTURES: Readonly<Record<string, string>> = {
   station_logo: "the station logo",
+  avatar: "a profile picture",
   show: "a show's artwork",
   track_cover: "a track's cover art",
 };
@@ -41,6 +42,7 @@ const SENTENCES: Readonly<Record<AuditAction, (target: string | null) => string>
   "account.delete": (t) => `Deleted the account ${t ?? ""}`.trim(),
   "account.reset_code_issued": (t) => `Made a reset code for ${t ?? "an account"}`,
   "account.password_changed": () => "Changed their own password",
+  "account.name_changed": () => "Changed their own name",
   "settings.save": (t) => `Saved the ${t ?? ""} settings`.replace("  ", " "),
   "usage.save": () => "Saved the usage limits",
   "usage.preset_kept": (t) => `Kept the limits despite the ${t ?? ""} change`.replace("  ", " "),

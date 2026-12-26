@@ -36,6 +36,18 @@ export const GROUPS: Readonly<Record<string, readonly [title: string, about: str
   rateLimits: ["Request limits", "How many times one visitor may do something in a set time."],
 };
 
+export const OTHER = "Other";
+
+/** The headings of the Advanced page and the groups under each, in order. A group in none of them goes under Other. */
+export const CATEGORIES: readonly (readonly [heading: string, groups: readonly string[]])[] = [
+  ["Listeners' player", ["playback", "player", "driftServo", "deviceTiers", "transitions", "loudness", "tabOwnership", "listenerVoice", "embed", "clocks", "screenTiming", "station"]],
+  ["Studio and DJs", ["voiceBed", "voice", "studioProtocol", "studioLease"]],
+  ["Music and schedule", ["trackSelection", "autoDj", "library", "images", "prepare", "playlists", "schedule", "replays"]],
+  ["Records and copies", ["storage", "trash", "backups", "audit", "history"]],
+  ["Security and server", ["accounts", "security", "http", "rateLimits", "server"]],
+  [OTHER, []],
+];
+
 /** Groups with a page of their own. */
 export const OWN_PAGE: ReadonlySet<string> = new Set(["station", "appearance", "homepage", "rotation", "updates", "studioDefaults", "modules"]);
 

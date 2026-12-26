@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import type { StationSettings } from "../entities/station/station";
 
 /** One picture, or a pair of which the style sheet shows the one for the mode on screen. */
@@ -12,18 +11,11 @@ function Picture({ light, dark, alt, className }: { light: string; dark: string 
   );
 }
 
-/** Says which side of the app this is, where the menu alone would not. */
-export function ShellLabel({ shell }: { shell: "public" | "studio" | "admin" }) {
-  if (shell === "public") return null;
-  const tone = shell === "admin" ? "bg-ink text-ink-fg" : "bg-accent text-accent-fg";
-  return <span className={`self-start rounded-control px-1.5 font-sans text-caption font-semibold ${tone}`}>{shell === "admin" ? "Admin" : "Studio"}</span>;
-}
-
 /**
  * The station at the head of the menu: its wide logo alone (the name is its description), or its square logo, if it has
  * one, beside the name. The square picture is decoration, as the name says who it is.
  */
-export function StationBrand({ station, label }: { station: StationSettings; label: ReactNode }) {
+export function StationBrand({ station }: { station: StationSettings }) {
   const { name, logoUrl, logoDarkUrl, wideLogoUrl, wideLogoDarkUrl } = station;
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -34,7 +26,6 @@ export function StationBrand({ station, label }: { station: StationSettings; lab
         ) : (
           <Picture light={wideLogoUrl} dark={wideLogoDarkUrl} alt={name} className="h-8 max-w-full object-contain object-left" />
         )}
-        {label}
       </div>
     </div>
   );

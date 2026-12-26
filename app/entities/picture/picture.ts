@@ -3,7 +3,7 @@ import { send } from "../http/send";
 import { field } from "../session/json";
 import { preparePicture, type PictureLimits, type Prepared } from "./prepare";
 
-export type PictureOwnerKind = "show" | "station_logo" | "track_cover";
+export type PictureOwnerKind = "show" | "station_logo" | "track_cover" | "avatar";
 export type PictureOutcome = "done" | "unusable" | "failed";
 
 async function limits(signal: AbortSignal): Promise<(PictureLimits & { readonly timeoutSeconds: number | undefined }) | null> {

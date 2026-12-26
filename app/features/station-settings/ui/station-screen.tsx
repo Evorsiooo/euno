@@ -3,6 +3,7 @@ import { Button } from "../../../shared/ui/button";
 import { TextField } from "../../../shared/ui/field";
 import { LoadingRows } from "../../../shared/ui/loading";
 import { SaveBar, useBaseline } from "../../../shared/ui/save-bar";
+import { Section } from "../../../shared/ui/section";
 import { ErrorState } from "../../../shared/ui/states";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { LogoForm } from "./logo-form";
@@ -69,11 +70,13 @@ export function StationScreen() {
             Check your connection and try again.
           </ErrorState>
         ) : (
-          <div className="flex min-w-0 flex-col gap-8">
-            <Form initial={load.form} rules={rules} saving={saving} result={result} onSave={save} />
-            <div className="max-w-180 min-w-0 border-t border-line pt-6">
+          <div className="flex max-w-180 min-w-0 flex-col">
+            <Section title="Name and time" description="How the station calls itself, and the clock it keeps.">
+              <Form initial={load.form} rules={rules} saving={saving} result={result} onSave={save} />
+            </Section>
+            <Section title="Logos" description="The square logo stands beside the station name and is the icon of the browser tab. A wide logo takes the place of both in the menu. The dark mode ones are optional and are used only beside the light one.">
               <LogoForm />
-            </div>
+            </Section>
           </div>
         )}
       </div>

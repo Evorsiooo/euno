@@ -1,9 +1,9 @@
 import type { ComponentProps } from "react";
 import { cx } from "./cx";
 
-/** Small group label above a run of nav items ("Radio", "People"). */
-export function NavGroup({ label, className, ...rest }: Omit<ComponentProps<"p">, "children"> & { label: string }) {
-  return <p className={cx("px-2.5 pt-3 pb-0.5 text-caption text-fg-muted", className)} {...rest}>{label}</p>;
+/** Heading above a run of nav items ("Radio", "People"): small capitals under a line, so it never reads as an entry. */
+export function NavGroup({ label, first = false, className, ...rest }: Omit<ComponentProps<"p">, "children"> & { label: string; /** Heads the menu, so no line is drawn above it. */ first?: boolean }) {
+  return <p className={cx("px-2.5 pb-1 text-caption font-bold tracking-wide text-fg uppercase select-none", first ? "pt-1" : "mt-2 border-t border-side-line pt-3", className)} {...rest}>{label}</p>;
 }
 
 /**

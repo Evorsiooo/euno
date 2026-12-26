@@ -3,6 +3,7 @@ import { useGroup } from "../../../entities/settings/useGroup";
 import { Button } from "../../../shared/ui/button";
 import { LoadingRows } from "../../../shared/ui/loading";
 import { SaveBar } from "../../../shared/ui/save-bar";
+import { Fold } from "../../../shared/ui/fold";
 import { ErrorState } from "../../../shared/ui/states";
 import { toBody, toForm, type Form } from "../../../entities/settings/fields";
 import { PresetPicker } from "../../../entities/settings/preset-picker";
@@ -91,10 +92,11 @@ function Fields({ group, title, initial, saver }: FieldsProps) {
               setForm((current) => ({ ...current, ...choices.find((choice) => choice.preset.id === picked.id)?.boxes }));
             }}
           />
-          <details className="min-w-0" open={unfolded} onToggle={(event) => setUnfolded(event.currentTarget.open)}>
-            <summary className="min-h-touch cursor-pointer py-3 font-semibold text-fg">Change each setting</summary>
-            <div className="flex min-w-0 flex-col gap-3 pt-1">{boxes}</div>
-          </details>
+          <div className="min-w-0 border-t border-line">
+            <Fold title="Change each setting" open={unfolded} onToggle={setUnfolded}>
+              {boxes}
+            </Fold>
+          </div>
         </>
       )}
       <SaveBar result={saver.result} dirty={dirty} saving={saver.saving} onDiscard={() => { saver.clearResult(); setBad([]); setForm(baseline); }} />

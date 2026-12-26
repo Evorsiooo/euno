@@ -113,7 +113,7 @@ export function UpdatesScreen() {
   return (
     <SettingsPage title="Updates" load={load} reload={reload}>
       {(value) => (
-        <div className="flex max-w-dialog min-w-0 flex-col">
+        <div className="flex max-w-180 min-w-0 flex-col">
           <Section title="This version">
             <StatusBody load={status} again={() => setRound((n) => n + 1)} />
           </Section>
