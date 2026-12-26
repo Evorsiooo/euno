@@ -1,5 +1,5 @@
 import { SqlTrashStore } from "../platform/adapters/library";
-import { createTargetStoredBytes } from "../platform/adapters/storage";
+import { createTargetStoredBytes, createTargetUsedBytes } from "../platform/adapters/storage";
 import type { ObjectStorage, StorageTargetId, TrashStore, TrashedTrack } from "../platform/contracts";
 import { SETTINGS_GROUPS } from "../platform/settings";
 import type { AppServices } from "./app";
@@ -22,6 +22,8 @@ interface TrashDeps {
   readonly listPageSize: () => Promise<number>;
   /** Takes away the cover pictures of purged tracks. Null when no storage is set up. */
   readonly pictures: Pick<PictureService, "removeMany"> | null;
+  /** Bytes a storage holds or has promised to uploads. */
+  readonly usedBytes: (targetId: StorageTargetId) => Promise<number>;
   /** Bytes of the files a storage holds (no upload reservations). */
   readonly storedBytes: (targetId: StorageTargetId) => Promise<number>;
   /** The admin's `storage.bytes` usage limit. */
@@ -34,8 +36,11 @@ interface TrashDeps {
 export interface Trash extends TrashRuntime {
   /** Deletes for good what has waited longer than the admin's number of days. One batch; the next sweep takes the rest. */
   purgeExpired(): Promise<void>;
-  /** When storage is full: deletes the longest-trashed songs until `bytes` more fit. False when nothing was deleted. */
-  makeRoom(bytes: number): Promise<boolean>;
+  /**
+   * When storage is full: deletes the longest-trashed songs until `bytes` more fit. `reserved` is how much of `bytes`
+   * the caller already holds reservations for. False when nothing was deleted.
+   */
+  makeRoom(bytes: number, reserved?: number): Promise<boolean>;
 }
 
 /** Builds the trash from its parts. Kept apart from the host wiring so tests can use fakes. */
@@ -65,9 +70,10 @@ export function makeTrash(deps: TrashDeps): Trash {
 
   /**
    * The longest-trashed songs on one storage that free enough for `bytes` more, or none when a batch is not enough.
-   * Only stored files count: upload reservations that may never be used must not cost a song.
+   * Only stored files say how much to delete: upload reservations that may never be used must not cost a song. And
+   * when other people's reservations would still leave no room afterwards, nothing is deleted at all.
    */
-  async function enoughOn(targetId: StorageTargetId, capBytes: number, bytes: number, limit: number): Promise<readonly string[]> {
+  async function enoughOn(targetId: StorageTargetId, capBytes: number, bytes: number, reserved: number, limit: number): Promise<readonly string[]> {
     const over = (await deps.storedBytes(targetId)) + bytes - capBytes;
     if (over <= 0) return [];
     const ids: string[] = [];
@@ -77,7 +83,9 @@ export function makeTrash(deps: TrashDeps): Trash {
       ids.push(item.id);
       if (!counted.has(item.storedObjectId)) freed += item.bytes;
       counted.add(item.storedObjectId);
-      if (freed >= over) return (await deps.mayTake(targetId, Math.max(bytes - freed, 0))) ? ids : [];
+      if (freed < over) continue;
+      const stillFits = (await deps.usedBytes(targetId)) + bytes - reserved - freed <= capBytes;
+      return stillFits && (await deps.mayTake(targetId, Math.max(bytes - freed, 0))) ? ids : [];
     }
     return [];
   }
@@ -106,12 +114,12 @@ export function makeTrash(deps: TrashDeps): Trash {
       if (keepDays === 0) return;
       await purge((await deps.store.oldest({ before: deps.now() - keepDays * DAY_MS, limit: purgeBatch })).map((item) => item.id));
     },
-    async makeRoom(bytes) {
+    async makeRoom(bytes, reserved = 0) {
       const { freeSpaceWhenFull, purgeBatch } = await deps.settings();
       if (!freeSpaceWhenFull || deps.storage === null) return false;
       const targets = (await deps.storage.listTargets()).filter((target) => target.enabled).sort((a, b) => a.priority - b.priority);
       for (const target of targets) {
-        const ids = await enoughOn(target.targetId, target.softCapBytes, bytes, purgeBatch);
+        const ids = await enoughOn(target.targetId, target.softCapBytes, bytes, reserved, purgeBatch);
         if (ids.length === 0) continue;
         return (await purge(ids)) > 0;
       }
@@ -137,6 +145,7 @@ export function createTrash(services: AppServices, pictures: TrashDeps["pictures
     uploadLinkSeconds: async () => (await library()).uploadLinkSeconds,
     listPageSize: async () => (await library()).listPageSize,
     pictures,
+    usedBytes: createTargetUsedBytes(services.usage.database),
     storedBytes: createTargetStoredBytes(services.usage.database),
     mayTake: storageLimitGate(services.usage),
     now: () => Date.now(),

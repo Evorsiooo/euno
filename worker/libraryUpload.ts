@@ -25,7 +25,7 @@ interface UploadDeps {
   /** A trashed song uploaded again comes back instead of being stored twice. */
   readonly restore?: (trackId: string) => Promise<unknown>;
   /** When no storage can take `bytes`: frees space from the trash. True when something was freed. */
-  readonly makeRoom?: (bytes: number) => Promise<boolean>;
+  readonly makeRoom?: (bytes: number, reserved: number) => Promise<boolean>;
   readonly now: () => number;
   readonly newId: () => string;
   readonly log: (detail: string) => void;
@@ -135,7 +135,7 @@ export function makeUploadRuntime(deps: UploadDeps): UploadRuntime {
     if (first !== null || deps.makeRoom === undefined || room.made) return first;
     try {
       // Files already given a link in this request are not stored yet, so they are asked for too.
-      room.made = (await deps.makeRoom(room.reserved + room.coming)) || (room.coming > bytes && (await deps.makeRoom(room.reserved + bytes)));
+      room.made = (await deps.makeRoom(room.reserved + room.coming, room.reserved)) || (room.coming > bytes && (await deps.makeRoom(room.reserved + bytes, room.reserved)));
       return room.made ? await select() : null;
     } catch (error) {
       deps.log(`library: could not make room: ${error instanceof Error ? error.message : "unknown_error"}`);
@@ -281,7 +281,7 @@ export function createUploadRuntime(services: AppServices, trash?: Pick<Trash, "
         return SETTINGS_GROUPS.library.defaults;
       }
     },
-    ...(trash === undefined ? {} : { restore: (trackId: string) => trash.restore([trackId]), makeRoom: (bytes: number) => trash.makeRoom(bytes) }),
+    ...(trash === undefined ? {} : { restore: (trackId: string) => trash.restore([trackId]), makeRoom: (bytes: number, reserved: number) => trash.makeRoom(bytes, reserved) }),
     checkUsage: (request) => services.usage.evaluator.check(request),
     sources: () => registry.list(),
     now: () => Date.now(),
