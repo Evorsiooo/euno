@@ -407,7 +407,7 @@ The owner tests the live site and sends notes; this phase fixes them, redoes two
 
 ### Phase 6 checklist
 
-Testing notes, 2026-12-26. Nothing here is built yet; a "proposed" fix is not agreed until the owner says so. The two redesigns (asked 2026-12-23) are not started either: ask what the owner wants first.
+Testing notes, 2026-12-26. The owner approved building all of them with the recommended choices (2026-12-26). The two redesigns (DJ Desk and public site) are saved for later: ask what the owner wants first.
 
 - [ ] **1. Free-plan limits:** say in the app's docs how they are found. Today they are typed by hand from each provider's page, with a source link and the date checked (`platform/adapters/*/presets/`); nothing updates them.
 - [ ] **2. "Use these limits":** nothing shows which plan is in use. Proposed: mark a plan whose numbers match the current limits.
