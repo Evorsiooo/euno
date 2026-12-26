@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useGroup } from "../../../entities/settings/useGroup";
 import { Button } from "../../../shared/ui/button";
-import { Skeleton } from "../../../shared/ui/loading";
+import { LoadingRows } from "../../../shared/ui/loading";
 import { SaveBar } from "../../../shared/ui/save-bar";
 import { ErrorState } from "../../../shared/ui/states";
 import { toBody, toForm, type Form } from "../../../entities/settings/fields";
@@ -108,10 +108,7 @@ export function GroupForm({ group, title }: { group: Described; title: string })
   const { load, reload } = saver;
   if (load.status === "loading") {
     return (
-      <div role="status" aria-label={`Loading ${title.toLowerCase()} settings`} className="flex max-w-180 flex-col gap-2">
-        <Skeleton className="h-touch" />
-        <Skeleton className="h-touch" />
-      </div>
+      <LoadingRows label={`Loading ${title.toLowerCase()} settings`} rows={2} className="max-w-180" />
     );
   }
   if (load.status === "error") {

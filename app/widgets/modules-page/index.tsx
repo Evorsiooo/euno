@@ -12,7 +12,7 @@ import type { Described } from "../../entities/settings/useDescribed";
 import { send } from "../../entities/http/send";
 import { field } from "../../entities/session/json";
 import { Button } from "../../shared/ui/button";
-import { Skeleton } from "../../shared/ui/loading";
+import { LoadingRows } from "../../shared/ui/loading";
 import { ErrorState } from "../../shared/ui/states";
 import { ModuleSlot } from "../module-slot";
 import { usesOf } from "./uses";
@@ -48,7 +48,7 @@ function ModuleSettings({ id }: { id: string }) {
     return () => controller.abort();
   }, [id, round]);
   const reload = useCallback(() => setRound((n) => n + 1), []);
-  if (load === "loading") return <Skeleton className="h-touch w-full" />;
+  if (load === "loading") return <LoadingRows label="Loading modules" rows={1} />;
   if (load === "error") {
     return (
       <ErrorState title="Could not load these settings" action={<Button onClick={reload}>Try again</Button>}>

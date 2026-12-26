@@ -2,13 +2,14 @@ import { dateText } from "../../../shared/ui/time";
 import { Button } from "../../../shared/ui/button";
 import { Cover } from "../../../shared/ui/media";
 import { cx } from "../../../shared/ui/cx";
-import { Skeleton } from "../../../shared/ui/loading";
+import { LoadingRows } from "../../../shared/ui/loading";
 import { EmptyState, ErrorState } from "../../../shared/ui/states";
 import { isRowClick, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "../../../shared/ui/table";
 import { Checkbox } from "../../../shared/ui/toggle";
 import { lengthText } from "../model/cues";
 import type { TrackRow } from "../model/libraryApi";
 import type { LibraryListState } from "../model/useLibrary";
+import { ShowMore } from "../../../shared/ui/show-more";
 
 /** The Library's table with its loading, empty and error states. */
 const addedText = (ms: number): string => (ms === 0 ? "" : dateText(ms));
@@ -81,11 +82,7 @@ type BodyProps = RowsProps & { state: LibraryListState; filtered: boolean; reloa
 export function TrackList({ state, filtered, reload, more, onClear, ...rows }: BodyProps) {
   if (state.status === "loading") {
     return (
-      <div role="status" aria-label="Loading tracks" className="flex flex-col gap-2 p-3">
-        <Skeleton className="h-touch" />
-        <Skeleton className="h-touch" />
-        <Skeleton className="h-touch" />
-      </div>
+      <LoadingRows label="Loading tracks" className="p-3" />
     );
   }
   if (state.status === "error") {
@@ -112,11 +109,9 @@ export function TrackList({ state, filtered, reload, more, onClear, ...rows }: B
         </ErrorState>
       ) : null}
       <Rows {...rows} tracks={state.tracks} />
-      {state.moreFailed ? <ErrorState title="Could not load more">Try again in a moment.</ErrorState> : null}
+      {state.moreFailed ? <ErrorState compact title="Could not load more">Try again in a moment.</ErrorState> : null}
       {state.next === null ? null : (
-        <Button variant="secondary" onClick={more} disabled={state.loadingMore} focusableWhenDisabled className="m-3 self-start">
-          {state.loadingMore ? "Loading" : "Show more"}
-        </Button>
+        <ShowMore busy={state.loadingMore} onClick={more} />
       )}
     </div>
   );

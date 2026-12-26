@@ -414,10 +414,10 @@ Testing notes, 2026-12-26. The owner approved building all of them with the reco
 - [x] **3. Choosing plans:** one button per plan. Wanted: a "select all free plans" or similar. Proposed: a tick box per plan, one confirm. Built: a tick box per plan, "Select all free plans", one confirm.
 - [x] **4. Save bar:** its styling is out of place, it sits at the end of its own form (mid-page on short pages), and some parts had their own save button (station logo, added storage, track editor, playlist editor, studio replays, some modules). Built: one bar per page, docked at the foot of the window; dialogs keep their own buttons. The added storage forms (note 7) and the station logo (note 13) use it too.
 - [ ] **5. Load times:** first load of the public Home took about 3.3 s to show what is playing (measured 2026-12-26 from the US; the database is in Western Europe). Causes: one now-playing answer makes many database calls in turn, and hashed app files are sent with `max-age=0`. Built: the Auto-DJ reads the library in two queries instead of up to nine, Cloudflare Smart Placement is on, and a browser keeps hashed files for a day, then reuses them while it checks again. Still to measure on the live site after a redeploy.
-- [ ] **6. "Upload tracks" on Admin Overview:** the owner sees no sense in it; it repeats the setup step and the Library ([ux-spec 5.1](ux-spec.md)). Proposed: remove it.
+- [x] **6. "Upload tracks" on Admin Overview:** the owner sees no sense in it; it repeats the setup step and the Library ([ux-spec 5.1](ux-spec.md)). Proposed: remove it. Built: removed; the setup step stays.
 - [x] **7. Storage:** can the main storage and added storages be one thing, set on the website? The main one's keys are host secrets; nothing technically requires that. Proposed: one list, keys typed on the Storage page and stored sealed (weaker than host secrets when the session secret is the generated one). Built: one list on the Storage page; keys an older install kept on the host are copied into it once. Voice, sign-in and bot check keys are set on the website too.
 - [x] **8. Plans by host:** the site does not fit the plan list to where it is hosted; all five show everywhere. Proposed: show the plans that fit the host. Free or paid stays the owner's choice. Built: only the host's plans are offered.
-- [ ] **9. Alignment:** headers with filters or tools are 57 px high and the sidebar's top row 56 px (Live, Library, Schedule, DJs and users, History, Audit log, at 1280 px).
+- [x] **9. Alignment:** headers with filters or tools are 57 px high and the sidebar's top row 56 px (Live, Library, Schedule, DJs and users, History, Audit log, at 1280 px). Built: the header row is the sidebar's height.
 - [x] **10. Admin and Studio look alike:** a label under the station name (Admin or Studio) and a darker Admin side menu.
 - [x] **11. Too many settings:** 349 fields in 38 groups. Wanted: presets for every set of settings, each explained in a sentence or two. Proposed: fields folded under the presets. Built: each settings group has ready-made choices with a sentence each, and its fields are folded under them.
 - [x] **12. Accent colour:** Euno's own picker (colour square, hue strip, hex box) on every theme colour.
@@ -425,16 +425,18 @@ Testing notes, 2026-12-26. The owner approved building all of them with the reco
 - [x] **14. Default favicon:** Euno's own icon; a station's square logo replaces it.
 - [x] **15. Themes:** six ready-made themes, or the owner's own colours for light and dark (ux-spec 6.2).
 - [x] **16. Dark mode:** softer field outlines, and Chromium with a mouse draws dropdown lists in the station's colours. Other browsers keep their own list, and the embedded player still follows its own theme setting (Advanced).
-- [ ] **17. Library filter:** "All / Jingles / Not jingles" reads oddly. Built: "All / Songs / Jingles".
-- [ ] **18. Library "No tracks match":** it filled the whole table, unlike the Users list. Built: the same spacing.
-- [ ] **19. Things built twice:** check every screen for the same thing built twice or styled differently (empty states, tables, forms, buttons, dialogs, loading, errors) and list them. Merge none until the owner says. Found 2026-12-26:
+- [x] **17. Library filter:** "All / Jingles / Not jingles" reads oddly. Built: "All / Songs / Jingles".
+- [x] **18. Library "No tracks match":** it filled the whole table, unlike the Users list. Built: the same spacing.
+- [x] **19. Things built twice:** check every screen for the same thing built twice or styled differently (empty states, tables, forms, buttons, dialogs, loading, errors) and list them. Merge none until the owner says. Found 2026-12-26; the owner said to fix all seven, built the same day as one shared block for each:
   - a. Empty lists: a grey box on most screens, a plain grey line in about a dozen places (Playlists, Schedule, parts of modules and settings), and the box's margin differs between screens.
   - b. "Could not load": a red box with "Try again" on most screens, a plain line with no button in about ten places, mostly modules.
   - c. "Leave without saving?": three separate dialogs (Library, Playlists, everywhere else).
   - d. Save results: the bar says "Saved.", the track editor "Changes saved.", rights "Rights details saved.", webhooks a bold line.
   - e. Loading placeholders: written out by hand on each screen, with different spacing.
-  - f. Delete buttons: outlined red everywhere, solid red (the one for ending a broadcast) on Delete playlist.
+  - f. Delete buttons: solid red everywhere, outlined (the one for ending a broadcast) on Delete playlist.
   - g. "Show more": the same button written on each list; the public Replays list has its own, with other words and look.
+- [ ] **20. Update banner:** the "Update available" notice on Admin Overview also says in a sentence what the release is (asked 2026-12-26).
+- [ ] **21. Setup steps:** go through the steps to set up Euno and see whether they can be simpler, including anything redundant on a VPS or other self-hosted server (asked 2026-12-26).
 - [x] **Modules: add by folder, limited access:** dropping a folder in `modules/` adds it; each module is handed only what its manifest asks for and only its own tables; the build refuses plain ways around that; the Modules page lists it before the switch; `?modules=off` gets past a module on screen ([what it stops and does not](../modules/README.md#add-a-module)).
 - [ ] **Updates and module installs from Admin:** through a GitHub key limited to the station's repository. Off by default, the password asked each time, merged only when the checks pass, with a progress display showing which stage an install is at. Not to be built yet.
 - [ ] **Self-hosted servers without GitHub:** on your own server or VPS, updates and module installs should not need GitHub. Also look for other things done only for serverless or free-tier limits that needlessly complicate running on a server. Not to be built yet.

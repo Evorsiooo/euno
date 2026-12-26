@@ -13,6 +13,7 @@ import { Button } from "../../shared/ui/button";
 import { Group } from "../../shared/ui/group";
 import { Skeleton } from "../../shared/ui/loading";
 import { Section } from "../../shared/ui/section";
+import { ErrorState } from "../../shared/ui/states";
 
 /**
  * The way out when a module gets in the way: open any page with `?modules=off` and no module draws or runs on screen
@@ -35,7 +36,7 @@ class Contain extends Component<{ children: ReactNode }, { failed: boolean }> {
   }
 
   override render() {
-    return this.state.failed ? <p className="text-fg-muted">Could not load this. Reload the page to try again.</p> : this.props.children;
+    return this.state.failed ? <ErrorState compact title="Could not load this.">Reload the page to try again.</ErrorState> : this.props.children;
   }
 }
 

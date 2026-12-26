@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { field } from "../../../app/entities/session/json";
 import { Button } from "../../../app/shared/ui/button";
 import { ConfirmDialog } from "../../../app/shared/ui/dialog";
-import { Skeleton } from "../../../app/shared/ui/loading";
+import { LoadingRows } from "../../../app/shared/ui/loading";
 import { SCOPE_LABELS, SCOPES } from "../scopes";
 import { ask, text } from "./api";
+import { EmptyState, ErrorState } from "../../../app/shared/ui/states";
 
 type Connection = { readonly id: string; readonly app: string; readonly who: string | null; readonly mine: boolean; readonly scopes: readonly string[]; readonly createdAtUtcMs: number };
 type List = { readonly address: string; readonly connections: readonly Connection[] };
@@ -57,13 +58,10 @@ export function Connections() {
     });
     return () => controller.abort();
   }, [round]);
-  if (list === "loading") return <Skeleton className="h-touch w-full" />;
+  if (list === "loading") return <LoadingRows label="Loading connections" rows={1} />;
   if (list === "error") {
     return (
-      <div className="flex min-w-0 flex-wrap items-center gap-3">
-        <p className="text-fg-muted">Could not load the connected apps.</p>
-        <Button onClick={() => { setList("loading"); setRound((n) => n + 1); }}>Try again</Button>
-      </div>
+      <ErrorState compact title="Could not load the connected apps" action={<Button onClick={() => { setList("loading"); setRound((n) => n + 1); }}>Try again</Button>} />
     );
   }
   return (
@@ -75,7 +73,7 @@ export function Connections() {
         <span role="status" className="text-caption font-semibold text-fg empty:hidden">{copied ? "Copied." : ""}</span>
       </div>
       {list.connections.length === 0 ? (
-        <p className="text-fg-muted">Nothing is connected.</p>
+        <EmptyState compact title="Nothing is connected." />
       ) : (
         <ul className="flex min-w-0 flex-col">
           {list.connections.map((entry) => (

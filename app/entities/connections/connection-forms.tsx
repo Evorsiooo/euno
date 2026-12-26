@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "../../shared/ui/button";
 import { ConfirmDialog } from "../../shared/ui/dialog";
 import { TextField } from "../../shared/ui/field";
-import { Skeleton } from "../../shared/ui/loading";
+import { LoadingRows } from "../../shared/ui/loading";
 import { Notice } from "../../shared/ui/notice";
 import { SaveBar } from "../../shared/ui/save-bar";
 import { ErrorState } from "../../shared/ui/states";
@@ -107,9 +107,7 @@ export function ConnectionForms({ ids, onChanged }: { ids: readonly string[]; on
   const { load, reload } = useConnections();
   if (load.status === "loading") {
     return (
-      <div role="status" aria-label="Loading services" className="flex min-w-0 flex-col gap-2">
-        <Skeleton className="h-touch" />
-      </div>
+      <LoadingRows label="Loading services" rows={1} />
     );
   }
   if (load.status === "error") {

@@ -6,8 +6,9 @@ import { sessionFetch } from "../../../app/entities/session/sessionFetch";
 import { Button } from "../../../app/shared/ui/button";
 import { ConfirmDialog } from "../../../app/shared/ui/dialog";
 import { TextField } from "../../../app/shared/ui/field";
-import { Skeleton } from "../../../app/shared/ui/loading";
+import { LoadingRows } from "../../../app/shared/ui/loading";
 import { Notice } from "../../../app/shared/ui/notice";
+import { EmptyState, ErrorState } from "../../../app/shared/ui/states";
 
 type Key = { readonly id: string; readonly name: string; readonly createdAtUtcMs: number; readonly lastUsedAtUtcMs: number | null };
 
@@ -129,20 +130,17 @@ export function AccessKeys() {
       .catch(() => setFailed(true))
       .finally(reload);
   };
-  if (list === "loading") return <Skeleton className="h-touch w-full" />;
+  if (list === "loading") return <LoadingRows label="Loading keys" rows={1} />;
   if (list === "off") return <p className="text-fg-muted">Turn Import on and save first.</p>;
   if (list === "error") {
     return (
-      <div className="flex min-w-0 flex-wrap items-center gap-3">
-        <p className="text-fg-muted">Could not load the keys.</p>
-        <Button onClick={reload}>Try again</Button>
-      </div>
+      <ErrorState compact title="Could not load the keys" action={<Button onClick={reload}>Try again</Button>} />
     );
   }
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <p className="text-fg-muted">A key lets an upload program add music and playlists without signing in.</p>
-      {list.length === 0 ? <p className="text-fg-muted">No keys yet.</p> : null}
+      {list.length === 0 ? <EmptyState compact title="No keys yet." /> : null}
       <ul className="flex min-w-0 flex-col">
         {list.map((entry) => (
           <Row key={entry.id} entry={entry} onRemove={remove} />

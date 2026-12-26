@@ -1,7 +1,7 @@
 import { useState, type MouseEvent, type ReactNode } from "react";
 import { Button } from "../../../shared/ui/button";
 import { Icon } from "../../../shared/ui/icons";
-import { Skeleton } from "../../../shared/ui/loading";
+import { LoadingRows } from "../../../shared/ui/loading";
 import { Section } from "../../../shared/ui/section";
 import { ErrorState } from "../../../shared/ui/states";
 import { TopBar } from "../../../shared/ui/top-bar";
@@ -50,10 +50,7 @@ function Checklist({ items, onNavigate }: { items: readonly SetupItem[]; onNavig
 function Body({ state, reload, showDone, onNavigate }: { state: SetupState; reload: () => void; showDone: boolean; onNavigate: (path: string) => void }) {
   if (state.status === "loading") {
     return (
-      <div role="status" aria-label="Loading the setup steps" className="flex flex-col gap-2">
-        <Skeleton className="h-touch" />
-        <Skeleton className="h-touch" />
-      </div>
+      <LoadingRows label="Loading the setup steps" rows={2} />
     );
   }
   if (state.status === "error") {

@@ -1,26 +1,21 @@
 import { sizeText } from "../../../entities/storage/size";
 import { Button } from "../../../shared/ui/button";
-import { Skeleton } from "../../../shared/ui/loading";
-import { Notice } from "../../../shared/ui/notice";
+import { LoadingRows } from "../../../shared/ui/loading";
 import { ProgressBar } from "../../../shared/ui/progress";
 import { Section } from "../../../shared/ui/section";
 import { useStorageUse } from "../model/useStorageUse";
+import { ErrorState, EmptyState } from "../../../shared/ui/states";
 
 /** Storage against its cap, next to the counted limits. */
 export function StorageSection() {
   const { use, reload } = useStorageUse();
   return (
     <Section title="Storage" description="Uploads stop when storage is full. Change the number on the Storage page.">
-      {use.status === "loading" ? <Skeleton className="h-touch" /> : null}
+      {use.status === "loading" ? <LoadingRows label="Loading storage" rows={1} /> : null}
       {use.status === "error" ? (
-        <>
-          <Notice tone="error">Could not load storage.</Notice>
-          <Button onClick={reload} className="self-start">
-            Try again
-          </Button>
-        </>
+        <ErrorState compact title="Could not load storage." action={<Button onClick={reload}>Try again</Button>} />
       ) : null}
-      {use.status === "ready" && use.targets.length === 0 ? <p className="text-fg-muted">No storage is set up.</p> : null}
+      {use.status === "ready" && use.targets.length === 0 ? <EmptyState compact title="No storage is set up." /> : null}
       {use.status === "ready"
         ? use.targets.map((target) => (
             <div key={target.id} className="flex min-w-0 flex-col gap-2">

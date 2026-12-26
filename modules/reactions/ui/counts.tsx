@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { field } from "../../../app/entities/session/json";
 import { sessionFetch } from "../../../app/entities/session/sessionFetch";
 import { Button } from "../../../app/shared/ui/button";
-import { Skeleton } from "../../../app/shared/ui/loading";
+import { LoadingRows } from "../../../app/shared/ui/loading";
 import type { ModuleSlotProps } from "../../clientTypes";
+import { ErrorState } from "../../../app/shared/ui/states";
 
 type Load = "loading" | "error" | { readonly likes: number; readonly dislikes: number };
 
@@ -25,13 +26,10 @@ function Counts({ trackId }: { trackId: string }) {
       });
     return () => controller.abort();
   }, [trackId, round]);
-  if (load === "loading") return <Skeleton className="h-touch w-full" />;
+  if (load === "loading") return <LoadingRows label="Loading reactions" rows={1} />;
   if (load === "error") {
     return (
-      <div className="flex min-w-0 flex-wrap items-center gap-3">
-        <p className="text-fg-muted">Could not load this.</p>
-        <Button onClick={() => setRound((n) => n + 1)}>Try again</Button>
-      </div>
+      <ErrorState compact title="Could not load this" action={<Button onClick={() => setRound((n) => n + 1)}>Try again</Button>} />
     );
   }
   return (

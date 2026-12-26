@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../shared/ui/button";
 import { Dialog } from "../../../shared/ui/dialog";
-import { Skeleton } from "../../../shared/ui/loading";
-import { ErrorState } from "../../../shared/ui/states";
+import { LoadingRows } from "../../../shared/ui/loading";
+import { ErrorState, EmptyState } from "../../../shared/ui/states";
 import { addToPlaylist, choicesFromAnswer, type AddResult, type Choices, type PlaylistChoice } from "../model/addToPlaylist";
 import { send } from "../model/libraryApi";
 
@@ -43,16 +43,13 @@ export function AddToPlaylist({ trackIds, onDone }: { trackIds: readonly string[
   return (
     <Dialog open={open} onOpenChange={setOpen} trigger={<Button variant="secondary">Add to playlist</Button>} title="Add to playlist" closeLabel="Close">
       {choices === "loading" ? (
-        <div role="status" aria-label="Loading playlists" className="flex flex-col gap-2">
-          <Skeleton className="h-touch" />
-          <Skeleton className="h-touch" />
-        </div>
+        <LoadingRows label="Loading playlists" rows={2} />
       ) : choices === "error" ? (
-        <ErrorState title="Could not load playlists" action={<Button onClick={() => setRound((n) => n + 1)}>Try again</Button>}>
+        <ErrorState compact title="Could not load playlists" action={<Button onClick={() => setRound((n) => n + 1)}>Try again</Button>}>
           Check your connection and try again.
         </ErrorState>
       ) : choices.playlists.length === 0 ? (
-        <p className="text-fg-muted">No playlists yet. Make one on the Playlists screen.</p>
+        <EmptyState compact title="No playlists yet">Make one on the Playlists screen.</EmptyState>
       ) : (
         <ul className="flex min-w-0 flex-col gap-2">
           {choices.playlists.map((playlist) => (

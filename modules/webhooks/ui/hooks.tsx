@@ -5,11 +5,13 @@ import { sessionFetch } from "../../../app/entities/session/sessionFetch";
 import { Button } from "../../../app/shared/ui/button";
 import { ConfirmDialog } from "../../../app/shared/ui/dialog";
 import { TextField } from "../../../app/shared/ui/field";
-import { Skeleton } from "../../../app/shared/ui/loading";
+import { LoadingRows } from "../../../app/shared/ui/loading";
 import { SaveBar, Seen } from "../../../app/shared/ui/save-bar";
 import { SelectField } from "../../../app/shared/ui/select";
 import { Checkbox } from "../../../app/shared/ui/toggle";
 import { EVENT_LABELS, EVENTS, type Kind, type WebhookEvent } from "../events";
+import { EmptyState, ErrorState } from "../../../app/shared/ui/states";
+import { ResultNotice } from "../../../app/shared/ui/result-notice";
 
 const PATH = "/api/modules/webhooks/addresses";
 
@@ -103,8 +105,10 @@ function Row({ entry, milestones, changed }: { entry: Address; milestones: boole
         <Button variant="quiet" disabled={busy} onClick={() => setAsking(true)}>
           Remove
         </Button>
+        {/* In the row, so an empty region adds no line of space. */}
+        <div aria-live="polite">{note === "Saved." ? <Seen key={note}><ResultNotice result="saved" /></Seen> : null}</div>
       </div>
-      <div role="status" className="text-caption font-semibold text-fg empty:hidden">{note === null ? null : <Seen key={note}>{note}</Seen>}</div>
+      <div role="status" className="text-caption font-semibold text-fg empty:hidden">{note === null || note === "Saved." ? null : <Seen key={note}>{note}</Seen>}</div>
       <ConfirmDialog
         open={asking}
         onOpenChange={setAsking}
@@ -177,19 +181,16 @@ export function Webhooks() {
       });
     return () => controller.abort();
   }, [round]);
-  if (list === "loading") return <Skeleton className="h-touch w-full" />;
+  if (list === "loading") return <LoadingRows label="Loading webhooks" rows={1} />;
   if (list === "error") {
     return (
-      <div className="flex min-w-0 flex-wrap items-center gap-3">
-        <p className="text-fg-muted">Could not load the addresses.</p>
-        <Button onClick={() => { setList("loading"); reload(); }}>Try again</Button>
-      </div>
+      <ErrorState compact title="Could not load the addresses" action={<Button onClick={() => { setList("loading"); reload(); }}>Try again</Button>} />
     );
   }
   return (
     <div className="flex min-w-0 flex-col">
       {list.addresses.length === 0 ? (
-        <p className="text-fg-muted">No webhooks yet.</p>
+        <EmptyState compact title="No webhooks yet." />
       ) : (
         <ul className="flex min-w-0 flex-col">
           {list.addresses.map((entry) => (

@@ -4,9 +4,9 @@ import { send } from "../../../app/entities/http/send";
 import { Button } from "../../../app/shared/ui/button";
 import { Dialog } from "../../../app/shared/ui/dialog";
 import { TextField } from "../../../app/shared/ui/field";
-import { Skeleton } from "../../../app/shared/ui/loading";
+import { LoadingRows } from "../../../app/shared/ui/loading";
 import { Notice } from "../../../app/shared/ui/notice";
-import { ErrorState } from "../../../app/shared/ui/states";
+import { ErrorState, EmptyState } from "../../../app/shared/ui/states";
 import { Switch } from "../../../app/shared/ui/toggle";
 import { complianceManifest } from "../manifest";
 import { addBusinessDays, dayText } from "./days";
@@ -94,10 +94,10 @@ function Row({ claim, onOpen }: { claim: Claim; onOpen: () => void }) {
 export function CopyrightClaims() {
   const { load, reload } = useClaims();
   const [editing, setEditing] = useState<Claim | null>(null);
-  if (load === "loading") return <Skeleton className="h-touch w-full" />;
+  if (load === "loading") return <LoadingRows label="Loading complaints" rows={1} />;
   if (load === "error") {
     return (
-      <ErrorState title="Could not load this" action={<Button onClick={reload}>Try again</Button>}>
+      <ErrorState compact title="Could not load this" action={<Button onClick={reload}>Try again</Button>}>
         Check your connection and try again.
       </ErrorState>
     );
@@ -105,7 +105,7 @@ export function CopyrightClaims() {
   return (
     <div className="flex min-w-0 flex-col items-start gap-3">
       {load.length === 0 ? (
-        <p className="text-fg-muted">No complaints recorded.</p>
+        <EmptyState compact title="No complaints recorded." />
       ) : (
         <ul className="flex w-full min-w-0 flex-col">
           {load.map((claim) => (

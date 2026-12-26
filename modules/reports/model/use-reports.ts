@@ -12,6 +12,7 @@ export function useReports(done: boolean) {
   const [round, setRound] = useState(0);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const running = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -33,13 +34,17 @@ export function useReports(done: boolean) {
     const controller = running.current;
     if (state.status !== "ready" || state.next === null || controller === null || busy) return;
     setBusy(true);
+    setLoadingMore(true);
     readReports(done, state.next, controller.signal)
       .then((page) => {
         setFailed(page === null);
         if (page !== null) setState({ status: "ready", rows: [...state.rows, ...page.rows], next: page.next });
       })
       .catch(() => undefined)
-      .finally(() => setBusy(false));
+      .finally(() => {
+        setBusy(false);
+        setLoadingMore(false);
+      });
   };
 
   const change = (action: "done" | "mute", body: Parameters<typeof changeReport>[1]): void => {
@@ -53,5 +58,5 @@ export function useReports(done: boolean) {
       .finally(() => setBusy(false));
   };
 
-  return { state, failed, busy, reload, more, change };
+  return { state, failed, busy, loadingMore, reload, more, change };
 }

@@ -69,7 +69,7 @@ test.describe("edit", () => {
     await dialog.getByLabel("End", { exact: true }).fill("180");
     await dialog.getByRole("switch", { name: "Jingle" }).click();
     await page.getByRole("button", { name: "Save changes" }).click();
-    await expect(dialog.getByRole("status")).toHaveText("Changes saved.");
+    await expect(dialog.getByRole("status")).toHaveText("Saved.");
     expect(mock.posts[0]).toEqual({
       path: "/api/admin/library/edit",
       body: { id: id(1), title: "Morning show", artist: "Anna", album: "Day", cues: { startMs: null, introMs: 4_500, outroMs: null, endMs: 180_000 }, isJingle: true, allowLoopMix: false },

@@ -4,6 +4,7 @@ import { sessionFetch } from "../../../app/entities/session/sessionFetch";
 import { Button } from "../../../app/shared/ui/button";
 import { Cover } from "../../../app/shared/ui/media";
 import { Notice } from "../../../app/shared/ui/notice";
+import { ErrorState } from "../../../app/shared/ui/states";
 
 type Item = { readonly id: string; readonly title: string; readonly artist: string; readonly coverUrl: string | null };
 type Waiting = { readonly items: readonly Item[]; readonly live: boolean; readonly desk: boolean };
@@ -79,10 +80,7 @@ export function WaitingRequests() {
   };
   if (waiting === null && failed) {
     return (
-      <div className="flex min-w-0 flex-wrap items-center gap-3">
-        <p className="text-fg-muted">Could not load the requests.</p>
-        <Button onClick={reload}>Try again</Button>
-      </div>
+      <ErrorState compact title="Could not load the requests" action={<Button onClick={reload}>Try again</Button>} />
     );
   }
   if (waiting === null || (waiting.items.length === 0 && trouble === "")) return <span data-module-empty hidden />;

@@ -11,6 +11,17 @@ export function Skeleton({ className }: { className?: string }) {
   );
 }
 
+/** The placeholder for a list or a form that is loading: rows of the size of a control, announced with the label. */
+export function LoadingRows({ label, rows = 3, className }: { label: string; rows?: number; className?: string }) {
+  return (
+    <div role="status" aria-label={label} className={cx("flex min-w-0 flex-col gap-2", className)}>
+      {Array.from({ length: rows }, (_, row) => (
+        <Skeleton key={row} className="h-touch" />
+      ))}
+    </div>
+  );
+}
+
 /** Spinner for a single block that waits 2 to 10 seconds. Announced with the label you pass (for example "Loading tracks"). Stops under reduced motion. */
 export function Spinner({ label }: { label: string }) {
   return (

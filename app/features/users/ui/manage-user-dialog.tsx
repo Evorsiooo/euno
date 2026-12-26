@@ -25,7 +25,7 @@ function RoleSection({ user, onChanged }: { user: UserRow; onChanged: () => void
   return (
     <section className="flex min-w-0 flex-col gap-3">
       <SelectField label="Role" name="role" options={ROLE_OPTIONS} value={role} onChange={(e) => setRole(e.target.value as UserRole)} />
-      {action.outcome === null ? null : action.outcome.kind === "ok" ? <Notice tone="synced">Role saved.</Notice> : <Notice tone="error">{changeMessage(action.outcome)}</Notice>}
+      {action.outcome === null ? null : action.outcome.kind === "ok" ? <Notice tone="synced">Saved.</Notice> : <Notice tone="error">{changeMessage(action.outcome)}</Notice>}
       <Button variant="secondary" onClick={save} disabled={action.pending || role === saved} focusableWhenDisabled className="self-start">
         {action.pending ? "Saving role" : "Save role"}
       </Button>

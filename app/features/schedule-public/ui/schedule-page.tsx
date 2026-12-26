@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { withQuery, type Addressed } from "../../../shared/ui/address";
 import { Button } from "../../../shared/ui/button";
 import { Dialog } from "../../../shared/ui/dialog";
-import { Skeleton } from "../../../shared/ui/loading";
+import { LoadingRows } from "../../../shared/ui/loading";
 import { EmptyState, ErrorState } from "../../../shared/ui/states";
 import { StatusBadge } from "../../../shared/ui/status-badge";
 import { Strip } from "../../../shared/ui/strip";
@@ -137,11 +137,7 @@ export function SchedulePage(address: Addressed) {
     <>
       <TopBar title="Schedule" />
       {state.status === "loading" ? (
-        <div role="status" aria-label="Loading the schedule" className="flex flex-col gap-2 p-4 tablet:p-6">
-          <Skeleton className="h-touch" />
-          <Skeleton className="h-touch" />
-          <Skeleton className="h-touch" />
-        </div>
+        <LoadingRows label="Loading the schedule" className="p-4 tablet:p-6" />
       ) : state.status === "error" ? (
         <ErrorState title="Could not load the schedule" action={<Button onClick={reload}>Try again</Button>} className="m-4 tablet:m-6">
           Try again.

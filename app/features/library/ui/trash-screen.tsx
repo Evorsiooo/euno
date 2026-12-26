@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../shared/ui/button";
 import { ConfirmDialog } from "../../../shared/ui/dialog";
-import { Skeleton } from "../../../shared/ui/loading";
+import { LoadingRows } from "../../../shared/ui/loading";
 import { Notice } from "../../../shared/ui/notice";
 import { EmptyState, ErrorState } from "../../../shared/ui/states";
 import { Strip } from "../../../shared/ui/strip";
@@ -12,6 +12,7 @@ import { TopBar } from "../../../shared/ui/top-bar";
 import { lengthText } from "../model/cues";
 import { deleteForGood, emptyTrash, useTrashList, type TrashedRow, type TrashState } from "../model/trash";
 import { useLibraryAction } from "../model/useLibrary";
+import { ShowMore } from "../../../shared/ui/show-more";
 
 const songs = (count: number): string => (count === 1 ? "1 song" : `${count} songs`);
 const sizeText = (bytes: number): string => (bytes >= 1_000_000_000 ? `${(bytes / 1_000_000_000).toFixed(1)} GB` : `${Math.ceil(bytes / 1_000_000)} MB`);
@@ -65,11 +66,7 @@ function Rows({ tracks, selected, onToggle, onToggleAll }: RowsProps) {
 function Body({ state, reload, more, ...rows }: Omit<RowsProps, "tracks"> & { state: TrashState; reload: () => void; more: () => void }) {
   if (state.status === "loading") {
     return (
-      <div role="status" aria-label="Loading the trash" className="flex flex-col gap-2 p-3">
-        <Skeleton className="h-touch" />
-        <Skeleton className="h-touch" />
-        <Skeleton className="h-touch" />
-      </div>
+      <LoadingRows label="Loading the trash" className="p-3" />
     );
   }
   if (state.status === "error") {
@@ -92,11 +89,9 @@ function Body({ state, reload, more, ...rows }: Omit<RowsProps, "tracks"> & { st
         {songs(state.total)}, {sizeText(state.bytes)}. {keepText(state.keepDays)}
       </p>
       <Rows {...rows} tracks={state.tracks} />
-      {state.moreFailed ? <ErrorState title="Could not load more">Try again in a moment.</ErrorState> : null}
+      {state.moreFailed ? <ErrorState compact title="Could not load more">Try again in a moment.</ErrorState> : null}
       {state.next === null ? null : (
-        <Button variant="secondary" onClick={more} disabled={state.loadingMore} focusableWhenDisabled className="m-3 self-start">
-          {state.loadingMore ? "Loading" : "Show more"}
-        </Button>
+        <ShowMore busy={state.loadingMore} onClick={more} />
       )}
     </div>
   );

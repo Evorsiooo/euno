@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { Button } from "../../../shared/ui/button";
 import { Icon } from "../../../shared/ui/icons";
 import { ListDetail, ListItem } from "../../../shared/ui/list-detail";
-import { Skeleton } from "../../../shared/ui/loading";
-import { ErrorState } from "../../../shared/ui/states";
+import { LoadingRows } from "../../../shared/ui/loading";
+import { ErrorState, EmptyState } from "../../../shared/ui/states";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { modeText, type PlaylistRow } from "../model/playlistsApi";
 import { usePlaylistList } from "../model/usePlaylists";
@@ -19,10 +19,9 @@ function List({ playlists, selected, onPick }: ListProps) {
     <>
       <ListItem lead={<Icon name="plus" />} title="New playlist" selected={selected === "new"} onClick={() => onPick("new")} />
       {playlists.length === 0 ? (
-        <div className="flex min-w-0 flex-col gap-1 p-4">
-          <p className="font-semibold">No playlists yet</p>
-          <p className="break-anywhere text-fg-muted">Make one to choose what plays between shows.</p>
-        </div>
+        <EmptyState compact title="No playlists yet" className="m-3">
+          Make one to choose what plays between shows.
+        </EmptyState>
       ) : (
         playlists.map((playlist) => (
           <ListItem key={playlist.id} lead={<Icon name="music" />} title={playlist.name} meta={metaText(playlist)} selected={selected === playlist.id} onClick={() => onPick(playlist.id)} />
@@ -77,11 +76,7 @@ export function PlaylistsScreen({ search, onNavigate }: ScreenProps) {
     <div className="flex min-w-0 flex-1 flex-col wide:h-under-onair wide:flex-none">
       <TopBar title="Playlists" />
       {state.status === "loading" ? (
-        <div role="status" aria-label="Loading playlists" className="flex flex-col gap-2 p-3">
-          <Skeleton className="h-touch" />
-          <Skeleton className="h-touch" />
-          <Skeleton className="h-touch" />
-        </div>
+        <LoadingRows label="Loading playlists" className="p-3" />
       ) : state.status === "error" ? (
         <ErrorState className="m-3" title="Could not load playlists" action={<Button onClick={reload}>Try again</Button>}>
           Check your connection and try again.

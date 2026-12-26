@@ -17,12 +17,12 @@ function Results({ found, actions, retry }: { found: Found; actions: (track: Fou
   if (found.status === "loading") return <Spinner label="Searching" />;
   if (found.status === "failed") {
     return (
-      <ErrorState title="Could not search the Library" action={<Button onClick={retry}>Try again</Button>}>
+      <ErrorState compact title="Could not search the Library" action={<Button onClick={retry}>Try again</Button>}>
         Check your connection and try again.
       </ErrorState>
     );
   }
-  if (found.tracks.length === 0) return <EmptyState title="No tracks match.">Try another search.</EmptyState>;
+  if (found.tracks.length === 0) return <EmptyState compact title="No tracks match.">Try another search.</EmptyState>;
   return (
     <ul aria-label="Library tracks" className="@container flex min-w-0 flex-col">
       {found.tracks.map((track) => (

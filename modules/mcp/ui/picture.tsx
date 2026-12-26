@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { setPicture, type PictureOwnerKind } from "../../../app/entities/picture/picture";
 import { Button } from "../../../app/shared/ui/button";
 import { Heading } from "../../../app/shared/ui/heading";
-import { Skeleton } from "../../../app/shared/ui/loading";
+import { LoadingRows } from "../../../app/shared/ui/loading";
 import { PictureField, type PictureChoice } from "../../../app/shared/ui/picture-field";
 import { ask, text } from "./api";
 
@@ -30,7 +30,7 @@ export function Picture({ code }: { code: string }) {
     });
     return () => controller.abort();
   }, [code]);
-  if (state === "loading") return <Skeleton className="h-touch w-full" />;
+  if (state === "loading") return <LoadingRows label="Loading" rows={1} />;
   const save = async (target: Exclude<State, string>, file: File) => {
     setBusy(true);
     setError(null);

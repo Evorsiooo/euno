@@ -1,5 +1,7 @@
+import { ErrorState } from "../../../shared/ui/states";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Skeleton } from "../../../shared/ui/loading";
+import { Button } from "../../../shared/ui/button";
+import { LoadingRows } from "../../../shared/ui/loading";
 import { Notice } from "../../../shared/ui/notice";
 import { type SaveResult } from "../../../shared/ui/result-notice";
 import { SaveBar } from "../../../shared/ui/save-bar";
@@ -36,22 +38,20 @@ function Available({ value }: { value: UpdatesStatus & { update: NonNullable<Upd
   );
 }
 
-function StatusBody({ load }: { load: StatusLoad }) {
+function StatusBody({ load, again }: { load: StatusLoad; again: () => void }) {
   if (load.status === "loading") {
     return (
-      <div role="status" aria-label="Loading the version check">
-        <Skeleton className="h-touch" />
-      </div>
+      <LoadingRows label="Loading the version check" rows={1} />
     );
   }
-  if (load.status === "error") return <p className="text-fg-muted">Could not check for updates right now.</p>;
+  if (load.status === "error") return <ErrorState compact title="Could not check for updates right now." action={<Button onClick={again}>Try again</Button>} />;
   const { current, status, update } = load.value;
   return (
     <>
       <p>You are running version {current}.</p>
       {update === null ? null : <Available value={{ ...load.value, update }} />}
       {update === null && status === "ok" ? <p className="text-fg-muted">No newer release was found.</p> : null}
-      {status === "unknown" ? <p className="text-fg-muted">Could not check for updates right now.</p> : null}
+      {status === "unknown" ? <ErrorState compact title="Could not check for updates right now." action={<Button onClick={again}>Try again</Button>} /> : null}
       {status === "off" ? <p className="text-fg-muted">Update checks are off.</p> : null}
     </>
   );
@@ -115,7 +115,7 @@ export function UpdatesScreen() {
       {(value) => (
         <div className="flex max-w-dialog min-w-0 flex-col">
           <Section title="This version">
-            <StatusBody load={status} />
+            <StatusBody load={status} again={() => setRound((n) => n + 1)} />
           </Section>
           <Form initial={value} defaults={updatesGroupFromSettings(rules.defaults)} saving={saving} result={result} onSave={save} onEdit={clearResult} />
         </div>

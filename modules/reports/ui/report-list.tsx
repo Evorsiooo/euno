@@ -1,7 +1,8 @@
+import { ShowMore } from "../../../app/shared/ui/show-more";
 import { dateTimeText } from "../../../app/shared/ui/time";
 import { useState } from "react";
 import { Button } from "../../../app/shared/ui/button";
-import { Skeleton } from "../../../app/shared/ui/loading";
+import { LoadingRows } from "../../../app/shared/ui/loading";
 import { Cover } from "../../../app/shared/ui/media";
 import { Notice } from "../../../app/shared/ui/notice";
 import { StatusBadge } from "../../../app/shared/ui/status-badge";
@@ -49,18 +50,15 @@ function Row({ row, busy, change }: { row: ReportRow; busy: boolean; change: Cha
 }
 
 function Rows({ done }: { done: boolean }) {
-  const { state, failed, busy, reload, more, change } = useReports(done);
+  const { state, failed, busy, loadingMore, reload, more, change } = useReports(done);
   if (state.status === "loading") {
     return (
-      <div role="status" aria-label="Loading reports" className="flex flex-col gap-2">
-        <Skeleton className="h-touch" />
-        <Skeleton className="h-touch" />
-      </div>
+      <LoadingRows label="Loading reports" rows={2} />
     );
   }
   if (state.status === "error") {
     return (
-      <ErrorState title="Could not load the reports" action={<Button onClick={reload}>Try again</Button>}>
+      <ErrorState compact title="Could not load the reports" action={<Button onClick={reload}>Try again</Button>}>
         Check your connection and try again.
       </ErrorState>
     );
@@ -69,7 +67,7 @@ function Rows({ done }: { done: boolean }) {
     <div className="flex min-w-0 flex-col gap-3">
       {failed ? <Notice tone="error">That did not work. Try again.</Notice> : null}
       {state.rows.length === 0 ? (
-        <EmptyState title="No reports">{done ? "Reports you mark as done are listed here." : "What listeners report is listed here."}</EmptyState>
+        <EmptyState compact title="No reports">{done ? "Reports you mark as done are listed here." : "What listeners report is listed here."}</EmptyState>
       ) : (
         <ul className="flex min-w-0 flex-col">
           {state.rows.map((row) => (
@@ -78,9 +76,7 @@ function Rows({ done }: { done: boolean }) {
         </ul>
       )}
       {state.next === null ? null : (
-        <Button className="self-start" disabled={busy} focusableWhenDisabled onClick={more}>
-          Show more
-        </Button>
+        <ShowMore busy={loadingMore} onClick={more} className="self-start" />
       )}
     </div>
   );

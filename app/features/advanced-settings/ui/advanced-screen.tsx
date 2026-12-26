@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ConnectionForms } from "../../../entities/connections/connection-forms";
 import { Section } from "../../../shared/ui/section";
 import { Button } from "../../../shared/ui/button";
-import { Skeleton } from "../../../shared/ui/loading";
+import { LoadingRows } from "../../../shared/ui/loading";
 import { ErrorState } from "../../../shared/ui/states";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { useDescribed, type Described } from "../../../entities/settings/useDescribed";
@@ -42,11 +42,7 @@ export function AdvancedScreen() {
       <TopBar title="Advanced" />
       <div className="min-w-0 p-3 tablet:p-6">
         {load.status === "loading" ? (
-          <div role="status" aria-label="Loading advanced settings" className="flex max-w-180 flex-col gap-2">
-            <Skeleton className="h-touch" />
-            <Skeleton className="h-touch" />
-            <Skeleton className="h-touch" />
-          </div>
+          <LoadingRows label="Loading advanced settings" className="max-w-180" />
         ) : load.status === "error" ? (
           <ErrorState title="Could not load these settings" action={<Button onClick={reload}>Try again</Button>}>
             Check your connection and try again.

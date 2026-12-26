@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { useGroup } from "../../../entities/settings/useGroup";
 import { field } from "../../../entities/session/json";
 import { Button } from "../../../shared/ui/button";
-import { Skeleton } from "../../../shared/ui/loading";
+import { LoadingRows } from "../../../shared/ui/loading";
 import { Notice } from "../../../shared/ui/notice";
 import { ProgressBar } from "../../../shared/ui/progress";
 import { SaveBar } from "../../../shared/ui/save-bar";
@@ -127,10 +127,7 @@ function CapForm({ initial, rules, saver, main }: { rules: GroupRules; initial: 
 
 function Loading() {
   return (
-    <div role="status" aria-label="Loading storage" className="flex max-w-180 flex-col gap-2">
-      <Skeleton className="h-touch" />
-      <Skeleton className="h-touch" />
-    </div>
+    <LoadingRows label="Loading storage" rows={2} className="max-w-180" />
   );
 }
 

@@ -4,13 +4,14 @@ import { send } from "../../../app/entities/http/send";
 import { Button } from "../../../app/shared/ui/button";
 import { ConfirmDialog } from "../../../app/shared/ui/dialog";
 import { TextField } from "../../../app/shared/ui/field";
-import { Skeleton } from "../../../app/shared/ui/loading";
+import { LoadingRows } from "../../../app/shared/ui/loading";
 import { Notice } from "../../../app/shared/ui/notice";
 import { SaveBar } from "../../../app/shared/ui/save-bar";
 import { ErrorState } from "../../../app/shared/ui/states";
 import type { ModuleSlotProps } from "../../clientTypes";
 import { complianceManifest } from "../manifest";
 import { rightsOf } from "./parse";
+import { ResultNotice } from "../../../app/shared/ui/result-notice";
 
 const PATH = `${complianceManifest.apiPrefix}/track`;
 type Track = NonNullable<ReturnType<typeof rightsOf>>;
@@ -97,9 +98,7 @@ function Details({ trackId, track, onChange }: { trackId: string; track: Track; 
           }}
         />
       </form>
-      {note === null ? null : (
-        <Notice tone={note === "saved" ? "info" : "error"}>{note === "saved" ? "Rights details saved." : "That did not work. Try again."}</Notice>
-      )}
+      {note === null ? null : note === "saved" ? <ResultNotice result="saved" /> : <Notice tone="error">That did not work. Try again.</Notice>}
       <div className="flex min-w-0 flex-wrap gap-2">
         {track.blocked ? (
           <Button disabled={busy} onClick={() => block(false)}>
@@ -130,10 +129,10 @@ export function TrackRights({ trackId }: ModuleSlotProps) {
 
 function Loaded({ trackId }: { trackId: string }) {
   const { load, setLoad, retry } = useTrack(trackId);
-  if (load === "loading") return <Skeleton className="h-touch w-full" />;
+  if (load === "loading") return <LoadingRows label="Loading rights details" rows={1} />;
   if (load === "error") {
     return (
-      <ErrorState title="Could not load this" action={<Button onClick={retry}>Try again</Button>}>
+      <ErrorState compact title="Could not load this" action={<Button onClick={retry}>Try again</Button>}>
         Check your connection and try again.
       </ErrorState>
     );
