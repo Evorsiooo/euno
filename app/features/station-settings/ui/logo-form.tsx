@@ -81,7 +81,7 @@ export function LogoForm() {
           <Notice tone="error">That file cannot be used as a picture.</Notice>
         </Seen>
       ) : null}
-      <div className="grid min-w-0 grid-cols-1 gap-4 tablet:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-1 gap-4 wide:grid-cols-2">
         {SLOTS.map(({ slot, label, wide, mode }) => (
           <PictureField key={slot} label={label} wide={wide} backdrop={paletteOf(station.colors, mode).side} url={station[slot]} choice={choices[slot] ?? null} onChange={(next) => change(slot, next)} />
         ))}
