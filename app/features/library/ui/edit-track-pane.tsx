@@ -83,13 +83,17 @@ function Form({ track, maxTagLength, onSaved, onDirty }: FormProps) {
   const action = useLibraryAction();
   const boxes = useBoxes(track, onDirty);
   const { title, artist, album, isJingle, setIsJingle, allowLoopMix, setAllowLoopMix, cues, setCues, keep } = boxes;
-  const [tried, setTried] = useState(false);
+  // How many times Save was pressed, so that the same complaint is brought into view again.
+  const [tries, setTries] = useState(0);
+  const tried = tries > 0;
   const titleError = title.trim() === "" ? "Give the track a title." : undefined;
   const cueError = cueProblem(cues, track.durationMs) ?? undefined;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    setTried(true);
+    setTries(tries + 1);
+    // The title is at the head of the pane, which may be scrolled away from the button that was pressed.
+    if (titleError !== undefined) (event.currentTarget as HTMLFormElement).querySelector<HTMLInputElement>('[name="title"]')?.focus();
     if (titleError !== undefined || cueError !== undefined) return;
     void action
       .run("/api/admin/library/edit", { id: track.id, title, artist, album, cues: cuesFromTexts(cues), isJingle, allowLoopMix })
@@ -111,7 +115,7 @@ function Form({ track, maxTagLength, onSaved, onDirty }: FormProps) {
             <TextField key={key} label={label} name={key} inputMode="decimal" autoComplete="off" value={cues[key]} onChange={(e) => setCues({ ...cues, [key]: e.target.value })} />
           ))}
         </div>
-        {tried && cueError !== undefined ? <Seen><Notice tone="error">{cueError}</Notice></Seen> : null}
+        {tried && cueError !== undefined ? <Seen key={tries}><Notice tone="error">{cueError}</Notice></Seen> : null}
       </fieldset>
       <Switch label="Jingle" checked={isJingle} onCheckedChange={setIsJingle} />
       <Switch label="Allow loop mix" checked={allowLoopMix} onCheckedChange={setAllowLoopMix} />
@@ -122,7 +126,7 @@ function Form({ track, maxTagLength, onSaved, onDirty }: FormProps) {
         saving={action.pending}
         result={null}
         onDiscard={() => {
-          setTried(false);
+          setTries(0);
           boxes.discard();
         }}
       />

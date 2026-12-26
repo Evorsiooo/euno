@@ -104,7 +104,7 @@ function Row({ entry, milestones, changed }: { entry: Address; milestones: boole
           Remove
         </Button>
       </div>
-      <p role="status" className="text-caption font-semibold text-fg empty:hidden">{note === null ? null : <Seen key={note}>{note}</Seen>}</p>
+      <div role="status" className="text-caption font-semibold text-fg empty:hidden">{note === null ? null : <Seen key={note}>{note}</Seen>}</div>
       <ConfirmDialog
         open={asking}
         onOpenChange={setAsking}

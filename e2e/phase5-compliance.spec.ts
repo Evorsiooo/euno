@@ -78,6 +78,26 @@ test("taking a track off the air asks first, and can be undone", async ({ page }
   ]);
 });
 
+test("Back still asks about the track after the rights form has nothing left to save, and asks once", async ({ page }) => {
+  await rights(page, 1280, "light");
+  const pane = page.getByRole("region", { name: "Edit track" });
+  await pane.getByLabel("Title").fill("Not saved");
+  await pane.getByLabel("Record label").fill("Somewhere");
+  await pane.getByLabel("Record label").fill("");
+  await page.goBack();
+  const question = page.getByRole("dialog", { name: "Leave without saving?" });
+  await expect(question).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(pane.getByLabel("Title")).toHaveValue("Not saved");
+  // Both unsaved: one question, and agreeing to it is the end of it.
+  await pane.getByLabel("Record label").fill("Somewhere");
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await page.getByRole("button", { name: "Leave without saving" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(pane).toHaveCount(0);
+});
+
 test("a report downloads as a file made in the browser", async ({ page }) => {
   await reports(page, 1280, "light");
   const file = page.waitForEvent("download");
