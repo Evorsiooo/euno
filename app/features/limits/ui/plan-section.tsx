@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "../../../shared/ui/button";
 import { ConfirmDialog } from "../../../shared/ui/dialog";
 import { Section } from "../../../shared/ui/section";
@@ -7,13 +7,14 @@ import { Checkbox } from "../../../shared/ui/toggle";
 import type { Preset } from "../model/limits";
 
 function PlanRow({ preset, ticked, onTick }: { preset: Preset; ticked: boolean; onTick: (next: boolean) => void }) {
+  const about = useId();
   return (
     <li className="flex min-w-0 flex-col border-b border-line py-1 last:border-b-0">
       <div className="flex min-w-0 flex-wrap items-center gap-x-3">
-        <Checkbox label={preset.name} checked={ticked} onCheckedChange={onTick} className="min-w-0 font-semibold" />
+        <Checkbox label={preset.name} checked={ticked} onCheckedChange={onTick} aria-describedby={about} className="min-w-0 font-semibold" />
         {preset.inUse ? <StatusBadge signal="synced">In use</StatusBadge> : null}
       </div>
-      <span className="pl-8 text-caption break-anywhere text-fg-muted">
+      <span id={about} className="pl-8 text-caption break-anywhere text-fg-muted">
         {preset.voiceNotSetUp ? "Voice service not set up on this site. " : null}
         Checked on {preset.checkedOn}.{" "}
         <a href={preset.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">

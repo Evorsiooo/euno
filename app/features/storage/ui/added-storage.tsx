@@ -31,8 +31,9 @@ export function AddedControls({ target, onChanged }: { target: Target; onChanged
   const [on, setOn] = useState(target.enabled);
   const [keyId, setKeyId] = useState("");
   const [secret, setSecret] = useState("");
+  const [publicUrl, setPublicUrl] = useState("");
   const [bad, setBad] = useState(false);
-  const dirty = cap !== gbText(target.softCapBytes) || on !== target.enabled || keyId !== "" || secret !== "";
+  const dirty = cap !== gbText(target.softCapBytes) || on !== target.enabled || keyId !== "" || secret !== "" || publicUrl !== "";
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -40,7 +41,9 @@ export function AddedControls({ target, onChanged }: { target: Target; onChanged
     setBad(softCapBytes === null);
     if (softCapBytes === null) return;
     const key = keyId === "" && secret === "" ? {} : { accessKeyId: keyId, secretAccessKey: secret };
-    if (await writer.write("change", { targetId: target.id, softCapBytes, enabled: on, ...key })) {
+    const address = publicUrl === "" ? {} : { publicUrl };
+    if (await writer.write("change", { targetId: target.id, softCapBytes, enabled: on, ...address, ...key })) {
+      setPublicUrl("");
       setKeyId("");
       setSecret("");
     }
@@ -49,6 +52,7 @@ export function AddedControls({ target, onChanged }: { target: Target; onChanged
     <form onSubmit={(event) => void submit(event)} noValidate aria-label={`Settings for ${target.name ?? ""}`} className="flex min-w-0 flex-col gap-3">
       <Switch label="Take new uploads" checked={on} onCheckedChange={(next) => (writer.clear(), setOn(next))} />
       <NumberField label="Stop uploading at (GB)" name={`cap-${target.id}`} range={{ min: 0 }} whole={false} checked={bad} value={cap} onChange={(e) => (writer.clear(), setCap(e.target.value))} />
+      <TextField label="New public address" name={`public-${target.id}`} autoComplete="off" hint="Where listeners fetch files. Leave empty to keep the current one." value={publicUrl} onChange={(e) => (writer.clear(), setPublicUrl(e.target.value))} />
       <TextField label="New access key ID" name={`key-${target.id}`} autoComplete="off" hint="Leave both key fields empty to keep the current key." value={keyId} onChange={(e) => (writer.clear(), setKeyId(e.target.value))} />
       <TextField label="New secret access key" name={`secret-${target.id}`} type="password" autoComplete="new-password" value={secret} onChange={(e) => (writer.clear(), setSecret(e.target.value))} />
       <WriteNotice result={writer.result} />
@@ -71,6 +75,7 @@ export function AddedControls({ target, onChanged }: { target: Target; onChanged
           setOn(target.enabled);
           setKeyId("");
           setSecret("");
+          setPublicUrl("");
         }}
       />
     </form>

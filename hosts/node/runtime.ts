@@ -22,7 +22,7 @@ import {
   createVoiceShowService,
   createStudioSessionService,
 } from "../../worker/services";
-import { importLegacyStorage, legacyS3Storage } from "../../worker/legacyStorage";
+import { importLegacyStorage, legacyLeftovers, legacyS3Storage } from "../../worker/legacyStorage";
 import { createPublicFetch } from "./publicFetch";
 import { createMemoryResponseCache } from "./responseCache";
 import { createNodeDisk, databaseFile, readPlacement } from "./storage";
@@ -113,7 +113,9 @@ export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntim
   // A start with no session secret set has one by now: `prepareConfig` made it.
   const disk = createNodeDisk({ placement, secret: config.session.secret ?? crypto.randomUUID(), settings: usage.settings, log });
   // Every other storage is set up on the Storage page. An older install's `S3_*` values are copied there once.
-  await importLegacyStorage({ storage: legacyS3Storage(source), database, settings: usage.settings, secret: config.session.secret, log });
+  const oldStorage = legacyS3Storage(source);
+  legacyLeftovers(source, oldStorage, log);
+  await importLegacyStorage({ storage: oldStorage, database, settings: usage.settings, secret: config.session.secret, log });
   const storage = createObjectStorage({
     own: disk?.binding ?? null,
     secret: config.session.secret,

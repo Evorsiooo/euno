@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { z } from "zod";
-import { SETTINGS_GROUPS, SETTINGS_GROUP_KEYS } from "../platform/settings";
+import { presetsOf, SETTINGS_GROUPS, SETTINGS_GROUP_KEYS } from "../platform/settings";
 import { openPage, THEMES, WIDTHS } from "./uiHelpers";
 import { signedIn } from "./sessionMock";
 
@@ -57,6 +57,23 @@ test("Advanced opens a group, refuses a word for a number, and asks before unsav
   await expect(page).toHaveURL(/\/advanced$/);
   await page.getByRole("button", { name: "Reset crossfades to defaults" }).click();
   await expect(fade).toHaveValue(String(SETTINGS_GROUPS.transitions.defaults.crossfadeMs));
+});
+
+test("a ready-made choice changes only what the choices differ in", async ({ page }) => {
+  const saved = await mock(page);
+  await page.route("**/api/admin/settings-form", (route) => json(route, { ok: true, groups: groups.map((group) => ({ ...group, presets: presetsOf(group.key) })) }));
+  await page.route("**/api/admin/settings/storage", (route) => {
+    if (route.request().method() !== "PUT") return json(route, { ok: true, settings: { ...SETTINGS_GROUPS.storage.defaults, primaryEnabled: false } });
+    saved.push(route.request().postDataJSON());
+    return json(route, { ok: true });
+  });
+  await openPage(page, "/admin/settings/advanced", { width: 1280 }, "light");
+  await page.getByText("File storage", { exact: true }).click();
+  await page.getByRole("radio", { name: /Warn early/ }).check();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  const warn = presetsOf("storage")[1]?.values as { warnAtPercent: number };
+  expect(saved).toEqual([{ ...SETTINGS_GROUPS.storage.defaults, primaryEnabled: false, warnAtPercent: warn.warnAtPercent }]);
 });
 
 test("a settings page names a number's range on leaving the box, and can go back to the shipped values", async ({ page }) => {

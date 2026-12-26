@@ -19,9 +19,18 @@ export interface LegacyStorage {
   readonly secretAccessKey: string;
 }
 
-const value = (source: ConfigSource, key: string): string => source[key]?.trim() ?? "";
+const value = (source: ConfigSource, key: string): string => {
+  const found: unknown = source[key];
+  return typeof found === "string" ? found.trim() : "";
+};
 
 const isWebAddress = (address: string): boolean => URL.canParse(address) && /^https?:$/.test(new URL(address).protocol);
+
+/** Says so when the host holds only some of the old values, or ones that are not web addresses: nothing is copied then. */
+export function legacyLeftovers(source: ConfigSource, found: LegacyStorage | null, log: (detail: string) => void): void {
+  const some = Object.keys(source).some((key) => /^(R2|S3)_/.test(key) && value(source, key) !== "");
+  if (found === null && some) log("storage: the storage values on the host are incomplete or not valid, so they were not copied; add the storage on the Storage page");
+}
 
 function complete(found: LegacyStorage): LegacyStorage | null {
   const filled = Object.values(found).every((part) => part !== "");
@@ -77,14 +86,15 @@ export async function importLegacyStorage({ storage, database, settings, secret,
     // The switch, order and size cap that applied to it move with it. Files a host keeps itself then take no new ones.
     const before = await settings.get("storage");
     const now = Date.now();
+    // In this order, so a start that is cut short leaves no mark and the next one finishes the job.
     await database.batch([
       {
         sql: "INSERT OR IGNORE INTO storage_targets (id, name, endpoint_url, region, bucket, public_base_url, access_key_id, secret_sealed, soft_cap_bytes, priority, enabled, created_at_utc_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         params: [storage.id, "Main storage", storage.endpointUrl, storage.region, storage.bucket, storage.publicUrl, storage.accessKeyId, await seal(secret, storage.secretAccessKey), before.primarySoftCapBytes, before.primaryPriority, before.primaryEnabled ? 1 : 0, now],
       },
-      { sql: "INSERT OR IGNORE INTO app_settings (key, value_json, updated_at_utc_ms) VALUES (?, ?, ?)", params: [mark, "true", now] },
     ]);
     await settings.save("storage", { ...before, primaryEnabled: false });
+    await database.execute("INSERT OR IGNORE INTO app_settings (key, value_json, updated_at_utc_ms) VALUES (?, ?, ?)", [mark, "true", now]);
     log("storage: the storage from the host settings is now on the Storage page; those settings can be deleted");
   } catch (error) {
     log(`storage: copying the storage from the host settings failed: ${error instanceof Error ? error.message : "unknown_error"}`);

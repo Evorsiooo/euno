@@ -16,7 +16,7 @@ import { createApp, type AppBindings, type AppServices, type ResponseCache } fro
 import { BootstrapError, prepareConfig } from "../../worker/bootstrap";
 import { parseAppConfig, type ConfigSource } from "../../worker/config";
 import { createCleanupServices, createUsageRuntime, createVoiceRouter, createVoiceShowService, createStudioSessionService, createObjectStorage } from "../../worker/services";
-import { importLegacyStorage, legacyR2Storage } from "../../worker/legacyStorage";
+import { importLegacyStorage, legacyLeftovers, legacyR2Storage } from "../../worker/legacyStorage";
 
 /**
  * Cloudflare Workers host. Reads the Worker's bindings and settings, builds
@@ -123,7 +123,9 @@ async function buildRuntime(env: Env): Promise<HostRuntime> {
   const voice = createVoiceRouter({ config: config.voice, usage, log: voiceLog });
   // Every storage is set up on the Storage page. An older install's `R2_*` values are copied there once.
   const oldStorage = { storage: legacyR2Storage(source), database: usage.database, settings: usage.settings, secret: config.session.secret };
-  await importLegacyStorage({ ...oldStorage, log: (detail) => console.info(`euno: ${detail}`) });
+  const oldLog = (detail: string): void => console.info(`euno: ${detail}`);
+  legacyLeftovers(source, oldStorage.storage, oldLog);
+  await importLegacyStorage({ ...oldStorage, log: oldLog });
   const storage = createObjectStorage({ secret: config.session.secret, usage });
   const services: AppServices = {
     coordinator,

@@ -85,7 +85,11 @@ export function createNodeDisk(options: NodeDiskOptions) {
   try {
     store = new DiskObjectStore({ root: placement.mediaDir, secret: options.secret, baseUrl: placement.mediaBaseUrl });
   } catch (error) {
-    throw new ConfigError(`MEDIA_DIR cannot be written: ${error instanceof Error ? error.message : "unknown error"}`);
+    const why = error instanceof Error ? error.message : "unknown error";
+    // A container with a read-only disk and a bucket has nothing to keep here; with files on it, that is a fault.
+    if (holdsFiles(path.join(placement.mediaDir, "objects"))) throw new ConfigError(`MEDIA_DIR cannot be written: ${why}`);
+    options.log(`MEDIA_DIR cannot be written, so files only go to storage added on the Storage page: ${why}`);
+    return null;
   }
   const handle = createMediaHandler({
     store,

@@ -66,8 +66,7 @@ function definedOnly(tuning: StorageTargetTuning | undefined): StorageTargetTuni
  * files, with overflow routing (ADR 0002, ADR 0003).
  *
  * Evaluates enabled targets in ascending `priority` order (`0`/`1` highest priority first),
- * and signs
- * requests and presigned `PUT` URLs via WebCrypto HMAC-SHA256 SigV4 without AWS SDK dependencies.
+ * and signs requests and presigned `PUT` URLs via WebCrypto HMAC-SHA256 SigV4 without AWS SDK dependencies.
  */
 export class MultiBucketObjectStorage implements ObjectStorage {
   private readonly targets = new Map<StorageTargetId, StorageTargetBinding>();

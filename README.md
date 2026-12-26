@@ -69,7 +69,7 @@ To use your own domain (it must be in the same Cloudflare account), add `"routes
    [{ "AllowedOrigins": ["https://your-site.example"], "AllowedMethods": ["GET", "PUT"], "AllowedHeaders": ["content-type", "if-none-match", "range"] }]
    ```
 
-**Updating a site that kept storage keys on the host** (`R2_*` or `S3_*` values): on its first start the new version copies them into Admin, Settings, Storage, as "Main storage", and ignores them after that. Check that it is listed there, then delete those values from the host.
+**Updating a site that kept storage keys on the host** (`R2_*` or `S3_*` values): on its first start the new version copies a complete set of them (all of `R2_*`'s five, or `S3_*`'s six) into Admin, Settings, Storage, as "Main storage", and ignores them after that. Check that it is listed there, then delete those values from the host.
 
 The database sets itself up on the first request. Do not run `wrangler d1 migrations apply`: it fails on a database the app has already set up.
 
