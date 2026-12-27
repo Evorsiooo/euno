@@ -239,7 +239,7 @@ describe("the build check", () => {
   };
 
   it("lets a design bring a style sheet of its own page", () => {
-    const css = '@import "@fontsource/ibm-plex-mono/400.css";\n:root:has(.template) { --radius-surface: 0; }\n@media (width >= 48rem) { .template h2, .template li:hover > span { color: inherit; } }\n@keyframes spin { to { opacity: 1; } }';
+    const css = '@import "@fontsource/ibm-plex-mono/400.css";\n:root:has(.template) { --radius-surface: 0; }\n@media (width >= 48rem) { .template h2, .template li:hover > span { color: inherit; } }\n@keyframes template-spin { to { opacity: 1; } }';
     expect(checked(design(css))).toContain("passed");
   });
 
@@ -250,6 +250,15 @@ describe("the build check", () => {
     ["@media (width >= 1px) { button { display: none; } }", "must start with .template"],
     [".template a { position: fixed; }", "over the page"],
     [".template { background: url(https://x.test/a.png); }", "may not fetch"],
+    ['.template { background: image-set("https://x.test/a.png" 1x); }', "may not fetch"],
     ['@import "https://x.test/a.css";', "may only import a bundled font"],
+    ['@IMPORT "https://x.test/a.css";', "may only import a bundled font"],
+    [".template { color: red; body, button { display: none; } }", "may not nest"],
+    [".template ~ * { display: none; }", "must start with .template"],
+    [":root:has(.template) body nav { display: none; }", "must start with .template"],
+    ['.template a::after { content: "/*"; } body { display: none; } .template b::after { content: "*/"; }', "must start with .template"],
+    [".template a { position: var(--p); }", "over the page"],
+    ["@keyframes euno-turn { to { opacity: 0; } }", "starting with template-"],
+    ['@font-face { font-family: "DM Sans Variable"; }', "may only import a bundled font"],
   ])("refuses in a design's style sheet: %s", (css, message) => expect(checked(design(css))).toContain(message));
 });

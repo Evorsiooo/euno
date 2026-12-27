@@ -40,10 +40,10 @@
   border-radius: var(--radius-surface);
   background: var(--color-surface);
   box-shadow: 0.3125rem 0.3125rem 0 color-mix(in oklab, var(--color-fg) 35%, transparent);
-  animation: desktop-open 0.25s steps(4) both;
+  animation: design-desktop-open 0.25s steps(4) both;
 }
 
-@keyframes desktop-open {
+@keyframes design-desktop-open {
   from {
     opacity: 0;
     transform: scale(0.9);
@@ -105,10 +105,10 @@
 }
 
 .design-desktop [data-playing] {
-  animation: desktop-blink 1.2s steps(2) infinite;
+  animation: design-desktop-blink 1.2s steps(2) infinite;
 }
 
-@keyframes desktop-blink {
+@keyframes design-desktop-blink {
   to {
     opacity: 0.75;
   }
@@ -124,4 +124,13 @@
 :root[data-lighter] .design-desktop .window,
 :root[data-lighter] .design-desktop [data-playing] {
   animation: none;
+}
+
+/* Held at the foot of the window only where it is tall enough, so it never covers Play on a small phone. */
+@media (height >= 46rem) {
+  .design-desktop .dock {
+    position: sticky;
+    bottom: 0.5rem;
+    z-index: 2;
+  }
 }

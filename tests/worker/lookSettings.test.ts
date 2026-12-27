@@ -51,10 +51,10 @@ describe("appearance settings", () => {
 });
 
 describe("homepage settings", () => {
-  it("starts with every block on in the spec's order and no links", async () => {
+  it("starts with the blocks in the spec's order, Up next off as the schedule is on the same page, and no links", async () => {
     const t = build();
     const body = await (await t.call("GET", "/api/station-settings", undefined)).json<{ settings: { homepage: unknown } }>();
-    expect(body.settings.homepage).toEqual({ blocks: BLOCKS, links: [] });
+    expect(body.settings.homepage).toEqual({ blocks: BLOCKS.map((block) => ({ ...block, enabled: block.id !== "upNext" })), links: [] });
   });
 
   it("saves a new order, a switched-off block and links, and refuses anything that is not a whole list", async () => {

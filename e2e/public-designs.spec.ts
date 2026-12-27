@@ -47,7 +47,7 @@ test("Appearance lists the designs, previews the one picked and saves it", async
   const picker = page.getByRole("radiogroup", { name: "Design" });
   await expect(picker.getByRole("radio")).toHaveCount(DESIGNS.length);
   await expect(picker.getByRole("radio", { name: /Stage/ })).toBeChecked();
-  await picker.getByRole("radio", { name: /Poster/ }).click();
+  await picker.getByRole("radio", { name: /Desktop/ }).click();
   await expect(page.locator('iframe[title="Preview of the public Home"]')).toHaveAttribute("src", `/?design=${designDesktopManifest.id}`);
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect.poll(() => saved).toContainEqual(expect.objectContaining({ design: designDesktopManifest.id }));

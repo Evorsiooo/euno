@@ -24,13 +24,22 @@ export function Page({ page }: ModuleSlotProps) {
   const schedule = useRef<HTMLDivElement>(null);
   const replays = useRef<HTMLDivElement>(null);
   if (page === undefined) return null;
-  const blocks = [...page.before, ...page.after];
+  const windows = (blocks: typeof page.after) =>
+    blocks.length === 0 ? null : (
+      <div className="flex w-full max-w-270 min-w-0 flex-wrap items-start justify-center gap-5">
+        {blocks.map((block) => (
+          <Window key={block.id} title={block.id === "upNext" ? "Calendar" : block.id === "recent" ? "History" : "Bookmarks"} className="min-w-0 flex-1 basis-80">
+            {block.node}
+          </Window>
+        ))}
+      </div>
+    );
   const go = (at: RefObject<HTMLDivElement | null>) => () => at.current?.scrollIntoView({ block: "start" });
   return (
     <div className="design-desktop flex w-full min-w-0 flex-col items-center gap-5 px-3 pt-16 pb-3">
       <header className="flex w-full max-w-180 min-w-0 flex-col items-center gap-1 text-center">
         {page.logo === null ? (
-          <p aria-hidden="true" className="wordmark max-w-full min-w-0 break-anywhere">
+          <p aria-hidden="true" className="wordmark max-w-full min-w-0 break-anywhere uppercase">
             {page.name}
           </p>
         ) : (
@@ -39,6 +48,7 @@ export function Page({ page }: ModuleSlotProps) {
         {page.tagline === "" ? null : <p className="min-w-0 break-anywhere">{page.tagline}</p>}
       </header>
       {page.live}
+      {windows(page.before)}
       {page.player === null ? null : (
         <Window at={player} title="Player" className="w-full max-w-130">
           <section aria-label="Now playing" className="flex min-w-0 flex-col gap-3">
@@ -50,13 +60,7 @@ export function Page({ page }: ModuleSlotProps) {
           </section>
         </Window>
       )}
-      <div className="flex w-full max-w-270 min-w-0 flex-wrap items-start justify-center gap-5">
-        {blocks.map((block) => (
-          <Window key={block.id} title={block.id === "upNext" ? "Calendar" : block.id === "recent" ? "History" : "Bookmarks"} className="min-w-0 flex-1 basis-80">
-            {block.node}
-          </Window>
-        ))}
-      </div>
+      {windows(page.after)}
       <div className="home-modules w-full max-w-270 min-w-0">{page.modules}</div>
       <Window at={schedule} title="Schedule" className="w-full max-w-270">
         {page.schedule}
@@ -64,7 +68,7 @@ export function Page({ page }: ModuleSlotProps) {
       <Window at={replays} title="Tapes" className="w-full max-w-270">
         {page.replays}
       </Window>
-      <nav aria-label="Dock" className="dock window sticky bottom-2 z-2 flex max-w-full min-w-0 flex-wrap justify-center gap-2 p-2">
+      <nav aria-label="Dock" className="dock window flex max-w-full min-w-0 flex-wrap justify-center gap-2 p-2">
         {page.player === null ? null : <Button onClick={go(player)}>Player</Button>}
         <Button onClick={go(schedule)}>Schedule</Button>
         <Button onClick={go(replays)}>Tapes</Button>

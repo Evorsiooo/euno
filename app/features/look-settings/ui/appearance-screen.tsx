@@ -64,7 +64,7 @@ function Form({ designs, initial, defaults, saving, result, onSave, onEdit }: { 
     <div className="flex min-w-0 flex-col gap-4 desktop:flex-row desktop:items-start desktop:gap-6">
       <form onSubmit={submit} className="flex max-w-180 min-w-0 flex-col desktop:w-104 desktop:shrink-0" aria-label="Appearance">
         {designs.length === 0 ? null : (
-          <Section title="Design" description="How the public page is laid out. A design is a module: it arranges everything visitors see, Play included. Add more under Modules.">
+          <Section title="Design" description="How the public page is laid out. A design is a module: it arranges everything visitors see, Play included, and may bring its own background and text colours; your main button colour, name and logo carry over. Add more under Modules.">
             <div role="radiogroup" aria-label="Design" className="card-grid">
               {designs.map((design) => (
                 <ChoiceCard key={design.id} name="design" title={design.name} about={design.about} checked={shownDesign === design.id} onChange={() => change({ design: design.id })} />

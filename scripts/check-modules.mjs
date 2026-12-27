@@ -9,6 +9,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { transform } from "esbuild";
+import postcss from "postcss";
 import ts from "typescript";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -85,26 +86,56 @@ function readManifest(folder, id, problem) {
 }
 
 /** The fonts a design's style sheet may bring in: bundled with the app, so a visitor's browser asks nobody else. */
-const FONT_IMPORT = /^@import "@fontsource(-variable)?\/[a-z0-9-]+\/[a-z0-9-]+\.css";$/;
+const FONT_IMPORT = /^"@fontsource(-variable)?\/[a-z0-9-]+\/[a-z0-9-]+\.css"$/;
+/** Ways a style sheet can name something to fetch, or hide what it says from a reader. */
+const FETCHES = /url\s*\(|image-set\s*\(|image\s*\(|cross-fade\s*\(|src\s*\(|expression\s*\(|:\s*\/\/|["']\s*\/\/|\\/i;
+const PLACES = new Set(["static", "relative", "absolute", "sticky"]);
+
+/** A rule reaches only the design's own page: its root or what is inside it, or the page's own root while that root is on it. */
+function ownSelector(selector, root) {
+  if (selector === `:root:has(${root})`) return true;
+  // A sibling of the root is outside it.
+  if (/[~+]/.test(selector)) return false;
+  return [root, `:root[data-lighter] ${root}`].some((start) => selector === start || [" ", ":", ".", ">"].some((next) => selector.startsWith(start + next)));
+}
+
+function checkRule(rule, root, say) {
+  if (rule.parent.type === "rule") return say("may not nest one rule in another");
+  if (rule.parent.type === "atrule" && rule.parent.name === "keyframes") return;
+  for (const selector of rule.selectors) if (!ownSelector(selector.replace(/\s+/g, " ").trim(), root)) say(`the rule "${selector.trim()}" must start with ${root}`);
+}
+
+function checkAtRule(rule, id, say) {
+  if (rule.name === "media") return;
+  // Animation names are shared by the whole app, so a design's carry its own.
+  if (rule.name === "keyframes") return rule.params.startsWith(`${id}-`) ? undefined : say(`name the animation "${rule.params}" starting with ${id}-`);
+  if (rule.name !== "import" || !FONT_IMPORT.test(rule.params)) say(`may only import a bundled font and use @media and @keyframes, not: @${rule.name} ${rule.params}`);
+}
+
+function checkDeclaration({ prop, value }, say) {
+  if (FETCHES.test(value)) say("may not fetch anything or use escapes");
+  if (prop.toLowerCase() === "position" && !PLACES.has(value.trim().toLowerCase())) say("may not place things over the page");
+}
 
 /**
- * A design styles the whole public page, so its sheet is held to that page: every rule starts at the design's own root
- * class (or at the page while that root is on it), it fetches nothing, and it lays nothing over the whole window.
+ * A design styles the whole public page, so its sheet is held to that page. It is read as CSS, not as text, so comments and
+ * strings cannot hide a rule.
  */
 function checkStyles(file, { folder, manifest, problem }) {
-  const text = readFileSync(path.join(folder, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-  if (/url\s*\(|expression\s*\(|\\/i.test(text)) problem(file, "may not fetch anything or use escapes");
-  if (/position\s*:\s*fixed/i.test(text)) problem(file, "may not place things over the page");
-  for (const line of text.match(/@import[^;]*;/g) ?? []) if (!FONT_IMPORT.test(line)) problem(file, `may only import a bundled font, not: ${line}`);
+  const say = (what) => problem(file, what);
   const root = `.${manifest.id}`;
-  const starts = [root, `:root:has(${root})`, `:root[data-lighter] ${root}`];
-  const rules = text.replace(/@import[^;]*;/g, "").replace(/@keyframes\s+[\w-]+\s*\{(?:[^{}]*\{[^{}]*\})*\s*\}/g, "").replace(/@media[^{]*\{/g, "");
-  for (const [, selectors] of rules.matchAll(/(?:^|[{}])\s*([^{}@;]+?)\s*\{/g)) {
-    for (const selector of selectors.split(/,(?![^(]*\))/).map((part) => part.trim())) {
-      const own = starts.some((start) => selector === start || [" ", ":", ".", " >"].some((next) => selector.startsWith(start + next)));
-      if (!own) problem(file, `the rule "${selector}" must start with ${root}`);
-    }
+  let sheet;
+  try {
+    sheet = postcss.parse(readFileSync(path.join(folder, file), "utf8"));
+  } catch {
+    return say("cannot be read as CSS");
   }
+  sheet.walkRules((rule) => {
+    if (FETCHES.test(rule.selector)) say("may not use escapes");
+    checkRule(rule, root, say);
+  });
+  sheet.walkAtRules((rule) => checkAtRule(rule, manifest.id, say));
+  sheet.walkDecls((declaration) => checkDeclaration(declaration, say));
 }
 
 const inBrowserPart = (file) => /^(ui|model)(\/|$)/.test(file);

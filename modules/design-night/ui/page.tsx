@@ -5,8 +5,9 @@ import "./design.css";
 /** Always black, one monospace face: the day runs down a single line with a glowing Play on it. */
 export function Page({ page }: ModuleSlotProps) {
   if (page === undefined) return null;
-  const blocks = [...page.before, ...page.after];
-  const timed = blocks.some((block) => block.id === "upNext");
+  // The day's line starts at the player, so it serves when "Up next" comes straight after it, as it does to start with.
+  const timed = page.player !== null && page.after[0]?.id === "upNext";
+  const after = timed ? page.after.slice(1) : page.after;
   return (
     <div className="design-night flex w-full min-w-0 flex-col">
       <header className="night-head flex w-full min-w-0 flex-col items-start gap-1 px-4 py-3 pr-16">
@@ -21,6 +22,7 @@ export function Page({ page }: ModuleSlotProps) {
       </header>
       <PublicColumn className="!max-w-180 !gap-6">
         {page.live}
+        {page.before.map((block) => block.node)}
         {timed ? (
           page.timeline
         ) : page.player === null ? null : (
@@ -30,7 +32,7 @@ export function Page({ page }: ModuleSlotProps) {
             {page.player.play}
           </section>
         )}
-        {blocks.filter((block) => block.id !== "upNext").map((block) => block.node)}
+        {after.map((block) => block.node)}
         <div className="home-modules w-full min-w-0">{page.modules}</div>
       </PublicColumn>
       {page.schedule}

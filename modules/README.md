@@ -27,7 +27,7 @@ A design is a module that fills the `public.design` slot. Admin picks it under *
 To write one:
 
 - The component gets `page` (`PublicParts` in [clientTypes.ts](clientTypes.ts)): the parts, already working. Place them; do not rebuild them.
-- Put its look in `ui/design.css` and import it from the component. Every rule starts with `.<module id>` on the design's outer element, or `:root:has(.<module id>)` to set the app's colour, type and corner variables for the player bar too.
+- Put its look in `ui/design.css` and import it from the component. Every rule starts with `.<module id>` on the design's outer element, or is exactly `:root:has(.<module id>)`, to set the app's colour, type and corner variables for the player bar too. No nesting and no `~` or `+`; the only at-rules are `@media`, `@keyframes` (named `<module id>-...`) and a font `@import`. A replay's own page wears the same class and sheet, without your layout.
 - It may not fetch anything or lay anything over the window. Fonts come from the `@fontsource` packages the app already has (`package.json`).
 
 ## What a module can and cannot do

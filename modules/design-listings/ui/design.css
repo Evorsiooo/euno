@@ -60,10 +60,10 @@
 }
 
 .design-listings .ticker-run {
-  animation: listings-run 30s linear infinite;
+  animation: design-listings-run 30s linear infinite;
 }
 
-@keyframes listings-run {
+@keyframes design-listings-run {
   to {
     transform: translateX(-50%);
   }

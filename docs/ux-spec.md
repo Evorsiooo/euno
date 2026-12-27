@@ -60,7 +60,7 @@ A signed-in DJ or admin who goes live sees the **On air bar** (section 4.1) on e
 ### 3.2 Home
 - **Purpose:** see what is on, what is next, what was played.
 - **Path:** open the site; press Play; scroll for what is next, the schedule and replays.
-- **Blocks** (the admin switches each on or off and orders them): Live show banner, Now playing hero, Up next, Recent plays (jingles and the track on air now left out), custom links or info. The name or logo heads the stage.
+- **Blocks** (the admin switches each on or off and orders them): Live show banner, Now playing hero, Up next (off to start with: the schedule is further down the same page), Recent plays (jingles and the track on air now left out), custom links or info. The name or logo heads the stage.
 - **Layout** ([design-guide 12](design-guide.md#12-the-public-site)): Now playing is the stage, a full screen of the station's colour holding the logo or name, the tagline, the live notice, the sleeve on a record with a round Play, and the song's name, all centred. "Scroll for more" goes to what follows. Blocks the station put before Now playing sit above the stage; the others follow it, two to a row where there is room. The record turns while the station plays (not with reduced motion).
 - **Loading:** skeleton of the enabled blocks. **Empty:** first run, "Nothing has played yet."; a block with no data hides itself (Up next, Recent plays) rather than showing blank boxes. **Filled:** the hero is the largest thing; the Live banner appears only while a DJ is live. **Error:** per block, "Could not load this. Try again."; one failed block does not hide the rest.
 - **Main action:** Play (one at a time: the card's, or the bar's once the card has scrolled away).
@@ -68,7 +68,7 @@ A signed-in DJ or admin who goes live sees the **On air bar** (section 4.1) on e
 
 ### 3.3 Schedule
 - **Purpose:** know when shows are on, in the visitor's own time zone.
-- **Path:** scroll to Schedule (or "Full schedule" in Up next); read the next days; "Show the whole week" for the rest.
+- **Path:** scroll to Schedule (or "Full schedule" in Up next, where it is on); read the next days; "Show the whole week" for the rest.
 - **Layout:** one lineup grouped by day, today first, three days until "Show the whole week" is pressed; each show has its time, title, host, description and, from tablet width, its picture. From tablet width "Week grid" shows the week side by side instead (`/schedule?view=week`; `?show=` opens one show's details there). A grid does not fit 320 px, so phones have the lineup only. The show on air now is marked with words ("On now") and a tint, not colour alone, on today's entry only. The time zone is shown ("Times in your time zone: Europe/Paris").
 - **Loading:** skeleton rows. **Empty:** "No shows are scheduled." with the note that Auto-DJ music plays between shows. **Filled:** sorted by start time. **Error:** "Could not load the schedule. Try again." On the next day, a show that runs past midnight reads "until 01:00", here and in the admin calendar (decided 2026-12-23).
 - **Main action:** none needed; the page is for reading.
