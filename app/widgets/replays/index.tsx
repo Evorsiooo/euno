@@ -10,7 +10,7 @@ import { backToLive } from "../player";
 function Station({ onPress }: { onPress: () => void }) {
   const { name } = useStation();
   return (
-    <Button variant="quiet" className="self-center !text-fg" onClick={onPress}>
+    <Button variant="quiet" className="mx-12 self-center !text-fg" onClick={onPress}>
       {name}
     </Button>
   );
