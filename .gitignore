@@ -26,3 +26,4 @@ Thumbs.db
 
 # A local Playwright override, never committed.
 pw.local.config.ts
+euno-backup.tar.gz

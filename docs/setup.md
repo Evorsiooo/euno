@@ -1,6 +1,6 @@
 # Set up your station
 
-This guide goes from nothing to a station on air. Setting it up needs no code. The same text opens inside your station, on the pages it is about.
+This guide goes from nothing to a station on air. Setting it up needs no code. Much of the same text opens inside your station, on the pages it is about.
 
 Choose where your station will live:
 
@@ -37,7 +37,7 @@ echo "DOMAIN=radio.example.com" > .env
 docker compose up -d
 ```
 
-The first run takes a few minutes. Then read your setup code:
+This needs Docker Compose 2.24 or newer; a current Docker install has it. The first run takes a few minutes. Then read your setup code:
 
 ```bash
 docker compose logs euno | grep "setup code"
@@ -50,6 +50,14 @@ Your music and database are kept in a Docker volume named `euno-data`. To save a
 ```bash
 docker compose stop euno
 docker run --rm -v euno-data:/data -v "$PWD":/backup alpine tar czf /backup/euno-backup.tar.gz -C /data .
+docker compose start euno
+```
+
+Then move `euno-backup.tar.gz` somewhere off the server. To put a copy back:
+
+```bash
+docker compose stop euno
+docker run --rm -v euno-data:/data -v "$PWD":/backup alpine sh -c "rm -rf /data/* && tar xzf /backup/euno-backup.tar.gz -C /data"
 docker compose start euno
 ```
 
@@ -142,6 +150,13 @@ Free plans stop or charge after a certain use each month. Tick the free plans yo
 2. Open **Playlists**, press **New playlist**, give it a name and set **How it plays** to **Fallback**.
 3. Save it, then add at least one track. Add many, so listeners do not hear the same songs too often.
 
+## Add your music and go on air
+
+1. Open **Library** and press **Add tracks**, or drag files onto the page. Keep the page open until every file is done.
+2. Make the fallback playlist (above).
+3. Open your station in another window and press Play to check that you hear music.
+4. To test a broadcast, open the **Studio**, press **Go live** and confirm. Listen in the other window, then press **End broadcast**. Music takes over again.
+
 ## Set up live voice
 
 Without this, music plays but nobody can talk on air. Set up one service. You can add more: when the first runs low, the station moves to the next. In your station open **Settings**, **Voice**, open a service, type its details and press **Save changes**.
@@ -194,6 +209,16 @@ This is optional, and only useful if your people already have accounts somewhere
 1. At that provider, register your station and give this return address: `https://your-site.example/api/auth/external/callback`.
 2. In your station open **Settings**, **Advanced**, **Sign in with another account**. Type the client ID and secret they give you, either the issuer address or the three addresses, and your password. Press **Save changes**.
 3. To decide who becomes an admin or DJ, name the field that holds a person's role and the values that count.
+
+## Add your DJs and make it yours
+
+None of this is needed to be on air.
+
+- **DJs and helpers:** open **DJs and users**, press **New user**, choose a username, password and role, and pass them on yourself (there is no email).
+- **Logo:** on **Settings**, **Station**, add your logo.
+- **Colours and lettering:** **Settings**, **Appearance**.
+- **What visitors see first:** **Settings**, **Homepage**.
+- **Extra features** such as song requests: **Settings**, **Modules**.
 
 ## Keep your station up to date
 

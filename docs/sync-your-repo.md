@@ -2,6 +2,8 @@
 
 Euno never updates your site by itself. When Admin shows **Update available**, bring the new code into your own copy of the repository, then redeploy.
 
+**Your own server set up with `docker compose`?** Use the three commands under [Keep your station up to date](setup.md#keep-your-station-up-to-date) instead of this page.
+
 ## 1. Read the release notes
 
 They are in the notice and on the release page it links to. Look for anything you have to do by hand.
@@ -32,7 +34,7 @@ If git says the histories are unrelated, add `--allow-unrelated-histories` to th
 
 Deploy as you did the first time. On Cloudflare with the deploy button, Workers Builds builds your repository; if a push does not start a build, run `npm run build` then `npx wrangler deploy`, or start a build in the Cloudflare dashboard. On a repository connected by hand in the dashboard, a push does start a build (seen 2026-12-26). UNKNOWN: the same for a copy made by the deploy button.
 
-In a container, build the image again (`docker build -t euno .`) and start a new container with the same data volume and settings.
+In a container you started yourself with `docker run`, build the image again (`docker build -t euno .`) and start a new container with the same data volume and settings. With `docker compose`, see the line at the top.
 
 The database updates itself on the first request after a deploy (on Node, at start). You do not run migrations.
 
