@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { fresh, goLive, open } from "./liveHelpers";
 import { THEMES, WIDTHS } from "./uiHelpers";
 import { signedIn } from "./sessionMock";
@@ -81,31 +81,49 @@ test.describe("DJ desk", () => {
     expect(mock.commands).toEqual(["broadcast.start", "deck.load", "deck.play"]);
   });
 
-  test("swiping down the desk on a phone changes nothing on air", async ({ browser }) => {
-    const context = await browser.newContext({ hasTouch: true, viewport: { width: 375, height: 800 } });
-    const page = await context.newPage();
-    await signedIn(page);
+  /**
+   * A finger's events, made by hand so that every browser under test gets the same ones: down, up the screen, then the
+   * `pointercancel` a browser sends when it takes the gesture for scrolling (which `touch-action: pan-y` lets it do).
+   */
+  async function finger(on: Locator, move: { x: number; y: number }, end: "pointercancel" | "pointerup", from?: { x: number; y: number }): Promise<void> {
+    const box = (await on.boundingBox())!;
+    const at = from ?? { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const event = (x: number, y: number) => ({ pointerType: "touch", pointerId: 7, button: 0, isPrimary: true, clientX: x, clientY: y });
+    await on.dispatchEvent("pointerdown", event(at.x, at.y));
+    for (let step = 1; step <= 5; step += 1) await on.dispatchEvent("pointermove", event(at.x + (move.x * step) / 5, at.y + (move.y * step) / 5));
+    await on.dispatchEvent(end, event(at.x + move.x, at.y + move.y));
+  }
+
+  test("swiping down the desk on a phone changes nothing on air", async ({ page }) => {
+    // A made-up pointer cannot be captured; the desk asks to, so the request is let pass.
+    await page.addInitScript(() => (Element.prototype.setPointerCapture = () => undefined));
     const mock = fresh();
     await open(page, mock, 375);
     await goLive(page);
     await page.getByRole("button", { name: "DJ desk", exact: true }).click();
     await page.getByRole("button", { name: "Load on deck A: Singer, Found song" }).click();
-    const cdp = await context.newCDPSession(page);
-    const starts = [page.locator("[data-platter]").first(), page.getByRole("slider", { name: "Position, deck A" }), page.getByRole("slider", { name: "Mid, A" })];
-    // A fader is swiped beside its cap: the cap is the one thing a finger is meant to drag.
-    const places = [...starts, page.getByRole("slider", { name: "Level, A" })];
-    for (const [index, start] of places.entries()) {
-      await start.scrollIntoViewIfNeeded();
-      const box = (await start.boundingBox())!;
-      const [x, y] = [box.x + box.width / 2, box.y + (index === places.length - 1 ? 130 : box.height / 2)];
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
-      for (let step = 1; step <= 10; step += 1) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - step * 15 }] });
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+
+    const platter = page.locator("[data-platter]").first();
+    const overview = page.getByRole("slider", { name: "Position, deck A" }).locator("..");
+    const knob = page.getByRole("slider", { name: "Mid, A" }).locator("..");
+    const fader = page.getByRole("slider", { name: "Level, A" }).locator("..");
+    for (const control of [platter, overview, knob]) {
+      await expect(control).toHaveCSS("touch-action", "pan-y");
+      await control.scrollIntoViewIfNeeded();
+      await finger(control, { x: 0, y: -150 }, "pointercancel");
     }
+    // A fader is swiped on its track, away from the cap: the cap is the one thing a finger is meant to drag.
+    await fader.scrollIntoViewIfNeeded();
+    const box = (await fader.boundingBox())!;
+    await finger(fader, { x: 0, y: -100 }, "pointerup", { x: box.x + box.width / 2, y: box.y + box.height - 30 });
     // Longer than a fader's wait before it sends.
     await page.waitForTimeout(1_000);
     expect(mock.commands).toEqual(["broadcast.start", "deck.load"]);
-    await context.close();
+
+    // The same made-up finger does move a knob when it goes sideways, so the swipes above did reach the desk.
+    await knob.scrollIntoViewIfNeeded();
+    await finger(knob, { x: -60, y: 0 }, "pointerup");
+    await expect.poll(() => mock.commands.at(-1)).toBe("deck.eq");
   });
 
   for (const theme of THEMES) {
