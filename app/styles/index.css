@@ -269,7 +269,7 @@
     align-items: start;
   }
 
-  /* The page's column widens for the notes; everything without a note keeps its width. */
+  /* The page's column widens for the notes. What has no note of its own is held to the settings' width, so the notes' space stays clear. */
   .guide-open .guide-wide {
     max-width: 70.5rem;
   }
