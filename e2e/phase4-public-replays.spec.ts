@@ -114,10 +114,10 @@ test("starting the station from the page takes the replay out, and the bar's sho
   await bar.getByRole("link").click();
   await expect(page).toHaveURL(/\/replays\?show=r1$/);
   await expect(bar.getByRole("button", { name: "Pause" })).toBeVisible();
-  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await page.getByRole("button", { name: "All replays" }).click();
   await page.getByRole("main").getByRole("button", { name: "Play", exact: true }).click();
-  // Home's card stands in for the bar, so the bar is looked at from another screen.
-  await page.getByRole("link", { name: "Schedule", exact: true }).click();
+  // The stage's Play stands in for the bar, so the bar is looked at from further down the page.
+  await page.locator("#replays").evaluate((part) => part.scrollIntoView());
   await expect(bar).not.toContainText("Replay");
   await expect(bar.getByRole("button", { name: "Pause" })).toBeVisible();
 });

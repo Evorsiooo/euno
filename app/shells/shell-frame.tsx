@@ -15,11 +15,11 @@ import { SaveDock } from "../shared/ui/save-bar";
 import { OnAirBar } from "../widgets/on-air";
 import { PlayerBar } from "../widgets/player";
 import { NavLink } from "./nav-link";
-import { PublicHeader } from "./public-header";
+import { PublicCorner } from "./public-corner";
 import { NavGroup } from "../shared/ui/nav-item";
 import { cx } from "../shared/ui/cx";
 import { Slot } from "./slot";
-import { StationBrand } from "./station-brand";
+import { StationBrand } from "../shared/ui/station-brand";
 
 function isInside(pathname: string, entry: NavEntry): boolean {
   return pathname === entry.path || pathname.startsWith(`${entry.path}/`);
@@ -65,7 +65,7 @@ function SubNav({ entry, pathname }: { entry: NavEntry; pathname: string }) {
 }
 
 /**
- * The outer frame shared by the Public, Studio and Admin shells: the public site has a header across the top, Studio and
+ * The outer frame shared by the Public, Studio and Admin shells: the public site has one button in its corner, Studio and
  * Admin a side menu (a drawer on a phone); then the page, and the empty slots where the persistent controllers will mount.
  * One component serves all three shells, so moving between shells does not recreate the slots (a live broadcast
  * must survive that). The slots are not inside the changing page.
@@ -80,10 +80,9 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
   // Someone who may not open this shell gets the Public menus, so there is somewhere to go.
   const view = access === "signed-out" || access === "refused" ? "public" : shell;
   const section = NAVIGATION[view].find((entry) => entry.children !== undefined && isInside(pathname, entry));
-  const filled = useFilledSlots();
   const drawer = (
     <Drawer trigger={<IconButton label="Open menu" icon="menu" variant="quiet" />} title={stationName} closeLabel="Close menu" open={menuOpen} onOpenChange={setMenuOpen}>
-      {/* The public pages are always in the header, so their drawer holds only the account. */}
+      {/* The public site is one page with no menu, so its drawer holds only the account. */}
       {view === "public" ? null : <ShellNav shell={view} pathname={pathname} children onNavigate={() => setMenuOpen(false)} />}
       <div className={view === "public" ? "p-3" : "border-t border-line p-3"}>
         <AccountMenu onNavigate={(path) => { setMenuOpen(false); navigate(path); }} compact={view === "public"} current={view} />
@@ -118,9 +117,9 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
             </Slot>
           </aside>
         )}
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="relative flex min-w-0 flex-1 flex-col">
           {view === "public" ? (
-            <PublicHeader brand={<StationBrand station={station} />} menu={menuOf(view, filled)} pathname={pathname} menuButton={drawer} account={<AccountMenu onNavigate={navigate} compact row />} />
+            <PublicCorner menuButton={drawer} />
           ) : (
             <header className="flex min-w-0 items-center gap-3 border-b border-side-line bg-side px-2 py-1 tablet:hidden">
               {drawer}

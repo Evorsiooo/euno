@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { FRAME_PAGES, LONG, SHOWCASE_PATH, THEMES, openPage, signedIn, stubNowPlaying } from "./uiHelpers";
+import { FRAME_PAGES, LONG, SHOWCASE_PATH, THEMES, openPage, readFromTop, signedIn, stubNowPlaying } from "./uiHelpers";
 test.beforeEach(({ page }) => signedIn(page));
 
 /**
@@ -99,6 +99,7 @@ for (const theme of THEMES) {
           // Play waits for the first look for music; count the controls after it.
           const player = page.getByRole("region", { name: "Player", exact: true });
           if ((await player.count()) > 0) await expect(player.getByRole("button", { name: "Play", exact: true })).toBeEnabled();
+          if (target.path === "/schedule") await readFromTop(page);
           if (target.path === "/embed") await expect(page.getByRole("region", { name: "Radio player" })).toContainText("Slow Morning");
           await expectTabOrder(page, `${target.path} ${width}px`);
         });

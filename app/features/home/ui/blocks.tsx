@@ -38,10 +38,23 @@ export function LiveBanner() {
 /** The names of the track on air, very large. */
 function HeroWords({ now }: { now: OnAirNow }) {
   return (
-    <span className="flex min-w-0 flex-col gap-2">
-      <span className="font-display text-stage font-bold break-anywhere">{now.offAir ? "This station is not on air yet." : (now.title ?? "Playing now")}</span>
-      {now.offAir || now.artist === "" ? null : <span className="text-title font-normal break-anywhere text-fg-muted">{now.artist}</span>}
+    <span className="flex w-full min-w-0 flex-col items-center gap-2">
+      <span className="max-w-full font-display text-stage font-bold break-anywhere">{now.offAir ? "This station is not on air yet." : (now.title ?? "Playing now")}</span>
+      {now.offAir || now.artist === "" ? null : <span className="max-w-full text-title font-normal break-anywhere">{now.artist}</span>}
     </span>
+  );
+}
+
+/** A record behind the sleeve. It turns while the station plays (index.css). */
+function Record() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 100 100" className="stage-record" fill="none" stroke="currentColor">
+      <circle cx="50" cy="50" r="49" fill="currentColor" stroke="none" opacity="0.14" />
+      {[48, 45, 42, 39].map((r) => (
+        <circle key={r} cx="50" cy="50" r={r} strokeWidth="0.4" opacity="0.55" />
+      ))}
+      <path d="M50 4a46 46 0 0 1 32.5 13.5M50 96a46 46 0 0 1-32.5-13.5" strokeWidth="2.4" strokeLinecap="round" />
+    </svg>
   );
 }
 
@@ -54,45 +67,44 @@ type NowHeroProps = {
 };
 
 /**
- * The stage: the sleeve of what is on air, its name, and Play (handed in, since this feature knows no player).
- * Pressing the name opens the player's view of it.
+ * The player in the middle of the stage: the sleeve on its record, Play, and the name of what is on air (Play is handed
+ * in, since this feature knows no player). Pressing the name opens the player's view of it.
  */
 export function NowHero({ read, retry, play, cardRef, onOpen }: NowHeroProps) {
   return (
-    <section aria-label="Now playing" className="w-full min-w-0">
+    <section aria-label="Now playing" className="flex w-full min-w-0 flex-col items-center">
       {read.status === "loading" ? (
-        <div role="status" aria-label="Loading Now playing" className="flex flex-col gap-3">
-          <Skeleton className="h-6 w-full" />
+        <div role="status" aria-label="Loading Now playing" className="flex w-full flex-col gap-3">
           <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-6 w-full" />
         </div>
       ) : read.status === "error" ? (
         <ErrorState compact title="Could not load this." action={<Button onClick={retry}>Try again</Button>}>
           Try again.
         </ErrorState>
       ) : (
-        <div className="flex min-w-0 flex-col gap-5 tablet:flex-row tablet:items-end tablet:gap-10">
-          <div className="sleeve relative min-w-0">
-            <Artwork url={read.value.coverUrl} seed={read.value.title ?? "off air"} className="w-full rounded-surface" />
+        <div className="flex w-full min-w-0 flex-col items-center gap-3 tablet:gap-4">
+          <div className="stage-player">
+            <Record />
+            <Artwork url={read.value.coverUrl} seed={read.value.title ?? "off air"} className="stage-cover rounded-surface shadow-overlay" />
             {read.value.offAir ? null : (
-              <div ref={cardRef} className="absolute right-3 bottom-3 rounded-pill shadow-overlay">
+              <div ref={cardRef} className="stage-play rounded-pill shadow-overlay">
                 {play}
               </div>
             )}
           </div>
-          <div className="flex min-w-0 flex-1 flex-col items-start gap-5">
-            <h2 className="flex min-w-0 items-center gap-2 text-label font-bold uppercase">
-              <span aria-hidden="true" className={cx("size-2.5 shrink-0 rounded-pill", read.value.offAir ? "bg-line-strong" : "bg-accent")} />
-              Now playing
-            </h2>
-            {read.value.offAir || onOpen === undefined ? (
+          <h2 className="flex min-w-0 items-center gap-2 text-label font-bold uppercase">
+            <span aria-hidden="true" className={cx("size-2.5 shrink-0 rounded-pill", read.value.offAir ? "border border-current" : "bg-current")} />
+            Now playing
+          </h2>
+          {read.value.offAir || onOpen === undefined ? (
+            <HeroWords now={read.value} />
+          ) : (
+            <Button variant="quiet" onClick={onOpen} className="stage-words !h-auto w-full !px-0 !text-accent-fg">
               <HeroWords now={read.value} />
-            ) : (
-              <Button variant="quiet" onClick={onOpen} className="!h-auto w-full !justify-start !px-0 text-left !text-fg">
-                <HeroWords now={read.value} />
-                <VisuallyHidden>. Open now playing</VisuallyHidden>
-              </Button>
-            )}
-          </div>
+              <VisuallyHidden>. Open now playing</VisuallyHidden>
+            </Button>
+          )}
         </div>
       )}
     </section>

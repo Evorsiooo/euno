@@ -344,18 +344,19 @@ Its weak points are not copied: faint text under 4.5:1 contrast, inputs with no 
 
 ## 12. The public site
 
-The listener's pages are a radio station's site, not the admin with fewer buttons. Built 2026-12-26 after looking at live radio station sites on a desktop and a phone, and written from what a listener comes to do, in this order:
+The listener's side is a radio station's site, not the admin with fewer buttons. First built 2026-12-26 after looking at live radio station sites; redone 2026-12-27 on the owner's notes (one scrolling page, no menu bar, the player in the middle, less plain), after looking at stations again. What a listener comes to do, in the order the page gives it:
 
-1. **Listen now.** Phone sites of stations put Play at the very top. Here Play sits on the sleeve, on the first screen of a phone, and the Player bar carries it everywhere else.
-2. **What is this, and is someone live?** The song is the largest words on the page; a live DJ gets a full-width red strip above it.
-3. **What is on later?** A day-by-day lineup with the time first. A week grid is a second view for wide screens.
+1. **Listen now.** The first screen is the stage, with Play in its middle.
+2. **What is this, and is someone live?** The song is the largest words on the page; a live DJ gets a full-width red strip on the stage.
+3. **What is on later?** Up next, then a day-by-day lineup with the time first. A week grid is a second view for wide screens.
 4. **What did I miss?** Recently played, then Replays with the date and DJ easy to scan.
 
 Rules:
 
-- **No photos needed.** Many stations have no cover art and no show pictures. Anything without a picture gets Euno's own artwork (`shared/ui/station-art.tsx`: rings and level bars drawn from the name, in theme colours), so a page never looks empty or broken.
-- **Theme colours only**, so every theme and owner colour works.
-- **Type and shape:** large display headings on an open page (no page bar, no boxed panels), heavy rules over sections, a round Play. Public blocks are in `shared/ui/public-page.tsx`; Studio and Admin keep sections 1 to 11.
-- **Three pages in the header:** Home, Schedule and Replays are never hidden in a menu.
+- **One page.** No header, menu bar or tabs. `/schedule` and `/replays` are places on it. One corner button holds the account, so no listener control competes with it.
+- **Colour in full bands.** The stage is a field of the station's accent with that colour's own ink on it, the schedule is on the canvas, the replays on the soft accent. Theme colours only, so every theme and owner colour works.
+- **Centred.** The stage and the part headings are centred; lists stay left-aligned so they can be scanned.
+- **Character from our own drawings.** The record behind the sleeve (it turns while the station plays, not with reduced motion) and the station artwork (`shared/ui/station-art.tsx`: rings and level bars drawn from the name) for anything with no picture, so a page never looks empty. A real cover is shown whole.
+- **Phones first.** Play and the song's name stay on a phone's first screen; a change made for wide screens must not cost a small one anything.
+- **Type and shape:** large display headings, heavy rules over sections, a round Play. Public blocks are in `shared/ui/public-page.tsx`; Studio and Admin keep sections 1 to 11.
 - **Red means live.** Only a live DJ is red.
-

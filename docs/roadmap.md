@@ -463,6 +463,15 @@ Second list of testing notes, 2026-12-26. All are to be built (the owner said ye
 - [x] **31. Strip at the right edge:** the site stops about half a centimetre short of the window, as if a scrollbar were reserved.
 - [x] **32. Setup and guides, for later:** review the whole setup (Cloudflare and the step-by-step part) for someone with little technical knowledge. Guides where they are needed, opened on demand, never covering or pushing the fields they explain; the free space on the right of Admin could hold them. Built: a guide column on the Admin pages that need outside setup, read from [setup.md](setup.md).
 
+Public-page notes, 2026-12-27 (from the owner's third list; its admin points are recorded separately). All built the same day ([design-guide 12](design-guide.md#12-the-public-site)); not tried on a real phone.
+
+- [x] **P1. One page:** no tabs; the visitor scrolls. Built: stage, home blocks, schedule, replays; `/schedule` and `/replays` open the page at that part.
+- [x] **P2. Player centred,** not at the top. Built.
+- [x] **P3. No navbar** on the public site. Built: one corner button for the account.
+- [x] **P4. "Admin" lighter than "Your settings" and "Sign out"** in the public account menu. Built: the same weight.
+- [x] **P5. Too boring.** Built: a full-colour stage, a turning record, colour bands.
+- [x] **P6. Wide screens must not cost small ones** (the owner's words: changes so bigger screens can use it better should not be at the detriment of smaller screens). Checked at 320 and 375 px.
+
 ### Waiting for real testing or the owner
 
 Moved out of Phases 4 and 5 at the owner's request (2026-12-23): these cannot be finished by writing code alone. None is dropped, and none holds back a phase.

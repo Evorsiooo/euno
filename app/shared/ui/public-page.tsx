@@ -1,19 +1,16 @@
 /*
- * The listener's side of the site: big headings on an open page, no page bar. Studio and Admin keep their own blocks.
+ * The listener's side of the site: one long page with big headings and no page bar. Studio and Admin keep their own blocks.
  */
 import type { ReactNode } from "react";
 import { cx } from "./cx";
 import { IconButton, type ButtonProps } from "./button";
 
-/** The page's name, large. `end` sits at the far side. */
-export function PageHead({ title, note, end }: { title: string; note?: ReactNode; end?: ReactNode }) {
+/** The name of a large part of the public page, centred. */
+export function PageHead({ title, note }: { title: string; note?: ReactNode }) {
   return (
-    <header className="flex min-w-0 flex-wrap items-end justify-between gap-x-6 gap-y-3">
-      <div className="flex min-w-0 flex-col gap-1">
-        <h1 className="min-w-0 font-display text-stage font-bold break-anywhere">{title}</h1>
-        {note === undefined ? null : <div className="min-w-0 break-anywhere text-fg-muted">{note}</div>}
-      </div>
-      {end}
+    <header className="flex min-w-0 flex-col items-center gap-1 text-center">
+      <h2 className="max-w-full min-w-0 font-display text-stage font-bold break-anywhere">{title}</h2>
+      {note === undefined ? null : <div className="min-w-0 break-anywhere text-fg-muted">{note}</div>}
     </header>
   );
 }
