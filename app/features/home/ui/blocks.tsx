@@ -90,7 +90,9 @@ export function playerParts({ read, retry, play, cardRef, onOpen }: PlayerProps)
     /** The sleeve on its record, with Play on it. */
     turntable: (
       <div className="stage-player">
-        <Record />
+        <span className="stage-turn">
+          <Record />
+        </span>
         {art("stage-cover rounded-surface shadow-overlay")}
         {button === null ? null : (
           <div ref={cardRef} className="stage-play rounded-pill shadow-overlay">
