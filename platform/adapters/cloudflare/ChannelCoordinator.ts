@@ -69,6 +69,14 @@ export class ChannelCoordinator extends DurableObject<Env> {
     });
   }
 
+  /** Nothing to do here: the host that wakes itself replaces this. */
+  override async alarm(): Promise<void> {}
+
+  /** Sets this object's alarm; the host's `alarm()` does the work (one alarm per object, the latest time wins). */
+  async wakeIn(seconds: number): Promise<void> {
+    await this.ctx.storage.setAlarm(Date.now() + seconds * 1_000);
+  }
+
   /** Verifies that the Durable Object SQLite storage engine is responsive. */
   async healthCheck(): Promise<{ readonly ok: true; readonly storageEngine: "sqlite" }> {
     this.ctx.storage.sql.exec("SELECT 1").one();

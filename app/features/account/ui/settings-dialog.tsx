@@ -163,7 +163,7 @@ function DisplayChoice() {
 }
 
 /** "Your settings" from the account menu (ux-spec 3.6): picture, name, password and how the site looks on this device. Rebuilt each time it opens, so nothing typed is kept. `labelled` writes it out where an icon alone would not say what it is. */
-export function SettingsDialog({ account, labelled = false }: { account: Account; labelled?: boolean }) {
+export function SettingsDialog({ account, labelled = false, extra }: { account: Account; labelled?: boolean; /** What optional modules add about the person's own account. */ extra?: ReactNode }) {
   return (
     <Dialog
       trigger={labelled ? <Button variant="quiet" className="!justify-start !px-3">Your settings</Button> : <IconButton label="Your settings" title="Your settings" icon="settings" className="min-h-8 w-8 min-w-8" />}
@@ -180,6 +180,7 @@ export function SettingsDialog({ account, labelled = false }: { account: Account
           <Part title="Password">
             <PasswordForm />
           </Part>
+          {extra}
         </>
       )}
       <Part title="Display">

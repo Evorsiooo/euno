@@ -3,6 +3,8 @@ import type { ReleaseFeed } from "../platform/contracts";
 import type { SettingsOf } from "../platform/settings";
 import { compareSemver, parseSemver } from "../core/updates/semver";
 import { APP_VERSION } from "../core/updates/version";
+import { logError } from "./http/log";
+import type { KeptRelease, ReleaseStore } from "./lastRelease";
 import { remembered } from "./remembered";
 import type { UpdatesRuntime } from "./routes/updates";
 
@@ -11,6 +13,8 @@ interface UpdatesDeps {
   readonly settings: (() => Promise<SettingsOf<"updates">>) | null;
   /** Replaceable for tests. */
   readonly makeFeed?: (options: { repository: string; timeoutMs: number; maxNotesLength: number }) => ReleaseFeed;
+  /** Where the last answer is kept for every copy of the server. Without one it is only remembered in memory. */
+  readonly store?: ReleaseStore;
   readonly now?: () => number;
   readonly currentVersion?: string;
 }
@@ -26,17 +30,31 @@ function isNewer(version: string, current: string): boolean {
 }
 
 /**
- * Builds the update check. A page view never reaches GitHub more than once per period, nothing is written to the
- * database, and with the check switched off it makes no outbound call at all.
+ * Builds the update check. An answer is saved and reused for a period, so page views do not each reach GitHub or write
+ * to the database. GitHub refuses some checks (its limit is per address, and hosts share addresses): the saved answer
+ * stands in for those. With the check switched off it makes no outbound call at all.
  */
 export function makeUpdatesRuntime(deps: UpdatesDeps): UpdatesRuntime {
   const current = deps.currentVersion ?? APP_VERSION;
-  const makeFeed = deps.makeFeed ?? ((options) => new GitHubReleaseFeed(options));
-  const read = remembered<Found>(deps.now ?? Date.now);
-  const latest = (settings: SettingsOf<"updates">) =>
-    read(`${settings.repository}|${settings.maxNotesLength}`, settings, () =>
-      makeFeed({ repository: settings.repository, timeoutMs: settings.timeoutMs, maxNotesLength: settings.maxNotesLength }).latest(),
-    );
+  const makeFeed = deps.makeFeed ?? ((options) => new GitHubReleaseFeed({ ...options, onFailure: (detail) => logError("update_check_failed", detail) }));
+  const now = deps.now ?? Date.now;
+  const read = remembered<Found>(now);
+  /** A database that cannot be read or written never breaks the check. */
+  const kept = async (key: string): Promise<KeptRelease | null> => {
+    const saved = (await deps.store?.read().catch((error: unknown) => void logError("update_check_read_failed", error))) ?? null;
+    return saved?.key === key ? saved : null;
+  };
+  const latest = async (settings: SettingsOf<"updates">): Promise<Found | null> => {
+    const key = `${settings.repository}|${settings.maxNotesLength}`;
+    const saved = await kept(key);
+    if (saved !== null && saved.askedBy === current && now() < saved.atUtcMs + settings.cacheSeconds * 1000) return saved.release;
+    const asked = await read(key, settings, async () => {
+      const release = await makeFeed({ repository: settings.repository, timeoutMs: settings.timeoutMs, maxNotesLength: settings.maxNotesLength }).latest();
+      if (release !== null) await deps.store?.write({ key, askedBy: current, atUtcMs: now(), release }).catch((error: unknown) => logError("update_check_write_failed", error));
+      return release;
+    });
+    return asked ?? saved?.release ?? null;
+  };
 
   return {
     async check() {

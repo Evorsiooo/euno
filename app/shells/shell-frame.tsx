@@ -1,7 +1,7 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { useStation } from "../entities/station/station";
 import { menuOf, staffMenu, MANAGER_PAGES, NAVIGATION, type NavEntry, type ShellId } from "../navigation/registry";
-import { ConsentQuestion, useFilledSlots } from "../widgets/module-slot";
+import { ConsentQuestion, ModuleSlot, useFilledSlots } from "../widgets/module-slot";
 import { Drawer } from "../shared/ui/drawer";
 import { IconButton } from "../shared/ui/button";
 import { navigate } from "../navigation/location";
@@ -81,12 +81,13 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
   const view = access === "signed-out" || access === "refused" ? "public" : shell;
   const section = NAVIGATION[view].find((entry) => entry.children !== undefined && isInside(pathname, entry));
   const filled = useFilledSlots();
+  const ownSettings = <ModuleSlot id="account.settings" />;
   const drawer = (
     <Drawer trigger={<IconButton label="Open menu" icon="menu" variant="quiet" />} title={stationName} closeLabel="Close menu" open={menuOpen} onOpenChange={setMenuOpen}>
       {/* The public pages are always in the header, so their drawer holds only the account. */}
       {view === "public" ? null : <ShellNav shell={view} pathname={pathname} children onNavigate={() => setMenuOpen(false)} />}
       <div className={view === "public" ? "p-3" : "border-t border-line p-3"}>
-        <AccountMenu onNavigate={(path) => { setMenuOpen(false); navigate(path); }} compact={view === "public"} current={view} />
+        <AccountMenu settingsExtra={ownSettings} onNavigate={(path) => { setMenuOpen(false); navigate(path); }} compact={view === "public"} current={view} />
       </div>
     </Drawer>
   );
@@ -114,13 +115,13 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
               <ShellNav shell={view} pathname={pathname} />
             </div>
             <Slot id="shell.account" className="border-t border-line p-2">
-              <AccountMenu onNavigate={navigate} current={view} />
+              <AccountMenu settingsExtra={ownSettings} onNavigate={navigate} current={view} />
             </Slot>
           </aside>
         )}
         <div className="flex min-w-0 flex-1 flex-col">
           {view === "public" ? (
-            <PublicHeader brand={<StationBrand station={station} />} menu={menuOf(view, filled)} pathname={pathname} menuButton={drawer} account={<AccountMenu onNavigate={navigate} compact row />} />
+            <PublicHeader brand={<StationBrand station={station} />} menu={menuOf(view, filled)} pathname={pathname} menuButton={drawer} account={<AccountMenu settingsExtra={ownSettings} onNavigate={navigate} compact row />} />
           ) : (
             <header className="flex min-w-0 items-center gap-3 border-b border-line bg-side px-2 py-1 tablet:hidden">
               {drawer}

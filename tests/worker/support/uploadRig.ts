@@ -1,3 +1,4 @@
+import type { AppServices } from "../../../worker/app";
 import { LocalObjectStorage } from "../../../platform/adapters/local";
 import { createApp } from "../../../worker/app";
 import { parseAppConfig } from "../../../worker/config";
@@ -14,7 +15,7 @@ export const M4A = Uint8Array.from([0, 0, 0, 12, 0x66, 0x74, 0x79, 0x70, 0x4d, 0
 export const NOT_AUDIO = Uint8Array.from([0x4d, 0x5a, 0x90, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
 export const hashOf = (n: number) => n.toString(16).padStart(64, "0");
 
-export function build() {
+export function build(extra: Partial<AppServices> = {}) {
   const storage = new LocalObjectStorage({
     targets: [
       {
@@ -27,7 +28,7 @@ export function build() {
       },
     ],
   });
-  const services = makeServices({ storage });
+  const services = makeServices({ storage, ...extra });
   const app = createApp(services, parseAppConfig({ SESSION_SECRET: SESSION, SETUP_CODE: SETUP }));
   const call = (method: string, path: string, cookie: string | undefined, body?: unknown) =>
     app.request(`https://euno.test${path}`, {

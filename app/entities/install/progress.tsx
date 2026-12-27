@@ -90,7 +90,7 @@ export function InstallProgress({ job, kind, onDismiss }: { job: InstallJob; kin
       <div role="status" className="flex min-w-0 flex-col gap-3">
         {over ? <Outcome job={job} /> : <Steps job={job} kind={kind} />}
       </div>
-      {!over && job.stage !== "building" ? <p className="text-caption text-fg-muted">{kind === "github" ? "Keep this page open. If you leave, it carries on when you come back." : "You can leave this page. It carries on."}</p> : null}
+      {!over && job.stage !== "building" ? <p className="text-caption text-fg-muted">{kind === "github" ? "You can leave this page. If it has not finished when you come back, it carries on." : "You can leave this page. It carries on."}</p> : null}
       {job.link === null ? null : (
         <a href={job.link} target="_blank" rel="noopener noreferrer" className={LINK}>
           See the change on GitHub

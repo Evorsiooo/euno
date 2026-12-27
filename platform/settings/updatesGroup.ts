@@ -15,13 +15,13 @@ export const UPDATES_GROUP = defineGroup(
     repository: text("Evorsiooo/euno", 3, 201),
     /** How long a successful answer is reused, in seconds (seed 6 hours). */
     cacheSeconds: int(21_600, 60, 604_800),
-    /** How long a failed check is remembered before trying again, in seconds (seed 10 minutes). */
-    failureCacheSeconds: int(600, 30, 86_400),
+    /** How long a failed check is remembered before trying again, in seconds (seed 1 minute). */
+    failureCacheSeconds: int(60, 30, 86_400),
     /** How long one check may take, in ms. */
     timeoutMs: int(5_000, 100, 30_000),
     /** Longest release notes kept, in characters. */
     maxNotesLength: int(4_000, 100, 20_000),
-    /** How often the open page moves an install along, in seconds. */
+    /** How often an install is moved along, by the server and by an open page, in seconds. */
     installPollSeconds: int(5, 2, 60),
     /** How long to wait for the checks of a change to start, in seconds. */
     checkStartSeconds: int(300, 30, 3_600),

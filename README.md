@@ -64,7 +64,7 @@ npx wrangler secret put SETUP_CODE
 
 To use your own domain (it must be in the same Cloudflare account), add `"routes": [{ "pattern": "radio.example.com", "custom_domain": true }]` to `wrangler.jsonc` before deploying.
 
-**Already deployed by hand, and want pushes to deploy by themselves?** Put your own copy of the code, with your values in `wrangler.jsonc`, in a Git repository (a private one is fine). In the Cloudflare dashboard, open your Worker, then Settings, Builds, **Connect**. Use the build command `npm run build` and the deploy command `npx wrangler deploy`; the Worker's name must match `name` in `wrangler.jsonc` ([Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/), read 2026-12-26). Your database and settings stay. On GitHub, you can turn Actions off in your copy so Euno's tests don't run there.
+**Already deployed by hand, and want pushes to deploy by themselves?** Put your own copy of the code, with your values in `wrangler.jsonc`, in a Git repository (a private one is fine). In the Cloudflare dashboard, open your Worker, then Settings, Builds, **Connect**. Use the build command `npm run build` and the deploy command `npx wrangler deploy`; the Worker's name must match `name` in `wrangler.jsonc` ([Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/), read 2026-12-26). Your database and settings stay.
 
 The database sets itself up on the first request. Do not run `wrangler d1 migrations apply`: it fails on a database the app has already set up.
 

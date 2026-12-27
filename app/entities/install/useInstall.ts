@@ -42,8 +42,8 @@ async function start(path: string, body: unknown): Promise<StartProblem> {
 }
 
 /**
- * The install in progress, moved along while the page is open: there is no timer on the server, so each request does
- * the next small piece.
+ * The install in progress. The server carries it on by itself; while the page is open each request also does the next
+ * small piece and shows where it is.
  */
 export function useInstall(check = false) {
   const [load, setLoad] = useState<InstallLoad>({ status: "loading" });
