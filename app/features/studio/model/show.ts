@@ -4,7 +4,7 @@ import { clockText } from "../../../shared/ui/time";
 import { createDeskMix } from "../../../entities/desk/deskMix";
 import { followOutput } from "../../../entities/output/output";
 import { createAirMix } from "./airMix";
-import { createDesk, deskFromAnswer, type DeskView } from "./desk";
+import { createDesk, deskFromAnswer, type DeskKept, type DeskStore, type DeskView } from "./desk";
 import { readMicChoice } from "./micChoice";
 import { studioApi } from "./api";
 import { createDeadAirWatch } from "./deadAir";
@@ -100,7 +100,27 @@ export function useOthersInRoom(): boolean {
 /** The DJ desk. Its audio starts at the DJ's first press on it. */
 let deskContext: AudioContext | null = null;
 let deskMix: ReturnType<typeof createDeskMix> | null = null;
+const DESK_KEPT = "euno.desk";
+/** This tab only, and only until the show ends. A browser that keeps nothing just loses the marks on reload. */
+const deskStore: DeskStore = {
+  read: () => {
+    try {
+      return JSON.parse(window.sessionStorage.getItem(DESK_KEPT) ?? "null") as DeskKept | null;
+    } catch {
+      return null;
+    }
+  },
+  write: (kept) => {
+    try {
+      if (kept === null) window.sessionStorage.removeItem(DESK_KEPT);
+      else window.sessionStorage.setItem(DESK_KEPT, JSON.stringify(kept));
+    } catch {
+      // Storage is off or full.
+    }
+  },
+};
 export const studioDesk = createDesk({
+  store: deskStore,
   sendEveryMs: () => studioSettings().deskSendEveryMs,
   send: (command) => studioShow.run(command),
   mix: () => {

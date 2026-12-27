@@ -120,6 +120,8 @@ const LABELS: Readonly<Record<string, string>> = {
   duckHoldMs: "Pause in talking the music waits out (ms)",
   duckReleaseMs: "Time for the music to come back (ms)",
   deskLookMs: "How often the desk reads its decks (ms)",
+  deskWaveformMaxMs: "Longest track with a waveform on the desk (ms, 0 for none)",
+  deskWaveformReadMs: "Longest wait for a track's waveform (ms)",
   deskFollowLookMs: "How often a player follows the desk (ms)",
   replayLookMs: "How often a replay moves on (ms)",
   replayListenMs: "How often a replay listens for speech (ms)",

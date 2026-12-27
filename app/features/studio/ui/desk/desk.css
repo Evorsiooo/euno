@@ -1,0 +1,219 @@
+/*
+ * The DJ desk. It is laid out as DJ software is (waveforms across the top, a deck each side of the mixer, the Library
+ * underneath) and is always dark, like the hardware, in either theme.
+ */
+[data-desk] {
+  color-scheme: dark;
+  background-color: var(--color-canvas);
+  color: var(--color-fg);
+}
+
+/* With room beside the side menu: the decks across the top, the Library under them, pads and microphone at its side. */
+@media (width >= 64rem) {
+  /* The decks stay put; the Library and the pads each scroll under them. A window too short for that scrolls whole. */
+  [data-desk] {
+    display: grid;
+    grid-template:
+      "decks decks" auto
+      "library panels" auto
+      "library side" minmax(14rem, 1fr)
+      / minmax(0, 1fr) var(--spacing-pane);
+  }
+
+  [data-desk] > .desk-side {
+    grid-area: side;
+    min-height: 0;
+    overflow-y: auto;
+    border-left: 1px solid var(--color-line);
+  }
+
+  /* The decks and what modules add share a column in the page, so neither starts over on a switch; here the grid
+     places them apart. */
+  [data-desk] .desk-decks {
+    display: contents;
+  }
+
+  [data-desk] .desk-top {
+    grid-area: decks;
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  /* What modules add during a show: beside the Library, above the pads, taking none of its height. */
+  [data-desk] .desk-panels {
+    grid-area: panels;
+    border-top: 0;
+    border-bottom: 1px solid var(--color-line);
+    border-left: 1px solid var(--color-line);
+  }
+
+  [data-desk] .desk-library {
+    grid-area: library;
+    border-right: 0;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
+.desk-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "a"
+    "mixer"
+    "b";
+  gap: var(--spacing);
+}
+
+.desk-a,
+.desk-b {
+  container: desk-deck / inline-size;
+}
+
+/* On a narrow deck, Play takes a row of its own. */
+@container desk-deck (max-width: 19rem) {
+  .desk-transport {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .desk-transport > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* What modules add during a show: a box of its own that scrolls, never squeezed to nothing and never pushing far. */
+[data-desk] .desk-panels {
+  min-height: 8rem;
+  max-height: 12rem;
+  overflow-y: auto;
+}
+
+.desk-a {
+  grid-area: a;
+}
+
+.desk-b {
+  grid-area: b;
+}
+
+.desk-mixer {
+  grid-area: mixer;
+}
+
+/* Stacked as A, mixer, B (the order the keyboard goes), then, with room for all three, side by side. */
+@container desk (min-width: 47rem) {
+  .desk-board {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-areas: "a mixer b";
+  }
+}
+
+/* The Library table gives up columns as it narrows, and says the artist under the title instead. */
+.desk-tracks {
+  container: desk-tracks / inline-size;
+}
+
+.desk-tracks :is(.desk-wide, .desk-medium, .desk-cover) {
+  display: none;
+}
+
+@container desk-tracks (min-width: 24rem) {
+  .desk-tracks .desk-medium {
+    display: table-cell;
+  }
+}
+
+@container desk-tracks (min-width: 28rem) {
+  .desk-tracks .desk-cover {
+    display: flex;
+  }
+}
+
+@container desk-tracks (min-width: 40rem) {
+  .desk-tracks .desk-wide {
+    display: table-cell;
+  }
+
+  .desk-tracks .desk-narrow {
+    display: none;
+  }
+}
+
+.desk-platter {
+  position: relative;
+  width: min(100%, max(8rem, min(11rem, 18vh)));
+  aspect-ratio: 1;
+  margin-inline: auto;
+  cursor: grab;
+
+  /* A finger moving down the screen scrolls the page; turning starts sideways, at the top or bottom of the record. */
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.desk-platter[data-platter="empty"] {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.desk-platter:active[data-platter="loaded"] {
+  cursor: grabbing;
+}
+
+.desk-disc {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 0.25rem solid var(--color-line-strong);
+  background: repeating-radial-gradient(circle, var(--color-side) 0 0.1875rem, var(--color-surface-muted) 0.1875rem 0.25rem);
+}
+
+.desk-label {
+  position: absolute;
+  top: 27%;
+  left: 27%;
+  width: 46%;
+  height: 46%;
+  border-radius: 50%;
+}
+
+.desk-marker {
+  position: absolute;
+  top: 0.25rem;
+  left: calc(50% - 0.125rem);
+  width: 0.25rem;
+  height: 22%;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-accent);
+}
+
+.desk-spindle {
+  position: absolute;
+  top: calc(50% - 0.25rem);
+  left: calc(50% - 0.25rem);
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background-color: var(--color-fg);
+}
+
+/* A short window (a laptop): tighter, so the decks and a few lines of the Library are on screen together. */
+@media (width >= 64rem) and (height < 56rem) {
+  [data-desk] .desk-wave {
+    height: 2.75rem;
+  }
+
+  [data-desk] .desk-platter {
+    width: min(100%, 7.5rem);
+  }
+
+  /* The search box says what the list is; its heading gives its height to the rows. */
+  [data-desk] .desk-library section > div:first-child,
+  [data-desk] .desk-delay {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    clip-path: inset(50%);
+  }
+}
