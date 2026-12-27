@@ -463,9 +463,11 @@
 }
 
 /* The record, the sleeve on it and Play. Sized by the width and the height of the window, so Play and the song's name
-   stay on the first screen of a phone. */
+   stay on the first screen of a phone. The turning record's box has corners that reach past this square: they are clipped, or
+   they would widen a narrow page. */
 .stage-player {
   position: relative;
+  overflow: clip;
   display: grid;
   place-items: center;
   width: min(100%, 38svh, 24rem);
