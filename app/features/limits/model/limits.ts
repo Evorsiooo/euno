@@ -47,6 +47,9 @@ const PROVIDERS: Readonly<Record<string, string>> = {
   daily: "Daily",
   livekit: "LiveKit",
   turso: "Turso",
+  libsql: "database",
+  node: "your server",
+  "object-storage": "file storage",
 };
 export const providerName = (id: string): string => PROVIDERS[id] ?? id;
 

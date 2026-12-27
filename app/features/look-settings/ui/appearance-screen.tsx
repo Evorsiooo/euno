@@ -68,7 +68,7 @@ function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults:
             <p key={problem}>{problem}</p>
           ))}
         </div>
-        <Section title="What visitors see first" description="Light or dark until they choose for themselves. This is not the set of colours you are editing above.">
+        <Section title="What visitors see first" description="Light or dark when someone first arrives. Signed-in people can pick their own under Your settings. This is not the set of colours you are editing above.">
           <div role="radiogroup" aria-label="Light or dark for visitors" className="grid min-w-0 grid-cols-1 gap-2 tablet:grid-cols-3">
             {THEME_CHOICES.map((value) => (
               <ChoiceCard key={value} name="theme-default" title={THEME_LABELS[value]} checked={draft.themeDefault === value} onChange={() => change({ themeDefault: value })} />

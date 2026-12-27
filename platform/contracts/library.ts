@@ -131,6 +131,8 @@ export interface UploadStore {
   findByHash(hashes: readonly string[]): Promise<readonly KnownObject[]>;
   addPending(pending: PendingUpload): Promise<void>;
   getPending(id: string): Promise<PendingUpload | null>;
+  /** The open reservations made under one name. */
+  listPending(createdByUserId: string): Promise<readonly PendingUpload[]>;
   /**
    * One atomic step: adds the stored object (when `object` is not null), adds the track and removes the reservation.
    * False when the track's audio is not in the inventory, so nothing was written.

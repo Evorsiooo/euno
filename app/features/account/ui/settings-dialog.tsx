@@ -86,6 +86,8 @@ function NameForm({ username }: { username: string }) {
     const outcome = await changeName(name, password);
     if (outcome === "saved") {
       setPassword("");
+      // As the server keeps it, so the field no longer looks unsaved.
+      setName(name.trim().toLowerCase());
       await refreshSession();
     }
     setResult(outcome);
@@ -93,7 +95,7 @@ function NameForm({ username }: { username: string }) {
   };
   return (
     <form onSubmit={(event) => void save(event)} noValidate aria-label="Name" className="flex min-w-0 flex-col gap-3">
-      <TextField label="Name" name="account-name" autoComplete="username" autoCapitalize="none" spellCheck={false} hint="You sign in with it, and others see it." value={name} onChange={(e) => (setResult(null), setName(e.target.value))} />
+      <TextField label="Name" name="account-name" autoComplete="username" autoCapitalize="none" spellCheck={false} hint="You sign in with it, and others see it. Letters, numbers, dots, dashes and underscores; capitals become small letters." value={name} onChange={(e) => (setResult(null), setName(e.target.value))} />
       {changed ? (
         <>
           <TextField label="Password, to change your name" name="name-password" type="password" autoComplete="current-password" value={password} onChange={(e) => (setResult(null), setPassword(e.target.value))} />
