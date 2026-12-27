@@ -191,8 +191,10 @@ export function chooseOwnTheme(theme: OwnTheme): void {
   } catch {
     // Storage is blocked: the choice holds until the page is closed.
   }
-  applyAppearance(current);
-  if (theme !== null) document.documentElement.dataset.theme = theme;
+  // Only light or dark changes: colours being tried out on the Appearance page stay as they are.
+  const shown = theme ?? current.themeDefault;
+  if (shown === "system") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = shown;
 }
 
 /**
