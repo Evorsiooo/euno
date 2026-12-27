@@ -82,6 +82,20 @@ describe("install routes", () => {
     expect(waits).toEqual([60, 120, 240, 480, 960, null]);
   });
 
+  it("says the check failed, not that the update changed, when GitHub gives no answer", async () => {
+    const t = build();
+    const admin = await adminCookie(t);
+    await key(t);
+    vi.stubGlobal("fetch", () => Promise.resolve(new Response("{}", { status: 403 })));
+    try {
+      const answer = await t.call("POST", "/api/admin/install/update", admin, { currentPassword: PASSWORD, version: "99.0.0", repository: "Evorsiooo/euno" });
+      expect(answer.status).toBe(409);
+      expect(await answer.json()).toMatchObject({ error: { code: "UNCHECKED" } });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("refuses a module with unsafe file or folder names", async () => {
     const t = build();
     const admin = await adminCookie(t);
