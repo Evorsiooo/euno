@@ -157,7 +157,8 @@ export function ModuleSlot({ id, only, bare = false, empty = null, ...props }: P
         return bare ? (
           <Fragment key={key}>{part}</Fragment>
         ) : (
-          <Frame key={key} title={item.title} className="has-data-module-empty:hidden">
+          // "Your settings" already spaces its parts.
+          <Frame key={key} title={item.title} className={id === "account.settings" ? "pt-0 has-data-module-empty:hidden" : "has-data-module-empty:hidden"}>
             {part}
           </Frame>
         );

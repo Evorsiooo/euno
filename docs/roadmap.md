@@ -448,6 +448,7 @@ Testing notes, 2026-12-26. The owner approved building all of them with the reco
 
 - [x] **Song trash** (asked 2026-12-26): every removal of a song goes to a trash in the Library; songs can be restored, are deleted for good after `trash.keepDays` or oldest first when storage is full, and modules cannot delete for good (ADR 0002, ux-spec 5.2). Built and reviewed; modules are blocked from it since [PR 237](https://github.com/Evorsiooo/euno/pull/237).
 - [x] **Backups** (asked 2026-12-26): to a separate S3 storage set on the website, with a schedule and a number of copies; a full preset (with song files) and a light one (songs relinked from the connected storages); restore from the website, with a list of missing songs; modules have no access. Built and reviewed; modules are blocked from it since [PR 237](https://github.com/Evorsiooo/euno/pull/237).
+- [x] **"Your connected apps" off the Studio Live page** (asked 2026-12-27): it was there only because DJs have no Admin pages. Built: it is a part of "Your settings", which everyone on staff has.
 - [ ] **AI control** (asked 2026-12-27):
   - No permission choice of its own: a connection may do what the account's role allows, and the AI app approves each tool. This also answers wanting to change the permissions afterwards. Existing connections get the same.
   - What it can do stays up to date: a tool for every feature it can carry out, a stated reason for every route without one, and a test that fails for a new route with neither.

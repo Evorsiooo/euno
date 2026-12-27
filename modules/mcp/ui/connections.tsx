@@ -16,7 +16,7 @@ function Row({ entry, changed }: { entry: Connection; changed: () => void }) {
   const [failed, setFailed] = useState(false);
   const when = new Date(entry.createdAtUtcMs).toLocaleDateString(undefined, { dateStyle: "medium" });
   return (
-    <li aria-label={entry.app} className="flex min-w-0 flex-col gap-1 border-b border-line py-3">
+    <li aria-label={entry.app} className="flex min-w-0 flex-col gap-1 border-b border-line py-3 last:border-b-0 last:pb-0">
       <p className="font-semibold break-anywhere text-fg">{entry.app}</p>
       <p className="text-caption break-anywhere text-fg-muted">
         {entry.who === null ? `Connected ${when}` : `Connected ${when} by ${entry.who}`}
@@ -83,7 +83,7 @@ export function Connections() {
 }
 
 /**
- * The same list in the Studio, where a DJ, who has no Admin pages, can take a connection back. It shows nothing
+ * The person's own apps in "Your settings", where a DJ, who has no Admin pages, can take a connection back. It shows nothing
  * until the person has connected an app.
  */
 export function MyConnections() {
