@@ -37,6 +37,13 @@ function comparePre(a: readonly string[], b: readonly string[]): number {
   return Math.sign(a.length - b.length);
 }
 
+/** True when `version` is a newer release than `current`. Text that is not a version is never newer. */
+export function isNewer(version: string, current: string): boolean {
+  const latest = parseSemver(version);
+  const here = parseSemver(current);
+  return latest !== null && here !== null && compareSemver(latest, here) > 0;
+}
+
 /** Negative when `a` is older than `b`, zero when equal, positive when newer. Follows semver.org precedence. */
 export function compareSemver(a: Semver, b: Semver): number {
   return a.major - b.major || a.minor - b.minor || a.patch - b.patch || comparePre(a.pre, b.pre);
