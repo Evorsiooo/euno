@@ -40,7 +40,7 @@ export function Allow({ query }: { query: URLSearchParams }) {
     return (
       <>
         <Title />
-        <p className="text-fg">{state === "staff" ? "Only DJs and admins can connect apps." : "This request cannot be used. Go back to the app and try again."}</p>
+        <p className="text-fg">{state === "staff" ? "Listener accounts cannot connect apps." : "This request cannot be used. Go back to the app and try again."}</p>
       </>
     );
   }

@@ -64,7 +64,7 @@ export const adminTools: readonly Tool[] = [
     "/api/admin/schedule/delete",
   ),
   passThrough({ name: "list_people", title: "List people", description: "Accounts and their roles.", scope: danger, input: z.object({ role: role.optional(), after: username.optional() }).strict() }, "GET", "/api/admin/users"),
-  passThrough({ name: "set_role", title: "Change a role", description: "Makes somebody an admin, a DJ or a listener. Ask the person first.", scope: danger, destructive: true, input: z.object({ username, role }).strict() }, "POST", "/api/admin/users/role"),
+  passThrough({ name: "set_role", title: "Change a role", description: "Makes somebody an admin, a manager (Music manager: studio, Library, playlists and schedule), a dj or a listener. Ask the person first.", scope: danger, destructive: true, input: z.object({ username, role }).strict() }, "POST", "/api/admin/users/role"),
   passThrough({ name: "delete_person", title: "Delete an account", description: "Deletes an account for good. Ask the person first.", scope: danger, destructive: true, input: z.object({ username }).strict() }, "POST", "/api/admin/users/delete"),
   passThrough(
     { name: "audit_log", title: "Audit log", description: "Who changed what, newest first.", scope: danger, input: z.object({ from: time, to: time, before: z.string().max(40).optional(), actor: z.string().max(256).optional() }).strict() },

@@ -1,15 +1,17 @@
 import { describe, expect, it } from "vitest";
+import { SERVER_MODULES } from "../../modules/server";
 import { permissionsForRole } from "../../platform/contracts";
+import { applyMigrations } from "../../platform/db/migrator";
 import { createApp } from "../../worker/app";
 import { parseAppConfig } from "../../worker/config";
+import { moduleMigrations } from "../../worker/modules";
 import { makeServices } from "./support/services";
 
 const SESSION = "euno-session-secret-0123456789abcdef";
 const SETUP = "my setup code";
 const PASSWORD = "a long enough password";
 
-function build() {
-  const services = makeServices();
+function build(services = makeServices()) {
   const app = createApp(services, parseAppConfig({ SESSION_SECRET: SESSION, SETUP_CODE: SETUP }));
   return (method: string, path: string, cookie?: string, body?: unknown) =>
     app.request(`https://euno.test${path}`, {
@@ -62,6 +64,18 @@ describe("Music manager", () => {
     expect(people.map((p) => p.username)).toEqual(["admin", "person"]);
     const show = { title: "Mine", description: "", djIds: [people[1]!.id], startDate: "2030-03-04", startTime: "08:00", durationMinutes: 60, repeat: "none", untilDate: null, skipDates: [] };
     expect((await call("POST", "/api/admin/schedule/save", person, show)).status).toBe(200);
+  });
+
+  it("cannot list, make or delete upload access keys", async () => {
+    const services = makeServices();
+    await applyMigrations(services.usage.database, moduleMigrations(SERVER_MODULES));
+    const call = build(services);
+    const { admin, person } = await as(call, "manager");
+    expect((await call("PUT", "/api/admin/settings/modules", admin, { enabled: ["importers"] })).status).toBe(200);
+    expect((await call("GET", "/api/modules/importers/keys", admin)).status).toBe(200);
+    expect((await call("GET", "/api/modules/importers/keys", person)).status).toBe(403);
+    expect((await call("POST", "/api/modules/importers/keys", person, { name: "mine" })).status).toBe(403);
+    expect((await call("POST", "/api/modules/importers/keys/delete", person, { id: "00000000-0000-0000-0000-000000000001" })).status).toBe(403);
   });
 
   it("leaves a DJ with the studio only", async () => {

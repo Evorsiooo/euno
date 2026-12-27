@@ -114,7 +114,7 @@ If you run the station and another website, people signed in there can be signed
 |---|---|
 | `iss`, `aud` | `euno`, `euno-api` (or the issuer and audience you saved there) |
 | `sub` | your own id for the person |
-| `role` | `admin`, `dj` or `listener` |
+| `role` | `admin`, `manager` (Music manager), `dj` or `listener` |
 | `channels` | `"all"` |
 | `iat`, `exp` | now, and when the sign-in should end (seconds) |
 
