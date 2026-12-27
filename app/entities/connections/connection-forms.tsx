@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "../../shared/ui/button";
-import { Explained, type GuidePiece } from "../guides/guide";
+import { Explained, useGuideOpen, type GuidePiece } from "../guides/guide";
 import { ConfirmDialog } from "../../shared/ui/dialog";
 import { TextField } from "../../shared/ui/field";
 import { Fold } from "../../shared/ui/fold";
@@ -95,10 +95,18 @@ function Fields({ connection, fieldGuides = {}, onChanged }: { connection: Conne
 
 function Block({ connection, guide, fieldGuides, unfolded, onChanged }: { connection: Connection; guide: GuidePiece | undefined; fieldGuides?: Readonly<Record<string, GuidePiece>>; unfolded: boolean; onChanged: () => void }) {
   const [opened, setOpened] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  // Turning the guide on opens what it explains, or the button would seem to do nothing.
+  const guiding = useGuideOpen() && guide !== undefined;
+  useEffect(() => {
+    if (!guiding) return;
+    setExpanded(true);
+    setOpened(true);
+  }, [guiding]);
   const state = !connection.configured ? "Not set up" : connection.readable ? "Set up" : "Enter the keys again";
   if (unfolded) return <Fields connection={connection} fieldGuides={fieldGuides} onChanged={onChanged} />;
   return (
-    <Fold title={connection.title} state={state} about={connection.about} onToggle={(open) => { if (open) setOpened(true); }}>
+    <Fold title={connection.title} state={state} about={connection.about} open={expanded} onToggle={(open) => { setExpanded(open); if (open) setOpened(true); }}>
       {!opened ? null : guide === undefined ? (
         <Fields connection={connection} fieldGuides={fieldGuides} onChanged={onChanged} />
       ) : (

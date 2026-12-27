@@ -87,7 +87,7 @@ Type your station's name and tagline, and pick your time zone. Show times on the
 
 Skip this on your own server unless you want files kept somewhere else: the server's disk is already in use.
 
-Storage is a folder at an outside company where your music files sit. Euno works with any storage that speaks "S3", a common way of talking to file storage. The steps below use **Cloudflare R2**, which has a free monthly allowance.
+Storage is a folder at an outside company where your music files sit. Euno works with any storage that speaks "S3", a common way of talking to file storage. The steps below use **Cloudflare R2**, which has a free monthly allowance. In your station they are shown inside **Add storage**.
 
 ### 1. Make a bucket
 
@@ -129,7 +129,7 @@ The key is the password your station uses to put files in the bucket.
 
 ### 5. Add it to your station
 
-In your station open **Settings**, **Storage**, and press **Add storage**. Choose **Cloudflare R2** and type:
+In your station open **Settings**, **Storage**, and press **Add storage** (you may be there already). Choose **Cloudflare R2** and type:
 
 - **Account ID**: in Cloudflare, press Ctrl+K (Cmd+K on a Mac), type "Copy account ID" and pick it ([Cloudflare's guide](https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/)).
 - **Bucket**: the bucket's name.
@@ -239,7 +239,7 @@ Other setups, and doing it by hand: [sync your repo](https://github.com/Evorsioo
 
 ## Install updates and modules from Admin
 
-On your own server this already works and needs no key. On Cloudflare you set it up once, under **Settings**, **Updates**, and it covers both updates and modules.
+On a server you started with `npm run serve` this already works and needs no key. With Docker, skip this section. On Cloudflare you set it up once, under **Settings**, **Updates**, and it covers both updates and modules.
 
 ### The repository
 

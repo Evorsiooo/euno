@@ -44,11 +44,9 @@
   --color-fg: light-dark(oklch(22% 0.006 90deg), oklch(95% 0.006 90deg));
   --color-fg-muted: light-dark(oklch(50% 0.015 90deg), oklch(71% 0.015 85deg));
 
-  /* Side-menu entries: between the text and the quiet headings, so a heading never reads as an entry. */
-  --color-fg-nav: light-dark(oklch(38% 0.012 90deg), oklch(82% 0.012 85deg));
-
   /* Lines. line is decoration only (cards, table rows); edge outlines buttons (their label names
-     them); line-strong outlines inputs and passes 3:1. */
+     them) and, since 2026-12-27, input boxes (their label names them); line-strong passes 3:1, for
+     outlines that carry meaning on their own. */
   --color-line: light-dark(oklch(91.5% 0.01 90deg), oklch(30.5% 0.005 80deg));
   --color-edge: light-dark(oklch(84.5% 0.012 90deg), oklch(37% 0.006 80deg));
   --color-line-strong: light-dark(oklch(60% 0.012 90deg), oklch(54% 0.01 80deg));

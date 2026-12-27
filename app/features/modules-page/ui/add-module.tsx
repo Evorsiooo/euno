@@ -33,7 +33,7 @@ function Picker({ onStart }: { onStart: (password: string, folder: string, files
         <label htmlFor={id} className="text-label font-semibold">The module's folder, from your computer</label>
         {/* The browser's own picker reads as plain text, so ours opens it. Choosing a whole folder is not in the standard input types. */}
         <input ref={input} id={id} type="file" multiple hidden {...{ webkitdirectory: "" }} onClick={(e) => (e.currentTarget.value = "")} onChange={(event) => void pick(event)} />
-        <Button className="self-start" onClick={() => input.current?.click()}>
+        <Button className="self-start" aria-label={`${folder === null ? "Choose folder" : "Change folder"}: the module's folder`} onClick={() => input.current?.click()}>
           {folder === null ? "Choose folder" : "Change folder"}
         </Button>
         {folder === null ? null : (

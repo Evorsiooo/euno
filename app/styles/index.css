@@ -93,8 +93,8 @@
 
 /* A box you type or pick in, as in the reference panel: a soft outline, and while you are in it an accent edge with a soft
    ring round it. */
-.field-box:focus,
-.field-box:focus-visible {
+.field-box:not([data-invalid], [aria-invalid="true"]):focus,
+.field-box:not([data-invalid], [aria-invalid="true"]):focus-visible {
   border-color: var(--color-accent);
   box-shadow: 0 0 0 0.1875rem var(--color-accent-soft);
   outline: 0.0625rem solid var(--color-accent-hover);
@@ -203,8 +203,9 @@
   gap: 0.75rem;
 }
 
-.card-columns > .card-cell:has(details[open]) {
-  grid-column: 1 / -1;
+/* An opened card grows where it is. Its neighbours keep their own height rather than stretching with it. */
+.card-columns:has(details[open]) {
+  align-items: start;
 }
 
 /* A few ready-made choices as cards, as many to a row as fit where they are. */

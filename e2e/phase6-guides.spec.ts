@@ -70,3 +70,13 @@ for (const width of [375, 1280]) {
     }
   });
 }
+
+test("on Advanced, turning the guide on opens what it explains", async ({ page }) => {
+  await page.route("**/api/admin/connections", (route) =>
+    json(route, { ok: true, connections: [{ id: "botCheck", title: "Bot check", about: "Keys.", sensitive: true, configured: false, readable: true, fields: [{ name: "siteKey", label: "Site key", secret: false, optional: false, set: false, value: "" }] }] }),
+  );
+  await page.route("**/api/admin/settings-form", (route) => json(route, { ok: true, groups: [] }));
+  await openPage(page, "/admin/settings/advanced", { width: 1280, height: 800 }, "light");
+  await toggle(page).click();
+  await expect(notes(page).first()).toBeVisible();
+});

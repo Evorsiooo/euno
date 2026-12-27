@@ -289,7 +289,7 @@ export function VoiceScreen() {
     >
       {(value) => (
         <Guided>
-          <div className="guide-wide max-w-180 min-w-0 pb-4">
+          <div className="guide-wide max-w-180 min-w-0 border-b border-line pb-4">
             <Explained name="live voice" pieces={[{ title: "Set up live voice", part: "" }]}>
             <Section title="Voice services" description="Set up one or more. Keys are saved encrypted and never shown again.">
               <ConnectionForms ids={["voiceCloudflare", "voiceDaily", "voiceLiveKit"]} guides={VOICE_GUIDES} onChanged={refresh} />

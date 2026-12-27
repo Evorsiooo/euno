@@ -321,7 +321,7 @@ What exists in `app/` and why. The files are the source of truth; this section e
 
 **The look: a station admin panel used as the visual reference (the owner, 2026-12-12 and 2026-12-21).** Its layouts and components are followed, not only its colours; where Euno needs something the reference lacks, it is made in the same style. The patterns:
 - Side menu 220 px with named groups; a bar on the current entry. A page with sub-pages (Settings) shows them in a second column inside the page.
-- A page bar (56 px when compact, 72 px otherwise): title, filters and search, the one main button at the far end. Below desktop width (1280 px) the filters take a second row.
+- A page bar (56 px when compact, 72 px otherwise): title, filters and search, then the one main button. Below desktop width (1280 px) the filters take a second row.
 - Lists are edge-to-edge tables with fixed columns, a header that stays under the page bar, 44 px rows that open on click, and no sideways scroll (less important columns hide, and their content moves under the first column).
 - Selecting rows shows a strip with the actions for them. Editing a track happens in a column beside the list (in place of the list on a narrow window). Creating and managing happens in a panel from the right edge with head, scrolling body and foot. Only confirmations are centred dialogs.
 - Settings are flat sections split by one thin line (2026-12-27).

@@ -53,7 +53,7 @@ function Form({ initial, modules, saver, details, add }: { initial: readonly str
   };
   return (
     <div className="flex max-w-300 min-w-0 flex-col">
-      <div className="mb-4">{add}</div>
+      <div className="mb-4 max-w-180">{add}</div>
       {/* Each module's own settings are a form of their own, so this one holds only its Save bar. */}
       <ul className="card-columns">
         {modules.map((module) => (

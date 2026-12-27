@@ -158,7 +158,7 @@ function Loaded({ targets, initial, rules, saver, tests, onTest, reload }: { tar
           ))}
           </div>
         )}
-        <Section title="All storages" description="Rules that are not about one storage.">
+        <Section className="max-w-180" title="All storages" description="Rules that are not about one storage.">
           <NumberField form={FORM} label="Most storages that can be added" name="storage-most" range={rules.range("maxAddedTargets")} value={form.most} onChange={(e) => form.setMost(e.target.value)} />
           <NumberField form={FORM} label="Say storage is nearly full at (percent)" name="storage-warn" range={rules.range("warnAtPercent")} value={form.warnAt} onChange={(e) => form.setWarnAt(e.target.value)} />
           {defaults === null ? null : <ResetDefaults page="storage" onReset={() => form.reset(defaults)} />}

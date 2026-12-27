@@ -10,6 +10,9 @@ const GuideOpen = createContext(false);
 /** One piece of the setup guide: a section of docs/setup.md, or only one numbered or named part of it. "" is its opening lines. */
 export type GuidePiece = { readonly title: string; readonly part?: string };
 
+/** Whether the page's guide is on. Something folded away that has a piece of the guide opens itself then. */
+export const useGuideOpen = () => useContext(GuideOpen);
+
 function Text({ title, part }: GuidePiece) {
   return <Markdown text={guideText(title, window.location.origin, part)} />;
 }

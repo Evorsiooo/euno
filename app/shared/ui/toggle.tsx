@@ -32,7 +32,7 @@ export function Switch({ label, className, ...rest }: Omit<SwitchRoot, "classNam
     <label className={cx(ROW, "justify-between", className)}>
       <span className="min-w-0 break-anywhere">{label}</span>
       <BaseSwitch.Root
-        className="relative flex h-5 w-9 shrink-0 items-center rounded-pill bg-edge data-checked:bg-accent-hover data-disabled:opacity-50"
+        className="relative flex h-5 w-9 shrink-0 items-center rounded-pill bg-line-strong data-checked:bg-accent-hover data-disabled:opacity-50"
         {...rest}
       >
         <BaseSwitch.Thumb className="block size-4 translate-x-0.5 rounded-pill bg-surface shadow-raised motion-slide data-checked:translate-x-4.5" />

@@ -33,10 +33,12 @@ export function InstallSetup({ state, onChanged }: { state: InstallState; onChan
     );
   }
   return (
+    <div className="min-w-0 border-b border-line pt-4">
     <Guided>
       <Section title="Installing from Admin" description="Off until you add a key. It lets this page install updates and modules into your station's repository.">
         <ConnectionForms ids={["stationRepository"]} fieldGuides={FIELD_GUIDES} unfolded onChanged={onChanged} />
       </Section>
     </Guided>
+    </div>
   );
 }

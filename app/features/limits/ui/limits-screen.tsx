@@ -19,7 +19,7 @@ type Limits = ReturnType<typeof useLimits>;
 
 function MasterSwitches({ switches, ranges, tried, onChange }: { switches: Switches; ranges: Ranges; tried: boolean; onChange: (next: Switches) => void }) {
   return (
-    <Section title="How limits work" description="Uploads and live voice stop at their limit. Live voice can also move to a backup provider before that. The other numbers only warn for now. The music, signing in and health checks are never stopped.">
+    <Section className="max-w-180" title="How limits work" description="Uploads and live voice stop at their limit. Live voice can also move to a backup provider before that. The other numbers only warn for now. The music, signing in and health checks are never stopped.">
       <Switch label="Use limits" checked={switches.limitsEnabled} onCheckedChange={(limitsEnabled) => onChange({ ...switches, limitsEnabled })} />
       <Switch label="Skip extra work and use backup voice when usage is high" checked={switches.protectionEnabled} onCheckedChange={(protectionEnabled) => onChange({ ...switches, protectionEnabled })} />
       <NumberField label="Check usage again after (seconds)" name="usage-cache" range={ranges.cacheSeconds} checked={tried} value={switches.cacheSeconds} onChange={(e) => onChange({ ...switches, cacheSeconds: e.target.value })} />
