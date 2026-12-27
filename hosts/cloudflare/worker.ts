@@ -178,13 +178,18 @@ async function buildRuntime(env: Env): Promise<Reloading<HostRuntime>> {
     };
     return { app: createApp(services, connected), services, runDue: () => task() };
   };
-  return createConnectedApp<HostRuntime>(source, {
-    config,
-    database: usage.database,
-    checkEveryMs: async () => (await usage.settings.get("server")).storageListCacheSeconds * 1_000,
-    log: (detail) => console.info(`euno: ${detail}`),
-    assemble,
-  });
+  // Every request reads the settings, so the first one of a cold start has them read while the connections are.
+  const [connected] = await Promise.all([
+    createConnectedApp<HostRuntime>(source, {
+      config,
+      database: usage.database,
+      checkEveryMs: async () => (await usage.settings.get("server")).storageListCacheSeconds * 1_000,
+      log: (detail) => console.info(`euno: ${detail}`),
+      assemble,
+    }),
+    usage.settings.getAll(),
+  ]);
+  return connected;
 }
 
 function resolveRuntime(env: Env): Promise<Reloading<HostRuntime>> {
