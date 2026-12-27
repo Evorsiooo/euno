@@ -53,11 +53,11 @@ docker run --rm -v euno-data:/data -v "$PWD":/backup alpine tar czf /backup/euno
 docker compose start euno
 ```
 
-Then move `euno-backup.tar.gz` somewhere off the server. To put a copy back:
+Then move `euno-backup.tar.gz` somewhere off the server. To put a copy back, first copy `euno-backup.tar.gz` into the `euno` folder again, then:
 
 ```bash
 docker compose stop euno
-docker run --rm -v euno-data:/data -v "$PWD":/backup alpine sh -c "rm -rf /data/* && tar xzf /backup/euno-backup.tar.gz -C /data"
+docker run --rm -v euno-data:/data -v "$PWD":/backup alpine sh -c "tar tzf /backup/euno-backup.tar.gz > /dev/null && rm -rf /data/* && tar xzf /backup/euno-backup.tar.gz -C /data"
 docker compose start euno
 ```
 
@@ -155,7 +155,7 @@ Free plans stop or charge after a certain use each month. Tick the free plans yo
 1. Open **Library** and press **Add tracks**, or drag files onto the page. Keep the page open until every file is done.
 2. Make the fallback playlist (above).
 3. Open your station in another window and press Play to check that you hear music.
-4. To test a broadcast, open the **Studio**, press **Go live** and confirm. Listen in the other window, then press **End broadcast**. Music takes over again.
+4. To test a broadcast, under **Studio** open **Live**, press **Go live** and confirm. Listen in the other window, then press **End broadcast**. Music takes over again.
 
 ## Set up live voice
 
