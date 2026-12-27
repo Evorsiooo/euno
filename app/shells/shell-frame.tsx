@@ -1,13 +1,13 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { useStation } from "../entities/station/station";
-import { menuOf, staffMenu, NAVIGATION, type NavEntry, type ShellId } from "../navigation/registry";
+import { menuOf, staffMenu, MANAGER_PAGES, NAVIGATION, type NavEntry, type ShellId } from "../navigation/registry";
 import { ConsentQuestion, useFilledSlots } from "../widgets/module-slot";
 import { Drawer } from "../shared/ui/drawer";
 import { IconButton } from "../shared/ui/button";
 import { navigate } from "../navigation/location";
 import { AccountMenu } from "../widgets/account-menu";
 import { SessionEnded } from "../widgets/session-ended";
-import { NoAccess, useShellAccess, useStaffIsAdmin } from "../widgets/shell-access";
+import { NoAccess, useShellAccess, useStaffRole } from "../widgets/shell-access";
 import { useFocusAfterRemoval } from "../shared/ui/use-focus-after-removal";
 import { useFocusInSight } from "../shared/ui/use-focus-in-sight";
 import { UnsavedPrompt } from "../shared/ui/unsaved";
@@ -28,8 +28,8 @@ function isInside(pathname: string, entry: NavEntry): boolean {
 /** The menu of one shell, in groups. `children` also lists the second level under the entry the person is inside (the phone menu). */
 function ShellNav({ shell, pathname, children = false, onNavigate }: { shell: ShellId; pathname: string; children?: boolean; onNavigate?: () => void }) {
   const filled = useFilledSlots();
-  const admin = useStaffIsAdmin(shell);
-  const menu = shell === "public" ? menuOf(shell, filled) : staffMenu(admin, filled);
+  const role = useStaffRole(shell);
+  const menu = shell === "public" ? menuOf(shell, filled) : staffMenu(role, filled);
   return (
     <nav aria-label="Main" className="flex min-w-0 flex-col gap-0.5 px-2 py-2">
       {menu.map((entry, i) => (
@@ -76,7 +76,7 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
   const [menuOpen, setMenuOpen] = useState(false);
   useFocusAfterRemoval();
   useFocusInSight();
-  const access = useShellAccess(shell, pathname);
+  const access = useShellAccess(shell, pathname, MANAGER_PAGES.includes(pathname.replace(/\/$/, "")));
   // Someone who may not open this shell gets the Public menus, so there is somewhere to go.
   const view = access === "signed-out" || access === "refused" ? "public" : shell;
   const section = NAVIGATION[view].find((entry) => entry.children !== undefined && isInside(pathname, entry));

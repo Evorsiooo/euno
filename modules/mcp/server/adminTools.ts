@@ -6,7 +6,7 @@ const id = z.string().regex(/^[0-9a-f-]{36}$/);
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("YYYY-MM-DD in the station's time zone.");
 const time = z.number().int().min(0).optional().describe("UTC milliseconds.");
 const username = z.string().min(1).max(256);
-const role = z.enum(["admin", "dj", "listener"]);
+const role = z.enum(["admin", "manager", "dj", "listener"]);
 /** A settings group's name as it stands in its address. */
 const group = z.string().regex(/^[A-Za-z][A-Za-z0-9-]{0,40}$/).describe("A group name from settings_groups, or `module-<id>` for a module.");
 const schedule = "schedule:write" as const;

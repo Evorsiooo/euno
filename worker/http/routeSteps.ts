@@ -198,7 +198,7 @@ export async function storedOrRefused<TBindings>(
   bindings: TBindings,
   deps: RouteRuntimeDeps<TBindings>,
 ): Promise<Response | null> {
-  const asksFresh = (principal?.role === "admin" || principal?.role === "dj") && (request.headers.get("cache-control")?.includes("no-cache") ?? false);
+  const asksFresh = principal !== null && principal.role !== "listener" && (request.headers.get("cache-control")?.includes("no-cache") ?? false);
   const hit = asksFresh ? null : await cachedAnswer(deps, key);
   if (hit !== null || policy.mode !== "cacheable-read" || policy.onMiss === undefined) return hit;
   return enforceRateLimit(policy.onMiss, request, principal, bindings, deps);

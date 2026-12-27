@@ -214,7 +214,7 @@ This is optional, and only useful if your people already have accounts somewhere
 
 None of this is needed to be on air.
 
-- **DJs and helpers:** open **DJs and users**, press **New user**, choose a username, password and role, and pass them on yourself (there is no email).
+- **DJs and helpers:** open **DJs and users**, press **New user**, choose a username, password and role, and pass them on yourself (there is no email). A **DJ** can only use the studio. A **Music manager** can also change the Library, playlists and schedule.
 - **Logo:** on **Settings**, **Station**, add your logo.
 - **Colours and lettering:** **Settings**, **Appearance**.
 - **What visitors see first:** **Settings**, **Homepage**.

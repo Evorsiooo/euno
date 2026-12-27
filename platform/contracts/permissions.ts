@@ -2,11 +2,11 @@ import type { ChannelScope, ChannelScopeWire, Permission, SessionPrincipal, User
 
 /**
  * Permissions each role carries (ADR 0004, decision 4). Admin has all of them.
- * `library:write` and `schedule:write` are admin-only until the Phase 4 library and
- * schedule features decide otherwise.
+ * A Music manager is a DJ who also looks after the music: the Library, playlists and the schedule.
  */
 const ROLE_PERMISSIONS: Readonly<Record<UserRole, readonly Permission[]>> = {
   admin: ["radio:read", "library:write", "schedule:write", "studio:control", "admin:danger"],
+  manager: ["radio:read", "library:write", "schedule:write", "studio:control"],
   dj: ["radio:read", "studio:control"],
   listener: ["radio:read"],
 };

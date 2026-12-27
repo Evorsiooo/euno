@@ -216,7 +216,7 @@ function LiveActions({ show }: { show: Extract<StudioState, { phase: "live" }> }
 }
 
 /** The live desk: who is on and the pads, beside the music and the Library to add from. */
-function Desk({ show, name, isAdmin, control, onAir, panels }: { onAir: ReactNode; panels: ReactNode; show: Extract<StudioState, { phase: "live" }>; name: string; isAdmin: boolean; control: (element: HTMLElement | null) => void }) {
+function Desk({ show, name, curator, control, onAir, panels }: { onAir: ReactNode; panels: ReactNode; show: Extract<StudioState, { phase: "live" }>; name: string; curator: boolean; control: (element: HTMLElement | null) => void }) {
   const queue = useQueue();
   const { on } = useStudioDesk();
   const add = (trackId: string, position: "next" | "end") => queue.change({ type: "autodj.queue", payload: { trackId, position } });
@@ -226,13 +226,13 @@ function Desk({ show, name, isAdmin, control, onAir, panels }: { onAir: ReactNod
       {onAir}
     </div>
   );
-  const pads = <PadsSection key="pads" isAdmin={isAdmin} />;
+  const pads = <PadsSection key="pads" curator={curator} />;
   return (
     <>
       {show.commandFailed ? <Notice tone="error" className="rounded-none">That did not work. Try again.</Notice> : null}
       <Workspace {...(on ? { desk: true } : {})}>
         {/* Keyed, so switching moves them without starting the pads or the Library over. The desk puts the decks first. */}
-        {on ? deskColumns({ who, pads: <PadsSection key="pads" isAdmin={isAdmin} noticeLast />, panels }) : simpleColumns({ who, pads, panels, queue: <QueueSection state={queue} />, adding: <AddPanel onAdd={add} /> })}
+        {on ? deskColumns({ who, pads: <PadsSection key="pads" curator={curator} noticeLast />, panels }) : simpleColumns({ who, pads, panels, queue: <QueueSection state={queue} />, adding: <AddPanel onAdd={add} /> })}
       </Workspace>
     </>
   );
@@ -280,7 +280,7 @@ function deskColumns({ who, pads, panels }: Parts) {
  * What a DJ handles during a show besides the desk: `onAir` belongs with who is on air, `panels` under the music. Both
  * are above the schedule while off air.
  */
-export function LiveScreen({ isAdmin, name, onAir, panels, schedule }: { isAdmin: boolean; name: string; onAir?: ReactNode; panels?: ReactNode; schedule?: ReactNode }) {
+export function LiveScreen({ isAdmin, curator = isAdmin, name, onAir, panels, schedule }: { isAdmin: boolean; /** May change the Library, so an empty pad board can send them there. */ curator?: boolean; name: string; onAir?: ReactNode; panels?: ReactNode; schedule?: ReactNode }) {
   const show = useStudioShow();
   const [micControl, setMicControl] = useState<HTMLElement | null>(null);
   // Mute moves beside the title while the one on the DJ's card cannot be pressed: far from End broadcast.
@@ -303,7 +303,7 @@ export function LiveScreen({ isAdmin, name, onAir, panels, schedule }: { isAdmin
         }
         {...(show.phase === "live" ? { beside: micInSight ? null : <MicButton />, end: <LiveActions show={show} />, apart: true } : {})}
       />
-      {show.phase === "live" ? <Desk show={show} name={name} isAdmin={isAdmin} control={setMicControl} onAir={<div className="flex min-w-0 flex-col border-b border-line px-4 empty:hidden">{onAir}</div>} panels={<div className="desk-panels flex min-w-0 flex-col border-t border-line px-4 empty:hidden">{panels}</div>} /> : cohosting ? <CohostDesk name={name} /> : show.phase === "off" ? <OffAir show={show} isAdmin={isAdmin} schedule={
+      {show.phase === "live" ? <Desk show={show} name={name} curator={curator} control={setMicControl} onAir={<div className="flex min-w-0 flex-col border-b border-line px-4 empty:hidden">{onAir}</div>} panels={<div className="desk-panels flex min-w-0 flex-col border-t border-line px-4 empty:hidden">{panels}</div>} /> : cohosting ? <CohostDesk name={name} /> : show.phase === "off" ? <OffAir show={show} isAdmin={isAdmin} schedule={
         <>
           {onAir}
           {panels}

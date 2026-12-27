@@ -5,7 +5,7 @@ import { timeRange } from "../../app/shared/ui/time-range";
 import { scheduleFromAnswer as publicFromAnswer, weekFrom } from "../../app/features/schedule-public/model/publicSchedule";
 
 const stored = { id: "a", title: "Night", description: "", djs: [{ id: "u", username: "sam" }], startDate: "2026-12-21", startTime: "23:00", durationMinutes: 120, repeat: "weekly", untilDate: null, skipDates: [], playlistId: "p" };
-const shows = scheduleFromAnswer({ timeZone: "Europe/Paris", shows: [stored] })?.shows ?? [];
+const shows = scheduleFromAnswer({ timeZone: "Europe/Paris", shows: [stored], people: [] })?.shows ?? [];
 
 describe("admin schedule model", () => {
   it("lays airings on the station's days", () => {

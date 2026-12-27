@@ -129,7 +129,7 @@ Which studio features comparable radio tools put first, and which Euno skips, is
   - Admin console shows an **"Update available"** notice with release notes when a newer non-prerelease `euno` GitHub release exists than the built-in deployed version. Cached for a few hours, via an unauthenticated public GitHub request with no new secrets and no station-identifying data; failures silently show no notice, and a setting disables the check entirely.
   - The deploy button creates the station's own copy of the repo, so the notice links to a **"sync your repo"** guide (sync upstream, review `app/custom/`, apply migrations if the host needs it, redeploy) and never updates the site itself. Release notes are sanitized Markdown (no raw HTML). See [ADR 0004](decisions/0004-control-plane-concurrency-and-auth.md).
 - **Users, Roles, Privacy & Audit:**
-  - Built-in local auth (username + password; **no email, no email reset or verification**, [ADR 0004](decisions/0004-control-plane-concurrency-and-auth.md)) with roles (`admin` / `dj` / `listener`) + `AuthProvider` hooks, role/account management, and redacted `audit_log` viewing.
+  - Built-in local auth (username + password; **no email, no email reset or verification**, [ADR 0004](decisions/0004-control-plane-concurrency-and-auth.md)) with roles (`admin` / `manager`, shown as Music manager: studio, Library, playlists and schedule / `dj`: studio only / `listener`) + `AuthProvider` hooks, role/account management, and redacted `audit_log` viewing.
   - **Privacy-by-design defaults (Core):** Zero raw listener IP addresses stored in DB analytics or play logs, and zero non-essential tracking cookies in core playback.
 
 ---

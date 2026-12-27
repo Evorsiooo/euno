@@ -149,8 +149,33 @@ function Header({ total, busy, working, onBack, onEmpty }: { total: number; busy
   );
 }
 
+/** What can be done with the selected songs. */
+function Picked({ ids, busy, mayDelete, onRestore, onDelete, onClear }: { ids: readonly string[]; busy: boolean; mayDelete: boolean; onRestore: () => void; onDelete: () => void; onClear: () => void }) {
+  return (
+    <Strip tone="accent" role="group" aria-label="Selected songs">
+      <p role="status" className="mr-2 font-semibold text-fg">{ids.length === 1 ? "1 song selected" : `${ids.length} songs selected`}</p>
+      <Button disabled={busy || ids.length > 90} focusableWhenDisabled onClick={onRestore}>
+        Restore
+      </Button>
+      {!mayDelete ? null : (
+        <ConfirmDialog
+          trigger={<Button variant="danger" disabled={busy || ids.length > 90} focusableWhenDisabled>Delete for good</Button>}
+          title={`Delete ${songs(ids.length)} for good?`}
+          description="This cannot be undone."
+          confirmLabel="Delete for good"
+          cancelLabel="Keep songs"
+          onConfirm={onDelete}
+        />
+      )}
+      <Button variant="quiet" onClick={onClear}>
+        Clear selection
+      </Button>
+    </Strip>
+  );
+}
+
 /** The song trash (ux-spec 5.2): put songs back, or delete them for good. */
-export function TrashScreen({ onBack }: { onBack: () => void }) {
+export function TrashScreen({ onBack, mayDelete = true }: { onBack: () => void; /** Deleting for good is an admin's. */ mayDelete?: boolean }) {
   const { state, reload, more } = useTrashList();
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const action = useLibraryAction();
@@ -179,26 +204,17 @@ export function TrashScreen({ onBack }: { onBack: () => void }) {
 
   return (
     <>
-      <Header total={state.status === "ready" ? state.total : 0} busy={busy} working={deleting.working} onBack={onBack} onEmpty={() => deleting.run((signal) => emptyTrash(before, signal))} />
+      <Header total={state.status === "ready" && mayDelete ? state.total : 0} busy={busy} working={deleting.working} onBack={onBack} onEmpty={() => deleting.run((signal) => emptyTrash(before, signal))} />
       <div className="flex min-w-0 flex-1 flex-col bg-surface">
         {picked.length === 0 ? null : (
-          <Strip tone="accent" role="group" aria-label="Selected songs">
-            <p role="status" className="mr-2 font-semibold text-fg">{picked.length === 1 ? "1 song selected" : `${picked.length} songs selected`}</p>
-            <Button disabled={busy || picked.length > 90} focusableWhenDisabled onClick={restore}>
-              Restore
-            </Button>
-            <ConfirmDialog
-              trigger={<Button variant="danger" disabled={busy || picked.length > 90} focusableWhenDisabled>Delete for good</Button>}
-              title={`Delete ${songs(picked.length)} for good?`}
-              description="This cannot be undone."
-              confirmLabel="Delete for good"
-              cancelLabel="Keep songs"
-              onConfirm={() => deleting.run((signal) => deleteForGood(picked.map((t) => t.id), signal))}
-            />
-            <Button variant="quiet" onClick={() => setSelected(new Set())}>
-              Clear selection
-            </Button>
-          </Strip>
+          <Picked
+            ids={picked.map((t) => t.id)}
+            busy={busy}
+            mayDelete={mayDelete}
+            onRestore={restore}
+            onDelete={() => deleting.run((signal) => deleteForGood(picked.map((t) => t.id), signal))}
+            onClear={() => setSelected(new Set())}
+          />
         )}
         <Failure shown={failed} />
         <Body state={state} reload={reload} more={more} selected={selected} onToggle={toggle} onToggleAll={toggleAll} />

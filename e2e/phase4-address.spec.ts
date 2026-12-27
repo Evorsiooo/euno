@@ -19,7 +19,7 @@ test("the role filter and the open account are in the address", async ({ page })
 });
 
 test("a day in the schedule's address that no calendar holds is ignored", async ({ page }) => {
-  await page.route("**/api/admin/schedule**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, shows: [], timeZone: "Europe/Paris" }) }));
+  await page.route("**/api/admin/schedule**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, shows: [], people: [], timeZone: "Europe/Paris" }) }));
   await openPage(page, "/admin/schedule?view=day&day=-99999999999", { width: 1280 }, "light");
   await expect(page.getByRole("heading", { level: 1, name: "Schedule" })).toBeVisible();
   await expect(page.getByText("Could not load this page")).toHaveCount(0);

@@ -10,7 +10,7 @@ import { CUE_FIELDS, cueProblem, cuesFromTexts, cueText, lengthText, type CueKey
 import type { TrackRow } from "../model/libraryApi";
 import { editMessage } from "../model/messages";
 import { useLibraryAction } from "../model/useLibrary";
-import { OffAir } from "./off-air";
+import { OffAir, type PutBack } from "./off-air";
 import { Preview } from "./preview";
 import { ResultNotice } from "../../../shared/ui/result-notice";
 
@@ -142,14 +142,14 @@ type PaneProps = Omit<FormProps, "track"> & {
   onClose: () => void;
   below?: (trackId: string) => ReactNode;
   /** A switched-on module puts off-air tracks back itself. */
-  putBackElsewhere: boolean;
+  putBack: PutBack;
 };
 
 /**
  * "Edit track" (ux-spec 5.2) as the list's detail column. It is rebuilt for each track, so nothing typed leaks
  * between tracks. With no track open the list has the whole width.
  */
-export function EditTrackPane({ track, maxTagLength, onClose, onSaved, onDirty, below, putBackElsewhere }: PaneProps) {
+export function EditTrackPane({ track, maxTagLength, onClose, onSaved, onDirty, below, putBack }: PaneProps) {
   const head = useRef<HTMLDivElement>(null);
   const id = track?.id;
   useEffect(() => {
@@ -181,7 +181,7 @@ export function EditTrackPane({ track, maxTagLength, onClose, onSaved, onDirty, 
             <OffAir
               trackId={track.id}
               blocked={track.blocked === true}
-              elsewhere={putBackElsewhere}
+              way={putBack}
               onDone={() => {
                 // The button is gone, so focus goes back to the head of the panel.
                 head.current?.focus();

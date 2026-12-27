@@ -5,7 +5,7 @@
  * station sessions alongside OIDC or signed cross-origin JWT handoffs.
  */
 
-export type UserRole = "admin" | "dj" | "listener";
+export type UserRole = "admin" | "manager" | "dj" | "listener";
 
 /**
  * Partitioned permission scopes (ADR 0004, decision 4). A role is a named set of

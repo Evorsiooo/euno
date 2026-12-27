@@ -204,6 +204,13 @@
       "when": 1798315488760,
       "tag": "0028_same_ricochet",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1798377593046,
+      "tag": "0029_music_manager_role",
+      "breakpoints": true
     }
   ]
 }

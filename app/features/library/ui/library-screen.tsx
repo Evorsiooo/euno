@@ -16,6 +16,7 @@ import type { AddResult } from "../model/addToPlaylist";
 import { readView, viewAddress } from "../model/view";
 import { AddToPlaylist } from "./add-to-playlist";
 import { TrackList } from "./track-table";
+import type { PutBack } from "./off-air";
 import { EditTrackPane } from "./edit-track-pane";
 
 const FILTERS = [
@@ -126,7 +127,7 @@ export type LibraryScreenProps = {
   /** Added under the open track's form (optional modules). */
   trackExtra?: (trackId: string) => ReactNode;
   /** A switched-on module puts off-air tracks back itself, so the Library does not offer to. */
-  putBackElsewhere: boolean;
+  putBack: PutBack;
   /** Uploads are on their way: leaving the screen asks first. */
   uploading?: boolean;
   reloadRef?: MutableRefObject<(() => void) | null>;
@@ -139,7 +140,7 @@ export type LibraryScreenProps = {
  * The Admin Library screen (ux-spec 5.2): find, edit and delete tracks. `addTracks` is the slot for the Add tracks button
  * and `uploads` the panel above the table (the Add tracks flow fills both). `reloadRef` receives the table's reload so the flow can refresh it.
  */
-export function LibraryScreen({ addTracks, uploads, trackExtra, putBackElsewhere, uploading = false, reloadRef, search, onNavigate }: LibraryScreenProps) {
+export function LibraryScreen({ addTracks, uploads, trackExtra, putBack, uploading = false, reloadRef, search, onNavigate }: LibraryScreenProps) {
   const view = readView(search);
   const [typed, setTyped] = useState(view.q);
   useEffect(() => setTyped(view.q), [view.q]);
@@ -224,7 +225,7 @@ export function LibraryScreen({ addTracks, uploads, trackExtra, putBackElsewhere
             openId={editing?.id ?? null}
           />
         </div>
-        <EditTrackPane below={trackExtra} putBackElsewhere={putBackElsewhere} track={editing} maxTagLength={limitsOf(state)?.maxTagLength} onClose={close} onSaved={reload} onDirty={setDirty} />
+        <EditTrackPane below={trackExtra} putBack={putBack} track={editing} maxTagLength={limitsOf(state)?.maxTagLength} onClose={close} onSaved={reload} onDirty={setDirty} />
         <LeaveDialog
           open={leaving !== null}
           words={uploadWords(dirty, uploading)}

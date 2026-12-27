@@ -474,7 +474,7 @@ Second list of testing notes, 2026-12-26. All are to be built (the owner said ye
 - [x] **37. Small screens:** changes that use a wide screen better must not make a phone or small laptop worse.
 - [x] **38. Repeated text:** the schedule says twice that there are no shows. Check every screen for repeated text, headings, boxes and controls.
 - [x] **39. Use of width:** wide screens leave space empty. Modules are a grid of cards with "Add a module" at the top, not one column or full-width rows. The same for other pages where it helps.
-- [ ] **40. Music manager role:** decided 2026-12-27. A DJ uses the studio only. A Music manager uses the studio plus Library, Playlists and Schedule. Enforced by the server. Its own change and review.
+- [x] **40. Music manager role:** decided 2026-12-27. A DJ uses the studio only. A Music manager uses the studio plus Library, Playlists and Schedule. Enforced by the server. Its own change and review.
 - [ ] **41. DJ time slots:** not enforced today (any DJ can go live at any time). Decided 2026-12-27: a DJ or Music manager may start up to 15 minutes early and finish up to 15 minutes late, never into the next show; no slot, no broadcast; admins any time. The minutes are admin settings. Show a DJ their next slot. Proposed: co-hosts are the DJs on that show or those the host invites live.
 - [x] **42. Whose password:** where setup asks for a password next to another service's details, "Your password" reads as that service's. Every box that asks to confirm with a password says it is the Euno one.
 - [x] **43. Upload controls:** choosing a module folder looks like plain text. It should be a button, and every other upload control should be checked.

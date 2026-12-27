@@ -17,13 +17,14 @@ const PATH = `${complianceManifest.apiPrefix}/track`;
 type Track = NonNullable<ReturnType<typeof rightsOf>>;
 
 function useTrack(trackId: string) {
-  const [load, setLoad] = useState<"loading" | "error" | Track>("loading");
+  const [load, setLoad] = useState<"loading" | "error" | "hidden" | Track>("loading");
   const [round, setRound] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     setLoad("loading");
     send("GET", `${PATH}?trackId=${encodeURIComponent(trackId)}`, undefined, controller.signal).then(
-      (reply) => setLoad((reply?.status === 200 ? rightsOf(reply.body) : null) ?? "error"),
+      // Rights details are an admin's; for anyone else who may edit the Library the part is simply not there.
+      (reply) => setLoad(reply?.status === 403 ? "hidden" : ((reply?.status === 200 ? rightsOf(reply.body) : null) ?? "error")),
       () => undefined,
     );
     return () => controller.abort();
@@ -130,6 +131,7 @@ export function TrackRights({ trackId }: ModuleSlotProps) {
 function Loaded({ trackId }: { trackId: string }) {
   const { load, setLoad, retry } = useTrack(trackId);
   if (load === "loading") return <LoadingRows label="Loading rights details" rows={1} />;
+  if (load === "hidden") return <span data-module-empty hidden />;
   if (load === "error") {
     return (
       <ErrorState compact title="Could not load this" action={<Button onClick={retry}>Try again</Button>}>

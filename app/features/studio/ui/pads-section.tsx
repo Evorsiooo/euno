@@ -37,7 +37,7 @@ function ChangePads({ pads, jingles, assign }: ChangeProps) {
   );
 }
 
-function NoJingles({ isAdmin }: { isAdmin: boolean }) {
+function NoJingles({ curator }: { curator: boolean }) {
   // A new tab, so the show and the microphone stay as they are.
   const action = (
     <a href="/admin/library" target="_blank" rel="noopener" className="font-semibold underline">
@@ -45,8 +45,8 @@ function NoJingles({ isAdmin }: { isAdmin: boolean }) {
     </a>
   );
   return (
-    <EmptyState compact title="No jingles yet." {...(isAdmin ? { action } : {})}>
-      {isAdmin ? "Mark tracks as jingles in the Library." : "Mark tracks as jingles in the Library. Ask an admin."}
+    <EmptyState compact title="No jingles yet." {...(curator ? { action } : {})}>
+      {curator ? "Mark tracks as jingles in the Library." : "Mark tracks as jingles in the Library. Ask an admin."}
     </EmptyState>
   );
 }
@@ -59,7 +59,7 @@ function Timing({ unheard, first, last = false }: { unheard: boolean; first: boo
 }
 
 /** `noticeLast`: where there is little height, the pads come before the words about them. */
-export function PadsSection({ isAdmin, noticeLast = false }: { isAdmin: boolean; noticeLast?: boolean }) {
+export function PadsSection({ curator, noticeLast = false }: { curator: boolean; noticeLast?: boolean }) {
   const { pads, jingles, failed, refused, playing, retry, press, assign } = usePads();
   const voice = useDjVoice();
   // Read so the notice follows the microphone: there is no mix without one.
@@ -83,7 +83,7 @@ export function PadsSection({ isAdmin, noticeLast = false }: { isAdmin: boolean;
           </div>
         )
       ) : jingles.length === 0 ? (
-        <NoJingles isAdmin={isAdmin} />
+        <NoJingles curator={curator} />
       ) : (
         <>
           <div className="@container min-w-0">

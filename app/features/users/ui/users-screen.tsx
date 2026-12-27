@@ -21,6 +21,7 @@ const FILTERS = [
   { id: "all", label: "Everyone" },
   { id: "listener", label: "Listeners" },
   { id: "dj", label: "DJs" },
+  { id: "manager", label: "Music managers" },
   { id: "admin", label: "Admins" },
 ] as const;
 

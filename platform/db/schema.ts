@@ -16,7 +16,7 @@ export const channels = sqliteTable("channels", {
 
 /**
  * Built-in station accounts (ADR 0004): username + password, no email. `role` is one of
- * `admin`, `dj`, `listener`. `channels_json` is `"all"` or a JSON list of channel ids.
+ * `admin`, `manager`, `dj`, `listener`. `channels_json` is `"all"` or a JSON list of channel ids.
  */
 export const users = sqliteTable(
   "users",
@@ -29,7 +29,7 @@ export const users = sqliteTable(
     createdAtUtcMs: integer("created_at_utc_ms").notNull(),
     updatedAtUtcMs: integer("updated_at_utc_ms").notNull(),
   },
-  (table) => [check("users_role_check", sql`${table.role} IN ('admin', 'dj', 'listener')`)],
+  (table) => [check("users_role_check", sql`${table.role} IN ('admin', 'manager', 'dj', 'listener')`)],
 );
 
 /**

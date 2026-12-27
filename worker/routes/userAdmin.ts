@@ -5,7 +5,7 @@ import type { AccountRouteServices } from "./accounts";
 import { routeRateLimit } from "./rateLimitSeed";
 
 /** The role the admin picks. Anything else is refused by the schema before any code runs. */
-const roleSchema = z.enum(["admin", "dj", "listener"]);
+const roleSchema = z.enum(["admin", "manager", "dj", "listener"]);
 const usernameSchema = z.string().min(1).max(256);
 
 const listSchema = z.object({ role: roleSchema.optional(), after: usernameSchema.optional() });
