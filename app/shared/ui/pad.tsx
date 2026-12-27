@@ -6,7 +6,7 @@ export function Pad({ label, empty, keyShortcut, progress, onPress }: { label: s
   return (
     <li className="relative flex min-w-0 flex-col">
       <Button className="w-full min-w-0 flex-1" disabled={empty === true} {...keyShortcut} onClick={onPress}>
-        <span className="min-w-0 leading-tight break-anywhere">
+        <span className="min-w-0 leading-tight break-anywhere" title={label}>
           {label}
         </span>
       </Button>

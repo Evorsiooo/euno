@@ -4,6 +4,8 @@
  * and the page scrolls.
  */
 .live-grid {
+  /* Holds what is positioned inside it, so hidden words never make the page itself scroll. */
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -32,6 +34,20 @@
 /* A strip across the page, not a card in it. */
 .live-alert {
   border-radius: 0;
+}
+
+/* A long jingle name does not make the row of pads tall; the whole name is its title. */
+.live-pads ul button span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+@media (width < 64rem) {
+  .live-calls {
+    order: -1;
+  }
 }
 
 /* A phone has no room for pads with nothing on them. */
@@ -67,6 +83,12 @@
   .live-grid > * {
     min-height: 0;
     overflow-y: auto;
+  }
+
+  /* The pads are always whole. */
+  .live-grid > .live-pads {
+    min-height: auto;
+    overflow: visible;
   }
 
   .live-main {

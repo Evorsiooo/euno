@@ -25,7 +25,6 @@ export const SCREEN_TIMINGS = {
   stillMeterMs: { seed: 1_000, min: 250, max: 10_000 },
   /** The redraw of the Audio check meter. */
   audioCheckDrawMs: { seed: 100, min: 30, max: 2_000 },
-  /** The Live page reads the microphone's state. */
   /** The step of the fade when playback moves to another tab. */
   tabFadeStepMs: { seed: 30, min: 10, max: 500 },
   /** How long the player watches frame rate to judge the device. */

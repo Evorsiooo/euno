@@ -18,15 +18,16 @@ export function LiveDesk({ isAdmin, onAir, panels }: { isAdmin: boolean; onAir: 
   const add = (trackId: string, position: "next" | "end") => queue.change({ type: "autodj.queue", payload: { trackId, position } });
   return (
     <div data-workspace {...(on ? { "data-desk": true } : {})} className="live-grid">
-      <div className="live-calls">
-        <CohostList />
-        <div className="live-added">{onAir}</div>
-      </div>
       <div className="live-main">{on ? <Decks /> : <QueueSection state={queue} />}</div>
       <div className="live-pads">
         <PadsSection isAdmin={isAdmin} />
       </div>
       <div className="live-add">{on ? <DeskLibrary /> : <AddPanel onAdd={add} />}</div>
+      {/* After the music for the keyboard, as they stand beside it; a narrow screen shows them first (live.css). */}
+      <div className="live-calls">
+        <CohostList />
+        <div className="live-added">{onAir}</div>
+      </div>
       <div className="live-panels">
         <div className="live-added">{panels}</div>
       </div>
