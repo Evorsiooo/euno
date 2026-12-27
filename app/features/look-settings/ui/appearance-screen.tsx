@@ -61,14 +61,8 @@ function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults:
   return (
     <div className="flex min-w-0 flex-col gap-4 desktop:flex-row desktop:items-start desktop:gap-6">
       <form onSubmit={submit} className="flex max-w-180 min-w-0 flex-col desktop:flex-1" aria-label="Appearance">
-        <ThemeFields colors={draft.colors} mode={mode} onMode={setMode} onChange={(colors) => change({ colors })} />
-        {/* Always on the page, so that a problem that appears is announced. */}
-        <div id="theme-problems" role="status" className="flex min-w-0 flex-col gap-1 pb-4 text-label font-semibold break-anywhere text-error empty:pb-0">
-          {problems.map((problem) => (
-            <p key={problem}>{problem}</p>
-          ))}
-        </div>
-        <Section title="What visitors see first" description="Light or dark until they choose for themselves. This is not the set of colours you are editing above.">
+        <ThemeFields colors={draft.colors} mode={mode} onMode={setMode} onChange={(colors) => change({ colors })} problems={problems} />
+        <Section title="What visitors see first" description="Light or dark when someone first arrives. Signed-in people can pick their own under Your settings. This is not the set of colours you are editing above.">
           <div role="radiogroup" aria-label="Light or dark for visitors" className="grid min-w-0 grid-cols-1 gap-2 tablet:grid-cols-3">
             {THEME_CHOICES.map((value) => (
               <ChoiceCard key={value} name="theme-default" title={THEME_LABELS[value]} checked={draft.themeDefault === value} onChange={() => change({ themeDefault: value })} />
@@ -83,7 +77,7 @@ function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults:
           </div>
         </Section>
         {defaults === null ? null : <ResetDefaults page="appearance" onReset={() => change(defaults)} />}
-        <SaveBar result={result} dirty={saved.dirty(draft)} saving={saving} blocked={!readable} {...(readable ? {} : { describedBy: "theme-problems" })} onDiscard={() => change(saved.baseline)} />
+        <SaveBar result={readable ? result : "invalid"} dirty={saved.dirty(draft)} saving={saving} blocked={!readable} {...(readable ? {} : { describedBy: "theme-problems" })} onDiscard={() => change(saved.baseline)} />
       </form>
       <aside aria-label="Preview" className="min-w-0 desktop:sticky desktop:top-below-bar desktop:w-90 desktop:shrink-0">
         <HomePreview look={draft} mode={mode} />

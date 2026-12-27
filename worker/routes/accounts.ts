@@ -149,7 +149,7 @@ function sessionRoutes<TBindings>(resolve: Resolve<TBindings>, settings?: Settin
         }
         const result = await accounts.service.changeUsername(principal.userId, input.currentPassword, input.username);
         if (result === "done") return noStore(Response.json({ ok: true }));
-        // A taken name and a wrong password answer alike, so the answer never tells who has an account.
+        // A taken name and a wrong password answer alike: the answer does not say which it was.
         return result === "invalid_input"
           ? noStore(jsonError(400, "INVALID_INPUT", "Invalid request parameters"))
           : noStore(jsonError(400, "CHANGE_FAILED", "Change failed."));

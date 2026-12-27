@@ -130,7 +130,11 @@ export interface UploadStore {
   /** The stored objects that have these content hashes (any bucket). */
   findByHash(hashes: readonly string[]): Promise<readonly KnownObject[]>;
   addPending(pending: PendingUpload): Promise<void>;
+  /** Adds the reservation only while its owner has fewer than `limit` of them, in one step. False when refused. */
+  addPendingWithin(pending: PendingUpload, limit: number): Promise<boolean>;
   getPending(id: string): Promise<PendingUpload | null>;
+  /** The open reservations made under one name. */
+  listPending(createdByUserId: string): Promise<readonly PendingUpload[]>;
   /**
    * One atomic step: adds the stored object (when `object` is not null), adds the track and removes the reservation.
    * False when the track's audio is not in the inventory, so nothing was written.

@@ -1,5 +1,6 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 import { Button } from "../../../shared/ui/button";
+import { ChoiceCard } from "../../../shared/ui/choice-card";
 import { ConfirmDialog } from "../../../shared/ui/dialog";
 import { Section } from "../../../shared/ui/section";
 import { StatusBadge } from "../../../shared/ui/status-badge";
@@ -11,7 +12,7 @@ type PlanActions = { busy: boolean; onApply: (plans: readonly Preset[]) => void;
 /** What the provider changed, with the choice to take it or not. Nothing changes until one is picked. */
 function PlanChanged({ preset, busy, onApply, onKeep }: { preset: Preset } & PlanActions) {
   return (
-    <div className="flex min-w-0 flex-col gap-2 pt-1 pb-2 pl-8">
+    <div className="flex min-w-0 flex-col gap-2 text-body">
       <ul className="min-w-0 break-anywhere">
         {preset.changes.map((change) => (
           <li key={change}>{change}</li>
@@ -50,22 +51,32 @@ function PlanChanged({ preset, busy, onApply, onKeep }: { preset: Preset } & Pla
 }
 
 function PlanRow({ preset, ticked, onTick, ...actions }: { preset: Preset; ticked: boolean; onTick: (next: boolean) => void } & PlanActions) {
-  const about = useId();
   return (
-    <li className="flex min-w-0 flex-col border-b border-line py-1 last:border-b-0">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3">
-        <Checkbox label={preset.name} checked={ticked} onCheckedChange={onTick} aria-describedby={about} className="min-w-0 font-semibold" />
-        {preset.inUse ? <StatusBadge signal="synced">In use</StatusBadge> : null}
-        {preset.changes.length > 0 ? <StatusBadge signal="warn">Limits changed</StatusBadge> : null}
-      </div>
-      <span id={about} className="pl-8 text-caption break-anywhere text-fg-muted">
-        {preset.voiceNotSetUp ? "Voice service not set up on this site. " : null}
-        Checked on {preset.checkedOn}.{" "}
-        <a href={preset.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">
-          Source
-        </a>
-      </span>
-      {preset.changes.length > 0 ? <PlanChanged preset={preset} {...actions} /> : null}
+    <li className="flex min-w-0 flex-col">
+      <ChoiceCard
+        type="checkbox"
+        name={`plan-${preset.id}`}
+        title={preset.name}
+        about={`${preset.voiceNotSetUp ? "Voice service not set up on this site. " : ""}Checked on ${preset.checkedOn}.`}
+        checked={ticked}
+        onChange={onTick}
+        badge={
+          preset.inUse || preset.changes.length > 0 ? (
+            <span className="flex min-w-0 flex-wrap gap-2">
+              {preset.inUse ? <StatusBadge signal="synced">In use</StatusBadge> : null}
+              {preset.changes.length > 0 ? <StatusBadge signal="warn">Limits changed</StatusBadge> : null}
+            </span>
+          ) : undefined
+        }
+        extra={
+          <>
+            <a href={preset.sourceUrl} target="_blank" rel="noopener noreferrer" className="self-start underline">
+              Source
+            </a>
+            {preset.changes.length > 0 ? <PlanChanged preset={preset} {...actions} /> : null}
+          </>
+        }
+      />
     </li>
   );
 }
@@ -80,14 +91,14 @@ export function PlanSection({ presets, busy, onApply, onKeep }: { presets: reado
   const all = presets.length > 0 && chosen.length === presets.length;
   const tick = (id: string, on: boolean) => setTicked((before) => new Set(on ? [...before, id] : [...before].filter((other) => other !== id)));
   return (
-    <Section title="Your plans" description="Tick the free plans you use to fill in their published limits. On a paid plan, or for your own numbers, type them under Usage.">
+    <Section title="Your plans" description="Tick the free plans you use to fill in their published limits. On a paid plan, or for your own numbers, type them in the boxes below.">
       <Checkbox
         label="Select all free plans"
         checked={all}
         indeterminate={chosen.length > 0 && !all}
         onCheckedChange={(on) => setTicked(new Set(on ? presets.map((preset) => preset.id) : []))}
       />
-      <ul className="flex min-w-0 flex-col border-t border-line">
+      <ul className="grid min-w-0 grid-cols-1 gap-2 tablet:grid-cols-2">
         {presets.map((preset) => (
           <PlanRow key={preset.id} preset={preset} ticked={ticked.has(preset.id)} onTick={(on) => tick(preset.id, on)} busy={busy} onApply={onApply} onKeep={onKeep} />
         ))}

@@ -18,7 +18,7 @@ function Swatches({ colors }: { colors: ThemeColors }) {
 }
 
 /** Ready-made themes first, then every colour of the theme, light and dark, each with Euno's own picker. */
-export function ThemeFields({ colors, mode, onMode, onChange }: { colors: ThemeColors; mode: ThemeMode; onMode: (mode: ThemeMode) => void; onChange: (colors: ThemeColors) => void }) {
+export function ThemeFields({ colors, mode, onMode, onChange, problems }: { problems: readonly string[]; colors: ThemeColors; mode: ThemeMode; onMode: (mode: ThemeMode) => void; onChange: (colors: ThemeColors) => void }) {
   const name = useId();
   const current = presetOf(colors, THEME_PRESETS);
   const [seen] = useState(colors);
@@ -26,7 +26,7 @@ export function ThemeFields({ colors, mode, onMode, onChange }: { colors: ThemeC
   return (
     <>
       <Section title="Theme" description="Start from a ready-made theme. You can then change any of its colours.">
-        <div role="radiogroup" aria-label="Theme" className="grid min-w-0 grid-cols-1 gap-2 tablet:grid-cols-3">
+        <div role="radiogroup" aria-label="Theme" className="grid min-w-0 grid-cols-1 gap-2 tablet:grid-cols-2 wide:grid-cols-3">
           {THEME_PRESETS.map((preset) => (
             <ChoiceCard key={preset.id} name={name} title={preset.name} about={preset.description} lead={<Swatches colors={preset.colors} />} checked={current?.id === preset.id} onChange={() => onChange(preset.colors)} />
           ))}
@@ -35,7 +35,13 @@ export function ThemeFields({ colors, mode, onMode, onChange }: { colors: ThemeC
       </Section>
       <Section title="Colours" description="Light mode and dark mode each have their own colours. Pick which set to edit; this page shows it as you change it. Hover shades and soft tints follow from these.">
         <Tabs variant="segmented" label="Set of colours to edit" value={mode} onValueChange={(id) => onMode(id === "dark" ? "dark" : "light")} items={(["light", "dark"] as const).map((id) => ({ id, label: `${MODE_LABELS[id]} mode colours` }))} />
-        <ul aria-label={`${MODE_LABELS[mode]} colours`} className="grid min-w-0 grid-cols-1 gap-2 tablet:grid-cols-2">
+        {/* Always on the page, so that a problem that appears is announced. */}
+        <div id="theme-problems" role="status" className="flex min-w-0 flex-col gap-1 text-label font-semibold break-anywhere text-error empty:-mt-4">
+          {problems.map((problem) => (
+            <p key={problem}>{problem}</p>
+          ))}
+        </div>
+        <ul aria-label={`${MODE_LABELS[mode]} colours`} className="grid min-w-0 grid-cols-1 gap-2 wide:grid-cols-2">
           {THEME_KEYS.map((key) => (
             <li key={key} className="min-w-0">
               <ColorPicker

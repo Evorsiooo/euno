@@ -16,7 +16,7 @@ function useObjectUrl(file: File | null): string | null {
 }
 
 /** Chooses, previews or removes one picture. Nothing is sent from here: the form that holds it does that when it saves. */
-export function PictureField({ label, url, choice, onChange, wide = false }: { wide?: boolean; label: string; url: string | null; choice: PictureChoice; onChange: (choice: PictureChoice) => void }) {
+export function PictureField({ label, url, choice, onChange, wide = false, backdrop }: { wide?: boolean; backdrop?: string; label: string; url: string | null; choice: PictureChoice; onChange: (choice: PictureChoice) => void }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const chosen = useObjectUrl(choice === null || choice === "remove" ? null : choice.file);
@@ -26,7 +26,10 @@ export function PictureField({ label, url, choice, onChange, wide = false }: { w
       <label htmlFor={id} className="text-caption font-semibold break-anywhere text-fg">
         {label}
       </label>
-      {shown === null ? null : <img src={shown} alt="" className={wide ? "h-24 w-full max-w-60 rounded-control border border-line object-contain" : "size-24 rounded-control border border-line object-cover"} />}
+      {shown === null ? null : (
+        // A file that is no picture draws nothing rather than a broken one.
+        <img key={shown} src={shown} alt="" style={{ background: backdrop }} onError={(e) => (e.currentTarget.hidden = true)} className={wide ? "h-24 w-full max-w-60 rounded-control border border-line object-contain" : "size-24 rounded-control border border-line object-cover"} />
+      )}
       {/* The browser's own picker button cannot be drawn like the others everywhere, so ours opens it. */}
       <input
         ref={input}

@@ -23,7 +23,7 @@ export type PictureResult =
 /** What the picture routes need from the host (built in `worker/images.ts`). */
 export interface ImageRuntime {
   /** Reserves an upload, or says the same picture is stored already. Never throws. */
-  start(userId: string, file: { readonly hash: string; readonly bytes: number; readonly contentType: string }): Promise<PictureStart>;
+  start(userId: string, file: { readonly ownerKind: PictureOwnerKind; readonly hash: string; readonly bytes: number; readonly contentType: string }): Promise<PictureStart>;
   /** Checks the stored file and shows it for the owner, replacing any older one. Never throws. */
   attach(userId: string, input: PictureAttach): Promise<PictureResult>;
   remove(ownerKind: PictureOwnerKind, ownerId: string): Promise<PictureResult>;

@@ -147,4 +147,19 @@ describe("Picture routes", () => {
     expect((await t.call("POST", "/api/admin/users/delete", admin, { username: "dee" })).status).toBe(200);
     expect(await count(t, "image_refs")).toBe(0);
   });
+
+  it("lets one account hold only a few profile picture uploads open, so it cannot fill the storage", async () => {
+    const t = build();
+    const admin = await adminCookie(t);
+    const reserve = async (n: number) => (await (await t.call("POST", "/api/admin/images/start", admin, { ownerKind: "avatar", hash: hashOf(n), bytes: PNG.length, contentType: "image/png" })).json<Start>()).status;
+    // Sent together, as someone trying to get round the limit would.
+    const together = await Promise.all([21, 22, 23, 24, 25, 26, 27].map(reserve));
+    expect(together.filter((status) => status === "upload")).toHaveLength(3);
+    expect(await reserve(28)).toBe("refused");
+    expect(await count(t, "pending_uploads")).toBe(3);
+    // Once their links have run out they are dropped, and a new one may be made.
+    await t.db.execute("UPDATE pending_uploads SET expires_at_utc_ms = 0");
+    expect(await reserve(29)).toBe("upload");
+    expect(await count(t, "pending_uploads")).toBe(1);
+  });
 });
