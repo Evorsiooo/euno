@@ -56,11 +56,14 @@ export function AddedControls({ target, onChanged, test }: { target: Target; onC
     <form onSubmit={(event) => void submit(event)} noValidate aria-label={`Settings for ${target.name ?? ""}`} className="flex min-w-0 flex-col gap-3">
       <Switch label="Take new uploads" checked={on} onCheckedChange={(next) => (writer.clear(), setOn(next))} />
       <NumberField label="Stop uploading at (GB)" name={`cap-${target.id}`} range={{ min: 0 }} whole={false} checked={bad} value={cap} onChange={(e) => (writer.clear(), setCap(e.target.value))} />
+      {/* In its own box, so the fold draws no line between itself and the buttons under it. */}
+      <div className="min-w-0">
       <Fold title="Change the public address or key" about="Leave a field empty to keep what is saved." onToggle={() => undefined}>
       <TextField label="New public address" name={`public-${target.id}`} autoComplete="off" hint="Where listeners fetch files. Leave empty to keep the current one." value={publicUrl} onChange={(e) => (writer.clear(), setPublicUrl(e.target.value))} />
       <TextField label="New access key ID" name={`key-${target.id}`} autoComplete="off" hint="Leave both key fields empty to keep the current key." value={keyId} onChange={(e) => (writer.clear(), setKeyId(e.target.value))} />
       <TextField label="New secret access key" name={`secret-${target.id}`} type="password" autoComplete="new-password" value={secret} onChange={(e) => (writer.clear(), setSecret(e.target.value))} />
       </Fold>
+      </div>
       <WriteNotice result={writer.result} />
       <div className="flex min-w-0 flex-wrap items-center gap-3 pt-1">
         {test}

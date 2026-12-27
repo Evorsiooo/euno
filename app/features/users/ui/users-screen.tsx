@@ -51,7 +51,7 @@ function Rows({ users, onManage }: { users: readonly UserRow[]; onManage: (user:
       <TableHead>
         <TableRow className="hover:bg-surface-muted">
           <TableHeaderCell>Username</TableHeaderCell>
-          <TableHeaderCell className="w-24">Role</TableHeaderCell>
+          <TableHeaderCell className="w-40">Role</TableHeaderCell>
           <TableHeaderCell className={cx("w-32", PHONE_HIDDEN)}>Created</TableHeaderCell>
         </TableRow>
       </TableHead>

@@ -147,19 +147,25 @@
     align-items: start;
   }
 
+  /* Beside the menu the page bar has less room: its filters wrap rather than push the page sideways. */
+  .layout-settings > header,
+  .layout-settings > header > div {
+    flex-wrap: wrap;
+  }
+
   .layout-settings > * {
     grid-column: 2;
   }
 
+  /* The page's title and actions head its own column, beside the menu: across both they read as the whole site's. */
   .layout-settings > header {
-    grid-column: 1 / -1;
     grid-row: 1;
     align-self: stretch;
   }
 
   .layout-settings > nav {
     grid-column: 1;
-    grid-row: 2 / span 8;
+    grid-row: 1 / span 9;
     align-self: stretch;
   }
 }
@@ -198,9 +204,14 @@
   gap: 0.75rem;
 }
 
-/* An opened card grows where it is. Its neighbours keep their own height rather than stretching with it. */
+/* An opened card takes the whole row, so its settings have room; the others fill the gap it leaves. */
 .card-columns:has(details[open]) {
+  grid-auto-flow: row dense;
   align-items: start;
+}
+
+.card-columns > :has(> details[open], > div > details[open]) {
+  grid-column: 1 / -1;
 }
 
 /* A few ready-made choices as cards, as many to a row as fit where they are. */
@@ -228,25 +239,101 @@
   }
 }
 
-/* A section that is the first or last inside its guide wrapper is still ruled off from its neighbours. */
-.explained-block:not(:last-child) > div > .section-block:last-child {
-  border-bottom-width: 0.0625rem;
-}
+/* Settings sections stand side by side, as many as the window has room for. Each is headed by its title over a line:
+   everything under that line belongs to it, and no other lines cut it up. */
 
-.explained-block:not(:first-child) > div > .section-block:first-child {
-  padding-top: 1.25rem;
-}
-
-/* The Overview: the steps beside what the station is doing, where there is room for both. */
+/* The columns know their own width, so an open guide can take a second column only where there is one. */
+.section-columns,
 .overview-columns {
+  container-type: inline-size;
+}
+
+.section-columns {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(30rem, 100%), 1fr));
-  gap: 1.75rem 2.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(26rem, 100%), 1fr));
+  gap: 2rem 3rem;
+  align-items: start;
+  align-content: start;
+  min-width: 0;
+}
+
+/* What is not a section (a warning, a save bar, a page's introduction) takes the whole row. */
+.section-columns > :not(.section-block, .explained-block, form, .span-one) {
+  grid-column: 1 / -1;
+}
+
+/* A form that holds several sections is columns of its own, across the whole row. */
+.overview-columns > .whole-row {
+  grid-column: 1 / -1;
+}
+
+/* A long list of boxes runs in columns where it has the room, as in an opened module card. */
+.field-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+  gap: 0.75rem 1.5rem;
   align-items: start;
 }
 
-.guide-open .overview-columns {
-  grid-template-columns: minmax(0, 1fr);
+.section-columns > form.section-columns {
+  grid-column: 1 / -1;
+}
+
+/* A guide switched on inside one column needs the whole row. */
+.section-columns > :has(.guide-open) {
+  grid-column: 1 / -1;
+}
+
+/* Sections stacked in one column keep their distance. */
+:not(.section-columns, .card-columns) > .section-block + .section-block,
+:not(.section-columns, .card-columns) > .explained-block + .explained-block,
+:not(.section-columns, .card-columns) > .explained-block + .section-block,
+:not(.section-columns, .card-columns) > .section-block + .explained-block {
+  margin-top: 2rem;
+}
+
+/* Your own settings are a panel beside the menu: two columns once it has the room. */
+.sheet-menu .section-columns {
+  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+  gap: 1.5rem 2rem;
+}
+
+/* The part being explained takes two columns: its fields keep the width of one, and the note stands in the other. With
+   room for one column only, the note follows the fields. */
+@container (width >= 55rem) {
+  .guide-open .section-columns > :is(.explained, :has(.explained)) {
+    grid-column: span 2;
+  }
+
+  .guide-open .section-columns > .explained {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (width >= 50.5rem) {
+  .guide-open .overview-columns > .explained {
+    grid-column: span 2;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The Overview's lists stand side by side. */
+.overview-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr));
+  gap: 2rem 3rem;
+  align-items: start;
+}
+
+/* The setup checklist is tall: the lists stack beside it instead of starting under it. Gone once there is nothing in it. */
+.overview-columns > .explained-block:first-child {
+  grid-row: span 4;
+}
+
+.overview-columns > .explained-block:has(> div:empty) {
+  display: none;
 }
 
 /* An open guide: each note stands beside the settings it explains from desktop width, and right after them below it. */
@@ -256,29 +343,30 @@
   margin-bottom: 0.75rem;
 }
 
-@media (width >= 80rem) {
-  .explained {
-    display: grid;
-    grid-template-columns: minmax(0, 45rem) minmax(16rem, 24rem);
-    column-gap: 1.5rem;
-    align-items: start;
-  }
+/* The note stands beside the fields where both have room, and under them where they do not. It goes by the room the
+   block has, not the window, so a narrow card never squeezes its fields. */
+.explained {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem 3rem;
+}
 
-  /* The page's column widens for the notes. What has no note of its own is held to the settings' width, so the notes' space stays clear. */
-  .guide-open .guide-wide {
-    max-width: 70.5rem;
-  }
+.explained > :first-child {
+  flex: 1 1 26rem;
+  max-width: 45rem;
+}
 
-  .guide-open .guide-wide > :not(.explained, :has(.explained)),
-  .guide-open .guide-wide :has(.explained) > :not(.explained, :has(.explained)) {
-    max-width: 45rem;
-  }
+.explained > .guide-note {
+  flex: 1 1 20rem;
+  max-width: 34rem;
+  margin-bottom: 0;
+}
 
-  /* A guide's own pieces are not columns to be narrowed. */
-  .guide-open .guide-wide .guide-note,
-  .guide-open .guide-wide .guide-note * {
-    max-width: 100%;
-  }
+/* A row of boxes keeps the whole width; its note follows it. */
+.explained:has(.card-columns) > :first-child {
+  flex-basis: 100%;
+  max-width: none;
 }
 
 .fold > summary {

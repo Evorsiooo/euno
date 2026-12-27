@@ -1,5 +1,4 @@
 import { ConnectionForms } from "../../../entities/connections/connection-forms";
-import { Guided } from "../../../entities/guides/guide";
 import type { InstallState } from "../../../entities/install/useInstall";
 import { reasonText } from "../../../entities/install/words";
 import { Notice } from "../../../shared/ui/notice";
@@ -33,12 +32,8 @@ export function InstallSetup({ state, onChanged }: { state: InstallState; onChan
     );
   }
   return (
-    <div className="mb-4 min-w-0 border-b border-line pt-4">
-    <Guided>
-      <Section title="Installing from Admin" description="Off until you add a key. It lets this page install updates and modules into your station's repository.">
-        <ConnectionForms ids={["stationRepository"]} fieldGuides={FIELD_GUIDES} unfolded onChanged={onChanged} />
-      </Section>
-    </Guided>
-    </div>
+    <Section title="Installing from Admin" description="Off until you add a key. It lets this page install updates and modules into your station's repository.">
+      <ConnectionForms ids={["stationRepository"]} fieldGuides={FIELD_GUIDES} unfolded onChanged={onChanged} />
+    </Section>
   );
 }

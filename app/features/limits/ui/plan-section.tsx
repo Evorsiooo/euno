@@ -98,7 +98,7 @@ export function PlanSection({ presets, busy, onApply, onKeep }: { presets: reado
         indeterminate={chosen.length > 0 && !all}
         onCheckedChange={(on) => setTicked(new Set(on ? presets.map((preset) => preset.id) : []))}
       />
-      <ul className="grid min-w-0 grid-cols-1 gap-2 tablet:grid-cols-2">
+      <ul className="card-columns">
         {presets.map((preset) => (
           <PlanRow key={preset.id} preset={preset} ticked={ticked.has(preset.id)} onTick={(on) => tick(preset.id, on)} busy={busy} onApply={onApply} onKeep={onKeep} />
         ))}

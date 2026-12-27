@@ -39,8 +39,18 @@ test("a sign-in change asks for the password, and a wrong one keeps what was typ
   await open(page, "/admin/settings/advanced", posted);
   await page.getByText("Sign-in from your own website").click();
   await page.getByLabel("Shared secret").fill("x".repeat(32));
-  await page.getByLabel("Your Euno password").fill("wrong");
+  // The password is asked in a popup, only once the change is being saved.
+  await expect(page.getByLabel("Your Euno password")).toHaveCount(0);
   await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByText("Check your Euno password and try again.")).toBeVisible();
+  const popup = page.getByRole("dialog");
+  await popup.getByLabel("Your Euno password").fill("wrong");
+  await popup.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(popup.getByText("Check your Euno password and try again.")).toBeVisible();
+  await popup.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByLabel("Shared secret")).toHaveValue("x".repeat(32));
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await popup.getByLabel("Your Euno password").fill("right");
+  await popup.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(popup).toHaveCount(0);
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
 });

@@ -21,7 +21,7 @@ function Text({ title, part }: GuidePiece) {
  * A page or panel with a guide: one button that turns the guide on. The guide is not a column of its own: each piece of
  * it stands beside the setting it explains (`Explained`), so it is read while filling in.
  */
-export function Guided({ children }: { children: ReactNode }) {
+export function Guided({ children, offered = true }: { children: ReactNode; /** False while there is nothing on the page the guide is about. */ offered?: boolean }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const onKeyDown = (event: KeyboardEvent) => {
@@ -33,9 +33,11 @@ export function Guided({ children }: { children: ReactNode }) {
   return (
     <GuideOpen.Provider value={open}>
       <div className={cx("flex min-w-0 flex-col gap-3", open && "guide-open")} onKeyDown={onKeyDown}>
-        <Button ref={button} variant="secondary" className="self-start" aria-expanded={open} onClick={() => setOpen((now) => !now)}>
-          {open ? "Close the guide" : "How to set this up"}
-        </Button>
+        {offered ? (
+          <Button ref={button} variant="secondary" className="self-start" aria-expanded={open} onClick={() => setOpen((now) => !now)}>
+            {open ? "Close the guide" : "How to set this up"}
+          </Button>
+        ) : null}
         {children}
       </div>
     </GuideOpen.Provider>
@@ -50,7 +52,7 @@ export function Explained({ name, pieces, also = [], children }: { name: string;
   const open = useContext(GuideOpen);
   // The settings stay in the same place in the tree, so opening the guide never clears what was typed.
   return (
-    <div className={cx("explained-block flex min-w-0 flex-col", open && "explained")}>
+    <div className={cx("explained-block min-w-0", open ? "explained" : "flex flex-col")}>
       <div className="min-w-0">{children}</div>
       {open ? (
         <div role="note" aria-label={`Guide: ${name}`} className="guide-note flex min-w-0 flex-col gap-3">

@@ -1,34 +1,21 @@
-import { useId, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useId, useRef, useState, type ChangeEvent } from "react";
 import type { ModuleFile } from "../../../../core/install/moduleFiles";
 import { InstallProgress } from "../../../entities/install/progress";
 import { useInstall } from "../../../entities/install/useInstall";
 import { Button } from "../../../shared/ui/button";
-import { TextField } from "../../../shared/ui/field";
-import { Notice } from "../../../shared/ui/notice";
+import { PasswordDialog } from "../../../shared/ui/password-dialog";
 import { Section } from "../../../shared/ui/section";
 import { readFolder, type Folder } from "../model/folder";
 
 function Picker({ onStart }: { onStart: (password: string, folder: string, files: readonly ModuleFile[]) => Promise<string | null> }) {
   const [folder, setFolder] = useState<Folder | null>(null);
-  const [password, setPassword] = useState("");
-  const [problem, setProblem] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const pick = async (event: ChangeEvent<HTMLInputElement>) => {
-    setProblem(null);
     setFolder(await readFolder([...(event.target.files ?? [])]));
   };
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (folder === null) return;
-    setBusy(true);
-    setProblem(await onStart(password, folder.name, folder.files));
-    setBusy(false);
-    setPassword("");
-  };
   return (
-    <form onSubmit={(event) => void submit(event)} aria-label="Add a module" className="flex min-w-0 flex-col gap-3">
+    <div role="group" aria-label="Add a module" className="flex min-w-0 flex-col gap-3">
       <div className="flex min-w-0 flex-col gap-2">
         <label htmlFor={id} className="text-label font-semibold">The module's folder, from your computer</label>
         {/* The browser's own picker reads as plain text, so ours opens it. Choosing a whole folder is not in the standard input types. */}
@@ -43,12 +30,20 @@ function Picker({ onStart }: { onStart: (password: string, folder: string, files
         )}
       </div>
       <p className="text-caption break-anywhere text-fg-muted">A module's code runs inside your station. Only add one from someone you trust. A design takes over the whole public page, Play included, once you pick it under Appearance.</p>
-      <TextField label="Your Euno password" name="module-password" type="password" autoComplete="current-password" value={password} onChange={(e) => (setProblem(null), setPassword(e.target.value))} />
-      {problem === null ? null : <Notice tone="error">{problem}</Notice>}
-      <Button type="submit" variant="primary" className="self-start" disabled={busy || folder === null || password === ""} focusableWhenDisabled>
-        Add module
-      </Button>
-    </form>
+      {folder === null ? (
+        <Button variant="primary" className="self-start" disabled focusableWhenDisabled>
+          Add module
+        </Button>
+      ) : (
+        <PasswordDialog
+          trigger={<Button variant="primary" className="self-start">Add module</Button>}
+          title={`Add ${folder.name}?`}
+          description="Its code runs inside your station."
+          confirmLabel="Add it"
+          onConfirm={(password) => onStart(password, folder.name, folder.files)}
+        />
+      )}
+    </div>
   );
 }
 

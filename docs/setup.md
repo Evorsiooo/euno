@@ -197,7 +197,7 @@ This is optional. It stops automated programs from guessing passwords. It uses C
 
 1. In the Cloudflare dashboard open **Turnstile** and press **Add widget**.
 2. Give it a name, add your station's address under hostnames, keep the mode **Managed**, and create it ([Cloudflare's guide](https://developers.cloudflare.com/turnstile/get-started/widget-management/dashboard/)).
-3. In your station open **Settings**, **Advanced**, **Bot check**. Paste the **Site key** and **Secret key**, type your Euno password and press **Save changes**.
+3. In your station open **Settings**, **Advanced**, **Bot check**. Paste the **Site key** and **Secret key**, press **Save changes**, then type your Euno password in the window that opens.
 4. Then, on the same page, open **Security**, switch the bot check on and press **Save changes**.
 
 If wrong keys ever lock you out: on your own server add the line `BOT_CHECK=off` to the `.env` file and run `docker compose up -d`; on Cloudflare add a variable named `BOT_CHECK` with the value `off`, the same way as the setup code. Sign in, fix the keys, then remove it.
@@ -207,7 +207,7 @@ If wrong keys ever lock you out: on your own server add the line `BOT_CHECK=off`
 This is optional, and only useful if your people already have accounts somewhere (an "OAuth" or "OpenID Connect" provider).
 
 1. At that provider, register your station and give this return address: `https://your-site.example/api/auth/external/callback`.
-2. In your station open **Settings**, **Advanced**, **Sign in with another account**. Type the client ID and secret they give you, either the issuer address or the three addresses, and your Euno password. Press **Save changes**.
+2. In your station open **Settings**, **Advanced**, **Sign in with another account**. Type the client ID and secret they give you, either the issuer address or the three addresses. Press **Save changes**, then type your Euno password in the window that opens.
 3. To decide who becomes an admin or DJ, name the field that holds a person's role and the values that count.
 
 ## Add your DJs and make it yours

@@ -76,11 +76,9 @@ function Form({ initial, rules, onSave, onEdit, saving, result }: { rules: Group
         {choices.length === 0 ? (
           boxes
         ) : (
-          <div className="min-w-0 border-t border-line">
-            <Fold title="Change each setting" open={unfolded} onToggle={setUnfolded}>
-              {boxes}
-            </Fold>
-          </div>
+          <Fold title="Change each setting" open={unfolded} onToggle={setUnfolded}>
+            {boxes}
+          </Fold>
         )}
       </Section>
       {defaults === null ? null : (

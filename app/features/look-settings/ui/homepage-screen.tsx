@@ -90,7 +90,7 @@ function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults:
     onSave({ blocks: draft.blocks, links: linksForSave(draft.links) });
   };
   return (
-    <form onSubmit={submit} className="flex max-w-180 min-w-0 flex-col" aria-label="Homepage">
+    <form onSubmit={submit} className="section-columns" aria-label="Homepage">
       <Section title="Blocks" description="Switch a block on or off and put them in the order visitors see.">
         <ul aria-label="Homepage blocks" className="flex max-w-120 min-w-0 flex-col">
           {draft.blocks.map((block, index) => (
@@ -105,8 +105,13 @@ function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults:
             />
           ))}
         </ul>
+        {defaults === null ? null : <ResetDefaults page="homepage" onReset={() => edit(defaults)} />}
       </Section>
       <Section title="Custom links" description="Links shown in the Custom links block. Use web addresses that start with https:// or http://.">
+        <Button ref={addRef} variant="secondary" disabled={draft.links.length >= MAX_HOME_LINKS} focusableWhenDisabled onClick={() => edit({ links: [...draft.links, { label: "", url: "" }] })} className="self-start">
+          Add a link
+        </Button>
+        {valid ? null : <p role="status" className="text-caption break-anywhere text-error">Each link needs a label and a web address that starts with https:// or http://.</p>}
         {draft.links.length === 0 ? <EmptyState compact title="No links yet." /> : null}
         <ul aria-label="Custom links" className="flex min-w-0 flex-col">
           {draft.links.map((link, index) => (
@@ -122,12 +127,7 @@ function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults:
             />
           ))}
         </ul>
-        <Button ref={addRef} variant="secondary" disabled={draft.links.length >= MAX_HOME_LINKS} focusableWhenDisabled onClick={() => edit({ links: [...draft.links, { label: "", url: "" }] })} className="self-start">
-          Add a link
-        </Button>
-        {valid ? null : <p role="status" className="text-caption break-anywhere text-error">Each link needs a label and a web address that starts with https:// or http://.</p>}
       </Section>
-      {defaults === null ? null : <ResetDefaults className="mt-4" page="homepage" onReset={() => edit(defaults)} />}
       <SaveBar result={result} dirty={saved.dirty(draft)} saving={saving} blocked={!valid} onDiscard={() => edit(saved.baseline)} />
     </form>
   );

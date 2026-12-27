@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../shared/ui/button";
 import { Explained, useGuideOpen, type GuidePiece } from "../guides/guide";
 import { ConfirmDialog } from "../../shared/ui/dialog";
@@ -6,6 +6,7 @@ import { TextField } from "../../shared/ui/field";
 import { Fold } from "../../shared/ui/fold";
 import { LoadingRows } from "../../shared/ui/loading";
 import { Notice } from "../../shared/ui/notice";
+import { PasswordDialog } from "../../shared/ui/password-dialog";
 import { SaveBar } from "../../shared/ui/save-bar";
 import { ErrorState } from "../../shared/ui/states";
 import { useConnections, useConnectionWrite, type Connection, type ConnectionField, type ConnectionResult } from "./useConnections";
@@ -30,28 +31,34 @@ function Fields({ connection, fieldGuides = {}, onChanged }: { connection: Conne
   const writer = useConnectionWrite(onChanged);
   const [typed, setTyped] = useState(() => typedFrom(connection));
   const [saved, setSaved] = useState(typed);
-  const [password, setPassword] = useState("");
+  const [asking, setAsking] = useState<null | "save" | "remove">(null);
+  // A popup closing after a save keeps what the save came to; one that is cancelled drops it.
+  const done = useRef(false);
   const dirty = connection.fields.some((field) => typed[field.name] !== saved[field.name]);
-  const proof = connection.sensitive ? { currentPassword: password } : {};
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!(await writer.write("save", { id: connection.id, values: typed, ...proof }))) return;
-    // Secrets are not kept on the screen once saved.
-    const kept = Object.fromEntries(connection.fields.map((field) => [field.name, field.secret ? "" : (typed[field.name] ?? "")]));
+  // Does the change, with the password where the service decides who gets in. Says what to show when it did not work.
+  const run = async (action: "save" | "remove", password?: string): Promise<string | null> => {
+    const proof = password === undefined ? {} : { currentPassword: password };
+    const values = action === "save" ? { values: typed } : {};
+    const outcome = await writer.write(action, { id: connection.id, ...values, ...proof });
+    if (outcome !== "saved") return WORDS[outcome];
+    // What was typed is now what is saved, and a secret is never shown again.
+    const kept = Object.fromEntries(connection.fields.map((field) => [field.name, action === "remove" || field.secret ? "" : (typed[field.name] ?? "")]));
+    if (action === "remove") writer.clear();
+    done.current = true;
     setTyped(kept);
     setSaved(kept);
-    setPassword("");
+    return null;
   };
-  const remove = async () => {
-    if (!(await writer.write("remove", { id: connection.id, ...proof }))) return;
-    const empty = Object.fromEntries(connection.fields.map((field) => [field.name, ""]));
-    writer.clear();
-    setTyped(empty);
-    setSaved(empty);
-    setPassword("");
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (connection.sensitive) {
+      done.current = false;
+      setAsking("save");
+    }
+    else void run("save");
   };
   return (
-    <form onSubmit={(event) => void submit(event)} noValidate aria-label={connection.title} className="flex min-w-0 flex-col gap-3">
+    <form onSubmit={submit} noValidate aria-label={connection.title} className="flex min-w-0 flex-col gap-3">
       {connection.readable ? null : <Notice tone="error">The keys have to be entered again.</Notice>}
       {connection.fields.map((field) => {
         const hint = hintOf(field);
@@ -76,19 +83,36 @@ function Fields({ connection, fieldGuides = {}, onChanged }: { connection: Conne
           </Explained>
         );
       })}
-      {connection.sensitive ? <TextField label="Your Euno password" name={`password-${connection.id}`} type="password" autoComplete="current-password" hint="Asked again, because this decides who gets in. Only an account made on this site can change it." value={password} onChange={(e) => (writer.clear(), setPassword(e.target.value))} /> : null}
-      {writer.result === null || writer.result === "saved" ? null : <Notice tone="error">{WORDS[writer.result]}</Notice>}
-      {connection.configured ? (
+      {writer.result === null || writer.result === "saved" || asking !== null ? null : <Notice tone="error">{WORDS[writer.result]}</Notice>}
+      {!connection.configured ? null : connection.sensitive ? (
+        <Button variant="danger" className="self-start" onClick={() => setAsking("remove")}>
+          Remove
+        </Button>
+      ) : (
         <ConfirmDialog
           trigger={<Button variant="danger" className="self-start">Remove</Button>}
           title={`Remove ${connection.title}?`}
-          description={connection.sensitive ? "Its details are deleted here. Type your Euno password on the form first." : "Its details are deleted here."}
+          description="Its details are deleted here."
           confirmLabel="Remove it"
           cancelLabel="Keep it"
-          onConfirm={() => void remove()}
+          onConfirm={() => void run("remove")}
         />
-      ) : null}
-      <SaveBar result={barResult(writer.result)} dirty={dirty} saving={writer.busy} onDiscard={() => { writer.clear(); setTyped(saved); setPassword(""); }} />
+      )}
+      <PasswordDialog
+        open={asking !== null}
+        onOpenChange={(open) => {
+          if (open) return;
+          setAsking(null);
+          if (!done.current) writer.clear();
+          done.current = false;
+        }}
+        title={asking === "remove" ? `Remove ${connection.title}?` : `Save ${connection.title}?`}
+        description={asking === "remove" ? "Its details are deleted here." : "This decides who gets in. Only an account made on this site can change it."}
+        confirmLabel={asking === "remove" ? "Remove it" : "Save"}
+        tone={asking === "remove" ? "danger" : "primary"}
+        onConfirm={(password) => run(asking ?? "save", password)}
+      />
+      <SaveBar result={barResult(writer.result)} dirty={dirty} saving={writer.busy} onDiscard={() => { writer.clear(); setTyped(saved); }} />
     </form>
   );
 }
@@ -138,11 +162,13 @@ export function ConnectionForms({ ids, guides = {}, fieldGuides, unfolded = fals
     onChanged?.();
   };
   return (
-    <div className="flex min-w-0 flex-col">
+    <div className={unfolded ? "flex min-w-0 flex-col" : "card-columns"}>
       {load.connections
         .filter((connection) => ids.includes(connection.id))
         .map((connection) => (
-          <Block key={connection.id} connection={connection} guide={guides[connection.id]} fieldGuides={fieldGuides} unfolded={unfolded} onChanged={changed} />
+          <div key={connection.id} className={unfolded ? "min-w-0" : "card-cell min-w-0 rounded-surface border border-line bg-surface px-3"}>
+            <Block connection={connection} guide={guides[connection.id]} fieldGuides={fieldGuides} unfolded={unfolded} onChanged={changed} />
+          </div>
         ))}
     </div>
   );

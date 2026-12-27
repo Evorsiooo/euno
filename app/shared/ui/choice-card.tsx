@@ -14,6 +14,9 @@ export function ChoiceCard({ type = "radio", name, title, about, checked, onChan
         <input type={type} name={name} checked={checked} onChange={(event) => onChange(event.target.checked)} aria-labelledby={titleId} {...(about === undefined ? {} : { "aria-describedby": aboutId })} className="absolute inset-0 cursor-pointer appearance-none rounded-surface" />
         {lead}
         <span className="flex min-w-0 items-start gap-2">
+          <span aria-hidden="true" className={`choice-mark flex size-5 shrink-0 items-center justify-center border border-line-strong ${type === "radio" ? "rounded-pill" : "rounded-control"}`}>
+            <Icon name="check" className="size-4" />
+          </span>
           <span className="flex min-w-0 flex-1 flex-col">
             <span id={titleId} className="font-semibold break-anywhere text-fg">
               {title}
@@ -23,9 +26,6 @@ export function ChoiceCard({ type = "radio", name, title, about, checked, onChan
                 {about}
               </span>
             )}
-          </span>
-          <span aria-hidden="true" className={`choice-mark flex size-5 shrink-0 items-center justify-center border border-line-strong ${type === "radio" ? "rounded-pill" : "rounded-control"}`}>
-            <Icon name="check" className="size-4" />
           </span>
         </span>
         {badge}

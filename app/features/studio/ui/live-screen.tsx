@@ -38,10 +38,12 @@ function OffAir({ show, isAdmin, schedule }: { show: Extract<StudioState, { phas
     };
   }, []);
   return (
-    <div className="flex w-full max-w-180 min-w-0 flex-col gap-3 px-3 py-6 tablet:px-6">
-      {mic === "refused" ? <Notice tone="error">{MIC_REFUSED}</Notice> : null}
-      <CohostOffer />
-      {show.problem === null ? null : <Notice tone={show.problem === "lost" ? "warn" : "error"}>{PROBLEM[show.problem]}</Notice>}
+    <div className="overview-columns w-full min-w-0 px-3 py-6 tablet:px-6">
+      {mic === "refused" ? <Notice tone="error" className="whole-row">{MIC_REFUSED}</Notice> : null}
+      <div className="whole-row min-w-0 empty:hidden">
+        <CohostOffer />
+      </div>
+      {show.problem === null ? null : <Notice className="whole-row" tone={show.problem === "lost" ? "warn" : "error"}>{PROBLEM[show.problem]}</Notice>}
       <div className="flex min-w-0 flex-col gap-3 rounded-surface border border-line bg-surface p-5">
         <h2 className="text-title font-semibold break-anywhere">Ready when you are</h2>
         {noVoice ? (

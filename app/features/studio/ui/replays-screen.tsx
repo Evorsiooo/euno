@@ -74,7 +74,7 @@ function Row({ replay, limits, edit, remove, open, setOpen }: { replay: ReplayRo
   const running = replay.endedAtUtcMs === null;
   const name = nameOf(replay);
   return (
-    <li className="flex min-w-0 flex-wrap items-center gap-3 p-3">
+    <li className="card-cell flex min-w-0 flex-wrap items-center gap-3 rounded-surface border border-line bg-surface p-3">
         <div className="flex min-w-0 flex-1 basis-48 flex-col">
           <span className="font-semibold break-anywhere">{name}</span>
           <span className="text-caption break-anywhere text-fg-muted tabular-nums">{facts(replay)}</span>
@@ -130,7 +130,7 @@ export function PastShows({ path, search, onNavigate }: Addressed & { path: stri
             Past shows
             <span className="text-caption font-normal text-fg-muted tabular-nums">{page.next === null ? page.replays.length : `${page.replays.length}+`}</span>
           </h2>
-          <ul aria-label="Replays" className="flex min-w-0 flex-col divide-y divide-line rounded-surface border border-line bg-surface">
+          <ul aria-label="Replays" className="card-columns">
             {page.replays.map((replay) => (
               <Row
                 key={replay.id}
@@ -161,7 +161,7 @@ export function ReplaysScreen(address: Addressed) {
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <TopBar title="Replays" />
-      <div className="flex w-full max-w-180 min-w-0 flex-col gap-3 px-3 py-6 tablet:px-6">
+      <div className="flex w-full min-w-0 flex-col gap-3 px-3 py-6 tablet:px-6">
         <PastShows path="/studio/replays" {...address} />
       </div>
     </div>

@@ -10,6 +10,7 @@ import { Dialog } from "../../../shared/ui/dialog";
 import { TextField } from "../../../shared/ui/field";
 import { Heading } from "../../../shared/ui/heading";
 import { Notice } from "../../../shared/ui/notice";
+import { PasswordDialog } from "../../../shared/ui/password-dialog";
 import { PictureField, type PictureChoice } from "../../../shared/ui/picture-field";
 import { changePasswordMessage, useChangePassword } from "../model/changePassword";
 import { refreshSession } from "../model/sessionStore";
@@ -19,8 +20,8 @@ export type Account = { readonly id?: string; readonly username: string | null; 
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="flex min-w-0 flex-col gap-3 border-b border-line pb-5 last:border-b-0">
-      <Heading level={3} size="title">
+    <section aria-label={title} className="section-block flex min-w-0 flex-col gap-3">
+      <Heading level={3} size="title" className="border-b border-line pb-2">
         {title}
       </Heading>
       {children}
@@ -75,36 +76,36 @@ async function changeName(username: string, currentPassword: string): Promise<Ex
 
 function NameForm({ username }: { username: string }) {
   const [name, setName] = useState(username);
-  const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<NameResult>(null);
+  const [asking, setAsking] = useState(false);
   const changed = name.trim() !== "" && name !== username;
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!changed || busy) return;
-    setBusy(true);
+  const save = async (password: string) => {
     const outcome = await changeName(name, password);
-    if (outcome === "saved") {
-      setPassword("");
-      // As the server keeps it, so the field no longer looks unsaved.
-      setName(name.trim().toLowerCase());
-      await refreshSession();
-    }
-    setResult(outcome);
-    setBusy(false);
+    if (outcome !== "saved") return NAME_WORDS[outcome];
+    // As the server keeps it, so the field no longer looks unsaved.
+    setName(name.trim().toLowerCase());
+    await refreshSession();
+    setResult("saved");
+    return null;
   };
   return (
-    <form onSubmit={(event) => void save(event)} noValidate aria-label="Name" className="flex min-w-0 flex-col gap-3">
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (changed) setAsking(true);
+      }}
+      noValidate
+      aria-label="Name"
+      className="flex min-w-0 flex-col gap-3"
+    >
       <TextField label="Name" name="account-name" autoComplete="username" autoCapitalize="none" spellCheck={false} hint="You sign in with it, and others see it. Letters, numbers, dots, dashes and underscores; capitals become small letters." value={name} onChange={(e) => (setResult(null), setName(e.target.value))} />
       {changed ? (
-        <>
-          <TextField label="Euno password, to change your name" name="name-password" type="password" autoComplete="current-password" value={password} onChange={(e) => (setResult(null), setPassword(e.target.value))} />
-          <Button type="submit" variant="primary" className="self-start" disabled={busy} focusableWhenDisabled>
-            {busy ? "Saving" : "Save name"}
-          </Button>
-        </>
+        <Button type="submit" variant="primary" className="self-start">
+          Save name
+        </Button>
       ) : null}
-      {result === null ? null : <Notice tone={result === "saved" ? "synced" : "error"}>{NAME_WORDS[result]}</Notice>}
+      {result === null ? null : <Notice tone="synced">{NAME_WORDS.saved}</Notice>}
+      <PasswordDialog open={asking} onOpenChange={setAsking} title="Change your name?" description={`You will sign in as ${name.trim().toLowerCase()}.`} confirmLabel="Change name" onConfirm={save} />
     </form>
   );
 }
@@ -171,8 +172,12 @@ export function SettingsDialog({ account, labelled = false, extra }: { account: 
       closeLabel="Close"
       place={labelled ? "page" : "menu"}
     >
-      {account.username === null ? null : (
-        <>
+      {account.username === null ? (
+        <Part title="Display">
+          <DisplayChoice />
+        </Part>
+      ) : (
+        <div className="section-columns">
           <Part title="Profile">
             {account.id === undefined ? null : <PictureForm id={account.id} url={account.pictureUrl ?? null} />}
             <NameForm username={account.username} />
@@ -180,12 +185,12 @@ export function SettingsDialog({ account, labelled = false, extra }: { account: 
           <Part title="Password">
             <PasswordForm />
           </Part>
+          <Part title="Display">
+            <DisplayChoice />
+          </Part>
           {extra}
-        </>
+        </div>
       )}
-      <Part title="Display">
-        <DisplayChoice />
-      </Part>
     </Dialog>
   );
 }

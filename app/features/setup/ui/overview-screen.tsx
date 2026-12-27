@@ -85,14 +85,12 @@ export function OverviewScreen({ onNavigate, notice, station }: { onNavigate: (p
       />
       <div className="min-w-0 px-3 py-6 tablet:px-5">
         <Guided>
-          <div className="overview-columns w-full max-w-300 min-w-0">
+          <div className="overview-columns w-full min-w-0">
             <Explained name="the setup steps" pieces={[{ title: "Finish the checklist" }]} also={["Set up live voice", "Use your own web address"]}>
               <Body state={state} reload={reload} showDone={showDone} onNavigate={onNavigate} />
             </Explained>
-            <div className="flex min-w-0 flex-col gap-7">
-              {notice}
-              {station}
-            </div>
+            {notice}
+            {station}
           </div>
         </Guided>
       </div>

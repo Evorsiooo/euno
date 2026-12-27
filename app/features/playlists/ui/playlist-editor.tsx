@@ -137,7 +137,8 @@ export function PlaylistEditor({ playlist, justCreated, limits, atLimit, onChang
           </Notice>
         )}
       </PaneHead>
-      <div className="flex w-full max-w-190 min-w-0 shrink-0 flex-col gap-6 p-3 tablet:p-5">
+      {/* The settings and the tracks side by side where there is room, so neither sits under a list that grows. */}
+      <div className="grid w-full min-w-0 shrink-0 grid-cols-1 items-start gap-x-12 gap-y-6 p-3 tablet:p-5 desktop:grid-cols-2">
         <LeaveDialog open={leaving !== null} onStay={() => setLeaving(null)} onLeave={() => {
           // The editor may stay (a phone goes back to the list beside it), so the typing is dropped here.
           setForm(saved);

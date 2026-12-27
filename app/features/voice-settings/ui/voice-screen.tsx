@@ -178,7 +178,7 @@ function Form({
   return (
     <form
       onSubmit={submit}
-      className="flex max-w-180 min-w-0 flex-col"
+      className="section-columns"
       aria-label="Voice"
     >
       <Section
@@ -237,23 +237,24 @@ function Form({
           Listeners keep the music and see "live voice paused". The DJ is never
           cut off.
         </p>
+        {rules.defaults === undefined ? null : (
+          <>
+            <ResetDefaults
+              page="voice"
+              onReset={() => {
+                const shipped = voiceGroupFromSettings(rules.defaults);
+                if (shipped === null) return;
+                onEdit();
+                setOrder(orderProviders(shipped.priority, draftsFrom(providers)));
+                setAutoSwitch(shipped.autoSwitch);
+                setPause(shipped.pauseListenersWhenExhausted);
+                setPercent(String(shipped.prepareAtPercent));
+              }}
+            />
+            <p className="text-caption text-fg-muted">Allowances and switch points stay as they are.</p>
+          </>
+        )}
       </Section>
-      {rules.defaults === undefined ? null : (
-        <ResetDefaults
-          className="mt-4"
-          page="voice"
-          onReset={() => {
-            const shipped = voiceGroupFromSettings(rules.defaults);
-            if (shipped === null) return;
-            onEdit();
-            setOrder(orderProviders(shipped.priority, draftsFrom(providers)));
-            setAutoSwitch(shipped.autoSwitch);
-            setPause(shipped.pauseListenersWhenExhausted);
-            setPercent(String(shipped.prepareAtPercent));
-          }}
-        />
-      )}
-      {rules.defaults === undefined ? null : <p className="pt-2 text-caption text-fg-muted">Allowances and switch points stay as they are.</p>}
       <SaveBar result={result}
         dirty={dirty}
         saving={saving}
@@ -282,14 +283,11 @@ export function VoiceScreen() {
     useVoiceSettings();
   const rules = useGroupRules("voice");
   return (
-    <SettingsPage
-      title="Voice"
-      load={load.status === "ready" ? { status: "ready", value: load } : load}
-      reload={reload}
-    >
+    <SettingsPage title="Voice" load={load.status === "ready" ? { status: "ready", value: load } : load} reload={reload}>
       {(value) => (
         <Guided>
-          <div className="guide-wide max-w-180 min-w-0 border-b border-line pb-4">
+          <div className="guide-wide section-columns">
+          <div className="min-w-0">
             <Explained name="live voice" pieces={[{ title: "Set up live voice", part: "" }]}>
             <Section title="Voice services" description="Set up one or more. Keys are saved encrypted and never shown again.">
               <ConnectionForms ids={["voiceCloudflare", "voiceDaily", "voiceLiveKit"]} guides={VOICE_GUIDES} onChanged={refresh} />
@@ -305,6 +303,7 @@ export function VoiceScreen() {
             onEdit={clearResult}
             onSave={save}
           />
+          </div>
         </Guided>
       )}
     </SettingsPage>

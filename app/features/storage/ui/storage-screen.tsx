@@ -55,7 +55,7 @@ function Test({ state, onTest }: { state: TestState | undefined; onTest: () => v
 /** One storage in one box: how full it is first, then its settings, then what can be done with it. */
 function TargetBlock({ target, children }: { target: Target; children?: ReactNode }) {
   return (
-    <Section className="card-cell rounded-surface border bg-surface px-4 py-3 first:pt-3 last:border-b" title={target.name ?? "This server"} description={target.name === null ? "Set up together with your server." : "A storage you added (S3-compatible)."} aside={stateOf(target)}>
+    <Section className="card-cell rounded-surface border border-line bg-surface px-4 py-3" title={target.name ?? "This server"} description={target.name === null ? "Set up together with your server." : "A storage you added (S3-compatible)."} aside={stateOf(target)}>
       <div className="flex min-w-0 flex-col gap-1">
         <p className="break-anywhere">
           {sizeText(target.usedBytes)} used of {sizeText(target.softCapBytes)}, estimated by Euno.
@@ -126,19 +126,32 @@ function Loading() {
   );
 }
 
-function Loaded({ targets, initial, rules, saver, tests, onTest, reload }: { targets: readonly Target[]; initial: Saved; rules: GroupRules; saver: ReturnType<typeof useGroup<Saved>>; tests: Readonly<Record<string, TestState | undefined>>; onTest: (id: string) => void; reload: () => void }) {
+function Loaded({ targets, initial, rules, saver, tests, onTest, reload, onAdd, onBackups }: { onAdd: () => void; onBackups: () => void; targets: readonly Target[]; initial: Saved; rules: GroupRules; saver: ReturnType<typeof useGroup<Saved>>; tests: Readonly<Record<string, TestState | undefined>>; onTest: (id: string) => void; reload: () => void }) {
   const form = useCapForm(initial, saver);
   const defaults = parseSettings(rules.defaults);
   return (
     <Guided>
-      <div className="guide-wide flex max-w-300 min-w-0 flex-col">
+      <div className="guide-wide flex min-w-0 flex-col gap-8">
+        <div className="section-columns">
         <Explained name="storage" pieces={[{ title: "Add storage for your music", part: "" }]}>
-          <p className="pb-4 break-anywhere text-fg-muted">Where uploaded files are kept. Each box below is one storage. New uploads go to the first one with room.</p>
+          <Section title="All storages" description="Rules that are not about one storage.">
+            <NumberField form={FORM} label="Most storages that can be added" name="storage-most" range={rules.range("maxAddedTargets")} value={form.most} onChange={(e) => form.setMost(e.target.value)} />
+            <NumberField form={FORM} label="Say storage is nearly full at (percent)" name="storage-warn" range={rules.range("warnAtPercent")} value={form.warnAt} onChange={(e) => form.setWarnAt(e.target.value)} />
+            {defaults === null ? null : <ResetDefaults page="storage" onReset={() => form.reset(defaults)} />}
+          </Section>
         </Explained>
+        </div>
+        <Section title="Your storages" description="Where uploaded files are kept. Each box below is one storage. New uploads go to the first one with room.">
+          <div className="flex min-w-0 flex-wrap gap-2">
+            <Button variant="primary" onClick={onAdd}>
+              Add storage
+            </Button>
+            <Button onClick={onBackups}>Backups</Button>
+          </div>
         {targets.length === 0 ? (
           <EmptyState title="No storage yet">Add one to upload tracks.</EmptyState>
         ) : (
-          <div className="card-columns mb-3">
+          <div className="card-columns">
           {targets.map((target) => (
             <TargetBlock key={target.id} target={target}>
               {target.name === null ? (
@@ -158,10 +171,6 @@ function Loaded({ targets, initial, rules, saver, tests, onTest, reload }: { tar
           ))}
           </div>
         )}
-        <Section className="max-w-180" title="All storages" description="Rules that are not about one storage.">
-          <NumberField form={FORM} label="Most storages that can be added" name="storage-most" range={rules.range("maxAddedTargets")} value={form.most} onChange={(e) => form.setMost(e.target.value)} />
-          <NumberField form={FORM} label="Say storage is nearly full at (percent)" name="storage-warn" range={rules.range("warnAtPercent")} value={form.warnAt} onChange={(e) => form.setWarnAt(e.target.value)} />
-          {defaults === null ? null : <ResetDefaults page="storage" onReset={() => form.reset(defaults)} />}
         </Section>
         <form id={FORM} onSubmit={form.submit} noValidate aria-label="Storage limits">
           <SaveBar result={saver.result} dirty={form.dirty} saving={saver.saving} onDiscard={form.discard} />
@@ -171,7 +180,7 @@ function Loaded({ targets, initial, rules, saver, tests, onTest, reload }: { tar
   );
 }
 
-function Body({ adding, onAdding }: { adding: boolean; onAdding: (open: boolean) => void }) {
+function Body({ adding, onAdding, onBackups }: { adding: boolean; onAdding: (open: boolean) => void; onBackups: () => void }) {
   const storage = useStorage();
   const saver = useGroup("storage", parseSettings);
   const rules = useGroupRules("storage");
@@ -187,15 +196,19 @@ function Body({ adding, onAdding }: { adding: boolean; onAdding: (open: boolean)
       saver.reload();
     };
     return (
-      <ErrorState title="Could not load these settings" action={<Button onClick={retry}>Try again</Button>}>
-        Check your connection and try again.
-      </ErrorState>
+      <div className="flex min-w-0 flex-col items-start gap-4">
+        {/* Backups do not depend on what failed here. */}
+        <Button onClick={onBackups}>Backups</Button>
+        <ErrorState title="Could not load these settings" action={<Button onClick={retry}>Try again</Button>}>
+          Check your connection and try again.
+        </ErrorState>
+      </div>
     );
   }
   if (storage.load.status === "loading" || saver.load.status === "loading") return <Loading />;
   return (
     <>
-      <Loaded targets={storage.load.targets} initial={saver.load.value} rules={rules} saver={saver} tests={storage.tests} onTest={(id) => void storage.test(id)} reload={reload} />
+      <Loaded targets={storage.load.targets} initial={saver.load.value} rules={rules} saver={saver} tests={storage.tests} onTest={(id) => void storage.test(id)} reload={reload} onAdd={() => onAdding(true)} onBackups={onBackups} />
       <AddStorage open={adding} onOpenChange={onAdding} onAdded={reload} />
     </>
   );
@@ -206,19 +219,9 @@ export function StorageScreen({ onBackups }: { onBackups: () => void }) {
   const [adding, setAdding] = useState(false);
   return (
     <>
-      <TopBar
-        title="Storage"
-        end={
-          <>
-            <Button onClick={onBackups}>Backups</Button>
-            <Button variant="primary" onClick={() => setAdding(true)}>
-              Add storage
-            </Button>
-          </>
-        }
-      />
+      <TopBar title="Storage" />
       <div className="min-w-0 p-3 tablet:p-6">
-        <Body adding={adding} onAdding={setAdding} />
+        <Body adding={adding} onAdding={setAdding} onBackups={onBackups} />
       </div>
     </>
   );

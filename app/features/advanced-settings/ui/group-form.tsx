@@ -66,9 +66,15 @@ function Fields({ group, title, initial, saver }: FieldsProps) {
     setBad([]);
     setForm(toForm(group.fields, values));
   };
-  const boxes = group.fields.map((f) => <FieldBox key={f.name} group={group.key} field={f} form={form} bad={bad.includes(f.name)} onChange={change} />);
+  const boxes = (
+    <div className="field-columns">
+      {group.fields.map((f) => (
+        <FieldBox key={f.name} group={group.key} field={f} form={form} bad={bad.includes(f.name)} onChange={change} />
+      ))}
+    </div>
+  );
   return (
-    <form onSubmit={submit} noValidate aria-label={title} className="flex max-w-180 min-w-0 flex-col gap-3">
+    <form onSubmit={submit} noValidate aria-label={title} className="flex min-w-0 flex-col gap-3">
       {choices.length === 0 ? (
         <>
           {boxes}
@@ -92,11 +98,9 @@ function Fields({ group, title, initial, saver }: FieldsProps) {
               setForm((current) => ({ ...current, ...choices.find((choice) => choice.preset.id === picked.id)?.boxes }));
             }}
           />
-          <div className="min-w-0 border-t border-line">
-            <Fold title="Change each setting" open={unfolded} onToggle={setUnfolded}>
-              {boxes}
-            </Fold>
-          </div>
+          <Fold title="Change each setting" open={unfolded} onToggle={setUnfolded}>
+            {boxes}
+          </Fold>
         </>
       )}
       <SaveBar result={saver.result} dirty={dirty} saving={saver.saving} onDiscard={() => { saver.clearResult(); setBad([]); setForm(baseline); }} />
