@@ -11,8 +11,8 @@ export function ReplayBar({ onBackToLive, onOpen }: { onBackToLive: () => void; 
   const track = trackAt(show, positionMs);
   const line = failed ? "This replay could not be played. Try again later." : track === null ? "Replay" : `${track.title} · Replay`;
   return (
-    <section aria-label="Player" className="min-w-0 border-t border-line bg-canvas px-4 py-2 pb-safe">
-      <div className="flex min-w-0 items-center gap-3">
+    <section aria-label="Player" className="min-w-0 border-t-4 border-accent bg-surface px-4 py-2 pb-safe shadow-overlay">
+      <div className="bar-row flex min-w-0 items-center gap-3">
         <a
           href={`/replays?show=${show.id}`}
           className="flex min-w-0 flex-1 items-center gap-3"
@@ -32,7 +32,7 @@ export function ReplayBar({ onBackToLive, onOpen }: { onBackToLive: () => void; 
           </span>
         </a>
         <Button onClick={onBackToLive}>Back to live</Button>
-        <IconButton label={playing ? "Pause" : "Play"} icon={playing ? "pause" : "play"} variant="primary" size="primary" onClick={() => (playing ? replayPlayer.pause() : replayPlayer.play(show))} />
+        <IconButton label={playing ? "Pause" : "Play"} icon={playing ? "pause" : "play"} variant="primary" size="primary" className="!rounded-pill" onClick={() => (playing ? replayPlayer.pause() : replayPlayer.play(show))} />
       </div>
     </section>
   );

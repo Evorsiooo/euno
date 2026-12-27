@@ -15,6 +15,7 @@ import { SaveDock } from "../shared/ui/save-bar";
 import { OnAirBar } from "../widgets/on-air";
 import { PlayerBar } from "../widgets/player";
 import { NavLink } from "./nav-link";
+import { PublicHeader } from "./public-header";
 import { NavGroup } from "../shared/ui/nav-item";
 import { cx } from "../shared/ui/cx";
 import { Slot } from "./slot";
@@ -64,8 +65,8 @@ function SubNav({ entry, pathname }: { entry: NavEntry; pathname: string }) {
 }
 
 /**
- * The outer frame shared by the Public, Studio and Admin shells: a side menu from tablet width, a header with a
- * drawer menu on a phone, the page, and the empty slots where the persistent controllers will mount.
+ * The outer frame shared by the Public, Studio and Admin shells: the public site has a header across the top, Studio and
+ * Admin a side menu (a drawer on a phone); then the page, and the empty slots where the persistent controllers will mount.
  * One component serves all three shells, so moving between shells does not recreate the slots (a live broadcast
  * must survive that). The slots are not inside the changing page.
  */
@@ -79,6 +80,16 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
   // Someone who may not open this shell gets the Public menus, so there is somewhere to go.
   const view = access === "signed-out" || access === "refused" ? "public" : shell;
   const section = NAVIGATION[view].find((entry) => entry.children !== undefined && isInside(pathname, entry));
+  const filled = useFilledSlots();
+  const drawer = (
+    <Drawer trigger={<IconButton label="Open menu" icon="menu" variant="quiet" />} title={stationName} closeLabel="Close menu" open={menuOpen} onOpenChange={setMenuOpen}>
+      {/* The public pages are always in the header, so their drawer holds only the account. */}
+      {view === "public" ? null : <ShellNav shell={view} pathname={pathname} children onNavigate={() => setMenuOpen(false)} />}
+      <div className={view === "public" ? "p-3" : "border-t border-line p-3"}>
+        <AccountMenu onNavigate={(path) => { setMenuOpen(false); navigate(path); }} compact={view === "public"} current={view} />
+      </div>
+    </Drawer>
+  );
   const signIn = () => navigate(`/sign-in?next=${encodeURIComponent(pathname)}`);
   return (
     <div data-shell={view} className="flex min-h-dvh min-w-0 flex-col">
@@ -94,33 +105,28 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
         <OnAirBar showReturn={pathname !== "/studio"} onReturn={() => navigate("/studio")} />
       </Slot>
       <div className="flex min-w-0 flex-1">
-        <aside className={"sticky top-under-onair hidden h-under-onair w-55 shrink-0 flex-col overflow-y-auto border-r border-side-line bg-side tablet:flex"}>
-          <div data-testid="brand-row" className="flex min-h-bar shrink-0 items-center gap-2 border-b border-side-line px-4 py-2">
-            <StationBrand station={station} />
-          </div>
-          <div className="flex-1">
-            <ShellNav shell={view} pathname={pathname} />
-          </div>
-          {view === "public" ? (
-            <div className="border-t border-side-line p-2">
-              <AccountMenu onNavigate={navigate} compact />
+        {view === "public" ? null : (
+          <aside className="sticky top-under-onair hidden h-under-onair w-55 shrink-0 flex-col overflow-y-auto border-r border-side-line bg-side tablet:flex">
+            <div data-testid="brand-row" className="flex min-h-bar shrink-0 items-center gap-2 border-b border-side-line px-4 py-2">
+              <StationBrand station={station} />
             </div>
-          ) : (
+            <div className="flex-1">
+              <ShellNav shell={view} pathname={pathname} />
+            </div>
             <Slot id="shell.account" className="border-t border-side-line p-2">
               <AccountMenu onNavigate={navigate} current={view} />
             </Slot>
-          )}
-        </aside>
+          </aside>
+        )}
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className={"flex min-w-0 items-center gap-3 border-b border-side-line bg-side px-2 py-1 tablet:hidden"}>
-            <Drawer trigger={<IconButton label="Open menu" icon="menu" variant="quiet" />} title={stationName} closeLabel="Close menu" open={menuOpen} onOpenChange={setMenuOpen}>
-              <ShellNav shell={view} pathname={pathname} children onNavigate={() => setMenuOpen(false)} />
-              <div className="border-t border-line p-3">
-                <AccountMenu onNavigate={(path) => { setMenuOpen(false); navigate(path); }} compact={view === "public"} current={view} />
-              </div>
-            </Drawer>
-            <StationBrand station={station} />
-          </header>
+          {view === "public" ? (
+            <PublicHeader brand={<StationBrand station={station} />} menu={menuOf(view, filled)} pathname={pathname} menuButton={drawer} account={<AccountMenu onNavigate={navigate} compact row />} />
+          ) : (
+            <header className="flex min-w-0 items-center gap-3 border-b border-side-line bg-side px-2 py-1 tablet:hidden">
+              {drawer}
+              <StationBrand station={station} />
+            </header>
+          )}
           <main id="main" tabIndex={-1} className={cx("flex min-w-0 flex-1 flex-col outline-none", section !== undefined && "layout-settings")}>
             {section === undefined ? null : <SubNav entry={section} pathname={pathname} />}
             {access === "open" ? children : <NoAccess access={access} onSignIn={signIn} />}

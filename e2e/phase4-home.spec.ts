@@ -88,15 +88,17 @@ test("Up next is read again when the listener comes back to the page", async ({ 
 });
 
 for (const width of [375, 1280]) {
-  test(`the blocks share one centred column and Play is on screen once, at ${width}px`, async ({ page }) => {
+  test(`the blocks stay in one centred column and Play is on screen once, at ${width}px`, async ({ page }) => {
     await stub(page);
     await openPage(page, "/", { width }, "light");
     await page.setViewportSize({ width, height: 700 });
     await expect(main(page)).toContainText("Early Light");
+    // The stage spans the column; the other blocks sit inside it, side by side where there is room.
     const uneven = await main(page).evaluate((node) => {
       const room = node.getBoundingClientRect();
-      const blocks = [...node.querySelectorAll("section")].map((block) => block.getBoundingClientRect());
-      return blocks.filter((block) => Math.abs(block.left - room.left - (room.right - block.right)) > 2 || block.width !== blocks[0]!.width).length;
+      const [stage, ...rest] = [...node.querySelectorAll("section")].map((block) => block.getBoundingClientRect());
+      const centred = Math.abs(stage!.left - room.left - (room.right - stage!.right)) <= 2;
+      return rest.filter((block) => block.left < stage!.left - 1 || block.right > stage!.right + 1).length + (centred ? 0 : 1);
     });
     expect(uneven).toBe(0);
     await expect(page.getByRole("button", { name: "Play", exact: true })).toHaveCount(1);

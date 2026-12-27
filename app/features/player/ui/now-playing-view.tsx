@@ -3,6 +3,7 @@ import { OutputField } from "../../../entities/output/output-field";
 import { Button } from "../../../shared/ui/button";
 import { LevelMeter } from "./level-meter";
 import { SelectField } from "../../../shared/ui/select";
+import { Artwork } from "../../../shared/ui/station-art";
 import { Slider } from "../../../shared/ui/slider";
 import { QUALITY_CHOICES, type QualityChoice } from "../model/quality";
 import { formatClock, showsPause, statusWords } from "../model/wording";
@@ -53,12 +54,12 @@ export function NowPlayingView({ view, voice, volume, onVolume, onMute, onToggle
   const pause = showsPause(view.status, view.wantsPlay);
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex min-w-0 items-center gap-4">
-        <span className="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-surface bg-surface-muted" aria-hidden="true">
-          {view.coverUrl === null ? null : <img src={view.coverUrl} alt="" className="size-full object-cover" />}
+      <div className="flex min-w-0 flex-col gap-4">
+        <span className="sleeve block self-center overflow-hidden rounded-surface" aria-hidden="true">
+          <Artwork url={view.coverUrl} seed={view.title} className="w-full" />
         </span>
         <div className="flex min-w-0 flex-col gap-1">
-          <p className="text-title font-semibold break-anywhere">{view.title}</p>
+          <p className="font-display text-heading font-bold break-anywhere">{view.title}</p>
           {view.artist === "" ? null : <p className="text-body break-anywhere">{view.artist}</p>}
           {view.album === "" ? null : <p className="text-caption text-fg-muted break-anywhere">{view.album}</p>}
           {view.fresh === true ? null : <p className="text-caption font-semibold">{words.mode}</p>}

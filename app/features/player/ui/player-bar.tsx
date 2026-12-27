@@ -4,6 +4,7 @@ import { useStation } from "../../../entities/station/station";
 import { Button, IconButton } from "../../../shared/ui/button";
 import { Dialog } from "../../../shared/ui/dialog";
 import { VisuallyHidden } from "../../../shared/ui/visually-hidden";
+import { Artwork } from "../../../shared/ui/station-art";
 import { onNowPlayingRequest, useCardInSight } from "../model/barYield";
 import { togglePlayback, useListenerActivity } from "../model/controls";
 import { attachMediaSession, type MediaInfo } from "../model/mediaSession";
@@ -19,10 +20,10 @@ export { VoiceLine, type VoiceControls } from "./voice-line";
 
 const NO_VOICE: VoiceControls = { status: "off", isBlocked: () => false, resume: () => undefined };
 
-function Cover({ url }: { url: string | null }) {
+function Cover({ url, seed }: { url: string | null; seed: string }) {
   return (
-    <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-control bg-surface-muted" aria-hidden="true">
-      {url === null ? null : <img src={url} alt="" className="size-full object-cover" />}
+    <span className="flex size-14 shrink-0 overflow-hidden rounded-control" aria-hidden="true">
+      <Artwork url={url} seed={seed} className="size-full" />
     </span>
   );
 }
@@ -55,11 +56,11 @@ function BarWords({ view, mode }: { view: PlayerView; mode: string }) {
 export function PlayerBarView({ view, voice, isAdmin = false, onToggle, onOpen }: { view: PlayerView; voice: VoiceControls; isAdmin?: boolean; onToggle: () => void; onOpen: () => void }) {
   const pause = showsPause(view.status, view.wantsPlay);
   return (
-    <section aria-label="Player" className="min-w-0 border-t border-line bg-canvas px-4 py-2 pb-safe">
-      <div className="flex min-w-0 items-center gap-3">
+    <section aria-label="Player" className="min-w-0 border-t-4 border-accent bg-surface px-4 py-2 pb-safe shadow-overlay">
+      <div className="bar-row flex min-w-0 items-center gap-3">
         <Button variant="quiet" onClick={onOpen} className="!justify-start !text-fg min-w-0 flex-1 gap-3 !px-0 text-left">
           <span className="sr-only">Open now playing: </span>
-          <Cover url={view.coverUrl} />
+          <Cover url={view.coverUrl} seed={view.title} />
           <BarWords view={view} mode={barMode(view.status, voice.status)} />
         </Button>
         {view.status === "failed" ? (
@@ -67,7 +68,7 @@ export function PlayerBarView({ view, voice, isAdmin = false, onToggle, onOpen }
             Try again
           </Button>
         ) : (
-          <IconButton label={pause ? "Pause" : "Play"} icon={pause ? "pause" : "play"} variant="primary" size="primary" onClick={onToggle} disabled={(!view.available || view.checking) && !view.wantsPlay} />
+          <IconButton label={pause ? "Pause" : "Play"} icon={pause ? "pause" : "play"} variant="primary" size="primary" className="!rounded-pill" onClick={onToggle} disabled={(!view.available || view.checking) && !view.wantsPlay} />
         )}
       </div>
       {isAdmin && !view.available && !view.checking ? (

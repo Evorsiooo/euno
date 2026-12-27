@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from "react";
 import type { HomeBlockId } from "../../../../core";
 import { useStation } from "../../../entities/station/station";
 import { Skeleton } from "../../../shared/ui/loading";
-import { TopBar } from "../../../shared/ui/top-bar";
+import { PublicColumn } from "../../../shared/ui/public-page";
 import { HOME_FALLBACK, homeFromAnswer, nowFromAnswer, type HomeSettings, type OnAirNow } from "../model/homeModel";
 import { useVisibleRead, type Read } from "../model/useVisibleRead";
 import { Links, LiveBanner, NowHero, Recent, UpNext } from "./blocks";
@@ -76,22 +76,20 @@ export function HomeScreen(props: Props) {
   // If the settings cannot be read, the blocks show in their starting order.
   const { read } = useVisibleRead({ path: "/api/station-settings", parse: homeFromAnswer, waitMs: () => null, timeoutSeconds: requestTimeoutSeconds });
   return (
-    <>
-      <TopBar title="Home" />
-      <div className="min-w-0 px-3 py-6 tablet:px-5">
-        <div className="mx-auto flex w-full max-w-190 min-w-0 flex-col gap-7">
-          {tagline === "" ? null : <p className="font-semibold break-anywhere">{tagline}</p>}
-          {read.status === "loading" ? (
-            <div role="status" aria-label="Loading home" className="flex flex-col gap-2">
-              <Skeleton className="h-24 w-full" />
-              <Skeleton className="h-6 w-full" />
-            </div>
-          ) : (
-            <Blocks settings={read.status === "ready" ? read.value : HOME_FALLBACK} {...props} />
-          )}
-          {props.below}
-        </div>
+    <PublicColumn className="!gap-5 tablet:!gap-10">
+      <h1 className="sr-only">Home</h1>
+      {tagline === "" ? null : <p className="max-w-190 font-display text-body font-semibold break-anywhere tablet:text-title">{tagline}</p>}
+      <div className="flex min-w-0 flex-wrap items-start gap-x-12 gap-y-10">
+        {read.status === "loading" ? (
+          <div role="status" aria-label="Loading home" className="flex w-full flex-col gap-2">
+            <Skeleton className="h-24 w-full" />
+            <Skeleton className="h-6 w-full" />
+          </div>
+        ) : (
+          <Blocks settings={read.status === "ready" ? read.value : HOME_FALLBACK} {...props} />
+        )}
+        {props.below === undefined ? null : <div className="home-modules w-full min-w-0">{props.below}</div>}
       </div>
-    </>
+    </PublicColumn>
   );
 }
