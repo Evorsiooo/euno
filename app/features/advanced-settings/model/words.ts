@@ -153,6 +153,7 @@ const LABELS: Readonly<Record<string, string>> = {
   audioResumeWaitMs: "Wait for the browser to allow sound (ms)",
   uploadEstimateAfterMs: "Show time left after adding files for (ms)",
   lastRetryDelayMs: "Wait before the last retry, 0 to skip it (ms)",
+  openProfileUploads: "Profile picture tries one person may have waiting",
 };
 
 const UNITS: Readonly<Record<string, string>> = { ms: "ms", seconds: "seconds", minutes: "minutes", days: "days", bytes: "bytes", percent: "percent", db: "dB", lufs: "LUFS", px: "pixels" };

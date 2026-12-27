@@ -16,7 +16,7 @@ interface ImageSettings {
 
 interface ImageDeps {
   readonly store: ImageStore;
-  readonly uploads: Pick<UploadStore, "addPending" | "getPending" | "listPending" | "dropPending">;
+  readonly uploads: Pick<UploadStore, "addPending" | "addPendingWithin" | "getPending" | "listPending" | "dropPending">;
   readonly storage: ObjectStorage;
   readonly settings: () => Promise<ImageSettings>;
   /** False when the show, station or track does not exist. */
@@ -56,22 +56,17 @@ export function makeImageRuntime(deps: ImageDeps): PictureService {
   const reservedFor = (userId: string, ownerKind: PictureOwnerKind): string => (ownerKind === "avatar" ? `avatar:${userId}` : userId);
 
   /**
-   * Frees an account's run-out profile picture reservations and their files, and says whether it may make another.
-   * A reservation holds storage space, so without a limit one account could fill the station's storage.
+   * Frees an account's run-out profile picture reservations and their files. A reservation holds storage space and
+   * only so many may be open, so that one account cannot fill the station's storage.
    */
-  async function mayReserveProfile(userId: string, open: number): Promise<boolean> {
-    let left = 0;
+  async function dropRunOut(userId: string): Promise<void> {
     for (const pending of await deps.uploads.listPending(reservedFor(userId, "avatar"))) {
-      if (pending.expiresAtUtcMs > deps.now()) {
-        left += 1;
-        continue;
-      }
+      if (pending.expiresAtUtcMs > deps.now()) continue;
       const hash = hashOfImageKey(pending.objectKey);
       // A file someone has since attached stays.
       if (hash !== null && (await deps.store.findByHash(hash)) === null) await deps.storage.delete(pending.targetId, pending.objectKey);
       await deps.uploads.dropPending(pending.id);
     }
-    return left < open;
   }
 
   /** The reservation's own file, checked: the size that was announced and a first few bytes that show the claimed type. */
@@ -97,7 +92,7 @@ export function makeImageRuntime(deps: ImageDeps): PictureService {
     return checkPending(pending, input.hash, (await deps.settings()).maxUploadBytes);
   }
 
-  async function reserve(createdBy: string, file: { hash: string; bytes: number; contentType: string }, linkSeconds: number): Promise<PictureStart> {
+  async function reserve(createdBy: string, file: { hash: string; bytes: number; contentType: string }, linkSeconds: number, open: number | null): Promise<PictureStart> {
     const kind = imageKindOfContentType(file.contentType);
     if (kind === null) return { status: "refused", reason: "unavailable" };
     let target;
@@ -110,7 +105,9 @@ export function makeImageRuntime(deps: ImageDeps): PictureService {
     if ((await deps.busy?.({ "storage.writes": 1, "db.rows_written": 1 })) === true) return { status: "refused", reason: "unavailable" };
     const link = await deps.storage.createPresignedPut({ targetId: target.targetId, key, contentType: file.contentType, maxBytes: file.bytes, expiresInSeconds: linkSeconds, ifNoneMatchStar: true });
     const uploadId = deps.newId();
-    await deps.uploads.addPending({ id: uploadId, targetId: target.targetId, objectKey: key, expectedBytes: file.bytes, contentType: file.contentType, createdByUserId: createdBy, expiresAtUtcMs: link.expiresAtUtcMs, createdAtUtcMs: deps.now() });
+    const pending = { id: uploadId, targetId: target.targetId, objectKey: key, expectedBytes: file.bytes, contentType: file.contentType, createdByUserId: createdBy, expiresAtUtcMs: link.expiresAtUtcMs, createdAtUtcMs: deps.now() };
+    if (open === null) await deps.uploads.addPending(pending);
+    else if (!(await deps.uploads.addPendingWithin(pending, open))) return { status: "refused", reason: "unavailable" };
     return { status: "upload", uploadId, uploadUrl: link.uploadUrl, contentType: file.contentType };
   }
 
@@ -120,8 +117,9 @@ export function makeImageRuntime(deps: ImageDeps): PictureService {
         const settings = await deps.settings();
         if (file.bytes > settings.maxUploadBytes) return { status: "refused", reason: "too_big" };
         if ((await deps.store.findByHash(file.hash)) !== null) return { status: "stored" };
-        if (file.ownerKind === "avatar" && !(await mayReserveProfile(userId, settings.openProfileUploads))) return { status: "refused", reason: "unavailable" };
-        return await reserve(reservedFor(userId, file.ownerKind), file, settings.uploadLinkSeconds);
+        const profile = file.ownerKind === "avatar";
+        if (profile) await dropRunOut(userId);
+        return await reserve(reservedFor(userId, file.ownerKind), file, settings.uploadLinkSeconds, profile ? settings.openProfileUploads : null);
       } catch (error) {
         deps.log(`pictures: could not prepare an upload: ${detail(error)}`);
         return { status: "refused", reason: "unavailable" };
