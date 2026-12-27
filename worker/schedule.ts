@@ -11,6 +11,7 @@ import {
   type ShowRepeat,
   type ShowRule,
 } from "../core";
+import { SqlUserStore } from "../platform/adapters/auth";
 import { SqlPlaylistStore } from "../platform/adapters/playlists";
 import { SqlScheduleStore } from "../platform/adapters/schedule";
 import type { ScheduleStore, StoredShow, UserRole } from "../platform/contracts";
@@ -40,13 +41,17 @@ interface ScheduleDeps {
   /** The account behind an id, or null when it is gone. */
   readonly describe: (userId: string) => Promise<{ readonly username: string; readonly role: UserRole } | null>;
   readonly playlistExists: (playlistId: string) => Promise<boolean>;
+  /** Everyone who may be put on a show. */
+  readonly hosts: () => Promise<readonly { readonly id: string; readonly username: string }[]>;
   /** Show artwork. Null when no storage is set up. */
   readonly pictures: Pick<PictureService, "urls" | "remove"> | null;
   readonly now: () => number;
   readonly newId: () => string;
 }
 
-const CAN_HOST: readonly UserRole[] = ["admin", "dj"];
+const CAN_HOST: readonly UserRole[] = ["admin", "manager", "dj"];
+/** How many accounts one read takes; every page is read. */
+const HOSTS_PAGE = 200;
 
 /** Whether the text and counts of a show fit the admin's limits. */
 function fits(title: string, description: string, djIds: readonly string[], skipDates: readonly string[], settings: ScheduleSettings): boolean {
@@ -141,7 +146,9 @@ export function makeScheduleRuntime(deps: ScheduleDeps): ScheduleRuntime {
         playlistId: show.playlistId,
         artworkUrl: artwork.get(show.id) ?? null,
       }));
-      return { timeZone, shows };
+      // The names the show form offers. Sent from here so that whoever may edit the schedule needs no right to the accounts.
+      const hosts = (await deps.hosts()).map(({ id, username }) => ({ id, username })).sort((a, b) => a.username.localeCompare(b.username));
+      return { timeZone, shows, people: hosts };
     },
 
     async save(input: SaveShowInput) {
@@ -247,6 +254,20 @@ export function createScheduleRuntime(services: AppServices, describe: ScheduleD
     timeZone: async () => (await services.settings?.get("station"))?.timeZone ?? SETTINGS_GROUPS.station.defaults.timeZone,
     describe,
     pictures,
+    hosts: async () => {
+      const users = new SqlUserStore(services.usage.database);
+      const found: { id: string; username: string }[] = [];
+      for (const role of CAN_HOST) {
+        let afterUsername: string | undefined;
+        for (;;) {
+          const page = await users.list({ role, limit: HOSTS_PAGE, ...(afterUsername === undefined ? {} : { afterUsername }) });
+          found.push(...page.map(({ id, username }) => ({ id, username })));
+          if (page.length < HOSTS_PAGE) break;
+          afterUsername = page.at(-1)!.username;
+        }
+      }
+      return found;
+    },
     playlistExists: async (id) => (await new SqlPlaylistStore(services.usage.database).get(id)) !== null,
     now: () => Date.now(),
     newId: () => crypto.randomUUID(),

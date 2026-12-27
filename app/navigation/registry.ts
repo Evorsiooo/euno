@@ -74,12 +74,17 @@ export function menuOf(shell: ShellId, filled: ReadonlySet<UiSlotId>): readonly 
   return NAVIGATION[shell].filter((entry) => entry.needsSlot === undefined || filled.has(entry.needsSlot));
 }
 
+/** The Admin pages a Music manager has besides the Studio. The server holds the same line by permission. */
+export const MANAGER_PAGES: readonly string[] = ["/admin/library", "/admin/playlists", "/admin/schedule"];
+
 /**
- * Studio and Admin are one panel with one menu. A DJ sees the Studio entries; an admin also sees Overview above them and
- * the station's pages below. The addresses stay as they are.
+ * Studio and Admin are one panel with one menu. A DJ sees the Studio entries; a Music manager also sees the Library,
+ * playlists and schedule; an admin also sees Overview above them and the station's pages below. The addresses stay as
+ * they are.
  */
-export function staffMenu(admin: boolean, filled: ReadonlySet<UiSlotId>): readonly NavEntry[] {
-  if (!admin) return menuOf("studio", filled);
+export function staffMenu(role: "admin" | "manager" | "dj" | "listener", filled: ReadonlySet<UiSlotId>): readonly NavEntry[] {
+  if (role === "manager") return [...menuOf("studio", filled), ...menuOf("admin", filled).filter((entry) => MANAGER_PAGES.includes(entry.path))];
+  if (role !== "admin") return menuOf("studio", filled);
   const [overview, ...rest] = menuOf("admin", filled);
   return [...(overview === undefined ? [] : [overview]), ...menuOf("studio", filled), ...rest];
 }

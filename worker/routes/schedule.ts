@@ -57,7 +57,7 @@ export interface PublicSchedule {
 
 /** What the schedule routes need from the host (built in `worker/schedule.ts`). */
 export interface ScheduleRuntime {
-  admin(): Promise<{ readonly timeZone: string; readonly shows: readonly AdminShow[] }>;
+  admin(): Promise<{ readonly timeZone: string; readonly shows: readonly AdminShow[]; readonly people: readonly { readonly id: string; readonly username: string }[] }>;
   save(
     input: SaveShowInput,
   ): Promise<

@@ -61,7 +61,7 @@ export async function answers(page: Page, role: "admin" | "dj" | "out"): Promise
   await get("**/api/admin/playlists/tracks**", { ok: true, tracks: SONGS.map((s, position) => ({ ...s, album: "", position })), next: null });
   await get("**/api/admin/playlists", { ok: true, playlists: [{ id: uuid(50), name: "Morning mix", mode: "general", interval: null, weight: 1, jingleMode: false, enabled: true, trackCount: SONGS.length, totalDurationMs: 600_000, hours: null }], limits: { maxPlaylists: 200, maxNameLength: 100, maxOncePerSongs: 100, maxOncePerMinutes: 1440, maxWeight: 100, maxTracksPerChange: 50, maxTracksPerPlaylist: 5000, trackPageSize: 50, maxPlayWindows: 10 } });
   const weekly = { id: "s1", title: "Friday Night", description: "", djs: [{ id: uuid(2), username: "sam" }], startDate: "2026-01-02", startTime: "20:00", durationMinutes: 60, repeat: "weekly", untilDate: null, skipDates: [], playlistId: null };
-  await get("**/api/admin/schedule**", { ok: true, timeZone: "UTC", shows: [weekly] });
+  await get("**/api/admin/schedule**", { ok: true, timeZone: "UTC", shows: [weekly], people: [] });
   await get("**/api/admin/users**", { ok: true, users: [{ id: uuid(2), username: "anna", role: "dj", createdAtUtcMs: at, you: false }], next: null });
   await get("**/api/admin/history*", { ok: true, entries: [{ startedAtUtcMs: at, title: "Night Drive", artist: "Band", isJingle: false, djName: null }], next: null });
 }

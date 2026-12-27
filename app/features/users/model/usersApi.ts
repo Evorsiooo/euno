@@ -62,7 +62,7 @@ export function outcomeOf(reply: Reply | null): UserOutcome {
 }
 
 function isRole(value: unknown): value is UserRole {
-  return value === "admin" || value === "dj" || value === "listener";
+  return value === "admin" || value === "manager" || value === "dj" || value === "listener";
 }
 
 /** Reads one page of the list answer. Null when it does not have the expected shape. Exported for tests. */

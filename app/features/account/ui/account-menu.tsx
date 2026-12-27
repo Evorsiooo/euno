@@ -7,7 +7,7 @@ import { Skeleton } from "../../../shared/ui/loading";
 import { signOut, useSession } from "../model/sessionStore";
 import { SettingsDialog } from "./settings-dialog";
 
-const ROLE_LABEL: Record<UserRole, string> = { admin: "Admin", dj: "DJ", listener: "Listener" };
+const ROLE_LABEL: Record<UserRole, string> = { admin: "Admin", manager: "Music manager", dj: "DJ", listener: "Listener" };
 
 function Link({ label, path, onNavigate, className }: { label: string; path: string; onNavigate: (path: string) => void; className?: string }) {
   const go = (event: MouseEvent<HTMLAnchorElement>) => {
@@ -78,7 +78,7 @@ export function AccountMenu({ onNavigate, compact = false, current = "public", s
         )}
         <p className="min-w-0 flex-1">
           <span className="block truncate text-body font-semibold text-fg">{name}</span>
-          <span className="block truncate text-caption text-fg-muted">{ROLE_LABEL[session.role]}</span>
+          <span className="block text-caption break-anywhere text-fg-muted">{ROLE_LABEL[session.role]}</span>
         </p>
         <SettingsDialog account={session} extra={extra} />
         <IconButton label="Sign out" title="Sign out" icon="signout" className="min-h-8 w-8 min-w-8" onClick={leave} />

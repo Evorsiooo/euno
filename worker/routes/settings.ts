@@ -22,8 +22,11 @@ export interface SettingsRouteServices<TBindings> {
   readonly resolveSettings?: (bindings: TBindings) => SettingsRuntime | null;
 }
 
+/** Groups the Library screen needs to prepare and upload tracks, so whoever may change the Library may read them. */
+const LIBRARY_READS: readonly SettingsGroupKey[] = ["prepare", "library", "playlists"];
+
 /**
- * Admin settings, one pair of routes per group (site admins only):
+ * Admin settings, one pair of routes per group (site admins only, apart from reading `LIBRARY_READS`):
  * `GET /api/admin/settings/<group>` shows the group, `PUT` replaces all of it.
  * A value outside its safety bounds gets the same generic 400 as any bad input.
  */
@@ -38,7 +41,7 @@ function createGroupRoutes<TBindings>(
       method: "GET",
       path,
       auth: { mode: "required" },
-      authorize: ({ principal }) => hasPermission(principal, "admin:danger"),
+      authorize: ({ principal }) => hasPermission(principal, LIBRARY_READS.includes(key) ? "library:write" : "admin:danger"),
       rateLimit: routeRateLimit("admin.settings.read"),
       inputSchema: z.object({}),
       handler: async ({ bindings }) => {

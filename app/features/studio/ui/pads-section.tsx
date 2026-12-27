@@ -34,12 +34,12 @@ function ChangePads({ pads, jingles, assign, late }: ChangeProps) {
   );
 }
 
-function NoJingles({ isAdmin }: { isAdmin: boolean }) {
+function NoJingles({ curator }: { curator: boolean }) {
   return (
     <p className="min-w-0 flex-1 text-fg-muted">
-      {isAdmin ? "No jingles yet. Mark tracks as jingles in the Library. " : "No jingles yet. Ask an admin to mark tracks as jingles. "}
+      {curator ? "No jingles yet. Mark tracks as jingles in the Library. " : "No jingles yet. Ask an admin to mark tracks as jingles. "}
       {/* A new tab, so the show and the microphone stay as they are. */}
-      {isAdmin ? (
+      {curator ? (
         <a href="/admin/library" target="_blank" rel="noopener" className="font-semibold text-fg underline">
           Open the Library
         </a>
@@ -58,7 +58,7 @@ function Loading() {
 }
 
 /** The jingle pads of a live show: one row of buttons. */
-export function PadsSection({ isAdmin }: { isAdmin: boolean }) {
+export function PadsSection({ curator }: { curator: boolean }) {
   const { pads, jingles, failed, refused, playing, retry, press, assign } = usePads();
   const voice = useDjVoice();
   // Read so the dialog's words follow the microphone: there is no mix without one.
@@ -84,7 +84,7 @@ export function PadsSection({ isAdmin }: { isAdmin: boolean }) {
           <Loading />
         )
       ) : jingles.length === 0 ? (
-        <NoJingles isAdmin={isAdmin} />
+        <NoJingles curator={curator} />
       ) : (
         <>
           <ul aria-label="Jingle pads" className="grid min-w-0 flex-1 basis-full grid-cols-2 gap-2 tablet:basis-0 tablet:grid-cols-4 desktop:grid-cols-8">

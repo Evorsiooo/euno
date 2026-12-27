@@ -131,7 +131,8 @@ function playlistRoutes<TBindings>(context: ModuleContext, base: `/${string}`, a
 
 function keyRoutes<TBindings>(context: ModuleContext): readonly RegisteredRoute<TBindings>[] {
   const path = `${manifest.apiPrefix}/keys` as const;
-  const admin = ({ principal }: { principal: Parameters<typeof hasPermission>[0] }) => hasPermission(principal, "library:write");
+  // A key is a standing credential that outlives the session that made it: an admin's to give out, not anyone's who may edit the Library.
+  const admin = ({ principal }: { principal: Parameters<typeof hasPermission>[0] }) => hasPermission(principal, "admin:danger");
   const limit = () => moduleRateLimit(manifest.id, importersSettings, "staff");
   return [
     defineRoute({

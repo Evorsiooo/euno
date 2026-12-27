@@ -121,12 +121,13 @@ function showFrom(item: unknown): Show | null {
 }
 
 /** Reads the admin schedule answer. Null when it does not have the expected shape. */
-export function scheduleFromAnswer(body: unknown): { readonly timeZone: string; readonly shows: readonly Show[] } | null {
+export function scheduleFromAnswer(body: unknown): { readonly timeZone: string; readonly shows: readonly Show[]; readonly people: readonly Person[] } | null {
   const timeZone = text(field(body, "timeZone"));
   const items = field(body, "shows");
-  if (timeZone === null || !Array.isArray(items)) return null;
+  const people = peopleFrom(field(body, "people"));
+  if (timeZone === null || people === null || !Array.isArray(items)) return null;
   const shows = (items as unknown[]).map(showFrom);
-  return shows.every((s) => s !== null) ? { timeZone, shows: shows } : null;
+  return shows.every((s) => s !== null) ? { timeZone, shows, people } : null;
 }
 
 /** The playlists a show may use, from the playlists read. */
@@ -138,12 +139,6 @@ export function playlistsFromAnswer(body: unknown): readonly Choice[] | null {
     return { id: text(field(item, "id")), name: text(field(item, "name")), totalDurationMs: typeof total === "number" ? total : null };
   });
   return choices.every((c) => c.id !== null && c.name !== null && c.totalDurationMs !== null) ? (choices as Choice[]) : null;
-}
-
-export function usersPage(body: unknown): { readonly people: readonly Person[]; readonly next: string | null } | null {
-  const people = peopleFrom(field(body, "users"));
-  const next = field(body, "next");
-  return people === null || (next !== null && typeof next !== "string") ? null : { people, next: next ?? null };
 }
 
 export type Failure =

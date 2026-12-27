@@ -11,7 +11,7 @@ export type SessionState =
   | { readonly status: "signed-in"; readonly username: string | null; readonly role: UserRole; readonly id?: string; readonly pictureUrl?: string | null }
   | { readonly status: "unavailable" };
 
-const ROLES: Record<UserRole, true> = { admin: true, dj: true, listener: true };
+const ROLES: Record<UserRole, true> = { admin: true, manager: true, dj: true, listener: true };
 
 let state: SessionState = { status: "unknown" };
 let inFlight: Promise<void> | null = null;

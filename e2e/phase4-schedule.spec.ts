@@ -30,17 +30,12 @@ const show = (over: Partial<Show> = {}): Show => ({
 type Mock = { shows: Show[]; posts: { path: string; body: Record<string, unknown> }[]; conflict?: boolean; fail?: boolean; failPost?: boolean };
 
 async function mockAdmin(page: Page, mock: Mock): Promise<void> {
-  await page.route("**/api/admin/users**", (route) => {
-    const role = new URL(route.request().url()).searchParams.get("role");
-    const users = role === "dj" ? [{ id: uuid(2), username: "sam", role, createdAtUtcMs: 1 }] : [{ id: uuid(3), username: "admin", role, createdAtUtcMs: 1 }];
-    return json(route, 200, { ok: true, users, next: null });
-  });
   await page.route("**/api/admin/playlists**", (route) => json(route, 200, { ok: true, playlists: [{ id: uuid(9), name: "Morning mix", totalDurationMs: 42 * 60_000 }] }));
   await page.route("**/api/admin/schedule**", (route) => {
     const request = route.request();
     if (request.method() === "GET") {
       if (mock.fail === true) return json(route, 503, { ok: false, error: { code: "SERVICE_UNAVAILABLE", message: "x" } });
-      return json(route, 200, { ok: true, timeZone: "Europe/Paris", shows: mock.shows });
+      return json(route, 200, { ok: true, timeZone: "Europe/Paris", shows: mock.shows, people: [{ id: uuid(3), username: "admin" }, { id: uuid(2), username: "sam" }] });
     }
     const body = JSON.parse(request.postData() ?? "{}") as Record<string, unknown>;
     mock.posts.push({ path: new URL(request.url()).pathname.replace("/api/admin/schedule", ""), body });

@@ -58,8 +58,8 @@ describe("closed navigation registry", () => {
   });
 
   it("gives DJs the Studio pages only, and admins everything in one menu", () => {
-    expect(staffMenu(false, new Set()).map((e) => e.label)).toEqual(["Live", "Audio check", "Replays"]);
-    expect(staffMenu(true, new Set()).map((e) => e.label)).toEqual(["Overview", "Live", "Audio check", "Replays", "Library", "Playlists", "Schedule", "DJs and users", "History", "Settings"]);
+    expect(staffMenu("dj", new Set()).map((e) => e.label)).toEqual(["Live", "Audio check", "Replays"]);
+    expect(staffMenu("admin", new Set()).map((e) => e.label)).toEqual(["Overview", "Live", "Audio check", "Replays", "Library", "Playlists", "Schedule", "DJs and users", "History", "Settings"]);
   });
 
   it("has no duplicate or malformed paths and no orphan route", () => {

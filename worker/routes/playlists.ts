@@ -68,7 +68,7 @@ function noStore(response: Response): Response {
 
 /**
  * The playlist admin routes (ux-spec 5.3): list, save, delete, and the tracks of one playlist. Everything needs
- * `library:write` (admin, site-wide) and is never cached. The details are saved together; the tracks change one
+ * `library:write` (admins and Music managers, site-wide) and is never cached. The details are saved together; the tracks change one
  * request at a time.
  */
 export function createPlaylistRoutes<TBindings>(services?: PlaylistRouteServices<TBindings>): readonly RegisteredRoute<TBindings>[] {

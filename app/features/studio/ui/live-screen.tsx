@@ -158,7 +158,7 @@ function LiveActions({ show }: { show: Extract<StudioState, { phase: "live" }> }
  * What a DJ handles during a show besides the desk: `onAir` belongs with who is on air, `panels` under the music. Both
  * are above the schedule while off air.
  */
-export function LiveScreen({ isAdmin, name, onAir, panels, schedule }: { isAdmin: boolean; name: string; onAir?: ReactNode; panels?: ReactNode; schedule?: ReactNode }) {
+export function LiveScreen({ isAdmin, curator = isAdmin, name, onAir, panels, schedule }: { isAdmin: boolean; /** May change the Library, so an empty pad board can send them there. */ curator?: boolean; name: string; onAir?: ReactNode; panels?: ReactNode; schedule?: ReactNode }) {
   const show = useStudioShow();
   const cohosting = useCohost().phase === "in" && show.phase === "off";
   const full = useFullWindow(show.phase === "live");
@@ -189,7 +189,7 @@ export function LiveScreen({ isAdmin, name, onAir, panels, schedule }: { isAdmin
         <>
           <LiveAlert commandFailed={show.commandFailed} />
           <LiveDesk
-            isAdmin={isAdmin}
+            curator={curator}
             onAir={onAir}
             panels={panels}
           />

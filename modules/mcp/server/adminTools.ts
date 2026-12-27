@@ -6,7 +6,7 @@ const id = z.string().regex(/^[0-9a-f-]{36}$/);
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("YYYY-MM-DD in the station's time zone.");
 const time = z.number().int().min(0).optional().describe("UTC milliseconds.");
 const username = z.string().min(1).max(256);
-const role = z.enum(["admin", "dj", "listener"]);
+const role = z.enum(["admin", "manager", "dj", "listener"]);
 /** A settings group's name as it stands in its address. */
 const group = z.string().regex(/^[A-Za-z][A-Za-z0-9-]{0,40}$/).describe("A group name from settings_groups, or `module-<id>` for a module.");
 const schedule = "schedule:write" as const;
@@ -64,7 +64,7 @@ export const adminTools: readonly Tool[] = [
     "/api/admin/schedule/delete",
   ),
   passThrough({ name: "list_people", title: "List people", description: "Accounts and their roles.", scope: danger, input: z.object({ role: role.optional(), after: username.optional() }).strict() }, "GET", "/api/admin/users"),
-  passThrough({ name: "set_role", title: "Change a role", description: "Makes somebody an admin, a DJ or a listener. Ask the person first.", scope: danger, destructive: true, input: z.object({ username, role }).strict() }, "POST", "/api/admin/users/role"),
+  passThrough({ name: "set_role", title: "Change a role", description: "Makes somebody an admin, a manager (Music manager: studio, Library, playlists and schedule), a dj or a listener. Ask the person first.", scope: danger, destructive: true, input: z.object({ username, role }).strict() }, "POST", "/api/admin/users/role"),
   passThrough({ name: "delete_person", title: "Delete an account", description: "Deletes an account for good. Ask the person first.", scope: danger, destructive: true, input: z.object({ username }).strict() }, "POST", "/api/admin/users/delete"),
   passThrough(
     { name: "audit_log", title: "Audit log", description: "Who changed what, newest first.", scope: danger, input: z.object({ from: time, to: time, before: z.string().max(40).optional(), actor: z.string().max(256).optional() }).strict() },

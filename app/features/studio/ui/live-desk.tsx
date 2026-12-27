@@ -12,7 +12,7 @@ import "./live.css";
  * A live show under the page bar, in either way of running it. What is in both ways (who else is on, the pads, what
  * modules add) keeps its place in the page, so switching starts none of it over; live.css places the parts.
  */
-export function LiveDesk({ isAdmin, onAir, panels }: { isAdmin: boolean; onAir: ReactNode; panels: ReactNode }) {
+export function LiveDesk({ curator, onAir, panels }: { curator: boolean; onAir: ReactNode; panels: ReactNode }) {
   const queue = useQueue();
   const { on } = useStudioDesk();
   const add = (trackId: string, position: "next" | "end") => queue.change({ type: "autodj.queue", payload: { trackId, position } });
@@ -20,7 +20,7 @@ export function LiveDesk({ isAdmin, onAir, panels }: { isAdmin: boolean; onAir: 
     <div data-workspace {...(on ? { "data-desk": true } : {})} className="live-grid">
       <div className="live-main">{on ? <Decks /> : <QueueSection state={queue} />}</div>
       <div className="live-pads">
-        <PadsSection isAdmin={isAdmin} />
+        <PadsSection curator={curator} />
       </div>
       <div className="live-add">{on ? <DeskLibrary /> : <AddPanel onAdd={add} />}</div>
       {/* After the music for the keyboard, as they stand beside it; a narrow screen shows them first (live.css). */}

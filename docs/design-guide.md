@@ -296,7 +296,7 @@ Facts about the other tools:
 | Where Euno differs on purpose | Why |
 |---|---|
 | No email: no email sign-in or reset; an admin issues a one-time reset code | ADR 0004. AzuraCast's reset runs a command on the server, which Euno's setup avoids ([AzuraCast users](https://www.azuracast.com/docs/administration/users/)). |
-| Three fixed roles (admin, dj, listener), not a custom permission list | features.md and ADR 0004. AzuraCast builds roles from many permissions; LibreTime has four fixed roles. |
+| Four fixed roles (admin, Music manager, DJ, listener), not a custom permission list | features.md and ADR 0004. AzuraCast builds roles from many permissions; LibreTime has four fixed roles. |
 | One station in V1, so one admin area, not station area plus system area | features.md. The split can return with the multi-station switcher. |
 | No server, mount point or relay screens | Euno has no encoder server for the admin to run (INFERRED from ADR 0002 and 0003; check there). |
 | Vague error text | ADR 0004, decision 6. |
@@ -307,7 +307,7 @@ Facts about the other tools:
 1. **Dead-air protection.** Return to music after a set time of silence from the live DJ. Common in radio tools (table above). **Decided:** an admin setting (time and level, can be off, nothing hardcoded), built with the studio in Phase 4.
 2. **DJ Desk Mode (crossfader, EQ, headphone cue).** Radio tools centre on live assist; the mixer is club-style. **Decided:** keep it, build it after Simple Mode and the pads, cut it first if Phase 4 runs long.
 3. **Voice tracking** (pre-recorded links between songs). Standard in RadioDJ and Rivendell. **Decided:** out of V1 (features.md section 7), not Phase 4.
-4. **A fourth role like LibreTime's Program Manager** (manages schedule and other people's tracks, no system settings). **Decided:** keep three roles until someone asks.
+4. **A fourth role like LibreTime's Program Manager** (manages schedule and other people's tracks, no system settings). **Decided:** keep three roles until someone asks. Asked for and added on 2026-12-27 as **Music manager** (studio, Library, playlists and schedule).
 
 ## 11. Tokens and shared blocks (built in Phase 3)
 
