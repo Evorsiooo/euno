@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { Button, IconButton } from "../../../shared/ui/button";
 import { ConfirmDialog } from "../../../shared/ui/dialog";
 import { Icon } from "../../../shared/ui/icons";
@@ -15,7 +15,7 @@ import { useCohost } from "../model/cohostShow";
 import { noLiveVoice } from "../model/voiceApi";
 import { AddPanel } from "./add-panel";
 import { CohostDesk, CohostList, CohostOffer } from "./cohost-panel";
-import { Decks, DeskLibrary } from "./desk-decks";
+import { Decks, DeskLibrary } from "./desk/decks";
 import { LiveStatus } from "./on-air-bar";
 import { PadsSection } from "./pads-section";
 import { QueueSection } from "./queue-section";
@@ -219,26 +219,60 @@ function LiveActions({ show }: { show: Extract<StudioState, { phase: "live" }> }
 function Desk({ show, name, isAdmin, control, onAir, panels }: { onAir: ReactNode; panels: ReactNode; show: Extract<StudioState, { phase: "live" }>; name: string; isAdmin: boolean; control: (element: HTMLElement | null) => void }) {
   const queue = useQueue();
   const { on } = useStudioDesk();
+  const add = (trackId: string, position: "next" | "end") => queue.change({ type: "autodj.queue", payload: { trackId, position } });
+  const who = (
+    <div key="who" className="flex min-w-0 flex-col border-t border-line first:border-t-0">
+      <OnAirPanel name={name} control={control} />
+      {onAir}
+    </div>
+  );
+  const pads = <PadsSection key="pads" isAdmin={isAdmin} />;
   return (
     <>
       {show.commandFailed ? <Notice tone="error" className="rounded-none">That did not work. Try again.</Notice> : null}
-      <Workspace>
-        <Column className="tablet:w-70 tablet:shrink-0 tablet:overflow-y-auto tablet:border-r tablet:border-b-0 desktop:w-pane">
-          <OnAirPanel name={name} control={control} />
-          {onAir}
-          <PadsSection isAdmin={isAdmin} />
-          <ShortcutsSection />
-        </Column>
-        <ColumnGroup>
-          <Column className="desktop:basis-0 desktop:grow-3">
-            {on ? <Decks /> : <QueueSection state={queue} />}
-            {panels}
-          </Column>
-          <Column className="desktop:basis-0 desktop:grow-2">{on ? <DeskLibrary /> : <AddPanel onAdd={(trackId, position) => queue.change({ type: "autodj.queue", payload: { trackId, position } })} />}</Column>
-        </ColumnGroup>
+      <Workspace {...(on ? { desk: true } : {})}>
+        {/* Keyed, so switching moves them without starting the pads or the Library over. The desk puts the decks first. */}
+        {on ? deskColumns({ who, pads: <PadsSection key="pads" isAdmin={isAdmin} noticeLast />, panels }) : simpleColumns({ who, pads, panels, queue: <QueueSection state={queue} />, adding: <AddPanel onAdd={add} /> })}
       </Workspace>
     </>
   );
+}
+
+type Parts = { who: ReactNode; pads: ReactNode; panels: ReactNode };
+
+/** The columns of each way of running a show, keyed alike so that what is in both stays as it is across the switch. */
+function simpleColumns({ who, pads, panels, queue, adding }: Parts & { queue: ReactNode; adding: ReactNode }) {
+  return [
+    <Column key="side" className="tablet:w-70 tablet:shrink-0 tablet:overflow-y-auto tablet:border-r tablet:border-b-0 desktop:w-pane">
+      {[who, pads]}
+      <ShortcutsSection key="shortcuts" />
+    </Column>,
+    <ColumnGroup key="group">
+      <Column key="music" className="desktop:basis-0 desktop:grow-3">
+        {[<Fragment key="main">{queue}</Fragment>, <Fragment key="panels">{panels}</Fragment>]}
+      </Column>
+      <Column key="add" className="desktop:basis-0 desktop:grow-2">{adding}</Column>
+    </ColumnGroup>,
+  ];
+}
+
+/** The desk: the decks first, then the Library, and beside it the pads (played mid-show) and who is on air. */
+function deskColumns({ who, pads, panels }: Parts) {
+  return [
+    <ColumnGroup key="group" desk>
+      {/* The modules' panels keep their place in this column across the switch, so nothing half typed is lost. */}
+      <Column key="music" className="desk-decks">
+        {[<Fragment key="main"><Decks /></Fragment>, <Fragment key="panels">{panels}</Fragment>]}
+      </Column>
+      <Column key="add" className="desk-library">
+        <DeskLibrary />
+      </Column>
+    </ColumnGroup>,
+    <Column key="side" className="desk-side">
+      {[pads, who]}
+      <ShortcutsSection key="shortcuts" />
+    </Column>,
+  ];
 }
 
 /** The Studio's Live page: going live, running the show and ending it. */
@@ -269,7 +303,7 @@ export function LiveScreen({ isAdmin, name, onAir, panels, schedule }: { isAdmin
         }
         {...(show.phase === "live" ? { beside: micInSight ? null : <MicButton />, end: <LiveActions show={show} /> } : {})}
       />
-      {show.phase === "live" ? <Desk show={show} name={name} isAdmin={isAdmin} control={setMicControl} onAir={<div className="flex min-w-0 flex-col border-b border-line px-4 empty:hidden">{onAir}</div>} panels={<div className="flex min-w-0 flex-col border-t border-line px-4 empty:hidden">{panels}</div>} /> : cohosting ? <CohostDesk name={name} /> : show.phase === "off" ? <OffAir show={show} isAdmin={isAdmin} schedule={
+      {show.phase === "live" ? <Desk show={show} name={name} isAdmin={isAdmin} control={setMicControl} onAir={<div className="flex min-w-0 flex-col border-b border-line px-4 empty:hidden">{onAir}</div>} panels={<div className="desk-panels flex min-w-0 flex-col border-t border-line px-4 empty:hidden">{panels}</div>} /> : cohosting ? <CohostDesk name={name} /> : show.phase === "off" ? <OffAir show={show} isAdmin={isAdmin} schedule={
         <>
           {onAir}
           {panels}
