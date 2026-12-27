@@ -23,6 +23,12 @@
   display: none;
 }
 
+/* The same for the two columns modules add to: a part with nothing to show is hidden, so it does not fill one. */
+.live-grid > .live-calls:not(:has(> :not(.live-added), .module-box > :not([data-module-empty]))),
+.live-grid > .live-panels:not(:has(.module-box > :not([data-module-empty]))) {
+  display: none;
+}
+
 /* What modules add, and its space at the sides. */
 .live-added {
   display: flex;
@@ -131,7 +137,7 @@
   }
 
   /* Nothing added under them: who is on has the whole column. */
-  .live-grid:not(:has(.live-panels > .live-added:not(:empty))) > .live-calls {
+  .live-grid:not(:has(.live-panels .module-box > :not([data-module-empty]))) > .live-calls {
     grid-row: span 2;
     max-height: none;
     align-self: stretch;

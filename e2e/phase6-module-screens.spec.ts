@@ -153,6 +153,10 @@ async function fits(page: Page, part: Locator): Promise<void> {
 }
 
 test("every place a module draws on is looked at here", () => {
+  // Nothing the pattern above skipped, such as an entry written with its keys in another order.
+  const written = readdirSync("modules").filter((name) => name !== "_template" && !name.includes("."));
+  const declared = written.map((name) => readFileSync(path.join("modules", name, "manifest.ts"), "utf8").match(/slotId/g)?.length ?? 0);
+  expect(SLOTS).toHaveLength(declared.reduce((sum, count) => sum + count, 0));
   expect(Object.keys({ ...WHERE, ...LIVE }).sort()).toEqual([...SLOTS].sort());
 });
 
@@ -180,13 +184,41 @@ for (const width of [375, 1280]) {
   }
 }
 
+async function onAirAtLaptop(page: Page, enabled: readonly string[]): Promise<void> {
+  await mockStudio(page, fresh());
+  await page.route("**/api/station-settings", (route) => json(route, 200, { ok: true, settings: { modules: { enabled } } }));
+  await openPage(page, "/studio", { width: 1280, height: 720 }, "light");
+  await goLive(page);
+}
+
+test("the Simple view shows chat's message box on a laptop, with Calls clear of the warning line", async ({ page }) => {
+  await station(page, "dj");
+  await onAirAtLaptop(page, ALL);
+  await expect(page.getByRole("button", { name: "Delete message from Mina" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add to queue" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Put on air: Mina" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Message" })).toBeInViewport({ ratio: 0.99 });
+  const line = (await page.locator(".live-alert").boundingBox())!;
+  const heading = (await page.getByRole("heading", { name: "Calls" }).boundingBox())!;
+  expect(heading.y - (line.y + line.height)).toBeGreaterThanOrEqual(12);
+});
+
+/* A quiet request list draws nothing, so it must not take a column from the music. */
+test("a part with nothing to show takes no column", async ({ page }) => {
+  await station(page, "dj");
+  await page.route("**/api/modules/requests/waiting**", (route) => json(route, 200, { ok: true, live: true, checkSeconds: 600, items: [] }));
+  await onAirAtLaptop(page, ["requests"]);
+  await expect(page.locator("[data-module-empty]")).toHaveCount(1);
+  await expect(page.locator(".live-panels")).toBeHidden();
+  await page.getByRole("button", { name: "DJ desk" }).click();
+  await expect(page.locator(".live-panels")).toBeHidden();
+  expect((await page.locator(".live-main").boundingBox())!.width).toBe(1280);
+});
+
 /* A laptop's desk has its parts beside it, so the chat and its message box are on screen together. */
 test("the DJ desk shows the chat and its message box together on a laptop", async ({ page }) => {
   await station(page, "dj");
-  await mockStudio(page, fresh());
-  await page.route("**/api/station-settings", (route) => json(route, 200, { ok: true, settings: { modules: { enabled: ALL } } }));
-  await openPage(page, "/studio", { width: 1280, height: 720 }, "light");
-  await goLive(page);
+  await onAirAtLaptop(page, ALL);
   await page.getByRole("button", { name: "DJ desk" }).click();
   await expect(page.getByRole("button", { name: "Delete message from Mina" })).toBeVisible();
   const chat = page.locator(".module-box").filter({ has: page.getByRole("textbox", { name: "Message" }) });
