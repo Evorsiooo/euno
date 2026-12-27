@@ -4,12 +4,12 @@ What is built and what is open. History is in git, the pull requests and [review
 
 ## Status (2026-12-27)
 
-**Built:** the playback engine, the server and its Cloudflare and Node hosts, the public, Studio and Admin screens (Phases 0 to 4), 12 optional modules (Phase 5) and, in Phase 6, the owner's testing notes and the two redesigns.
+**Built:** the playback engine, the server and its Cloudflare and Node hosts, the public, Studio and Admin screens (Phases 0 to 4), 12 optional modules (Phase 5) and, in Phase 6, the owner's testing notes (load times still open) and the two redesigns.
 
 **Open** (every unticked box below):
 - Phases 0 to 5 are complete in code (2026-12-23). What needs real testing or the owner is in [its own list](#waiting-for-real-testing-or-the-owner).
-- Phase 6 is not finished: first-load time has no target yet; updates and module installs from Admin (with GitHub or on your own server) have not been run against a real release; the DJ Desk has not been tried on real devices or by a DJ.
-- A Cloudflare site is deployed. What has been tried on real accounts and devices is noted box by box under [Host Tests](#host-tests--deploy-buttons).
+- Phase 6 is not finished: the load-time box is open and no target is set; updates from Admin have not been run against a real release, nor module installs from Admin against a real GitHub repository; the DJ Desk has not been tried on real devices or by a DJ.
+- A Cloudflare site is deployed: pages and the database work. Other real tries are noted in the boxes of Phase 6 and [Host Tests](#host-tests--deploy-buttons).
 - Later: Phase 7 and the Future list.
 
 ## Rules ([ADR 0005](decisions/0005-ui-architecture-ux-process-and-modules.md), decision 6)

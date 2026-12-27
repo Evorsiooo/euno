@@ -40,7 +40,7 @@ Do not assume or introduce a framework, styling system, database or runtime that
 - **Security and copy:** no email feature; username + password. User-facing errors and UI text are vague and generic and never reveal internals (ADR 0004, decision 6); detail goes only to server logs.
 - **Status:**
   - Phases 0 to 5 are built: the engine, the screens and the optional modules.
-  - Phase 6, testing and tweaks, is under way: the testing notes and two redesigns are built; the real-account and real-device checks are open.
+  - Phase 6, testing and tweaks, is under way: the testing notes (load times still open) and two redesigns are built; the real-account and real-device checks are open.
   - What is open is the unticked boxes in the [roadmap](docs/roadmap.md) checklists, including checks on real hosts, accounts and devices.
   - Nothing is "complete" without CI passing and a stored independent review (examples: [phase-2-final](docs/reviews/phase-2-final.md), [phase-3-final](docs/reviews/phase-3-final.md)).
 - **Check outside services before writing about them.** Before writing code, tests or docs that depend on an outside service, library or API (Turso/libSQL, S3-compatible storage, R2, Daily, LiveKit, Cloudflare and similar), read its official documentation or run it against the real thing first. Never assume or invent behavior, limits, endpoints, option names or prices. Write the source (link and date) next to each claim. If it cannot be checked, label it UNKNOWN and say what would settle it. Label outside facts VERIFIED / INFERRED / UNKNOWN, or leave them out.
