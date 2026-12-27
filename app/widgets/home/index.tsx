@@ -14,7 +14,8 @@ function HeroPlay() {
   const { status, wantsPlay } = usePlayerSnapshot();
   const available = usePlayerAvailable();
   const checking = usePlayerChecking();
-  return <RoundPlay pause={showsPause(status, wantsPlay)} disabled={(!available || checking) && !wantsPlay} focusableWhenDisabled onClick={() => togglePlayback(status, wantsPlay)} />;
+  const pause = showsPause(status, wantsPlay);
+  return <RoundPlay pause={pause} data-playing={pause || undefined} disabled={(!available || checking) && !wantsPlay} focusableWhenDisabled onClick={() => togglePlayback(status, wantsPlay)} />;
 }
 
 /** Changes page without reloading it, so what is playing carries on. */

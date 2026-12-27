@@ -6,7 +6,7 @@ import { useEffect } from "react";
  */
 export type Addressed = {
   readonly search: string;
-  readonly onNavigate: (address: string, options?: { readonly keepScroll?: boolean; readonly force?: boolean }) => void;
+  readonly onNavigate: (address: string, options?: { readonly keepScroll?: boolean; readonly force?: boolean; readonly replace?: boolean }) => void;
 };
 
 /** The screen's address with these values; an empty or missing one is left out. */

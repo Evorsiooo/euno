@@ -29,8 +29,12 @@ function useReplayList() {
   return { state, older, reload: load, more };
 }
 
+/** How many replays show before the visitor asks for more. */
+const FIRST = 8;
+
 function List({ list, onOpen }: { list: ReturnType<typeof useReplayList>; onOpen: (id: string) => void }) {
   const { state, older, reload, more } = list;
+  const [shown, setShown] = useState(FIRST);
   if (state.status === "loading") {
     return (
       <LoadingRows label="Loading replays" />
@@ -47,8 +51,8 @@ function List({ list, onOpen }: { list: ReturnType<typeof useReplayList>; onOpen
   return (
     <>
       <ul className="grid min-w-0 gap-x-6 gap-y-3 tablet:grid-cols-3 tablet:gap-y-8 wide:grid-cols-4">
-        {state.replays.map((replay) => (
-          <li key={replay.id} className="relative flex min-w-0 items-center gap-3 border-b border-line pb-3 tablet:flex-col tablet:items-stretch tablet:border-b-0 tablet:pb-0">
+        {state.replays.slice(0, shown).map((replay) => (
+          <li key={replay.id} className="relative flex min-w-0 items-center gap-3 rounded-surface bg-surface p-3 tablet:flex-col tablet:items-stretch">
             <StationArt seed={titleOf(replay)} className="w-20 shrink-0 rounded-surface tablet:w-full" />
             <span className="flex min-w-0 flex-1 flex-col">
               {/* The link's cover makes the whole card one target. */}
@@ -62,14 +66,21 @@ function List({ list, onOpen }: { list: ReturnType<typeof useReplayList>; onOpen
         ))}
       </ul>
       {older === "failed" ? <ErrorState compact title="Could not load more">Try again in a moment.</ErrorState> : null}
-      {state.next === null ? null : (
-        <ShowMore busy={older === "busy"} onClick={more} className="self-start" />
+      {state.next === null && shown >= state.replays.length ? null : (
+        <ShowMore
+          busy={older === "busy"}
+          onClick={() => {
+            if (shown >= state.replays.length) more();
+            setShown(shown + FIRST);
+          }}
+          className="self-center"
+        />
       )}
     </>
   );
 }
 
-/** The public "Replays" page (ux-spec 3.4): past shows, newest first. */
+/** The "Replays" part of the public page (ux-spec 3.4): past shows, newest first. */
 export function ReplayListPage({ onOpen }: { onOpen: (id: string) => void }) {
   const list = useReplayList();
   return (

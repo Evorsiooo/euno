@@ -22,6 +22,8 @@ test.describe("account menu", () => {
   test("signed out, Studio and Admin show one Sign in link", async ({ page }) => {
     await page.route("**/api/auth/session", (route) => route.fulfill({ status: 401, contentType: "application/json", body: '{"ok":false}' }));
     await openPage(page, "/admin", { width: 1280 }, "light");
+    // Someone signed out gets the public page, whose account is behind the corner button.
+    await page.getByRole("button", { name: "Open menu" }).click();
     await expect(menu(page).getByRole("link", { name: "Sign in" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(0);
   });
@@ -46,6 +48,7 @@ test.describe("account menu", () => {
   test("a listener's footer offers Your settings and Sign out, and no panel", async ({ page }) => {
     await signedIn(page, "listener");
     await openPage(page, "/", { width: 1280 }, "light");
+    await page.getByRole("button", { name: "Open menu" }).click();
     await expect(menu(page).getByRole("button", { name: "Your settings" })).toBeVisible();
     await expect(menu(page).getByRole("button", { name: "Sign out" })).toBeVisible();
     await expect(menu(page).getByRole("link")).toHaveCount(0);

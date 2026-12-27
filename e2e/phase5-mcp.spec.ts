@@ -113,6 +113,8 @@ test("a listener's settings ask nothing of AI control", async ({ page }) => {
     if (request.url().includes("/api/modules/mcp/")) asked.push(request.url());
   });
   await openPage(page, "/", { width: 1280, height: 900 }, "light");
+  // The public site has no menu bar: the account is behind the corner button.
+  await page.getByRole("button", { name: "Open menu" }).click();
   await page.getByRole("button", { name: "Your settings" }).filter({ visible: true }).click();
   await expect(page.getByRole("heading", { name: "Display" })).toBeVisible();
   await page.waitForLoadState("networkidle");

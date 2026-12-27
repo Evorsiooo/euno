@@ -16,7 +16,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 /** The screens a listener may get. Every other folder under `features/` and `widgets/` is staff code, a new one too. */
 const PUBLIC_FEATURES = "account|auth|embed-player|home|player|replays|schedule-public|voice-listener";
-const PUBLIC_WIDGETS = "account-menu|auth-page|connect-page|embed|home|module-slot|on-air|player|replays|session-ended|shell-access";
+const PUBLIC_WIDGETS = "account-menu|auth-page|connect-page|embed|home|module-slot|on-air|player|public-page|replays|session-ended|shell-access";
 const STAFF_ONLY = new RegExp(`^app/(features/(?!(${PUBLIC_FEATURES})/)|widgets/(?!(${PUBLIC_WIDGETS})/))`);
 
 /** The module places a listener sees. A component in any other place is staff code. */
