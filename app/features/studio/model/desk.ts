@@ -11,13 +11,22 @@ import { screenTimings } from "../../../entities/station/timings";
 
 export const SEND_EVERY_MS = 500;
 
-export type DeskView = { readonly on: boolean; /** The decks are stopped and listeners are getting the last of the show. */ readonly ending: boolean; readonly state: StudioSnapshot; readonly tracks: DeskTracks; readonly positions: Readonly<Record<StudioDeckId, number>> };
+/** What the DJ's browser keeps of the desk across a reload of the same show: marks, and what the server does not send back. */
+export type DeskKept = { readonly hot: HotCues; readonly tracks: Readonly<Record<string, Pick<DeskTrack, "bpm" | "beatOffsetMs" | "coverUrl">>> };
+export type DeskStore = { readonly read: () => DeskKept | null; readonly write: (kept: DeskKept | null) => void };
+
+/** Places a DJ marked to jump back to, by track: kept in this browser for the length of the show. */
+export type HotCues = Readonly<Record<string, readonly (number | null)[]>>;
+export const HOT_CUES = 4;
+
+export type DeskView = { readonly on: boolean; readonly hot: HotCues; /** The decks are stopped and listeners are getting the last of the show. */ readonly ending: boolean; readonly state: StudioSnapshot; readonly tracks: DeskTracks; readonly positions: Readonly<Record<StudioDeckId, number>> };
 
 export type DeskDeps = {
   /** The station's pace for a moving fader, in ms. */
   readonly sendEveryMs?: () => number;
   /** Sends one command of the live show. */
   readonly send: (command: CommandBody) => Promise<boolean>;
+  readonly store?: DeskStore;
   /** Made at the DJ's first press on the desk, which is when a browser lets audio start. */
   readonly mix: () => DeskMix | null;
   /** How far behind the desk listeners run, in ms: the voice is held back to match. */
@@ -41,14 +50,19 @@ export function deskFromAnswer(body: unknown): { readonly snapshot: StudioSnapsh
 export function createDesk(deps: DeskDeps) {
   const now = deps.now ?? (() => Date.now());
   const listeners = new Set<() => void>();
-  let view: DeskView = { on: false, ending: false, state: createStudioSnapshot(), tracks: {}, positions: { A: 0, B: 0 } };
+  let view: DeskView = { on: false, hot: {}, ending: false, state: createStudioSnapshot(), tracks: {}, positions: { A: 0, B: 0 } };
   let mix: DeskMix | null = null;
   let timer: ReturnType<typeof setInterval> | undefined;
   /** By fader: the send that is waiting its turn. */
   const waiting = new Map<string, { command: CommandBody; timer: ReturnType<typeof setTimeout> }>();
 
+  const keep = (): void => {
+    const extras = Object.entries(view.tracks).map(([id, { bpm, beatOffsetMs, coverUrl }]) => [id, { bpm, beatOffsetMs, coverUrl }] as const);
+    deps.store?.write({ hot: view.hot, tracks: Object.fromEntries(extras) });
+  };
   const set = (next: Partial<DeskView>): void => {
     view = { ...view, ...next };
+    if (next.hot !== undefined || next.tracks !== undefined) keep();
     for (const listener of [...listeners]) listener();
   };
 
@@ -64,7 +78,9 @@ export function createDesk(deps: DeskDeps) {
   const look = (): void => {
     mix ??= deps.mix();
     mix?.update(view.state, view.tracks, now(), 1, true);
-    set({ positions: positions(view.state, view.tracks) });
+    const next = positions(view.state, view.tracks);
+    // A desk standing still is not drawn again.
+    if (next.A !== view.positions.A || next.B !== view.positions.B) set({ positions: next });
   };
 
   const apply = (command: CommandBody): void => {
@@ -134,6 +150,26 @@ export function createDesk(deps: DeskDeps) {
       if (still) set({ ending: false });
       return still;
     },
+    /** Loudness of a deck as the DJ's browser has it, `0` to `1` and over. */
+    level: (deck: StudioDeckId): number => (mix === null || !view.state.decks[deck].playing ? 0 : mix.level(deck)),
+    /** Hot cue `slot`: marks here when empty, else moves the deck there. A playing deck plays on from there. */
+    hotCue(deck: StudioDeckId, slot: number): void {
+      const id = view.state.decks[deck].trackId;
+      if (id === null) return;
+      const marks = view.hot[id] ?? Array<number | null>(HOT_CUES).fill(null);
+      const at = marks[slot] ?? null;
+      if (at === null) set({ hot: { ...view.hot, [id]: marks.map((mark, index) => (index === slot ? position(deck) : mark)) } });
+      else act({ type: "deck.seek", payload: { deckId: deck, positionMs: at } });
+    },
+    clearHotCue(deck: StudioDeckId, slot: number): void {
+      const id = view.state.decks[deck].trackId;
+      if (id === null) return;
+      set({ hot: { ...view.hot, [id]: (view.hot[id] ?? []).map((mark, index) => (index === slot ? null : mark)) } });
+    },
+    /** One move to a place, sent at once: a platter let go. */
+    jump(deck: StudioDeckId, positionMs: number): void {
+      if (view.state.decks[deck].trackId !== null) act({ type: "deck.seek", payload: { deckId: deck, positionMs: Math.max(0, Math.round(positionMs)) } });
+    },
     load(deck: StudioDeckId, id: string, track: DeskTrack, cueInMs: number): void {
       set({ tracks: { ...view.tracks, [id]: track } });
       act({ type: "deck.load", payload: { deckId: deck, trackId: id, cueInMs } });
@@ -171,7 +207,9 @@ export function createDesk(deps: DeskDeps) {
     /** After a reload: the desk as listeners will have it, moved back to the DJ's own time. */
     restore(snapshot: StudioSnapshot, tracks: DeskTracks): void {
       const back = (id: StudioDeckId) => ({ ...snapshot.decks[id], positionAtUtcMs: Math.max(0, snapshot.decks[id].positionAtUtcMs - deps.delayMs()) });
-      set({ on: true, tracks, state: { ...snapshot, decks: { A: back("A"), B: back("B") } } });
+      const kept = deps.store?.read() ?? null;
+      const known = Object.fromEntries(Object.entries(tracks).map(([id, track]) => [id, { ...kept?.tracks[id], ...track }]));
+      set({ on: true, hot: kept?.hot ?? {}, tracks: known, state: { ...snapshot, decks: { A: back("A"), B: back("B") } } });
       run(true);
     },
     /** The show is over: the decks are emptied. */
@@ -180,7 +218,8 @@ export function createDesk(deps: DeskDeps) {
       waiting.clear();
       run(false);
       mix?.stop();
-      set({ on: false, ending: false, state: createStudioSnapshot(), tracks: {}, positions: { A: 0, B: 0 } });
+      set({ on: false, hot: {}, ending: false, state: createStudioSnapshot(), tracks: {}, positions: { A: 0, B: 0 } });
+      deps.store?.write(null);
     },
   };
 }

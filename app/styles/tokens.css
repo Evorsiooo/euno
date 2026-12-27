@@ -80,6 +80,11 @@
   --color-error-fg: light-dark(oklch(99% 0 0deg), oklch(18% 0.03 25deg));
   --color-error-soft: light-dark(oklch(95% 0.03 25deg), oklch(29% 0.06 25deg));
 
+  /* The DJ desk's waveforms: which part of the sound a bar is. Decoration only, never the sole signal. */
+  --color-wave-low: light-dark(oklch(58% 0.19 35deg), oklch(66% 0.2 35deg));
+  --color-wave-mid: light-dark(oklch(68% 0.16 75deg), oklch(80% 0.16 75deg));
+  --color-wave-high: light-dark(oklch(60% 0.13 240deg), oklch(86% 0.07 240deg));
+
   /* Type: two bundled sans faces as in the reference panel: DM Sans for text and Bricolage Grotesque for headings (both SIL Open Font License 1.1), with a system fallback. See design guide section 11. Five tiers with
      deliberate jumps in size and line height. These are the sizes on touch screens and public pages; Admin and Studio with a mouse get smaller ones (end of this file). */
   --font-sans: "DM Sans Variable", system-ui, -apple-system, "Segoe UI", "Roboto", "Helvetica Neue", sans-serif;

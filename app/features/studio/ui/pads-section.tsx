@@ -52,7 +52,14 @@ function NoJingles({ isAdmin }: { isAdmin: boolean }) {
 }
 
 /** The jingle pads of a live show. */
-export function PadsSection({ isAdmin }: { isAdmin: boolean }) {
+/** When listeners hear a jingle: a warning if late, above or below the pads, else a quiet line below them. */
+function Timing({ unheard, first, last = false }: { unheard: boolean; first: boolean; last?: boolean }) {
+  if (unheard) return first ? <Notice tone="warn">Without live voice, listeners hear the pads a few seconds late.</Notice> : null;
+  return last ? <p className="text-caption text-fg-muted">Listeners hear a jingle as you press it.</p> : null;
+}
+
+/** `noticeLast`: where there is little height, the pads come before the words about them. */
+export function PadsSection({ isAdmin, noticeLast = false }: { isAdmin: boolean; noticeLast?: boolean }) {
   const { pads, jingles, failed, refused, playing, retry, press, assign } = usePads();
   const voice = useDjVoice();
   // Read so the notice follows the microphone: there is no mix without one.
@@ -61,7 +68,7 @@ export function PadsSection({ isAdmin }: { isAdmin: boolean }) {
   const unheard = !airMix.mixed() || voice.status !== "live" || voice.listenersPaused;
   return (
     <Panel title="Jingle pads">
-      {unheard ? <Notice tone="warn">Without live voice, listeners hear the pads a few seconds late.</Notice> : null}
+      <Timing unheard={unheard} first={!noticeLast} />
       {failed ? (
         <ErrorState compact title="Could not load the jingles" action={<Button onClick={retry}>Try again</Button>}>
           Your microphone still works.
@@ -91,7 +98,7 @@ export function PadsSection({ isAdmin }: { isAdmin: boolean }) {
           </div>
         </>
       )}
-      {unheard ? null : <p className="text-caption text-fg-muted">Listeners hear a jingle as you press it.</p>}
+      <Timing unheard={unheard} first={noticeLast} last />
     </Panel>
   );
 }

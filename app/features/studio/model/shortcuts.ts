@@ -78,7 +78,8 @@ export function isForSomethingElse(event: Pick<KeyboardEvent, "ctrlKey" | "metaK
   if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.defaultPrevented) return true;
   const target = event.target;
   if (!(target instanceof Element)) return false;
-  return target.closest("input, select, textarea, [contenteditable], [role=dialog], [role=alertdialog]") !== null;
+  // A focused mixer slider uses only arrows, Page, Home and End, so letters and digits still work there.
+  return target.closest("input:not([type=range]), select, textarea, [contenteditable], [role=dialog], [role=alertdialog]") !== null;
 }
 
 /**
