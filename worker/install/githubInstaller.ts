@@ -7,7 +7,7 @@ import type { CheckedModule } from "../../core/install/moduleFiles";
 import { SourceHostError, type Database, type SourceHost, type SourceTreeEntry } from "../../platform/contracts";
 import { logError } from "../http/log";
 import { CHECK_WORKFLOW, planRelease, type Plan, type PlannedFile } from "./githubPlan";
-import type { Installer, RunningBuild } from "../../core/install/installer";
+import { isLive, type Installer, type RunningBuild } from "../../core/install/installer";
 import { createJobStore } from "./jobStore";
 
 export interface InstallTuning {
@@ -172,8 +172,7 @@ export function createGitHubInstaller(options: GitHubInstallerOptions): Installe
   /** Built and running: nothing else says so, so the running build is looked at. */
   function seen(job: InstallJob): InstallJob {
     if (job.stage !== "building") return job;
-    const live = job.kind === "update" ? running.version === job.target : running.modules.has(job.target) && (job.targetVersion === null || running.modules.get(job.target) === job.targetVersion);
-    return live ? { ...job, stage: "done" } : job;
+    return isLive(running, job) ? { ...job, stage: "done" } : job;
   }
 
   /** Nothing is left open on the repository by an install that stopped. */

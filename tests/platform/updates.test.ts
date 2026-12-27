@@ -36,43 +36,59 @@ describe("versions", () => {
   });
 });
 
-const answer = { tag_name: "v1.2.0", name: "Summer", body: "x".repeat(300), html_url: "https://github.com/o/r/releases/tag/v1.2.0", published_at: "2026-10-01T00:00:00Z", draft: false, prerelease: false };
-const feed = (respond: () => Response | Promise<Response>, repository = "o/r") => {
-  const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(respond()));
-  return { fetchFn, latest: () => new GitHubReleaseFeed({ repository, timeoutMs: 1000, maxNotesLength: 100, fetch: fetchFn }).latest() };
+const page = "https://github.com/o/r/releases/tag/v1.2.0";
+const redirect = (to: string) => new Response(null, { status: 302, headers: { location: to } });
+const entry = (tag: string, title: string, content: string) =>
+  `<entry><updated>2026-10-01T00:00:00Z</updated><link rel="alternate" type="text/html" href="https://github.com/o/r/releases/tag/${tag}"/><title>${title}</title><content type="html">${content}</content></entry>`;
+const html =
+  '&lt;p&gt;A calmer look &amp;amp; feel.&lt;/p&gt;\n&lt;ul&gt;\n&lt;li&gt;&lt;strong&gt;Faster&lt;/strong&gt; start, &lt;a href="https://example.com/x" rel="nofollow"&gt;read&lt;/a&gt;&lt;/li&gt;\n&lt;li&gt;It&amp;#39;s &lt;code&gt;new&lt;/code&gt;&lt;/li&gt;\n&lt;/ul&gt;';
+const atom = `<feed>${entry("v1.2.0-rc.1", "Trial", "")}${entry("v1.2.0", "Summer &amp; sun", html)}</feed>`;
+const github = (url: string): Response => (url.endsWith(".atom") ? new Response(atom) : redirect(page));
+const feed = (respond: (url: string) => Response | Promise<Response>, repository = "o/r", maxNotesLength = 1_000) => {
+  const fetchFn = vi.fn<typeof fetch>((url) => Promise.resolve(respond(url as string)));
+  return { fetchFn, latest: () => new GitHubReleaseFeed({ repository, timeoutMs: 1000, maxNotesLength, fetch: fetchFn }).latest() };
 };
 
 describe("GitHubReleaseFeed", () => {
-  it("asks only for the latest release, with nothing about the station, and cuts long notes", async () => {
-    const t = feed(() => Response.json(answer));
-    expect(await t.latest()).toEqual({ version: "1.2.0", name: "Summer", notes: "x".repeat(100), url: answer.html_url, publishedAtUtcMs: Date.parse(answer.published_at) });
-    const [url, init] = t.fetchFn.mock.calls[0] ?? [];
-    expect(url).toBe("https://api.github.com/repos/o/r/releases/latest");
-    expect(init).toMatchObject({ method: "GET", credentials: "omit", redirect: "manual", headers: { "user-agent": "euno-update-check" } });
-    expect(Object.keys((init?.headers ?? {}) as Record<string, string>)).toEqual(["accept", "user-agent"]);
+  it("reads the latest release from GitHub's pages, not its limited API, with nothing about the station", async () => {
+    const t = feed(github);
+    expect(await t.latest()).toEqual({
+      version: "1.2.0",
+      name: "Summer & sun",
+      notes: "A calmer look & feel.\n\n- **Faster** start, [read](https://example.com/x)\n- It's `new`",
+      url: page,
+      publishedAtUtcMs: Date.parse("2026-10-01T00:00:00Z"),
+    });
+    expect(t.fetchFn.mock.calls.map(([url]) => url)).toEqual(["https://github.com/o/r/releases/latest", "https://github.com/o/r/releases.atom"]);
+    for (const [, init] of t.fetchFn.mock.calls) {
+      expect(init).toMatchObject({ method: "GET", credentials: "omit", redirect: "manual" });
+      expect(init?.headers).toEqual({ "user-agent": "euno-update-check" });
+    }
   });
 
-  it("says there is no release yet when GitHub answers 404", async () => {
+  it("cuts long notes, and still names a release the feed no longer lists", async () => {
+    expect(await feed(github, "o/r", 8).latest()).toMatchObject({ notes: "A calmer" });
+    expect(await feed((url) => (url.endsWith(".atom") ? new Response("<feed></feed>") : redirect(page))).latest()).toMatchObject({ name: "v1.2.0", notes: "", publishedAtUtcMs: 0 });
+  });
+
+  it("says there is no release yet when there is none", async () => {
+    expect(await feed(() => redirect("https://github.com/o/r/releases")).latest()).toBe("none");
     expect(await feed(() => new Response("none", { status: 404 })).latest()).toBe("none");
   });
 
   it("gives null for every kind of failure or unusable release", async () => {
-    const bad: readonly (() => Response | Promise<Response>)[] = [
+    const bad: readonly ((url: string) => Response | Promise<Response>)[] = [
       () => new Response("no", { status: 403 }),
       () => new Response("slow down", { status: 429 }),
-      () => new Response(null, { status: 302, headers: { location: "https://example.com/" } }),
-      () => new Response("not json", { status: 200 }),
-      () => Response.json({ nothing: true }),
-      () => Response.json({ ...answer, draft: true }),
-      () => Response.json({ ...answer, prerelease: true }),
-      () => Response.json({ ...answer, tag_name: "v1.2.0-rc.1" }),
-      () => Response.json({ ...answer, tag_name: "nightly" }),
-      () => Response.json({ ...answer, html_url: "http://example.com" }),
-      () => Response.json({ ...answer, html_url: "javascript:alert(1)" }),
+      () => new Response("a page", { status: 200 }),
+      () => redirect("https://example.com/"),
+      () => redirect("https://github.com/o/r/releases/tag/nightly"),
+      () => redirect("https://github.com/o/r/releases/tag/v1.2.0-rc.1"),
+      (url) => (url.endsWith(".atom") ? new Response("slow down", { status: 429 }) : redirect(page)),
       () => Promise.reject(new Error("offline")),
     ];
     for (const respond of bad) expect(await feed(respond).latest()).toBeNull();
-    const t = feed(() => Response.json(answer), "not a repository");
+    const t = feed(github, "not a repository");
     expect(await t.latest()).toBeNull();
     expect(t.fetchFn).not.toHaveBeenCalled();
   });

@@ -1,3 +1,4 @@
+import { isNewer } from "../updates/semver";
 import type { InstallJob, InstallReason } from "./job";
 import type { CheckedModule } from "./moduleFiles";
 
@@ -25,6 +26,17 @@ export interface Later {
   in(seconds: number): Promise<void>;
   /** What to run. It answers in how many seconds to run once more, or null when there is nothing left to do. */
   runs(task: () => Promise<number | null>): void;
+}
+
+/**
+ * The build holds what the install was for: that version, or a newer one (the copy may have moved on since, by hand or
+ * by a later deploy).
+ */
+export function isLive(running: RunningBuild, job: InstallJob): boolean {
+  const version = job.kind === "update" ? running.version : running.modules.get(job.target);
+  const wanted = job.kind === "update" ? job.target : job.targetVersion;
+  if (version === undefined) return false;
+  return wanted === null || version === wanted || isNewer(version, wanted);
 }
 
 /** The module versions this build holds, to see that an install is live. */

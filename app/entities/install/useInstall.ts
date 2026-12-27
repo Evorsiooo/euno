@@ -36,7 +36,11 @@ export type StartProblem = string | null;
 async function start(path: string, body: unknown): Promise<StartProblem> {
   const reply = await send("POST", path, body, new AbortController().signal);
   if (reply?.status === 200) return null;
-  if (reply?.status === 409) return field(field(reply.body, "error"), "code") === "CHANGED" ? "The update changed. Reload the page." : "Another install is still going.";
+  if (reply?.status === 409) {
+    const code = field(field(reply.body, "error"), "code");
+    if (code === "UNCHECKED") return "Could not check for updates right now. Try again.";
+    return code === "CHANGED" ? "The update changed. Reload the page." : "Another install is still going.";
+  }
   const message = reply?.status === 400 || reply?.status === 403 ? field(field(reply.body, "error"), "message") : null;
   return typeof message === "string" ? message : "Could not start it. Try again.";
 }
