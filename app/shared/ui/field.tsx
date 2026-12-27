@@ -31,7 +31,7 @@ export function TextField({ label, hideLabel = false, hint, error, className, li
         {search ? <Icon name="search" className="pointer-events-none absolute left-2.5 size-4 text-fg-muted" /> : null}
         <Field.Control
           className={cx(
-            "min-h-touch w-full min-w-0 rounded-control border border-line-strong bg-surface text-body text-fg data-invalid:border-error data-disabled:opacity-50",
+            "min-h-touch w-full min-w-0 field-box rounded-control border border-edge bg-surface text-body text-fg data-invalid:border-error data-disabled:opacity-50",
             search ? "pr-2.5 pl-8" : "px-2.5",
             lines === undefined ? undefined : "py-2",
           )}

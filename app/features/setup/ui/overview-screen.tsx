@@ -1,4 +1,4 @@
-import { Guided } from "../../../entities/guides/guide";
+import { Explained, Guided } from "../../../entities/guides/guide";
 import { useState, type MouseEvent, type ReactNode } from "react";
 import { Button } from "../../../shared/ui/button";
 import { Icon } from "../../../shared/ui/icons";
@@ -84,11 +84,15 @@ export function OverviewScreen({ onNavigate, notice, station }: { onNavigate: (p
         }
       />
       <div className="min-w-0 px-3 py-6 tablet:px-5">
-        <Guided titles={["Finish the checklist", "Set up live voice", "Use your own web address"]}>
-          <div className="mx-auto flex w-full max-w-190 min-w-0 flex-col gap-7">
-            <Body state={state} reload={reload} showDone={showDone} onNavigate={onNavigate} />
-            {notice}
-            {station}
+        <Guided>
+          <div className="overview-columns w-full max-w-300 min-w-0">
+            <Explained name="the setup steps" pieces={[{ title: "Finish the checklist" }]} also={["Set up live voice", "Use your own web address"]}>
+              <Body state={state} reload={reload} showDone={showDone} onNavigate={onNavigate} />
+            </Explained>
+            <div className="flex min-w-0 flex-col gap-7">
+              {notice}
+              {station}
+            </div>
           </div>
         </Guided>
       </div>

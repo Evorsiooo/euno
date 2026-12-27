@@ -107,14 +107,14 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
       </Slot>
       <div className="flex min-w-0 flex-1">
         {view === "public" ? null : (
-          <aside className="sticky top-under-onair hidden h-under-onair w-55 shrink-0 flex-col overflow-y-auto border-r border-side-line bg-side tablet:flex">
-            <div data-testid="brand-row" className="flex min-h-bar shrink-0 items-center gap-2 border-b border-side-line px-4 py-2">
+          <aside className="sticky top-under-onair hidden h-under-onair w-55 shrink-0 flex-col overflow-y-auto border-r border-line bg-side tablet:flex">
+            <div data-testid="brand-row" className="flex min-h-bar shrink-0 items-center gap-2 px-4 py-2">
               <StationBrand station={station} />
             </div>
             <div className="flex-1">
               <ShellNav shell={view} pathname={pathname} />
             </div>
-            <Slot id="shell.account" className="border-t border-side-line p-2">
+            <Slot id="shell.account" className="border-t border-line p-2">
               <AccountMenu settingsExtra={ownSettings} onNavigate={navigate} current={view} />
             </Slot>
           </aside>
@@ -123,7 +123,7 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
           {view === "public" ? (
             <PublicHeader brand={<StationBrand station={station} />} menu={menuOf(view, filled)} pathname={pathname} menuButton={drawer} account={<AccountMenu settingsExtra={ownSettings} onNavigate={navigate} compact row />} />
           ) : (
-            <header className="flex min-w-0 items-center gap-3 border-b border-side-line bg-side px-2 py-1 tablet:hidden">
+            <header className="flex min-w-0 items-center gap-3 border-b border-line bg-side px-2 py-1 tablet:hidden">
               {drawer}
               <StationBrand station={station} />
             </header>

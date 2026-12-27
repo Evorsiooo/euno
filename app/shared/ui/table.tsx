@@ -6,14 +6,15 @@ import { cx } from "./cx";
  * and columns that do not fit a phone are hidden (`PHONE_HIDDEN`).
  *
  * Edge-to-edge table for lists (at least 28 rem wide, so on a phone it scrolls sideways in its own wrapper rather than squeezing columns) (songs, users, logs). The page region around it supplies the width; it scrolls
- * sideways on narrow screens instead of the page doing so. Rows separate by one thin line, the header row is
+ * sideways on narrow screens instead of the page doing so. On a wide screen it stops at 75 rem, so the last column of a row
+ * is not a screen away from its name. Rows separate by one thin line, the header row is
  * tinted (it does not stay pinned: a pinned header needs the screen to scroll the table itself, a screen job), and rows tint on hover. No outer frame, no stacked borders.
  */
 export function Table({ className, label, columns, ...rest }: ComponentProps<"table"> & { label: string; columns?: "fixed" }) {
   if (columns === "fixed") {
     // Columns are set by the header and nothing scrolls sideways, so the header row can stay under the page bar.
     return (
-      <div role="region" aria-label={label} className="min-w-0">
+      <div role="region" aria-label={label} className="max-w-300 min-w-0">
         <table className={cx("w-full table-fixed border-collapse text-left text-body desktop:*:first:sticky desktop:*:first:top-below-bar desktop:*:first:z-1", className)} {...rest} />
       </div>
     );
@@ -21,7 +22,7 @@ export function Table({ className, label, columns, ...rest }: ComponentProps<"ta
   return (
     // The wrapper can scroll sideways, so it takes keyboard focus (arrow keys then scroll it) in every browser, not only
     // in the ones that do this by themselves, and it has a name so a screen reader says what the region is (WCAG 2.1.1).
-    <div role="region" aria-label={label} tabIndex={0} className="relative min-w-0 overflow-x-auto">
+    <div role="region" aria-label={label} tabIndex={0} className="relative max-w-300 min-w-0 overflow-x-auto">
       <table className={cx("w-full min-w-table border-collapse text-left text-body", className)} {...rest} />
     </div>
   );

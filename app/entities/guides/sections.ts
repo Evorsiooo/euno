@@ -14,7 +14,18 @@ export function sectionOf(markdown: string, title: string): string {
   return (to === -1 ? rest : rest.slice(0, to)).join("\n").trim();
 }
 
-/** A section of the setup guide with the reader's own address in it. */
-export function guideText(title: string, origin: string): string {
-  return sectionOf(setup, title).replaceAll(EXAMPLE, origin);
+/** The text under `### part` inside a section. "" gives what comes before the first such heading. */
+export function partOf(section: string, part: string): string {
+  const lines = section.split("\n");
+  const from = part === "" ? -1 : lines.indexOf(`### ${part}`);
+  if (part !== "" && from === -1) return "";
+  const rest = lines.slice(from + 1);
+  const to = rest.findIndex((line) => line.startsWith("### "));
+  return [...(part === "" ? [] : [lines[from]!]), ...(to === -1 ? rest : rest.slice(0, to))].join("\n").trim();
+}
+
+/** A section of the setup guide, or one part of it, with the reader's own address in it. */
+export function guideText(title: string, origin: string, part?: string): string {
+  const section = sectionOf(setup, title);
+  return (part === undefined ? section : partOf(section, part)).replaceAll(EXAMPLE, origin);
 }

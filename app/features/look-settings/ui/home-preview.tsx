@@ -55,7 +55,7 @@ export function HomePreview({ look, mode }: { look: Appearance; mode: ThemeMode 
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <p className="text-label font-semibold text-fg">Preview of the public Home</p>
-      <div role="region" aria-label="Preview, scrolls" tabIndex={0} className="h-140 w-full max-w-97 overflow-y-auto rounded-control border border-line bg-canvas">
+      <div role="region" aria-label="Preview, scrolls" tabIndex={0} className="home-preview w-full overflow-y-auto rounded-control border border-line bg-canvas">
         <iframe ref={frame} src="/" title="Preview of the public Home" inert tabIndex={-1} onLoad={() => setLoaded((n) => n + 1)} className="block h-full w-full" />
       </div>
     </div>

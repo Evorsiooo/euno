@@ -92,7 +92,7 @@ function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults:
   return (
     <form onSubmit={submit} className="flex max-w-180 min-w-0 flex-col" aria-label="Homepage">
       <Section title="Blocks" description="Switch a block on or off and put them in the order visitors see.">
-        <ul aria-label="Homepage blocks" className="flex min-w-0 flex-col">
+        <ul aria-label="Homepage blocks" className="flex max-w-120 min-w-0 flex-col">
           {draft.blocks.map((block, index) => (
             <BlockRow
               key={block.id}
