@@ -234,7 +234,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
 ### Security & Trust Boundaries
 - **AuthN != AuthZ & secure-by-default routes:** Every protected endpoint must verify *both* who the caller is and whether they own or hold permission for the specific target resource/action. Define all API endpoints through the typed route builder (requiring explicit auth policy, authorization, rate limit, and input schema)—never raw unguarded framework routes.
 - **Untrusted client boundary:** Validate input schemas, types, bounds, and state transitions server-side. Derive identity, timestamps, and permissions from trusted server/session context — never from client payloads.
-- **Injection & secret hygiene:** Use parameterized queries and safe output encoding strictly; never interpolate untrusted strings into queries, commands, or markup. Keep privileged keys and secrets strictly out of client-reachable bundles, logs, and default fallbacks.
+- **Injection & secret hygiene:** Use parameterized queries and safe output encoding strictly; never interpolate untrusted strings into queries, commands, or markup. Keep privileged keys and secrets strictly out of client-reachable bundles, logs, and default fallbacks. One exception: a single Node server writes its one-time setup code to its own log while no admin exists (ADR 0004, decision 4).
 - **Abuse & rate protection:** Gate public write/mutation/upload endpoints with global rate/quota protections so a single abusive client cannot exhaust free-tier resources.
 - **Sanitized errors:** Return stable, safe, human-usable error codes externally; log full structured diagnostics internally with secrets and sensitive user data redacted.
 

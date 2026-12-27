@@ -49,13 +49,13 @@ export function Dialog({ trigger, open, onOpenChange, title, description, closeL
               <BaseDialog.Close render={<IconButton label={closeLabel} icon="close" />} />
             </div>
             <div className="flex min-h-0 flex-1 flex-col desktop:flex-row">
-            {aside === undefined ? null : <div className="order-2 flex min-h-0 shrink-0 flex-col px-3 pb-3 tablet:px-5 desktop:order-1 desktop:w-80 desktop:py-5 desktop:pr-0">{aside}</div>}
-            <div className="order-1 flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-3 tablet:p-5 desktop:order-2">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-3 tablet:p-5">
               {description === undefined ? null : (
                 <BaseDialog.Description className={BODY}>{description}</BaseDialog.Description>
               )}
               {children}
             </div>
+            {aside === undefined ? null : <div className="flex min-h-0 shrink-0 flex-col px-3 pb-3 tablet:px-5 desktop:order-first desktop:w-80 desktop:py-5 desktop:pr-0">{aside}</div>}
             </div>
             {footer === undefined ? null : <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line px-3 py-3 tablet:px-5">{footer}</div>}
           </BaseDialog.Popup>

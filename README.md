@@ -47,7 +47,7 @@ Open the address it prints, go to `/setup` and create the first admin with your 
   [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Evorsiooo/euno)
 
   Then [create your first admin](docs/setup.md#create-the-first-admin).
-- **Your own server**, with Docker and HTTPS: `DOMAIN=radio.example.com docker compose up -d` ([steps](docs/setup.md#put-it-online-on-your-own-server)).
+- **Your own server**, with Docker and HTTPS: [four lines to type](docs/setup.md#put-it-online-on-your-own-server).
 
 ## For developers: deploy by hand
 

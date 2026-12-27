@@ -28,8 +28,10 @@ test("opening the guide beside a page moves no field", async ({ page }) => {
   expect(panel.x).toBeGreaterThanOrEqual(before!.x + before!.width);
   // The rule to paste carries this station's own address.
   await expect(guide(page)).toContainText(new URL(page.url()).origin);
+  await page.getByRole("button", { name: "Close guide" }).focus();
   await page.keyboard.press("Escape");
   await expect(guide(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "How to set this up" })).toBeFocused();
 });
 
 test("on a phone every field can be scrolled above the guide", async ({ page }) => {

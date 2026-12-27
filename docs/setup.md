@@ -1,13 +1,13 @@
 # Set up your station
 
-This guide goes from nothing to a station on air. You do not need to write code. The same text opens inside your station, on the pages it is about.
+This guide goes from nothing to a station on air. Setting it up needs no code. The same text opens inside your station, on the pages it is about.
 
 Choose where your station will live:
 
 - **Cloudflare** (recommended): free to start, nothing to install, all in your web browser.
 - **Your own server**: a rented or home computer that runs Docker.
 
-Cloudflare, your own server and the outside services below change their screens now and then. If a button is not where this guide says, their own help pages are linked at each step.
+The steps at Cloudflare and other companies come from their own help pages, read on 2026-12-27 and linked at each step. Their screens change now and then.
 
 ## Put it online with Cloudflare
 
@@ -28,23 +28,30 @@ First think of a **setup code**: any private text, long enough that nobody would
 
 You need a server with [Docker](https://docs.docker.com/engine/install/) and a domain name (such as `radio.example.com`) whose DNS points to it. Ports 80 and 443 must be open. HTTPS is set up for you ([how Caddy does it](https://caddyserver.com/docs/automatic-https)); without HTTPS you cannot sign in.
 
-On the server, run these three lines. Put your own domain in the last one.
+On the server, run these lines. Put your own domain in the third one. If Docker says "permission denied", put `sudo` in front of the `docker` lines.
 
 ```bash
 git clone https://github.com/Evorsiooo/euno.git
 cd euno
-DOMAIN=radio.example.com docker compose up -d
+echo "DOMAIN=radio.example.com" > .env
+docker compose up -d
 ```
 
 The first run takes a few minutes. Then read your setup code:
 
 ```bash
-docker compose logs euno
+docker compose logs euno | grep "setup code"
 ```
 
-Look for the line that starts with `euno: setup code`. To choose the code yourself instead, add `SETUP_CODE=your-private-text` in front of `docker compose`.
+A new code is made at each start until an admin exists, so use the **last** line. To choose the code yourself instead, add a line `SETUP_CODE=your-private-text` to the `.env` file and run `docker compose up -d` again. A server at home also needs your router to send ports 80 and 443 to it.
 
-Your music and database are kept in a Docker volume named `euno-data`. Back it up.
+Your music and database are kept in a Docker volume named `euno-data`. To save a copy of it into the folder you are in:
+
+```bash
+docker compose stop euno
+docker run --rm -v euno-data:/data -v "$PWD":/backup alpine tar czf /backup/euno-backup.tar.gz -C /data .
+docker compose start euno
+```
 
 ## Create the first admin
 
@@ -66,7 +73,7 @@ After you sign in, the **Overview** page lists what is left. Each step ticks its
 
 ## Name your station
 
-Type your station's name and tagline, and pick your time zone. Show times on the schedule use this zone. Listeners see the name on every page. The logo can wait.
+Type your station's name and tagline, and pick your time zone. Show times on the schedule use this zone. Listeners see the name on every page. Then press **Save changes**. The logo can wait.
 
 ## Add storage for your music
 
@@ -86,8 +93,8 @@ A bucket is your folder.
 Listeners download music from this address.
 
 1. Open your bucket, then **Settings**.
-2. If your domain is in Cloudflare: under **Custom Domains** press **Add** and type a name such as `media.example.com`.
-3. No domain: under **Public Development URL** press **Enable**. Cloudflare limits this address and means it for trying things out, not for a real audience ([Cloudflare's guide](https://developers.cloudflare.com/r2/buckets/public-buckets/)).
+2. If your domain is in Cloudflare: under **Custom Domains** press **Add**, type a name such as `media.example.com`, then **Continue** and **Connect Domain**.
+3. No domain: under **Public Development URL** press **Enable** and type `allow` to confirm. Cloudflare limits this address and means it for trying things out, not for a real audience ([Cloudflare's guide](https://developers.cloudflare.com/r2/buckets/public-buckets/)).
 4. Copy the address, starting with `https://`.
 
 ### 3. Let your station use it
@@ -101,7 +108,7 @@ A browser blocks your site from the bucket until the bucket says it is allowed. 
 [{ "AllowedOrigins": ["https://your-site.example"], "AllowedMethods": ["GET", "PUT"], "AllowedHeaders": ["content-type", "if-none-match", "range"] }]
 ```
 
-If your station later moves to another address, change the address in the rule too.
+The rule must hold your station's own address. The copy shown inside your station already has it. If your station later moves, change the rule too.
 
 ### 4. Make a key
 
@@ -121,23 +128,23 @@ In your station open **Settings**, **Storage**, and press **Add storage**. Choos
 - **Public address**: the address from step 2.
 - **Access key ID** and **Secret access key**: from step 4.
 
-For another company, choose **Other S3 storage** and copy the service address and region from their help pages.
+For another company, or an R2 bucket kept in a special region (such as the EU), choose **Other S3 storage** and copy the service address and region from their help pages.
 
-Then press **Test connection**, upload one song in the Library and press Play on it. If it does not play, check the public address and the CORS rule.
+Then press **Test connection**, upload one song in the **Library**, open it and press **Preview**. If it does not play, check the public address and the CORS rule.
 
 ## Choose your limits
 
-Free plans stop or charge after a certain use each month. Tick the free plans you use (or **Select all free plans**) and confirm. Euno then counts its own use and warns you early. The numbers Euno counts can differ from your provider's figures.
+Free plans stop or charge after a certain use each month. Tick the free plans you use (or **Select all free plans**) and press **Use these limits**. Euno then counts its own use and warns you early. The numbers Euno counts can differ from your provider's figures.
 
 ## Make a fallback playlist
 
 1. Upload some tracks in the **Library** first.
-2. Open **Playlists**, make one, and choose the kind **Fallback**.
-3. Add at least one track. Add many, so listeners do not hear the same songs too often.
+2. Open **Playlists**, press **New playlist**, give it a name and set **How it plays** to **Fallback**.
+3. Save it, then add at least one track. Add many, so listeners do not hear the same songs too often.
 
 ## Set up live voice
 
-Without this, music plays but nobody can talk on air. Set up one service. You can add more: when the first runs low, the station moves to the next. In your station open **Settings**, **Voice**, open a service, and type its details.
+Without this, music plays but nobody can talk on air. Set up one service. You can add more: when the first runs low, the station moves to the next. In your station open **Settings**, **Voice**, open a service, type its details and press **Save changes**.
 
 None of these has been tried by Euno on a real account yet.
 
@@ -150,14 +157,14 @@ None of these has been tried by Euno on a real account yet.
 ### LiveKit
 
 1. Make a project at [LiveKit Cloud](https://cloud.livekit.io/).
-2. In the project's settings, create an API key. Copy the key and the secret; the secret is shown only once.
+2. Create an API key for that project. Copy the key and the secret; the secret is shown only once ([LiveKit's guide](https://docs.livekit.io/reference/api/projects/keys/)).
 3. Copy the project address that starts with `wss://`.
 4. Paste all three under **LiveKit voice**.
 
 ### Cloudflare
 
 1. In the Cloudflare dashboard open **RealtimeKit** and press **Create App** ([Cloudflare's guide](https://developers.cloudflare.com/realtime/realtimekit/quickstart/)). Copy the app's ID.
-2. In the app's preset editor, make four presets of the **Audio** type, one each for the host, a co-host, a guest and a listener. Hosts, co-hosts and guests may speak; listeners only listen.
+2. A new app comes with ready-made presets (sets of permissions). In the preset editor, make four of the **Audio** type, one each for the host, a co-host, a guest and a listener ([Cloudflare's guide](https://developers.cloudflare.com/realtime/realtimekit/concepts/preset/)). Hosts, co-hosts and guests may speak; listeners only listen.
 3. Make an API token with the permission **Realtime Admin** ([Cloudflare's guide](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/)).
 4. Copy your account ID (press Ctrl+K, type "Copy account ID").
 5. Paste the account ID, app ID, token and the four preset names under **Cloudflare voice**.
@@ -175,26 +182,46 @@ This is optional. It stops automated programs from guessing passwords. It uses C
 
 1. In the Cloudflare dashboard open **Turnstile** and press **Add widget**.
 2. Give it a name, add your station's address under hostnames, keep the mode **Managed**, and create it ([Cloudflare's guide](https://developers.cloudflare.com/turnstile/get-started/widget-management/dashboard/)).
-3. In your station open **Settings**, **Advanced**, **Bot check**. Paste the **Site key** and **Secret key** and type your password.
-4. Then, on the same page, open **Security** and switch the bot check on.
+3. In your station open **Settings**, **Advanced**, **Bot check**. Paste the **Site key** and **Secret key**, type your password and press **Save changes**.
+4. Then, on the same page, open **Security**, switch the bot check on and press **Save changes**.
 
-If wrong keys ever lock you out, set `BOT_CHECK` to `off` where your setup code is set, sign in, fix the keys, then remove it.
+If wrong keys ever lock you out: on your own server add the line `BOT_CHECK=off` to the `.env` file and run `docker compose up -d`; on Cloudflare add a variable named `BOT_CHECK` with the value `off`, the same way as the setup code. Sign in, fix the keys, then remove it.
 
 ## Sign in with another account
 
 This is optional, and only useful if your people already have accounts somewhere (an "OAuth" or "OpenID Connect" provider).
 
 1. At that provider, register your station and give this return address: `https://your-site.example/api/auth/external/callback`.
-2. In your station open **Settings**, **Advanced**, **Sign in with another account**. Type the client ID and secret they give you, and either the issuer address or the three addresses.
+2. In your station open **Settings**, **Advanced**, **Sign in with another account**. Type the client ID and secret they give you, either the issuer address or the three addresses, and your password. Press **Save changes**.
 3. To decide who becomes an admin or DJ, name the field that holds a person's role and the values that count.
 
 ## Keep your station up to date
 
-Admin shows **Update available** when there is a new version. Follow [sync your repo](https://github.com/Evorsiooo/euno/blob/main/docs/sync-your-repo.md).
+Admin shows **Update available** when there is a new version. On your own server with Docker, run these in the `euno` folder, with the version the notice names:
+
+```bash
+git fetch --tags
+git checkout v1.2.3
+docker compose up -d --build
+```
+
+For Cloudflare and other setups, follow [sync your repo](https://github.com/Evorsiooo/euno/blob/main/docs/sync-your-repo.md).
 
 ## If something does not work
 
-- **The setup code is refused:** check you typed it exactly, and that no admin exists yet.
-- **You forgot your password:** another admin can give you a reset code. If there is no other admin, see [decision 4](https://github.com/Evorsiooo/euno/blob/main/docs/decisions/0004-control-plane-concurrency-and-auth.md).
+- **The setup code is refused:** check you typed it exactly, that it is the newest one, and that no admin exists yet.
+- **You forgot your password:** another admin can give you a reset code. With no other admin, see "Lost the only admin".
 - **A track uploads but does not play:** check the storage's public address and CORS rule.
 - **Settings read at start**, for people who run the server: [the full list](https://github.com/Evorsiooo/euno/blob/main/docs/architecture/multi-host.md).
+
+## Lost the only admin
+
+This removes the admin accounts, so you can create a new one at `/setup`. Your music and settings stay.
+
+- **Cloudflare:** in the dashboard open your database (**D1**, `euno-db`), then **Console**, paste `DELETE FROM users WHERE role = 'admin';` and press **Execute**. Your setup code works again.
+- **Your own server:** run these, then read the new setup code from the log as before.
+
+```bash
+docker compose exec euno node -e "require('@libsql/client').createClient({url:'file:/app/data/euno.db'}).execute('DELETE FROM users WHERE role=\'admin\'')"
+docker compose restart euno
+```

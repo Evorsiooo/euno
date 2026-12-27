@@ -190,6 +190,18 @@
   padding-bottom: 45dvh;
 }
 
+/* What the keyboard moves to is scrolled above the sheet, not behind it. */
+html:has(.guide-panel:not([hidden])) {
+  scroll-padding-bottom: 45dvh;
+}
+
+/* The side menu stays in reach beside the sheet (its width: the shell's w-55). */
+@media (width >= 48rem) {
+  .guide-panel {
+    left: calc(var(--spacing) * 55);
+  }
+}
+
 .guide-inset {
   max-height: 40dvh;
   border: 0.0625rem solid var(--color-line);
@@ -214,6 +226,10 @@
 
   .guided:has(.guide-panel:not([hidden])) {
     padding-bottom: 0;
+  }
+
+  html:has(.guide-panel:not([hidden])) {
+    scroll-padding-bottom: 0;
   }
 
   .guide-inset {

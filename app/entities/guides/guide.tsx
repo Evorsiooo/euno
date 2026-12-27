@@ -1,4 +1,4 @@
-import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button, IconButton } from "../../shared/ui/button";
 import { Fold } from "../../shared/ui/fold";
 import { Markdown } from "../markdown/markdown";
@@ -30,20 +30,26 @@ function Body({ titles }: { titles: readonly string[] }) {
 function Help({ titles, panel }: { titles: readonly string[]; panel: "guide-panel" | "guide-inset" }) {
   const [open, setOpen] = useState(false);
   const id = useId();
+  const button = useRef<HTMLButtonElement>(null);
+  // The panel goes away with the focus in it, so focus goes back to what opened it.
+  const close = () => {
+    setOpen(false);
+    button.current?.focus();
+  };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== "Escape" || !open) return;
     event.stopPropagation();
-    setOpen(false);
+    close();
   };
   return (
     <div className="flex min-h-0 min-w-0 flex-col gap-3" onKeyDown={onKeyDown}>
-      <Button variant="secondary" className="self-start" aria-expanded={open} aria-controls={id} onClick={() => setOpen((now) => !now)}>
+      <Button ref={button} variant="secondary" className="self-start" aria-expanded={open} aria-controls={id} onClick={() => setOpen((now) => !now)}>
         {open ? "Close the guide" : "How to set this up"}
       </Button>
       <section id={id} aria-label="Guide" hidden={!open} className={`${panel} min-w-0 flex-col bg-surface`}>
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line py-1 pr-1 pl-3">
           <strong className="min-w-0 break-anywhere">{titles.length === 1 ? titles[0] : "Guides"}</strong>
-          <IconButton label="Close guide" icon="close" variant="quiet" onClick={() => setOpen(false)} />
+          <IconButton label="Close guide" icon="close" variant="quiet" onClick={close} />
         </div>
         {/* A keyboard must be able to scroll a long guide that holds no links. */}
         <div tabIndex={0} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
