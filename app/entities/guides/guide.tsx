@@ -1,82 +1,69 @@
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Button, IconButton } from "../../shared/ui/button";
+import { createContext, useContext, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Button } from "../../shared/ui/button";
+import { cx } from "../../shared/ui/cx";
 import { Fold } from "../../shared/ui/fold";
 import { Markdown } from "../markdown/markdown";
 import { guideText } from "./sections";
 
-function Text({ title }: { title: string }) {
-  return <Markdown text={guideText(title, window.location.origin)} />;
-}
+const GuideOpen = createContext(false);
 
-/** One section as it is; several each folded under its title. */
-function Body({ titles }: { titles: readonly string[] }) {
-  const [only] = titles;
-  if (titles.length === 1) return <Text title={only!} />;
-  return (
-    <div className="flex min-w-0 flex-col">
-      {titles.map((title) => (
-        <Fold key={title} title={title} onToggle={() => undefined}>
-          <Text title={title} />
-        </Fold>
-      ))}
-    </div>
-  );
+/** One piece of the setup guide: a section of docs/setup.md, or only one numbered or named part of it. "" is its opening lines. */
+export type GuidePiece = { readonly title: string; readonly part?: string };
+
+/** Whether the page's guide is on. Something folded away that has a piece of the guide opens itself then. */
+export const useGuideOpen = () => useContext(GuideOpen);
+
+function Text({ title, part }: GuidePiece) {
+  return <Markdown text={guideText(title, window.location.origin, part)} />;
 }
 
 /**
- * The "How to set this up" button and the panel it opens. It never moves or hides what it explains: beside the page it
- * fills its own column, and `panel` says where it goes on a narrower window.
+ * A page or panel with a guide: one button that turns the guide on. The guide is not a column of its own: each piece of
+ * it stands beside the setting it explains (`Explained`), so it is read while filling in.
  */
-function Help({ titles, panel }: { titles: readonly string[]; panel: "guide-panel" | "guide-inset" }) {
+export function Guided({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const id = useId();
   const button = useRef<HTMLButtonElement>(null);
-  // The panel goes away with the focus in it, so focus goes back to what opened it.
-  const close = () => {
-    setOpen(false);
-    button.current?.focus();
-  };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== "Escape" || !open) return;
     event.stopPropagation();
-    close();
+    setOpen(false);
+    button.current?.focus();
   };
   return (
-    <div className="flex min-h-0 min-w-0 flex-col gap-3" onKeyDown={onKeyDown}>
-      <Button ref={button} variant="secondary" className="self-start" aria-expanded={open} aria-controls={id} onClick={() => setOpen((now) => !now)}>
-        {open ? "Close the guide" : "How to set this up"}
-      </Button>
-      <section id={id} aria-label="Guide" hidden={!open} className={`${panel} min-w-0 flex-col bg-surface`}>
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line py-1 pr-1 pl-3">
-          <strong className="min-w-0 break-anywhere">{titles.length === 1 ? titles[0] : "Guides"}</strong>
-          <IconButton label="Close guide" icon="close" variant="quiet" onClick={close} />
-        </div>
-        {/* A keyboard must be able to scroll a long guide that holds no links. */}
-        <div tabIndex={0} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
-          {open ? <Body titles={titles} /> : null}
-        </div>
-      </section>
-    </div>
+    <GuideOpen.Provider value={open}>
+      <div className={cx("flex min-w-0 flex-col gap-3", open && "guide-open")} onKeyDown={onKeyDown}>
+        <Button ref={button} variant="secondary" className="self-start" aria-expanded={open} onClick={() => setOpen((now) => !now)}>
+          {open ? "Close the guide" : "How to set this up"}
+        </Button>
+        {children}
+      </div>
+    </GuideOpen.Provider>
   );
 }
 
 /**
- * A page with a guide: the page, and from desktop width a column on its right kept for the guide whether it is open or
- * not, so that opening it moves nothing. Narrower, the guide is a sheet at the foot of the window and the page gains
- * room below, so every field can be scrolled above it (`.guided` in index.css).
+ * Some settings and the pieces of the guide about them: beside them on a wide screen, right after them on a narrow one.
+ * Outside an open guide it is the settings alone. `also` is folded under its title, for help with no setting of its own.
  */
-export function Guided({ titles, children }: { titles: readonly string[]; children: ReactNode }) {
+export function Explained({ name, pieces, also = [], children }: { name: string; pieces: readonly GuidePiece[]; also?: readonly string[]; children: ReactNode }) {
+  const open = useContext(GuideOpen);
+  // The settings stay in the same place in the tree, so opening the guide never clears what was typed.
   return (
-    <div className="guided flex min-w-0 flex-col gap-3 desktop:flex-row desktop:items-start desktop:gap-6">
-      <div className="min-w-0 desktop:sticky desktop:top-below-bar desktop:order-2 desktop:w-80 desktop:shrink-0">
-        <Help titles={titles} panel="guide-panel" />
-      </div>
-      <div className="min-w-0 desktop:order-1 desktop:flex-1">{children}</div>
+    <div className={cx("explained-block flex min-w-0 flex-col", open && "explained")}>
+      <div className="min-w-0">{children}</div>
+      {open ? (
+        <div role="note" aria-label={`Guide: ${name}`} className="guide-note flex min-w-0 flex-col gap-3">
+          {pieces.map((piece) => (
+            <Text key={`${piece.title} ${piece.part ?? ""}`} {...piece} />
+          ))}
+          {also.map((title) => (
+            <Fold key={title} title={title} onToggle={() => undefined}>
+              <Text title={title} />
+            </Fold>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
-}
-
-/** The same guide inside a side panel, which gives it its own room. */
-export function SheetGuide({ titles }: { titles: readonly string[] }) {
-  return <Help titles={titles} panel="guide-inset" />;
 }

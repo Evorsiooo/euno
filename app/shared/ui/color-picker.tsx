@@ -134,7 +134,7 @@ function Panel({ label, value, onChange }: { label: string; value: string; onCha
           maxLength={7}
           autoCapitalize="none"
           spellCheck={false}
-          className="min-h-touch w-full min-w-0 rounded-control border border-line-strong bg-surface px-2.5 font-mono text-body text-fg aria-invalid:border-error"
+          className="min-h-touch w-full min-w-0 field-box rounded-control border border-edge bg-surface px-2.5 font-mono text-body text-fg aria-invalid:border-error"
         />
       </div>
     </div>

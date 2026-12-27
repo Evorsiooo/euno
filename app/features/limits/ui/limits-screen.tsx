@@ -1,4 +1,4 @@
-import { Guided } from "../../../entities/guides/guide";
+import { Explained, Guided } from "../../../entities/guides/guide";
 import { useState, type FormEvent } from "react";
 import { Button } from "../../../shared/ui/button";
 import { NumberField } from "../../../shared/ui/number-field";
@@ -19,7 +19,7 @@ type Limits = ReturnType<typeof useLimits>;
 
 function MasterSwitches({ switches, ranges, tried, onChange }: { switches: Switches; ranges: Ranges; tried: boolean; onChange: (next: Switches) => void }) {
   return (
-    <Section title="How limits work" description="Uploads and live voice stop at their limit. Live voice can also move to a backup provider before that. The other numbers only warn for now. The music, signing in and health checks are never stopped.">
+    <Section className="max-w-180" title="How limits work" description="Uploads and live voice stop at their limit. Live voice can also move to a backup provider before that. The other numbers only warn for now. The music, signing in and health checks are never stopped.">
       <Switch label="Use limits" checked={switches.limitsEnabled} onCheckedChange={(limitsEnabled) => onChange({ ...switches, limitsEnabled })} />
       <Switch label="Skip extra work and use backup voice when usage is high" checked={switches.protectionEnabled} onCheckedChange={(protectionEnabled) => onChange({ ...switches, protectionEnabled })} />
       <NumberField label="Check usage again after (seconds)" name="usage-cache" range={ranges.cacheSeconds} checked={tried} value={switches.cacheSeconds} onChange={(e) => onChange({ ...switches, cacheSeconds: e.target.value })} />
@@ -61,7 +61,7 @@ function Form({ usage, limits }: { usage: Usage; limits: Limits }) {
         const rows = usage.rows.filter((row) => partOf(row.metric) === holds);
         return rows.length === 0 ? null : (
           <Section key={title} title={title}>
-            <div className="flex min-w-0 flex-col">
+            <div className="card-columns">
               {rows.map((row) => {
                 const id = idOf(row);
                 const boxes = draft.rows[id];
@@ -93,9 +93,11 @@ export function LimitsScreen() {
             Check your connection and try again.
           </ErrorState>
         ) : (
-          <Guided titles={["Choose your limits"]}>
-            <div className="flex max-w-180 min-w-0 flex-col">
-              <PlanSection presets={load.value.presets} busy={limits.busy} onApply={(plans) => void limits.applyPreset(plans)} onKeep={(plans) => void limits.keepNumbers(plans)} />
+          <Guided>
+            <div className="guide-wide flex max-w-300 min-w-0 flex-col">
+              <Explained name="choosing limits" pieces={[{ title: "Choose your limits" }]}>
+                <PlanSection presets={load.value.presets} busy={limits.busy} onApply={(plans) => void limits.applyPreset(plans)} onKeep={(plans) => void limits.keepNumbers(plans)} />
+              </Explained>
               <StorageSection />
               {/* A fresh read (after a plan is applied) starts the form again from the new numbers. */}
               <Form key={load.round} usage={load.value} limits={limits} />

@@ -1,4 +1,4 @@
-import { Guided } from "../../../entities/guides/guide";
+import { Explained, Guided } from "../../../entities/guides/guide";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../../shared/ui/button";
 import { SaveBar } from "../../../shared/ui/save-bar";
@@ -270,6 +270,12 @@ function Form({
   );
 }
 
+const VOICE_GUIDES = {
+  voiceCloudflare: { title: "Set up live voice", part: "Cloudflare" },
+  voiceDaily: { title: "Set up live voice", part: "Daily (the fewest steps)" },
+  voiceLiveKit: { title: "Set up live voice", part: "LiveKit" },
+};
+
 /** The Admin "Voice" settings page (ux-spec 6.5): provider order, allowances, switch points and what happens when one runs out. */
 export function VoiceScreen() {
   const { load, reload, refresh, saving, result, save, clearResult } =
@@ -282,11 +288,13 @@ export function VoiceScreen() {
       reload={reload}
     >
       {(value) => (
-        <Guided titles={["Set up live voice"]}>
-          <div className="max-w-180 min-w-0 pb-4">
+        <Guided>
+          <div className="guide-wide max-w-180 min-w-0 border-b border-line pb-4">
+            <Explained name="live voice" pieces={[{ title: "Set up live voice", part: "" }]}>
             <Section title="Voice services" description="Set up one or more. Keys are saved encrypted and never shown again.">
-              <ConnectionForms ids={["voiceCloudflare", "voiceDaily", "voiceLiveKit"]} onChanged={refresh} />
+              <ConnectionForms ids={["voiceCloudflare", "voiceDaily", "voiceLiveKit"]} guides={VOICE_GUIDES} onChanged={refresh} />
             </Section>
+            </Explained>
           </div>
           <Form
             rules={rules}

@@ -47,7 +47,7 @@ export function CohostDesk({ name }: { name: string }) {
   const { muted } = useCohost();
   const voice = useCohostVoice();
   return (
-    <div className="mx-auto flex w-full max-w-180 min-w-0 flex-col gap-3 px-3 py-6 tablet:px-6">
+    <div className="flex w-full max-w-180 min-w-0 flex-col gap-3 px-3 py-6 tablet:px-6">
       {voice.listenersPaused ? <Notice tone="warn">Live voice is paused. Listeners hear music.</Notice> : null}
       <Box className="flex-wrap">
         <Avatar name={name} />

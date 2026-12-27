@@ -1,4 +1,4 @@
-import { Guided } from "../../../entities/guides/guide";
+import { Explained, Guided } from "../../../entities/guides/guide";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useGroup } from "../../../entities/settings/useGroup";
 import { field } from "../../../entities/session/json";
@@ -55,7 +55,7 @@ function Test({ state, onTest }: { state: TestState | undefined; onTest: () => v
 /** One storage in one box: how full it is first, then its settings, then what can be done with it. */
 function TargetBlock({ target, children }: { target: Target; children?: ReactNode }) {
   return (
-    <Section title={target.name ?? "This server"} description={target.name === null ? "Set up together with your server." : "A storage you added (S3-compatible)."} aside={stateOf(target)}>
+    <Section className="card-cell rounded-surface border bg-surface px-4 py-3 first:pt-3 last:border-b" title={target.name ?? "This server"} description={target.name === null ? "Set up together with your server." : "A storage you added (S3-compatible)."} aside={stateOf(target)}>
       <div className="flex min-w-0 flex-col gap-1">
         <p className="break-anywhere">
           {sizeText(target.usedBytes)} used of {sizeText(target.softCapBytes)}, estimated by Euno.
@@ -130,13 +130,16 @@ function Loaded({ targets, initial, rules, saver, tests, onTest, reload }: { tar
   const form = useCapForm(initial, saver);
   const defaults = parseSettings(rules.defaults);
   return (
-    <Guided titles={["Add storage for your music"]}>
-      <div className="flex max-w-180 min-w-0 flex-col">
-        <p className="pb-4 break-anywhere text-fg-muted">Where uploaded files are kept. Each box below is one storage. New uploads go to the first one with room.</p>
+    <Guided>
+      <div className="guide-wide flex max-w-300 min-w-0 flex-col">
+        <Explained name="storage" pieces={[{ title: "Add storage for your music", part: "" }]}>
+          <p className="pb-4 break-anywhere text-fg-muted">Where uploaded files are kept. Each box below is one storage. New uploads go to the first one with room.</p>
+        </Explained>
         {targets.length === 0 ? (
           <EmptyState title="No storage yet">Add one to upload tracks.</EmptyState>
         ) : (
-          targets.map((target) => (
+          <div className="card-columns mb-3">
+          {targets.map((target) => (
             <TargetBlock key={target.id} target={target}>
               {target.name === null ? (
                 <>
@@ -152,9 +155,10 @@ function Loaded({ targets, initial, rules, saver, tests, onTest, reload }: { tar
                 <AddedControls target={target} onChanged={reload} test={target.enabled ? <Test state={tests[target.id]} onTest={() => onTest(target.id)} /> : null} />
               )}
             </TargetBlock>
-          ))
+          ))}
+          </div>
         )}
-        <Section title="All storages" description="Rules that are not about one storage.">
+        <Section className="max-w-180" title="All storages" description="Rules that are not about one storage.">
           <NumberField form={FORM} label="Most storages that can be added" name="storage-most" range={rules.range("maxAddedTargets")} value={form.most} onChange={(e) => form.setMost(e.target.value)} />
           <NumberField form={FORM} label="Say storage is nearly full at (percent)" name="storage-warn" range={rules.range("warnAtPercent")} value={form.warnAt} onChange={(e) => form.setWarnAt(e.target.value)} />
           {defaults === null ? null : <ResetDefaults page="storage" onReset={() => form.reset(defaults)} />}
