@@ -31,7 +31,7 @@ import { pictureOwnerExists } from "./pictureOwners";
 import { createReleaseStore } from "./lastRelease";
 import { makeUpdatesRuntime } from "./updates";
 import { makeInstallRuntime } from "./install/runtime";
-import type { Installer, RunningBuild } from "../core/install/installer";
+import type { Installer, Later, RunningBuild } from "../core/install/installer";
 import { SETTINGS_GROUPS } from "../platform/settings";
 import type { VoiceRouter } from "../platform/adapters/voice";
 import {
@@ -98,6 +98,8 @@ export interface AppServices {
   readonly publicFetch?: (url: string, init: RequestInit) => Promise<Response>;
   /** A host that can build itself (a server started with `npm run serve`); others install through GitHub. */
   readonly installer?: ((running: RunningBuild) => Installer) | undefined;
+  /** Runs an install on with the page closed. Without it, only an open page moves an install along. */
+  readonly later?: Later | undefined;
   /** The visitor's network address as this host sees it, or null. Used only to derive a hashed key. */
   readonly clientAddress: (request: Request) => string | null;
 }

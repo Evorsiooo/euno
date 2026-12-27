@@ -6,8 +6,10 @@ import type { AppServices } from "../app";
 import { connectionValues } from "../connections";
 import type { InstallRuntime } from "../routes/install";
 import type { UpdatesRuntime } from "../routes/updates";
+import { logError } from "../http/log";
 import { createGitHubInstaller } from "./githubInstaller";
-import type { RunningBuild } from "../../core/install/installer";
+import type { Installer, RunningBuild } from "../../core/install/installer";
+import { FINISHED, type InstallJob } from "../../core/install/job";
 
 export function makeInstallRuntime(
   services: AppServices,
@@ -31,8 +33,19 @@ export function makeInstallRuntime(
     const host = new GitHubSourceHost({ token, timeoutMs });
     return createGitHubInstaller({ host, repository, database, running, tuning: () => settings.get("updates") });
   };
+  const installer = async (): Promise<Installer | null> => own ?? (await fromRepository());
+  /** Seconds until the next step is due; null once there is nothing left that a step would do. */
+  const due = async (job: InstallJob | null): Promise<number | null> =>
+    // A server that builds itself needs no steps, and nor does a merged change: the host builds it.
+    own !== null || job === null || FINISHED.has(job.stage) || job.stage === "building" ? null : (await settings.get("updates")).installPollSeconds;
+  services.later?.runs(async () => due((await (await installer())?.step()) ?? null));
   return {
-    installer: async () => own ?? (await fromRepository()),
+    installer,
+    async carryOn(job) {
+      const seconds = await due(job);
+      // Not being able to set the timer never fails the request: the open page still moves the install along.
+      if (seconds !== null) await services.later?.in(seconds).catch((error: unknown) => logError("install_timer_failed", error));
+    },
     confirmPassword,
     async update() {
       const { update } = await updates.check();

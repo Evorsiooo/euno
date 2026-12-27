@@ -4,6 +4,7 @@ import { parseSemver } from "../../core/updates/semver";
 import { hasPermission, type SessionPrincipal } from "../../platform/contracts";
 import { defineRoute, jsonError, type RegisteredRoute } from "../http/defineRoute";
 import type { Installer } from "../../core/install/installer";
+import type { InstallJob } from "../../core/install/job";
 import { routeRateLimit } from "./rateLimitSeed";
 
 export interface InstallRuntime {
@@ -14,6 +15,8 @@ export interface InstallRuntime {
   /** The newer release the Updates page shows, and where it is from; `null` when there is none. */
   update(): Promise<{ readonly version: string; readonly repository: string } | null>;
   limits(): Promise<ModuleLimits & { readonly pollSeconds: number }>;
+  /** Sees that an unfinished install goes on with no page open. */
+  carryOn(job: InstallJob | null): Promise<void>;
 }
 
 export interface InstallRouteServices<TBindings> {
@@ -58,8 +61,11 @@ export function createInstallRoutes<TBindings>(services?: InstallRouteServices<T
     return { installer, runtime };
   }
 
-  const started = (job: Awaited<ReturnType<Installer["startModule"]>>): Response =>
-    job === "busy" ? jsonError(409, "BUSY", "Another install is still going.") : answer({ job });
+  const started = async (runtime: InstallRuntime, job: Awaited<ReturnType<Installer["startModule"]>>): Promise<Response> => {
+    if (job === "busy") return jsonError(409, "BUSY", "Another install is still going.");
+    await runtime.carryOn(job);
+    return answer({ job });
+  };
 
   /** Reads, and the small steps an open screen asks for. */
   async function withInstaller(bindings: TBindings, run: (installer: Installer | null, runtime: InstallRuntime) => Promise<Record<string, unknown>>): Promise<Response> {
@@ -98,7 +104,7 @@ export function createInstallRoutes<TBindings>(services?: InstallRouteServices<T
         if (offered === null || offered.version !== input.version || offered.repository !== input.repository) {
           return jsonError(409, "CHANGED", "The update changed. Reload the page.");
         }
-        return started(await ok.installer.startUpdate(offered));
+        return started(ok.runtime, await ok.installer.startUpdate(offered));
       },
     }),
     defineRoute({
@@ -118,7 +124,7 @@ export function createInstallRoutes<TBindings>(services?: InstallRouteServices<T
         if (ok instanceof Response) return ok;
         const module = checkModuleFiles(input.folder, input.files, await ok.runtime.limits(), textOf);
         if (typeof module === "string") return jsonError(400, "INVALID_INPUT", MODULE_PROBLEMS[module]);
-        return started(await ok.installer.startModule(module));
+        return started(ok.runtime, await ok.installer.startModule(module));
       },
     }),
     defineRoute({
@@ -127,7 +133,13 @@ export function createInstallRoutes<TBindings>(services?: InstallRouteServices<T
       ...admin,
       rateLimit: routeRateLimit("admin.install.step"),
       inputSchema: z.object({}),
-      handler: ({ bindings }) => withInstaller(bindings, async (installer) => ({ job: (await installer?.step()) ?? null })),
+      handler: ({ bindings }) =>
+        withInstaller(bindings, async (installer, runtime) => {
+          const job = (await installer?.step()) ?? null;
+          // Also picks up an install whose timer was lost, for example by a server restart.
+          await runtime.carryOn(job);
+          return { job };
+        }),
     }),
     defineRoute({
       method: "POST",
