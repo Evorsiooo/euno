@@ -48,7 +48,9 @@ export function makeInstallRuntime(
       // For example the database is away. Waits longer each time, and leaves it to an open page after the checks' time.
       logError("install_timer_failed", error);
       const seconds = (STEP_HOLD_MS / 1_000) * 2 ** broken++;
-      return seconds <= (await settings.get("updates")).checkTimeoutSeconds ? seconds : null;
+      if (seconds <= (await settings.get("updates")).checkTimeoutSeconds) return seconds;
+      broken = 0;
+      return null;
     }
   });
   return {
