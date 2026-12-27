@@ -91,8 +91,11 @@ export async function applyMigrations(
   if (known.size !== migrations.length) {
     throw new MigrationError("Two migrations share a tag");
   }
-  await db.execute("CREATE TABLE IF NOT EXISTS schema_migrations (tag TEXT PRIMARY KEY NOT NULL, applied_at_utc_ms INTEGER NOT NULL)");
-  let applied = await readAppliedTags(db);
+  // Every start runs this, and each query is a trip to the database: the table is only made when reading it fails.
+  let applied = await readAppliedTags(db).catch(async () => {
+    await db.execute("CREATE TABLE IF NOT EXISTS schema_migrations (tag TEXT PRIMARY KEY NOT NULL, applied_at_utc_ms INTEGER NOT NULL)");
+    return readAppliedTags(db);
+  });
   if (applied.size === 0) {
     await adoptWranglerRecord(db, known, now());
     applied = await readAppliedTags(db);

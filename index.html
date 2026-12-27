@@ -16,6 +16,13 @@
     </style>
     <script>
       if (location.pathname === "/embed") document.documentElement.dataset.embedPending = "";
+      else {
+        // The first paint waits for the station's name and colours, so they are asked for while the app downloads.
+        // The same request as the app's own read (entities/station), which then finds it already there.
+        const read = document.createElement("link");
+        Object.assign(read, { rel: "preload", as: "fetch", href: "/api/station-settings", crossOrigin: "anonymous" });
+        document.head.append(read);
+      }
     </script>
   </head>
   <body class="bg-canvas font-sans text-body text-fg">
