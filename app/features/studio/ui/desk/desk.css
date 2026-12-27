@@ -51,6 +51,33 @@
   }
 }
 
+/* On a wide window with the station's menu away, what modules add and the co-hosts have the whole height beside the desk:
+   under the decks there is too little of it on a laptop to read the chat and answer it. The decks still fit side by side. */
+@media (width >= 80rem) {
+  [data-no-menu] [data-desk].live-grid.live-grid:has(.live-calls > :not(:empty), .live-panels > :not(:empty)) {
+    grid-template:
+      "main calls" min-content
+      "main panels" auto
+      "pads panels" auto
+      "add panels" minmax(12rem, 1fr)
+      / minmax(0, 1fr) auto;
+  }
+
+  /* However long their lists are, they scroll: they never make a row of the desk taller. */
+  [data-no-menu] [data-desk].live-grid > .live-panels {
+    contain: size;
+  }
+
+  [data-no-menu] [data-desk].live-grid:not(:has(.live-calls > :not(:empty))) > .live-panels {
+    grid-row: 1 / -1;
+  }
+
+  [data-no-menu] [data-desk].live-grid:not(:has(.live-panels > :not(:empty))) > .live-calls {
+    grid-row: 1 / -1;
+    max-height: none;
+  }
+}
+
 /* Parts of one console, divided by a line rather than boxed apart. */
 .desk-board {
   display: grid;
