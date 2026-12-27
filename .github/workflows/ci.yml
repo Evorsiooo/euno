@@ -115,8 +115,40 @@ jobs:
       - run: npm test
       - run: npm run test:workerd
       - run: npm run build
+
+  # The browser tests of that same checkout (Chromium only), split like the ones below.
+  no-modules-e2e:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    name: E2E with modules removed (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node scripts/remove-modules.mjs
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e -- --project=chromium --trace off
+      - run: npm run test:e2e -- --project=chromium --shard=${{ matrix.shard }}/3 --trace off
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-no-modules-${{ matrix.shard }}
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7
 
   build:
     needs: changes
@@ -149,16 +181,18 @@ jobs:
       - run: npm run build
       - run: npm run deploy:dry-run
 
+  # Each browser's tests run on three machines, a third each (Playwright's --shard).
   e2e:
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    name: E2E (${{ matrix.browser }})
+    name: E2E (${{ matrix.browser }} ${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -171,12 +205,12 @@ jobs:
       # Installs the browser build pinned by the locked @playwright/test version,
       # plus the system libraries it needs.
       - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: npm run test:e2e -- --project=${{ matrix.browser }} --trace off
+      - run: npm run test:e2e -- --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/3 --trace off
       - name: Upload Playwright report on failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-${{ matrix.browser }}
+          name: playwright-${{ matrix.browser }}-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
