@@ -37,7 +37,7 @@ This works when your site is built from your own GitHub repository, for example 
 2. In your repository, open **Settings, Actions, General** and allow actions.
 3. Save the repository and the key on the page.
 
-When you press **Install**, Euno puts the new version in a pull request. A check called **Station check** builds it on GitHub. Only if it passes is it merged, and your host then builds the site. Keep the page open; if you leave, it carries on when you come back.
+When you press **Install**, Euno puts the new version in a pull request. A check called **Station check** builds it on GitHub. Only if it passes is it merged, and your host then builds the site. You can close the page: the server carries it on. On a host that stops the server between visits, for example [Cloud Run with its default billing](https://docs.cloud.google.com/run/docs/configuring/billing-settings) (read 2026-12-27), it carries on while the page is open.
 
 - A copy made before this feature needs one update by hand first, because it does not have the Station check file yet.
 - Updates do not change the files in `.github/`. If a release notes a change there, make it by hand.

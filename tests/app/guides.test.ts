@@ -36,9 +36,11 @@ describe("guides", () => {
 });
 
 describe("the sentence about a release", () => {
-  it("is the first sentence of the notes, else the title", () => {
+  it("is the first sentence of the summary at the top of the notes, else the title, never a listed change", () => {
     expect(releaseSentence("## What's new\n\nA **new** look. And more.", "v1.2.0")).toBe("A new look.");
-    expect(releaseSentence("- Faster start", "v1.2.0")).toBe("Faster start.");
+    expect(releaseSentence("- Faster start", "v1.2.0")).toBeNull();
+    expect(releaseSentence("- Faster start\n\nThanks.", "Euno 1.2.0")).toBeNull();
+    expect(releaseSentence("A calmer look.\n\n- Faster start", "v1.2.0")).toBe("A calmer look.");
     expect(releaseSentence("", "Backups and a song trash")).toBe("Backups and a song trash.");
     expect(releaseSentence("", "v1.2.0")).toBeNull();
     expect(releaseSentence("", "Version 2")).toBeNull();

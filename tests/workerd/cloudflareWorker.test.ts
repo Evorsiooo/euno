@@ -1,7 +1,10 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { build } from "esbuild";
+import { build, type Plugin } from "esbuild";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestHarness } from "wrangler";
 import { moduleList } from "../../scripts/module-list.mjs";
@@ -14,9 +17,22 @@ import { moduleList } from "../../scripts/module-list.mjs";
 const assets = mkdtempSync(path.join(tmpdir(), "euno-assets-"));
 writeFileSync(path.join(assets, "index.html"), "<!doctype html><title>test page</title>");
 
+// GitHub, stood in for by this machine: it refuses every key, which ends an install at its first step.
+const github = createServer((_request, response) => void response.writeHead(401).end("{}"));
+await new Promise<void>((listening) => github.listen(0, "127.0.0.1", listening));
+const standIn: Plugin = {
+  name: "github-stand-in",
+  setup(build) {
+    build.onLoad({ filter: /GitHubSourceHost\.ts$/ }, async ({ path: file }) => ({
+      contents: (await readFile(file, "utf8")).replace("https://api.github.com/", `http://127.0.0.1:${(github.address() as AddressInfo).port}/`),
+      loader: "ts",
+    }));
+  },
+};
+
 // Wrangler bundles with esbuild, which cannot find the module folders by itself, so bundle that step first.
 const bundled = path.join(assets, "..", `${path.basename(assets)}-worker.mjs`);
-await build({ entryPoints: ["hosts/cloudflare/worker.ts"], outfile: bundled, bundle: true, format: "esm", target: "es2022", external: ["cloudflare:*", "node:*"], conditions: ["workerd", "worker"], plugins: [moduleList] });
+await build({ entryPoints: ["hosts/cloudflare/worker.ts"], outfile: bundled, bundle: true, format: "esm", target: "es2022", external: ["cloudflare:*", "node:*"], conditions: ["workerd", "worker"], plugins: [standIn, moduleList] });
 
 const server = createTestHarness({
   workers: [
@@ -51,6 +67,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await server.close();
+  github.close();
   rmSync(assets, { recursive: true, force: true });
   rmSync(bundled, { force: true });
 });
@@ -78,6 +95,22 @@ describe("Cloudflare host in workerd", () => {
     expect(response.status).toBe(200);
     const { overview } = (await response.json()) as { overview: { rows: { source: { provider: string; metric: string; window: string }; decision: { used: number } }[] } };
     expect(overview.rows.filter((row) => row.source.metric === "storage.bytes").map((row) => [row.source.provider, row.source.window, row.decision.used])).toEqual([["r2-primary", "current", 0]]);
+  }, 60_000);
+
+  it("moves an install on by itself, with no page asking for the next step", async () => {
+    const post = (route: string, body: object, cookie = "") =>
+      server.fetch(route, { method: "POST", headers: { "content-type": "application/json", origin: "http://localhost", cookie }, body: JSON.stringify(body) });
+    const password = "a long enough password";
+    const cookie = ((await post("/api/auth/sign-in", { username: "admin", password })).headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+    const saved = await post("/api/admin/connections/save", { currentPassword: password, id: "stationRepository", values: { EUNO_STATION_REPOSITORY: "me/radio", EUNO_STATION_KEY: "a-key" } }, cookie);
+    expect(saved.status).toBe(200);
+    const manifest = Buffer.from('export default { id: "clock", version: "1" };').toString("base64");
+    const started = await post("/api/admin/install/module", { currentPassword: password, folder: "clock", files: [{ path: "manifest.ts", content: manifest }] }, cookie);
+    expect(await started.json()).toMatchObject({ job: { stage: "preparing" } });
+    // Only reads from here on: the alarm has to do the step.
+    await expect
+      .poll(async () => ((await (await server.fetch("/api/admin/install", { headers: { cookie } })).json()) as { job: { stage: string; reason: string | null } }).job, { timeout: 30_000, interval: 1_000 })
+      .toMatchObject({ stage: "failed", reason: "refused" });
   }, 60_000);
 
   it("refuses a sign-in that does not exist without saying why", async () => {
