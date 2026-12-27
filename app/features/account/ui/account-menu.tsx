@@ -22,6 +22,9 @@ function Link({ label, path, onNavigate }: { label: string; path: string; onNavi
   );
 }
 
+// Module parts are about staff work: a listener is not offered them, so opening the panel asks the server nothing extra.
+const staffOnly = (role: UserRole, part: ReactNode) => (role === "listener" ? undefined : part);
+
 /**
  * The account menu (ux-spec section 1): who is signed in, the way into the panel or back to the public site, Your settings and Sign out.
  * Signed out, it is one "Sign in" link. `compact` is the foot of the Public side menu, without the name row. The server checks every request; what shows here is only a convenience.
@@ -38,6 +41,7 @@ export function AccountMenu({ onNavigate, compact = false, row = false, current 
       </nav>
     );
   }
+  const extra = staffOnly(session.role, settingsExtra);
   const leave = () => {
     askToLeave(() => void signOut().then(() => onNavigate("/sign-in")));
   };
@@ -50,7 +54,7 @@ export function AccountMenu({ onNavigate, compact = false, row = false, current 
         {others.map((shell) => (
           <Link key={shell.path} label={shell.label} path={shell.path} onNavigate={onNavigate} />
         ))}
-        <SettingsDialog account={session} extra={settingsExtra} labelled />
+        <SettingsDialog account={session} extra={extra} labelled />
         <Button variant="quiet" className="!justify-start !px-3" onClick={leave}>
           Sign out
         </Button>
@@ -75,7 +79,7 @@ export function AccountMenu({ onNavigate, compact = false, row = false, current 
           <span className="block truncate text-body font-semibold text-fg">{name}</span>
           <span className="block truncate text-caption text-fg-muted">{ROLE_LABEL[session.role]}</span>
         </p>
-        <SettingsDialog account={session} extra={settingsExtra} />
+        <SettingsDialog account={session} extra={extra} />
         <IconButton label="Sign out" title="Sign out" icon="signout" className="min-h-8 w-8 min-w-8" onClick={leave} />
       </div>
     </nav>

@@ -102,3 +102,19 @@ for (const theme of THEMES) {
     });
   }
 }
+
+test("a listener's settings ask nothing of AI control", async ({ page }) => {
+  // A public page only asks who is signed in when this browser remembers a sign-in.
+  await page.addInitScript(() => window.localStorage.setItem("euno:signed-in", "1"));
+  await signedIn(page, "listener");
+  await stub(page);
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/api/modules/mcp/")) asked.push(request.url());
+  });
+  await openPage(page, "/", { width: 1280, height: 900 }, "light");
+  await page.getByRole("button", { name: "Your settings" }).filter({ visible: true }).click();
+  await expect(page.getByRole("heading", { name: "Display" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  expect(asked).toEqual([]);
+});
