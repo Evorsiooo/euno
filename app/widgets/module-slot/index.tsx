@@ -28,7 +28,7 @@ function useSwitchedOn(): readonly string[] {
 }
 
 /** A module that cannot load or draw must not take the screen with it. */
-class Contain extends Component<{ children: ReactNode }, { failed: boolean }> {
+export class Contain extends Component<{ children: ReactNode; fallback?: ReactNode }, { failed: boolean }> {
   override state = { failed: false };
 
   static getDerivedStateFromError() {
@@ -36,13 +36,14 @@ class Contain extends Component<{ children: ReactNode }, { failed: boolean }> {
   }
 
   override render() {
-    return this.state.failed ? <ErrorState compact title="Could not load this.">Reload the page to try again.</ErrorState> : this.props.children;
+    if (!this.state.failed) return this.props.children;
+    return this.props.fallback ?? <ErrorState compact title="Could not load this.">Reload the page to try again.</ErrorState>;
   }
 }
 
 const loaded = new Map<string, LazyExoticComponent<ComponentType<ModuleSlotProps>>>();
 
-function componentOf(modules: readonly ClientModule[], moduleId: string, componentId: string) {
+export function componentOf(modules: readonly ClientModule[], moduleId: string, componentId: string) {
   const load = modules.find((module) => module.manifest.id === moduleId)?.components[componentId];
   if (load === undefined) return null;
   const key = `${moduleId}/${componentId}`;
@@ -59,6 +60,9 @@ export function useFilledSlots(): ReadonlySet<UiSlotId> {
   const modules = useSwitchedOn();
   return new Set(activeModules(CLIENT_MODULES, modules).flatMap((module) => module.manifest.uiSlots.map((slot) => slot.slotId)));
 }
+
+/** False when the page was opened with `?modules=off`. */
+export const modulesAllowed = !SAFE_MODE;
 
 /** Whether a switched-on module says it can do this. */
 export function useModuleCan(need: ModuleNeed): boolean {

@@ -1,0 +1,161 @@
+/* Listings: black on white, square corners, heavy rules, condensed capitals, pictures wall to wall, a running band. */
+@import "@fontsource-variable/archivo/wdth.css";
+
+:root:has(.design-listings) {
+  --color-canvas: light-dark(oklch(100% 0 0deg), oklch(0% 0 0deg));
+  --color-surface: light-dark(oklch(100% 0 0deg), oklch(0% 0 0deg));
+  --color-surface-muted: light-dark(oklch(94% 0 0deg), oklch(20% 0 0deg));
+  --color-control: light-dark(oklch(100% 0 0deg), oklch(0% 0 0deg));
+  --color-control-hover: light-dark(oklch(92% 0 0deg), oklch(25% 0 0deg));
+  --color-accent-soft: light-dark(oklch(100% 0 0deg), oklch(0% 0 0deg));
+  --color-fg: light-dark(oklch(0% 0 0deg), oklch(100% 0 0deg));
+  --color-fg-muted: light-dark(oklch(35% 0 0deg), oklch(78% 0 0deg));
+  --color-line: light-dark(oklch(0% 0 0deg), oklch(100% 0 0deg));
+  --color-edge: light-dark(oklch(0% 0 0deg), oklch(100% 0 0deg));
+  --color-focus: light-dark(oklch(0% 0 0deg), oklch(100% 0 0deg));
+  --font-sans: "Archivo Variable", "Helvetica Neue", sans-serif;
+  --font-display: "Archivo Variable", "Helvetica Neue", sans-serif;
+  --radius-control: 0;
+  --radius-surface: 0;
+  --radius-pill: 0;
+  --shadow-raised: none;
+  --shadow-overlay: none;
+}
+
+.design-listings h2,
+.design-listings h3,
+.design-listings .wordmark,
+.design-listings .hero .font-display,
+.design-listings li .font-display {
+  font-stretch: 62%;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.design-listings .wordmark {
+  font-size: clamp(3rem, 14vw, 10rem);
+  line-height: 0.9;
+}
+
+.design-listings h2 {
+  font-size: 2.5rem;
+  line-height: 1;
+}
+
+.design-listings header {
+  align-items: flex-start;
+  text-align: left;
+}
+
+.design-listings .masthead,
+.design-listings .hero {
+  border-bottom: 0.25rem solid var(--color-fg);
+}
+
+.design-listings .ticker {
+  font-size: 0.875rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.design-listings .ticker-run {
+  animation: listings-run 30s linear infinite;
+}
+
+@keyframes listings-run {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Wall to wall, but never so tall that Play leaves the first screen. */
+.design-listings .hero-art > * {
+  width: 100%;
+  height: min(100vw, 30svh);
+  box-shadow: none;
+  object-fit: cover;
+}
+
+@media (width >= 48rem) {
+  .design-listings .hero-art > * {
+    height: min(36vw, 56svh);
+  }
+}
+
+.design-listings .hero h2 {
+  font-size: 1.25rem;
+}
+
+.design-listings .hero .font-display {
+  background: var(--color-fg);
+  color: var(--color-canvas);
+  padding: 0 0.375rem;
+  font-size: 2rem;
+  line-height: 1.1;
+}
+
+.design-listings .hero .round-play {
+  border: 0.25rem solid var(--color-fg);
+  background-color: var(--color-accent);
+  color: var(--color-accent-fg);
+}
+
+/* Show cards and replays: a wall of pictures with black name labels. */
+.design-listings ul.grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+@media (width >= 48rem) {
+  .design-listings ul.grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.design-listings ul.grid > li {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0;
+}
+
+.design-listings ul.grid > li > .aspect-square {
+  width: 100%;
+  filter: grayscale(1) contrast(1.15);
+}
+
+.design-listings ul.grid > li:hover > .aspect-square {
+  filter: none;
+}
+
+.design-listings ul.grid > li .font-display {
+  width: fit-content;
+  max-width: 100%;
+  background: var(--color-fg);
+  color: var(--color-canvas);
+  padding: 0 0.375rem;
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.design-listings a[target="_blank"],
+.design-listings button:not(.stage-words) {
+  border: 2px solid var(--color-fg);
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.design-listings ul li {
+  border-color: var(--color-fg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .design-listings .ticker-run {
+    animation: none;
+  }
+}
+
+:root[data-lighter] .design-listings .ticker-run {
+  animation: none;
+}

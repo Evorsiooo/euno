@@ -29,7 +29,8 @@ function AddingPart({ id }: { id: string }) {
 
 const HAS_PART = new Set(CLIENT_MODULES.filter(({ manifest }) => manifest.uiSlots.some((slot) => slot.slotId === "admin.tab")).map(({ manifest }) => manifest.id));
 
-const LISTED = CLIENT_MODULES.map(({ manifest }) => ({ id: manifest.id, name: manifest.displayName, description: manifest.description, requires: manifest.requires, uses: usesOf(manifest) })).sort((a, b) => a.name.localeCompare(b.name));
+// Designs are picked under Appearance, so they have no switch here.
+const LISTED = CLIENT_MODULES.filter(({ manifest }) => !manifest.uiSlots.some((slot) => slot.slotId === "public.design")).map(({ manifest }) => ({ id: manifest.id, name: manifest.displayName, description: manifest.description, requires: manifest.requires, uses: usesOf(manifest) })).sort((a, b) => a.name.localeCompare(b.name));
 
 /** The form of one module's settings. A module with none has no such route, which is not an error. */
 function ModuleSettings({ id }: { id: string }) {

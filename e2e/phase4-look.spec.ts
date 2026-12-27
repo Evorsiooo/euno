@@ -13,7 +13,7 @@ const NONE = { light: {}, dark: {} };
 type Mock = { groups: Record<string, Group>; puts: { key: string; body: Group }[]; putStatus: number; failLoad: boolean };
 const fresh = (over: Partial<Mock> = {}): Mock => ({
   groups: {
-    appearance: { colors: NONE, themeDefault: "system", typePreset: "standard" },
+    appearance: { colors: NONE, themeDefault: "system", typePreset: "standard", design: "design-stage" },
     homepage: { blocks: BLOCKS, links: [] },
   },
   puts: [], putStatus: 200, failLoad: false, ...over,
@@ -37,7 +37,7 @@ async function open(page: Page, mock: Mock, path: string, width = 1280, theme: "
 
 test.describe("accent and theme on the page", () => {
   test("the station's colours and theme are put on the page, and system leaves the device in charge", async ({ page }) => {
-    const mock = fresh({ groups: { appearance: { colors: { light: {}, dark: { accent: "#ff8800", canvas: "#000000" } }, themeDefault: "dark", typePreset: "standard" }, homepage: { blocks: BLOCKS, links: [] } } });
+    const mock = fresh({ groups: { appearance: { colors: { light: {}, dark: { accent: "#ff8800", canvas: "#000000" } }, themeDefault: "dark", typePreset: "standard", design: "design-stage" }, homepage: { blocks: BLOCKS, links: [] } } });
     await open(page, mock, "/");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await expect(page.locator("body")).toHaveCSS("background-color", "rgb(0, 0, 0)");
@@ -203,7 +203,7 @@ test.describe("Homepage page", () => {
 
   test("the Add button stops at the most links", async ({ page }) => {
     const links = Array.from({ length: 12 }, (_, i) => ({ label: `L${i}`, url: "https://example.org" }));
-    await open(page, fresh({ groups: { appearance: { colors: NONE, themeDefault: "system", typePreset: "standard" }, homepage: { blocks: BLOCKS, links } } }), "/admin/settings/homepage");
+    await open(page, fresh({ groups: { appearance: { colors: NONE, themeDefault: "system", typePreset: "standard", design: "design-stage" }, homepage: { blocks: BLOCKS, links } } }), "/admin/settings/homepage");
     await expect(page.getByRole("button", { name: "Add a link" })).toBeDisabled();
   });
 });

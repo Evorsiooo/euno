@@ -166,4 +166,5 @@ export const MODULE_SLOT_HOSTS: Readonly<Record<UiSlotId, ShellId>> = {
   "library.track": "admin",
   "connect.screen": "public",
   "account.settings": "studio",
+  "public.design": "public",
 };

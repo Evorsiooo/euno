@@ -15,7 +15,7 @@ import { makeServices } from "../worker/support/services";
  */
 
 // The modules that come with Euno. A station's own copy may add others, which this does not hold to the rule.
-const SHIPPED = ["adaptive-autodj", "analytics", "call-ins", "chat", "compliance", "importers", "lyrics", "mcp", "reactions", "reports", "requests", "webhooks"];
+const SHIPPED = ["adaptive-autodj", "analytics", "call-ins", "chat", "compliance", "design-desktop", "design-listings", "design-night", "design-stage", "importers", "lyrics", "mcp", "reactions", "reports", "requests", "webhooks"];
 
 type Bindings = Record<string, never>;
 const shipped = SERVER_MODULES.filter((module) => SHIPPED.includes(module.manifest.id));

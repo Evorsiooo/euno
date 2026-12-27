@@ -84,6 +84,29 @@ function readManifest(folder, id, problem) {
   return manifest;
 }
 
+/** The fonts a design's style sheet may bring in: bundled with the app, so a visitor's browser asks nobody else. */
+const FONT_IMPORT = /^@import "@fontsource(-variable)?\/[a-z0-9-]+\/[a-z0-9-]+\.css";$/;
+
+/**
+ * A design styles the whole public page, so its sheet is held to that page: every rule starts at the design's own root
+ * class (or at the page while that root is on it), it fetches nothing, and it lays nothing over the whole window.
+ */
+function checkStyles(file, { folder, manifest, problem }) {
+  const text = readFileSync(path.join(folder, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  if (/url\s*\(|expression\s*\(|\\/i.test(text)) problem(file, "may not fetch anything or use escapes");
+  if (/position\s*:\s*fixed/i.test(text)) problem(file, "may not place things over the page");
+  for (const line of text.match(/@import[^;]*;/g) ?? []) if (!FONT_IMPORT.test(line)) problem(file, `may only import a bundled font, not: ${line}`);
+  const root = `.${manifest.id}`;
+  const starts = [root, `:root:has(${root})`, `:root[data-lighter] ${root}`];
+  const rules = text.replace(/@import[^;]*;/g, "").replace(/@keyframes\s+[\w-]+\s*\{(?:[^{}]*\{[^{}]*\})*\s*\}/g, "").replace(/@media[^{]*\{/g, "");
+  for (const [, selectors] of rules.matchAll(/(?:^|[{}])\s*([^{}@;]+?)\s*\{/g)) {
+    for (const selector of selectors.split(/,(?![^(]*\))/).map((part) => part.trim())) {
+      const own = starts.some((start) => selector === start || [" ", ":", ".", " >"].some((next) => selector.startsWith(start + next)));
+      if (!own) problem(file, `the rule "${selector}" must start with ${root}`);
+    }
+  }
+}
+
 const inBrowserPart = (file) => /^(ui|model)(\/|$)/.test(file);
 
 function checkImport(specifier, { file, folder, area, problem }) {
@@ -220,6 +243,10 @@ for (const id of folders) {
   }
   for (const file of filesIn(folder)) {
     if (file.endsWith(".md")) continue;
+    if (file === "ui/design.css" && manifest.uiSlots?.some((slot) => slot.slotId === "public.design")) {
+      checkStyles(file, { folder, manifest, problem });
+      continue;
+    }
     if (!/\.tsx?$/.test(file)) {
       problem(file, "only TypeScript and Markdown files belong in a module");
       continue;

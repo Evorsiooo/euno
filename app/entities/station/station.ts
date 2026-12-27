@@ -29,6 +29,8 @@ export type StationSettings = {
   readonly colors: ThemeColors;
   readonly themeDefault: ThemeChoice;
   readonly typePreset: TypeChoice;
+  /** The id of the design module that lays out the public page. */
+  readonly design: string;
   /** The uploaded station logos, each null when there is none: square and wide, with optional ones for dark mode. */
   readonly logoUrl: string | null;
   readonly logoDarkUrl: string | null;
@@ -47,6 +49,7 @@ export const STATION_FALLBACK: StationSettings = {
   colors: NO_THEME,
   themeDefault: DEFAULT_THEME_CHOICE,
   typePreset: DEFAULT_TYPE_CHOICE,
+  design: "design-stage",
   logoUrl: null,
   logoDarkUrl: null,
   wideLogoUrl: null,
@@ -84,6 +87,7 @@ export function stationFromAnswer(body: unknown): StationSettings {
     colors: colorsFromAnswer(field(look, "colors")),
     themeDefault: THEME_CHOICES.find((choice) => choice === field(look, "themeDefault")) ?? STATION_FALLBACK.themeDefault,
     typePreset: TYPE_CHOICES.find((choice) => choice === field(look, "typePreset")) ?? STATION_FALLBACK.typePreset,
+    design: typeof field(look, "design") === "string" ? (field(look, "design") as string) : STATION_FALLBACK.design,
   };
 }
 

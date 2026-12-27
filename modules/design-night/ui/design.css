@@ -1,0 +1,151 @@
+/* Night line: black, one monospace face, hairlines, rounded bubbles along a rail, a glowing Play. No pictures. */
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/600.css";
+
+:root:has(.design-night) {
+  --color-canvas: oklch(0% 0 0deg);
+  --color-surface: oklch(0% 0 0deg);
+  --color-surface-muted: oklch(17% 0 0deg);
+  --color-control: oklch(0% 0 0deg);
+  --color-control-hover: oklch(20% 0 0deg);
+  --color-side: oklch(0% 0 0deg);
+  --color-accent-soft: oklch(14% 0 0deg);
+  --color-fg: oklch(96% 0 0deg);
+  --color-fg-muted: oklch(72% 0 0deg);
+  --color-ink: oklch(96% 0 0deg);
+  --color-ink-fg: oklch(0% 0 0deg);
+  --color-line: oklch(30% 0 0deg);
+  --color-edge: oklch(42% 0 0deg);
+  --color-line-strong: oklch(58% 0 0deg);
+  --color-focus: oklch(96% 0 0deg);
+  --font-sans: "IBM Plex Mono", ui-monospace, monospace;
+  --font-display: "IBM Plex Mono", ui-monospace, monospace;
+  --radius-control: 0.625rem;
+  --radius-surface: 0.875rem;
+
+  color-scheme: dark;
+}
+
+.design-night {
+  font-size: 0.875rem;
+}
+
+.design-night h2,
+.design-night h3 {
+  font-size: 0.875rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.design-night header {
+  align-items: flex-start;
+  text-align: left;
+}
+
+.design-night .night-head {
+  border-bottom: 1px solid var(--color-line);
+  text-transform: uppercase;
+}
+
+/* The rail: one hairline, a dot at each step, each show in a bubble. */
+.design-night ol > li {
+  gap: 0;
+}
+
+.design-night ol > li > span:first-child {
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.design-night ol > li > :last-child {
+  position: relative;
+  border: 0;
+  border-left: 1px solid var(--color-edge);
+  padding: 0.5rem 0 0.5rem 1.25rem;
+}
+
+.design-night ol > li > :last-child::before {
+  content: "";
+  position: absolute;
+  top: 1.5rem;
+  left: -0.3125rem;
+  width: 0.5625rem;
+  height: 0.5625rem;
+  border-radius: 50%;
+  background: var(--color-fg);
+}
+
+.design-night ol > li:first-child > :last-child::before {
+  background: var(--color-accent);
+  box-shadow: 0 0 0.75rem 0.25rem var(--color-accent);
+}
+
+.design-night ol > li:first-child > div:last-child > section {
+  border: 2px solid var(--color-fg);
+  border-radius: var(--radius-surface);
+  padding: 0.75rem;
+}
+
+.design-night ol > li:not(:first-child) > span:last-child > span:first-child {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--radius-surface);
+  padding: 0.5rem 0.875rem;
+  font-size: 0.875rem;
+  text-transform: uppercase;
+}
+
+/* The one bright thing on the page. */
+.design-night .round-play {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent);
+  color: var(--color-accent-fg);
+  box-shadow: 0 0 1.5rem 0.375rem var(--color-accent);
+}
+
+.design-night [data-playing] {
+  animation: night-breathe 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes night-breathe {
+  from {
+    opacity: 0.7;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* Words, not pictures. */
+.design-night li > .aspect-square {
+  display: none;
+}
+
+.design-night section .aspect-square {
+  border-radius: 50%;
+  filter: grayscale(1);
+  box-shadow: none;
+}
+
+.design-night ul li {
+  border-bottom-style: dashed;
+}
+
+.design-night a[target="_blank"],
+.design-night nav button {
+  border-radius: var(--radius-control);
+  text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .design-night [data-playing] {
+    animation: none;
+  }
+}
+
+:root[data-lighter] .design-night [data-playing] {
+  animation: none;
+}
