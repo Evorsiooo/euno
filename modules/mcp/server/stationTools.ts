@@ -38,9 +38,9 @@ async function queueSong(call: ToolCall, { trackId }: Readonly<Record<string, un
 }
 
 export const stationTools: readonly Tool[] = [
-  tool({ name: "now_playing", title: "What is playing", description: "The song on air now, or that the station is offline.", scope: "radio:read" }, (call) => route(call, "GET", "/api/now-playing")),
-  tool({ name: "schedule", title: "Coming shows", description: "The public schedule of coming shows, with times in UTC milliseconds and the station's time zone.", scope: "radio:read" }, (call) => route(call, "GET", "/api/schedule")),
+  tool({ name: "now_playing", title: "What is playing", description: "The song on air now, or that the station is offline.", scope: "radio:read", routes: ["GET /api/now-playing"] }, (call) => route(call, "GET", "/api/now-playing")),
+  tool({ name: "schedule", title: "Coming shows", description: "The public schedule of coming shows, with times in UTC milliseconds and the station's time zone.", scope: "radio:read", routes: ["GET /api/schedule"] }, (call) => route(call, "GET", "/api/schedule")),
   passThrough({ name: "recent_songs", title: "Recently played", description: "The songs played most recently.", scope: "radio:read", input: channel }, "GET", "/api/history/recent"),
-  tool({ name: "check_radio", title: "Check the radio", description: "Reads what is needed to find out why the radio seems wrong: what is on air, coming shows, the Library, live voice and usage limits.", scope: "radio:read" }, checkRadio),
-  tool({ name: "queue_song", title: "Put a song on air", description: "Plays a Library song: next in your own live show, or after the planned music when nobody is live. Find the id with search_songs.", scope: "studio:control", input: z.object({ trackId: id }).strict() }, queueSong),
+  tool({ name: "check_radio", title: "Check the radio", description: "Reads what is needed to find out why the radio seems wrong: what is on air, coming shows, the Library, live voice and usage limits.", scope: "radio:read", routes: ["GET /api/now-playing", "GET /api/schedule"] }, checkRadio),
+  tool({ name: "queue_song", title: "Put a song on air", description: "Plays a Library song: next in your own live show, or after the planned music when nobody is live. Find the id with search_songs.", scope: "studio:control", input: z.object({ trackId: id }).strict(), routes: [], readOnly: false }, queueSong),
 ];

@@ -3,19 +3,17 @@ import { field } from "../../../app/entities/session/json";
 import { Button } from "../../../app/shared/ui/button";
 import { ConfirmDialog } from "../../../app/shared/ui/dialog";
 import { LoadingRows } from "../../../app/shared/ui/loading";
-import { SCOPE_LABELS, SCOPES } from "../scopes";
 import { ask, text } from "./api";
 import { EmptyState, ErrorState } from "../../../app/shared/ui/states";
 
-type Connection = { readonly id: string; readonly app: string; readonly who: string | null; readonly mine: boolean; readonly scopes: readonly string[]; readonly createdAtUtcMs: number };
+type Connection = { readonly id: string; readonly app: string; readonly who: string | null; readonly mine: boolean; readonly createdAtUtcMs: number };
 type List = { readonly address: string; readonly connections: readonly Connection[] };
 
-const isConnection = (value: unknown): value is Connection => typeof field(value, "id") === "string" && typeof field(value, "app") === "string" && Array.isArray(field(value, "scopes"));
+const isConnection = (value: unknown): value is Connection => typeof field(value, "id") === "string" && typeof field(value, "app") === "string";
 
 function Row({ entry, changed }: { entry: Connection; changed: () => void }) {
   const [asking, setAsking] = useState(false);
   const [failed, setFailed] = useState(false);
-  const rights = SCOPES.filter((scope) => entry.scopes.includes(scope)).map((scope) => SCOPE_LABELS[scope]);
   const when = new Date(entry.createdAtUtcMs).toLocaleDateString(undefined, { dateStyle: "medium" });
   return (
     <li aria-label={entry.app} className="flex min-w-0 flex-col gap-1 border-b border-line py-3">
@@ -23,7 +21,6 @@ function Row({ entry, changed }: { entry: Connection; changed: () => void }) {
       <p className="text-caption break-anywhere text-fg-muted">
         {entry.who === null ? `Connected ${when}` : `Connected ${when} by ${entry.who}`}
       </p>
-      <p className="text-caption break-anywhere text-fg-muted">Can: {rights.join(" · ")}</p>
       <Button variant="quiet" className="self-start" onClick={() => setAsking(true)}>
         Disconnect
       </Button>

@@ -8,14 +8,16 @@ import { defineRoute, type RegisteredRoute } from "../../../worker/http/defineRo
 import { moduleRateLimit, type ModuleActor, type ModuleContext } from "../../serverTypes";
 import { mcpManifest as manifest } from "../manifest";
 import { adminTools } from "./adminTools";
-import { hashOf, noStore, originOf, stillAllowed } from "./common";
+import { EVERY_RIGHT, hashOf, noStore, originOf, stillAllowed } from "./common";
 import { libraryTools } from "./libraryTools";
+import { liveTools } from "./liveTools";
+import { moduleTools } from "./moduleTools";
 import { mcpSettings } from "./settings";
 import { stationTools } from "./stationTools";
 import * as store from "./store";
 import { done, type Tool, type ToolCall } from "./tools";
 
-export const TOOLS: readonly Tool[] = [...stationTools, ...libraryTools, ...adminTools];
+export const TOOLS: readonly Tool[] = [...stationTools, ...liveTools, ...libraryTools, ...adminTools, ...moduleTools];
 
 const CURRENT = "2026-07-28";
 const EARLIER = ["2025-11-25", "2025-06-18"];
@@ -73,10 +75,12 @@ function headerProblem(request: Request, message: Message, id: Id): Response | n
 
 const unsupported = (id: Id, requested: string | null): Response => problem(id, -32_022, "Unsupported protocol version", 400, { supported: [CURRENT, ...EARLIER], requested });
 
-/** The tools this connection may use: what it was allowed, as far as the account's role still allows it. */
-async function toolsFor(context: ModuleContext, actor: ModuleActor): Promise<readonly Tool[]> {
+/** The tools of this connection: what the account's role allows now, of what is switched on. */
+async function toolsFor({ context, actor }: ToolCall): Promise<readonly Tool[]> {
   const account = await context.app.account(actor);
-  return account === null ? [] : TOOLS.filter((tool) => [tool.scope].flat().some((scope) => account.permissions.includes(scope)));
+  if (account === null) return [];
+  const on = await context.activeModules();
+  return TOOLS.filter((tool) => (tool.module === undefined || on.includes(tool.module)) && [tool.scope].flat().some((scope) => account.permissions.includes(scope)));
 }
 
 // Describing a schema costs CPU time a Worker has little of, so each tool is described once.
@@ -84,12 +88,15 @@ const described = new Map<string, object>();
 
 function listed(tool: Tool): object {
   let entry = described.get(tool.name);
-  if (entry === undefined) described.set(tool.name, (entry = { name: tool.name, title: tool.title, description: tool.description, inputSchema: z.toJSONSchema(tool.input) }));
+  if (entry === undefined) {
+    const annotations = { readOnlyHint: tool.readOnly, destructiveHint: tool.destructive };
+    described.set(tool.name, (entry = { name: tool.name, title: tool.title, description: tool.description, inputSchema: z.toJSONSchema(tool.input), annotations }));
+  }
   return entry;
 }
 
 async function callTool(call: ToolCall, id: Id, params: Params): Promise<Response> {
-  const tool = (await toolsFor(call.context, call.actor)).find((entry) => entry.name === params["name"]);
+  const tool = (await toolsFor(call)).find((entry) => entry.name === params["name"]);
   if (tool === undefined) return problem(id, -32_602, "Unknown tool");
   const args = tool.input.safeParse(params["arguments"] ?? {});
   const answer = args.success ? await tool.run(call, args.data) : { ...done(args.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`)), failed: true };
@@ -109,7 +116,7 @@ async function answer(call: ToolCall, { method, params }: Message, id: Id): Prom
     case "ping":
       return reply(id, {});
     case "tools/list":
-      return reply(id, { resultType: "complete", tools: (await toolsFor(call.context, call.actor)).map(listed), ...cache });
+      return reply(id, { resultType: "complete", tools: (await toolsFor(call)).map(listed), ...cache });
     case "tools/call":
       return callTool(call, id, params);
     default:
@@ -131,7 +138,7 @@ async function connectedAs(context: ModuleContext, request: Request): Promise<Mo
   if (token === undefined) return "none";
   const grant = await store.grantByAccess(context.database, await hashOf(token), Date.now());
   if (grant === null) return "invalid";
-  const actor: ModuleActor = { userId: grant.userId, scopes: grant.scopes };
+  const actor: ModuleActor = { userId: grant.userId, scopes: EVERY_RIGHT };
   // A deleted account or a new password ends its connections.
   return (await stillAllowed(context, grant)) && (await context.app.account(actor)) !== null ? actor : "invalid";
 }

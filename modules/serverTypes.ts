@@ -4,6 +4,12 @@ import type { RateLimitValue, SettingsGroup } from "../platform/settings/fields"
 import type { CoordinatorRateLimitPolicy, RegisteredRoute } from "../worker/http/defineRoute";
 import type { ModuleManifest } from "./types";
 
+/** A change to what plays next that only the DJ on air makes. */
+export type QueueChange =
+  | { readonly type: "autodj.skip" | "autodj.pause" | "autodj.resume"; readonly payload: Record<string, never> }
+  | { readonly type: "autodj.remove"; readonly payload: { readonly itemId: string } }
+  | { readonly type: "autodj.move"; readonly payload: { readonly itemId: string; readonly direction: "up" | "down" | "top" } };
+
 /** The station's running order, for a module that puts songs on it. */
 export interface ModuleQueue {
   /** The DJ's show live on the channel: `desk` when they mix on the decks, which no queue reaches. Null off air. */
@@ -12,6 +18,8 @@ export interface ModuleQueue {
   append(channelId: string, trackId: string): Promise<boolean>;
   /** The DJ on air puts a song next. `not_yours`: somebody else holds the show. `desk`: the decks are on. */
   playNext(channelId: string, trackId: string, userId: string): Promise<"ok" | "not_yours" | "desk" | "unavailable">;
+  /** The DJ on air skips, pauses or rearranges what plays next, as their own Studio screen does. */
+  change(channelId: string, change: QueueChange, userId: string): Promise<"ok" | "off_air" | "not_yours" | "desk" | "unavailable">;
 }
 
 /** The live show's voice room, for a module that brings someone into it (call-ins). */
@@ -106,6 +114,8 @@ export interface ModuleContext {
   readonly busy: (costs: Readonly<Record<string, number>>) => Promise<boolean>;
   /** What the switched-on modules offer each other. Ask when needed, not at start: the switches can change. */
   readonly signals: () => Promise<ModuleSignals>;
+  /** The ids of the modules at work now: switched on, along with what they need. */
+  readonly activeModules: () => Promise<readonly string[]>;
   /** Saves a module's own settings, for a button that fills in a ready-made set. */
   readonly writeSettings: <T>(group: SettingsGroup<T>, value: T) => Promise<void>;
   readonly library: ModuleLibrary;

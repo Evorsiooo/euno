@@ -17,7 +17,7 @@ export async function moduleAnswers(get: (url: string, body: unknown) => Promise
   await get("**/api/modules/analytics/report*", { ok: true, days: 7, peak: 52, peakAtUtcMs: at, hours: 1283.5, regions: [{ area: "Europe", offsetHours: 1, hours: 803.2 }] });
   await get("**/api/modules/analytics/now", { ok: true, now: 14, refreshSeconds: 600 });
   await get("**/api/modules/mcp/connections", { ok: true, address: "https://radio.example.com/mcp", connections: [] });
-  await get("**/api/modules/mcp/request**", { ok: true, app: "Claude", returnsTo: "ai.example.com", scopes: ["radio:read", "library:write"] });
+  await get("**/api/modules/mcp/request**", { ok: true, app: "Claude", returnsTo: "ai.example.com" });
   await get("**/api/modules/reports/list**", { ok: true, reports: [{ id: "r1", atUtcMs: at, reason: "sound", note: "It crackles", subject: "Night Drive by Band", done: false, muted: false }], next: null });
   await get("**/api/modules/chat/muted", { ok: true, muted: [{ id: "m1", name: "Loud one", atUtcMs: at }] });
   await get("**/api/modules/chat/messages", { ok: true, messages: [{ id: 1, atUtcMs: at, name: "Mina", text: "Hello", staff: false }], pollSeconds: 600, quietPollSeconds: 600, quietAfterLooks: 3, retryMaxSeconds: 600, retrySpreadPercent: 0, cacheSeconds: 0, nameMaxLength: 30, messageMaxLength: 200 });
