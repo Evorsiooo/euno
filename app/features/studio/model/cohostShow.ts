@@ -144,3 +144,9 @@ export function useCohostList(): { readonly list: readonly ListedCohost[]; reado
   };
   return { list, refused, remove };
 }
+
+/** Asks a DJ who is not on this show to join it. `unknown`: no DJ has that username. */
+export async function inviteCohost(username: string): Promise<"invited" | "unknown" | "failed"> {
+  const reply = await send("POST", "/api/studio/cohosts/invite", { channelId: CHANNEL_ID, username }, new AbortController().signal).catch(() => null);
+  return reply?.status === 200 ? "invited" : reply?.status === 404 ? "unknown" : "failed";
+}

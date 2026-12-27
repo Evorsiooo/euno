@@ -59,6 +59,7 @@ function voiceFor(services: AppServices): ModuleContext["voice"] {
   if (shows === undefined || shows === null) return null;
   return {
     show: () => shows.currentShow(CHANNEL),
+    runs: async (userId) => (await services.coordinator.getLease(CHANNEL))?.holderId === userId,
     join: async (participantId) => {
       const outcome = await shows.joinAsCaller(CHANNEL, participantId);
       return outcome.status === "joined" ? outcome.join : null;

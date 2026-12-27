@@ -41,6 +41,7 @@ export type AuditAction =
   | "replay.delete"
   | "playlist.tracks_change"
   | "library.upload_finish"
+  | "studio.cohost_invite"
   | "ingest.key_create"
   | "ingest.key_delete"
   /** Done with an upload key, recorded under the account that made it. */

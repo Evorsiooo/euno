@@ -7,11 +7,13 @@ import { TopBar } from "../../../shared/ui/top-bar";
 import { endShow, studioDesk, studioMic, studioShow, useStudioDesk, useStudioMic, useStudioShow, CHANNEL_ID } from "../model/show";
 import type { StudioState } from "../model/session";
 import { useShortcut } from "../model/shortcuts";
+import { useSlot, type Slot } from "../model/slot";
 import { useCohost } from "../model/cohostShow";
 import { noLiveVoice } from "../model/voiceApi";
-import { CohostDesk, CohostOffer } from "./cohost-panel";
+import { CohostDesk, CohostOffer, InviteButton } from "./cohost-panel";
 import { LiveDesk } from "./live-desk";
 import { LiveStatus } from "./on-air-bar";
+import { endingSoon, SlotLine } from "./slot-line";
 import { MicControl, MIC_REFUSED, LiveAlert, isOpen } from "./on-air-controls";
 import { ShortcutsButton } from "./shortcuts-section";
 
@@ -23,9 +25,11 @@ const PROBLEM = {
   failed: "Could not go live. Try again.",
   lost: "Your broadcast ended. Back on Auto-DJ.",
   rejoining: "Could not reach your broadcast. Trying again.",
+  unscheduled: "You can only go live during your own show.",
+  time_up: "Your show time is over. Back on Auto-DJ.",
 } as const;
 
-function OffAir({ show, isAdmin, schedule }: { show: Extract<StudioState, { phase: "off" }>; isAdmin: boolean; schedule: ReactNode }) {
+function OffAir({ show, isAdmin, curator, slot, schedule }: { show: Extract<StudioState, { phase: "off" }>; isAdmin: boolean; curator: boolean; slot: Slot | null; schedule: ReactNode }) {
   const mic = useStudioMic();
   const [noVoice, setNoVoice] = useState(false);
   useEffect(() => {
@@ -41,9 +45,10 @@ function OffAir({ show, isAdmin, schedule }: { show: Extract<StudioState, { phas
     <div className="overview-columns w-full min-w-0 px-3 py-6 tablet:px-6">
       {mic === "refused" ? <Notice tone="error" className="whole-row">{MIC_REFUSED}</Notice> : null}
       <div className="whole-row min-w-0 empty:hidden">
-        <CohostOffer />
+        {/* Said once: the line below says it when pressing Go live found out. */}
+        <CohostOffer alreadySaid={show.problem === "live_elsewhere"} />
       </div>
-      {show.problem === null ? null : <Notice className="whole-row" tone={show.problem === "lost" ? "warn" : "error"}>{PROBLEM[show.problem]}</Notice>}
+      {show.problem === null ? null : <Notice className="whole-row" tone={show.problem === "lost" || show.problem === "time_up" ? "warn" : "error"}>{PROBLEM[show.problem]}</Notice>}
       <div className="flex min-w-0 flex-col gap-3 rounded-surface border border-line bg-surface p-5">
         <h2 className="text-title font-semibold break-anywhere">Ready when you are</h2>
         {noVoice ? (
@@ -51,10 +56,11 @@ function OffAir({ show, isAdmin, schedule }: { show: Extract<StudioState, { phas
         ) : (
           <p className="break-anywhere text-fg-muted">Your microphone goes on air as soon as you press the button. Use headphones so the music does not echo into it. Until then, Auto-DJ plays.</p>
         )}
+        {slot === null ? null : <SlotLine slot={slot} canSchedule={curator} />}
         <div className="flex flex-wrap items-center gap-3">
           <ConfirmDialog
             trigger={
-              <Button variant="primary" size="primary">
+              <Button variant="primary" size="primary" disabled={slot?.open === false} focusableWhenDisabled>
                 <Icon name="mic" />
                 Go live
               </Button>
@@ -162,6 +168,7 @@ function LiveActions({ show }: { show: Extract<StudioState, { phase: "live" }> }
  */
 export function LiveScreen({ isAdmin, curator = isAdmin, name, onAir, panels, schedule }: { isAdmin: boolean; /** May change the Library, so an empty pad board can send them there. */ curator?: boolean; name: string; onAir?: ReactNode; panels?: ReactNode; schedule?: ReactNode }) {
   const show = useStudioShow();
+  const slot = useSlot(CHANNEL_ID);
   const cohosting = useCohost().phase === "in" && show.phase === "off";
   const full = useFullWindow(show.phase === "live");
   return (
@@ -175,6 +182,7 @@ export function LiveScreen({ isAdmin, curator = isAdmin, name, onAir, panels, sc
               <LiveStatus show={show} />
               <ModeSwitch />
               <ShortcutsButton />
+              <InviteButton />
             </>
           ) : (
             <span className="max-w-full min-w-0 rounded-pill bg-surface-muted px-3 py-1 text-caption font-semibold break-anywhere text-fg-muted">{show.phase === "starting" ? "Getting ready" : cohosting ? "CO-HOSTING" : "OFF AIR"}</span>
@@ -189,7 +197,7 @@ export function LiveScreen({ isAdmin, curator = isAdmin, name, onAir, panels, sc
       />
       {show.phase === "live" ? (
         <>
-          <LiveAlert commandFailed={show.commandFailed} />
+          <LiveAlert commandFailed={show.commandFailed} endsSoon={endingSoon(slot, Date.now())} />
           <LiveDesk
             curator={curator}
             onAir={onAir}
@@ -202,6 +210,8 @@ export function LiveScreen({ isAdmin, curator = isAdmin, name, onAir, panels, sc
         <OffAir
           show={show}
           isAdmin={isAdmin}
+          curator={curator}
+          slot={slot}
           schedule={
             <>
               {onAir}

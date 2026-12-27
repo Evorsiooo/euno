@@ -11,7 +11,8 @@ export type LeaseAnswer =
   | { readonly status: "held"; readonly lease: Lease }
   /** `holderName` is sent to admins only. */
   | { readonly status: "taken"; readonly holderName: string | null }
-  | { readonly status: "offline" | "failed" };
+  /** Outside this DJ's time slot. */
+  | { readonly status: "offline" | "failed" | "unscheduled" };
 
 export type CommandAnswer = { readonly status: "ok"; readonly sessionId: string } | { readonly status: "lost" | "state" | "refused" | "offline" | "failed" };
 
@@ -31,6 +32,7 @@ function leaseFrom(reply: Reply | null): LeaseAnswer {
     const name = field(reply.body, "holderName");
     return { status: "taken", holderName: typeof name === "string" ? name : null };
   }
+  if (reply.status === 403 && field(reply.body, "error", "code") === "NOT_SCHEDULED") return { status: "unscheduled" };
   const epoch = field(reply.body, "lease", "epoch");
   const ttlSeconds = field(reply.body, "ttlSeconds");
   if (reply.status !== 200 || typeof epoch !== "number" || typeof ttlSeconds !== "number") return { status: "failed" };

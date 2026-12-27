@@ -40,6 +40,26 @@ export class SqlStudioCohostStore {
   }
 
   /**
+   * The show's DJ asks this person in: the same row one who left has, so it counts toward no cap until they join, and
+   * someone removed earlier may come back.
+   */
+  async invite(channelId: string, userId: string, leaseEpoch: number): Promise<void> {
+    await this.db.execute(
+      `INSERT INTO studio_cohosts (channel_id, user_id, lease_epoch, seen_at_utc_ms, removed) VALUES (?, ?, ?, 0, 0)
+       ON CONFLICT (channel_id, user_id) DO UPDATE SET lease_epoch = excluded.lease_epoch, removed = 0,
+         seen_at_utc_ms = CASE WHEN studio_cohosts.lease_epoch = excluded.lease_epoch THEN studio_cohosts.seen_at_utc_ms ELSE 0 END,
+         voice_rooms = CASE WHEN studio_cohosts.lease_epoch = excluded.lease_epoch THEN studio_cohosts.voice_rooms END`,
+      [channelId, userId, leaseEpoch],
+    );
+  }
+
+  /** Invited to this show, or already let into it, and not removed since. */
+  async invited(channelId: string, userId: string, leaseEpoch: number): Promise<boolean> {
+    const row = await this.db.query<{ removed: number } & Record<string, unknown>>("SELECT removed FROM studio_cohosts WHERE channel_id = ? AND user_id = ? AND lease_epoch = ?", [channelId, userId, leaseEpoch]);
+    return row.rows[0]?.removed === 0;
+  }
+
+  /**
    * A sign of life from a co-host. False when they are not (or no longer) in this show. One who was quiet since before
    * `goneBeforeUtcMs` has given up their place and has to join again, which checks the cap.
    */

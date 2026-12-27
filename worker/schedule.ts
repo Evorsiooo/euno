@@ -5,6 +5,8 @@ import {
   dayNumber,
   dayNumberAt,
   findConflict,
+  nextSlot,
+  onSameShow,
   occurrencesBetween,
   startOfLocalDay,
   wallClockToUtc,
@@ -32,6 +34,9 @@ interface ScheduleSettings {
   readonly publicWindowDays: number;
   readonly publicMaxShows: number;
   readonly saveAttempts: number;
+  readonly earlyStartMinutes: number;
+  readonly lateFinishMinutes: number;
+  readonly endWarningMinutes: number;
 }
 
 interface ScheduleDeps {
@@ -211,6 +216,18 @@ export function makeScheduleRuntime(deps: ScheduleDeps): ScheduleRuntime {
       });
       if (done === "done" && gone) await deps.pictures?.remove("show", input.id);
       return done === "busy" ? "busy" : result;
+    },
+
+    async slot(userId) {
+      const [settings, timeZone, snapshot] = await Promise.all([deps.settings(), deps.timeZone(), deps.store.read()]);
+      const nowUtcMs = deps.now();
+      const found = nextSlot(snapshot.shows, timeZone, userId, nowUtcMs, { ...settings, horizonDays: settings.conflictCheckDays });
+      return { nowUtcMs, timeZone, open: found !== null && found.opensAtUtcMs <= nowUtcMs, slot: found, warnMinutes: settings.endWarningMinutes };
+    },
+
+    async sharesShow(userId, hostId) {
+      const [settings, timeZone, snapshot] = await Promise.all([deps.settings(), deps.timeZone(), deps.store.read()]);
+      return onSameShow(snapshot.shows, timeZone, userId, hostId, deps.now(), { ...settings, horizonDays: settings.conflictCheckDays });
     },
 
     async publicSchedule(): Promise<PublicSchedule> {

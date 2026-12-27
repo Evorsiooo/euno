@@ -1,7 +1,7 @@
 import type { CommandBody, Lease, StudioApi } from "./api";
 
 /** Why the last action did not work, or why the show ended. The screen chooses the words. */
-export type StudioProblem = "other_dj" | "live_elsewhere" | "failed" | "lost" | "rejoining" | null;
+export type StudioProblem = "other_dj" | "live_elsewhere" | "failed" | "lost" | "rejoining" | "unscheduled" | "time_up" | null;
 
 export type StudioState =
   | { readonly phase: "off"; readonly problem: StudioProblem; readonly otherDj?: string }
@@ -32,6 +32,10 @@ export interface StudioSessionOptions {
 }
 
 type Running = { epoch: number; sessionId: string; expiresAtMs: number };
+
+const startProblem = (status: string): StudioProblem => (status === "taken" ? "other_dj" : status === "unscheduled" ? "unscheduled" : "failed");
+
+const endedProblem = (status: string | undefined): StudioProblem => (status === "unscheduled" ? "time_up" : "lost");
 
 const defaultTimer = (work: () => void, ms: number) => {
   const id = setTimeout(work, ms);
@@ -81,6 +85,10 @@ export function createStudioSession(options: StudioSessionOptions) {
       schedule(show);
       return;
     }
+    if (answer.status === "unscheduled") {
+      finish("time_up");
+      return;
+    }
     if (answer.status === "held" || answer.status === "taken" || now() >= show.expiresAtMs) {
       finish("lost");
       return;
@@ -107,7 +115,7 @@ export function createStudioSession(options: StudioSessionOptions) {
     const answer = await api.acquire();
     if (answer.status !== "held") {
       const other = answer.status === "taken" && answer.holderName !== null ? { otherDj: answer.holderName } : {};
-      set({ phase: "off", problem: answer.status === "taken" ? "other_dj" : "failed", ...other });
+      set({ phase: "off", problem: startProblem(answer.status), ...other });
       return;
     }
     const command = { type: "broadcast.start", payload: { mode } };
@@ -130,7 +138,7 @@ export function createStudioSession(options: StudioSessionOptions) {
       set({ phase: "off", problem: "rejoining" });
       // A quarter of the lease (the admin's setting), as a renewal waits, so it asks several times before the lease ends.
       stopTimer = setTimer(() => void resume().catch(() => undefined), Math.max(1_000, memory.leaseMs / 4));
-    } else finish("lost");
+    } else finish(endedProblem(answer?.status));
   };
 
   const goLive = async (mode: "voice_over_autodj" | "dj_desk"): Promise<void> => {

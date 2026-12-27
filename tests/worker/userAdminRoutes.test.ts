@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../worker/app";
 import { parseAppConfig } from "../../worker/config";
-import { makeServices } from "./support/services";
+import { makeServices, scheduleAlways } from "./support/services";
 
 const SESSION = "euno-session-secret-0123456789abcdef";
 const SETUP = "my setup code";
@@ -109,6 +109,8 @@ describe("DJs and users routes", () => {
     const anna = await signIn(t, "anna");
     expect((await t.call("POST", "/api/studio/lease/acquire", anna, { channelId: "default", ttlSeconds: 30 })).status).toBe(403);
     expect((await t.call("POST", "/api/admin/users/role", admin, { username: "Anna", role: "dj" })).status).toBe(200);
+    const { rows } = await t.services.usage.database.query<{ id: string }>("SELECT id FROM users WHERE username = 'anna'");
+    await scheduleAlways(t.services, rows[0]!.id);
     expect((await t.call("POST", "/api/studio/lease/acquire", anna, { channelId: "default", ttlSeconds: 30 })).status).toBe(200);
     expect((await t.call("POST", "/api/admin/users/role", admin, { username: "ghost", role: "dj" })).status).toBe(404);
   });
