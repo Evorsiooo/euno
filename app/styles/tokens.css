@@ -106,6 +106,11 @@
   --text-display--line-height: 2.5rem;
   --text-display--letter-spacing: -0.02em;
 
+  /* The public site's page names and the song on air. Grows with the window. */
+  --text-stage: clamp(2.25rem, 1.4rem + 3.6vw, 4rem);
+  --text-stage--line-height: 1.05;
+  --text-stage--letter-spacing: -0.025em;
+
   /* Shape: three radii, two shadows (raised for popups, overlay for dialogs). */
   --radius-control: 0.375rem;
   --radius-surface: 0.625rem;
@@ -119,6 +124,7 @@
   --spacing-touch-small: 2.75rem;
   --spacing-touch-primary: 3rem;
   --spacing-touch-min: 1.5rem;
+  --spacing-play: 4.5rem;
 
   /* Height of the bar at the top of a page and of the station name row above the side menu, so the two meet. */
   --spacing-bar: 4.5rem;
