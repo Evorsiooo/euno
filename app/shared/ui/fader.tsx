@@ -1,5 +1,6 @@
-import { useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { useRef, type PointerEvent } from "react";
 import { cx } from "./cx";
+import { RangeInput } from "./range-input";
 
 export type FaderProps = {
   label: string;
@@ -14,11 +15,9 @@ export type FaderProps = {
   disabled?: boolean;
 };
 
-const PAGE_STEPS = 5;
-
 /**
  * A mixer fader, upright or flat. A finger moves it only by its cap, so swiping to scroll the page across it changes
- * nothing; a mouse can also press anywhere on its track. Keys as on any slider (arrows, Page, Home, End).
+ * nothing; a mouse can also press anywhere on its track. Keys and screen readers get the browser's own slider.
  */
 export function Fader({ label, value, min, max, step, onValueChange, valueText, flat = false, disabled = false }: FaderProps) {
   const track = useRef<HTMLDivElement>(null);
@@ -35,7 +34,7 @@ export function Fader({ label, value, min, max, step, onValueChange, valueText, 
   };
   const down = (event: PointerEvent<HTMLDivElement>) => {
     const onCap = (event.target as HTMLElement).closest("[data-cap]") !== null;
-    if (disabled || (event.pointerType === "touch" && !onCap)) return;
+    if (disabled || event.button !== 0 || (event.pointerType === "touch" && !onCap)) return;
     holding.current = true;
     event.currentTarget.setPointerCapture(event.pointerId);
     if (!onCap) at(event);
@@ -43,38 +42,22 @@ export function Fader({ label, value, min, max, step, onValueChange, valueText, 
   const release = () => {
     holding.current = false;
   };
-  const keys: Partial<Record<string, number>> = { ArrowUp: value + step, ArrowRight: value + step, ArrowDown: value - step, ArrowLeft: value - step, PageUp: value + step * PAGE_STEPS, PageDown: value - step * PAGE_STEPS, Home: min, End: max };
-  const onKeyDown = (event: KeyboardEvent) => {
-    const next = keys[event.key];
-    if (next === undefined) return;
-    event.preventDefault();
-    set(next);
-  };
   const share = ((value - min) / (max - min || 1)) * 100;
   return (
     <div
-      className={cx("flex shrink-0 cursor-pointer select-none", flat ? "h-touch w-full min-w-0 items-center px-4" : "h-44 w-touch justify-center py-2", disabled && "cursor-default opacity-50")}
+      className={cx("relative flex shrink-0 cursor-pointer select-none", flat ? "h-touch w-full min-w-0 items-center px-6" : "h-44 w-touch justify-center py-6", disabled && "cursor-default opacity-50")}
       onPointerDown={down}
       onPointerMove={(event) => (holding.current ? at(event) : undefined)}
       onPointerUp={release}
       onPointerCancel={release}
+      onLostPointerCapture={release}
     >
-      <div ref={track} className={cx("relative rounded-pill border border-line-strong bg-surface-muted", flat ? "h-1.5 w-full" : "h-full w-1.5")}>
-        <div
-          data-cap
-          role="slider"
-          tabIndex={disabled ? -1 : 0}
-          aria-label={label}
-          aria-orientation={flat ? "horizontal" : "vertical"}
-          aria-valuemin={min}
-          aria-valuemax={max}
-          aria-valuenow={value}
-          aria-valuetext={valueText(value)}
-          aria-disabled={disabled || undefined}
-          onKeyDown={onKeyDown}
-          className={cx("absolute touch-none rounded-control border border-line-strong bg-ink shadow-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus", flat ? "top-1/2 h-8 w-4 -translate-x-1/2 -translate-y-1/2" : "left-1/2 h-4 w-8 -translate-x-1/2 translate-y-1/2")}
-          style={flat ? { left: `${share}%` } : { bottom: `${share}%` }}
-        />
+      <RangeInput label={label} value={value} min={min} max={max} step={step} valueText={valueText} disabled={disabled} upright={!flat} onValueChange={set} />
+      <div ref={track} aria-hidden="true" className={cx("relative rounded-pill border border-line-strong bg-surface-muted peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-focus", flat ? "h-1.5 w-full" : "h-full w-1.5")}>
+        {/* A finger-sized area to take hold of, round a smaller drawn cap. */}
+        <div data-cap className={cx("absolute flex size-12 touch-none items-center justify-center", flat ? "top-1/2 -translate-x-1/2 -translate-y-1/2" : "left-1/2 -translate-x-1/2 translate-y-1/2")} style={flat ? { left: `${share}%` } : { bottom: `${share}%` }}>
+          <span className={cx("rounded-control border border-line-strong bg-ink shadow-raised", flat ? "h-8 w-4" : "h-4 w-8")} />
+        </div>
       </div>
     </div>
   );

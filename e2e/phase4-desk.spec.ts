@@ -23,7 +23,7 @@ test.describe("DJ desk", () => {
     await expect(deckA.getByRole("button", { name: "Pause deck A" })).toBeVisible();
     await expect(deckA).toContainText(/0:0[2-9] played/);
     await page.getByRole("button", { name: "Deck B", exact: true }).click();
-    await expect(page.getByRole("slider", { name: "Crossfader, from deck A to deck B" })).toHaveAttribute("aria-valuenow", "100");
+    await expect(page.getByRole("slider", { name: "Crossfader, from deck A to deck B" })).toHaveValue("100");
     await expect(page.getByRole("button", { name: "Load on deck A: Singer, Found song" })).toBeDisabled();
     const headphones = page.getByRole("region", { name: "Mixer" }).getByRole("button", { name: "Headphones only, deck A" });
     await headphones.click();
@@ -97,7 +97,7 @@ test.describe("DJ desk", () => {
     for (const [index, start] of places.entries()) {
       await start.scrollIntoViewIfNeeded();
       const box = (await start.boundingBox())!;
-      const [x, y] = [box.x + box.width / 2, box.y + (index === places.length - 1 ? 60 : box.height / 2)];
+      const [x, y] = [box.x + box.width / 2, box.y + (index === places.length - 1 ? 130 : box.height / 2)];
       await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
       for (let step = 1; step <= 10; step += 1) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - step * 15 }] });
       await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });

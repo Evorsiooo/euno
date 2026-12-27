@@ -47,23 +47,29 @@ export async function bandSlices(samples: Float32Array, rate: number, turn: () =
 async function read(url: string): Promise<Waveform | null> {
   const reply = await fetch(url, { mode: "cors", signal: AbortSignal.timeout(screenTimings().deskWaveformReadMs) });
   if (!reply.ok) return null;
+  const file = await reply.arrayBuffer();
+  const work = queue.then(() => draw(file));
+  queue = work.catch(() => undefined);
+  return work;
+}
+
+async function draw(file: ArrayBuffer): Promise<Waveform> {
   const context = new OfflineAudioContext(1, 1, DECODE_HZ);
-  const audio = await context.decodeAudioData(await reply.arrayBuffer());
+  const audio = await context.decodeAudioData(file);
   const first = audio.getChannelData(0);
   const samples = audio.numberOfChannels > 1 ? first.map((x, i) => (x + (audio.getChannelData(1)[i] ?? 0)) / 2) : first;
   return bandSlices(samples, audio.sampleRate, () => new Promise((resolve) => setTimeout(resolve, 0)));
 }
 
 const known = new Map<string, Promise<Waveform | null>>();
-/** Tracks are read one at a time, so two long ones are never decoded in memory at once. */
+/** Tracks download side by side and are decoded one at a time, so two long ones are never decoded in memory at once. */
 let queue: Promise<unknown> = Promise.resolve();
 
 /** The waveform of a file, or null when it cannot be had. Asked once per file. */
 export function waveformOf(url: string): Promise<Waveform | null> {
   let found = known.get(url);
   if (found === undefined) {
-    found = queue.then(() => read(url).catch(() => null));
-    queue = found;
+    found = read(url).catch(() => null);
     known.set(url, found);
     for (const old of [...known.keys()].slice(0, -KEPT)) known.delete(old);
     // A file that could not be read is asked for again next time.

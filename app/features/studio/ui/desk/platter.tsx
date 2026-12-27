@@ -1,6 +1,6 @@
 import { useRef, useState, type PointerEvent } from "react";
 import type { StudioDeckId } from "../../../../../core/studio/protocolTypes";
-import { clockText, studioDesk, useStudioDesk } from "../../model/show";
+import { studioDesk, useStudioDesk } from "../../model/show";
 import { still, useFrames } from "../../model/useFrames";
 import { deckNow } from "./waveform";
 
@@ -38,7 +38,7 @@ export function Platter({ id }: { id: StudioDeckId }) {
   }, deck.playing && held === null && track !== undefined && view.positions[id] < track.durationMs);
 
   const down = (event: PointerEvent<HTMLDivElement>) => {
-    if (track === undefined) return;
+    if (track === undefined || event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = { angle: angleOf(event), turned: 0, positionMs: deckNow(id) };
   };
@@ -49,7 +49,7 @@ export function Platter({ id }: { id: StudioDeckId }) {
     // The shortest way round, so passing the back of the circle does not count as a whole turn the other way.
     const turned = ((((angle - from.angle) % 1) + 1.5) % 1) - 0.5;
     drag.current = { angle, turned: from.turned + turned, positionMs: Math.min(track.durationMs, Math.max(0, from.positionMs + turned * MS_PER_TURN)) };
-    if (Math.abs(drag.current.turned) >= LEAST_TURN) setHeld(drag.current.positionMs);
+    if (Math.abs(drag.current.turned) >= LEAST_TURN) setHeld(drag.current.turned * MS_PER_TURN);
   };
   const release = (keep: boolean) => () => {
     const end = drag.current;
@@ -69,13 +69,14 @@ export function Platter({ id }: { id: StudioDeckId }) {
       onPointerMove={move}
       onPointerUp={release(true)}
       onPointerCancel={release(false)}
+      onLostPointerCapture={release(false)}
     >
       <div ref={disc} className="desk-disc">
         {track?.coverUrl ? <img src={track.coverUrl} alt="" draggable={false} className="desk-label object-cover" /> : <span className="desk-label bg-surface-muted" />}
         <span className="desk-marker" />
       </div>
       <span className="desk-spindle" />
-      {held === null ? null : <span className="absolute bottom-1 left-1/2 -translate-x-1/2 rounded-control bg-surface px-2 text-caption font-semibold tabular-nums">{clockText(held)}</span>}
+      {held === null ? null : <span className="absolute bottom-1 left-1/2 -translate-x-1/2 rounded-control bg-surface px-2 text-caption font-semibold tabular-nums">{`${held < 0 ? "−" : "+"}${(Math.abs(held) / 1_000).toFixed(1)} s`}</span>}
     </div>
   );
 }

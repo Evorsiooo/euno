@@ -14,6 +14,12 @@ export function useFrames(draw: () => void, moving: boolean): void {
     latest.current = draw;
     draw();
   });
+  // A still picture is drawn again when the window or the tablet turns.
+  useEffect(() => {
+    const again = () => latest.current();
+    window.addEventListener("resize", again);
+    return () => window.removeEventListener("resize", again);
+  }, []);
   useEffect(() => {
     if (!moving) return undefined;
     if (still()) {

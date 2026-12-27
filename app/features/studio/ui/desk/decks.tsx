@@ -41,7 +41,7 @@ const drop = (deck: StudioDeckId, trackId: string): void => {
 export function Decks() {
   const company = useOthersInRoom();
   return (
-    <div className="@container/desk flex min-w-0 flex-col gap-1 p-2">
+    <div className="desk-top @container/desk flex min-w-0 flex-col gap-1 p-2">
       <p className="text-caption text-fg-muted tablet:hidden">DJ desk works best on a larger screen.</p>
       <div className="flex min-w-0 flex-col divide-y divide-line overflow-hidden rounded-surface border border-line bg-surface">
         <ScrollingWave id="A" />
@@ -52,7 +52,7 @@ export function Decks() {
         <Mixer />
         <Deck id="B" onDrop={drop} />
       </div>
-      <p className="text-caption text-fg-muted">{company ? "Listeners hear the desk a few seconds after you do. While others are on with you, your voices are not held back to match." : "Listeners hear the desk, and your voice, a few seconds after you do."}</p>
+      <p className="desk-delay text-caption text-fg-muted">{company ? "Listeners hear the desk a few seconds after you do. While others are on with you, your voices are not held back to match." : "Listeners hear the desk, and your voice, a few seconds after you do."}</p>
     </div>
   );
 }
@@ -68,7 +68,6 @@ export function DeskLibrary() {
         for (const track of tracks) shown.set(track.id, track);
         return (
           <>
-          {busy.A || busy.B ? <p className="text-caption text-fg-muted">A playing deck cannot be loaded. Pause it first.</p> : null}
           <LibraryTable
             tracks={tracks}
             busy={busy}
@@ -77,6 +76,7 @@ export function DeskLibrary() {
               said(`"${track.title}" is on deck ${deck}.`);
             }}
           />
+          {busy.A || busy.B ? <p className="text-caption text-fg-muted">A playing deck cannot be loaded. Pause it first.</p> : null}
           </>
         );
       }}

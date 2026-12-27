@@ -1,4 +1,6 @@
-import { useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { useRef, type PointerEvent } from "react";
+import { cx } from "./cx";
+import { RangeInput } from "./range-input";
 
 export type KnobProps = {
   /** Accessible name, for example "Low, deck A". */
@@ -18,14 +20,12 @@ export type KnobProps = {
 const TRAVEL_PX = 160;
 /** The knob turns this far each side of straight up, in degrees. */
 const SWEEP = 135;
-const PAGE_STEPS = 6;
 /** How far a finger goes sideways before it is turning the knob. */
 const TOUCH_SLOP_PX = 8;
 
 /**
  * A rotary control, as on a mixer: drag up or right to raise (a finger drags sideways, so scrolling past it changes
- * nothing), double click to go back to the middle (0). The keyboard
- * works as on a slider: arrows by one step, Page keys by several, Home and End to the ends.
+ * nothing), double click to go back to the middle (0). Keys and screen readers get the browser's own slider.
  */
 export function Knob({ label, caption, value, min, max, step, onValueChange, valueText, disabled = false }: KnobProps) {
   const from = useRef<{ x: number; y: number; value: number } | null>(null);
@@ -33,15 +33,8 @@ export function Knob({ label, caption, value, min, max, step, onValueChange, val
     const snapped = Math.min(max, Math.max(min, Math.round(next / step) * step));
     if (!disabled && snapped !== value) onValueChange(snapped);
   };
-  const keys: Partial<Record<string, number>> = { ArrowUp: value + step, ArrowRight: value + step, ArrowDown: value - step, ArrowLeft: value - step, PageUp: value + step * PAGE_STEPS, PageDown: value - step * PAGE_STEPS, Home: min, End: max };
-  const onKeyDown = (event: KeyboardEvent) => {
-    const next = keys[event.key];
-    if (next === undefined) return;
-    event.preventDefault();
-    set(next);
-  };
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (disabled) return;
+    if (disabled || event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     from.current = { x: event.clientX, y: event.clientY, value };
   };
@@ -50,7 +43,8 @@ export function Knob({ label, caption, value, min, max, step, onValueChange, val
     if (start === null) return;
     const across = event.clientX - start.x;
     const touch = event.pointerType === "touch";
-    if (touch && Math.abs(across) < TOUCH_SLOP_PX) return;
+    // A finger must be going clearly sideways: a slanted swipe is scrolling.
+    if (touch && (Math.abs(across) < TOUCH_SLOP_PX || Math.abs(across) < 2 * Math.abs(event.clientY - start.y))) return;
     set(start.value + ((across + (touch ? 0 : start.y - event.clientY)) / TRAVEL_PX) * (max - min));
   };
   const release = () => {
@@ -61,24 +55,17 @@ export function Knob({ label, caption, value, min, max, step, onValueChange, val
   return (
     <div className="flex min-w-0 flex-col items-center">
       <div
-        role="slider"
-        tabIndex={disabled ? -1 : 0}
-        aria-label={label}
-        aria-valuemin={min}
-        aria-valuemax={max}
-        aria-valuenow={value}
-        aria-valuetext={valueText(value)}
-        aria-disabled={disabled || undefined}
         title={`${label}: ${valueText(value)}`}
-        className="flex size-touch shrink-0 cursor-ns-resize touch-pan-y items-center justify-center rounded-pill focus-visible:outline-2 focus-visible:outline-focus aria-disabled:cursor-default aria-disabled:opacity-50"
-        onKeyDown={onKeyDown}
+        className={cx("relative flex size-touch shrink-0 cursor-ns-resize touch-pan-y items-center justify-center rounded-pill", disabled && "cursor-default opacity-50")}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={release}
         onPointerCancel={release}
+        onLostPointerCapture={release}
         onDoubleClick={() => set(0)}
       >
-        <span aria-hidden="true" className="relative size-8 rounded-pill border border-line-strong bg-surface-muted shadow-raised">
+        <RangeInput label={label} value={value} min={min} max={max} step={step} valueText={valueText} disabled={disabled} onValueChange={set} />
+        <span aria-hidden="true" className="relative size-8 rounded-pill border border-line-strong bg-surface-muted shadow-raised peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus">
           <span className="absolute inset-0" style={{ transform: `rotate(${turn}deg)` }}>
             <span className="absolute top-0.5 left-1/2 h-3 w-0.5 -translate-x-1/2 rounded-pill bg-fg" />
           </span>
