@@ -97,8 +97,7 @@
   text-transform: uppercase;
 }
 
-/* The one bright thing on the page. */
-/* Its edge is the page's ink, so Play is there even when the station's colour is near black. */
+/* The one bright thing on the page. Its edge is the page's ink, so Play is there even when the station's colour is near black. */
 .design-night .round-play {
   border: 2px solid var(--color-fg);
   background-color: var(--color-accent);
