@@ -11,6 +11,7 @@ async function stub(page: Page) {
   const sent: unknown[] = [];
   await page.route("**/api/station-settings", (route) => json(route, { ok: true, settings: { modules: { enabled: ["webhooks"] }, homepage: { blocks: [], links: [] } } }));
   await page.route("**/api/admin/settings/modules", (route) => json(route, { ok: true, settings: { enabled: ["webhooks"] } }));
+  await page.route("**/api/admin/install", (route) => json(route, { ok: true, kind: null, job: null, limits: { pollSeconds: 5 }, ready: null }));
   await page.route("**/api/admin/settings/module-webhooks", (route) => json(route, { ok: true, settings: {}, form: { key: "module-webhooks", fields: {}, defaults: {} } }));
   await page.route("**/api/modules/webhooks/addresses**", (route) => {
     const method = route.request().method();
