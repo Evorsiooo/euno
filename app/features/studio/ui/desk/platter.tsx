@@ -19,7 +19,7 @@ function angleOf(event: PointerEvent<HTMLElement>): number {
 }
 
 /**
- * The record of a deck: it turns as the deck plays, with the cover as its label. Turning it by hand finds a place; the
+ * The disc of a deck: it turns as the deck plays, with the song's cover on it. Turning it by hand finds a place; the
  * deck moves there when let go, so listeners hear one clean jump and not the searching. The position bar above does the
  * same from the keyboard, so this is left out of the keyboard and screen reader order.
  */
@@ -72,7 +72,8 @@ export function Platter({ id }: { id: StudioDeckId }) {
       onLostPointerCapture={release(false)}
     >
       <div ref={disc} className="desk-disc">
-        {track?.coverUrl ? <img src={track.coverUrl} alt="" draggable={false} className="desk-label object-cover" /> : <span className="desk-label bg-surface-muted" />}
+        {/* The song's cover is the whole face of the disc; without one it is a plain record. */}
+        {track?.coverUrl ? <img src={track.coverUrl} alt="" draggable={false} className="desk-art object-cover" /> : <span className="desk-label bg-surface-muted" />}
         <span className="desk-marker" />
       </div>
       <span className="desk-spindle" />
