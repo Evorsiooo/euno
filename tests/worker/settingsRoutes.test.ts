@@ -6,7 +6,7 @@ import { createRuntimeDeps } from "../../worker/app";
 import { parseAppConfig } from "../../worker/config";
 import { registerRoutes } from "../../worker/http/defineRoute";
 import { createApiRoutes, type SettingsRuntime } from "../../worker/routes";
-import { makeServices } from "./support/services";
+import { makeServices, openSlot } from "./support/services";
 
 const NOW = Date.UTC(2026, 5, 10, 12);
 const SECRET = "euno-session-secret-0123456789abcdef";
@@ -39,7 +39,7 @@ function build(who: SessionPrincipal | null, withSettings = true) {
   };
   registerRoutes(
     app,
-    createApiRoutes<Bindings>({ resolveCoordinator: () => services.coordinator, resolveSettings: () => settings }),
+    createApiRoutes<Bindings>({ resolveCoordinator: () => services.coordinator, resolveSettings: () => settings, resolveSchedule: openSlot }),
     deps,
   );
   return { app, seen, services };

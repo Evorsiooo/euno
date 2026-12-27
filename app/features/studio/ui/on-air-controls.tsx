@@ -30,17 +30,18 @@ export function MicControl() {
 type Problem = { readonly tone: NoticeTone; readonly words: string };
 
 /** The one thing most in need of saying: what stops the DJ being heard comes before what only says they are muted. */
-function problemOf(commandFailed: boolean, mic: MicState, voice: ReturnType<typeof useDjVoice>): Problem | null {
+function problemOf(commandFailed: boolean, mic: MicState, voice: ReturnType<typeof useDjVoice>, endsSoon: string | null): Problem | null {
   if (commandFailed) return { tone: "error", words: "That did not work. Try again." };
   if (mic === "refused") return { tone: "error", words: MIC_REFUSED };
   if (voice.status === "unavailable") return { tone: "warn", words: "Live voice is not available. Listeners hear music." };
   if (voice.listenersPaused) return { tone: "warn", words: "Live voice is paused. Listeners hear music." };
-  return mic === "silenced" ? { tone: "warn", words: "Music resumed after silence. Unmute to go back on air." } : null;
+  if (mic === "silenced") return { tone: "warn", words: "Music resumed after silence. Unmute to go back on air." };
+  return endsSoon === null ? null : { tone: "warn", words: endsSoon };
 }
 
 /** A single line under the page bar, never a stack of them. */
-export function LiveAlert({ commandFailed }: { commandFailed: boolean }) {
-  const problem = problemOf(commandFailed, useStudioMic(), useDjVoice());
+export function LiveAlert({ commandFailed, endsSoon }: { commandFailed: boolean; endsSoon: string | null }) {
+  const problem = problemOf(commandFailed, useStudioMic(), useDjVoice(), endsSoon);
   if (problem === null) return null;
   return (
     <Notice tone={problem.tone} className="live-alert shrink-0 px-4 py-2">

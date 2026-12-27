@@ -47,6 +47,8 @@ export const NOT_OFFERED: Readonly<Record<string, readonly string[]>> = {
     "POST /api/studio/command",
     "POST /api/studio/lease/acquire",
     "POST /api/studio/lease/renew",
+    "GET /api/studio/slot",
+    "POST /api/studio/cohosts/invite",
   ],
   "What listeners' players and visitors call, not a thing to manage": [
     "GET /api/station-settings",

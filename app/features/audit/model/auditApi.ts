@@ -57,6 +57,7 @@ const SENTENCES: Readonly<Record<AuditAction, (target: string | null) => string>
   "replay.edit": () => "Changed a replay",
   "replay.delete": () => "Deleted a replay",
   "playlist.tracks_change": () => "Changed the tracks of a playlist",
+  "studio.cohost_invite": (t) => `Invited ${t ?? ""} to co-host`.trim(),
   "ingest.key_create": (t) => `Made the upload key ${t ?? ""}`.trim(),
   "ingest.key_delete": () => "Removed an upload key",
   "ingest.upload_finish": (t) => `Added music with the upload key ${t ?? ""}`.trim(),

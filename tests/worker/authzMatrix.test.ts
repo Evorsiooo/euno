@@ -11,7 +11,7 @@ import { parseAppConfig } from "../../worker/config";
 import { defineRoute, registerRoutes, type RegisteredRoute, type RouteRuntimeDeps } from "../../worker/http/defineRoute";
 import { createApiRoutes } from "../../worker/routes";
 import type { AccountRuntime } from "../../worker/routes/accounts";
-import { makeServices } from "./support/services";
+import { makeServices, openSlot } from "./support/services";
 
 type TestBindings = Record<string, never>;
 const STRONG_SESSION_SECRET = "euno-session-secret-0123456789abcdef";
@@ -49,6 +49,7 @@ function buildTestApp(options: {
     ? createApiRoutes<TestBindings>()
     : createApiRoutes<TestBindings>({
         resolveCoordinator: () => coordinator,
+        resolveSchedule: openSlot,
         ...(options.usernames === undefined ? {} : { resolveAccounts: () => accountsNamed(options.usernames ?? {}) }),
       });
   registerRoutes(app, routes, deps);
@@ -101,8 +102,8 @@ async function verifyProtectedRoute(
 
 describe("worker/http/defineRoute AuthZ matrix & security guards", () => {
   it("enforces 401, 403, and 200 across every non-public route with real contracts", async () => {
-    // The site-wide usage, cleanup and settings routes need an admin with access to every channel; tests/worker/usageRoutes.test.ts, cleanupRoutes.test.ts, settingsRoutes.test.ts and accountRoutes.test.ts cover them. The studio command route needs a lease and a live session; tests/worker/studioRoutes.test.ts covers its 401 and 403. The queue read needs a timeline; tests/worker/autoDjRoutes.test.ts covers it. The replay routes need a recorded show; tests/worker/replays.test.ts and replayVoice.test.ts cover them. The backup routes need a site admin; tests/worker/backupRoutes.test.ts covers them. The connection routes need an account database; tests/worker/connections.test.ts covers them. The install routes need a site admin; tests/worker/installRoutes.test.ts covers them.
-    const covered = ["/api/admin/usage", "/api/admin/cleanup", "/api/admin/settings", "/api/admin/settings-form", "/api/admin/accounts", "/api/admin/users", "/api/admin/audit", "/api/admin/history", "/api/admin/storage", "/api/admin/connections", "/api/admin/setup", "/api/admin/on-air", "/api/admin/library", "/api/admin/trash", "/api/admin/backups", "/api/admin/playlists", "/api/admin/schedule", "/api/admin/images", "/api/auth", "/api/studio/voice", "/api/studio/cohosts", "/api/studio/command", "/api/studio/tracks", "/api/studio/queue", "/api/studio/replays", "/api/studio/replays/voice", "/api/replays", "/api/admin/updates", "/api/admin/install"];
+    // The site-wide usage, cleanup and settings routes need an admin with access to every channel; tests/worker/usageRoutes.test.ts, cleanupRoutes.test.ts, settingsRoutes.test.ts and accountRoutes.test.ts cover them. The studio command route needs a lease and a live session; tests/worker/studioRoutes.test.ts covers its 401 and 403. The queue read needs a timeline; tests/worker/autoDjRoutes.test.ts covers it. The replay routes need a recorded show; tests/worker/replays.test.ts and replayVoice.test.ts cover them. The backup routes need a site admin; tests/worker/backupRoutes.test.ts covers them. The connection routes need an account database; tests/worker/connections.test.ts covers them. The install routes need a site admin; tests/worker/installRoutes.test.ts covers them. The slot route and co-host invites: tests/worker/studioSlots.test.ts.
+    const covered = ["/api/admin/usage", "/api/admin/cleanup", "/api/admin/settings", "/api/admin/settings-form", "/api/admin/accounts", "/api/admin/users", "/api/admin/audit", "/api/admin/history", "/api/admin/storage", "/api/admin/connections", "/api/admin/setup", "/api/admin/on-air", "/api/admin/library", "/api/admin/trash", "/api/admin/backups", "/api/admin/playlists", "/api/admin/schedule", "/api/admin/images", "/api/auth", "/api/studio/voice", "/api/studio/cohosts", "/api/studio/command", "/api/studio/tracks", "/api/studio/queue", "/api/studio/slot", "/api/studio/replays", "/api/studio/replays/voice", "/api/replays", "/api/admin/updates", "/api/admin/install"];
     const protectedRoutes = createApiRoutes<TestBindings>().filter((route) => route.auth.mode === "required" && !covered.some((prefix) => route.path.startsWith(prefix)));
     expect(protectedRoutes.map((route) => `${route.method} ${route.path}`)).toEqual([
       "GET /api/admin/ping",

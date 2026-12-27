@@ -21,7 +21,7 @@ export const GROUPS: Readonly<Record<string, readonly [title: string, about: str
   images: ["Pictures", "Size and quality of uploaded pictures."],
   prepare: ["Preparing tracks", "How a browser measures a track before upload."],
   playlists: ["Playlists", "Page sizes and limits."],
-  schedule: ["Schedule", "How many shows there may be and what the public page lists."],
+  schedule: ["Schedule", "Shows, what the public page lists, and when DJs may be on air."],
   accounts: ["Accounts", "Rules for usernames, passwords and reset codes."],
   security: ["Security", "Sign-in sessions and other protections."],
   storage: ["File storage", "When storage counts as full."],

@@ -11,7 +11,7 @@ import { registerRoutes, type RouteRuntimeDeps } from "../../worker/http/defineR
 import { createApiRoutes } from "../../worker/routes";
 import { createCleanupServices } from "../../worker/services";
 import { LocalDatabase, LocalObjectStorage } from "../../platform/adapters/local";
-import { makeServices, openTestDatabase, seedUser } from "./support/services";
+import { makeServices, openTestDatabase, scheduleAlways, seedUser } from "./support/services";
 
 function openFullDatabase(): LocalDatabase {
   const db = new LocalDatabase();
@@ -106,6 +106,7 @@ describe("createApp lazy cleanup hook", () => {
   const app = createApp(services, parseAppConfig({ SESSION_SECRET: SECRET }));
   beforeAll(async () => {
     for (const role of ["admin", "dj", "listener"] as const) await seedUser(services, `u-${role}`, role);
+    await scheduleAlways(services, "u-dj");
   });
   const studioAcquire = async (cookie: string) =>
     app.request("http://localhost/api/studio/lease/acquire", {

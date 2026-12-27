@@ -70,6 +70,19 @@ describe("going live", () => {
     expect(t.calls.find((c) => c.path.endsWith("release"))?.body).toEqual({ channelId: "default", force: true });
   });
 
+  it("says it is not the DJ's time, and ends the show when their time runs out", async () => {
+    const t = setup();
+    const notScheduled = { status: 403, body: { error: { code: "NOT_SCHEDULED" } } };
+    t.override("/api/studio/lease/acquire", notScheduled);
+    await t.session.goLive("voice_over_autodj");
+    expect(t.session.state()).toEqual({ phase: "off", problem: "unscheduled" });
+    await t.session.goLive("voice_over_autodj");
+    expect(t.session.state().phase).toBe("live");
+    t.override("/api/studio/lease/renew", notScheduled);
+    await t.tick();
+    expect(t.session.state()).toEqual({ phase: "off", problem: "time_up" });
+  });
+
   it("gives the lease back when the show cannot start", async () => {
     const t = setup();
     t.override("/api/studio/command", { status: 503, body: null });

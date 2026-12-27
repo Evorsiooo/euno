@@ -20,6 +20,11 @@ export const SCHEDULE_GROUP = defineGroup(
     publicWindowDays: int(8, 1, 60),
     publicMaxShows: int(300, 10, 2_000),
     saveAttempts: int(4, 1, 20),
+    /** How long before and after their show a DJ or Music manager may be on air (never into somebody else's show). */
+    earlyStartMinutes: int(15, 0, 180),
+    lateFinishMinutes: int(15, 0, 180),
+    /** How long before a show ends its DJ is told on the Live page. */
+    endWarningMinutes: int(5, 0, 60),
   },
   (v) => v.minDurationMinutes <= v.maxDurationMinutes,
 );

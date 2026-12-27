@@ -67,7 +67,7 @@ export interface WorkerRouteServices<TBindings>
     SettingsRouteServices<TBindings>,
     AccountRouteServices<TBindings>,
     ExternalAuthRouteServices<TBindings>,
-    StudioCohostRouteServices,
+    StudioCohostRouteServices<TBindings>,
     AuditRouteServices<TBindings>,
     HistoryRouteServices<TBindings>,
     ReplayRouteServices<TBindings>,

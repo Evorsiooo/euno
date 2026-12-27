@@ -1,3 +1,6 @@
+import { SqlScheduleStore } from "../../../platform/adapters/schedule";
+import type { Database } from "../../../platform/contracts";
+import type { ScheduleRuntime } from "../../../worker/routes/schedule";
 import { readdirSync, readFileSync } from "node:fs";
 import { CLOUDFLARE_USAGE_PRESETS } from "../../../platform/adapters/cloudflare/usagePresets";
 import { declareCloudflareUsage } from "../../../platform/adapters/cloudflare/usageSources";
@@ -15,6 +18,18 @@ const MIGRATIONS = readdirSync(MIGRATIONS_DIR)
   .filter((name) => name.endsWith(".sql"))
   .sort()
   .map((name) => readFileSync(new URL(name, MIGRATIONS_DIR), "utf8"));
+
+/** Puts these people on a show that never ends, for tests of the studio that are not about time slots. */
+export async function scheduleAlways(services: { readonly usage: { readonly database: Database } }, ...djIds: readonly string[]): Promise<void> {
+  const store = new SqlScheduleStore(services.usage.database);
+  for (let day = 0; day < 7; day += 1) {
+    const show = { id: `always-${day}`, title: "Always", description: "", djIds, startDate: `2024-01-0${day + 1}`, startTime: "00:00", durationMinutes: 1_440, repeat: "weekly" as const, untilDate: null, skipDates: [], playlistId: null, createdAtUtcMs: 0 };
+    if (!(await store.save(show, (await store.read()).revision))) throw new Error("the test show was not saved");
+  }
+}
+
+/** For route tests with no schedule behind them: everyone is on air time. */
+export const openSlot = () => ({ slot: () => Promise.resolve({ nowUtcMs: 0, timeZone: "UTC", open: true, slot: { showId: "s", title: "Always", startUtcMs: 0, endUtcMs: 9e15, opensAtUtcMs: 0, closesAtUtcMs: 9e15 }, warnMinutes: 0 }), sharesShow: () => Promise.resolve(true) }) as unknown as ScheduleRuntime;
 
 export function openTestDatabase(): LocalDatabase {
   const db = new LocalDatabase();

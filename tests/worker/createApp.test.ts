@@ -4,7 +4,7 @@ import { LocalCoordinator } from "../../platform/adapters/local";
 import { makePrincipal } from "../../platform/contracts";
 import { createApp, createRuntimeDeps } from "../../worker/app";
 import { parseAppConfig } from "../../worker/config";
-import { makeServices, seedUser } from "./support/services";
+import { makeServices, scheduleAlways, seedUser } from "./support/services";
 
 const STRONG_SESSION_SECRET = "euno-session-secret-0123456789abcdef";
 const STRONG_SSO_SECRET = "euno-cross-origin-sso-0123456789abcdef";
@@ -94,6 +94,7 @@ describe("authentication in the shared app", () => {
     const coordinator = new LocalCoordinator();
     const services = makeServices({ coordinator });
     await seedUser(services, "dj-9", "dj");
+    await scheduleAlways(services, "dj-9");
     const app = createApp(services, parseAppConfig(SESSION));
     const res = await app.request("https://euno.test/api/studio/lease/acquire", {
       method: "POST",

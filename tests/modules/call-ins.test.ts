@@ -36,7 +36,9 @@ async function station() {
     await service.joinAsDj("default", "dj-1", "host");
     expect((await dj("take", { open: true })).status).toBe(200);
   };
-  return { service, app, call, dj, open, ask, mine, desk, goLive, removed };
+  const make = async (username: string, role: string) => post("/api/admin/users", { username, password: "a long enough password", role }, admin);
+  const signIn = async (username: string) => (await post("/api/auth/sign-in", { username, password: "a long enough password" })).headers.get("set-cookie")?.split(";")[0] ?? "";
+  return { post, make, signIn, service, app, call, dj, open, ask, mine, desk, goLive, removed };
 }
 
 afterEach(() => vi.useRealTimers());
@@ -53,6 +55,19 @@ describe("call-ins", () => {
     expect(await t.open()).toBe(false);
     expect(await t.desk()).toMatchObject({ live: false, open: false });
     expect((await t.call("take", { open: true })).status).toBe(401);
+  });
+
+  it("lets no other DJ handle the calls of a show", async () => {
+    const t = await station();
+    await t.goLive();
+    const mina = await t.ask("Mina");
+    await t.make("other", "dj");
+    const other = await t.signIn("other");
+    for (const [path, body] of [["take", { open: false }], ["air", { id: mina.id }], ["mute", { id: mina.id, muted: false }], ["end", { id: mina.id }]] as const) {
+      expect((await t.post(`/api/modules/call-ins/${path}`, body, other)).status, path).toBe(409);
+    }
+    const seen = await (await t.app.request(`${ORIGIN}/api/modules/call-ins/desk`, { headers: { cookie: other } })).json<Desk>();
+    expect(seen.callers).toEqual([]);
   });
 
   it("puts a caller on air, gives only them a way into the room, mutes them and ends the call", async () => {

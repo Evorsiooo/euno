@@ -1,3 +1,4 @@
+import type { BroadcastSlot } from "../../core";
 import { z } from "zod";
 import type { ShowRepeat } from "../../core";
 import { hasPermission } from "../../platform/contracts";
@@ -56,6 +57,14 @@ export interface PublicSchedule {
 }
 
 /** What the schedule routes need from the host (built in `worker/schedule.ts`). */
+export interface SlotState {
+  readonly nowUtcMs: number;
+  readonly timeZone: string;
+  readonly open: boolean;
+  readonly slot: BroadcastSlot | null;
+  readonly warnMinutes: number;
+}
+
 export interface ScheduleRuntime {
   admin(): Promise<{ readonly timeZone: string; readonly shows: readonly AdminShow[]; readonly people: readonly { readonly id: string; readonly username: string }[] }>;
   save(
@@ -67,6 +76,10 @@ export interface ScheduleRuntime {
   >;
   remove(input: { readonly id: string; readonly scope: "all" | "one" | "later"; readonly date?: string | undefined }): Promise<"done" | "not_found" | "invalid" | "busy">;
   publicSchedule(): Promise<PublicSchedule>;
+  /** This person's show that may be broadcast now (`open`), or else their next one. */
+  slot(userId: string): Promise<SlotState>;
+  /** Whether this person is on the show the host is running (who may co-host without being asked). */
+  sharesShow(userId: string, hostId: string): Promise<boolean>;
 }
 
 export interface ScheduleRouteServices<TBindings> {
