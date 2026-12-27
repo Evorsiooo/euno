@@ -60,7 +60,8 @@ async function sha256(value: string): Promise<Uint8Array> {
   return new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
 }
 
-function generateResetCode(): string {
+/** A code a person can read and type: 20 characters without lookalikes, in groups. */
+export function makeOneTimeCode(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(CODE_LENGTH));
   const symbols = Array.from(bytes, (b) => CODE_ALPHABET.charAt(b & 31));
   const groups: string[] = [];
@@ -138,7 +139,7 @@ export class AccountService implements AccountOperations {
       return { ok: false };
     }
     const policy = await this.options.policy();
-    const code = generateResetCode();
+    const code = makeOneTimeCode();
     const expiresAtUtcMs = Math.trunc(this.nowFn()) + policy.resetCodeLifetimeSeconds * 1_000;
     await this.options.resetCodes.issue(user.id, await sha256Hex(normalizeResetCode(code)), expiresAtUtcMs);
     return { ok: true, code, expiresAtUtcMs };

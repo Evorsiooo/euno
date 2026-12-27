@@ -29,7 +29,7 @@ test.describe("setup checklist", () => {
     await expect(steps.nth(0)).toContainText("Create the admin account");
     await expect(steps.nth(0).getByRole("link")).toContainText("done");
     await expect(steps.nth(1).getByRole("link")).toContainText("next step");
-    await expect(steps.nth(1)).toContainText("Free plan, paid plan or custom.");
+    await expect(steps.nth(1)).toContainText("Tick the free plans you use, so you are warned in time.");
   });
 
   test("a step that could not be checked says so on its own line", async ({ page }) => {

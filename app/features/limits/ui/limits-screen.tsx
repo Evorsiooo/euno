@@ -1,3 +1,4 @@
+import { Guided } from "../../../entities/guides/guide";
 import { useState, type FormEvent } from "react";
 import { Button } from "../../../shared/ui/button";
 import { NumberField } from "../../../shared/ui/number-field";
@@ -92,12 +93,14 @@ export function LimitsScreen() {
             Check your connection and try again.
           </ErrorState>
         ) : (
-          <div className="flex max-w-180 min-w-0 flex-col">
-            <PlanSection presets={load.value.presets} busy={limits.busy} onApply={(plans) => void limits.applyPreset(plans)} onKeep={(plans) => void limits.keepNumbers(plans)} />
-            <StorageSection />
-            {/* A fresh read (after a plan is applied) starts the form again from the new numbers. */}
-            <Form key={load.round} usage={load.value} limits={limits} />
-          </div>
+          <Guided titles={["Choose your limits"]}>
+            <div className="flex max-w-180 min-w-0 flex-col">
+              <PlanSection presets={load.value.presets} busy={limits.busy} onApply={(plans) => void limits.applyPreset(plans)} onKeep={(plans) => void limits.keepNumbers(plans)} />
+              <StorageSection />
+              {/* A fresh read (after a plan is applied) starts the form again from the new numbers. */}
+              <Form key={load.round} usage={load.value} limits={limits} />
+            </div>
+          </Guided>
         )}
       </div>
     </>

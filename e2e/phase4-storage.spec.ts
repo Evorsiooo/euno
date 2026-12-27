@@ -68,7 +68,8 @@ test("adds a storage, keeps what was typed when refused, and clears it once save
   await open.click();
   const form = page.getByRole("form", { name: "Add storage" });
   await form.getByRole("button", { name: "Add storage" }).click();
-  await expect(form.getByText("Fill in every field.")).toBeVisible();
+  await expect(form.getByText("Fill in every field.", { exact: false })).toBeVisible();
+  await form.getByRole("radio", { name: "Other S3 storage" }).check();
   const typed = { Name: "Second", "Service address": "https://s3.example.com", Region: "auto", Bucket: "media", "Public address": "https://files.example.com", "Access key ID": "id", "Secret access key": "private" };
   for (const [label, value] of Object.entries(typed)) await form.getByLabel(label, { exact: true }).fill(value);
   await form.getByRole("button", { name: "Add storage" }).click();

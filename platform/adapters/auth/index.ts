@@ -9,6 +9,7 @@ export { SqlUserStore } from "./SqlUserStore";
 export { SqlResetCodeStore } from "./SqlResetCodeStore";
 export {
   AccountService,
+  makeOneTimeCode,
   normalizeResetCode,
   normalizeUsername,
   type AccountPolicy,

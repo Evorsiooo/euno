@@ -1,7 +1,10 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { bytesFromGb, gbText } from "../../../entities/storage/size";
+import { SheetGuide } from "../../../entities/guides/guide";
+import { CopyBlock } from "../../../entities/markdown/markdown";
 import type { Target } from "../../../entities/storage/targets";
 import { Button } from "../../../shared/ui/button";
+import { ChoiceCard } from "../../../shared/ui/choice-card";
 import { ConfirmDialog, Dialog } from "../../../shared/ui/dialog";
 import { TextField } from "../../../shared/ui/field";
 import { Notice } from "../../../shared/ui/notice";
@@ -10,6 +13,7 @@ import { SaveBar } from "../../../shared/ui/save-bar";
 import { Fold } from "../../../shared/ui/fold";
 import { Switch } from "../../../shared/ui/toggle";
 import { useUnsavedForm } from "../../../shared/ui/unsaved";
+import { addedDetails, EMPTY, KEYS, WHERE, type FieldKey, type Kind } from "../model/addedDetails";
 import { useStorageWrite, type WriteResult } from "../model/useStorageWrite";
 
 const WORDS: Record<Exclude<WriteResult, null>, string> = {
@@ -89,26 +93,25 @@ export function AddedControls({ target, onChanged, test }: { target: Target; onC
 
 const FIELDS = [
   { key: "name", label: "Name", hint: "Only shown here." },
-  { key: "endpointUrl", label: "Service address", hint: "The S3 address your provider gives, starting with https://. Cloudflare R2: https://<account ID>.r2.cloudflarestorage.com" },
-  { key: "region", label: "Region", hint: "As your provider writes it. Cloudflare R2 uses auto." },
-  { key: "bucket", label: "Bucket", hint: undefined },
+  { key: "accountId", label: "Account ID", hint: "Your Cloudflare account ID. The guide shows where to copy it." },
+  { key: "endpointUrl", label: "Service address", hint: "The S3 address your provider gives, starting with https://." },
+  { key: "region", label: "Region", hint: "As your provider writes it." },
+  { key: "bucket", label: "Bucket", hint: "The bucket's name." },
   { key: "publicUrl", label: "Public address", hint: "Where listeners fetch files, starting with https://." },
   { key: "accessKeyId", label: "Access key ID", hint: undefined },
   { key: "secretAccessKey", label: "Secret access key", hint: undefined },
 ] as const;
 
-type FieldKey = (typeof FIELDS)[number]["key"];
-const EMPTY: Record<FieldKey, string> = { name: "", endpointUrl: "", region: "", bucket: "", publicUrl: "", accessKeyId: "", secretAccessKey: "" };
-
 /** What has to be set at the provider, or uploads and playback fail. */
 function BucketRule() {
+  const rule = JSON.stringify([{ AllowedOrigins: [window.location.origin], AllowedMethods: ["GET", "PUT"], AllowedHeaders: ["content-type", "if-none-match", "range"] }]);
   return (
-    <p className="break-anywhere">
-      In the bucket's CORS settings, allow {window.location.origin} to use GET and PUT with the headers content-type, if-none-match and range. The bucket also needs a public address.
-    </p>
+    <>
+      <p className="break-anywhere">The bucket needs a public address and this CORS rule, which lets your station use it.</p>
+      <CopyBlock text={rule} />
+    </>
   );
 }
-
 function Fields({ keys, form, onChange }: { keys: readonly FieldKey[]; form: Record<FieldKey, string>; onChange: (key: FieldKey, value: string) => void }) {
   return FIELDS.filter((item) => keys.includes(item.key)).map((item) => (
     <TextField
@@ -139,6 +142,7 @@ export function AddStorage({ open, onOpenChange, onAdded }: { open: boolean; onO
   const [form, setForm] = useState(EMPTY);
   const [cap, setCap] = useState("10");
   const [missing, setMissing] = useState(false);
+  const [kind, setKind] = useState<Kind>("r2");
   const dirty = Object.values(form).some((value) => value !== "");
   // Closing the panel keeps what was typed, so leaving the page is what asks.
   useUnsavedForm(dirty);
@@ -150,31 +154,35 @@ export function AddStorage({ open, onOpenChange, onAdded }: { open: boolean; onO
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const softCapBytes = bytesFromGb(cap);
-    const incomplete = softCapBytes === null || Object.values(form).some((value) => value.trim() === "");
-    setMissing(incomplete);
-    if (incomplete) return;
-    if (await writer.write("add", { ...form, softCapBytes })) {
+    const details = addedDetails(kind, form);
+    setMissing(softCapBytes === null || details === null);
+    if (softCapBytes === null || details === null) return;
+    if (await writer.write("add", { ...details, softCapBytes })) {
       setForm(EMPTY);
       setCap("10");
       onOpenChange(false);
     }
   };
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title="Add storage" description="Any S3-compatible storage. New uploads move to it when the ones before it are full." closeLabel="Close">
+    <Dialog open={open} onOpenChange={onOpenChange} title="Add storage" description="Any S3-compatible storage. New uploads move to it when the ones before it are full." closeLabel="Close" aside={<SheetGuide titles={["Add storage for your music"]} />}>
       <form onSubmit={(event) => void submit(event)} noValidate aria-label="Add storage" className="flex min-w-0 flex-col gap-4">
         <Step title="1. Get the bucket ready">
           <BucketRule />
         </Step>
         <Step title="2. Where it is">
-          <Fields keys={["name", "endpointUrl", "region", "bucket", "publicUrl"]} form={form} onChange={change} />
+          <div role="radiogroup" aria-label="Kind of storage" className="grid min-w-0 grid-cols-1 gap-2 tablet:grid-cols-2">
+            <ChoiceCard name="add-kind" title="Cloudflare R2" checked={kind === "r2"} onChange={() => (writer.clear(), setKind("r2"))} />
+            <ChoiceCard name="add-kind" title="Other S3 storage" checked={kind === "s3"} onChange={() => (writer.clear(), setKind("s3"))} />
+          </div>
+          <Fields keys={WHERE[kind]} form={form} onChange={change} />
         </Step>
         <Step title="3. Its key">
-          <Fields keys={["accessKeyId", "secretAccessKey"]} form={form} onChange={change} />
+          <Fields keys={KEYS} form={form} onChange={change} />
         </Step>
         <Step title="4. Size">
           <NumberField label="Most it may hold (GB)" name="add-cap" range={{ min: 0 }} whole={false} checked={missing} value={cap} onChange={(e) => setCap(e.target.value)} />
         </Step>
-        {missing ? <Notice tone="error">Fill in every field.</Notice> : null}
+        {missing ? <Notice tone="error">Fill in every field. The account ID is letters and numbers.</Notice> : null}
         <WriteNotice result={writer.result} />
         <Button type="submit" variant="primary" disabled={writer.busy} focusableWhenDisabled className="self-start">
           {writer.busy ? "Adding" : "Add storage"}

@@ -51,4 +51,4 @@ Outside contributions need a [CLA](CLA.md). You keep your copyright and let the 
 Stations learn about new versions from GitHub releases: Admin shows **Update available** when the latest release is newer than the version it runs. Publish one after each round of merged changes:
 
 1. In a pull request, raise the version in `package.json`, `package-lock.json` and `core/updates/version.ts` (`npm version <number> --no-git-tag-version` does the first two).
-2. After it is merged and checks pass, publish a GitHub release on that commit with the tag `v<number>` and short, plain notes. Say anything a station owner has to do by hand.
+2. After it is merged and checks pass, publish a GitHub release on that commit with the tag `v<number>` and short, plain notes. Make the first sentence say what the release is: Admin shows it in the update notice. Say anything a station owner has to do by hand.

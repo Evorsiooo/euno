@@ -4,6 +4,13 @@
   "private": true,
   "license": "FSL-1.1-MIT",
   "type": "module",
+  "cloudflare": {
+    "bindings": {
+      "SETUP_CODE": {
+        "description": "A private code of your choice, at least a few words long. You type it once, at /setup on your new site, to create the first admin."
+      }
+    }
+  },
   "scripts": {
     "dev": "vite",
     "check:modules": "node scripts/check-modules.mjs",

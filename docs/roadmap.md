@@ -435,8 +435,8 @@ Testing notes, 2026-12-26. The owner approved building all of them with the reco
   - e. Loading placeholders: written out by hand on each screen, with different spacing.
   - f. Delete buttons: solid red everywhere, outlined (the one for ending a broadcast) on Delete playlist.
   - g. "Show more": the same button written on each list; the public Replays list has its own, with other words and look.
-- [ ] **20. Update banner:** the "Update available" notice on Admin Overview also says in a sentence what the release is (asked 2026-12-26).
-- [ ] **21. Setup steps:** go through the steps to set up Euno and see whether they can be simpler, including anything redundant on a VPS or other self-hosted server (asked 2026-12-26). This covers the docs and guides on GitHub as well as the website: setup starts at the repository's README and ends at the last thing to configure.
+- [x] **20. Update banner:** the "Update available" notice on Admin Overview also says in a sentence what the release is (asked 2026-12-26). Built: the first sentence of the release notes, else the release title.
+- [x] **21. Setup steps:** go through the steps to set up Euno and see whether they can be simpler, including anything redundant on a VPS or other self-hosted server (asked 2026-12-26). This covers the docs and guides on GitHub as well as the website: setup starts at the repository's README and ends at the last thing to configure. Built: one [setup guide](setup.md); the Cloudflare button asks for the setup code; `compose.yaml` adds HTTPS on your own server, which prints a setup code if none is set; adding Cloudflare R2 asks for the account ID instead of an address and region. The button, `compose.yaml` on a public server and real outside accounts are untried (host tests).
 - [x] **Modules: add by folder, limited access:** dropping a folder in `modules/` adds it; each module is handed only what its manifest asks for and only its own tables; the build refuses plain ways around that; the Modules page lists it before the switch; `?modules=off` gets past a module on screen ([what it stops and does not](../modules/README.md#add-a-module)).
 - [ ] **Updates and module installs from Admin:** through a GitHub key limited to the station's repository. Off by default, the password asked each time, merged only when the checks pass, with a progress display showing which stage an install is at. Built 2026-12-26 (ADR 0004 decision 7), tested against a stand-in for GitHub only: a real key, repository and release are still to be tried.
 - [ ] **Self-hosted servers without GitHub:** on your own server or VPS, updates and module installs should not need GitHub. Also look for other things done only for serverless or free-tier limits that needlessly complicate running on a server. Built 2026-12-26 (`npm run serve`; row counts of a database file are no longer shown). A module add was run on a test server; an update to a real release is still to be tried.
@@ -460,7 +460,7 @@ Second list of testing notes, 2026-12-26. All are to be built (the owner said ye
 - [x] **29. Preset choices:** show them as cards like the themes, not as radio buttons.
 - [x] **30. Hierarchy and settings, A to Z:** you cannot tell titles, dividers and sections apart, in the side menu and in pages; similar things are presented differently. Review every settings screen and use one way for titles, sections, presets and hierarchy. (The note ends with "Also some pages", cut off.)
 - [x] **31. Strip at the right edge:** the site stops about half a centimetre short of the window, as if a scrollbar were reserved.
-- [ ] **32. Setup and guides, for later:** review the whole setup (Cloudflare and the step-by-step part) for someone with little technical knowledge. Guides where they are needed, opened on demand, never covering or pushing the fields they explain; the free space on the right of Admin could hold them.
+- [x] **32. Setup and guides, for later:** review the whole setup (Cloudflare and the step-by-step part) for someone with little technical knowledge. Guides where they are needed, opened on demand, never covering or pushing the fields they explain; the free space on the right of Admin could hold them. Built: a guide column on the Admin pages that need outside setup, read from [setup.md](setup.md).
 
 ### Waiting for real testing or the owner
 
@@ -494,7 +494,7 @@ The whole site is built, so these can run. Cloudflare is the main test target ([
 - [ ] RealtimeKit on a real account: no log request leaves a listener's browser and no mic prompt appears (R pr-85, ADR1.2)
 - [ ] Public player and embed on real phones: volume, autoplay, lock screen, in-app browsers (RM step 3) Also: audio started inside the embed frame, whether other hosts let sites frame `/embed`, iPhone volume slider and "Turn on voice", listener counting with the screen off.
 - [ ] Layout and playback checked on Firefox and real Safari (R phase-3-final)
-- [ ] A real station with real tracks and a real R2 or S3 bucket; a Docker build (RM step 3)
+- [ ] A real station with real tracks and a real R2 or S3 bucket; a Docker build (RM step 3) The Docker build and a local start with `compose.yaml` were seen on 2026-12-27.
 - [ ] "Still here" and dropped-connection handling per voice provider on real accounts (RM step 3)
 - [ ] A load test with many voice listeners (R voice-leftovers)
 - [ ] Move a real AzuraCast station over (ADR2.4) Confirm that its default access rules let the browser call it, the downloads, field meanings and rate limit (all INFERRED).

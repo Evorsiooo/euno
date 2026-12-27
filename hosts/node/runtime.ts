@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import type { Hono } from "hono";
 import { DAILY_USAGE_PRESETS, declareDailyUsage } from "../../platform/adapters/daily";
+import { makeOneTimeCode, SqlUserStore } from "../../platform/adapters/auth";
 import { LibsqlDatabase } from "../../platform/adapters/libsql";
 import { LIVEKIT_USAGE_PRESETS, declareLiveKitUsage } from "../../platform/adapters/livekit";
 import { SqlCoordinator } from "../../platform/adapters/coordinator";
@@ -72,6 +73,18 @@ function makeDatabaseFolder(url: string): void {
   if (file !== null) mkdirSync(path.dirname(file), { recursive: true });
 }
 
+/**
+ * On your own server, whoever reads its log already runs it. So while no admin exists and `SETUP_CODE` is unset, a new
+ * code is made at each start and written there, and there is nothing to think up (ADR 0004, decision 4). Several copies
+ * would each make a different code, so there one has to be set.
+ */
+async function withSetupCode(config: AppConfig, shared: boolean, database: LibsqlDatabase, log: (detail: string) => void): Promise<AppConfig> {
+  if (shared || config.setupCode !== null || (await new SqlUserStore(database).hasAdmin())) return config;
+  const setupCode = makeOneTimeCode();
+  log(`setup code for the first admin: ${setupCode} (open /setup; a new code is made at each start until an admin exists)`);
+  return { ...config, setupCode };
+}
+
 /** Only under `npm run serve`, which restarts after an install and undoes one that will not start, and only for one copy. */
 function selfInstall(source: ConfigSource, database: Database, restart: (() => void) | undefined): Pick<AppServices, "installer"> {
   const root = source.EUNO_ROOT?.trim() || null;
@@ -116,7 +129,8 @@ export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntim
     },
   });
   // First start: bring the schema up to date and make the secrets the owner did not set (shared code).
-  const config = await prepareConfig({ database, config: parsedConfig, migrations: BUNDLED_MIGRATIONS, log });
+  const prepared = await prepareConfig({ database, config: parsedConfig, migrations: BUNDLED_MIGRATIONS, log });
+  const config = await withSetupCode(prepared, placement.shared, database, log);
   // A start with no session secret set has one by now: `prepareConfig` made it.
   const disk = createNodeDisk({ placement, secret: config.session.secret ?? crypto.randomUUID(), settings: usage.settings, log });
   // Every other storage is set up on the Storage page. An older install's `S3_*` values are copied there once.

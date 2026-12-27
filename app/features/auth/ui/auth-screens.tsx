@@ -143,6 +143,8 @@ function Reset({ onNavigate }: Pick<AuthScreensProps, "onNavigate">) {
   );
 }
 
+const GUIDE = "https://github.com/Evorsiooo/euno/blob/main/docs/setup.md";
+
 function Setup({ onNavigate }: Pick<AuthScreensProps, "onNavigate">) {
   const fields = useFields({ setupCode: "Enter the setup code.", username: "Enter a username.", password: "Enter a password." });
   const form = useAuthForm("/api/auth/setup", () => {
@@ -152,9 +154,12 @@ function Setup({ onNavigate }: Pick<AuthScreensProps, "onNavigate">) {
   const invalid = form.failure?.kind === "invalid";
   return (
     <Form screen="setup" onSubmit={() => fields.send(form.submit)} pending={form.pending} failure={form.failure} submitLabel="Create admin" pendingLabel="Creating admin">
-      <TextField label="Setup code" name="setup-code" autoComplete="off" autoCapitalize="none" spellCheck={false} required {...fields.field("setupCode", form.failure?.kind === "refused")} />
+      <TextField label="Setup code" name="setup-code" autoComplete="off" autoCapitalize="none" spellCheck={false} required hint="The private code chosen when this station was put online. On your own server it can be in the server log." {...fields.field("setupCode", form.failure?.kind === "refused")} />
       <TextField label="Username" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required {...fields.field("username", invalid)} />
-      <TextField label="Password" name="new-password" type="password" autoComplete="new-password" required {...fields.field("password", invalid)} />
+      <TextField label="Password" name="new-password" type="password" autoComplete="new-password" hint="There is no email, so keep it somewhere safe." required {...fields.field("password", invalid)} />
+      <a href={GUIDE} target="_blank" rel="noopener noreferrer" className="min-h-touch content-center self-center font-semibold text-fg-muted underline underline-offset-4">
+        Setup guide
+      </a>
     </Form>
   );
 }

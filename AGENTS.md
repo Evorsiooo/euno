@@ -10,6 +10,7 @@ Do not assume or introduce a framework, styling system, database or runtime that
 |---|---|
 | Anything, first | This file |
 | What to build next, phase gates | [`docs/roadmap.md`](docs/roadmap.md) |
+| Setting a station up (the steps a station owner follows; the app shows the same text) | [`docs/setup.md`](docs/setup.md) |
 | Features and behaviour | [`docs/features.md`](docs/features.md) |
 | Playback, Auto-DJ, studio, chat/studio transport, device tiers | [ADR 0001](docs/decisions/0001-core-broadcast-architecture.md) |
 | Uploads, formats, `Prepare`, imports | [ADR 0002](docs/decisions/0002-zero-vps-media-ingest-pipeline.md) |
@@ -31,7 +32,7 @@ Do not assume or introduce a framework, styling system, database or runtime that
 - **Goal:** a station owner deploys Euno on a free tier with very few accounts and steps, and never needs a server running. Auto-DJ, live browser studio, media management and public playback all work without a VPS.
 - **Hosts:** one shared app, with a thin entry file per host.
   - Cloudflare Workers (D1, R2, Durable Object) is the main test target.
-  - A Node container (Fly, Oracle, a home server) is built but has never run in a real container.
+  - A Node container (Fly, Oracle, a home server) has been built and started with Docker on one machine only (2026-12-27).
   - Cloud Run, Vercel, Netlify and others "should work". No host has a recorded run yet ([roadmap](docs/roadmap.md), host tests).
 - **Data:** one SQLite dialect (D1, local file, or Turso). Storage is any S3-compatible provider (R2 is one option). The coordinator (leases, rate limits, counters) lives in the app's own database; Cloudflare uses a Durable Object. The app migrates itself; no cron; secrets are generated if unset; one setup code creates the first admin.
 - **Limits:** usage is tracked on every host with neutral metric names. Limits are admin settings, never hardcoded, and can be switched off. Presets are dated, sourced and never applied silently. Every other tuning number (timeouts, thresholds, request limits, playback and sound values) is an admin setting too, in `platform/settings/`.
@@ -235,7 +236,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
 ### Security & Trust Boundaries
 - **AuthN != AuthZ & secure-by-default routes:** Every protected endpoint must verify *both* who the caller is and whether they own or hold permission for the specific target resource/action. Define all API endpoints through the typed route builder (requiring explicit auth policy, authorization, rate limit, and input schema)—never raw unguarded framework routes.
 - **Untrusted client boundary:** Validate input schemas, types, bounds, and state transitions server-side. Derive identity, timestamps, and permissions from trusted server/session context — never from client payloads.
-- **Injection & secret hygiene:** Use parameterized queries and safe output encoding strictly; never interpolate untrusted strings into queries, commands, or markup. Keep privileged keys and secrets strictly out of client-reachable bundles, logs, and default fallbacks.
+- **Injection & secret hygiene:** Use parameterized queries and safe output encoding strictly; never interpolate untrusted strings into queries, commands, or markup. Keep privileged keys and secrets strictly out of client-reachable bundles, logs, and default fallbacks. One exception: a single Node server writes its one-time setup code to its own log while no admin exists (ADR 0004, decision 4).
 - **Abuse & rate protection:** Gate public write/mutation/upload endpoints with global rate/quota protections so a single abusive client cannot exhaust free-tier resources.
 - **Sanitized errors:** Return stable, safe, human-usable error codes externally; log full structured diagnostics internally with secrets and sensitive user data redacted.
 

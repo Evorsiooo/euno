@@ -10,3 +10,4 @@ playwright-report
 test-results
 .stryker-tmp
 *.log
+euno-backup.tar.gz

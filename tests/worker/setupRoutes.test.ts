@@ -33,7 +33,7 @@ describe("setup checklist route", () => {
     const t = build();
     const admin = cookieOf(await t.call("POST", "/api/auth/setup", undefined, { setupCode: SETUP, username: "admin", password: PASSWORD }));
     const first = await (await t.call("GET", "/api/admin/setup", admin)).json<Items>();
-    expect(first.items).toEqual([{ id: "admin", done: true }, { id: "limits", done: false }, { id: "storage", done: false }, { id: "branding", done: false }, { id: "tracks", done: false }, { id: "fallback", done: false }, { id: "broadcast", done: false }]);
+    expect(first.items).toEqual([{ id: "admin", done: true }, { id: "branding", done: false }, { id: "storage", done: false }, { id: "limits", done: false }, { id: "tracks", done: false }, { id: "fallback", done: false }, { id: "broadcast", done: false }]);
     const preset = (await (await t.call("GET", "/api/admin/usage", admin)).json<{ presets: { id: string }[] }>()).presets[0];
     expect((await t.call("POST", "/api/admin/usage/preset", admin, { presetIds: [preset?.id] })).status).toBe(200);
     const after = await (await t.call("GET", "/api/admin/setup", admin)).json<Items>();
@@ -114,7 +114,7 @@ describe("setup checklist route, edge cases", () => {
   it("counts limits as not chosen when there is no usage service", async () => {
     const res = await bare(null);
     expect(res.status).toBe(200);
-    expect((await res.json<Items>()).items).toEqual([{ id: "admin", done: true }, { id: "limits", done: false }, { id: "storage", done: false }, { id: "branding", done: false }, { id: "tracks", done: false }, { id: "fallback", done: false }, { id: "broadcast", done: false }]);
+    expect((await res.json<Items>()).items).toEqual([{ id: "admin", done: true }, { id: "branding", done: false }, { id: "storage", done: false }, { id: "limits", done: false }, { id: "tracks", done: false }, { id: "fallback", done: false }, { id: "broadcast", done: false }]);
   });
 
   it("leaves only the failed step unknown, without saying why", async () => {

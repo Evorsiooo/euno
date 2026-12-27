@@ -1,3 +1,4 @@
+import { Guided } from "../../../entities/guides/guide";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../../shared/ui/button";
 import { SaveBar } from "../../../shared/ui/save-bar";
@@ -281,7 +282,7 @@ export function VoiceScreen() {
       reload={reload}
     >
       {(value) => (
-        <>
+        <Guided titles={["Set up live voice"]}>
           <div className="max-w-180 min-w-0 pb-4">
             <Section title="Voice services" description="Set up one or more. Keys are saved encrypted and never shown again.">
               <ConnectionForms ids={["voiceCloudflare", "voiceDaily", "voiceLiveKit"]} onChanged={refresh} />
@@ -296,7 +297,7 @@ export function VoiceScreen() {
             onEdit={clearResult}
             onSave={save}
           />
-        </>
+        </Guided>
       )}
     </SettingsPage>
   );
