@@ -1,8 +1,10 @@
-# Euno 0.4.0
+# Euno 0.5.0
 
-Installs now carry on with the page closed, AI control covers every feature, and Admin looks calmer.
+A new one-page public site with four designs, a tidier studio and admin, and DJs now go live in their scheduled time.
 
-- Updates and module installs from Admin keep going after you close the page.
-- The update check keeps its last answer when a check fails, and the Overview shows the release's summary sentence.
-- AI control: no separate permissions, and a tool for every feature. "Your connected apps" is now in Your settings.
-- Admin: quieter styling, guides beside their fields, better use of space.
+- The public page is one scrolling page with the player in the middle. Pick a design under Appearance: Stage, Night line, Listings or Desktop.
+- New role: Music manager, for the studio, Library, playlists and schedule.
+- DJs and Music managers can only broadcast during their own scheduled show. Admins can go live at any time.
+- The Live page fits one screen, and admin and studio screens follow the same layout.
+- The site opens with fewer waits.
+- The update check works on Cloudflare again. If your station is on 0.4.0 or older and cannot see this release, update it by hand once.
