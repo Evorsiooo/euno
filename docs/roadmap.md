@@ -462,6 +462,12 @@ Second list of testing notes, 2026-12-26. All are to be built (the owner said ye
 - [x] **30. Hierarchy and settings, A to Z:** you cannot tell titles, dividers and sections apart, in the side menu and in pages; similar things are presented differently. Review every settings screen and use one way for titles, sections, presets and hierarchy. (The note ends with "Also some pages", cut off.)
 - [x] **31. Strip at the right edge:** the site stops about half a centimetre short of the window, as if a scrollbar were reserved.
 - [x] **32. Setup and guides, for later:** review the whole setup (Cloudflare and the step-by-step part) for someone with little technical knowledge. Guides where they are needed, opened on demand, never covering or pushing the fields they explain; the free space on the right of Admin could hold them. Built: a guide column on the Admin pages that need outside setup, read from [setup.md](setup.md).
+- [ ] **33. Appearance preview size:** the preview of the public Home is small. It should use the room there is.
+- [ ] **34. Guides beside their fields:** a guide in a narrow column at the far edge makes you look from one side to the other. Split it up, with each part beside the setting it explains, so you read while you fill in.
+- [ ] **35. Admin styling:** follow the reference admin panel (side menu headings, input boxes, sections, dividers, switches, save bar and anything else that differs) and drop the rules of ours that conflict with it.
+- [ ] **36. Things far from where you look:** buttons, panels, messages and guides must be next to what you clicked or are reading, on wide screens too (the account settings open far from their button; actions sit alone in the far top right). Audit every screen as a first-time user and write the rule into the design guide.
+- [ ] **37. Small screens:** changes that use a wide screen better must not make a phone or small laptop worse.
+- [ ] **38. Repeated text:** the schedule says twice that there are no shows. Check every screen for repeated text, headings, boxes and controls.
 
 ### Waiting for real testing or the owner
 
