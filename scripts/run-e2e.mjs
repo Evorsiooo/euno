@@ -1,5 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import net from "node:net";
+import os from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -67,6 +69,30 @@ function terminateProcessTree(serverProc) {
   }
 }
 
+const PLAYWRIGHT = "./node_modules/@playwright/test/cli.js";
+
+/**
+ * `--deal=i/n` runs the i-th of n hands of tests, dealt one at a time like cards. Playwright's own `--shard` cuts the
+ * list into n blocks, which puts all the slow screen-by-screen checks on one machine and leaves the others waiting.
+ */
+function dealt(args, env) {
+  const flag = args.find((arg) => arg.startsWith("--deal="));
+  if (flag === undefined) return args;
+  const [hand, hands] = flag.slice("--deal=".length).split("/").map(Number);
+  if (!(Number.isInteger(hand) && Number.isInteger(hands) && hand >= 1 && hand <= hands)) throw new Error(`Bad ${flag}`);
+  const rest = args.filter((arg) => arg !== flag);
+  const listed = spawnSync(process.execPath, [PLAYWRIGHT, "test", ...rest, "--list", "--reporter=list"], { env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  const tests = (listed.stdout ?? "").split("\n").filter((line) => line.startsWith("  ")).map((line) => line.trim());
+  const total = /Total: (\d+) tests? in/.exec(listed.stdout ?? "");
+  // Every listed test must be in exactly one hand, so a change of Playwright's listing fails here, not silently.
+  if (listed.status !== 0 || total === null || Number(total[1]) !== tests.length) throw new Error(`Could not list the tests.\n${listed.stdout}${listed.stderr}`);
+  const mine = tests.filter((_, index) => index % hands === hand - 1);
+  const file = path.join(mkdtempSync(path.join(os.tmpdir(), "euno-e2e-")), "tests.txt");
+  writeFileSync(file, `${mine.join("\n")}\n`);
+  console.log(`Hand ${hand} of ${hands}: ${mine.length} of ${tests.length} tests.`);
+  return [...rest, `--test-list=${file}`];
+}
+
 async function main() {
   const port = await findFreePort();
   const env = buildCleanEnv(port);
@@ -88,7 +114,7 @@ async function main() {
     await waitForServer(healthUrl, 30_000);
     const playwrightResult = spawnSync(
       process.execPath,
-      ["./node_modules/@playwright/test/cli.js", "test", ...process.argv.slice(2)],
+      [PLAYWRIGHT, "test", ...dealt(process.argv.slice(2), env)],
       {
         env,
         stdio: "inherit",

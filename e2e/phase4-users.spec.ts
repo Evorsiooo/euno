@@ -124,6 +124,8 @@ test.describe("list and filter", () => {
 test.describe("New user", () => {
   async function fillAndSend(page: Page, name: string) {
     const dialog = page.getByRole("dialog");
+    // The length hints arrive after the dialog opens and move the button down; a press sent meanwhile misses it.
+    await expect(dialog.getByText(/^At least \d+ characters\.$/)).toBeVisible();
     await dialog.getByLabel("Username", { exact: true }).fill(name);
     await dialog.getByLabel("Password", { exact: true }).fill("a long enough password");
     await dialog.getByLabel("Role").selectOption("dj");

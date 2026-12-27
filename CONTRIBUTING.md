@@ -35,7 +35,7 @@ npm run deploy:dry-run
 npm run test:e2e
 ```
 
-CI also takes every optional module out (`node scripts/remove-modules.mjs`, which deletes files) and runs the type check, lint, tests, build and Chromium browser tests again. Each browser's tests are split across three machines.
+CI also takes every optional module out (`node scripts/remove-modules.mjs`, which deletes files) and runs the type check, lint, tests, build and Chromium browser tests again. Each browser's tests are dealt over four machines (`--deal`), three at a time on each. A merge into `main` of files that already passed on the pull request is not tested again, so merge `main` into your branch before the last run.
 
 GitHub Actions runs checks on every pull request and push to `main`; do not merge while one fails. `deploy:dry-run` only packages and never contacts Cloudflare. No job needs a secret.
 
