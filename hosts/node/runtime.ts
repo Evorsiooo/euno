@@ -26,6 +26,8 @@ import { createConnectedApp, hostOnly } from "../../worker/connections";
 import { importLegacyStorage, legacyLeftovers, legacyS3Storage } from "../../worker/legacyStorage";
 import { createPublicFetch } from "./publicFetch";
 import { createMemoryResponseCache } from "./responseCache";
+import { createServerInstaller } from "./install/serverInstaller";
+import type { Database } from "../../platform/contracts";
 import { createNodeDisk, databaseFile, readPlacement } from "./storage";
 
 /**
@@ -46,6 +48,8 @@ export interface NodeRuntime {
 export interface NodeRuntimeOptions {
   readonly fetchFn?: typeof fetch;
   readonly log?: (detail: string) => void;
+  /** Stops the process for `scripts/serve.mjs` to start it again. */
+  readonly restart?: () => void;
 }
 
 /** Set by `server.ts` from the connection (or from the deployer's trusted proxy header), never from the visitor. */
@@ -68,6 +72,13 @@ function makeDatabaseFolder(url: string): void {
   if (file !== null) mkdirSync(path.dirname(file), { recursive: true });
 }
 
+/** Only under `npm run serve`, which restarts after an install and undoes one that will not start, and only for one copy. */
+function selfInstall(source: ConfigSource, database: Database, restart: (() => void) | undefined): Pick<AppServices, "installer"> {
+  const root = source.EUNO_ROOT?.trim() || null;
+  const several = Number(source.INSTANCE_COUNT?.trim() || "1") > 1;
+  return root === null || restart === undefined || several ? {} : { installer: (running) => createServerInstaller({ root, database, running, restart }) };
+}
+
 export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntimeOptions = {}): Promise<NodeRuntime> {
   const log = options.log ?? ((detail: string) => console.error(`euno: ${detail}`));
   const parsedConfig = parseAppConfig(hostOnly(source));
@@ -88,14 +99,16 @@ export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntim
   declareCloudflareVoiceUsage(registry);
   declareDailyUsage(registry);
   declareLiveKitUsage(registry);
-  declareUsage(registry, [...STORAGE_USAGE_SOURCES, ...LIBSQL_USAGE_SOURCES, ...NODE_USAGE_SOURCES]);
+  // A database file on this machine has no plan to run out of, so its rows are not counted or shown.
+  const hosted = databaseFile(databaseAt.url) === null;
+  declareUsage(registry, [...STORAGE_USAGE_SOURCES, ...(hosted ? LIBSQL_USAGE_SOURCES : []), ...NODE_USAGE_SOURCES]);
   const usage = createUsageRuntime({
     registry,
     store: coordinator,
     presets: [...CLOUDFLARE_VOICE_PRESETS, ...DAILY_USAGE_PRESETS, ...LIVEKIT_USAGE_PRESETS],
     log,
     openDatabase: (recorder) => {
-      countRows = (read, written) => {
+      if (hosted) countRows = (read, written) => {
         recorder.recordUsage("db.rows_read", LIBSQL_PROVIDER, read);
         recorder.recordUsage("db.rows_written", LIBSQL_PROVIDER, written);
       };
@@ -149,6 +162,7 @@ export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntim
       responseCache,
       ...(disk === null ? {} : { storageFetch: disk.fetch }),
       connectionsChanged,
+      ...selfInstall(source, database, options.restart),
     };
     latest = services;
     return createApp(services, connected);

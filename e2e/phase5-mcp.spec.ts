@@ -12,6 +12,7 @@ async function stub(page: Page) {
   let connections = [{ id: "one", app: "Claude", who: "sam", mine: true, scopes: ["radio:read", "library:write", "studio:control"], createdAtUtcMs: Date.parse("2026-03-02T10:00:00Z") }];
   await page.route("**/api/station-settings", (route) => json(route, { ok: true, settings: { modules: { enabled: ["mcp"] }, homepage: { blocks: [], links: [] } } }));
   await page.route("**/api/admin/settings/modules", (route) => json(route, { ok: true, settings: { enabled: ["mcp"] } }));
+  await page.route("**/api/admin/install", (route) => json(route, { ok: true, kind: null, job: null, limits: { pollSeconds: 5 }, ready: null }));
   await page.route("**/api/admin/settings/module-mcp", (route) => json(route, { ok: true, settings: {}, form: { key: "module-mcp", fields: {}, defaults: {} } }));
   await page.route("**/api/modules/mcp/**", (route) => {
     const { pathname } = new URL(route.request().url());

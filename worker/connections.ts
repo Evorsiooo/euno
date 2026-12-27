@@ -15,6 +15,9 @@ const value = (name: string, label: string, hint?: string): ConnectionField => (
 const optional = (field: ConnectionField): ConnectionField => ({ ...field, optional: true });
 const address = (field: ConnectionField): ConnectionField => ({ ...field, address: true });
 
+/** "owner/name", as GitHub writes a repository. */
+const REPOSITORY = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9_.-]{1,100}$/;
+
 /** Shortest secret another website may sign visitors in with (the sign-in code refuses a shorter one). */
 const MIN_SHARED_SECRET = 32;
 
@@ -48,6 +51,16 @@ export const CONNECTIONS: readonly ConnectionKind[] = [
     about: "Cloudflare Turnstile keys. They work on any host. Switch the check on under Security below, once saved.",
     sensitive: true,
     fields: [value("TURNSTILE_SITE_KEY", "Site key"), secret("TURNSTILE_SECRET_KEY", "Secret key")],
+  },
+  {
+    id: "stationRepository",
+    title: "Your station's repository on GitHub",
+    about: "Lets Admin install updates and modules. Off until a key is saved here.",
+    sensitive: true,
+    fields: [
+      value("EUNO_STATION_REPOSITORY", "Repository", "Written as owner/name."),
+      secret("EUNO_STATION_KEY", "GitHub key"),
+    ],
   },
   {
     id: "signIn",
@@ -110,6 +123,12 @@ async function open(sessionSecret: string, stored: Stored): Promise<ConnectionVa
     opened[name] = plain;
   }
   return opened;
+}
+
+/** One service's values as saved on the website, secrets opened; `null` when it is not set up. */
+export async function connectionValues(database: Database, sessionSecret: string, id: string): Promise<ConnectionValues | null> {
+  const stored = (await readStored(database)).get(id);
+  return stored === undefined ? null : open(sessionSecret, stored);
 }
 
 type Connected = Pick<AppConfig, "voice" | "crossOriginSso" | "externalSignIn" | "botCheck">;
@@ -191,6 +210,7 @@ function box(field: ConnectionField, before: string, typed: string): string | nu
   const text = typed === "" && field.secret === true ? before : typed;
   if (text === "") return field.optional === true ? "" : null;
   if (field.address === true && text !== before && !publicAddress(text)) return null;
+  if (field.name === "EUNO_STATION_REPOSITORY" && !REPOSITORY.test(text)) return null;
   return field.name === "CROSS_ORIGIN_SSO_SECRET" && text.length < MIN_SHARED_SECRET ? null : text;
 }
 

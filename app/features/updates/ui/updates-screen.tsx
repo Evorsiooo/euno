@@ -14,6 +14,10 @@ import { ResetDefaults } from "../../../shared/ui/reset-defaults";
 import { updatesGroupFromSettings, type UpdatesGroup, type UpdatesStatus } from "../model/updates";
 import { useUpdates, type StatusLoad } from "../model/useUpdates";
 import { ReleaseNotes } from "./release-notes";
+import { InstallSetup } from "./install-setup";
+import { InstallUpdate } from "./install-update";
+import { InstallProgress } from "../../../entities/install/progress";
+import { useInstall, type Install } from "../../../entities/install/useInstall";
 
 const LINK = "min-h-touch content-center self-start font-semibold underline underline-offset-4";
 
@@ -100,6 +104,25 @@ function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults:
   );
 }
 
+/** The button that installs the release on show, the progress of an install, and how to switch installing on. */
+function Installing({ install, status, repository, usual }: { install: Install; status: StatusLoad; repository: string; usual: string | null }) {
+  const { load } = install;
+  if (load.status !== "ready") return null;
+  const offered = status.status === "ready" ? status.value.update : null;
+  const busy = load.job !== null && load.job.stage !== "failed" && load.job.stage !== "done";
+  return (
+    <>
+      {load.job === null || load.kind === null ? null : <InstallProgress job={load.job} kind={load.kind} onDismiss={() => void install.dismiss()} />}
+      {offered === null || load.kind === null || busy ? null : (
+        <Section title="Install it">
+          <InstallUpdate version={offered.version} repository={repository} unusual={usual !== null && usual !== repository} onStart={(password) => install.startUpdate(password, offered.version, repository)} />
+        </Section>
+      )}
+      <InstallSetup state={load} onChanged={install.reload} />
+    </>
+  );
+}
+
 /** The Admin "Updates" page (ux-spec 6.11): whether a newer release is out, its notes, and the switch for the check. */
 export function UpdatesScreen() {
   const { load, reload, saving, result, save, clearResult } = useGroup("updates", updatesGroupFromSettings);
@@ -110,6 +133,7 @@ export function UpdatesScreen() {
     if (result === "saved") setRound((n) => n + 1);
   }, [result]);
   const status = useUpdates(round);
+  const install = useInstall(true);
   return (
     <SettingsPage title="Updates" load={load} reload={reload}>
       {(value) => (
@@ -117,6 +141,7 @@ export function UpdatesScreen() {
           <Section title="This version">
             <StatusBody load={status} again={() => setRound((n) => n + 1)} />
           </Section>
+          <Installing install={install} status={status} repository={value.repository} usual={updatesGroupFromSettings(rules.defaults)?.repository ?? null} />
           <Form initial={value} defaults={updatesGroupFromSettings(rules.defaults)} saving={saving} result={result} onSave={save} onEdit={clearResult} />
         </div>
       )}

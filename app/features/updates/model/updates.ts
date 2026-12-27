@@ -39,9 +39,10 @@ export function updatesFromAnswer(answer: unknown): UpdatesStatus | null {
 }
 
 /** The `updates` settings group as the server sent it, so a save sends the other fields back unchanged. */
-export type UpdatesGroup = { readonly raw: Readonly<Record<string, unknown>>; readonly checkEnabled: boolean };
+export type UpdatesGroup = { readonly raw: Readonly<Record<string, unknown>>; readonly checkEnabled: boolean; readonly repository: string };
 
 export function updatesGroupFromSettings(settings: unknown): UpdatesGroup | null {
   const checkEnabled = field(settings, "checkEnabled");
-  return typeof checkEnabled === "boolean" ? { raw: settings as Record<string, unknown>, checkEnabled } : null;
+  const repository = field(settings, "repository");
+  return typeof checkEnabled === "boolean" ? { raw: settings as Record<string, unknown>, checkEnabled, repository: typeof repository === "string" ? repository : "" } : null;
 }

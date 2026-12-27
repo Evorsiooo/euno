@@ -9,6 +9,9 @@ Each module's numbers are on the same page. The values below are what a new stat
 ## Add a module
 
 1. Get the module's folder. It holds `manifest.ts`, `server/` and `ui/`, and its name is the module's id.
+
+Then either add it from **Admin, Settings, Modules** (**Add a module**: choose the folder, type your password), once [installing from Admin](../docs/sync-your-repo.md) is set up, or by hand:
+
 2. Put it in `modules/` in your copy of the station. On GitHub's website: open `modules`, choose **Add file**, then **Upload files**, drag the folder in and commit ([GitHub's guide](https://docs.github.com/en/repositories/working-with-files/managing-files/adding-a-file-to-a-repository), read 2026-12-26). Or copy it on your computer, commit and push.
 3. Redeploy. On Cloudflare, a repository connected to Workers Builds redeploys on each push ([Cloudflare's guide](https://developers.cloudflare.com/workers/ci-cd/builds/), read 2026-12-26; not yet tried on a copy made by the deploy button). Otherwise deploy as you did the first time. In a container, build the image again.
 4. In **Admin, Settings, Modules**, read what it can use, switch it on and save.

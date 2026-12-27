@@ -1,9 +1,14 @@
 /* The one stylesheet entry. Tailwind first, then the closed token set, then the station look. */
-@import "tailwindcss";
+@import "tailwindcss" source(none);
 @import "@fontsource-variable/dm-sans";
 @import "@fontsource-variable/bricolage-grotesque";
 @import "./tokens.css";
 @import "./station.tokens.css";
+
+/* Where class names are looked for is listed, so a build is the same in any folder, installs included. */
+@source "../**/*.{ts,tsx}";
+@source "../../modules/**/*.{ts,tsx}";
+@source "../../index.html";
 
 @layer base {
   /* The player is pinned to the bottom of public pages: a focused control scrolled into view must not hide under it. */

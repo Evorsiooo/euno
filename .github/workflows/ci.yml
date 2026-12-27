@@ -26,6 +26,8 @@ jobs:
   # runs everything. A skipped job reports as skipped, not failed.
   changes:
     name: Detect docs-only change
+    # These checks are Euno's own. A station's copy runs only station-check.yml, so syncing it costs no minutes.
+    if: github.repository == 'Evorsiooo/euno'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:

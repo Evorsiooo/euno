@@ -33,6 +33,8 @@ export type AuditAction =
   | "storage.remove"
   | "connection.save"
   | "connection.remove"
+  | "install.update"
+  | "install.module"
   | "playlist.save"
   | "playlist.delete"
   | "replay.edit"

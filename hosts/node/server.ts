@@ -23,6 +23,8 @@ const DEFAULT_PORT = 8080;
 const DEFAULT_REQUEST_TIMEOUT_SECONDS = 900;
 /** How long to wait for requests in flight after a stop signal. A shutdown detail, not a station setting. */
 const SHUTDOWN_WAIT_MS = 8_000;
+/** `scripts/serve.mjs` starts the server again when it stops with this. */
+const RESTART_EXIT_CODE = 75;
 
 function readPort(value: string | undefined): number {
   if (value === undefined || value.trim().length === 0) {
@@ -48,7 +50,9 @@ async function main(): Promise<void> {
   const port = readPort(source.PORT);
   const requestTimeout = readRequestTimeoutMs(source.REQUEST_TIMEOUT_SECONDS);
   const trustedHeader = source.CLIENT_ADDRESS_HEADER?.trim().toLowerCase() || null;
-  const runtime = await buildNodeRuntime(source);
+  // Set once the server is listening; an install asks to be started again through it.
+  let restart: () => void = () => undefined;
+  const runtime = await buildNodeRuntime(source, { restart: () => restart() });
   // The built pages sit beside the bundle: `dist/node/server.mjs` and `dist/client/`.
   const webRoot = fileURLToPath(new URL("../client/", import.meta.url));
   if (!existsSync(webRoot)) console.error("euno: web pages not found, serving the API only (run the full build)");
@@ -73,23 +77,25 @@ async function main(): Promise<void> {
     (info) => console.error(`euno: listening on port ${info.port}`),
   );
   let stopping = false;
-  const stop = (): void => {
+  const stop = (code = 0): void => {
     if (stopping) {
       return;
     }
     stopping = true;
     // Do not wait forever for open connections: a container manager kills the process soon after the signal.
-    const forced = setTimeout(() => process.exit(1), SHUTDOWN_WAIT_MS);
+    const forced = setTimeout(() => process.exit(code === 0 ? 1 : code), SHUTDOWN_WAIT_MS);
     forced.unref();
     server.close(() => {
       runtime.close().then(
-        () => process.exit(0),
+        () => process.exit(code),
         () => process.exit(1),
       );
     });
   };
-  process.on("SIGTERM", stop);
-  process.on("SIGINT", stop);
+  const stopNow = (): void => stop();
+  process.on("SIGTERM", stopNow);
+  process.on("SIGINT", stopNow);
+  restart = () => stop(RESTART_EXIT_CODE);
 }
 
 try {

@@ -9,7 +9,7 @@ describe("update answers", () => {
     expect(updatesFromAnswer({ current: "1.0.0", status: "ok", update: release, guideUrl: "https://example.com/g" })).toMatchObject({ update: release });
     expect(updatesFromAnswer({ current: "1.0.0", status: "ok", update: { ...release, url: "javascript:alert(1)" }, guideUrl: "http://x" })).toMatchObject({ update: null, guideUrl: null });
     expect(updatesFromAnswer({ current: "1.0.0", status: "odd" })).toBeNull();
-    expect(updatesGroupFromSettings({ checkEnabled: false, repository: "a/b" })).toEqual({ raw: { checkEnabled: false, repository: "a/b" }, checkEnabled: false });
+    expect(updatesGroupFromSettings({ checkEnabled: false, repository: "a/b" })).toEqual({ raw: { checkEnabled: false, repository: "a/b" }, checkEnabled: false, repository: "a/b" });
     expect(updatesGroupFromSettings({})).toBeNull();
   });
 

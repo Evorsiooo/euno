@@ -93,8 +93,8 @@ export default tseslint.config(
         { type: "packages-client", pattern: "packages/client/src", partialMatch: false },
         { type: "worker-http", pattern: ["worker/http/*", "worker/http"], partialMatch: false },
         { type: "worker-routes", pattern: ["worker/routes/*", "worker/routes"], partialMatch: false },
-        { type: "worker-entry", pattern: "worker/*.ts", mode: "full" },
-        { type: "host-entry", pattern: "hosts/*/*.ts", mode: "full" },
+        { type: "worker-entry", pattern: ["worker/*.ts", "worker/install/*.ts"], mode: "full" },
+        { type: "host-entry", pattern: ["hosts/*/*.ts", "hosts/node/install/*.ts"], mode: "full" },
         { type: "app-shared", pattern: "app/shared/*", partialMatch: false },
         { type: "app-entities", pattern: ["app/entities/*", "app/entities"], partialMatch: false },
         {
@@ -116,6 +116,8 @@ export default tseslint.config(
         { type: "app-custom", pattern: ["app/custom/*", "app/custom"], partialMatch: false },
         { type: "app-root", pattern: "app/*.{ts,tsx}", mode: "full" },
         { type: "tests", pattern: ["tests/**/*.ts", "e2e/**/*.ts"], mode: "full" },
+        // Shared with the server's installer, which must use the same record the supervisor reads.
+        { type: "rollback", pattern: "scripts/rollback.{mjs,d.mts}", mode: "full" },
         { type: "scripts", pattern: "scripts/*.{mjs,mts}", mode: "full" },
         { type: "config", pattern: "*.{ts,tsx,js,mjs}", mode: "full" },
       ],
@@ -289,6 +291,7 @@ export default tseslint.config(
                       "platform-adapters",
                       "worker-entry",
                       "host-entry",
+                      "rollback",
                     ],
                   },
                 },
@@ -426,6 +429,7 @@ export default tseslint.config(
                 to: {
                   element: {
                     types: [
+                      "rollback",
                       "core",
                       "platform-contracts",
                       "platform-db",

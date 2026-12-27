@@ -87,8 +87,10 @@ Without Docker:
 ```bash
 npm ci
 npm run build:node
-SETUP_CODE=your-private-text npm run start:node
+SETUP_CODE=your-private-text npm run serve
 ```
+
+`serve` lets Admin install updates and modules by itself. `npm run start:node` runs the same server without that.
 
 It listens on port 8080 and keeps its database in `data/euno.db` and its audio and pictures in `data/media/`. Back up both; in Docker both are on the volume.
 
@@ -110,7 +112,7 @@ Everything else (names, colours, limits, timings) is changed in Admin, Settings.
 
 ## Updating
 
-Euno never changes your site by itself. Admin shows **Update available** when there is a new release (you can turn this off). Then follow [sync your repo](docs/sync-your-repo.md).
+Euno never changes your site by itself. Admin shows **Update available** when there is a new release (you can turn this off). You can then install it from Admin or by hand: see [sync your repo](docs/sync-your-repo.md).
 
 ## Commands
 
@@ -120,6 +122,7 @@ Euno never changes your site by itself. Admin shows **Update available** when th
 | `npm run build` | build for Cloudflare |
 | `npm run build:no-modules` | build without any optional module |
 | `npm run build:node`, `start:node` | build and run the Node server |
+| `npm run serve` | run the built Node server, with installs from Admin |
 | `npm run build:client` | build the client library into `dist/sdk/` |
 | `npm run typecheck`, `lint`, `lint:styles` | code checks |
 | `npm test`, `npm run test:workerd` | unit tests; tests in the Workers runtime |
