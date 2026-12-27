@@ -14,6 +14,7 @@ import { ResetDefaults } from "../../../shared/ui/reset-defaults";
 import { updatesGroupFromSettings, type UpdatesGroup, type UpdatesStatus } from "../model/updates";
 import { useUpdates, type StatusLoad } from "../model/useUpdates";
 import { Markdown } from "../../../entities/markdown/markdown";
+import { Guided } from "../../../entities/guides/guide";
 import { InstallSetup } from "./install-setup";
 import { InstallUpdate } from "./install-update";
 import { InstallProgress } from "../../../entities/install/progress";
@@ -88,17 +89,16 @@ function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults:
             setEnabled(value);
           }}
         />
+        {defaults === null ? null : (
+          <ResetDefaults
+            page="updates"
+            onReset={() => {
+              onEdit();
+              setEnabled(defaults.checkEnabled);
+            }}
+          />
+        )}
       </Section>
-      {defaults === null ? null : (
-        <ResetDefaults
-          className="mt-4"
-          page="updates"
-          onReset={() => {
-            onEdit();
-            setEnabled(defaults.checkEnabled);
-          }}
-        />
-      )}
       <SaveBar result={result} dirty={result !== "saved" && enabled !== baseline} saving={saving} onDiscard={() => { onEdit(); setEnabled(baseline); }} />
     </form>
   );
@@ -135,15 +135,18 @@ export function UpdatesScreen() {
   const status = useUpdates(round);
   const install = useInstall(true);
   return (
+    // The guide is about switching installing on, so it is offered only while that is off.
     <SettingsPage title="Updates" load={load} reload={reload}>
       {(value) => (
-        <div className="guide-wide flex max-w-180 min-w-0 flex-col">
-          <Section title="This version">
-            <StatusBody load={status} again={() => setRound((n) => n + 1)} />
-          </Section>
-          <Installing install={install} status={status} repository={value.repository} usual={updatesGroupFromSettings(rules.defaults)?.repository ?? null} />
-          <Form initial={value} defaults={updatesGroupFromSettings(rules.defaults)} saving={saving} result={result} onSave={save} onEdit={clearResult} />
-        </div>
+        <Guided offered={install.load.status === "ready" && install.load.kind === null}>
+          <div className="section-columns">
+            <Section title="This version">
+              <StatusBody load={status} again={() => setRound((n) => n + 1)} />
+            </Section>
+            <Installing install={install} status={status} repository={value.repository} usual={updatesGroupFromSettings(rules.defaults)?.repository ?? null} />
+            <Form initial={value} defaults={updatesGroupFromSettings(rules.defaults)} saving={saving} result={result} onSave={save} onEdit={clearResult} />
+          </div>
+        </Guided>
       )}
     </SettingsPage>
   );

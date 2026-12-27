@@ -40,7 +40,12 @@
 /* In the Simple view they sit closer than on a page, so a laptop shows chat's message box, and the first keeps off the
    line above it, level with the other headings. */
 .live-grid:not([data-desk]) .live-added > section {
-  padding-block: calc(var(--spacing) * 3);
+  margin-top: 0;
+  padding-block: calc(var(--spacing) * 2);
+}
+
+.live-grid:not([data-desk]) .live-added > section > div:first-child {
+  padding-bottom: var(--spacing);
 }
 
 .live-grid:not([data-desk]) .live-added > section:first-child {

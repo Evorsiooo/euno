@@ -52,18 +52,18 @@ function Form({ initial, modules, saver, details, add }: { initial: readonly str
     setDraft((current) => switchModule(modules, current, id, on));
   };
   return (
-    <div className="flex max-w-300 min-w-0 flex-col">
-      <div className="mb-4 max-w-180">{add}</div>
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="max-w-180">{add}</div>
+      {/* Every module starts switched off; the reset is saved like any other change. Above the cards, whose number grows. */}
+      <Button className="self-start" disabled={draft.length === 0 || saver.saving} focusableWhenDisabled onClick={() => { saver.clearResult(); setDraft([]); }}>
+        Reset modules to defaults
+      </Button>
       {/* Each module's own settings are a form of their own, so this one holds only its Save bar. */}
       <ul className="card-columns">
         {modules.map((module) => (
           <ModuleRow key={module.id} module={module} modules={modules} on={draft.includes(module.id)} savedOn={saved.baseline.includes(module.id)} onChange={(on) => change(module.id, on)} details={details} />
         ))}
       </ul>
-      {/* Every module starts switched off; the reset is saved like any other change. */}
-      <Button className="mt-3 self-start" disabled={draft.length === 0 || saver.saving} focusableWhenDisabled onClick={() => { saver.clearResult(); setDraft([]); }}>
-        Reset modules to defaults
-      </Button>
       <form onSubmit={submit} aria-label="Modules">
         <SaveBar
           result={saver.result}

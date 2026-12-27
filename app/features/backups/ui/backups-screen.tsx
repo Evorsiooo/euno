@@ -174,11 +174,12 @@ function Body() {
     );
   }
   return (
-    <div className="flex max-w-180 min-w-0 flex-col">
+    <div className="section-columns">
       <Now backups={backups} view={state} />
-      <List backups={backups} view={state} />
       <ScheduleForm />
       <Connected backups={backups} storage={state.storage} />
+      {/* The list of backups grows, so it comes last. */}
+      <List backups={backups} view={state} />
     </div>
   );
 }

@@ -44,7 +44,7 @@ export function useConnections() {
   return { load, reload };
 }
 
-const resultOf = (status: number): ConnectionResult => (status === 200 ? "saved" : status === 400 ? "invalid" : status === 403 ? "password" : "failed");
+const resultOf = (status: number): Exclude<ConnectionResult, null> => (status === 200 ? "saved" : status === 400 ? "invalid" : status === 403 ? "password" : "failed");
 
 /** One change to a service at a time. Leaving the page cancels a running request. */
 export function useConnectionWrite(onDone: () => void) {
@@ -53,18 +53,18 @@ export function useConnectionWrite(onDone: () => void) {
   const running = useRef<AbortController | null>(null);
   useEffect(() => () => running.current?.abort(), []);
   const write = useCallback(
-    async (action: "save" | "remove", body: unknown): Promise<boolean> => {
+    async (action: "save" | "remove", body: unknown): Promise<Exclude<ConnectionResult, null>> => {
       const controller = new AbortController();
       running.current = controller;
       setBusy(true);
       setResult(null);
       const reply = await send("POST", `/api/admin/connections/${action}`, body, controller.signal).catch(() => null);
-      if (controller.signal.aborted) return false;
+      if (controller.signal.aborted) return "failed";
       setBusy(false);
-      const next = reply === null ? "failed" : resultOf(reply.status);
+      const next: Exclude<ConnectionResult, null> = reply === null ? "failed" : resultOf(reply.status);
       setResult(next);
       if (next === "saved") onDone();
-      return next === "saved";
+      return next;
     },
     [onDone],
   );

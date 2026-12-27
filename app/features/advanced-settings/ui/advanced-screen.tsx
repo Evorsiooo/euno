@@ -45,9 +45,9 @@ export function AdvancedScreen() {
           </ErrorState>
         ) : (
           <Guided>
-            <div className="guide-wide flex max-w-300 min-w-0 flex-col">
-              <p className="pb-4 break-anywhere text-fg-muted">Open a group and pick the choice that fits. The shipped values suit most stations. The usual settings have their own pages.</p>
-              <Section className="max-w-180" title="Sign-in and bot check" description="Accounts at other services that decide who gets in. Keys are saved encrypted and never shown again.">
+            <div className="guide-wide flex min-w-0 flex-col gap-8">
+              <p className="break-anywhere text-fg-muted">Open a group and pick the choice that fits. The shipped values suit most stations. The usual settings have their own pages.</p>
+              <Section title="Sign-in and bot check" description="Accounts at other services that decide who gets in. Keys are saved encrypted and never shown again.">
                 <ConnectionForms ids={["signIn", "siteSignIn", "botCheck"]} guides={{ signIn: { title: "Sign in with another account" }, botCheck: { title: "Turn on the bot check" } }} />
               </Section>
               {CATEGORIES.map(([heading, keys]) => {

@@ -37,7 +37,7 @@ export function StudioDefaultsScreen() {
             Check your connection and try again.
           </ErrorState>
         ) : (
-          <div className="flex max-w-180 min-w-0 flex-col">
+          <div className="section-columns">
             {found.map(({ part, group }) => (
               <Part key={part.key} part={part} group={group} />
             ))}

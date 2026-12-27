@@ -4,9 +4,9 @@ import type { ReactElement, ReactNode } from "react";
 import { Button, IconButton } from "./button";
 import { cx } from "./cx";
 
-const BACKDROP = "fixed inset-0 bg-overlay-scrim motion-fade data-starting-style:opacity-0 data-ending-style:opacity-0";
-const VIEWPORT = "fixed inset-0 flex items-center justify-center p-4";
-const POPUP =
+export const BACKDROP = "fixed inset-0 bg-overlay-scrim motion-fade data-starting-style:opacity-0 data-ending-style:opacity-0";
+export const VIEWPORT = "fixed inset-0 flex items-center justify-center p-4";
+export const POPUP =
   "flex max-h-full w-full max-w-dialog flex-col gap-4 overflow-y-auto rounded-surface border border-line bg-surface p-5 text-fg shadow-overlay motion-lift data-starting-style:opacity-0 data-ending-style:opacity-0";
 // The side panel for creating or editing: full height, the whole screen on a phone. On a wide screen it does not go to the
 // far edge: it stands where the page's own column ends (`sheet-near` in index.css).
@@ -16,10 +16,10 @@ const SHEET =
 const PLACE = {
   page: "sheet-near h-full max-w-sheet",
   wide: "sheet-near sheet-wide h-full max-w-sheet desktop:max-w-sheet-guided",
-  menu: "sheet-menu max-h-full self-end max-w-sheet tablet:rounded-tr-surface tablet:border-t",
+  menu: "sheet-menu max-h-full self-end max-w-sheet-guided tablet:mb-3 tablet:rounded-surface tablet:border-t tablet:border-b",
 };
-const TITLE = "text-title font-semibold break-anywhere";
-const BODY = "text-body text-fg-muted break-anywhere";
+export const TITLE = "text-title font-semibold break-anywhere";
+export const BODY = "text-body text-fg-muted break-anywhere";
 
 export type DialogProps = {
   /** The control that opens the dialog (a Button). Leave it out to open the dialog from state with `open` and `onOpenChange`. */

@@ -104,6 +104,8 @@ export function CopyrightClaims() {
   }
   return (
     <div className="flex min-w-0 flex-col items-start gap-3">
+      <Button onClick={() => setEditing(newClaim())}>Record a complaint</Button>
+      <p className="text-caption text-fg-muted">To stop a song playing, open it in the Library and take it off the air. Dates follow US law, 17 U.S.C. 512(g).</p>
       {load.length === 0 ? (
         <EmptyState compact title="No complaints recorded." />
       ) : (
@@ -113,8 +115,6 @@ export function CopyrightClaims() {
           ))}
         </ul>
       )}
-      <Button onClick={() => setEditing(newClaim())}>Record a complaint</Button>
-      <p className="text-caption text-fg-muted">To stop a song playing, open it in the Library and take it off the air. Dates follow US law, 17 U.S.C. 512(g).</p>
       {editing === null ? null : <ClaimForm claim={editing} onCancel={() => setEditing(null)} onDone={() => (setEditing(null), reload())} />}
     </div>
   );

@@ -217,7 +217,9 @@ async function findGridMisalignment(page: Page): Promise<Finding[]> {
       const kids = Array.from(grid.children).filter(probe.inflow);
       const edges = new Set(kids.map((k) => Math.round(k.getBoundingClientRect().left)));
       if (edges.size > columns.length) findings.push({ kind: "grid misaligned", detail: `${probe.label(grid)} has ${edges.size} left edges for ${columns.length} columns` });
-      const widths = new Set(kids.map((k) => Math.round(k.getBoundingClientRect().width)));
+      // One that spans the whole row (an opened card) is as wide as the grid, not as a column.
+      const whole = Math.round(grid.getBoundingClientRect().width);
+      const widths = new Set(kids.map((k) => Math.round(k.getBoundingClientRect().width)).filter((width) => width !== whole));
       if (columns.every((c) => c === columns[0]) && widths.size > 1) findings.push({ kind: "grid misaligned", detail: `${probe.label(grid)} equal columns have widths ${[...widths].join(", ")}` });
     };
     for (const el of document.body.querySelectorAll("*")) {

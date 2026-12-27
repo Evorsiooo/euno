@@ -14,7 +14,7 @@ export function Table({ className, label, columns, ...rest }: ComponentProps<"ta
   if (columns === "fixed") {
     // Columns are set by the header and nothing scrolls sideways, so the header row can stay under the page bar.
     return (
-      <div role="region" aria-label={label} className="max-w-300 min-w-0">
+      <div role="region" aria-label={label} className="min-w-0">
         <table className={cx("w-full table-fixed border-collapse text-left text-body desktop:*:first:sticky desktop:*:first:top-below-bar desktop:*:first:z-1", className)} {...rest} />
       </div>
     );
@@ -22,7 +22,7 @@ export function Table({ className, label, columns, ...rest }: ComponentProps<"ta
   return (
     // The wrapper can scroll sideways, so it takes keyboard focus (arrow keys then scroll it) in every browser, not only
     // in the ones that do this by themselves, and it has a name so a screen reader says what the region is (WCAG 2.1.1).
-    <div role="region" aria-label={label} tabIndex={0} className="relative max-w-300 min-w-0 overflow-x-auto">
+    <div role="region" aria-label={label} tabIndex={0} className="relative min-w-0 overflow-x-auto">
       <table className={cx("w-full min-w-table border-collapse text-left text-body", className)} {...rest} />
     </div>
   );

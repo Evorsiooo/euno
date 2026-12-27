@@ -6,7 +6,7 @@ export function PresetPicker({ name, label, presets, chosen, onPick }: { name: s
   return (
     <fieldset className="flex min-w-0 flex-col gap-2">
       <legend className="sr-only">{label}</legend>
-      <div className="grid min-w-0 grid-cols-1 gap-2 tablet:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-1 gap-2">
         {presets.map((preset) => (
           <ChoiceCard key={preset.id} name={name} title={preset.name} about={preset.about} checked={chosen === preset.id} onChange={() => onPick(preset)} />
         ))}

@@ -24,14 +24,14 @@ These come before everything below. Euno's Studio and Admin follow a station adm
 | List with detail | one thing picked from many, read or edited at length | list column, the thing beside it; on a narrow window the thing replaces the list |
 | Table | many rows to scan, filter and act on | edge-to-edge table under the page bar; filters in the bar; a strip for selected rows; editing in the column or the side panel |
 | Calendar | anything placed in time | the grid fills the screen |
-| Overview | "what needs me" | short titled lists, each row a link to the screen that handles it; two columns when there is room |
-| Settings | values to change | sub-menu column grouped under headings, flat sections split by one thin line, a floating save bar; a set of like things (modules, storages, usage limits) is a grid of cards |
+| Overview | "what needs me" | short titled lists, each row a link to the screen that handles it; as many columns as fit |
+| Settings | values to change | sub-menu column grouped under headings, flat sections side by side, each under its ruled title, a floating save bar; a set of like things (modules, storages, usage limits) is a grid of cards |
 
 **Hierarchy and styling (the owner, 2026-12-27, replacing 12-26).** The reference panel's look already shows what is a title, what is a control and what belongs together. Follow it and add nothing louder:
 - menu group headings are small quiet words, with no capitals, bold or line, so they do not read as entries;
-- settings sections are not boxes: a title, one short line under it, then the fields, with a thin line between sections;
+- settings sections are not boxes: a title, one short line under it, a thin line, then the fields;
 - input boxes have a soft outline that turns to the accent when typed in;
-- a switch row has its label on the left and the switch on the right;
+- a switch row has its switch on the left and the words beside it;
 - rarely changed detail folds under an arrow row (`Fold`);
 - a choice among a few ready-made things is a row of cards with a tick (`ChoiceCard`), not radio buttons or a drop-down;
 - one thing is shown one way everywhere.
@@ -44,6 +44,18 @@ These come before everything below. Euno's Studio and Admin follow a station adm
 - use the width: put like things side by side as cards, and do not stretch one of them across the whole window. A phone and a small laptop must not get worse for it;
 - a box that asks for a password or key says whose it is ("Your Euno password");
 - a control looks like a control: choosing a file or folder is a button, never the browser's plain text picker.
+
+**Layout rules for every screen (the owner, 2026-12-27).** These win over the reference panel where the two differ.
+- **Use the whole width.** No width limit on a page, a table or a card grid. Settings sections stand side by side (`section-columns`), like things are cards (`card-columns`), a long list of fields runs in columns (`field-columns`). Nothing is stretched into one very wide box.
+- **A section is its title, a line under it, and everything below.** No other line cuts a section, so "Change each setting" reads as part of the one above it.
+- **A page's buttons stand in the page, by what they act on,** not in a bar across the menu and the page. A table's bar, directly over the table, is that table's.
+- **Nothing to fill in or read after a list that can grow.** Settings, add buttons and reset buttons come before the list.
+- **A switch or tick is on the left, its words beside it.** This goes for tick marks on choice cards too.
+- **A sensitive change asks for the password in a popup** (`PasswordDialog`) when the person asks for the change. No password box stands on a page. One popup at a time, even when one Save holds several sensitive changes. Changing the password itself keeps its two fields.
+- **An open guide never narrows the fields.** The part explained takes two columns, its note in the second; where there is room for one column only, the note follows the fields. It goes by the room the block has, never the window width.
+- **Your settings** open beside the button, in two columns when there is room, one on a phone.
+
+**Before review:** open every screen in every state (empty, long lists, popups, guide open) at 2518 by 1281, at a laptop size and at phone width, look at each screenshot, and compare it with the reference panel. The reviewer does the same from screenshots, as a first-time user.
 
 **What every screen does**
 - **Work stays on one screen.** What a person uses again and again is visible, not behind a button. Adding songs during a show is a column, not a dialog. Dialogs ask yes or no; the side panel creates.
