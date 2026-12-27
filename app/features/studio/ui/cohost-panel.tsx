@@ -3,6 +3,7 @@ import { ConfirmDialog } from "../../../shared/ui/dialog";
 import { Icon } from "../../../shared/ui/icons";
 import { Avatar, Box } from "../../../shared/ui/media";
 import { Notice } from "../../../shared/ui/notice";
+import { Panel } from "../../../shared/ui/workspace";
 import { cohost, useCohost, useCohostList, useCohostVoice, useLiveShowOwner, useShowIsLive } from "../model/cohostShow";
 import type { CohostProblem } from "../model/cohost";
 
@@ -67,12 +68,12 @@ export function CohostDesk({ name }: { name: string }) {
   );
 }
 
-/** In the live DJ's On air panel: who else is in the show. */
+/** Beside the live desk: who else is in the show. Nobody else, nothing. */
 export function CohostList() {
   const { list, refused, remove } = useCohostList();
   if (list.length === 0) return null;
   return (
-    <>
+    <Panel title="Co-hosts">
       {refused ? <Notice tone="error">That did not work. Try again.</Notice> : null}
       <ul aria-label="Co-hosts" className="flex min-w-0 flex-col gap-2">
         {list.map(({ userId, name }) => (
@@ -95,6 +96,6 @@ export function CohostList() {
           </li>
         ))}
       </ul>
-    </>
+    </Panel>
   );
 }

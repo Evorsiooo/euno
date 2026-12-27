@@ -15,7 +15,7 @@ const nameOf = (track: FoundTrack): string => (track.artist === "" ? track.title
 
 type List = (tracks: readonly FoundTrack[]) => ReactNode;
 
-function Results({ found, actions, list, retry }: { found: Found; actions: (track: FoundTrack) => ReactNode; list: List | undefined; retry: () => void }) {
+function Results({ found, term, actions, list, retry }: { term: string; found: Found; actions: (track: FoundTrack) => ReactNode; list: List | undefined; retry: () => void }) {
   if (found.status === "loading") return <Spinner label="Searching" />;
   if (found.status === "failed") {
     return (
@@ -24,7 +24,9 @@ function Results({ found, actions, list, retry }: { found: Found; actions: (trac
       </ErrorState>
     );
   }
-  if (found.tracks.length === 0) return <EmptyState compact title="No tracks match.">Try another search.</EmptyState>;
+  if (found.tracks.length === 0) {
+    return term.trim() === "" ? <EmptyState compact title="No tracks in the Library yet." /> : <EmptyState compact title="No tracks match.">Try another search.</EmptyState>;
+  }
   if (list !== undefined) return list(found.tracks);
   return (
     <ul aria-label="Library tracks" className="@container flex min-w-0 flex-col">
@@ -63,10 +65,10 @@ function Search({ actions = () => null, list, said }: { actions?: (track: FoundT
       <div role="search">
         <TextField label="Search the Library" hideLabel placeholder="Search the Library" name="queue-track-search" type="search" value={term} onChange={(e) => setTerm(e.target.value)} />
       </div>
-      <p role="status" className="min-w-0 text-caption break-anywhere text-fg-muted empty:hidden">
+      <p role="status" className="search-said min-w-0 text-caption break-anywhere text-fg-muted empty:hidden">
         {said}
       </p>
-      <Results found={found} actions={actions} list={list} retry={() => void search(term)} />
+      <Results found={found} term={term} actions={actions} list={list} retry={() => void search(term)} />
     </>
   );
 }
@@ -96,12 +98,12 @@ export function AddPanel({ onAdd }: { onAdd: (trackId: string, position: "next" 
   );
 }
 
-/** The Library under the decks: search, then load a track on a deck. `list` draws what was found. */
+/** The Library under the decks, with no heading of its own: search, then load a track on a deck. `list` draws what was found. */
 export function LoadPanel({ list }: { list: (tracks: readonly FoundTrack[], said: (words: string) => void) => ReactNode }) {
   const [said, setSaid] = useState("");
   return (
-    <Panel title="Load music">
+    <section aria-label="Load music" className="flex min-w-0 flex-col gap-2 p-2">
       <Search said={said} list={(tracks) => list(tracks, setSaid)} />
-    </Panel>
+    </section>
   );
 }

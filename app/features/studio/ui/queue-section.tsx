@@ -148,7 +148,6 @@ export function QueueSection({ state }: { state: QueueState }) {
       ) : (
         <Body queue={queue} busy={busy} change={change} />
       )}
-      <p className="text-caption text-fg-muted">Changes reach listeners a few seconds after you make them.</p>
     </Panel>
   );
 }
