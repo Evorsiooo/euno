@@ -41,7 +41,7 @@ interface Data {
 type Next = { job: InstallJob; data: Data };
 
 /** How long one step may hold the job before another request may take it over. */
-const STEP_HOLD_MS = 60_000;
+export const STEP_HOLD_MS = 60_000;
 /** How many clashing files are listed. */
 const CLASH_LIST = 50;
 

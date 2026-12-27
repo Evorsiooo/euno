@@ -16,7 +16,9 @@ export type UiSlotId =
   | "admin.listeners"
   | "admin.tab"
   | "library.track"
-  | "connect.screen";
+  | "connect.screen"
+  /** A part of "Your settings", opened from the account menu: what belongs to the person's own account. */
+  | "account.settings";
 
 export type ModuleCapability = "public.read" | "public.write" | "studio.onair" | "studio.panel" | "admin.manage";
 

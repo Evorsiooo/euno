@@ -7,6 +7,7 @@ import {
   CloudflareCoordinator,
   CloudflareD1Database,
   declareCloudflareUsage,
+  ChannelCoordinator as Coordinator,
 } from "../../platform/adapters/cloudflare";
 import { DAILY_USAGE_PRESETS, declareDailyUsage } from "../../platform/adapters/daily";
 import { LIVEKIT_USAGE_PRESETS, declareLiveKitUsage } from "../../platform/adapters/livekit";
@@ -25,11 +26,28 @@ import { importLegacyStorage, legacyLeftovers, legacyR2Storage } from "../../wor
  * the services, and hands them to the shared `createApp`. It holds no routes
  * and no rules.
  */
-export { ChannelCoordinator } from "../../platform/adapters/cloudflare/ChannelCoordinator";
-
 interface HostRuntime {
   readonly app: Hono<{ Bindings: AppBindings }>;
   readonly services: AppServices;
+  /** Does what the app asked to be run later; answers as `Later.runs` does. */
+  readonly runDue: () => Promise<number | null>;
+}
+
+/** The Durable Object whose alarm runs background work; no channel has this name. */
+const BACKGROUND_OBJECT = "euno:background";
+
+/**
+ * The app's coordinator, which also wakes the app: a Durable Object alarm needs no request, no cron and no setup
+ * (https://developers.cloudflare.com/durable-objects/api/alarms/, read 2026-12-27).
+ */
+export class ChannelCoordinator extends Coordinator {
+  override async alarm(): Promise<void> {
+    const { runDue, services } = await (await resolveRuntime(this.env)).current();
+    services.usage.recorder.recordUsage("http.requests", DURABLE_OBJECTS_PROVIDER, 1);
+    const again = await runDue();
+    if (again !== null) await this.wakeIn(again);
+    await services.usage.recorder.flushIfDue();
+  }
 }
 
 /**
@@ -137,7 +155,15 @@ async function buildRuntime(env: Env): Promise<Reloading<HostRuntime>> {
   // Voice and sign-in services are set up on the website, so the app is built again when they change.
   const assemble = (connected: AppConfig, connectionsChanged: () => void): HostRuntime => {
     const voice = createVoiceRouter({ config: connected.voice, usage, log: voiceLog });
+    let task: () => Promise<number | null> = () => Promise.resolve(null);
     const services: AppServices = {
+      later: {
+        in: (seconds) => {
+          usage.recorder.recordUsage("http.requests", DURABLE_OBJECTS_PROVIDER, 1);
+          return env.COORDINATOR.get(env.COORDINATOR.idFromName(BACKGROUND_OBJECT)).wakeIn(seconds);
+        },
+        runs: (next) => void (task = next),
+      },
       coordinator,
       usage,
       settings: usage.settings,
@@ -150,7 +176,7 @@ async function buildRuntime(env: Env): Promise<Reloading<HostRuntime>> {
       clientAddress: (request) => request.headers.get("cf-connecting-ip"),
       connectionsChanged,
     };
-    return { app: createApp(services, connected), services };
+    return { app: createApp(services, connected), services, runDue: () => task() };
   };
   return createConnectedApp<HostRuntime>(source, {
     config,
