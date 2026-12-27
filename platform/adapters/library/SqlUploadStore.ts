@@ -65,6 +65,15 @@ export class SqlUploadStore implements UploadStore {
     );
   }
 
+  async addPendingWithin(pending: PendingUpload, limit: number): Promise<boolean> {
+    // Counted and added in one statement, so requests sent together cannot all pass the count.
+    const result = await this.db.execute(
+      "INSERT INTO pending_uploads (id, target_id, object_key, expected_bytes, content_type, created_by_user_id, expires_at_utc_ms, created_at_utc_ms) SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM pending_uploads WHERE created_by_user_id = ?) < ?",
+      [pending.id, pending.targetId, pending.objectKey, pending.expectedBytes, pending.contentType, pending.createdByUserId, pending.expiresAtUtcMs, pending.createdAtUtcMs, pending.createdByUserId, limit],
+    );
+    return result.rowsWritten > 0;
+  }
+
   async getPending(id: string): Promise<PendingUpload | null> {
     const result = await this.db.query<PendingRow>(`${PENDING} WHERE id = ?`, [id]);
     const row = result.rows[0];

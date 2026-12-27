@@ -79,7 +79,8 @@ export function SaveDock() {
   return (
     <div className={shown ? "sticky bottom-0 z-2 flex min-h-bar min-w-0 flex-wrap items-center gap-2 border-t border-line bg-surface px-3 py-2 tablet:px-5" : "flex flex-col"}>
       {/* Always on the page, so that "Saved." arriving in it is announced. */}
-      <div aria-live="polite" className="mr-auto min-w-0">
+      {/* On a phone a message takes its own row, so it does not squeeze the buttons off the screen. */}
+      <div aria-live="polite" className={result !== null && open.length > 0 ? "w-full min-w-0 tablet:mr-auto tablet:w-auto" : "mr-auto min-w-0"}>
         <ResultLine result={result} />
       </div>
       {open.length === 0 ? null : (

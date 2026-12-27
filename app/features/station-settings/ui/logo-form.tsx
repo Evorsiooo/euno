@@ -1,20 +1,20 @@
 import { useState, type FormEvent } from "react";
-import { STATION_LOGO_OWNERS } from "../../../../core";
+import { STATION_LOGO_OWNERS, paletteOf, type ThemeMode } from "../../../../core";
 import { removePicture, setPicture, type PictureOutcome } from "../../../entities/picture/picture";
 import { refreshStation, useStation } from "../../../entities/station/station";
 import { Notice } from "../../../shared/ui/notice";
 import { PictureField, type PictureChoice } from "../../../shared/ui/picture-field";
 import type { SaveResult } from "../../../shared/ui/result-notice";
-import { SaveBar } from "../../../shared/ui/save-bar";
+import { SaveBar, Seen } from "../../../shared/ui/save-bar";
 
 type Slot = keyof typeof STATION_LOGO_OWNERS;
 type Choices = Partial<Readonly<Record<Slot, Exclude<PictureChoice, null>>>>;
 
-const SLOTS: readonly { readonly slot: Slot; readonly label: string; readonly wide: boolean }[] = [
-  { slot: "logoUrl", label: "Square logo", wide: false },
-  { slot: "logoDarkUrl", label: "Square logo for dark mode", wide: false },
-  { slot: "wideLogoUrl", label: "Wide logo", wide: true },
-  { slot: "wideLogoDarkUrl", label: "Wide logo for dark mode", wide: true },
+const SLOTS: readonly { readonly slot: Slot; readonly label: string; readonly wide: boolean; readonly mode: ThemeMode }[] = [
+  { slot: "logoUrl", label: "Square logo", wide: false, mode: "light" },
+  { slot: "logoDarkUrl", label: "Square logo for dark mode", wide: false, mode: "dark" },
+  { slot: "wideLogoUrl", label: "Wide logo", wide: true, mode: "light" },
+  { slot: "wideLogoDarkUrl", label: "Wide logo for dark mode", wide: true, mode: "dark" },
 ];
 
 async function send(slot: Slot, choice: Exclude<PictureChoice, null>): Promise<PictureOutcome> {
@@ -73,13 +73,17 @@ export function LogoForm() {
   };
   return (
     <form onSubmit={submit} className="flex max-w-180 min-w-0 flex-col gap-4" aria-label="Station logo">
-      <div className="grid min-w-0 grid-cols-1 gap-4 tablet:grid-cols-2">
-        {SLOTS.map(({ slot, label, wide }) => (
-          <PictureField key={slot} label={label} wide={wide} url={station[slot]} choice={choices[slot] ?? null} onChange={(next) => change(slot, next)} />
+      {result === "invalid" ? (
+        <Seen>
+          <Notice tone="error">That file cannot be used as a picture.</Notice>
+        </Seen>
+      ) : null}
+      <div className="grid min-w-0 grid-cols-1 gap-4 wide:grid-cols-2">
+        {SLOTS.map(({ slot, label, wide, mode }) => (
+          <PictureField key={slot} label={label} wide={wide} backdrop={paletteOf(station.colors, mode).side} url={station[slot]} choice={choices[slot] ?? null} onChange={(next) => change(slot, next)} />
         ))}
       </div>
-      {result === "invalid" ? <Notice tone="error">That file cannot be used as a picture.</Notice> : null}
-      <SaveBar result={result === "invalid" ? null : result} dirty={dirty} saving={saving} onDiscard={discard} />
+      <SaveBar result={result} dirty={dirty} saving={saving} onDiscard={discard} />
     </form>
   );
 }
