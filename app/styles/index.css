@@ -17,12 +17,6 @@
     scroll-padding-bottom: 9rem;
   }
 
-  @media (width >= 48rem) {
-    html:has([data-shell="public"]) {
-      scroll-padding-top: var(--spacing-bar);
-    }
-  }
-
   :root {
     color-scheme: light dark;
 
@@ -455,38 +449,108 @@
   display: none !important;
 }
 
-/* The sleeve of what is on air. On a phone's Home it is a wide strip, never so tall that Play and the song's name fall
-   below the screen; a real cover is shown whole inside it. From tablet width it is a square beside the name. In Now
-   playing it is always a square. */
+/* The sleeve in Now playing is always a square. */
 .sleeve {
   width: min(100%, 42svh);
 }
 
-section .sleeve {
+/* The stage of the public page: a full screen of the station's colour, the player in its middle. The height is capped,
+   so a very tall window (or the preview frame, which grows with its page) does not stretch it. */
+.stage {
+  --color-focus: var(--color-accent-fg);
+
+  min-height: min(92svh, 52rem);
+}
+
+/* The record, the sleeve on it and Play. Sized by the width and the height of the window, so Play and the song's name
+   stay on the first screen of a phone. */
+.stage-player {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 38svh, 24rem);
+  min-width: min(100%, 12rem);
+  aspect-ratio: 1;
+}
+
+.stage-record {
+  position: absolute;
+  inset: 0;
   width: 100%;
+  height: 100%;
 }
 
-section .sleeve > :first-child {
-  aspect-ratio: 4 / 3;
-  max-height: max(10rem, 32svh);
+.stage-player:has([data-playing]) .stage-record {
+  animation: euno-turn 9s linear infinite;
 }
 
-/* A real cover only: the station's own artwork keeps its colours. */
-section .sleeve > img {
+@keyframes euno-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-player:has([data-playing]) .stage-record {
+    animation: none;
+  }
+}
+
+:root[data-lighter] .stage-player:has([data-playing]) .stage-record {
+  animation: none;
+}
+
+/* A real cover is shown whole. */
+.stage-cover {
+  position: relative;
+  width: 68%;
+}
+
+img.stage-cover {
   object-fit: contain;
   background-color: var(--color-surface-muted);
 }
 
-@media (width >= 48rem) {
-  section .sleeve {
-    width: min(42%, 25rem);
-    flex-shrink: 0;
+.stage-play {
+  position: absolute;
+  bottom: -2%;
+}
+
+/* On the station's colour, Play and the words take that colour's own ink, which is checked against it. */
+.stage .round-play {
+  border-color: var(--color-accent-fg);
+  background-color: var(--color-accent-fg);
+  color: var(--color-accent);
+}
+
+/* An edge of the stage's ink, so the live notice stands out even when the station's colour is red. */
+.stage .live-strip {
+  border: 0.125rem solid var(--color-accent-fg);
+}
+
+/* A phone held sideways: everything down to Play stays above the Player bar's place. */
+@media (height <= 30rem) {
+  .stage {
+    gap: 0.5rem;
+    padding-top: 0.75rem;
   }
 
-  section .sleeve > :first-child {
-    aspect-ratio: 1;
-    max-height: none;
+  .stage-tagline {
+    display: none;
   }
+
+  .stage .stage-player {
+    min-width: min(100%, 8rem);
+  }
+}
+
+.stage-words:hover {
+  background-color: transparent;
+  text-decoration: underline;
+}
+
+.public-part {
+  scroll-margin-top: var(--onair-height, 0);
 }
 
 /* A player bar's contents line up with the page above it. */

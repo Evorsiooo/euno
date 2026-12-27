@@ -1,7 +1,7 @@
 // First: its Back listener must be added before anything that listens for Back, and screens now load later.
 import "./shared/ui/use-leave-guard";
-import { lazy, Suspense, useEffect, useLayoutEffect, type ComponentType, type ReactNode } from "react";
-import { SchedulePage } from "./features/schedule-public/ui/schedule-page";
+import { lazy, Suspense, useEffect, useLayoutEffect } from "react";
+import { PublicPage } from "./widgets/public-page";
 import { Replays } from "./widgets/replays";
 import { AuthPage } from "./widgets/auth-page";
 import { ConnectPage } from "./widgets/connect-page";
@@ -13,10 +13,8 @@ import { EmbedShell } from "./shells/embed-shell";
 import { CustomFrame, FramePage, NotFoundPage } from "./shells/frame-page";
 import { applyAppearance, useStation, useStationKnown } from "./entities/station/station";
 import { useFavicon } from "./entities/station/favicon";
-import { Home } from "./widgets/home";
 import { LaterPage } from "./shells/later-page";
 import { ShellFrame } from "./shells/shell-frame";
-import type { Addressed } from "./shared/ui/address";
 import { TooltipProvider } from "./shared/ui/tooltip";
 
 /**
@@ -32,32 +30,29 @@ const Showcase = import.meta.env.DEV ? lazy(() => import("./widgets/showcase")) 
  */
 const StaffScreen = lazy(() => import("./staffScreens"));
 
-/** A screen that keeps its filters or open record in the address. */
-function addressed(Screen: ComponentType<Addressed>) {
-  return function AddressedRoute() {
-    return <Screen search={useSearch()} onNavigate={navigate} />;
-  };
-}
-const PublicScheduleRoute = addressed(SchedulePage);
+/** The public addresses that are parts of the one page. */
+const PUBLIC_PARTS: readonly string[] = ["/", "/schedule", "/replays"];
 
-/** The public Replays; the address says which show is open. */
-function ReplaysPage() {
-  return <Replays search={useSearch()} onNavigate={navigate} />;
+/** The public page, or the one replay the address names. */
+function PublicRoute({ path }: { path: string }) {
+  const search = useSearch();
+  if (path === "/replays" && (new URLSearchParams(search).get("show") ?? "") !== "") return <Replays search={search} onNavigate={navigate} />;
+  return <PublicPage pathname={path} search={search} onNavigate={navigate} />;
 }
-
-/** The public screens, by address. */
-const SCREENS: Readonly<Record<string, () => ReactNode>> = {
-  "/": () => <Home onNavigate={navigate} />,
-  "/schedule": () => <PublicScheduleRoute />,
-  "/replays": () => <ReplaysPage />,
-};
 
 function Screen({ path, title }: { path: string; title: string }) {
-  const build = isStaffAddress(path) ? () => <StaffScreen path={path} title={title} /> : SCREENS[path];
-  if (build === undefined) return <FramePage title={title} />;
+  if (PUBLIC_PARTS.includes(path)) {
+    // One key for the three addresses, so moving between them scrolls the page and does not rebuild it.
+    return (
+      <LaterPage key="public" title={title}>
+        <PublicRoute path={path} />
+      </LaterPage>
+    );
+  }
+  if (!isStaffAddress(path)) return <FramePage title={title} />;
   return (
     <LaterPage key={path} title={title}>
-      {build()}
+      <StaffScreen path={path} title={title} />
     </LaterPage>
   );
 }

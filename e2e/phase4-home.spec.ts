@@ -132,3 +132,34 @@ test("Full schedule opens the schedule without reloading the page", async ({ pag
   await expect(page).toHaveURL(/\/schedule$/);
   await expect(page.locator("body")).toHaveAttribute("data-kept", "yes");
 });
+
+for (const width of WIDTHS) {
+  test(`one page with no menu bar: the player is centred and the rest is below, at ${width}px`, async ({ page }) => {
+    await stub(page);
+    await openPage(page, "/", { width }, "light");
+    await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
+    const play = main(page).getByRole("button", { name: "Play", exact: true });
+    const box = await play.boundingBox();
+    expect(Math.abs((box?.x ?? 0) + (box?.width ?? 0) / 2 - width / 2)).toBeLessThanOrEqual(10);
+    for (const part of ["Schedule", "Replays"]) await expect(main(page).getByRole("heading", { level: 2, name: part, exact: true })).toBeAttached();
+  });
+}
+
+test("the schedule and replays addresses open the same page at that part", async ({ page }) => {
+  await stub(page);
+  for (const [path, part] of [["/schedule", "Schedule"], ["/replays", "Replays"]] as const) {
+    await openPage(page, path, { width: 375 }, "light");
+    await expect(main(page).getByRole("heading", { level: 2, name: part, exact: true })).toBeInViewport();
+    await expect(main(page).getByRole("region", { name: "Now playing" })).not.toBeInViewport();
+  }
+});
+
+test("with Now playing switched off the page still starts with who the station is", async ({ page }) => {
+  await stub(page, { blocks: [{ id: "links", enabled: true }, { id: "nowPlaying", enabled: false }] });
+  await openPage(page, "/", { width: 320 }, "light");
+  const name = main(page).locator("p.uppercase").first();
+  await expect(name).toBeInViewport();
+  const corner = await page.getByRole("button", { name: "Open menu" }).boundingBox();
+  const link = await page.getByRole("link", { name: "Our shop" }).boundingBox();
+  expect((link?.y ?? 0)).toBeGreaterThan((corner?.y ?? 0) + (corner?.height ?? 0));
+});

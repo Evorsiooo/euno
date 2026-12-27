@@ -45,7 +45,7 @@ test("the player keeps playing when the listener moves between Public screens", 
   await configure(page, true);
   await bar(page).getByRole("button", { name: "Play", exact: true }).click();
   await expect(bar(page)).toContainText("Auto-DJ");
-  await page.getByRole("navigation", { name: "Main" }).first().getByRole("link", { name: "Replays" }).click();
+  await page.evaluate(() => { window.history.pushState(null, "", "/replays"); window.dispatchEvent(new PopStateEvent("popstate")); });
   await expect(page).toHaveURL(/\/replays$/);
   await expect(bar(page).getByRole("button", { name: "Pause", exact: true })).toBeVisible();
 });
@@ -213,7 +213,7 @@ for (const width of [320, 1280]) {
 test("Back closes Now playing and stays on the screen; Mute silences and gives the volume back", async ({ page }) => {
   await openPage(page, "/schedule", { width: 375 }, "light");
   await configure(page, true);
-  await page.getByRole("button", { name: "Open now playing" }).click();
+  await bar(page).getByRole("button", { name: "Open now playing" }).click();
   const dialog = page.getByRole("dialog", { name: "Now playing" });
   const mute = dialog.getByRole("button", { name: "Mute" });
   await mute.click();
@@ -224,7 +224,7 @@ test("Back closes Now playing and stays on the screen; Mute silences and gives t
   await page.goBack();
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/schedule$/);
-  await page.getByRole("button", { name: "Open now playing" }).click();
+  await bar(page).getByRole("button", { name: "Open now playing" }).click();
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/schedule$/);
@@ -232,9 +232,8 @@ test("Back closes Now playing and stays on the screen; Mute silences and gives t
 
 test("a double click on Close stays on the screen it was opened from", async ({ page }) => {
   await openPage(page, "/schedule", { width: 1280 }, "light");
-  await page.getByRole("link", { name: "Schedule" }).first().click();
   await configure(page, true);
-  await page.getByRole("button", { name: "Open now playing" }).click();
+  await bar(page).getByRole("button", { name: "Open now playing" }).click();
   const dialog = page.getByRole("dialog", { name: "Now playing" });
   await dialog.getByRole("button", { name: "Close" }).dblclick();
   await expect(dialog).toBeHidden();
