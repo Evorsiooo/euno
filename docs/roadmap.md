@@ -446,6 +446,11 @@ Testing notes, 2026-12-26. The owner approved building all of them with the reco
 
 - [x] **Song trash** (asked 2026-12-26): every removal of a song goes to a trash in the Library; songs can be restored, are deleted for good after `trash.keepDays` or oldest first when storage is full, and modules cannot delete for good (ADR 0002, ux-spec 5.2). Built and reviewed; modules are blocked from it since [PR 237](https://github.com/Evorsiooo/euno/pull/237).
 - [x] **Backups** (asked 2026-12-26): to a separate S3 storage set on the website, with a schedule and a number of copies; a full preset (with song files) and a light one (songs relinked from the connected storages); restore from the website, with a list of missing songs; modules have no access. Built and reviewed; modules are blocked from it since [PR 237](https://github.com/Evorsiooo/euno/pull/237).
+- [ ] **AI control** (asked 2026-12-27):
+  - No permission choice of its own: a connection may do what the account's role allows, and the AI app approves each tool. This also answers wanting to change the permissions afterwards. Existing connections get the same.
+  - What it can do stays up to date: a tool for every feature it can carry out, a stated reason for every route without one, and a test that fails for a new route with neither.
+  - Sign-in, security and backup changes stay on screen ([ADR 0004](decisions/0004-control-plane-concurrency-and-auth.md) decision 4).
+  - Not tried with a real AI app since the change.
 
 Second list of testing notes, 2026-12-26. All are to be built (the owner said yes to note 23 on 2026-12-26) except note 32, which is for later. Public-page redesign stays its own item below: note 22 only removes differences that have no reason.
 

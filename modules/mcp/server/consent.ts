@@ -7,7 +7,6 @@ import { hasPermission, type SessionPrincipal } from "../../../platform/contract
 import { defineRoute, jsonError, type RegisteredRoute } from "../../../worker/http/defineRoute";
 import { moduleRateLimit, type ModuleContext } from "../../serverTypes";
 import { mcpManifest as manifest } from "../manifest";
-import { SCOPE_LABELS, SCOPES } from "../scopes";
 import { knownClient, redirectMatches, type Fetcher } from "./client";
 import { hashOf, noStore, originOf, randomToken } from "./common";
 import type { Approval } from "./oauth";
@@ -20,7 +19,6 @@ const asked = {
   response_type: z.string().max(50),
   code_challenge: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
   code_challenge_method: z.string().max(10),
-  scope: z.string().max(500).optional(),
   state: z.string().max(1_000).optional(),
   resource: z.string().max(500).optional(),
 };
@@ -31,12 +29,6 @@ type Asked = z.infer<typeof request>;
 const staff = ({ principal }: { principal: SessionPrincipal | null }): boolean => hasPermission(principal, "studio:control", "default") && !principal!.userId.startsWith("sso:");
 
 const refused = () => jsonError(400, "INVALID_INPUT", "Invalid request parameters", noStore.headers);
-
-/** The rights this account may hand over, out of those asked for (all of them when none is named). */
-function offered(principal: SessionPrincipal, scope: string | undefined) {
-  const wanted = (scope ?? "").split(" ").filter((entry) => entry !== "");
-  return SCOPES.filter((entry) => principal.permissions.includes(entry) && (wanted.length === 0 || wanted.includes(entry)));
-}
 
 /** The app and its return address, or null when the request cannot be trusted enough even to send an answer back. */
 async function checked(context: ModuleContext, req: Request, input: Asked, fetcher: Fetcher) {
@@ -68,7 +60,7 @@ async function connections(context: ModuleContext, principal: SessionPrincipal) 
   const visible = hasPermission(principal, "admin:danger") ? all : all.filter((grant) => grant.userId === principal.userId);
   const names = new Map<string, string | null>();
   for (const { userId } of visible) if (!names.has(userId)) names.set(userId, await context.describeUser(userId));
-  return visible.map((grant) => ({ id: grant.id, app: grant.clientName, who: names.get(grant.userId) ?? null, mine: grant.userId === principal.userId, scopes: grant.scopes, createdAtUtcMs: grant.createdAtUtcMs }));
+  return visible.map((grant) => ({ id: grant.id, app: grant.clientName, who: names.get(grant.userId) ?? null, mine: grant.userId === principal.userId, createdAtUtcMs: grant.createdAtUtcMs }));
 }
 
 export function consentRoutes<TBindings>(context: ModuleContext, fetcher: Fetcher): readonly RegisteredRoute<TBindings>[] {
@@ -80,31 +72,29 @@ export function consentRoutes<TBindings>(context: ModuleContext, fetcher: Fetche
       method: "GET",
       path: `${manifest.apiPrefix}/request`,
       inputSchema: request,
-      handler: async ({ input, principal, request: req }) => {
+      handler: async ({ input, request: req }) => {
         const found = await checked(context, req, input, fetcher);
         if (found === null) return refused();
-        return Response.json({ ok: true, app: found.client.name, returnsTo: shownReturn(input.redirect_uri), scopes: offered(principal!, input.scope) }, noStore);
+        return Response.json({ ok: true, app: found.client.name, returnsTo: shownReturn(input.redirect_uri) }, noStore);
       },
     }),
     defineRoute({
       ...own,
       method: "POST",
       path: `${manifest.apiPrefix}/answer`,
-      inputSchema: z.object({ request, allow: z.boolean(), scopes: z.array(z.enum(SCOPES)).max(SCOPES.length) }).strict(),
+      inputSchema: z.object({ request, allow: z.boolean() }).strict(),
       handler: async ({ input, principal, request: req }) => {
         const found = await checked(context, req, input.request, fetcher);
         if (found === null) return refused();
-        const scopes = offered(principal!, input.request.scope).filter((scope) => input.scopes.includes(scope));
-        if (!input.allow || scopes.length === 0) return Response.json({ ok: true, redirect: back(input.request, found.origin, { error: "access_denied" }) }, noStore);
+        if (!input.allow) return Response.json({ ok: true, redirect: back(input.request, found.origin, { error: "access_denied" }) }, noStore);
         const passwordStamp = await context.passwordStamp(principal!.userId);
         if (passwordStamp === null) return refused();
         const code = randomToken();
-        const approval: Approval = { passwordStamp, clientId: found.client.id, clientName: found.client.name, redirectUri: input.request.redirect_uri, challenge: input.request.code_challenge, scopes };
+        const approval: Approval = { passwordStamp, clientId: found.client.id, clientName: found.client.name, redirectUri: input.request.redirect_uri, challenge: input.request.code_challenge };
         const { codeSeconds } = await context.readSettings(mcpSettings);
         const now = Date.now();
         await store.addCode(context.database, { hash: await hashOf(code), purpose: "connect", userId: principal!.userId, data: approval, expiresAt: now + codeSeconds * 1_000 }, now);
-        const rights = scopes.map((scope) => SCOPE_LABELS[scope].toLowerCase()).join("; ");
-        await context.app.record({ userId: principal!.userId, scopes }, { action: "ai.app_connected", target: `${found.client.name}, may ${rights}` }, "person");
+        await context.app.record({ userId: principal!.userId, scopes: [] }, { action: "ai.app_connected", target: found.client.name }, "person");
         return Response.json({ ok: true, redirect: back(input.request, found.origin, { code }) }, noStore);
       },
     }),

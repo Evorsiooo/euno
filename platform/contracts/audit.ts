@@ -55,6 +55,7 @@ export type AuditAction =
   | "ai.app_connected"
   | "ai.app_disconnected"
   | "ai.song_queued"
+  | "ai.queue_changed"
   /** An admin change made through an optional module; the target says which and what. */
   | "module.change";
 

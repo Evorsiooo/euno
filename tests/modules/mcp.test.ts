@@ -5,6 +5,7 @@ import type { Database } from "../../platform/contracts";
 import { challengeOf } from "../../modules/mcp/server/common";
 import { shownReturn } from "../../modules/mcp/server/consent";
 import { isServerPath } from "../../core/net/serverPath";
+import { closedToModules } from "../../worker/moduleApi";
 import { station } from "./support";
 
 afterEach(() => {
@@ -21,23 +22,22 @@ type Rpc = { readonly result?: Record<string, unknown>; readonly error?: { reado
 async function setup() {
   const s = await station();
   const registered = await (await s.call(`${PREFIX}/register`, { method: "POST", body: { client_name: "Test app", redirect_uris: [REDIRECT] } })).json<{ client_id: string }>();
-  const asked = async (scope?: string) => ({
+  const asked = async () => ({
     client_id: registered.client_id,
     redirect_uri: REDIRECT,
     response_type: "code",
     code_challenge: await challengeOf(VERIFIER),
     code_challenge_method: "S256",
     state: "xyz",
-    ...(scope === undefined ? {} : { scope }),
   });
-  const allow = async (as: string, scopes: string[]) => {
-    const response = await s.call(`${PREFIX}/answer`, { method: "POST", as, body: { request: await asked(), allow: true, scopes } });
+  const allow = async (as: string) => {
+    const response = await s.call(`${PREFIX}/answer`, { method: "POST", as, body: { request: await asked(), allow: true } });
     return new URL((await response.json<{ redirect: string }>()).redirect);
   };
   const exchange = (fields: Record<string, string>) => s.call(`${PREFIX}/token`, { method: "POST", body: new URLSearchParams({ client_id: registered.client_id, ...fields }) });
-  const connect = async (as = "admin", scopes = ["radio:read", "library:write", "schedule:write", "studio:control", "admin:danger"]) => {
-    const code = (await allow(as, scopes)).searchParams.get("code")!;
-    return (await exchange({ grant_type: "authorization_code", code, code_verifier: VERIFIER, redirect_uri: REDIRECT })).json<{ access_token: string; refresh_token: string; scope: string }>();
+  const connect = async (as = "admin") => {
+    const code = (await allow(as)).searchParams.get("code")!;
+    return (await exchange({ grant_type: "authorization_code", code, code_verifier: VERIFIER, redirect_uri: REDIRECT })).json<{ access_token: string; refresh_token: string }>();
   };
   const rpc = (token: string, method: string, params: Record<string, unknown> = {}, headers: Record<string, string> = {}) =>
     s.call("/mcp", { method: "POST", body: { jsonrpc: "2.0", id: 1, method, params }, headers: { authorization: `Bearer ${token}`, ...headers } });
@@ -104,13 +104,13 @@ describe("connecting an AI app", () => {
 
   it("gives tokens once per code, to whoever holds the verifier", async () => {
     const t = await setup();
-    const back = await t.allow("admin", ["radio:read"]);
+    const back = await t.allow("admin");
     expect(back.searchParams.get("state")).toBe("xyz");
     expect(back.searchParams.get("iss")).toBe("https://euno.test");
     const fields = { grant_type: "authorization_code", code: back.searchParams.get("code")!, code_verifier: VERIFIER, redirect_uri: REDIRECT };
     expect((await t.exchange(fields)).status).toBe(200);
     expect((await t.exchange(fields)).status).toBe(400);
-    const again = (await t.allow("admin", ["radio:read"])).searchParams.get("code")!;
+    const again = (await t.allow("admin")).searchParams.get("code")!;
     expect((await t.exchange({ ...fields, code: again, code_verifier: "w".repeat(50) })).status).toBe(400);
   });
 
@@ -131,9 +131,9 @@ describe("connecting an AI app", () => {
     expect((await t.call(`${PREFIX}/request?${await query()}`, { as: "listener" })).status).toBe(403);
     expect((await t.call(`${PREFIX}/request?${await query({ redirect_uri: "https://evil.example/cb" })}`, { as: "admin" })).status).toBe(400);
     expect((await t.call(`${PREFIX}/request?${await query({ resource: "https://other.example/mcp" })}`, { as: "admin" })).status).toBe(400);
-    const seen = await (await t.call(`${PREFIX}/request?${await query()}`, { as: "dj" })).json<{ app: string; scopes: string[] }>();
-    expect(seen).toMatchObject({ app: "Test app", scopes: ["radio:read", "studio:control"] });
-    const no = await (await t.call(`${PREFIX}/answer`, { method: "POST", as: "admin", body: { request: await t.asked(), allow: false, scopes: ["radio:read"] } })).json<{ redirect: string }>();
+    const seen = await (await t.call(`${PREFIX}/request?${await query({ scope: "radio:read" })}`, { as: "dj" })).json<{ app: string }>();
+    expect(seen).toMatchObject({ app: "Test app" });
+    const no = await (await t.call(`${PREFIX}/answer`, { method: "POST", as: "admin", body: { request: await t.asked(), allow: false } })).json<{ redirect: string }>();
     expect(new URL(no.redirect).searchParams.get("error")).toBe("access_denied");
   });
 });
@@ -157,20 +157,47 @@ describe("the tools", () => {
     expect((await t.rpc(token, "ping", {}, { origin: "https://evil.example" })).status).toBe(403);
   });
 
-  it("are limited to what was allowed and to what the account's role allows now", async () => {
+  it("are what the account's role allows now, of what is switched on", async () => {
     const t = await setup();
     const dj = await t.connect("dj");
-    expect(await t.names(dj.access_token)).toEqual(["now_playing", "schedule", "recent_songs", "check_radio", "queue_song"]);
-    const reader = await t.connect("admin", ["radio:read"]);
-    expect(await t.names(reader.access_token)).not.toContain("delete_songs");
-    const asked = await (await t.rpc(reader.access_token, "tools/call", { name: "delete_songs", arguments: { ids: [] } })).json<Rpc>();
+    const djTools = await t.names(dj.access_token);
+    expect(djTools).toEqual(expect.arrayContaining(["now_playing", "queue_song", "search_songs", "change_queue", "list_callers"]));
+    expect(djTools).not.toContain("delete_songs");
+    expect(djTools).not.toContain("list_reports");
+    const asked = await (await t.rpc(dj.access_token, "tools/call", { name: "delete_songs", arguments: { ids: [] } })).json<Rpc>();
     expect(asked.error?.code).toBe(-32_602);
+    const id = await t.addTrack(3);
+    expect((await t.tool(dj.access_token, "search_songs", { search: "Song" })).text).toContain(id);
+
     const admin = await t.connect();
-    expect(await t.names(admin.access_token)).toContain("delete_songs");
+    expect(await t.names(admin.access_token)).toEqual(expect.arrayContaining(["delete_songs", "list_reports"]));
+    await t.services.settings.save("modules", { enabled: ["mcp"] });
+    expect(await t.names(admin.access_token)).not.toContain("list_reports");
     await t.db.execute("UPDATE users SET role = 'listener' WHERE id = 'admin'");
     expect(await t.names(admin.access_token)).not.toContain("delete_songs");
     await t.db.execute("DELETE FROM users WHERE id = 'admin'");
     expect((await t.rpc(admin.access_token, "tools/list")).status).toBe(401);
+  });
+
+  it("run the modules' own routes and name what is blocked", async () => {
+    const t = await setup();
+    const { access_token: token } = await t.connect();
+    for (const name of ["who_am_i", "live_queue", "list_replays", "read_chat", "list_callers", "list_requests", "list_reports", "list_claims", "list_upload_keys", "list_webhooks", "listeners_now", "list_connected_apps", "list_trash", "storage_status", "setup_steps", "play_history"]) {
+      const answered = await t.tool(token, name);
+      // Without a clock or storage behind them some answer "did not work"; none is refused.
+      expect(answered.text, name).not.toMatch(/Not allowed|not accepted|Not found/);
+    }
+    expect((await t.tool(token, "say_in_chat", { text: "Hello" })).failed).toBe(false);
+    expect((await t.tool(token, "change_queue", { action: "skip" })).text).toContain("live show");
+    expect((await t.tool(token, "change_queue", { action: "remove" })).failed).toBe(true);
+    expect((await t.tool(token, "screen_link", { screen: "upload_songs" })).text).toContain("https://euno.test/admin/library");
+  });
+
+  it("keep sign-in and security changes for the screen", async () => {
+    for (const [method, path] of [["POST", "/api/admin/users"], ["POST", "/api/auth/change-password"], ["POST", "/api/modules/importers/keys"], ["POST", "/api/modules/mcp/answer"], ["POST", "/api/admin/trash/delete"], ["GET", "/api/admin/backups"]] as const) {
+      expect(closedToModules(method, path), path).toBe(true);
+    }
+    expect(closedToModules("POST", "/api/admin/trash/restore")).toBe(false);
   });
 
   it("check their arguments, change the station through its own routes and note it as made by AI", async () => {
@@ -217,12 +244,12 @@ describe("the tools", () => {
 describe("after the review", () => {
   it("writes connecting and disconnecting in the Audit log, as done by the person", async () => {
     const t = await setup();
-    await t.connect("admin", ["radio:read"]);
+    await t.connect("admin");
     const list = await (await t.call(`${PREFIX}/connections`, { as: "admin" })).json<{ connections: { id: string; mine: boolean }[] }>();
     expect(list.connections[0]?.mine).toBe(true);
     await t.call(`${PREFIX}/disconnect`, { method: "POST", as: "admin", body: { id: list.connections[0]!.id } });
     const log = await (await t.call("/api/admin/audit", { as: "admin" })).json<{ entries: { actorKind: string; action: string; target: string }[] }>();
-    expect(log.entries).toContainEqual(expect.objectContaining({ action: "ai.app_connected", actorKind: "user", target: "Test app, may see what is playing, the schedule and the history" }));
+    expect(log.entries).toContainEqual(expect.objectContaining({ action: "ai.app_connected", actorKind: "user", target: "Test app" }));
     expect(log.entries).toContainEqual(expect.objectContaining({ action: "ai.app_disconnected", actorKind: "user", target: "Test app" }));
   });
 
