@@ -4,7 +4,7 @@ import { dateOfDayNumber, dayNumberAt } from "../../../../core";
 import { Button, IconButton } from "../../../shared/ui/button";
 import { LoadingRows } from "../../../shared/ui/loading";
 import { Notice } from "../../../shared/ui/notice";
-import { ErrorState, EmptyState } from "../../../shared/ui/states";
+import { ErrorState } from "../../../shared/ui/states";
 import { Strip } from "../../../shared/ui/strip";
 import { Tabs } from "../../../shared/ui/tabs";
 import { TopBar } from "../../../shared/ui/top-bar";
@@ -77,7 +77,6 @@ function Calendar({ state, week, now, onOpen, onOpenStudio }: CalendarBodyProps)
   return (
     <>
       <NowStrip shows={state.shows} timeZone={state.timeZone} nowMs={now} today={today} onOpenStudio={onOpenStudio} />
-      {state.shows.length === 0 ? <EmptyState compact title="No shows yet" className="mx-3 my-2 tablet:mx-5">Auto-DJ plays on its own until you add one.</EmptyState> : null}
       <CalendarView
         view={week.view}
         days={days}

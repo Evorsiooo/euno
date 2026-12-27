@@ -29,14 +29,14 @@ export function Checkbox({ label, className, ...rest }: Omit<CheckboxRoot, "clas
 /** On/off switch with a visible label. The label stays the same; the state is announced by the switch. */
 export function Switch({ label, className, ...rest }: Omit<SwitchRoot, "className"> & { label: string; className?: string }) {
   return (
-    <label className={cx(ROW, className)}>
+    <label className={cx(ROW, "justify-between", className)}>
+      <span className="min-w-0 break-anywhere">{label}</span>
       <BaseSwitch.Root
-        className="relative flex h-5 w-9 shrink-0 items-center rounded-pill border border-line-strong bg-surface-muted data-checked:border-ink data-checked:bg-ink data-disabled:opacity-50"
+        className="relative flex h-5 w-9 shrink-0 items-center rounded-pill bg-edge data-checked:bg-accent-hover data-disabled:opacity-50"
         {...rest}
       >
-        <BaseSwitch.Thumb className="block size-3.5 translate-x-0.5 rounded-pill bg-fg motion-slide data-checked:translate-x-4.5 data-checked:bg-ink-fg" />
+        <BaseSwitch.Thumb className="block size-4 translate-x-0.5 rounded-pill bg-surface shadow-raised motion-slide data-checked:translate-x-4.5" />
       </BaseSwitch.Root>
-      <span className="min-w-0 break-anywhere">{label}</span>
     </label>
   );
 }

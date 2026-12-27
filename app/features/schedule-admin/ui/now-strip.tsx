@@ -18,7 +18,7 @@ export function NowStrip({ shows, timeZone, nowMs, today, onOpenStudio }: NowStr
         <span aria-hidden="true" className={cx("size-2 shrink-0 rounded-pill", current === null ? "bg-line-strong" : "bg-synced")} />
         <p className="min-w-0 break-anywhere">
           {current === null ? (
-            next === null ? <span className="text-fg-muted">No shows in the next week.</span> : <><span className="text-fg-muted">No show now. Next: </span><b>{nextText}</b></>
+            next === null ? <span className="text-fg-muted">{shows.length === 0 ? "No shows yet. Auto-DJ plays on its own until you add one." : "No shows in the next week."}</span> : <><span className="text-fg-muted">No show now. Next: </span><b>{nextText}</b></>
           ) : (
             <>
               <b>Now: {current.show.title}</b>
@@ -27,7 +27,7 @@ export function NowStrip({ shows, timeZone, nowMs, today, onOpenStudio }: NowStr
           )}
         </p>
       </div>
-      <p className="ml-auto min-w-0 break-anywhere text-fg-muted">Times in {timeZone}</p>
+      <p className="min-w-0 break-anywhere text-fg-muted">Times in {timeZone}</p>
       {[current, next].some((airing) => airing !== null && airing.show.djs.length > 0) ? (
         <Button variant="strong" onClick={onOpenStudio}>
           <Icon name="mic" />

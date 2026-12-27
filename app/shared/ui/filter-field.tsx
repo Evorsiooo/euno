@@ -13,7 +13,7 @@ export function FilterField({ label, error, ...input }: Omit<ComponentProps<"inp
         </label>
         <input
           id={id}
-          className="min-h-touch w-full min-w-0 flex-1 rounded-control border border-line-strong bg-surface px-2.5 text-body text-fg aria-invalid:border-error tablet:w-40 tablet:flex-none"
+          className="min-h-touch w-full min-w-0 flex-1 field-box rounded-control border border-edge bg-surface px-2.5 text-body text-fg aria-invalid:border-error tablet:w-40 tablet:flex-none"
           {...(error === undefined ? {} : { "aria-invalid": true, "aria-describedby": errorId })}
           {...input}
         />

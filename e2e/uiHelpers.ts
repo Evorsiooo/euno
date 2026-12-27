@@ -214,7 +214,8 @@ async function findGridMisalignment(page: Page): Promise<Finding[]> {
     const checkGrid = (grid: Element) => {
       const columns = getComputedStyle(grid).gridTemplateColumns.split(" ");
       if (columns.length < 2) return;
-      const kids = Array.from(grid.children).filter(probe.inflow);
+      // A card opened across the whole row is not one of the equal tracks.
+      const kids = Array.from(grid.children).filter((k) => probe.inflow(k) && getComputedStyle(k).gridColumnEnd !== "-1");
       const edges = new Set(kids.map((k) => Math.round(k.getBoundingClientRect().left)));
       if (edges.size > columns.length) findings.push({ kind: "grid misaligned", detail: `${probe.label(grid)} has ${edges.size} left edges for ${columns.length} columns` });
       const widths = new Set(kids.map((k) => Math.round(k.getBoundingClientRect().width)));

@@ -35,9 +35,6 @@
   --color-side: light-dark(oklch(95% 0.006 90deg), oklch(15.5% 0.002 90deg));
   --color-surface-muted: light-dark(oklch(95.5% 0.006 90deg), oklch(24.5% 0.004 80deg));
 
-  /* Dividers inside the side menus. A share of the text colour, so it shows on any theme's menu colour. */
-  --color-side-line: color-mix(in srgb, var(--color-fg) 16%, transparent);
-
   /* Secondary and quiet buttons: surface fill, hover tone step. */
   --color-control: light-dark(oklch(100% 0 0deg), oklch(21% 0.004 80deg));
   --color-control-hover: light-dark(oklch(93.2% 0.01 90deg), oklch(29% 0.005 80deg));
@@ -46,6 +43,9 @@
   /* Text. fg-muted is for secondary text and still passes 4.5:1 on every surface. */
   --color-fg: light-dark(oklch(22% 0.006 90deg), oklch(95% 0.006 90deg));
   --color-fg-muted: light-dark(oklch(50% 0.015 90deg), oklch(71% 0.015 85deg));
+
+  /* Side-menu entries: between the text and the quiet headings, so a heading never reads as an entry. */
+  --color-fg-nav: light-dark(oklch(38% 0.012 90deg), oklch(82% 0.012 85deg));
 
   /* Lines. line is decoration only (cards, table rows); edge outlines buttons (their label names
      them); line-strong outlines inputs and passes 3:1. */

@@ -161,7 +161,7 @@ export function ReplaysScreen(address: Addressed) {
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <TopBar title="Replays" />
-      <div className="mx-auto flex w-full max-w-180 min-w-0 flex-col gap-3 px-3 py-6 tablet:px-6">
+      <div className="flex w-full max-w-180 min-w-0 flex-col gap-3 px-3 py-6 tablet:px-6">
         <PastShows path="/studio/replays" {...address} />
       </div>
     </div>

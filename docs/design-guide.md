@@ -24,15 +24,26 @@ These come before everything below. Euno's Studio and Admin follow a station adm
 | List with detail | one thing picked from many, read or edited at length | list column, the thing beside it; on a narrow window the thing replaces the list |
 | Table | many rows to scan, filter and act on | edge-to-edge table under the page bar; filters in the bar; a strip for selected rows; editing in the column or the side panel |
 | Calendar | anything placed in time | the grid fills the screen |
-| Overview | "what needs me" | one centred column of short titled lists, each row a link to the screen that handles it |
-| Settings | values to change | sub-menu column grouped under headings, a 720 px column of boxed sections, a save bar |
+| Overview | "what needs me" | short titled lists, each row a link to the screen that handles it; two columns when there is room |
+| Settings | values to change | sub-menu column grouped under headings, flat sections split by one thin line, a floating save bar; a set of like things (modules, storages, usage limits) is a grid of cards |
 
-**Hierarchy (the owner, 2026-12-26).** A person must see at a glance what is a title, what is a control and what belongs together:
-- menu group headings are bold capitals with a line above, never looking like an entry;
-- on settings pages each part is one box (`Section`) with a ruled title row;
+**Hierarchy and styling (the owner, 2026-12-27, replacing 12-26).** The reference panel's look already shows what is a title, what is a control and what belongs together. Follow it and add nothing louder:
+- menu group headings are small quiet words, with no capitals, bold or line, so they do not read as entries;
+- settings sections are not boxes: a title, one short line under it, then the fields, with a thin line between sections;
+- input boxes have a soft outline that turns to the accent when typed in;
+- a switch row has its label on the left and the switch on the right;
 - rarely changed detail folds under an arrow row (`Fold`);
 - a choice among a few ready-made things is a row of cards with a tick (`ChoiceCard`), not radio buttons or a drop-down;
 - one thing is shown one way everywhere.
+
+**Look where the person is looking (the owner, 2026-12-27).** Check each screen as someone using it for the first time:
+- what a click opens, and what it says back, appears next to what was clicked or read, not at the far side of the window;
+- a page's actions follow its title and filters. Only an action that must not be hit by mistake (ending a broadcast) stands apart (`TopBar` `apart`);
+- content starts at the left, under the title. Nothing is centred in a wide window away from where reading starts;
+- say a thing once: no two empty messages, headings or buttons for the same thing on one screen;
+- use the width: put like things side by side as cards, and do not stretch one of them across the whole window. A phone and a small laptop must not get worse for it;
+- a box that asks for a password or key says whose it is ("Your Euno password");
+- a control looks like a control: choosing a file or folder is a button, never the browser's plain text picker.
 
 **What every screen does**
 - **Work stays on one screen.** What a person uses again and again is visible, not behind a button. Adding songs during a show is a column, not a dialog. Dialogs ask yes or no; the side panel creates.
@@ -52,7 +63,7 @@ These come before everything below. Euno's Studio and Admin follow a station adm
 - the station's own name, logo and accent.
 
 The owner may also ask for something the reference does not have. Freedom is in the content and these details; the structure stays.
-- **Help never gets in the way.** A guide opens on request (`Guided` and `SheetGuide`, `app/entities/guides`) beside what it explains, never above it, and opening it moves nothing on a wide screen. Its words live in [setup.md](setup.md), not in the screen.
+- **Help is beside the field it explains.** One button (`Guided`) opens a page's guide, and each part of it (`Explained`, `app/entities/guides`) stands beside the fields it is about on a wide window and right after them on a narrow one, so it is read while filling in. Every guide works this way. Its words live in [setup.md](setup.md), not in the screen.
 
 ## 1. How to run a UI task
 
@@ -313,9 +324,9 @@ What exists in `app/` and why. The files are the source of truth; this section e
 - A page bar (56 px when compact, 72 px otherwise): title, filters and search, the one main button at the far end. Below desktop width (1280 px) the filters take a second row.
 - Lists are edge-to-edge tables with fixed columns, a header that stays under the page bar, 44 px rows that open on click, and no sideways scroll (less important columns hide, and their content moves under the first column).
 - Selecting rows shows a strip with the actions for them. Editing a track happens in a column beside the list (in place of the list on a narrow window). Creating and managing happens in a panel from the right edge with head, scrolling body and foot. Only confirmations are centred dialogs.
-- Settings are a 720 px column of boxed sections (2026-12-26, replacing sections divided by thin lines).
+- Settings are flat sections split by one thin line (2026-12-27).
 
-Its weak points are not copied: faint text under 4.5:1 contrast, inputs with no outline, 14 px inputs on touch screens, icon buttons with no name, clickable rows with no keyboard way in, yellow as the selection or meter colour, raw hex colours. The accent fill on the primary button is about 2:1 against the page (VERIFIED by calculation), so, like the button outline `edge`, it relies on the button label to identify it and is not an outline-contrast pass; the test does not claim it is.
+Its weak points are not copied: faint text under 4.5:1 contrast, 14 px inputs on touch screens, icon buttons with no name, clickable rows with no keyboard way in, yellow as the selection or meter colour, raw hex colours. The accent fill on the primary button is about 2:1 against the page (VERIFIED by calculation), so, like the button outline `edge`, it relies on the button label to identify it and is not an outline-contrast pass; the test does not claim it is. Since 2026-12-27 input boxes use the same soft `edge` outline as the reference (the owner's choice), so their outline is also under 3:1 and the label above identifies the box.
 
 **Font.** DM Sans for text and Bricolage Grotesque for headings, both sans (the reference admin panel's pairing). DM Sans digits do NOT keep equal width with `tabular-nums` (measured in Chromium: "1111" is about half as wide as "0000"), so clocks, meters and number columns (anything marked `tabular-nums`) are set in Bricolage Grotesque, whose digits do keep equal width (measured the same way). Bundled through the `@fontsource-variable` package (Latin subsets load on demand). Licence: SIL Open Font License 1.1 (VERIFIED: package `license` field and the LICENSE file, 2026-12-12). The OFL requires its text to travel with the font: both licences are in `public/third-party-notices.txt`, which ships with the build. Built size (VERIFIED, `vite build`, 2026-12-12): DM Sans Latin 37 KB, Bricolage Grotesque Latin 41 KB, each loaded only when the page uses characters in that range.
 

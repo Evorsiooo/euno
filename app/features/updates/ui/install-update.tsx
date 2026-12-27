@@ -21,7 +21,7 @@ export function InstallUpdate({ version, repository, unusual, onStart }: { versi
         Installs {version} from {repository}. Your settings, music and your own files stay as they are.
       </p>
       {unusual ? <Notice tone="error">This is not where releases usually come from. Only go on if you set it up that way.</Notice> : null}
-      <TextField label="Your password" name="install-password" type="password" autoComplete="current-password" value={password} onChange={(e) => (setProblem(null), setPassword(e.target.value))} />
+      <TextField label="Your Euno password" name="install-password" type="password" autoComplete="current-password" value={password} onChange={(e) => (setProblem(null), setPassword(e.target.value))} />
       {problem === null ? null : <Notice tone="error">{problem}</Notice>}
       <Button type="submit" variant="primary" className="self-start" disabled={busy || password === ""} focusableWhenDisabled>
         Install version {version}

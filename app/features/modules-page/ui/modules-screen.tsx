@@ -23,8 +23,8 @@ function ModuleRow({ module, modules, on, savedOn, onChange, details }: { module
   const [opened, setOpened] = useState(false);
   const needs = modules.filter((other) => module.requires.includes(other.id)).map((other) => other.name);
   return (
-    <li className="section-block flex min-w-0 flex-col gap-1 border-b border-line py-4">
-      <div className="section-head">
+    <li className="card-cell flex min-w-0 flex-col gap-1 rounded-surface border border-line bg-surface p-4">
+      <div>
         <Switch label={module.name} className="text-title font-semibold" checked={on} onCheckedChange={onChange} />
       </div>
       <p className="break-anywhere text-fg-muted">
@@ -39,7 +39,7 @@ function ModuleRow({ module, modules, on, savedOn, onChange, details }: { module
   );
 }
 
-function Form({ initial, modules, saver, details }: { initial: readonly string[]; modules: readonly ListedModule[]; saver: ReturnType<typeof useGroup<readonly string[]>>; details: Details }) {
+function Form({ initial, modules, saver, details, add }: { initial: readonly string[]; modules: readonly ListedModule[]; saver: ReturnType<typeof useGroup<readonly string[]>>; details: Details; add: ReactNode }) {
   const saved = useBaseline(initial, saver.result);
   const [draft, setDraft] = useState(initial);
   const submit = (event: FormEvent) => {
@@ -52,9 +52,10 @@ function Form({ initial, modules, saver, details }: { initial: readonly string[]
     setDraft((current) => switchModule(modules, current, id, on));
   };
   return (
-    <div className="flex max-w-180 min-w-0 flex-col">
+    <div className="flex max-w-300 min-w-0 flex-col">
+      <div className="mb-4">{add}</div>
       {/* Each module's own settings are a form of their own, so this one holds only its Save bar. */}
-      <ul className="flex min-w-0 flex-col">
+      <ul className="card-columns">
         {modules.map((module) => (
           <ModuleRow key={module.id} module={module} modules={modules} on={draft.includes(module.id)} savedOn={saved.baseline.includes(module.id)} onChange={(on) => change(module.id, on)} details={details} />
         ))}
@@ -83,12 +84,7 @@ function List({ modules, details }: { modules: readonly ListedModule[]; details:
   return (
     <SettingsPage title="Modules" load={saver.load} reload={saver.reload}>
       {(enabled) => (
-        <>
-          <Form initial={enabled} modules={modules} saver={saver} details={details} />
-          <div className="mt-4 flex max-w-180 min-w-0 flex-col">
-            <AddModule updatesPath="/admin/settings/updates" />
-          </div>
-        </>
+        <Form initial={enabled} modules={modules} saver={saver} details={details} add={<AddModule updatesPath="/admin/settings/updates" />} />
       )}
     </SettingsPage>
   );

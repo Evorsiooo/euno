@@ -18,9 +18,11 @@ function GroupBlock({ group }: { group: Described }) {
   const [opened, setOpened] = useState(false);
   const [title, about] = GROUPS[group.key] ?? [labelOf(group.key), ""];
   return (
-    <Fold title={title} about={about} onToggle={(open) => { if (open) setOpened(true); }}>
-      {opened ? <GroupForm group={group} title={title} /> : null}
-    </Fold>
+    <div className="card-cell min-w-0 rounded-surface border border-line bg-surface px-3">
+      <Fold title={title} about={about} onToggle={(open) => { if (open) setOpened(true); }}>
+        {opened ? <GroupForm group={group} title={title} /> : null}
+      </Fold>
+    </div>
   );
 }
 
@@ -42,17 +44,17 @@ export function AdvancedScreen() {
             Check your connection and try again.
           </ErrorState>
         ) : (
-          <Guided titles={["Turn on the bot check", "Sign in with another account"]}>
-            <div className="flex max-w-180 min-w-0 flex-col">
+          <Guided>
+            <div className="guide-wide flex max-w-300 min-w-0 flex-col">
               <p className="pb-4 break-anywhere text-fg-muted">Open a group and pick the choice that fits. The shipped values suit most stations. The usual settings have their own pages.</p>
               <Section title="Sign-in and bot check" description="Accounts at other services that decide who gets in. Keys are saved encrypted and never shown again.">
-                <ConnectionForms ids={["signIn", "siteSignIn", "botCheck"]} />
+                <ConnectionForms ids={["signIn", "siteSignIn", "botCheck"]} guides={{ signIn: { title: "Sign in with another account" }, botCheck: { title: "Turn on the bot check" } }} />
               </Section>
               {CATEGORIES.map(([heading, keys]) => {
                 const groups = shown.filter((group) => (heading === OTHER ? !listed(group.key) : keys.includes(group.key)));
                 return groups.length === 0 ? null : (
                   <Section key={heading} title={heading}>
-                    <div className="flex min-w-0 flex-col">
+                    <div className="card-columns">
                       {groups.sort((a, b) => keys.indexOf(a.key) - keys.indexOf(b.key)).map((group) => (
                         <GroupBlock key={group.key} group={group} />
                       ))}

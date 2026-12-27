@@ -23,7 +23,7 @@ export function UsageRow({ row, boxes, problem, onChange }: Props) {
   const typed = { inputMode: bytes ? ("decimal" as const) : ("numeric" as const), whole: !bytes };
   const gb = bytes ? " (GB)" : "";
   return (
-    <fieldset className="flex min-w-0 flex-col gap-2 border-b border-line py-3 last:border-b-0">
+    <fieldset className="card-cell flex min-w-0 flex-col gap-2 rounded-surface border border-line bg-surface p-3">
       <legend className="sr-only">{name}</legend>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <span className="min-w-0 flex-1 font-semibold break-anywhere" aria-hidden="true">

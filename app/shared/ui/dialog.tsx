@@ -8,9 +8,16 @@ const BACKDROP = "fixed inset-0 bg-overlay-scrim motion-fade data-starting-style
 const VIEWPORT = "fixed inset-0 flex items-center justify-center p-4";
 const POPUP =
   "flex max-h-full w-full max-w-dialog flex-col gap-4 overflow-y-auto rounded-surface border border-line bg-surface p-5 text-fg shadow-overlay motion-lift data-starting-style:opacity-0 data-ending-style:opacity-0";
-// The side panel for creating or editing: full height at the right edge, the whole screen on a phone.
+// The side panel for creating or editing: full height, the whole screen on a phone. On a wide screen it does not go to the
+// far edge: it stands where the page's own column ends (`sheet-near` in index.css).
 const SHEET =
-  "flex h-full w-full flex-col border-l border-line bg-canvas text-fg shadow-overlay motion-lift data-starting-style:opacity-0 data-ending-style:opacity-0";
+  "flex w-full flex-col border-x border-line bg-canvas text-fg shadow-overlay motion-lift data-starting-style:opacity-0 data-ending-style:opacity-0";
+// Where it stands: beside what is being edited, or, for what the side menu opens, beside the menu and down by its button.
+const PLACE = {
+  page: "sheet-near h-full max-w-sheet",
+  wide: "sheet-near sheet-wide h-full max-w-sheet desktop:max-w-sheet-guided",
+  menu: "sheet-menu max-h-full self-end max-w-sheet tablet:rounded-tr-surface tablet:border-t",
+};
 const TITLE = "text-title font-semibold break-anywhere";
 const BODY = "text-body text-fg-muted break-anywhere";
 
@@ -27,35 +34,32 @@ export type DialogProps = {
   children?: ReactNode;
   /** Actions that stay at the bottom of the panel while the body scrolls, the main one last. */
   footer?: ReactNode;
-  /** Help for the panel. From desktop width it has its own column left of the body, which stays where it is. */
-  aside?: ReactNode;
+  /** Where the panel stands. "wide" leaves room beside the fields for their guide; "menu" is for what the side menu opens. */
+  place?: keyof typeof PLACE;
 };
 
 /**
- * The side panel for creating or editing something: the full height at the right edge (the whole screen on a phone), a head
+ * The side panel for creating or editing something: full height beside the page's column (the whole screen on a phone), a head
  * with the title and close, a scrolling body and an optional foot. A modal dialog on the headless Dialog: focus moves in, Tab stays inside, Escape closes,
  * focus returns to the trigger (design guide section 5).
  */
-export function Dialog({ trigger, open, onOpenChange, title, description, closeLabel, children, footer, aside }: DialogProps) {
+export function Dialog({ trigger, open, onOpenChange, title, description, closeLabel, children, footer, place = "page" }: DialogProps) {
   return (
     <BaseDialog.Root {...(open === undefined ? {} : { open })} {...(onOpenChange === undefined ? {} : { onOpenChange: (next: boolean) => onOpenChange(next) })}>
       {trigger === undefined ? null : <BaseDialog.Trigger render={trigger} />}
       <BaseDialog.Portal>
         <BaseDialog.Backdrop className={BACKDROP} />
-        <BaseDialog.Viewport className="fixed inset-0 flex justify-end">
-          <BaseDialog.Popup className={cx(SHEET, aside === undefined ? "max-w-sheet" : "max-w-sheet desktop:max-w-sheet-guided")}>
+        <BaseDialog.Viewport className="fixed inset-0 flex justify-start">
+          <BaseDialog.Popup className={cx(SHEET, PLACE[place])}>
             <div className="flex min-h-bar shrink-0 items-center gap-2 border-b border-line pr-3 pl-5">
               <BaseDialog.Title className={cx(TITLE, "min-w-0 flex-1")}>{title}</BaseDialog.Title>
               <BaseDialog.Close render={<IconButton label={closeLabel} icon="close" />} />
             </div>
-            <div className="flex min-h-0 flex-1 flex-col desktop:flex-row">
             <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-3 tablet:p-5">
               {description === undefined ? null : (
                 <BaseDialog.Description className={BODY}>{description}</BaseDialog.Description>
               )}
               {children}
-            </div>
-            {aside === undefined ? null : <div className="flex min-h-0 shrink-0 flex-col px-3 pb-3 tablet:px-5 desktop:order-first desktop:w-80 desktop:py-5 desktop:pr-0">{aside}</div>}
             </div>
             {footer === undefined ? null : <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line px-3 py-3 tablet:px-5">{footer}</div>}
           </BaseDialog.Popup>
