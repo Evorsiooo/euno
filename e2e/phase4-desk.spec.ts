@@ -48,12 +48,13 @@ test.describe("DJ desk", () => {
     expect(await face("[data-desk]")).not.toContain("DM Sans");
     expect(await face("aside")).toContain("DM Sans");
     await page.getByRole("button", { name: "Shortcuts" }).click();
-    expect(await page.getByRole("dialog").evaluate((node) => getComputedStyle(node).getPropertyValue("--font-sans"))).not.toContain("DM Sans");
+    expect(await face("[role=dialog]")).not.toContain("DM Sans");
     await page.getByRole("button", { name: "Close" }).click();
     for (const name of ["Mute", "Simple", "End broadcast", "Show menu"]) await expect(page.getByRole("button", { name, exact: true })).toBeInViewport();
     await expect(page.getByTestId("live-status")).toContainText("ON AIR");
     await page.getByRole("button", { name: "Show menu" }).click();
     await expect(menu).toBeVisible();
+    expect(await face("[data-desk] > header")).not.toContain("DM Sans");
     await page.getByRole("button", { name: "Full window" }).click();
     await expect(menu).toBeHidden();
     expect(mock.commands).toEqual(["broadcast.start"]);

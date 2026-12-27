@@ -123,7 +123,7 @@ function useFullWindow(live: boolean) {
       {menu ? "Full window" : "Show menu"}
     </Button>
   ) : null;
-  return { toggle, marks: desk && !menu ? { "data-desk": true, "data-full-desk": true } : {} };
+  return { toggle, marks: desk ? { "data-desk": true, "data-full-desk": true, ...(menu ? {} : { "data-no-menu": true }) } : {} };
 }
 
 /** The end of the page bar: End broadcast, alone there so it is never pressed in place of Mute. */

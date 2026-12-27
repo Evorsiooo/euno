@@ -50,6 +50,12 @@ body:has([data-full-desk]) > [data-base-ui-portal] {
   --radius-surface: 0.125rem;
 }
 
+/* A dialog takes its face and size from the page's body, so they are set again here. */
+body:has([data-full-desk]) > [data-base-ui-portal] {
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+}
+
 /* Packed tight where there is a mouse; a touch screen keeps its sizes. */
 @media (pointer: fine) {
   [data-desk][data-desk],

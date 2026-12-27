@@ -130,8 +130,8 @@
 
 /* The desk on the whole window: the station's side menu and a phone's header are put away, and the page's name is left
    to screen readers. */
-[data-shell]:has([data-full-desk]) > div > aside,
-[data-shell]:has([data-full-desk]) > div > div > header {
+[data-shell]:has([data-no-menu]) > div > aside,
+[data-shell]:has([data-no-menu]) > div > div > header {
   display: none;
 }
 
