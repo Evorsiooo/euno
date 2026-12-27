@@ -17,7 +17,6 @@ const config = {
   ignorePatterns: [
     ".stryker-tmp",
     "worker-configuration.d.ts",
-    "docs",
     "dist",
     ".wrangler",
     "e2e",
