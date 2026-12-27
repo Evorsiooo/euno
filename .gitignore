@@ -1,6 +1,9 @@
 # Dependencies & build output
 node_modules/
 dist/
+.install/
+# A server's database and media.
+data/
 *.tsbuildinfo
 .wrangler/
 

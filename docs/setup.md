@@ -222,7 +222,10 @@ None of this is needed to be on air.
 
 ## Keep your station up to date
 
-Admin shows **Update available** when there is a new version. On your own server with Docker, run these in the `euno` folder, with the version the notice names:
+Admin shows **Update available** when there is a new version.
+
+- **Cloudflare:** open **Settings**, **Updates**. The page walks you through installing it with a button. This has not been tried on a real station yet.
+- **Your own server with Docker:** run these in the `euno` folder, with the version the notice names:
 
 ```bash
 git fetch --tags
@@ -230,7 +233,7 @@ git checkout v1.2.3
 docker compose up -d --build
 ```
 
-For Cloudflare and other setups, follow [sync your repo](https://github.com/Evorsiooo/euno/blob/main/docs/sync-your-repo.md).
+Other setups, and doing it by hand: [sync your repo](https://github.com/Evorsiooo/euno/blob/main/docs/sync-your-repo.md).
 
 ## If something does not work
 

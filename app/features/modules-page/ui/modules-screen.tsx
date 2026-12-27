@@ -9,6 +9,7 @@ import { EmptyState } from "../../../shared/ui/states";
 import { Switch } from "../../../shared/ui/toggle";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { switchModule, type ListedModule } from "../model/switching";
+import { AddModule } from "./add-module";
 
 function parse(settings: unknown): readonly string[] | null {
   const enabled = field(settings, "enabled");
@@ -81,7 +82,14 @@ function List({ modules, details }: { modules: readonly ListedModule[]; details:
   const saver = useGroup("modules", parse);
   return (
     <SettingsPage title="Modules" load={saver.load} reload={saver.reload}>
-      {(enabled) => <Form initial={enabled} modules={modules} saver={saver} details={details} />}
+      {(enabled) => (
+        <>
+          <Form initial={enabled} modules={modules} saver={saver} details={details} />
+          <div className="mt-4 flex max-w-180 min-w-0 flex-col">
+            <AddModule updatesPath="/admin/settings/updates" />
+          </div>
+        </>
+      )}
     </SettingsPage>
   );
 }

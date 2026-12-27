@@ -22,6 +22,7 @@
     "prebuild:node": "npm run check:modules",
     "build:node": "vite build && node scripts/build-node.mjs",
     "start:node": "node dist/node/server.mjs",
+    "serve": "node scripts/serve.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.core.json --noEmit",
     "lint": "eslint .",

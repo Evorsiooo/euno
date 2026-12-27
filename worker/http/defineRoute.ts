@@ -9,7 +9,7 @@ import type {
   RateLimitResult,
   SessionPrincipal,
 } from "../../platform/contracts";
-import { declaredBodyTooLarge, NO_STORED_POLICY, preflightResponse, withCors, type CorsRouteInfo, type HttpPolicy } from "./httpPolicy";
+import { NO_STORED_POLICY, preflightResponse, withCors, type CorsRouteInfo, type HttpPolicy } from "./httpPolicy";
 import {
   currentHttpPolicy,
   enforceRateLimit,
@@ -19,6 +19,8 @@ import {
   cacheKeyOf,
   botCheckNeeded,
   handedTo,
+  bodyCapOf,
+  tooLargeAsDeclared,
   storeAnswer,
   storedOrRefused,
   withCacheControlIfNeeded,
@@ -119,6 +121,8 @@ export interface RouteDefinition<
    * needs one at all; it sees the body before it is validated and is only called while the check is on.
    */
   readonly botCheck?: true | ((ctx: { readonly bindings: TBindings; readonly body: unknown }) => Promise<boolean>);
+  /** A larger body than the usual cap, for a signed-in caller only: the most this route takes from them, in bytes. */
+  readonly bodyLimit?: (bindings: TBindings, principal: SessionPrincipal) => Promise<number>;
   readonly handler: (ctx: RouteHandlerContext<TBindings, TInput>) => Response | Promise<Response>;
   /**
    * For a public `GET` whose answer needs nothing stored (the server clock): no settings are read (the body cap and the
@@ -229,7 +233,7 @@ export function defineRoute<
       try {
         // The body cap is checked first: an oversized request costs nothing else.
         const { policy, who } = await readFor(definition, deps);
-        if (declaredBodyTooLarge(definition.method, request, policy.maxBodyBytes)) {
+        if (tooLargeAsDeclared(definition, request, policy.maxBodyBytes)) {
           return jsonError(413, "PAYLOAD_TOO_LARGE", "Request too large");
         }
         const principal = await who(request, bindings, definition.auth.mode);
@@ -250,7 +254,8 @@ export function defineRoute<
           return turnedAway;
         }
 
-        const rawInput = await parseRawInput(definition.method, request, policy.maxBodyBytes, definition.form);
+        const cap = await bodyCapOf(definition.bodyLimit, bindings, principal, policy.maxBodyBytes);
+        const rawInput = await parseRawInput(definition.method, request, cap, definition.form);
         if (!rawInput.ok) {
           return jsonError(rawInput.status, rawInput.code, rawInput.message);
         }

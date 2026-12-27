@@ -27,6 +27,8 @@ import { createConnectedApp, hostOnly } from "../../worker/connections";
 import { importLegacyStorage, legacyLeftovers, legacyS3Storage } from "../../worker/legacyStorage";
 import { createPublicFetch } from "./publicFetch";
 import { createMemoryResponseCache } from "./responseCache";
+import { createServerInstaller } from "./install/serverInstaller";
+import type { Database } from "../../platform/contracts";
 import { createNodeDisk, databaseFile, readPlacement } from "./storage";
 
 /**
@@ -47,6 +49,8 @@ export interface NodeRuntime {
 export interface NodeRuntimeOptions {
   readonly fetchFn?: typeof fetch;
   readonly log?: (detail: string) => void;
+  /** Stops the process for `scripts/serve.mjs` to start it again. */
+  readonly restart?: () => void;
 }
 
 /** Set by `server.ts` from the connection (or from the deployer's trusted proxy header), never from the visitor. */
@@ -71,13 +75,21 @@ function makeDatabaseFolder(url: string): void {
 
 /**
  * On your own server, whoever reads its log already runs it. So while no admin exists and `SETUP_CODE` is unset, a new
- * code is made at each start and written there, and there is nothing to think up (ADR 0004, decision 4).
+ * code is made at each start and written there, and there is nothing to think up (ADR 0004, decision 4). Several copies
+ * would each make a different code, so there one has to be set.
  */
-async function withSetupCode(config: AppConfig, database: LibsqlDatabase, log: (detail: string) => void): Promise<AppConfig> {
-  if (config.setupCode !== null || (await new SqlUserStore(database).hasAdmin())) return config;
+async function withSetupCode(config: AppConfig, shared: boolean, database: LibsqlDatabase, log: (detail: string) => void): Promise<AppConfig> {
+  if (shared || config.setupCode !== null || (await new SqlUserStore(database).hasAdmin())) return config;
   const setupCode = makeOneTimeCode();
   log(`setup code for the first admin: ${setupCode} (open /setup; a new code is made at each start until an admin exists)`);
   return { ...config, setupCode };
+}
+
+/** Only under `npm run serve`, which restarts after an install and undoes one that will not start, and only for one copy. */
+function selfInstall(source: ConfigSource, database: Database, restart: (() => void) | undefined): Pick<AppServices, "installer"> {
+  const root = source.EUNO_ROOT?.trim() || null;
+  const several = Number(source.INSTANCE_COUNT?.trim() || "1") > 1;
+  return root === null || restart === undefined || several ? {} : { installer: (running) => createServerInstaller({ root, database, running, restart }) };
 }
 
 export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntimeOptions = {}): Promise<NodeRuntime> {
@@ -100,14 +112,16 @@ export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntim
   declareCloudflareVoiceUsage(registry);
   declareDailyUsage(registry);
   declareLiveKitUsage(registry);
-  declareUsage(registry, [...STORAGE_USAGE_SOURCES, ...LIBSQL_USAGE_SOURCES, ...NODE_USAGE_SOURCES]);
+  // A database file on this machine has no plan to run out of, so its rows are not counted or shown.
+  const hosted = databaseFile(databaseAt.url) === null;
+  declareUsage(registry, [...STORAGE_USAGE_SOURCES, ...(hosted ? LIBSQL_USAGE_SOURCES : []), ...NODE_USAGE_SOURCES]);
   const usage = createUsageRuntime({
     registry,
     store: coordinator,
     presets: [...CLOUDFLARE_VOICE_PRESETS, ...DAILY_USAGE_PRESETS, ...LIVEKIT_USAGE_PRESETS],
     log,
     openDatabase: (recorder) => {
-      countRows = (read, written) => {
+      if (hosted) countRows = (read, written) => {
         recorder.recordUsage("db.rows_read", LIBSQL_PROVIDER, read);
         recorder.recordUsage("db.rows_written", LIBSQL_PROVIDER, written);
       };
@@ -116,8 +130,7 @@ export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntim
   });
   // First start: bring the schema up to date and make the secrets the owner did not set (shared code).
   const prepared = await prepareConfig({ database, config: parsedConfig, migrations: BUNDLED_MIGRATIONS, log });
-  // Several copies would each make a different code, so there one has to be set.
-  const config = placement.shared ? prepared : await withSetupCode(prepared, database, log);
+  const config = await withSetupCode(prepared, placement.shared, database, log);
   // A start with no session secret set has one by now: `prepareConfig` made it.
   const disk = createNodeDisk({ placement, secret: config.session.secret ?? crypto.randomUUID(), settings: usage.settings, log });
   // Every other storage is set up on the Storage page. An older install's `S3_*` values are copied there once.
@@ -163,6 +176,7 @@ export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntim
       responseCache,
       ...(disk === null ? {} : { storageFetch: disk.fetch }),
       connectionsChanged,
+      ...selfInstall(source, database, options.restart),
     };
     latest = services;
     return createApp(services, connected);

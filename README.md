@@ -73,10 +73,12 @@ The database sets itself up on the first request. Do not run `wrangler d1 migrat
 ```bash
 npm ci
 npm run build:node
-npm run start:node
+npm run serve
 ```
 
-It listens on port 8080 and keeps its database in `data/euno.db` and its audio and pictures in `data/media/`; back up both. While there is no admin and `SETUP_CODE` is unset, the setup code is printed in the log.
+`serve` lets Admin install updates and modules by itself. `npm run start:node` runs the same server without that.
+
+It listens on port 8080 and keeps its database in `data/euno.db` and its audio and pictures in `data/media/`. Back up both; in Docker both are on the volume. While there is no admin and `SETUP_CODE` is unset, the setup code is printed in the log.
 
 - Use it over HTTPS. For a plain `http://` test on another machine, set `SESSION_COOKIE_SECURE=false`.
 - Files served from this server's disk (`/media`) have no rate limit of their own; add one in your proxy if you need it.
@@ -98,7 +100,7 @@ Everything else (names, colours, limits, timings) is changed in Admin, Settings.
 
 ## Updating
 
-Euno never changes your site by itself. Admin shows **Update available** when there is a new release (you can turn this off). Then follow [sync your repo](docs/sync-your-repo.md).
+Euno never changes your site by itself. Admin shows **Update available** when there is a new release (you can turn this off). You can then install it from Admin or by hand: see [sync your repo](docs/sync-your-repo.md).
 
 ## Commands
 
@@ -108,6 +110,7 @@ Euno never changes your site by itself. Admin shows **Update available** when th
 | `npm run build` | build for Cloudflare |
 | `npm run build:no-modules` | build without any optional module |
 | `npm run build:node`, `start:node` | build and run the Node server |
+| `npm run serve` | run the built Node server, with installs from Admin |
 | `npm run build:client` | build the client library into `dist/sdk/` |
 | `npm run typecheck`, `lint`, `lint:styles` | code checks |
 | `npm test`, `npm run test:workerd` | unit tests; tests in the Workers runtime |

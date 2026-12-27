@@ -40,6 +40,8 @@ jobs:
   # In one job the run needs over five hours (about 12,600 mutants on 2026-12-23), so it is split by file.
   mutation:
     name: Stryker (part ${{ matrix.part }} of 6)
+    # Euno's own test of its tests; a station's copy does not run it.
+    if: github.repository == 'Evorsiooo/euno'
     runs-on: ubuntu-latest
     timeout-minutes: 240
     strategy:
@@ -67,7 +69,7 @@ jobs:
   score:
     name: Stryker (break at 70)
     needs: mutation
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && github.repository == 'Evorsiooo/euno' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

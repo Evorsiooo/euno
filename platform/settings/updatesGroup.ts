@@ -21,6 +21,18 @@ export const UPDATES_GROUP = defineGroup(
     timeoutMs: int(5_000, 100, 30_000),
     /** Longest release notes kept, in characters. */
     maxNotesLength: int(4_000, 100, 20_000),
+    /** How often the open page moves an install along, in seconds. */
+    installPollSeconds: int(5, 2, 60),
+    /** How long to wait for the checks of a change to start, in seconds. */
+    checkStartSeconds: int(300, 30, 3_600),
+    /** How long the checks may take before the install gives up, in seconds. */
+    checkTimeoutSeconds: int(1_800, 120, 86_400),
+    /** Files copied to the repository in one step. A free Cloudflare plan allows 50 outside calls in one request. */
+    filesPerStep: int(10, 1, 20),
+    /** Most files an uploaded module may hold. */
+    moduleMaxFiles: int(200, 1, 500),
+    /** Largest uploaded module, in bytes. An install is kept in one database row, so it cannot be much larger. */
+    moduleMaxBytes: int(786_432, 10_000, 1_048_576),
   },
   (v) => REPOSITORY.test(v.repository),
 );

@@ -13,8 +13,8 @@ import type { RegisteredRoute, RouteAudit, RouteRuntimeDeps } from "./http/defin
  * (a new account or a reset code), empty the trash, change
  * where files are kept, or switch modules on and off. A route added for one of these goes under these paths.
  */
-const NEVER = /^\/api\/admin\/(backups|accounts\/reset-code)/;
-const ONLY_READ = /^\/api\/admin\/(trash|storage|settings\/(modules|storage|trash|backups))/;
+const NEVER = /^\/api\/admin\/(backups|accounts\/reset-code|install)/;
+const ONLY_READ = /^\/api\/admin\/(trash|storage|connections|settings\/(modules|storage|trash|backups|updates))/;
 
 export const closedToModules = (method: string, path: string): boolean => NEVER.test(path) || (method !== "GET" && path === "/api/admin/users") || (method !== "GET" && ONLY_READ.test(path));
 

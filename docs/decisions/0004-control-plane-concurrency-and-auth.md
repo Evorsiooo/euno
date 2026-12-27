@@ -63,6 +63,7 @@ Auditing an earlier prototype surfaced major control-plane and security gaps:
    - MusicBrainz, to fill a missing album (off by default).
    - The optional modules: lyrics from lrclib.net (can be switched off), webhooks, and reading an AI app's description.
    - The free-plan list: the same repository's `plans.json` on `main`, read with the update notice's switch, times and request rules (plain, unauthenticated, names no station), from Admin usage routes only. Its numbers are only shown; an admin applies them ([multi-host.md](../architecture/multi-host.md), section 5).
+   - Installing from Admin (below): the GitHub API with the owner's key, or a release download on a self-hosted server.
    - The Admin update notice, described here:
    - **Admin-only notice.** The Admin console shows "Update available" (with release notes) when the latest GitHub release is newer than the build's version. Never on Public or Studio surfaces. Built.
    - **Version source.** The deployed version is a build-time constant, never read from the network. The latest is read from the public GitHub Releases API for the upstream repository (non-draft, non-prerelease, semver comparison). Repository coordinates are config so a fork can point to its own.
@@ -73,7 +74,12 @@ Auditing an earlier prototype surfaced major control-plane and security gaps:
    - **Opt-out:** a config setting disables the check (zero outbound calls).
    - **Portable seam:** behind a small `platform/` interface (`ReleaseFeed`) using only Web-standard `fetch`; the UI lives in base `app/` Admin, not `modules/`.
    - **Scope:** modules that make outbound calls (for example `modules/webhooks`) keep their own scope under ADR 0005.
-   - **Notice, not updater.** It links to a documented "sync your repo" guide (sync upstream, review `app/custom/`, apply migrations if the host needs it, redeploy) and never modifies the repo or deployment. Rejected: in-app self-update (needs a write token in the Worker), Dependabot or GitHub App (account setup), a hosted version endpoint (telemetry surface), checking from the admin browser (CORS, IP exposure, no shared cache), cron-driven check.
+   - **The notice changes nothing.** It links to the "sync your repo" guide. Rejected: Dependabot or a GitHub App (account setup), a hosted version endpoint (telemetry surface), checking from the admin browser (CORS, IP exposure, no shared cache), cron-driven check.
+   - **Installing from Admin (decided 2026-12-26; earlier this was rejected).** An admin can install an offered release, or a module, and only by asking: the password is asked every time, the route is admin-only and audited, and no module can call it. One install at a time.
+     - *Station on GitHub:* off until the owner saves a fine-grained key for that one repository (contents and pull requests write; actions and commit statuses read), stored like other service secrets and sent only to `api.github.com`. The change goes into a pull request and is merged only if the "Station check" workflow passes, nothing else has failed, and neither side moved meanwhile. A workflow is used because a fine-grained key cannot read check runs ([GitHub's list](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens), read 2026-12-26). `.github/` is never changed.
+     - *Self-hosted (`npm run serve`):* no GitHub account or key. The new version is built beside the running one with the server's secrets kept out of the build, then swapped in; if it does not answer, the old one is put back.
+     - Either way the owner's own changes are kept: a file changed on both sides stops the install, and `wrangler.jsonc` is combined value by value.
+     - *Accepted risk:* whoever has an admin's session and password, or (on GitHub) the saved key and the server's secrets, can put code on the site. Database changes made by a new version stay when the old one is put back.
 
 ## Alternatives & Tradeoffs
 
