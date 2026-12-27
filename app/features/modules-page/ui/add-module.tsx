@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useId, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import type { ModuleFile } from "../../../../core/install/moduleFiles";
 import { InstallProgress } from "../../../entities/install/progress";
 import { useInstall } from "../../../entities/install/useInstall";
@@ -13,6 +13,8 @@ function Picker({ onStart }: { onStart: (password: string, folder: string, files
   const [password, setPassword] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
   const pick = async (event: ChangeEvent<HTMLInputElement>) => {
     setProblem(null);
     setFolder(await readFolder([...(event.target.files ?? [])]));
@@ -27,18 +29,21 @@ function Picker({ onStart }: { onStart: (password: string, folder: string, files
   };
   return (
     <form onSubmit={(event) => void submit(event)} aria-label="Add a module" className="flex min-w-0 flex-col gap-3">
-      <label className="flex min-w-0 flex-col gap-1">
-        <span className="text-label font-semibold">The module's folder, from your computer</span>
-        {/* Choosing a whole folder is not in the standard input types. */}
-        <input type="file" multiple {...{ webkitdirectory: "" }} className="min-h-touch w-full min-w-0 text-body" onChange={(event) => void pick(event)} />
-      </label>
-      {folder === null ? null : (
-        <p className="break-anywhere text-fg-muted">
-          {folder.name}: {folder.files.length} files
-        </p>
-      )}
+      <div className="flex min-w-0 flex-col gap-2">
+        <label htmlFor={id} className="text-label font-semibold">The module's folder, from your computer</label>
+        {/* The browser's own picker reads as plain text, so ours opens it. Choosing a whole folder is not in the standard input types. */}
+        <input ref={input} id={id} type="file" multiple hidden {...{ webkitdirectory: "" }} onClick={(e) => (e.currentTarget.value = "")} onChange={(event) => void pick(event)} />
+        <Button className="self-start" aria-label={`${folder === null ? "Choose folder" : "Change folder"}: the module's folder`} onClick={() => input.current?.click()}>
+          {folder === null ? "Choose folder" : "Change folder"}
+        </Button>
+        {folder === null ? null : (
+          <p className="break-anywhere text-fg-muted">
+            {folder.name}: {folder.files.length} files
+          </p>
+        )}
+      </div>
       <p className="text-caption break-anywhere text-fg-muted">A module's code runs inside your station. Only add one from someone you trust.</p>
-      <TextField label="Your password" name="module-password" type="password" autoComplete="current-password" value={password} onChange={(e) => (setProblem(null), setPassword(e.target.value))} />
+      <TextField label="Your Euno password" name="module-password" type="password" autoComplete="current-password" value={password} onChange={(e) => (setProblem(null), setPassword(e.target.value))} />
       {problem === null ? null : <Notice tone="error">{problem}</Notice>}
       <Button type="submit" variant="primary" className="self-start" disabled={busy || folder === null || password === ""} focusableWhenDisabled>
         Add module
@@ -54,7 +59,7 @@ export function AddModule({ updatesPath }: { updatesPath: string }) {
   if (load.status !== "ready") return null;
   if (load.kind === null) {
     return (
-      <Section title="Add a module">
+      <Section className="pt-0" title="Add a module">
         <p>
           To add modules from here, first set up installing on the{" "}
           <a href={updatesPath} className="underline underline-offset-4">

@@ -58,7 +58,7 @@ function PictureForm({ id, url }: { id: string; url: string | null }) {
   );
 }
 
-const NAME_WORDS = { saved: "Saved.", invalid: "Check the new name. It may be too short, or use letters that are not allowed.", refused: "Could not change the name. Check your password, or try another name.", failed: "Could not save. Try again." } as const;
+const NAME_WORDS = { saved: "Saved.", invalid: "Check the new name. It may be too short, or use letters that are not allowed.", refused: "Could not change the name. Check your Euno password, or try another name.", failed: "Could not save. Try again." } as const;
 type NameResult = keyof typeof NAME_WORDS | null;
 
 async function changeName(username: string, currentPassword: string): Promise<Exclude<NameResult, null>> {
@@ -98,7 +98,7 @@ function NameForm({ username }: { username: string }) {
       <TextField label="Name" name="account-name" autoComplete="username" autoCapitalize="none" spellCheck={false} hint="You sign in with it, and others see it. Letters, numbers, dots, dashes and underscores; capitals become small letters." value={name} onChange={(e) => (setResult(null), setName(e.target.value))} />
       {changed ? (
         <>
-          <TextField label="Password, to change your name" name="name-password" type="password" autoComplete="current-password" value={password} onChange={(e) => (setResult(null), setPassword(e.target.value))} />
+          <TextField label="Euno password, to change your name" name="name-password" type="password" autoComplete="current-password" value={password} onChange={(e) => (setResult(null), setPassword(e.target.value))} />
           <Button type="submit" variant="primary" className="self-start" disabled={busy} focusableWhenDisabled>
             {busy ? "Saving" : "Save name"}
           </Button>
@@ -125,7 +125,7 @@ function PasswordForm() {
   }
   return (
     <form onSubmit={handle} noValidate aria-label="Password" className="flex min-w-0 flex-col gap-3">
-      <TextField label="Current password" name="current-password" type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
+      <TextField label="Current Euno password" name="current-password" type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
       <TextField
         label="New password"
         name="new-password"
@@ -169,6 +169,7 @@ export function SettingsDialog({ account, labelled = false }: { account: Account
       trigger={labelled ? <Button variant="quiet" className="!justify-start !px-3">Your settings</Button> : <IconButton label="Your settings" title="Your settings" icon="settings" className="min-h-8 w-8 min-w-8" />}
       title="Your settings"
       closeLabel="Close"
+      place={labelled ? "page" : "menu"}
     >
       {account.username === null ? null : (
         <>

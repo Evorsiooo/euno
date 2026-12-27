@@ -77,7 +77,7 @@ export function SaveDock() {
   const result = said(all, open);
   const shown = open.length > 0 || result !== null;
   return (
-    <div className={shown ? "sticky bottom-0 z-2 flex min-h-bar min-w-0 flex-wrap items-center gap-2 border-t border-line bg-surface px-3 py-2 tablet:px-5" : "flex flex-col"}>
+    <div className={shown ? "save-dock sticky bottom-3 z-2 mx-3 mb-3 flex min-h-bar min-w-0 max-w-180 flex-wrap items-center gap-2 rounded-surface bg-ink px-3 py-2 text-ink-fg shadow-overlay tablet:mx-6" : "flex flex-col"}>
       {/* Always on the page, so that "Saved." arriving in it is announced. */}
       {/* On a phone a message takes its own row, so it does not squeeze the buttons off the screen. */}
       <div aria-live="polite" className={result !== null && open.length > 0 ? "w-full min-w-0 tablet:mr-auto tablet:w-auto" : "mr-auto min-w-0"}>
@@ -87,7 +87,7 @@ export function SaveDock() {
         <div role="group" aria-label="Unsaved changes" className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
           {/* A phone has no room for the words beside the two buttons; they are still read out. */}
           <span className="sr-only min-w-0 font-medium tablet:not-sr-only tablet:mr-auto">Unsaved changes</span>
-          <Button variant="quiet" className="shrink-0 whitespace-nowrap" onClick={() => open.forEach((part) => part.onDiscard())} disabled={saving} focusableWhenDisabled>
+          <Button variant="quiet" className="shrink-0 whitespace-nowrap !text-ink-fg hover:!text-fg" onClick={() => open.forEach((part) => part.onDiscard())} disabled={saving} focusableWhenDisabled>
             Discard
           </Button>
           <Button variant="primary" className="shrink-0 whitespace-nowrap" onClick={() => ready.forEach((part) => part.submit())} disabled={stuck} focusableWhenDisabled aria-describedby={why}>

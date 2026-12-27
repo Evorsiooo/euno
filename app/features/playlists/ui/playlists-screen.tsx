@@ -39,6 +39,11 @@ type ScreenProps = {
 
 const addressOf = (id: string | null) => (id === null ? "/admin/playlists" : `/admin/playlists?playlist=${encodeURIComponent(id)}`);
 
+/** With no playlists the list already says so, and the right side stays empty rather than saying it twice. */
+function PickOne({ any }: { any: boolean }) {
+  return any ? <p className="m-auto max-w-full p-6 text-center break-anywhere text-fg-muted">Pick a playlist to see it here.</p> : null;
+}
+
 /** The Admin "Playlists" screen (ux-spec 5.3): the playlists on the left, the one picked beside them. */
 export function PlaylistsScreen({ search, onNavigate }: ScreenProps) {
   const { state, reload } = usePlaylistList();
@@ -98,7 +103,7 @@ export function PlaylistsScreen({ search, onNavigate }: ScreenProps) {
               onGone={() => onNavigate(addressOf(null), { force: true })}
             />
           ) : (
-            <p className="m-auto max-w-full p-6 text-center break-anywhere text-fg-muted">Make a playlist to see it here.</p>
+            <PickOne any={state.playlists.length > 0} />
           )}
         </ListDetail>
       )}

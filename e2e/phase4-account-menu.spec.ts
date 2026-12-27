@@ -123,7 +123,7 @@ test.describe("change password", () => {
     });
     const dialog = await openDialog(page);
     await expect(dialog.getByText("At least 12 characters.")).toBeVisible();
-    await dialog.getByLabel("Current password", { exact: true }).fill("old password here");
+    await dialog.getByLabel("Current Euno password", { exact: true }).fill("old password here");
     await dialog.getByLabel("New password", { exact: true }).fill("a brand new password");
     await dialog.getByRole("button", { name: "Change password" }).click();
     await expect(dialog.getByRole("status")).toHaveText("Password changed.");
@@ -137,7 +137,7 @@ test.describe("change password", () => {
     let answer: { status: number; body: unknown } = { status: 400, body: { ok: false, error: { code: "CHANGE_FAILED", message: "Change failed." } } };
     await page.route("**/api/auth/change-password", (route) => route.fulfill({ status: answer.status, contentType: "application/json", body: JSON.stringify(answer.body) }));
     const dialog = await openDialog(page);
-    await dialog.getByLabel("Current password", { exact: true }).fill("wrong one");
+    await dialog.getByLabel("Current Euno password", { exact: true }).fill("wrong one");
     await dialog.getByLabel("New password", { exact: true }).fill("short");
     const send = () => dialog.getByRole("button", { name: "Change password" }).click();
     await send();
@@ -148,7 +148,7 @@ test.describe("change password", () => {
     answer = { status: 429, body: { ok: false } };
     await send();
     await expect(dialog.getByRole("alert")).toHaveText("Too many tries. Wait a moment and try again.");
-    await expect(dialog.getByLabel("Current password", { exact: true })).toHaveValue("wrong one");
+    await expect(dialog.getByLabel("Current Euno password", { exact: true })).toHaveValue("wrong one");
   });
 
   test("a second press while it runs sends one request; closing the dialog drops the typed passwords", async ({ page }) => {
@@ -160,7 +160,7 @@ test.describe("change password", () => {
       await route.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' });
     });
     const dialog = await openDialog(page);
-    await dialog.getByLabel("Current password", { exact: true }).fill("old password here");
+    await dialog.getByLabel("Current Euno password", { exact: true }).fill("old password here");
     await dialog.getByLabel("New password", { exact: true }).fill("a brand new password");
     await dialog.getByRole("button", { name: "Change password" }).click();
     await expect(dialog.getByRole("button", { name: "Changing password" })).toBeDisabled();
@@ -172,7 +172,7 @@ test.describe("change password", () => {
       await menu(page).getByRole("button", { name: "Your settings" }).click();
       return page.getByRole("dialog");
     })();
-    await expect(again.getByLabel("Current password", { exact: true })).toHaveValue("");
+    await expect(again.getByLabel("Current Euno password", { exact: true })).toHaveValue("");
   });
 
   test("light or dark chosen here is kept on the device", async ({ page }) => {

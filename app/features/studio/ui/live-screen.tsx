@@ -47,7 +47,7 @@ function OffAir({ show, isAdmin, schedule }: { show: Extract<StudioState, { phas
     };
   }, []);
   return (
-    <div className="mx-auto flex w-full max-w-180 min-w-0 flex-col gap-3 px-3 py-6 tablet:px-6">
+    <div className="flex w-full max-w-180 min-w-0 flex-col gap-3 px-3 py-6 tablet:px-6">
       {mic === "refused" ? <Notice tone="error">{MIC_REFUSED}</Notice> : null}
       <CohostOffer />
       {show.problem === null ? null : <Notice tone={show.problem === "lost" ? "warn" : "error"}>{PROBLEM[show.problem]}</Notice>}
@@ -301,7 +301,7 @@ export function LiveScreen({ isAdmin, name, onAir, panels, schedule }: { isAdmin
             <span className="max-w-full min-w-0 rounded-pill bg-surface-muted px-3 py-1 text-caption font-semibold break-anywhere text-fg-muted">{show.phase === "starting" ? "Getting ready" : cohosting ? "CO-HOSTING" : "OFF AIR"}</span>
           )
         }
-        {...(show.phase === "live" ? { beside: micInSight ? null : <MicButton />, end: <LiveActions show={show} /> } : {})}
+        {...(show.phase === "live" ? { beside: micInSight ? null : <MicButton />, end: <LiveActions show={show} />, apart: true } : {})}
       />
       {show.phase === "live" ? <Desk show={show} name={name} isAdmin={isAdmin} control={setMicControl} onAir={<div className="flex min-w-0 flex-col border-b border-line px-4 empty:hidden">{onAir}</div>} panels={<div className="desk-panels flex min-w-0 flex-col border-t border-line px-4 empty:hidden">{panels}</div>} /> : cohosting ? <CohostDesk name={name} /> : show.phase === "off" ? <OffAir show={show} isAdmin={isAdmin} schedule={
         <>
