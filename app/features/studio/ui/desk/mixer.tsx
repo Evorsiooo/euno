@@ -18,7 +18,7 @@ function Strip({ id }: { id: StudioDeckId }) {
   const empty = deck.trackId === null;
   const eq = { low: deck.eq.lowDb, mid: deck.eq.midDb, high: deck.eq.highDb };
   const knobs = (
-    <div className="flex flex-col items-center gap-1">
+    <div className="flex flex-col items-center">
       {EQ.map(([band, name, caption]) => (
         <Knob key={band} label={`${name}, ${id}`} caption={caption} value={eq[band]} min={DEFAULT_EQ_MIN_DB} max={DEFAULT_EQ_MAX_DB} step={1} valueText={db} disabled={empty} onValueChange={(value) => studioDesk.fade(id, band, value)} />
       ))}
@@ -47,18 +47,17 @@ function Crossfader() {
   const { state } = useStudioDesk();
   const at = Math.round(state.crossfader.position * 100);
   const end = (name: string, shown: string, to: number) => (
-    <Button aria-label={name} className="min-w-0 whitespace-nowrap" onClick={() => studioDesk.crossfade(to)}>
+    <Button aria-label={name} title="Double click the fader for the middle" className="min-w-0 shrink-0" onClick={() => studioDesk.crossfade(to)}>
       {shown}
     </Button>
   );
   return (
-    <section aria-label="Crossfader" className="flex w-full max-w-72 min-w-0 flex-col gap-3">
+    <section aria-label="Crossfader" className="flex w-full max-w-72 min-w-0 items-center gap-1">
+      {end("Deck A", "A", -1)}
+      <div className="flex min-w-0 flex-1">
       <Fader flat label="Crossfader, from deck A to deck B" value={at} min={-100} max={100} step={5} valueText={(v) => (v === 0 ? "Middle" : `${Math.abs(v)}% to deck ${v < 0 ? "A" : "B"}`)} onValueChange={(v) => studioDesk.crossfade(v / 100)} />
-      <div className="grid min-w-0 grid-cols-3 gap-1">
-        {end("Deck A", "A", -1)}
-        {end("Middle", "Middle", 0)}
-        {end("Deck B", "B", 1)}
       </div>
+      {end("Deck B", "B", 1)}
     </section>
   );
 }
@@ -66,7 +65,7 @@ function Crossfader() {
 /** The mixer between the decks. */
 export function Mixer() {
   return (
-    <section aria-label="Mixer" className="desk-mixer flex min-w-0 flex-col items-center justify-between gap-2 rounded-surface border border-line bg-surface p-2">
+    <section aria-label="Mixer" className="desk-mixer flex min-w-0 flex-col items-center justify-between gap-2 bg-surface p-2">
       <div className="flex justify-center gap-3">
         <Strip id="A" />
         <Strip id="B" />

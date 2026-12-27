@@ -34,9 +34,11 @@ npm run deploy:dry-run
 npm run test:e2e
 ```
 
-CI also takes every optional module out (`node scripts/remove-modules.mjs`, which deletes files) and runs the type check, lint, tests, build and Chromium browser tests again.
+CI also takes every optional module out (`node scripts/remove-modules.mjs`, which deletes files) and runs the type check, lint, tests, build and Chromium browser tests again. Each browser's tests are split across three machines.
 
 GitHub Actions runs checks on every pull request and push to `main`; do not merge while one fails. `deploy:dry-run` only packages and never contacts Cloudflare. No job needs a secret.
+
+Merge `main` into your branch once, just before the final run, not each time `main` moves: every push restarts the checks. Merge it again only if GitHub reports a conflict.
 
 Mutation tests (`npm run test:mutation`, pass mark 70%) are slow, so CI runs them weekly, on demand and on some pushes to `main`. Run them before changing `core/`.
 

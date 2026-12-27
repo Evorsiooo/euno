@@ -4,6 +4,7 @@
 @import "@fontsource-variable/bricolage-grotesque";
 @import "./tokens.css";
 @import "./station.tokens.css";
+@import "./desk.tokens.css";
 
 /* Where class names are looked for is listed, so a build is the same in any folder, installs included. */
 @source "../**/*.{ts,tsx}";

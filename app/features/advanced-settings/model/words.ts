@@ -142,7 +142,6 @@ const LABELS: Readonly<Record<string, string>> = {
   deadAirLookMs: "How often the studio checks for silence (ms)",
   stillMeterMs: "Level meter redraw with reduced motion (ms)",
   audioCheckDrawMs: "Audio check meter redraw (ms)",
-  livePageLookMs: "How often the Live page reads the microphone (ms)",
   tabFadeStepMs: "Step of the fade between tabs (ms)",
   healthFrameWindowMs: "How long smoothness is measured (ms)",
   searchPauseMs: "Pause in typing before a search (ms)",

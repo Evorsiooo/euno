@@ -1,0 +1,77 @@
+/*
+ * The DJ desk's own look (owner, 2026-12-27): DJ software, not the station's site. Under [data-desk] the colours,
+ * corners, faces and sizes of tokens.css and the station's theme are replaced, so the shared blocks used on the desk
+ * change with them. The Simple view and every other page are untouched. The second selector reaches the desk's dialogs,
+ * which are drawn outside it.
+ */
+[data-desk],
+body:has([data-full-desk]) > [data-base-ui-portal] {
+  color-scheme: dark;
+
+  /* Charcoal panels on black seams, pale grey words, orange for what plays. */
+  --color-canvas: oklch(17% 0 0deg);
+  --color-surface: oklch(22% 0 0deg);
+  --color-side: oklch(13% 0 0deg);
+  --color-surface-muted: oklch(25% 0 0deg);
+  --color-control: oklch(28% 0 0deg);
+  --color-control-hover: oklch(34% 0 0deg);
+  --color-fg: oklch(90% 0 0deg);
+  --color-fg-muted: oklch(72% 0 0deg);
+  --color-line: oklch(8% 0 0deg);
+  --color-edge: oklch(42% 0 0deg);
+  --color-line-strong: oklch(54% 0 0deg);
+  --color-focus: oklch(96% 0 0deg);
+  --color-accent: oklch(72% 0.17 55deg);
+  --color-accent-hover: oklch(77% 0.16 60deg);
+  --color-accent-fg: oklch(16% 0.02 55deg);
+  --color-accent-soft: oklch(30% 0.06 55deg);
+  --color-ink: oklch(90% 0 0deg);
+  --color-ink-fg: oklch(16% 0 0deg);
+  --color-on-air: oklch(70% 0.2 27deg);
+  --color-on-air-fg: oklch(14% 0.03 25deg);
+  --color-on-air-soft: oklch(27% 0.07 27deg);
+  --color-synced: oklch(78% 0.13 230deg);
+  --color-synced-fg: oklch(16% 0.03 230deg);
+  --color-synced-soft: oklch(27% 0.05 230deg);
+  --color-warn: oklch(82% 0.15 85deg);
+  --color-warn-fg: oklch(18% 0.03 85deg);
+  --color-warn-soft: oklch(26% 0.05 85deg);
+  --color-error: oklch(74% 0.16 25deg);
+  --color-error-fg: oklch(14% 0.03 25deg);
+  --color-error-soft: oklch(27% 0.06 25deg);
+  --color-wave-low: oklch(66% 0.2 35deg);
+  --color-wave-mid: oklch(80% 0.16 75deg);
+  --color-wave-high: oklch(86% 0.07 240deg);
+
+  /* The machine's own plain faces, and hard corners. */
+  --font-sans: "Segoe UI", "Roboto", "Ubuntu", "Helvetica Neue", "Arial", sans-serif;
+  --font-display: var(--font-sans);
+  --radius-control: 0.125rem;
+  --radius-surface: 0.125rem;
+}
+
+/* A dialog takes its face and size from the page's body, so they are set again here. */
+body:has([data-full-desk]) > [data-base-ui-portal] {
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+}
+
+/* Packed tight where there is a mouse; a touch screen keeps its sizes. */
+@media (pointer: fine) {
+  [data-desk][data-desk],
+  body:has([data-full-desk]) > [data-base-ui-portal] {
+    --text-caption: 0.6875rem;
+    --text-caption--line-height: 0.875rem;
+    --text-label: 0.75rem;
+    --text-label--line-height: 1rem;
+    --text-body: 0.8125rem;
+    --text-body--line-height: 1.125rem;
+    --text-title: 0.9375rem;
+    --text-title--line-height: 1.25rem;
+    --spacing-touch: 1.75rem;
+    --spacing-touch-small: 1.75rem;
+    --spacing-touch-primary: 2.125rem;
+    --spacing-bar: 2.5rem;
+    --spacing-bar-row: calc(2.5rem - 1px);
+  }
+}
