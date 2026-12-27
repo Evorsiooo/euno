@@ -468,6 +468,9 @@ Second list of testing notes, 2026-12-26. All are to be built (the owner said ye
 - [ ] **36. Things far from where you look:** buttons, panels, messages and guides must be next to what you clicked or are reading, on wide screens too (the account settings open far from their button; actions sit alone in the far top right). Audit every screen as a first-time user and write the rule into the design guide.
 - [ ] **37. Small screens:** changes that use a wide screen better must not make a phone or small laptop worse.
 - [ ] **38. Repeated text:** the schedule says twice that there are no shows. Check every screen for repeated text, headings, boxes and controls.
+- [ ] **39. Use of width:** wide screens leave space empty. Modules are a grid of cards with "Add a module" at the top, not one column or full-width rows. The same for other pages where it helps.
+- [ ] **40. Music manager role:** decided 2026-12-27. A DJ uses the studio only. A Music manager uses the studio plus Library, Playlists and Schedule. Enforced by the server. Its own change and review.
+- [ ] **41. DJ time slots:** not enforced today (any DJ can go live at any time). Decided 2026-12-27: a DJ or Music manager may start up to 15 minutes early and finish up to 15 minutes late, never into the next show; no slot, no broadcast; admins any time. The minutes are admin settings. Show a DJ their next slot. Proposed: co-hosts are the DJs on that show or those the host invites live.
 
 ### Waiting for real testing or the owner
 
