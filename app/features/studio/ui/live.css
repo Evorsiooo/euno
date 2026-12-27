@@ -87,8 +87,10 @@
 
   /* The pads are always whole. */
   .live-grid > .live-pads {
+    grid-area: pads;
     min-height: auto;
     overflow: visible;
+    border-bottom: 0;
   }
 
   .live-main {
@@ -119,10 +121,5 @@
     grid-row: span 2;
     max-height: none;
     align-self: stretch;
-  }
-
-  .live-pads {
-    grid-area: pads;
-    border-bottom: 0;
   }
 }
