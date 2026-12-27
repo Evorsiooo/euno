@@ -51,7 +51,9 @@ Outside contributions need a [CLA](CLA.md). You keep your copyright and let the 
 
 ## Releases
 
-Stations learn about new versions from GitHub releases: Admin shows **Update available** when the latest release is newer than the version it runs. Publish one after each round of merged changes:
+Stations learn about new versions from GitHub releases: Admin shows **Update available** when the latest release is newer than the version it runs. Publish one after each round of merged changes, with one pull request:
 
-1. In a pull request, raise the version in `package.json`, `package-lock.json` and `core/updates/version.ts` (`npm version <number> --no-git-tag-version` does the first two).
-2. After it is merged and checks pass, publish a GitHub release on that commit with the tag `v<number>` and short, plain notes. Start the notes with one plain sentence that sums up the whole release, on its own line above any list: Admin shows that sentence on the Overview. Then list the changes, and say anything a station owner has to do by hand.
+1. Raise the version in `package.json`, `package-lock.json` and `core/updates/version.ts` (`npm version <number> --no-git-tag-version` does the first two).
+2. Write the notes in `RELEASE_NOTES.md`. The first line is the release's title, `# Euno <number>` (words may follow a colon). Then one plain sentence that sums up the whole release, on its own line above any list: Admin shows that sentence on the Overview. Then list the changes, and say anything a station owner has to do by hand. Keep it short and plain.
+
+Merging it publishes the release: once the checks on `main` pass, [`release.yml`](.github/workflows/release.yml) creates the tag `v<number>` and the release from those notes. Without notes for the new number it publishes nothing and says so in the run.

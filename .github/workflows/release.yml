@@ -1,0 +1,37 @@
+# Publishes the GitHub release for a new version number, with the title and notes of RELEASE_NOTES.md. It runs after
+# the checks of a push to main pass, and does nothing when the version already has a release or has no notes.
+name: Release
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One at a time: two runs must not both find the version unreleased.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # Euno's own releases only; a station's copy never publishes. `push` keeps out pull requests from forks.
+    if: >-
+      github.repository == 'Evorsiooo/euno' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: node scripts/release.mjs
