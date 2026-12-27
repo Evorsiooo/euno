@@ -10,6 +10,7 @@ import { openPage } from "./uiHelpers";
  * Every place a module draws on, on a phone and on a laptop: the part is there, got its answer and fits.
  * A new slot in a manifest has no entry here until one is written, and the first test says so.
  * The stand-in is in this file, so `scripts/remove-modules.mjs` takes the whole spec out with the modules.
+ * A design for the public page (`public.design`) is no box on a screen but the whole page: `public-designs.spec.ts` looks at those.
  */
 
 const SLOTS = readdirSync("modules", { withFileTypes: true })
@@ -17,7 +18,8 @@ const SLOTS = readdirSync("modules", { withFileTypes: true })
   .flatMap((entry) => {
     const manifest = readFileSync(path.join("modules", entry.name, "manifest.ts"), "utf8");
     return [...manifest.matchAll(/slotId:\s*"([^"]+)",\s*componentId:\s*"([^"]+)"/g)].map((found) => `${entry.name} ${found[1]} ${found[2]}`);
-  });
+  })
+  .filter((slot) => !slot.includes(" public.design "));
 
 const ALL = ["adaptive-autodj", "analytics", "call-ins", "chat", "compliance", "importers", "lyrics", "mcp", "reactions", "reports", "requests", "webhooks"];
 const at = Date.UTC(2026, 11, 18, 20);
@@ -155,7 +157,7 @@ async function fits(page: Page, part: Locator): Promise<void> {
 test("every place a module draws on is looked at here", () => {
   // Nothing the pattern above skipped, such as an entry written with its keys in another order.
   const written = readdirSync("modules").filter((name) => name !== "_template" && !name.includes("."));
-  const declared = written.map((name) => readFileSync(path.join("modules", name, "manifest.ts"), "utf8").match(/slotId/g)?.length ?? 0);
+  const declared = written.map((name) => readFileSync(path.join("modules", name, "manifest.ts"), "utf8").match(/slotId(?!: "public\.design")/g)?.length ?? 0);
   expect(SLOTS).toHaveLength(declared.reduce((sum, count) => sum + count, 0));
   expect(Object.keys({ ...WHERE, ...LIVE }).sort()).toEqual([...SLOTS].sort());
 });
