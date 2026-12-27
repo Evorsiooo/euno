@@ -131,7 +131,7 @@ function noStore(response: Response): Response {
 
 /**
  * The Library admin routes (ux-spec 5.2): list, edit one track, put one back on the air, delete several. Adding tracks is the upload
- * routes. Everything needs `library:write` (admin, site-wide) and is never cached.
+ * routes. Everything needs `library:write` (admins and Music managers, site-wide) and is never cached.
  */
 export function createLibraryRoutes<TBindings>(services?: LibraryRouteServices<TBindings>): readonly RegisteredRoute<TBindings>[] {
   const library = (bindings: TBindings) => services?.resolveLibrary?.(bindings) ?? null;
