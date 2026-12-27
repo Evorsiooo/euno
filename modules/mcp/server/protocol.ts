@@ -75,17 +75,11 @@ function headerProblem(request: Request, message: Message, id: Id): Response | n
 
 const unsupported = (id: Id, requested: string | null): Response => problem(id, -32_022, "Unsupported protocol version", 400, { supported: [CURRENT, ...EARLIER], requested });
 
-/** The modules switched on now, as every visitor is told. */
-async function modulesOn({ context, actor, bindings, origin }: ToolCall): Promise<readonly string[]> {
-  const { body } = await context.app.call(bindings, actor, { method: "GET", origin, path: "/api/station-settings" });
-  return (body as { settings?: { modules?: { enabled?: string[] } } } | null)?.settings?.modules?.enabled ?? [];
-}
-
 /** The tools of this connection: what the account's role allows now, of what is switched on. */
-async function toolsFor(call: ToolCall): Promise<readonly Tool[]> {
-  const account = await call.context.app.account(call.actor);
+async function toolsFor({ context, actor }: ToolCall): Promise<readonly Tool[]> {
+  const account = await context.app.account(actor);
   if (account === null) return [];
-  const on = await modulesOn(call);
+  const on = await context.activeModules();
   return TOOLS.filter((tool) => (tool.module === undefined || on.includes(tool.module)) && [tool.scope].flat().some((scope) => account.permissions.includes(scope)));
 }
 

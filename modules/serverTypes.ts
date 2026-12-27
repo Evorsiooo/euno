@@ -114,6 +114,8 @@ export interface ModuleContext {
   readonly busy: (costs: Readonly<Record<string, number>>) => Promise<boolean>;
   /** What the switched-on modules offer each other. Ask when needed, not at start: the switches can change. */
   readonly signals: () => Promise<ModuleSignals>;
+  /** The ids of the modules at work now: switched on, along with what they need. */
+  readonly activeModules: () => Promise<readonly string[]>;
   /** Saves a module's own settings, for a button that fills in a ready-made set. */
   readonly writeSettings: <T>(group: SettingsGroup<T>, value: T) => Promise<void>;
   readonly library: ModuleLibrary;

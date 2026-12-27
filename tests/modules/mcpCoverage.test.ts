@@ -37,6 +37,14 @@ describe("AI control covers every feature", () => {
     expect(offered.filter((name) => excluded.some((pattern) => matches(pattern, name)))).toEqual([]);
   });
 
+  it("has what it leaves out for protection closed to modules too", () => {
+    const changing = Object.entries(NOT_OFFERED).flatMap(([reason, entries]) => (reason.startsWith("Protects") ? entries : [])).filter((entry) => !entry.startsWith("GET "));
+    expect(changing.filter((entry) => !closedToModules(...(entry.split(" ") as [string, string])))).toEqual([]);
+    for (const group of ["security", "accounts", "rateLimits", "http", "audit", "module-mcp", "modules", "storage", "trash", "backups", "updates"]) {
+      expect(closedToModules("PUT", `/api/admin/settings/${group}`), group).toBe(true);
+    }
+  });
+
   it("offers nothing that is closed to modules", () => {
     const closed = offered.filter((entry) => !entry.includes("*") && closedToModules(entry.split(" ")[0]!, entry.split(" ")[1]!));
     expect(closed).toEqual([]);

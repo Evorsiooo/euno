@@ -1,6 +1,8 @@
 /**
  * The app's routes that have no AI tool, each group with why. `tests/modules/mcpCoverage.test.ts` fails when a
- * route is neither here nor covered by a tool, so a new feature cannot be left out unnoticed.
+ * route is neither here nor covered by a tool, so a new feature cannot be left out unnoticed. Routes are named one by
+ * one, so a new one under an old address is noticed too. What changes something in a "Protects" group must also be
+ * closed to modules.
  */
 export const NOT_OFFERED: Readonly<Record<string, readonly string[]>> = {
   "Protects sign-in: accounts, passwords, keys and new connections are made by a person on screen": [
@@ -21,32 +23,33 @@ export const NOT_OFFERED: Readonly<Record<string, readonly string[]>> = {
   ],
   "Protects security: what code runs, where files are kept, outside service keys": [
     "GET /api/admin/install",
-    "POST /api/admin/install/*",
-    "POST /api/admin/storage/*",
-    "POST /api/admin/connections/*",
+    "POST /api/admin/install/update", "POST /api/admin/install/module", "POST /api/admin/install/step", "POST /api/admin/install/cancel",
+    "POST /api/admin/storage/test", "POST /api/admin/storage/add", "POST /api/admin/storage/change", "POST /api/admin/storage/remove",
+    "POST /api/admin/connections/save", "POST /api/admin/connections/remove",
   ],
   "Protects backups and what deleting keeps: no AI app reaches backups or deletes songs for good": [
     "GET /api/admin/backups",
-    "POST /api/admin/backups/*",
+    "POST /api/admin/backups/storage", "POST /api/admin/backups/disconnect", "POST /api/admin/backups/start", "POST /api/admin/backups/step", "POST /api/admin/backups/restore", "POST /api/admin/backups/cancel",
     "POST /api/admin/trash/delete",
     "POST /api/admin/trash/empty",
   ],
   "Sound, files or a microphone in the person's browser (screen_link gives the screen)": [
     "GET /api/admin/library/preview",
-    "POST /api/admin/library/upload/*",
-    "POST /api/studio/voice/*",
+    "POST /api/admin/library/upload/start", "POST /api/admin/library/upload/finish",
+    "POST /api/studio/voice/join", "POST /api/studio/voice/state", "POST /api/studio/voice/end",
     "POST /api/studio/cohosts/join",
     "POST /api/studio/cohosts/state",
     "POST /api/studio/cohosts/leave",
     "GET /api/studio/replays/voice",
-    "POST /api/studio/replays/voice/*",
+    "POST /api/studio/replays/voice/upload", "POST /api/studio/replays/voice/finish",
   ],
-  "The open Studio tab holds the desk and sends its commands (queue_song and change_queue change what plays next)": [
+  "Done in the open Studio tab, which holds the desk: deck and mixer commands, chapter markers, ending your own show (queue_song and change_queue change what plays next)": [
     "POST /api/studio/command",
     "POST /api/studio/lease/acquire",
     "POST /api/studio/lease/renew",
   ],
   "What listeners' players and visitors call, not a thing to manage": [
+    "GET /api/station-settings",
     "GET /api/health",
     "GET /api/clock",
     "GET /api/auth/rules",
@@ -72,12 +75,12 @@ export const NOT_OFFERED: Readonly<Record<string, readonly string[]>> = {
     "GET /api/modules/requests/songs",
     "POST /api/modules/requests/request",
   ],
-  "For other programs with their own upload key": ["GET /api/modules/importers/v1/*", "POST /api/modules/importers/v1/*"],
+  "For other programs with their own upload key": ["GET /api/modules/importers/v1/limits", "GET /api/modules/importers/v1/playlists", "POST /api/modules/importers/v1/upload/start", "POST /api/modules/importers/v1/upload/finish", "POST /api/modules/importers/v1/playlists", "POST /api/modules/importers/v1/playlists/tracks"],
   "How an AI app connects and talks": [
     "GET /mcp",
     "POST /mcp",
     "DELETE /mcp",
-    "GET /.well-known/*",
+    "GET /.well-known/oauth-protected-resource", "GET /.well-known/oauth-protected-resource/mcp", "GET /.well-known/oauth-authorization-server",
     "POST /api/modules/mcp/register",
     "POST /api/modules/mcp/token",
     "POST /api/modules/mcp/revoke",

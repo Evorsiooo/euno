@@ -101,7 +101,7 @@ Settings: 5 addresses at most; looks for news at most every 30 seconds, and only
 
 ## AI control (`mcp`)
 
-Lets an AI app such as Claude or ChatGPT run parts of the station, with the rights of your account: there is nothing to tick, because the AI app asks you about its actions. It cannot make accounts or keys, change sign-in names or passwords, reach backups, install anything, change storage or outside service keys, or delete songs for good. Uploading audio and going live happen in your browser; it gives you the link. Only DJs and admins can connect. How to connect: [INTEGRATING.md](../INTEGRATING.md#ai-apps-mcp).
+Lets an AI app such as Claude or ChatGPT run parts of the station, with the rights of your account: there is nothing to tick, because the AI app asks you about its actions. It cannot make accounts or keys, change sign-in names or passwords, reach backups, install anything, change storage, outside service keys or the sign-in and security settings, or delete songs for good. Uploading audio and going live happen in your browser; it gives you the link. Only DJs and admins can connect. How to connect: [INTEGRATING.md](../INTEGRATING.md#ai-apps-mcp).
 
 Settings: access renewed every 60 minutes; an app unused for 30 days is disconnected; 10 connections at most; public address (only if apps cannot connect). Not tried with a real AI app.
 

@@ -48,7 +48,7 @@ export const failed = (text: string): ToolAnswer => ({ text, failed: true });
 
 const WHY: Readonly<Record<number, string>> = {
   400: "Those values were not accepted.",
-  403: "Not allowed.",
+  403: "Not allowed. Some things are changed in the Admin pages only.",
   404: "Not found.",
   429: "Too many requests. Wait a moment.",
 };

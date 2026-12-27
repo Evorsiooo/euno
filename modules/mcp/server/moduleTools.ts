@@ -52,7 +52,7 @@ const saveClaim = tool(
 export const moduleTools: readonly Tool[] = [
   chat("read_chat", "Read the chat", radio, "GET", "messages", "The newest chat messages."),
   // A signed-in account writes under its own name; the name sent is not used.
-  chat("say_in_chat", "Write in the chat", studio, "POST", "say", "Writes a message in the public chat as the person. Ask them first.", { input: z.object({ text: z.string().min(1).max(1_000) }).strict(), fixed: { name: "DJ" } }),
+  chat("say_in_chat", "Write in the chat", studio, "POST", "say", "Writes a message in the public chat as the person. Ask them first.", { input: z.object({ text: z.string().min(1).max(1_000) }).strict(), fixed: { name: "DJ" }, destructive: true }),
   chat("delete_chat_message", "Delete a chat message", studio, "POST", "delete", "Removes a message.", { input: messageId, destructive: true }),
   chat("mute_chat_writer", "Mute a chat writer", studio, "POST", "mute", "Mutes whoever wrote a message and removes their messages. Ask the person first.", { input: messageId, destructive: true }),
   chat("list_chat_mutes", "Muted chat writers", danger, "GET", "muted", "Who is muted."),
@@ -60,7 +60,7 @@ export const moduleTools: readonly Tool[] = [
 
   calls("list_callers", "Callers", studio, "GET", "desk", "Who is calling and whether calls are taken."),
   calls("take_calls", "Open or close calls", studio, "POST", "take", "Starts or stops taking calls in the live show.", { input: z.object({ open: z.boolean() }).strict() }),
-  calls("put_caller_on_air", "Put a caller on air", studio, "POST", "air", "Lets listeners hear a caller. Ask the person first.", { input: callerId }),
+  calls("put_caller_on_air", "Put a caller on air", studio, "POST", "air", "Lets listeners hear a caller. Ask the person first.", { input: callerId, destructive: true }),
   calls("mute_caller", "Mute a caller", studio, "POST", "mute", "Mutes or unmutes a caller.", { input: z.object({ id: uuid, muted: z.boolean() }).strict() }),
   calls("end_call", "End a call", studio, "POST", "end", "Ends a call.", { input: callerId, destructive: true }),
 
@@ -90,7 +90,8 @@ export const moduleTools: readonly Tool[] = [
   keys("delete_upload_key", "Delete an upload key", danger, "POST", "keys/delete", "Stops a key working. Ask the person first.", { input: callerId, destructive: true }),
 
   hooks("list_webhooks", "Webhooks", danger, "GET", "addresses", "Addresses the station tells about events."),
-  hooks("add_webhook", "Add a webhook", danger, "POST", "addresses", "Sends the station's events to an address. Ask the person first.", { input: z.object({ url: z.string().max(500), kind: z.enum(["discord", "json"]), events }).strict() }),
+  // Only Discord: any other address gets a signing secret, shown once, which belongs on screen and not in a chat.
+  hooks("add_webhook", "Add a Discord webhook", danger, "POST", "addresses", "Sends the station's events to a Discord channel. Other addresses are added in the Admin pages. Ask the person first.", { input: z.object({ url: z.string().max(500), kind: z.literal("discord"), events }).strict(), destructive: true }),
   hooks("change_webhook", "Change a webhook", danger, "PUT", "addresses", "Changes which events an address gets.", { input: z.object({ id: shortId, events }).strict() }),
   hooks("remove_webhook", "Remove a webhook", danger, "POST", "addresses/remove", "Stops sending to an address. Ask the person first.", { input: z.object({ id: shortId }).strict(), destructive: true }),
   hooks("test_webhook", "Test a webhook", danger, "POST", "addresses/test", "Sends a test message.", { input: z.object({ id: shortId }).strict() }),

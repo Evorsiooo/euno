@@ -450,7 +450,7 @@ Testing notes, 2026-12-26. The owner approved building all of them with the reco
   - No permission choice of its own: a connection may do what the account's role allows, and the AI app approves each tool. This also answers wanting to change the permissions afterwards. Existing connections get the same.
   - What it can do stays up to date: a tool for every feature it can carry out, a stated reason for every route without one, and a test that fails for a new route with neither.
   - Sign-in, security and backup changes stay on screen ([ADR 0004](decisions/0004-control-plane-concurrency-and-auth.md) decision 4).
-  - Not tried with a real AI app since the change.
+  - Not tried with a real AI app since the change. The first tool list of a cold Cloudflare Worker builds every tool's schema (about 8 ms measured in Node, free-plan limit 10 ms): to check on the live site.
 
 Second list of testing notes, 2026-12-26. All are to be built (the owner said yes to note 23 on 2026-12-26) except note 32, which is for later. Public-page redesign stays its own item below: note 22 only removes differences that have no reason.
 

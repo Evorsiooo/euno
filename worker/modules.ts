@@ -223,6 +223,7 @@ export function moduleContext(services: AppServices, modules: readonly ServerMod
     database: services.usage.database,
     readSettings: <T>(group: SettingsGroup<T>) => (services.settings === undefined || services.settings === null ? Promise.resolve(group.defaults) : services.settings.read(group)),
     busy: usageGate(services.usage),
+    activeModules: async () => (await onNow(services, modules)).map((module) => module.manifest.id),
     signals: async () => {
       const offered = (await onNow(services, modules)).map((module) => module.signals?.(scopedContext(context, module, modules)));
       return Object.assign({}, ...offered) as ModuleSignals;
