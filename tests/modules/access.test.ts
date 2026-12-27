@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
@@ -192,7 +193,9 @@ describe("the build check", () => {
     for (const part of ["scripts/check-modules.mjs", "worker/moduleSql.ts", "drizzle/migrations", "modules/_template"]) {
       cpSync(part, path.join(root, part), { recursive: true });
     }
-    symlinkSync(path.resolve("node_modules"), path.join(root, "node_modules"), "junction");
+    // Found the way code finds a package, not by a path: the mutation run tests a copy with no node_modules of its own.
+    const modules = path.dirname(path.dirname(createRequire(import.meta.url).resolve("typescript/package.json")));
+    symlinkSync(modules, path.join(root, "node_modules"), "junction");
     mkdirSync(path.join(root, "modules"), { recursive: true });
     change(path.join(root, "modules/_template"));
     try {
