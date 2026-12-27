@@ -1,4 +1,4 @@
-import type { MouseEvent } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { homeFor, SHELL_HOMES, shellsFor, type UserRole } from "../../../entities/session/roles";
 import { Button, IconButton } from "../../../shared/ui/button";
 import { askToLeave } from "../../../shared/ui/unsaved";
@@ -26,7 +26,7 @@ function Link({ label, path, onNavigate }: { label: string; path: string; onNavi
  * The account menu (ux-spec section 1): who is signed in, the way into the panel or back to the public site, Your settings and Sign out.
  * Signed out, it is one "Sign in" link. `compact` is the foot of the Public side menu, without the name row. The server checks every request; what shows here is only a convenience.
  */
-export function AccountMenu({ onNavigate, compact = false, row = false, current = "public" }: { onNavigate: (path: string) => void; compact?: boolean; /** Side by side, for the public header. */ row?: boolean; current?: keyof typeof SHELL_HOMES }) {
+export function AccountMenu({ onNavigate, compact = false, row = false, current = "public", settingsExtra }: { settingsExtra?: ReactNode; onNavigate: (path: string) => void; compact?: boolean; /** Side by side, for the public header. */ row?: boolean; current?: keyof typeof SHELL_HOMES }) {
   const session = useSession({ onlyIfHinted: compact });
   if (session.status === "unknown") {
     return <Skeleton className="h-touch w-full" />;
@@ -50,7 +50,7 @@ export function AccountMenu({ onNavigate, compact = false, row = false, current 
         {others.map((shell) => (
           <Link key={shell.path} label={shell.label} path={shell.path} onNavigate={onNavigate} />
         ))}
-        <SettingsDialog account={session} labelled />
+        <SettingsDialog account={session} extra={settingsExtra} labelled />
         <Button variant="quiet" className="!justify-start !px-3" onClick={leave}>
           Sign out
         </Button>
@@ -75,7 +75,7 @@ export function AccountMenu({ onNavigate, compact = false, row = false, current 
           <span className="block truncate text-body font-semibold text-fg">{name}</span>
           <span className="block truncate text-caption text-fg-muted">{ROLE_LABEL[session.role]}</span>
         </p>
-        <SettingsDialog account={session} />
+        <SettingsDialog account={session} extra={settingsExtra} />
         <IconButton label="Sign out" title="Sign out" icon="signout" className="min-h-8 w-8 min-w-8" onClick={leave} />
       </div>
     </nav>

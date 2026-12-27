@@ -83,18 +83,22 @@ test("a signed-out person signs in first and comes back to the request", async (
   expect(new URL(page.url()).searchParams.get("next")).toBe(`/connect-ai?${ASKED}`);
 });
 
-for (const width of [375, 1280]) {
-  test(`a DJ takes a connection back in the Studio at ${width}px`, async ({ page }) => {
-    await signedIn(page, "dj");
-    await stub(page);
-    await openPage(page, "/studio", { width, height: 900 }, "light");
-    const row = page.getByRole("listitem", { name: "Claude" });
-    await row.scrollIntoViewIfNeeded();
-    await fits(page);
-    await shot(page, `studio-${width}-light`);
-    await row.getByRole("button", { name: "Disconnect" }).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Disconnect" }).click();
-    await expect(page.getByRole("heading", { name: "Your connected apps" })).toBeHidden();
-  });
+for (const theme of THEMES) {
+  for (const width of [375, 1280]) {
+    test(`a DJ takes a connection back in Your settings at ${width}px, ${theme}`, async ({ page }) => {
+      await signedIn(page, "dj");
+      await stub(page);
+      await openPage(page, "/studio", { width, height: 900 }, theme);
+      await expect(page.getByRole("heading", { name: "Your connected apps" })).toHaveCount(0);
+      if (width < 768) await page.getByRole("button", { name: "Open menu" }).click();
+      await page.getByRole("button", { name: "Your settings" }).filter({ visible: true }).click();
+      const row = page.getByRole("listitem", { name: "Claude" });
+      await row.scrollIntoViewIfNeeded();
+      await fits(page);
+      await shot(page, `settings-${width}-${theme}`);
+      await row.getByRole("button", { name: "Disconnect" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Disconnect" }).click();
+      await expect(page.getByRole("heading", { name: "Your connected apps" })).toBeHidden();
+    });
+  }
 }
-
