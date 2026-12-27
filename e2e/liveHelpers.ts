@@ -35,7 +35,7 @@ async function fakeMicrophone(page: Page): Promise<void> {
   });
 }
 
-async function mockStudio(page: Page, mock: Mock): Promise<void> {
+export async function mockStudio(page: Page, mock: Mock): Promise<void> {
   await fakeMicrophone(page);
   // Voice is left unanswered here, as on a station with no provider: the show goes on without it.
   await page.route("**/api/studio/voice/**", (route) => json(route, 503, { ok: false }));

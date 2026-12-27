@@ -27,16 +27,16 @@
     max-height: none;
   }
 
-  [data-desk]:not(:has(.live-calls > :not(:empty))) > .live-panels {
+  [data-desk]:not(:has(.live-calls > :not(.live-added), .live-calls .module-box > :not([data-module-empty]))) > .live-panels {
     grid-row: 3 / span 2;
   }
 
   /* With both calls and other additions, each has a height it cannot be pushed under. */
-  [data-desk].live-grid:has(.live-calls > :not(:empty)):has(.live-panels > :not(:empty)) {
+  [data-desk].live-grid:has(.live-calls > :not(.live-added), .live-calls .module-box > :not([data-module-empty])):has(.live-panels .module-box > :not([data-module-empty])) {
     grid-template-rows: auto auto minmax(11rem, auto) minmax(8rem, 1fr);
   }
 
-  [data-desk]:has(.live-panels > :not(:empty)) > .live-calls {
+  [data-desk]:has(.live-panels .module-box > :not([data-module-empty])) > .live-calls {
     max-height: 15rem;
   }
 
@@ -48,6 +48,33 @@
 
   [data-desk] > .live-pads {
     border-bottom: 1px solid var(--color-line);
+  }
+}
+
+/* On a wide window with the station's menu away, what modules add and the co-hosts have the whole height beside the desk:
+   under the decks there is too little of it on a laptop to read the chat and answer it. The decks still fit side by side. */
+@media (width >= 80rem) {
+  [data-no-menu] [data-desk].live-grid.live-grid.live-grid:has(.live-calls > :not(.live-added), .live-calls .module-box > :not([data-module-empty]), .live-panels .module-box > :not([data-module-empty])) {
+    grid-template:
+      "main calls" min-content
+      "main panels" auto
+      "pads panels" auto
+      "add panels" minmax(12rem, 1fr)
+      / minmax(0, 1fr) auto;
+  }
+
+  /* However long their lists are, they scroll: they never make a row of the desk taller. */
+  [data-no-menu] [data-desk].live-grid > .live-panels {
+    contain: size;
+  }
+
+  [data-no-menu] [data-desk].live-grid:not(:has(.live-calls > :not(.live-added), .live-calls .module-box > :not([data-module-empty]))) > .live-panels {
+    grid-row: 1 / -1;
+  }
+
+  [data-no-menu] [data-desk].live-grid:not(:has(.live-panels .module-box > :not([data-module-empty]))) > .live-calls {
+    grid-row: 1 / -1;
+    max-height: none;
   }
 }
 
