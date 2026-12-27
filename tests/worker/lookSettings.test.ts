@@ -20,7 +20,7 @@ function build() {
 }
 const BLOCKS = ["live", "nowPlaying", "upNext", "recent", "links"].map((id) => ({ id, enabled: true }));
 
-const LOOK = { colors: { light: {}, dark: {} }, themeDefault: "system", typePreset: "standard" };
+const LOOK = { colors: { light: {}, dark: {} }, themeDefault: "system", typePreset: "standard", design: "design-stage" };
 
 describe("appearance settings", () => {
   it("starts with the built-in colours and the system theme, readable by anyone", async () => {
@@ -42,7 +42,7 @@ describe("appearance settings", () => {
   it("reads an accent saved as hue and strength as that colour", async () => {
     const t = build();
     const admin = await t.admin();
-    const old = { accentHue: 250, accentChroma: 0.12, themeDefault: "dark", typePreset: "plain" };
+    const old = { accentHue: 250, accentChroma: 0.12, themeDefault: "dark", typePreset: "plain", design: "design-stage" };
     expect((await t.call("PUT", "/api/admin/settings/appearance", admin, old)).status).toBe(200);
     const body = await (await t.call("GET", "/api/admin/settings/appearance", admin)).json<{ settings: { colors: { light: { accent: string }; dark: { accent: string } } } }>();
     expect(body.settings.colors.light.accent).toMatch(/^#[0-9a-f]{6}$/);
@@ -51,10 +51,10 @@ describe("appearance settings", () => {
 });
 
 describe("homepage settings", () => {
-  it("starts with every block on in the spec's order and no links", async () => {
+  it("starts with the blocks in the spec's order, Up next off as the schedule is on the same page, and no links", async () => {
     const t = build();
     const body = await (await t.call("GET", "/api/station-settings", undefined)).json<{ settings: { homepage: unknown } }>();
-    expect(body.settings.homepage).toEqual({ blocks: BLOCKS, links: [] });
+    expect(body.settings.homepage).toEqual({ blocks: BLOCKS.map((block) => ({ ...block, enabled: block.id !== "upNext" })), links: [] });
   });
 
   it("saves a new order, a switched-off block and links, and refuses anything that is not a whole list", async () => {

@@ -18,6 +18,18 @@ Then either add it from **Admin, Settings, Modules** (**Add a module**: choose t
 
 No file needs editing. If the build refuses the module, its log names the file and the reason, and nothing new goes live. To remove a module, delete its folder and redeploy; its data stays in the database.
 
+## Designs for the public page
+
+A design is a module that fills the `public.design` slot. Admin picks it under **Appearance**, with a live preview; it has no switch on the Modules page, and picking it is what turns it on. Four come with Euno (`design-stage`, `design-night`, `design-listings`, `design-desktop`). Add your own the way you add any module, or copy one of these.
+
+**What a design controls:** the whole page visitors see. It places, restyles or leaves out the logo, the player and Play, the live notice, the homepage blocks, the schedule and the replays, so only add one from someone you trust, and look at the preview before you save. It does not control sign-in, the account button's menu, the player bar's behaviour, Studio or Admin. If it cannot load, or the page is opened with `?modules=off`, the parts show in one plain column.
+
+To write one:
+
+- The component gets `page` (`PublicParts` in [clientTypes.ts](clientTypes.ts)): the parts, already working. Place them; do not rebuild them.
+- Put its look in `ui/design.css` and import it from the component. Every rule starts with `.<module id>` on the design's outer element, or is exactly `:root:has(.<module id>)`, to set the app's colour, type and corner variables for the player bar too. No nesting and no `~` or `+`; the only at-rules are `@media`, `@keyframes` (named `<module id>-...`) and a font `@import`. A replay's own page wears the same class and sheet, without your layout.
+- It may not fetch anything or lay anything over the window. Fonts come from the `@fontsource` packages the app already has (`package.json`).
+
 ## What a module can and cannot do
 
 A module gets its own database tables and only what its manifest asks for. The Modules page lists this before you switch it on. Every host enforces the same limits:
@@ -27,7 +39,7 @@ A module gets its own database tables and only what its manifest asks for. The M
 | Keeps its own tables and settings | Read songs, playlists, replays and play history (never change them) |
 | Reads the station's name and looks | Add songs and playlists, or take songs off the air |
 | Answers under its own address | Add songs to what plays next; bring people into live voice |
-| Draws in its own places on screen | See account names, or act as any account |
+| Draws in its own places on screen (a design: the whole public page) | See account names, or act as any account |
 | | Change what the Auto-DJ picks, or stop some visitors from listening |
 | | Connect to the sites it names, or to addresses you type |
 

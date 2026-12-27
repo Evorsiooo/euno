@@ -1,12 +1,16 @@
 import { DEFAULT_HOME_BLOCKS, DEFAULT_THEME_CHOICE, DEFAULT_TYPE_CHOICE, MAX_HOME_LINKS, THEME_CHOICES, TYPE_CHOICES, oklchToHex, themeProblems } from "../../core";
 import { z } from "zod";
-import { defineGroup, type SettingsGroup, type GroupValues } from "./fields";
+import { defineGroup, text, type SettingsGroup, type GroupValues } from "./fields";
 import { choice, homeBlocks, linkList, themeColors } from "./fieldsMore";
+
+const DEFAULT_DESIGN = "design-stage";
 
 const APPEARANCE_FIELDS = {
   colors: themeColors(),
   themeDefault: choice(DEFAULT_THEME_CHOICE, THEME_CHOICES),
   typePreset: choice(DEFAULT_TYPE_CHOICE, TYPE_CHOICES),
+  // The id of a design module. One that is not in this version shows the first design there is.
+  design: text(DEFAULT_DESIGN, 1, 40),
 };
 
 const appearance = defineGroup("appearance", "public", APPEARANCE_FIELDS, (v) => themeProblems(v.colors).length === 0);

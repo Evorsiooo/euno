@@ -361,8 +361,19 @@ The listener's side is a radio station's site, not the admin with fewer buttons.
 
 1. **Listen now.** The first screen is the stage, with Play in its middle.
 2. **What is this, and is someone live?** The song is the largest words on the page; a live DJ gets a full-width red strip on the stage.
-3. **What is on later?** Up next, then a day-by-day lineup with the time first. A week grid is a second view for wide screens.
+3. **What is on later?** A day-by-day lineup with the time first. "Up next" above it is off unless the station turns it on, so shows are not named twice. A week grid is a second view for wide screens.
 4. **What did I miss?** Recently played, then Replays with the date and DJ easy to scan.
+
+**Designs.** The page is laid out by a design, a module the owner picks under Appearance (modules/README.md). Each has a language of its own (type, shape, colour, pictures, density, motion), not only another layout, and each follows a real station's site, looked at 2026-12-27. A new one is judged side by side with the others: if two could pass as one product, it is not done.
+
+| Design | Follows | What marks it |
+|---|---|---|
+| Stage (shipped default) | FIP | a field of the accent, centred player on a turning record, rounded, calm |
+| Night line | Radio Alhara | always black, monospace, the day on one line, glowing Play, no pictures |
+| Listings | NTS, Worldwide FM | black on white, square, condensed capitals, wall-to-wall pictures, a running band |
+| Desktop | Poolsuite | retro windows, pixel lettering, bevels, a dock |
+
+The station's name, logo and accent carry over to all of them; a design may bring its own other colours and fonts (bundled, never fetched from elsewhere). Every design keeps: one page, no menu bar, the corner button, Play on a phone's first screen, the schedule and replays, red for live only, and readable contrast. The rules below that name the stage, centring and bands describe Stage.
 
 Rules:
 

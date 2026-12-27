@@ -16,6 +16,12 @@
     </style>
     <script>
       if (location.pathname === "/embed") document.documentElement.dataset.embedPending = "";
+      else {
+        // The first paint waits for the station's name and colours, so they are asked for while the app downloads.
+        // The app takes this answer over (entities/station). Not a preload: Safari would fetch it a second time.
+        window.eunoStationRead = fetch("/api/station-settings", { credentials: "same-origin" });
+        window.eunoStationRead.catch(function () {});
+      }
     </script>
   </head>
   <body class="bg-canvas font-sans text-body text-fg">

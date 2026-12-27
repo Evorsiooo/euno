@@ -9,6 +9,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { transform } from "esbuild";
+import postcss from "postcss";
 import ts from "typescript";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -82,6 +83,60 @@ function readManifest(folder, id, problem) {
   if (!Array.isArray(manifest.needs) || !manifest.needs.every((need) => NEEDS.has(need))) problem("manifest.ts", `"needs" must list only: ${[...NEEDS].join(", ")}`);
   if (!(manifest.connects ?? []).every((host) => host === "*" || /^[a-z0-9.-]+\.[a-z]{2,}$/.test(host))) problem("manifest.ts", '"connects" takes host names, or "*"');
   return manifest;
+}
+
+/** The fonts a design's style sheet may bring in: bundled with the app, so a visitor's browser asks nobody else. */
+const FONT_IMPORT = /^"@fontsource(-variable)?\/[a-z0-9-]+\/[a-z0-9-]+\.css"$/;
+/** Ways a style sheet can name something to fetch. */
+const FETCHES = /url\s*\(|image-set\s*\(|image\s*\(|cross-fade\s*\(|src\s*\(|expression\s*\(|:\s*\/\/|["']\s*\/\//i;
+const PLACES = new Set(["static", "relative", "absolute", "sticky"]);
+
+/** A rule reaches only the design's own page: its root or what is inside it, or the page's own root while that root is on it. */
+function ownSelector(selector, root) {
+  if (selector === `:root:has(${root})`) return true;
+  // A sibling of the root is outside it.
+  if (/[~+]/.test(selector)) return false;
+  return [root, `:root[data-lighter] ${root}`].some((start) => selector === start || [" ", ":", ".", ">"].some((next) => selector.startsWith(start + next)));
+}
+
+function checkRule(rule, root, say) {
+  if (rule.parent.type === "rule") return say("may not nest one rule in another");
+  if (rule.parent.type === "atrule" && rule.parent.name === "keyframes") return;
+  for (const selector of rule.selectors) if (!ownSelector(selector.replace(/\s+/g, " ").trim(), root)) say(`the rule "${selector.trim()}" must start with ${root}`);
+}
+
+function checkAtRule(rule, id, say) {
+  if (rule.name === "media") return;
+  // Animation names are shared by the whole app, so a design's carry its own.
+  if (rule.name === "keyframes") return rule.params.startsWith(`${id}-`) ? undefined : say(`name the animation "${rule.params}" starting with ${id}-`);
+  if (rule.name !== "import" || !FONT_IMPORT.test(rule.params)) say(`may only import a bundled font and use @media and @keyframes, not: @${rule.name} ${rule.params}`);
+}
+
+function checkDeclaration({ prop, value }, say) {
+  if (FETCHES.test(value)) say("may not fetch anything");
+  if (prop.toLowerCase() === "position" && !PLACES.has(value.trim().toLowerCase())) say("may not place things over the page");
+}
+
+/**
+ * A design styles the whole public page, so its sheet is held to that page. It is read as CSS, not as text, so comments and
+ * strings cannot hide a rule.
+ */
+function checkStyles(file, { folder, manifest, problem }) {
+  const say = (what) => problem(file, what);
+  const root = `.${manifest.id}`;
+  const text = readFileSync(path.join(folder, file), "utf8");
+  // An escape spells a word another way, and a browser ends a string at a line break where this reader would not.
+  if (text.includes("\\")) say("may not use escapes");
+  if (/"[^"\n\r\f]*[\n\r\f]|'[^'\n\r\f]*[\n\r\f]/.test(text.replace(/\/\*[\s\S]*?\*\/|"[^"\n\r\f]*"|'[^'\n\r\f]*'/g, ""))) say("may not break a line inside quotes");
+  let sheet;
+  try {
+    sheet = postcss.parse(text);
+  } catch {
+    return say("cannot be read as CSS");
+  }
+  sheet.walkRules((rule) => checkRule(rule, root, say));
+  sheet.walkAtRules((rule) => checkAtRule(rule, manifest.id, say));
+  sheet.walkDecls((declaration) => checkDeclaration(declaration, say));
 }
 
 const inBrowserPart = (file) => /^(ui|model)(\/|$)/.test(file);
@@ -220,6 +275,10 @@ for (const id of folders) {
   }
   for (const file of filesIn(folder)) {
     if (file.endsWith(".md")) continue;
+    if (file === "ui/design.css" && manifest.uiSlots?.some((slot) => slot.slotId === "public.design")) {
+      checkStyles(file, { folder, manifest, problem });
+      continue;
+    }
     if (!/\.tsx?$/.test(file)) {
       problem(file, "only TypeScript and Markdown files belong in a module");
       continue;

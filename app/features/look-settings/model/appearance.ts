@@ -17,7 +17,7 @@ import {
 import { colorsFromAnswer } from "../../../entities/station/colors";
 import { field } from "../../../entities/session/json";
 
-export type Appearance = { readonly colors: ThemeColors; readonly themeDefault: ThemeChoice; readonly typePreset: TypeChoice };
+export type Appearance = { readonly colors: ThemeColors; readonly themeDefault: ThemeChoice; readonly typePreset: TypeChoice; readonly design: string };
 
 export const THEME_LABELS: Readonly<Record<ThemeChoice, string>> = { system: "Follow the device", light: "Light", dark: "Dark" };
 export const TYPE_ABOUT: Readonly<Record<TypeChoice, string>> = {
@@ -48,8 +48,9 @@ export function appearanceFromSettings(settings: unknown): Appearance | null {
   const colors = field(settings, "colors");
   const theme = THEME_CHOICES.find((choice) => choice === field(settings, "themeDefault"));
   const typePreset = TYPE_CHOICES.find((choice) => choice === field(settings, "typePreset"));
-  if (typeof colors !== "object" || colors === null || theme === undefined || typePreset === undefined) return null;
-  return { colors: colorsFromAnswer(colors), themeDefault: theme, typePreset };
+  const design = field(settings, "design");
+  if (typeof design !== "string" || typeof colors !== "object" || colors === null || theme === undefined || typePreset === undefined) return null;
+  return { colors: colorsFromAnswer(colors), themeDefault: theme, typePreset, design };
 }
 
 /** Changes one colour; `null` puts the built-in one back. A colour equal to the built-in one is not stored. */
