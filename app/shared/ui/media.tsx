@@ -48,10 +48,10 @@ export function Box({ className, children }: { className?: string; children: Rea
 }
 
 /** A person as a round initial, ringed while they talk. In a table row it is small, outlined and two letters. */
-export function Avatar({ name, talking = false, small = false }: { name: string; talking?: boolean; small?: boolean }) {
+export function Avatar({ name, talking = false, small = false, pictureUrl }: { name: string; talking?: boolean; small?: boolean; pictureUrl?: string | undefined }) {
   return (
     <span aria-hidden="true" className={cx("flex shrink-0 items-center justify-center rounded-pill bg-surface-muted font-semibold uppercase", small ? "size-8 border border-line text-caption text-fg-muted" : "size-10", talking && "ring-2 ring-synced ring-offset-2 ring-offset-surface")}>
-      {name.slice(0, small ? 2 : 1)}
+      {pictureUrl === undefined ? name.slice(0, small ? 2 : 1) : <img src={pictureUrl} alt="" className="size-full rounded-pill object-cover" />}
     </span>
   );
 }

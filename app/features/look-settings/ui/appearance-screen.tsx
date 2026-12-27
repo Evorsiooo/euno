@@ -85,7 +85,7 @@ function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults:
         {defaults === null ? null : <ResetDefaults page="appearance" onReset={() => change(defaults)} />}
         <SaveBar result={result} dirty={saved.dirty(draft)} saving={saving} blocked={!readable} {...(readable ? {} : { describedBy: "theme-problems" })} onDiscard={() => change(saved.baseline)} />
       </form>
-      <aside className="min-w-0 desktop:sticky desktop:top-below-bar desktop:w-90 desktop:shrink-0">
+      <aside aria-label="Preview" className="min-w-0 desktop:sticky desktop:top-below-bar desktop:w-90 desktop:shrink-0">
         <HomePreview look={draft} mode={mode} />
       </aside>
     </div>

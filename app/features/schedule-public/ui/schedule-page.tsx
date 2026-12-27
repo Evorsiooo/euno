@@ -39,7 +39,7 @@ function ShowRow({ show, day, today, nowMs, timeZone }: { show: PublicShow; day:
       <span className="shrink-0 basis-full font-display text-title font-bold tabular-nums tablet:w-32 tablet:basis-auto">{timeText(show, timeZone, day)}</span>
       <span className="flex min-w-0 flex-1 basis-40 flex-col items-start gap-1">
         <span className="font-display text-title font-bold break-anywhere">{show.title}</span>
-        {onNow ? <StatusBadge signal="on-air" className="whitespace-nowrap">On now</StatusBadge> : null}
+        {onNow ? <StatusBadge signal="synced" icon="on-air" className="whitespace-nowrap">On now</StatusBadge> : null}
         {show.hosts.length === 0 ? null : <span className="font-semibold break-anywhere text-fg-muted">With {show.hosts.join(", ")}</span>}
         {show.description === "" ? null : <span className="break-anywhere">{show.description}</span>}
       </span>
@@ -50,7 +50,7 @@ function ShowRow({ show, day, today, nowMs, timeZone }: { show: PublicShow; day:
 
 function DayShows({ day, today, nowMs, timeZone }: { day: Day; today: boolean; nowMs: number; timeZone: string }) {
   return (
-    <section id={dayId(day.day)} tabIndex={-1} aria-label={label(day.day, "long")} className="flex min-w-0 scroll-mt-20 flex-col">
+    <section id={dayId(day.day)} tabIndex={-1} aria-label={label(day.day, "long")} className="flex min-w-0 flex-col">
       <h2 className="sticky top-under-onair z-1 min-w-0 border-b-2 border-fg bg-canvas py-2 font-display text-title font-bold break-anywhere tablet:top-below-bar">
         {today ? "Today · " : ""}
         {label(day.day, "long")}

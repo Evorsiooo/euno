@@ -70,14 +70,18 @@ export function NowHero({ read, retry, play, cardRef, onOpen }: NowHeroProps) {
           Try again.
         </ErrorState>
       ) : (
-        <div ref={cardRef} className="flex min-w-0 flex-col gap-5 tablet:flex-row tablet:items-end tablet:gap-10">
+        <div className="flex min-w-0 flex-col gap-5 tablet:flex-row tablet:items-end tablet:gap-10">
           <div className="sleeve relative min-w-0">
             <Artwork url={read.value.coverUrl} seed={read.value.title ?? "off air"} className="w-full rounded-surface" />
-            {read.value.offAir ? null : <div className="absolute right-3 bottom-3 rounded-pill shadow-overlay">{play}</div>}
+            {read.value.offAir ? null : (
+              <div ref={cardRef} className="absolute right-3 bottom-3 rounded-pill shadow-overlay">
+                {play}
+              </div>
+            )}
           </div>
           <div className="flex min-w-0 flex-1 flex-col items-start gap-5">
             <h2 className="flex min-w-0 items-center gap-2 text-label font-bold uppercase">
-              <span aria-hidden="true" className={cx("size-2.5 shrink-0 rounded-pill", read.value.offAir ? "bg-line-strong" : "bg-on-air")} />
+              <span aria-hidden="true" className={cx("size-2.5 shrink-0 rounded-pill", read.value.offAir ? "bg-line-strong" : "bg-accent")} />
               Now playing
             </h2>
             {read.value.offAir || onOpen === undefined ? (

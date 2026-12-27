@@ -39,7 +39,7 @@ function tellBar(track: { title: string | null; artist: string | null; coverUrl:
   setPagePreview(track === null || track.title === null ? null : { title: track.title, artist: track.artist ?? "", album: "", coverUrl: track.coverUrl });
 }
 
-/** Tells the bar whether the Now playing card can be seen. */
+/** Tells the bar whether Home's own Play can be seen. */
 function watchCard(card: HTMLElement | null) {
   if (card === null) return;
   setCardInSight(true);

@@ -32,21 +32,21 @@ test.describe("account menu", () => {
     await expect(menu(page).getByRole("link", { name: "Sign in" })).toBeVisible();
   });
 
-  for (const [role, shells] of [["admin", ["Public site", "Studio"]], ["dj", ["Public site"]]] as const) {
-    test(`a ${role} sees the name, the role and only the other shells the role may open`, async ({ page }) => {
+  for (const role of ["admin", "dj"] as const) {
+    test(`a ${role} sees the name, the role and the way back to the public site`, async ({ page }) => {
       await signedIn(page, role);
       await openPage(page, role === "admin" ? "/admin" : "/studio", { width: 1280 }, "light");
       await expect(menu(page)).toContainText("anna");
       for (const label of ["Public site", "Studio", "Admin"]) {
-        await expect(menu(page).getByRole("link", { name: label })).toHaveCount(shells.includes(label as never) ? 1 : 0);
+        await expect(menu(page).getByRole("link", { name: label })).toHaveCount(label === "Public site" ? 1 : 0);
       }
     });
   }
 
-  test("a listener's footer offers Change password and Sign out, and no other shell", async ({ page }) => {
+  test("a listener's footer offers Your settings and Sign out, and no panel", async ({ page }) => {
     await signedIn(page, "listener");
     await openPage(page, "/", { width: 1280 }, "light");
-    await expect(menu(page).getByRole("button", { name: "Change password" })).toBeVisible();
+    await expect(menu(page).getByRole("button", { name: "Your settings" })).toBeVisible();
     await expect(menu(page).getByRole("button", { name: "Sign out" })).toBeVisible();
     await expect(menu(page).getByRole("link")).toHaveCount(0);
   });
@@ -78,7 +78,7 @@ test.describe("account menu", () => {
     await page.getByRole("button", { name: "Open menu" }).click();
     const drawer = page.getByRole("dialog");
     await expect(drawer.getByRole("navigation", { name: "Account" })).toContainText("anna");
-    await drawer.getByRole("link", { name: "Studio" }).click();
+    await drawer.getByRole("link", { name: "Live" }).click();
     await expect(page).toHaveURL(/\/studio$/);
     await expect(drawer).toHaveCount(0);
   });
@@ -96,7 +96,7 @@ test.describe("account menu", () => {
     expect(calls).toEqual([]);
   });
 
-  test("the Public menu shows the other shells and Sign out, not the whole menu", async ({ page }) => {
+  test("the Public menu shows the way into the panel and Sign out, not the whole menu", async ({ page }) => {
     await signedIn(page, "dj");
     await openPage(page, "/", { width: 375 }, "light");
     await page.getByRole("button", { name: "Open menu" }).click();
@@ -110,8 +110,8 @@ test.describe("account menu", () => {
 test.describe("change password", () => {
   async function openDialog(page: Page) {
     await openPage(page, "/admin", { width: 1280 }, "light");
-    await menu(page).getByRole("button", { name: "Change password" }).click();
-    return page.getByRole("dialog");
+    await menu(page).getByRole("button", { name: "Your settings" }).click();
+    return page.getByRole("dialog", { name: "Your settings" });
   }
 
   test("shows the length rule, sends both passwords and confirms", async ({ page }) => {
@@ -169,17 +169,28 @@ test.describe("change password", () => {
     expect(count).toBe(1);
     await dialog.getByRole("button", { name: "Close" }).click();
     const again = await (async () => {
-      await menu(page).getByRole("button", { name: "Change password" }).click();
+      await menu(page).getByRole("button", { name: "Your settings" }).click();
       return page.getByRole("dialog");
     })();
     await expect(again.getByLabel("Current password", { exact: true })).toHaveValue("");
   });
 
+  test("light or dark chosen here is kept on the device", async ({ page }) => {
+    await signedIn(page, "admin");
+    const dialog = await openDialog(page);
+    await dialog.getByRole("radio", { name: "Dark" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  });
+
   test("a person signed in from another site has no Change password", async ({ page }) => {
     await signedIn(page, "admin", null);
     await openPage(page, "/admin", { width: 1280 }, "light");
-    await expect(menu(page).getByRole("button", { name: "Sign out" })).toBeVisible();
-    await expect(menu(page).getByRole("button", { name: "Change password" })).toHaveCount(0);
+    await menu(page).getByRole("button", { name: "Your settings" }).click();
+    const dialog = page.getByRole("dialog", { name: "Your settings" });
+    await expect(dialog.getByRole("radiogroup", { name: "Light or dark" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Change password" })).toHaveCount(0);
   });
 });
 

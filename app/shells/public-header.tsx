@@ -38,16 +38,16 @@ export function PublicHeader({ brand, menu, pathname, menuButton, account }: Pro
   return (
     <header className="z-2 min-w-0 border-b border-line bg-side tablet:sticky tablet:top-under-onair">
       <div className="mx-auto flex max-w-270 min-w-0 flex-wrap items-center gap-x-3 px-2 tablet:gap-x-8 tablet:px-8">
-        <div data-testid="brand-row" className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 tablet:flex-none tablet:px-0">
+        <div data-testid="brand-row" className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 tablet:max-w-64 tablet:flex-none tablet:px-0">
           {brand}
         </div>
         <div className="tablet:hidden">{menuButton}</div>
-        <nav aria-label="Main" className="order-last flex min-w-0 basis-full flex-wrap items-center tablet:order-none tablet:flex-1 tablet:basis-0">
+        <nav aria-label="Main" className="order-last flex min-w-0 basis-full flex-wrap items-center tablet:order-none tablet:flex-none tablet:basis-auto">
           {menu.map((entry) => (
             <Tab key={entry.id} path={entry.path} label={entry.label} current={pathname === entry.path || pathname.startsWith(`${entry.path}/`)} />
           ))}
         </nav>
-        <div className="hidden min-w-0 tablet:block">{account}</div>
+        <div className="ml-auto hidden min-w-0 tablet:block">{account}</div>
       </div>
     </header>
   );

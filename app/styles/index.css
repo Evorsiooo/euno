@@ -11,6 +11,12 @@
     scroll-padding-bottom: 9rem;
   }
 
+  @media (width >= 48rem) {
+    html:has([data-shell="public"]) {
+      scroll-padding-top: var(--spacing-bar);
+    }
+  }
+
   :root {
     color-scheme: light dark;
 
@@ -330,15 +336,22 @@
   display: none !important;
 }
 
-/* The sleeve on the public Home: a wide strip on a phone, never so tall that Play and the song's name fall below the
-   screen; a square beside the name from tablet width. */
+/* The sleeve of what is on air. On a phone's Home it is a wide strip, never so tall that Play and the song's name fall
+   below the screen; a real cover is shown whole inside it. From tablet width it is a square beside the name. In Now
+   playing it is always a square. */
 .sleeve {
+  width: min(100%, 42svh);
+}
+
+section .sleeve {
   width: 100%;
 }
 
-.sleeve > :first-child {
+section .sleeve > :first-child {
   aspect-ratio: 4 / 3;
-  max-height: 32svh;
+  max-height: max(10rem, 32svh);
+  object-fit: contain;
+  background-color: var(--color-surface-muted);
 }
 
 @media (width >= 48rem) {

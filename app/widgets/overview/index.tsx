@@ -84,7 +84,7 @@ function OnAir({ go, onNavigate }: ListsProps) {
   });
   const host = useLiveHost(read.status === "ready" ? read.value.title : null);
   return (
-    <List title="On air" action={go("Open Studio", "/studio")} read={read} retry={retry}>
+    <List title="On air" action={go("Open Live", "/studio")} read={read} retry={retry}>
       {(now) => (now.offAir && host === null ? <Quiet>Nothing is on air.</Quiet> : <Row link={opens("/studio", onNavigate)} lead={<Cover url={now.coverUrl} />} title={now.title ?? "Playing now"} detail={onAirDetail(now, host)} />)}
     </List>
   );

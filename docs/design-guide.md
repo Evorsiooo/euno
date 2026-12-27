@@ -25,7 +25,14 @@ These come before everything below. Euno's Studio and Admin follow a station adm
 | Table | many rows to scan, filter and act on | edge-to-edge table under the page bar; filters in the bar; a strip for selected rows; editing in the column or the side panel |
 | Calendar | anything placed in time | the grid fills the screen |
 | Overview | "what needs me" | one centred column of short titled lists, each row a link to the screen that handles it |
-| Settings | values to change | sub-menu column, a 720 px column of sections, a save bar |
+| Settings | values to change | sub-menu column grouped under headings, a 720 px column of boxed sections, a save bar |
+
+**Hierarchy (the owner, 2026-12-26).** A person must see at a glance what is a title, what is a control and what belongs together:
+- menu group headings are bold capitals with a line above, never looking like an entry;
+- on settings pages each part is one box (`Section`) with a ruled title row;
+- rarely changed detail folds under an arrow row (`Fold`);
+- a choice among a few ready-made things is a row of cards with a tick (`ChoiceCard`), not radio buttons or a drop-down;
+- one thing is shown one way everywhere.
 
 **What every screen does**
 - **Work stays on one screen.** What a person uses again and again is visible, not behind a button. Adding songs during a show is a column, not a dialog. Dialogs ask yes or no; the side panel creates.
@@ -34,7 +41,7 @@ These come before everything below. Euno's Studio and Admin follow a station adm
 - **Rows act in place:** picture, text, a line under it, icon buttons at the end, each with a name that says what it acts on.
 - **A change shows at once.** A confirmation only for what cannot be taken back.
 
-**Public pages** follow the same rules, with these shapes: Home is an overview (tagline, then titled boxes in one centred column, `Group`, `Rows`, `Row`), Schedule is a calendar, a list of past shows is a table or an overview list. A line either runs the whole width of its area or is the edge of a box; it never stops part way. Public controls keep the 44 px size.
+**Public pages** are the station's own site and do not use these page shapes: see [section 12](#12-the-public-site). Public controls keep the 44 px size.
 
 **Character.** A screen with only words and hairlines is unfinished. Use what the reference uses:
 - cover art wherever a song or show appears, with a note tile when there is none;
@@ -152,11 +159,11 @@ Targets are WCAG 2.2 Level AA unless noted ([W3C WCAG 2.2 Understanding pages](h
 ## 6. Mobile-first and layout
 
 - **Touch sizes.** The sources differ, so Euno uses the largest sensible one (Euno choice): primary controls 48 CSS px, other controls at least 44, never below 24, and 8 px or more between neighbours. Sources: Apple's default 44 pt and minimum 28 pt ([Apple HIG](https://developer.apple.com/design/human-interface-guidelines/accessibility.md)); Google 48 dp with 8 dp spacing ([Android help](https://support.google.com/accessibility/android/answer/7101858)); web.dev about 48 px ([web.dev](https://web.dev/articles/accessible-tap-targets)); NN/g at least 1 cm by 1 cm ([NN/g](https://www.nngroup.com/articles/touch-target-size/)). Play, go live and end broadcast are primary actions.
-- **Compact Admin and Studio** (a technical choice, following the reference admin panel's sizes; Studio added 2026-12-22): in the Admin and Studio shells with a mouse or trackpad (`pointer: fine`), controls are 36 px (32 for menu entries and filter tabs), the main action 40 px, body and tables 14 px, labels 13 px, help text 12 px. Touch screens and every other shell keep the sizes above.
+- **Compact with a mouse** (a technical choice, following the reference admin panel's sizes; Studio added 2026-12-22): in the Admin and Studio shells with a mouse or trackpad (`pointer: fine`), controls are 36 px (32 for menu entries and filter tabs), the main action 40 px. Text is the same size in every shell, Public included (body and tables 14 px, labels 13 px, help text 12 px; the owner, 2026-12-26: text must not differ between the panel and the public pages for no reason). Public controls and every touch screen keep the larger sizes above.
 - **Mobile-first is a start, not the whole job.** A study of 179 users on six sites found that mobile patterns copied to desktop (hidden menus, icon-only search) hurt desktop navigation; keep content and features the same but design each width on purpose ([NN/g](https://www.nngroup.com/articles/mobile-first-not-mobile-only/); one study, so moderate confidence). The Studio and Admin screens must get a real desktop layout, not a stretched phone layout.
 - **Viewport units.** `100vh` equals the large viewport and can hide content behind mobile browser bars. `dvh` fits the visible area but may resize while scrolling; `svh` is the safe small size ([MDN, length units](https://developer.mozilla.org/en-US/docs/Web/CSS/length)). Use `dvh` for shells, and test while scrolling.
 - **Safe areas.** Pad fixed bars with `env(safe-area-inset-bottom)` ([MDN, env()](https://developer.mozilla.org/en-US/docs/Web/CSS/env)). Whether `viewport-fit=cover` is needed for it to take effect is UNKNOWN here (not on that page); check on a real notched phone.
-- **Scrollbars.** `scrollbar-gutter: stable` stops layout shifts when a scrollbar appears; it does nothing with overlay scrollbars. Euno sets it only from tablet width (48 rem) up, because on a narrow desktop window it leaves a blank band at the right edge (found in the Phase 3 build) ([MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/scrollbar-gutter)).
+- **Scrollbars.** No `scrollbar-gutter` is reserved: it left an empty strip at the right edge (the owner, 2026-12-26). A page that grows long may shift by the width of a classic scrollbar.
 - **Changing numbers** (clock, BPM, listener count): `font-variant-numeric: tabular-nums`, which only works if the chosen font has the feature ([MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/font-variant-numeric)). Check the font.
 - **Type size.** Body text 16 px (INFERRED; [NN/g suggests about 14 to 16 px](https://www.nngroup.com/articles/visual-hierarchy-ux-definition/) for body on the web), 14 px for help text. Compact Admin and Studio (above) are smaller. Text must stay enlargeable by 200% ([Apple HIG](https://developer.apple.com/design/human-interface-guidelines/accessibility.md)).
 - **Hover** never carries essential actions (also a repo rule). Offer a button for any swipe or gesture ([Apple HIG](https://developer.apple.com/design/human-interface-guidelines/accessibility.md)).
@@ -285,14 +292,14 @@ What exists in `app/` and why. The files are the source of truth; this section e
 
 **Colours.** Written in oklch with `light-dark()`, so each token has a light and a dark value in one line and the page follows the system setting; `data-theme="light"` or `"dark"` on `<html>` forces one. `light-dark()` needs Chrome 123, Safari 17.5 or Firefox 120 ([MDN compatibility data](https://github.com/mdn/browser-compat-data/blob/main/css/types/color.json), VERIFIED 2026-12-23), newer than the oldest browsers Tailwind 4 supports (Chrome 111, Safari 16.4, Firefox 128; [Tailwind](https://tailwindcss.com/docs/compatibility), VERIFIED 2026-12-23). The production build therefore rewrites it into plain custom properties (`build.cssTarget` in `vite.config.ts`, Lightning CSS), so those browsers get the same colours; CI fails if the built CSS still contains it. Not tried on a real old browser. The dev server serves it as written.
 
-**Accent: leaf green, oklch hue 135, chroma 0.165 (about `#7bc14e`; picked by the owner on 2026-12-21).** An earlier mint-leaning green (hue 150) was rejected as clashing with the warm greys. It is a fill for the one main action per screen (Add tracks, Play) and the bar on the current menu entry, never text; checked switches, progress bars and the current tab use the ink colour so they keep 3:1 against the page. Because the accent is green, the "synced" signal is blue, so the two never mean the same thing. These values are the built-in theme; a station's Appearance settings replace them (ux-spec section 2). The Admin side menu is a step darker than the Studio's, and both carry a label saying which is which.
+**Accent: leaf green, oklch hue 135, chroma 0.165 (about `#7bc14e`; picked by the owner on 2026-12-21).** An earlier mint-leaning green (hue 150) was rejected as clashing with the warm greys. It is a fill for the one main action per screen (Add tracks, Play) and the bar on the current menu entry, never text; checked switches, progress bars and the current tab use the ink colour so they keep 3:1 against the page. Because the accent is green, the "synced" signal is blue, so the two never mean the same thing. These values are the built-in theme; a station's Appearance settings replace them (ux-spec section 2). Studio and Admin are one menu with one look (2026-12-26).
 
 **The look: a station admin panel used as the visual reference (the owner, 2026-12-12 and 2026-12-21).** Its layouts and components are followed, not only its colours; where Euno needs something the reference lacks, it is made in the same style. The patterns:
 - Side menu 220 px with named groups; a bar on the current entry. A page with sub-pages (Settings) shows them in a second column inside the page.
 - A page bar (56 px when compact, 72 px otherwise): title, filters and search, the one main button at the far end. Below desktop width (1280 px) the filters take a second row.
 - Lists are edge-to-edge tables with fixed columns, a header that stays under the page bar, 44 px rows that open on click, and no sideways scroll (less important columns hide, and their content moves under the first column).
 - Selecting rows shows a strip with the actions for them. Editing a track happens in a column beside the list (in place of the list on a narrow window). Creating and managing happens in a panel from the right edge with head, scrolling body and foot. Only confirmations are centred dialogs.
-- Settings are a 720 px column of sections divided by thin lines.
+- Settings are a 720 px column of boxed sections (2026-12-26, replacing sections divided by thin lines).
 
 Its weak points are not copied: faint text under 4.5:1 contrast, inputs with no outline, 14 px inputs on touch screens, icon buttons with no name, clickable rows with no keyboard way in, yellow as the selection or meter colour, raw hex colours. The accent fill on the primary button is about 2:1 against the page (VERIFIED by calculation), so, like the button outline `edge`, it relies on the button label to identify it and is not an outline-contrast pass; the test does not claim it is.
 
@@ -335,5 +342,6 @@ Rules:
 - **No photos needed.** Many stations have no cover art and no show pictures. Anything without a picture gets Euno's own artwork (`shared/ui/station-art.tsx`: rings and level bars drawn from the name, in theme colours), so a page never looks empty or broken.
 - **Theme colours only**, so every theme and owner colour works.
 - **Type and shape:** large display headings on an open page (no page bar, no boxed panels), heavy rules over sections, a round Play. Public blocks are in `shared/ui/public-page.tsx`; Studio and Admin keep sections 1 to 11.
-- **Three pages, always in sight:** Home, Schedule and Replays are never hidden in a menu.
+- **Three pages in the header:** Home, Schedule and Replays are never hidden in a menu.
+- **Red means live.** Only a live DJ is red.
 

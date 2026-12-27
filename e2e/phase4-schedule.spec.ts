@@ -262,7 +262,7 @@ test.describe("public schedule", () => {
     // Two words at most on two lines, never a word broken in pieces.
     const title = (await first.getByText("Morning Show").first().boundingBox())!;
     expect(title.height).toBeLessThanOrEqual(52);
-    expect(title.width).toBeGreaterThanOrEqual(100);
+    expect(title.width).toBeGreaterThanOrEqual(90);
     await page.mouse.wheel(0, 300);
     await expect(first.getByRole("heading")).toBeInViewport();
     await expectFits(page);

@@ -54,7 +54,7 @@ function Test({ state, onTest }: { state: TestState | undefined; onTest: () => v
 /** One storage in one box: how full it is first, then its settings, then what can be done with it. */
 function TargetBlock({ target, children }: { target: Target; children?: ReactNode }) {
   return (
-    <Section title={target.name ?? "This server"} aside={stateOf(target)}>
+    <Section title={target.name ?? "This server"} description={target.name === null ? "Set up together with your server." : "A storage you added (S3-compatible)."} aside={stateOf(target)}>
       <div className="flex min-w-0 flex-col gap-1">
         <p className="break-anywhere">
           {sizeText(target.usedBytes)} used of {sizeText(target.softCapBytes)}, estimated by Euno.

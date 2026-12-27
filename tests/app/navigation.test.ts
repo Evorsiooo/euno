@@ -9,6 +9,7 @@ import {
   MODULE_SLOT_HOSTS,
   NAVIGATION,
   routePath,
+  staffMenu,
   TOP_LEVEL_CAP,
   type ShellId,
 } from "../../app/navigation/registry";
@@ -44,16 +45,21 @@ describe("closed navigation registry", () => {
       "Station",
       "Appearance",
       "Homepage",
-      "Storage",
       "Voice",
       "Studio defaults",
-      "Limits and usage",
       "Rotation",
+      "Storage",
+      "Limits and usage",
+      "Modules",
+      "Updates",
       "Advanced",
       "Audit log",
-      "Updates",
-      "Modules",
     ]);
+  });
+
+  it("gives DJs the Studio pages only, and admins everything in one menu", () => {
+    expect(staffMenu(false, new Set()).map((e) => e.label)).toEqual(["Live", "Audio check", "Replays"]);
+    expect(staffMenu(true, new Set()).map((e) => e.label)).toEqual(["Overview", "Live", "Audio check", "Replays", "Library", "Playlists", "Schedule", "DJs and users", "History", "Settings"]);
   });
 
   it("has no duplicate or malformed paths and no orphan route", () => {

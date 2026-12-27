@@ -167,7 +167,7 @@
     --spacing-bar: 3.5rem;
   }
 
-  /* Controls are smaller only where the work is done; public pages keep theirs, except in the side menu. */
+  /* Controls are smaller only where the work is done; public pages keep theirs. */
   :root:has([data-shell="admin"], [data-shell="studio"]) {
     --spacing-touch: 2.25rem;
     --spacing-touch-small: 2rem;
