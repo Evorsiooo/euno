@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { bytesFromGb, gbText } from "../../../entities/storage/size";
-import { SheetGuide } from "../../../entities/guides/guide";
+import { Explained, Guided, type GuidePiece } from "../../../entities/guides/guide";
 import { CopyBlock } from "../../../entities/markdown/markdown";
 import type { Target } from "../../../entities/storage/targets";
 import { Button } from "../../../shared/ui/button";
@@ -127,6 +127,8 @@ function Fields({ keys, form, onChange }: { keys: readonly FieldKey[]; form: Rec
   ));
 }
 
+const pieces = (...parts: string[]): GuidePiece[] => parts.map((part) => ({ title: "Add storage for your music", part }));
+
 function Step({ title, children }: { title: string; children: ReactNode }) {
   return (
     <fieldset className="flex min-w-0 flex-col gap-3 border-t border-line pt-4">
@@ -164,11 +166,15 @@ export function AddStorage({ open, onOpenChange, onAdded }: { open: boolean; onO
     }
   };
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title="Add storage" description="Any S3-compatible storage. New uploads move to it when the ones before it are full." closeLabel="Close" aside={<SheetGuide titles={["Add storage for your music"]} />}>
-      <form onSubmit={(event) => void submit(event)} noValidate aria-label="Add storage" className="flex min-w-0 flex-col gap-4">
+    <Dialog open={open} onOpenChange={onOpenChange} title="Add storage" description="Any S3-compatible storage. New uploads move to it when the ones before it are full." closeLabel="Close" place="wide">
+      <Guided>
+      <form onSubmit={(event) => void submit(event)} noValidate aria-label="Add storage" className="guide-wide flex min-w-0 flex-col gap-4">
+        <Explained name="getting the bucket ready" pieces={pieces("1. Make a bucket", "2. Give it a public address", "3. Let your station use it")}>
         <Step title="1. Get the bucket ready">
           <BucketRule />
         </Step>
+        </Explained>
+        <Explained name="where the storage is" pieces={pieces("5. Add it to your station")}>
         <Step title="2. Where it is">
           <div role="radiogroup" aria-label="Kind of storage" className="grid min-w-0 grid-cols-1 gap-2 tablet:grid-cols-2">
             <ChoiceCard name="add-kind" title="Cloudflare R2" checked={kind === "r2"} onChange={() => (writer.clear(), setKind("r2"))} />
@@ -176,9 +182,12 @@ export function AddStorage({ open, onOpenChange, onAdded }: { open: boolean; onO
           </div>
           <Fields keys={WHERE[kind]} form={form} onChange={change} />
         </Step>
+        </Explained>
+        <Explained name="the key" pieces={pieces("4. Make a key")}>
         <Step title="3. Its key">
           <Fields keys={KEYS} form={form} onChange={change} />
         </Step>
+        </Explained>
         <Step title="4. Size">
           <NumberField label="Most it may hold (GB)" name="add-cap" range={{ min: 0 }} whole={false} checked={missing} value={cap} onChange={(e) => setCap(e.target.value)} />
         </Step>
@@ -188,6 +197,7 @@ export function AddStorage({ open, onOpenChange, onAdded }: { open: boolean; onO
           {writer.busy ? "Adding" : "Add storage"}
         </Button>
       </form>
+      </Guided>
     </Dialog>
   );
 }

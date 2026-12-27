@@ -9,14 +9,18 @@ import type { RegisteredRoute, RouteAudit, RouteRuntimeDeps } from "./http/defin
  */
 
 /**
- * What no module may do in anybody's name, whatever it asks for: reach backups at all, hand itself a way to sign in
- * (a new account or a reset code), empty the trash, change
- * where files are kept, or switch modules on and off. A route added for one of these goes under these paths.
+ * What no module may do in anybody's name, AI control included, whatever it asks for: reach backups at all, hand
+ * itself or anyone a way in (a new account, a reset code, an upload key, a new AI connection), change a sign-in name
+ * or password, install updates or modules, switch modules on and off, change where files are kept or the outside
+ * service keys, change who may reach the station and how sign-in is protected (the `security`, `accounts`, `rateLimits`, `server`,
+ * `http` and `audit` settings), or delete songs for good. A route added for one of these goes under these paths. Putting a song back
+ * from the trash is allowed: it destroys nothing.
  */
 const NEVER = /^\/api\/admin\/(backups|accounts\/reset-code|install)/;
-const ONLY_READ = /^\/api\/admin\/(trash|storage|connections|settings\/(modules|storage|trash|backups|updates))/;
+const ONLY_READ = /^\/api\/admin\/(trash(?!\/restore$)|storage|connections|settings\/(modules|module-mcp|storage|trash|backups|updates|security|accounts|rateLimits|server|http|audit)$)/;
+const NEVER_WRITE = /^(\/api\/auth\/|\/api\/admin\/users$|\/api\/modules\/(importers\/keys$|mcp\/answer$))/;
 
-export const closedToModules = (method: string, path: string): boolean => NEVER.test(path) || (method !== "GET" && path === "/api/admin/users") || (method !== "GET" && ONLY_READ.test(path));
+export const closedToModules = (method: string, path: string): boolean => NEVER.test(path) || (method !== "GET" && (NEVER_WRITE.test(path) || ONLY_READ.test(path)));
 
 /** Stands for the account until the route re-reads it. It carries no rights of its own. */
 const placeholder = (userId: string): SessionPrincipal => ({

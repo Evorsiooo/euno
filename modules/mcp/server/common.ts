@@ -1,7 +1,10 @@
-import { sha256Hex } from "../../../platform/contracts";
+import { permissionsForRole, sha256Hex } from "../../../platform/contracts";
 import type { ModuleContext } from "../../serverTypes";
 import { mcpSettings } from "./settings";
 import { dropGrant, type Grant } from "./store";
+
+/** A connection is not narrowed: it may do what the account's role allows at the time of each request. */
+export const EVERY_RIGHT = permissionsForRole("admin");
 
 export const noStore = { headers: { "cache-control": "no-store" } };
 

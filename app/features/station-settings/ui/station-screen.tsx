@@ -1,4 +1,4 @@
-import { Guided } from "../../../entities/guides/guide";
+import { Explained, Guided } from "../../../entities/guides/guide";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "../../../shared/ui/button";
 import { TextField } from "../../../shared/ui/field";
@@ -71,11 +71,13 @@ export function StationScreen() {
             Check your connection and try again.
           </ErrorState>
         ) : (
-          <Guided titles={["Name your station"]}>
-            <div className="flex max-w-180 min-w-0 flex-col">
+          <Guided>
+            <div className="guide-wide flex max-w-180 min-w-0 flex-col">
+              <Explained name="the station name" pieces={[{ title: "Name your station" }]}>
               <Section title="Name and time" description="How the station calls itself, and the clock it keeps.">
                 <Form initial={load.form} rules={rules} saving={saving} result={result} onSave={save} />
               </Section>
+              </Explained>
               <Section title="Logos" description="The square logo stands beside the station name and is the icon of the browser tab. A wide logo takes the place of both in the menu. The dark mode ones are optional and are used only beside the light one.">
                 <LogoForm />
               </Section>

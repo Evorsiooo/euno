@@ -1,4 +1,3 @@
-import type { Permission } from "../../../platform/contracts";
 import type { Database } from "../../../platform/contracts";
 import type { ModuleMigration } from "../../serverTypes";
 
@@ -75,7 +74,6 @@ export interface Grant {
   readonly userId: string;
   readonly clientId: string;
   readonly clientName: string;
-  readonly scopes: readonly Permission[];
   /** The account's password as it was when the app was allowed (`ModuleContext.passwordStamp`). */
   readonly passwordStamp: string;
   readonly createdAtUtcMs: number;
@@ -86,18 +84,18 @@ interface GrantRow extends Record<string, unknown> {
   readonly user_id: string;
   readonly client_id: string;
   readonly client_name: string;
-  readonly scopes: string;
   readonly password_stamp: string;
   readonly created_at: number;
 }
 
-const COLUMNS = "id, user_id, client_id, client_name, scopes, password_stamp, created_at";
+// The table also has a `scopes` column, left from when a connection could be narrowed. It stays empty, so that an
+// update that is put back still finds it.
+const COLUMNS = "id, user_id, client_id, client_name, password_stamp, created_at";
 const toGrant = (row: GrantRow): Grant => ({
   id: row.id,
   userId: row.user_id,
   clientId: row.client_id,
   clientName: row.client_name,
-  scopes: row.scopes.split(" ") as Permission[],
   passwordStamp: row.password_stamp,
   createdAtUtcMs: Number(row.created_at),
 });
@@ -114,8 +112,8 @@ export async function addGrant(database: Database, grant: Grant, tokens: TokenHa
   await database.batch([
     { sql: "DELETE FROM mcp_grants WHERE refresh_expires_at <= ?", params: [grant.createdAtUtcMs] },
     {
-      sql: `INSERT INTO mcp_grants (${COLUMNS}, access_hash, access_expires_at, refresh_hash, refresh_expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      params: [grant.id, grant.userId, grant.clientId, grant.clientName, grant.scopes.join(" "), grant.passwordStamp, grant.createdAtUtcMs, tokens.access, tokens.accessExpiresAt, tokens.refresh, tokens.refreshExpiresAt],
+      sql: `INSERT INTO mcp_grants (${COLUMNS}, scopes, access_hash, access_expires_at, refresh_hash, refresh_expires_at) VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?)`,
+      params: [grant.id, grant.userId, grant.clientId, grant.clientName, grant.passwordStamp, grant.createdAtUtcMs, tokens.access, tokens.accessExpiresAt, tokens.refresh, tokens.refreshExpiresAt],
     },
     {
       sql: "DELETE FROM mcp_grants WHERE user_id = ? AND id NOT IN (SELECT id FROM mcp_grants WHERE user_id = ? ORDER BY created_at DESC, id LIMIT ?)",

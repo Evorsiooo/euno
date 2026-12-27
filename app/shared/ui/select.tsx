@@ -26,7 +26,7 @@ export function SelectField({ label, options, hint, className, ...rest }: Select
       <select
         id={id}
         aria-describedby={hint === undefined ? undefined : hintId}
-        className="min-h-touch w-full min-w-0 rounded-control border border-line-strong bg-surface px-2.5 text-title text-fg tablet:text-body disabled:opacity-50"
+        className="min-h-touch w-full min-w-0 field-box rounded-control border border-edge bg-surface px-2.5 text-title text-fg tablet:text-body disabled:opacity-50"
         {...rest}
       >
         {options.map((option) => (

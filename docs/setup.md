@@ -87,7 +87,7 @@ Type your station's name and tagline, and pick your time zone. Show times on the
 
 Skip this on your own server unless you want files kept somewhere else: the server's disk is already in use.
 
-Storage is a folder at an outside company where your music files sit. Euno works with any storage that speaks "S3", a common way of talking to file storage. The steps below use **Cloudflare R2**, which has a free monthly allowance.
+Storage is a folder at an outside company where your music files sit. Euno works with any storage that speaks "S3", a common way of talking to file storage. The steps below use **Cloudflare R2**, which has a free monthly allowance. In your station they are shown inside **Add storage**.
 
 ### 1. Make a bucket
 
@@ -129,7 +129,7 @@ The key is the password your station uses to put files in the bucket.
 
 ### 5. Add it to your station
 
-In your station open **Settings**, **Storage**, and press **Add storage**. Choose **Cloudflare R2** and type:
+In your station open **Settings**, **Storage**, and press **Add storage** (you may be there already). Choose **Cloudflare R2** and type:
 
 - **Account ID**: in Cloudflare, press Ctrl+K (Cmd+K on a Mac), type "Copy account ID" and pick it ([Cloudflare's guide](https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/)).
 - **Bucket**: the bucket's name.
@@ -197,7 +197,7 @@ This is optional. It stops automated programs from guessing passwords. It uses C
 
 1. In the Cloudflare dashboard open **Turnstile** and press **Add widget**.
 2. Give it a name, add your station's address under hostnames, keep the mode **Managed**, and create it ([Cloudflare's guide](https://developers.cloudflare.com/turnstile/get-started/widget-management/dashboard/)).
-3. In your station open **Settings**, **Advanced**, **Bot check**. Paste the **Site key** and **Secret key**, type your password and press **Save changes**.
+3. In your station open **Settings**, **Advanced**, **Bot check**. Paste the **Site key** and **Secret key**, type your Euno password and press **Save changes**.
 4. Then, on the same page, open **Security**, switch the bot check on and press **Save changes**.
 
 If wrong keys ever lock you out: on your own server add the line `BOT_CHECK=off` to the `.env` file and run `docker compose up -d`; on Cloudflare add a variable named `BOT_CHECK` with the value `off`, the same way as the setup code. Sign in, fix the keys, then remove it.
@@ -207,7 +207,7 @@ If wrong keys ever lock you out: on your own server add the line `BOT_CHECK=off`
 This is optional, and only useful if your people already have accounts somewhere (an "OAuth" or "OpenID Connect" provider).
 
 1. At that provider, register your station and give this return address: `https://your-site.example/api/auth/external/callback`.
-2. In your station open **Settings**, **Advanced**, **Sign in with another account**. Type the client ID and secret they give you, either the issuer address or the three addresses, and your password. Press **Save changes**.
+2. In your station open **Settings**, **Advanced**, **Sign in with another account**. Type the client ID and secret they give you, either the issuer address or the three addresses, and your Euno password. Press **Save changes**.
 3. To decide who becomes an admin or DJ, name the field that holds a person's role and the values that count.
 
 ## Add your DJs and make it yours
@@ -236,6 +236,20 @@ docker compose up -d --build
 On a Docker server, ignore **Installing from Admin** on the Updates page; it does not update this server.
 
 Other setups, and doing it by hand: [sync your repo](https://github.com/Evorsiooo/euno/blob/main/docs/sync-your-repo.md).
+
+## Install updates and modules from Admin
+
+On a server you started with `npm run serve` this already works and needs no key. With Docker, skip this section. On Cloudflare you set it up once, under **Settings**, **Updates**, and it covers both updates and modules.
+
+### The repository
+
+This is your station's copy of Euno on GitHub. In it, open **Settings**, **Actions**, **General** and allow actions. A check runs only when you install something. Then type its name here.
+
+### The key
+
+1. [Make a key on GitHub](https://github.com/settings/personal-access-tokens/new?name=Euno+installs&contents=write&pull_requests=write&actions=read&statuses=read&expires_in=366).
+2. Under **Repository access** choose **Only select repositories** and pick your station's.
+3. The rest is filled in: Contents and Pull requests (read and write), Actions and Commit statuses (read). Create it and paste it here.
 
 ## If something does not work
 

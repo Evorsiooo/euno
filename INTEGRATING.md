@@ -124,7 +124,7 @@ Their session ends at `exp` at the latest (and at the station's session lifetime
 
 ## AI apps (MCP)
 
-Turn on **AI control** in Admin, Settings, Modules. It shows the address to add in an AI app as a connector or MCP server: `https://your-station/mcp`. The app opens the station, you sign in and press Allow.
+Turn on **AI control** in Admin, Settings, Modules. It shows the address to add in an AI app as a connector or MCP server: `https://your-station/mcp`. The app opens the station, you sign in and press Allow. The connection may do what your account may do; choose in the AI app which actions it asks you about. [What it cannot do](modules/README.md#ai-control-mcp).
 
 - Streamable HTTP with one JSON answer per request, MCP revision 2026-07-28; apps that start with `initialize` (2025-11-25 and 2025-06-18) work too.
 - OAuth 2.1 with PKCE (S256). Apps register themselves (`/api/modules/mcp/register`) or use a Client ID Metadata Document.

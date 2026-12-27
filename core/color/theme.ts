@@ -50,7 +50,7 @@ export function readableOn(fill: string): string {
   return hexContrast(fill, "#000000") >= hexContrast(fill, "#ffffff") ? "#000000" : "#ffffff";
 }
 
-/** The input outline: the secondary text colour faded towards the panel as far as it stays at 3 to 1. */
+/** The strong outline, for what has no other sign of itself (an off switch): the secondary text colour faded towards the panel as far as it stays at 3 to 1. */
 function strongLine(p: Palette): string {
   for (let amount = 0.4; amount > 0; amount -= 0.05) {
     const line = mixHex(p.muted, p.panel, amount);

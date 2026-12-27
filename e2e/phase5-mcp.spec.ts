@@ -9,7 +9,7 @@ const ASKED = "client_id=abc&redirect_uri=http%3A%2F%2F127.0.0.1%3A4000%2Fcb&res
 
 async function stub(page: Page) {
   const sent: unknown[] = [];
-  let connections = [{ id: "one", app: "Claude", who: "sam", mine: true, scopes: ["radio:read", "library:write", "studio:control"], createdAtUtcMs: Date.parse("2026-03-02T10:00:00Z") }];
+  let connections = [{ id: "one", app: "Claude", who: "sam", mine: true, createdAtUtcMs: Date.parse("2026-03-02T10:00:00Z") }];
   await page.route("**/api/station-settings", (route) => json(route, { ok: true, settings: { modules: { enabled: ["mcp"] }, homepage: { blocks: [], links: [] } } }));
   await page.route("**/api/admin/settings/modules", (route) => json(route, { ok: true, settings: { enabled: ["mcp"] } }));
   await page.route("**/api/admin/install", (route) => json(route, { ok: true, kind: null, job: null, limits: { pollSeconds: 5 }, ready: null }));
@@ -19,7 +19,7 @@ async function stub(page: Page) {
     if (route.request().method() === "POST") sent.push(route.request().postDataJSON());
     if (pathname.endsWith("/connections")) return json(route, { ok: true, address: "https://radio.example.com/mcp", connections });
     if (pathname.endsWith("/disconnect")) connections = [];
-    if (pathname.endsWith("/request")) return json(route, { ok: true, app: "Claude", returnsTo: "127.0.0.1:4000", scopes: ["radio:read", "library:write", "schedule:write", "studio:control", "admin:danger"] });
+    if (pathname.endsWith("/request")) return json(route, { ok: true, app: "Claude", returnsTo: "127.0.0.1:4000" });
     if (pathname.endsWith("/answer")) return json(route, { ok: true, redirect: "/schedule?done=1" });
     return json(route, { ok: true });
   });
@@ -58,18 +58,18 @@ for (const theme of THEMES) {
       expect(errors).toEqual([]);
     });
 
-    test(`the Allow screen leaves people and settings unticked at ${width}px, ${theme}`, async ({ page }) => {
+    test(`the Allow screen asks once at ${width}px, ${theme}`, async ({ page }) => {
       const errors = watch(page);
       await signedIn(page);
       const sent = await stub(page);
       await openPage(page, `/connect-ai?${ASKED}`, { width, height: 800 }, theme);
       await expect(page.getByRole("heading", { level: 1, name: "Connect an app" })).toBeVisible();
-      await expect(page.getByRole("checkbox", { name: "Manage people and station settings" })).not.toBeChecked();
+      await expect(page.getByRole("checkbox")).toHaveCount(0);
       await fits(page);
       await shot(page, `allow-${width}-${theme}`);
       await page.getByRole("button", { name: "Allow" }).click();
       await page.waitForURL("**/schedule?done=1");
-      expect(sent).toMatchObject([{ allow: true, scopes: ["radio:read", "library:write", "schedule:write", "studio:control"], request: { client_id: "abc", state: "s1" } }]);
+      expect(sent).toMatchObject([{ allow: true, request: { client_id: "abc", state: "s1" } }]);
       expect(errors).toEqual([]);
     });
   }

@@ -10,7 +10,7 @@ Each module's numbers are on the same page. The values below are what a new stat
 
 1. Get the module's folder. It holds `manifest.ts`, `server/` and `ui/`, and its name is the module's id.
 
-Then either add it from **Admin, Settings, Modules** (**Add a module**: choose the folder, type your password), once [installing from Admin](../docs/sync-your-repo.md) is set up, or by hand:
+Then either add it from **Admin, Settings, Modules** (**Add a module**: choose the folder, type your Euno password), once [installing from Admin](../docs/sync-your-repo.md) is set up, or by hand:
 
 2. Put it in `modules/` in your copy of the station. On GitHub's website: open `modules`, choose **Add file**, then **Upload files**, drag the folder in and commit ([GitHub's guide](https://docs.github.com/en/repositories/working-with-files/managing-files/adding-a-file-to-a-repository), read 2026-12-26). Or copy it on your computer, commit and push.
 3. Redeploy. On Cloudflare, a repository connected to Workers Builds redeploys on each push ([Cloudflare's guide](https://developers.cloudflare.com/workers/ci-cd/builds/), read 2026-12-26; not yet tried on a copy made by the deploy button). Otherwise deploy as you did the first time. In a container, build the image again.
@@ -101,7 +101,7 @@ Settings: 5 addresses at most; looks for news at most every 30 seconds, and only
 
 ## AI control (`mcp`)
 
-Lets an AI app such as Claude or ChatGPT run parts of the station, with only the rights you tick. Only DJs and admins can connect. How to connect: [INTEGRATING.md](../INTEGRATING.md#ai-apps-mcp).
+Lets an AI app such as Claude or ChatGPT run parts of the station, with the rights of your account: there is nothing to tick, because the AI app asks you about its actions. It cannot make accounts or keys, change sign-in names or passwords, reach backups, install anything, change storage, outside service keys or the sign-in and security settings, or delete songs for good. Uploading audio and going live happen in your browser; it gives you the link. Only DJs and admins can connect. How to connect: [INTEGRATING.md](../INTEGRATING.md#ai-apps-mcp).
 
 Settings: access renewed every 60 minutes; an app unused for 30 days is disconnected; 10 connections at most; public address (only if apps cannot connect). Not tried with a real AI app.
 
