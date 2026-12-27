@@ -127,5 +127,39 @@ describe("Picture routes", () => {
       expect((await t.call("POST", "/api/admin/images/remove", dj, { ownerKind, ownerId: "x" })).status).toBe(403);
     }
   });
-});
 
+  it("lets anyone signed in set their own profile picture, and nobody else's", async () => {
+    const t = build();
+    const admin = await adminCookie(t);
+    expect((await t.call("POST", "/api/admin/users", admin, { username: "dee", password: PASSWORD, role: "listener" })).status).toBe(200);
+    const listener = cookieOf(await t.call("POST", "/api/auth/sign-in", undefined, { username: "dee", password: PASSWORD }));
+    const idOf = async (cookie: string) => (await (await t.call("GET", "/api/auth/session", cookie)).json<{ user: { id: string } }>()).user.id;
+    const own = await idOf(listener);
+    const started = await (await t.call("POST", "/api/admin/images/start", listener, { ownerKind: "avatar", hash: hashOf(7), bytes: PNG.length, contentType: "image/png" })).json<Start>();
+    await put(t, started, PNG);
+    const attached = { ownerKind: "avatar", hash: hashOf(7), uploadId: started.uploadId };
+    expect((await t.call("POST", "/api/admin/images/attach", listener, { ...attached, ownerId: await idOf(admin) })).status).toBe(403);
+    expect((await t.call("POST", "/api/admin/images/attach", admin, { ...attached, ownerId: own })).status).toBe(403);
+    expect((await t.call("POST", "/api/admin/images/remove", admin, { ownerKind: "avatar", ownerId: own })).status).toBe(403);
+    expect((await t.call("POST", "/api/admin/images/attach", listener, { ...attached, ownerId: own })).status).toBe(200);
+    const list = await (await t.call("GET", "/api/admin/users", admin)).json<{ users: { username: string; pictureUrl: string | null }[] }>();
+    expect(list.users.find((u) => u.username === "dee")?.pictureUrl).toContain(imageObjectKey(hashOf(7), "png"));
+    expect((await t.call("POST", "/api/admin/users/delete", admin, { username: "dee" })).status).toBe(200);
+    expect(await count(t, "image_refs")).toBe(0);
+  });
+
+  it("lets one account hold only a few profile picture uploads open, so it cannot fill the storage", async () => {
+    const t = build();
+    const admin = await adminCookie(t);
+    const reserve = async (n: number) => (await (await t.call("POST", "/api/admin/images/start", admin, { ownerKind: "avatar", hash: hashOf(n), bytes: PNG.length, contentType: "image/png" })).json<Start>()).status;
+    // Sent together, as someone trying to get round the limit would.
+    const together = await Promise.all([21, 22, 23, 24, 25, 26, 27].map(reserve));
+    expect(together.filter((status) => status === "upload")).toHaveLength(3);
+    expect(await reserve(28)).toBe("refused");
+    expect(await count(t, "pending_uploads")).toBe(3);
+    // Once their links have run out they are dropped, and a new one may be made.
+    await t.db.execute("UPDATE pending_uploads SET expires_at_utc_ms = 0");
+    expect(await reserve(29)).toBe("upload");
+    expect(await count(t, "pending_uploads")).toBe(1);
+  });
+});

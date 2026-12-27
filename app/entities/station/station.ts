@@ -170,6 +170,33 @@ export function refreshStation(): void {
   load(true);
 }
 
+/** What this person chose for this device, over the station's default. Null follows the station. */
+export type OwnTheme = "light" | "dark" | null;
+
+const OWN_THEME_KEY = "euno.theme";
+
+export function ownThemeChoice(): OwnTheme {
+  try {
+    const kept = window.localStorage.getItem(OWN_THEME_KEY);
+    return kept === "light" || kept === "dark" ? kept : null;
+  } catch {
+    return null;
+  }
+}
+
+export function chooseOwnTheme(theme: OwnTheme): void {
+  try {
+    if (theme === null) window.localStorage.removeItem(OWN_THEME_KEY);
+    else window.localStorage.setItem(OWN_THEME_KEY, theme);
+  } catch {
+    // Storage is blocked: the choice holds until the page is closed.
+  }
+  // Only light or dark changes: colours being tried out on the Appearance page stay as they are.
+  const shown = theme ?? current.themeDefault;
+  if (shown === "system") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = shown;
+}
+
 /**
  * Puts the station's theme colours, lettering and default light or dark on the page. "System" leaves the theme to the person's device.
  */
@@ -179,6 +206,7 @@ export function applyAppearance(settings: StationSettings, root: HTMLElement = d
   else root.dataset.type = settings.typePreset;
   // The embedded player has a theme setting of its own.
   if (ownTheme) return;
-  if (settings.themeDefault === "system") delete root.dataset.theme;
-  else root.dataset.theme = settings.themeDefault;
+  const theme = ownThemeChoice() ?? settings.themeDefault;
+  if (theme === "system") delete root.dataset.theme;
+  else root.dataset.theme = theme;
 }

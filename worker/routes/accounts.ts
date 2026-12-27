@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { hasPermission, normalizeUsername, type AccountOperations, type ChannelScope, type UserRole } from "../../platform/contracts";
+import type { ImageRouteServices } from "./images";
 import { routeRateLimit } from "./rateLimitSeed";
 import { SERVER_GROUP, publicCacheControl } from "../../platform/settings";
 import type { SettingsRouteServices } from "./settings";
@@ -19,6 +20,8 @@ export interface AccountRuntime {
 }
 
 export interface AccountRouteServices<TBindings> {
+  /** Gives the signed-in person's profile picture; without it none is shown. */
+  readonly resolveImages?: ImageRouteServices<TBindings>["resolveImages"];
   readonly resolveAccounts?: (bindings: TBindings) => AccountRuntime | null;
 }
 
@@ -35,6 +38,7 @@ const setupSchema = z.object({ setupCode: z.string(), username: z.string(), pass
 const redeemSchema = z.object({ code: z.string(), password: z.string() }).strict();
 const issueSchema = z.object({ username: z.string() }).strict();
 const nothingSchema = z.object({}).strict();
+const changeNameSchema = z.object({ username: z.string().min(1).max(256), currentPassword: z.string() }).strict();
 const changePasswordSchema = z.object({ currentPassword: z.string(), newPassword: z.string() }).strict();
 
 type Resolve<TBindings> = (bindings: TBindings) => AccountRuntime | null;
@@ -87,7 +91,7 @@ function signInRoutes<TBindings>(resolve: Resolve<TBindings>): readonly Register
 }
 
 /** Who is signed in, and the account rules a form may state up front. */
-function sessionRoutes<TBindings>(resolve: Resolve<TBindings>, settings?: SettingsRouteServices<TBindings>): readonly RegisteredRoute<TBindings>[] {
+function sessionRoutes<TBindings>(resolve: Resolve<TBindings>, settings?: SettingsRouteServices<TBindings>, images?: ImageRouteServices<TBindings>["resolveImages"]): readonly RegisteredRoute<TBindings>[] {
   return [
     defineRoute({
       method: "GET",
@@ -102,8 +106,10 @@ function sessionRoutes<TBindings>(resolve: Resolve<TBindings>, settings?: Settin
           return unavailable();
         }
         const account = await accounts.service.describeAccount(principal.userId);
-        // Signed in from another site: there is no local name, only the role.
-        return noStore(Response.json({ ok: true, user: { username: account?.username ?? null, role: principal.role } }));
+        // Signed in from another site: there is no local name, only the role, and no picture.
+        if (account === null) return noStore(Response.json({ ok: true, user: { username: null, role: principal.role } }));
+        const picture = (await images?.(bindings)?.urls("avatar", [principal.userId]))?.get(principal.userId) ?? null;
+        return noStore(Response.json({ ok: true, user: { id: principal.userId, username: account.username, role: principal.role, pictureUrl: picture } }));
       },
     }),
     defineRoute({
@@ -123,6 +129,27 @@ function sessionRoutes<TBindings>(resolve: Resolve<TBindings>, settings?: Settin
         if (result === "done") {
           return noStore(Response.json({ ok: true }));
         }
+        return result === "invalid_input"
+          ? noStore(jsonError(400, "INVALID_INPUT", "Invalid request parameters"))
+          : noStore(jsonError(400, "CHANGE_FAILED", "Change failed."));
+      },
+    }),
+    defineRoute({
+      method: "POST",
+      path: "/api/auth/change-name",
+      auth: { mode: "required" },
+      authorize: () => true,
+      rateLimit: routeRateLimit("auth.changePassword"),
+      inputSchema: changeNameSchema,
+      audit: () => ({ action: "account.name_changed", target: null }),
+      handler: async ({ bindings, principal, input }) => {
+        const accounts = resolve(bindings);
+        if (accounts === null || principal === null) {
+          return unavailable();
+        }
+        const result = await accounts.service.changeUsername(principal.userId, input.currentPassword, input.username);
+        if (result === "done") return noStore(Response.json({ ok: true }));
+        // A taken name and a wrong password answer alike: the answer does not say which it was.
         return result === "invalid_input"
           ? noStore(jsonError(400, "INVALID_INPUT", "Invalid request parameters"))
           : noStore(jsonError(400, "CHANGE_FAILED", "Change failed."));
@@ -232,5 +259,5 @@ function resetRoutes<TBindings>(resolve: Resolve<TBindings>): readonly Registere
  */
 export function createAccountRoutes<TBindings>(services?: AccountRouteServices<TBindings> & SettingsRouteServices<TBindings>): readonly RegisteredRoute<TBindings>[] {
   const resolve: Resolve<TBindings> = (bindings) => services?.resolveAccounts?.(bindings) ?? null;
-  return [...signInRoutes(resolve), setupRoute(resolve), ...resetRoutes(resolve), ...sessionRoutes(resolve, services)];
+  return [...signInRoutes(resolve), setupRoute(resolve), ...resetRoutes(resolve), ...sessionRoutes(resolve, services, services?.resolveImages)];
 }

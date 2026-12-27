@@ -219,6 +219,15 @@ export class AccountService implements AccountOperations {
     return user !== null && ok;
   }
 
+  async changeUsername(userId: string, currentPassword: string, username: string): Promise<"done" | "refused" | "invalid_input" | "username_taken"> {
+    if (!(await this.confirmPassword(userId, currentPassword))) return "refused";
+    const name = normalizeUsername(username);
+    if (!this.usernameOk(name, await this.options.policy())) return "invalid_input";
+    const outcome = await this.options.users.updateUsername(userId, name);
+    if (outcome === "changed") return "done";
+    return outcome === "username_taken" ? "username_taken" : "refused";
+  }
+
   async describeAccount(userId: string): Promise<{ readonly username: string; readonly role: UserRole } | null> {
     if (userId.startsWith("sso:")) {
       return null;

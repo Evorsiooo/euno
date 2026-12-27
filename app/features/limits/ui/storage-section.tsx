@@ -20,9 +20,9 @@ export function StorageSection() {
         ? use.targets.map((target) => (
             <div key={target.id} className="flex min-w-0 flex-col gap-2">
               <p className="break-anywhere">
-                {sizeText(target.usedBytes)} used of {sizeText(target.softCapBytes)}, estimated by Euno.
+                <span className="font-semibold">{target.name ?? "This server"}:</span> {sizeText(target.usedBytes)} used of {sizeText(target.softCapBytes)}, estimated by Euno.
               </p>
-              <ProgressBar label="Storage used" value={target.softCapBytes > 0 ? Math.min(100, Math.round((target.usedBytes / target.softCapBytes) * 100)) : 100} />
+              <ProgressBar label={`${target.name ?? "This server"} space used`} value={target.softCapBytes > 0 ? Math.min(100, Math.round((target.usedBytes / target.softCapBytes) * 100)) : 100} />
             </div>
           ))
         : null}

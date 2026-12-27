@@ -3,6 +3,7 @@ import { useGroup } from "../../../entities/settings/useGroup";
 import { field } from "../../../entities/session/json";
 import { Button } from "../../../shared/ui/button";
 import { SaveBar, useBaseline } from "../../../shared/ui/save-bar";
+import { Fold } from "../../../shared/ui/fold";
 import { SettingsPage } from "../../../shared/ui/settings-page";
 import { EmptyState } from "../../../shared/ui/states";
 import { Switch } from "../../../shared/ui/toggle";
@@ -21,22 +22,18 @@ function ModuleRow({ module, modules, on, savedOn, onChange, details }: { module
   const [opened, setOpened] = useState(false);
   const needs = modules.filter((other) => module.requires.includes(other.id)).map((other) => other.name);
   return (
-    <li className="flex min-w-0 flex-col gap-1 border-b border-line py-4">
-      <Switch label={module.name} className="font-semibold" checked={on} onCheckedChange={onChange} />
+    <li className="section-block flex min-w-0 flex-col gap-1 border-b border-line py-4">
+      <div className="section-head">
+        <Switch label={module.name} className="text-title font-semibold" checked={on} onCheckedChange={onChange} />
+      </div>
       <p className="break-anywhere text-fg-muted">
         {module.description}
         {needs.length === 0 ? "" : ` Also turns on ${needs.join(" and ")}.`}
       </p>
       {module.uses === undefined ? null : <p className="text-caption break-anywhere text-fg-muted">{module.uses}</p>}
-      <details
-        className="min-w-0"
-        onToggle={(event) => {
-          if (event.currentTarget.open) setOpened(true);
-        }}
-      >
-        <summary className="min-h-touch cursor-pointer py-3 text-caption font-semibold break-anywhere text-fg-muted">{module.name} settings</summary>
-        {opened ? <div className="min-w-0 pb-2">{details(module.id, savedOn)}</div> : null}
-      </details>
+      <Fold title={`${module.name} settings`} onToggle={(open) => { if (open) setOpened(true); }}>
+        {opened ? details(module.id, savedOn) : null}
+      </Fold>
     </li>
   );
 }

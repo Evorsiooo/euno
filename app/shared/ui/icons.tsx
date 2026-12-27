@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
  * Small decorative icons. They are hidden from screen readers: the words next to them carry
  * the meaning (a signal never relies on colour or shape alone).
  */
-export type IconName = "on-air" | "synced" | "warn" | "error" | "info" | "close" | "check" | "minus" | "menu" | "play" | "pause" | "search" | "plus" | "back" | "external" | "key" | "signout" | "previous" | "next" | "up" | "down" | "top" | "trash" | "skip" | "mic" | "mic-off" | "music";
+export type IconName = "on-air" | "synced" | "warn" | "error" | "info" | "close" | "check" | "minus" | "menu" | "play" | "pause" | "search" | "plus" | "back" | "external" | "key" | "signout" | "settings" | "previous" | "next" | "up" | "down" | "top" | "trash" | "skip" | "mic" | "mic-off" | "music";
 
 const PATHS: Record<IconName, ReactNode> = {
   "on-air": <circle cx="12" cy="12" r="6" fill="currentColor" />,
@@ -31,6 +31,7 @@ const PATHS: Record<IconName, ReactNode> = {
   back: <path d="M19 12H5M11 6l-6 6 6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />,
   external: <path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />,
   key: <path d="M8 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM11 12l9-9M16 7l3 3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />,
+  settings: <path d="M4 7h9m4 0h3M4 17h3m4 0h9M15 4.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM9 14.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />,
   signout: <path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />,
   play: <path d="M8 5.5v13l11-6.5-11-6.5z" fill="currentColor" />,
   pause: <path d="M8 5.5v13M16 5.5v13" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />,

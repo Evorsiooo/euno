@@ -7,6 +7,8 @@ export type UserRow = {
   readonly role: UserRole;
   readonly createdAtUtcMs: number;
   readonly you: boolean;
+  /** Their own picture, when they set one. */
+  readonly pictureUrl?: string;
 };
 
 /** Role filter of the table: "all" or one role. */
@@ -74,7 +76,8 @@ export function pageFromAnswer(body: unknown): { readonly users: readonly UserRo
     const role = field(item, "role");
     const created = field(item, "createdAtUtcMs");
     if (typeof username !== "string" || !isRole(role) || typeof created !== "number") return null;
-    rows.push({ username, role, createdAtUtcMs: created, you: field(item, "you") === true });
+    const picture = field(item, "pictureUrl");
+    rows.push({ username, role, createdAtUtcMs: created, you: field(item, "you") === true, ...(typeof picture === "string" ? { pictureUrl: picture } : {}) });
   }
   return { users: rows, next: next ?? null };
 }

@@ -18,14 +18,6 @@
     scroll-padding-block: 4rem;
   }
 
-  /* Reserve the scrollbar strip only from tablet width up. On a narrow window a reserved strip leaves a blank band
-     at the right edge and the page is not full width (found by checking 375 px in a desktop browser). */
-  @media (width >= 48rem) {
-    :root {
-      scrollbar-gutter: stable;
-    }
-  }
-
   /* The station's type preset (Appearance). "standard" is the default in tokens.css. */
   :root[data-type="plain"] {
     --font-display: var(--font-sans);
@@ -42,13 +34,6 @@
 
   :root[data-theme="dark"] {
     color-scheme: dark;
-  }
-
-  /* The Admin side menu is darker, so its lines take the stronger tone to stay visible. */
-  .side-admin {
-    --color-line: var(--color-edge);
-
-    background-color: var(--color-side-admin);
   }
 
   /* The station's logo for the other mode stays away: the one made for dark shows only on dark, and the other only on light. */
@@ -157,6 +142,61 @@
   }
 }
 
+/* A settings page's sections are boxes, each with its title row ruled off. */
+.layout-settings .section-block {
+  margin-bottom: 1rem;
+  padding: 0 1rem 1rem;
+  border: 0.0625rem solid var(--color-line);
+  border-radius: var(--radius-surface);
+  background: var(--color-surface);
+}
+
+.layout-settings .section-block:last-child {
+  margin-bottom: 0;
+}
+
+.layout-settings .section-head {
+  margin: 0 -1rem 0.25rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 0.0625rem solid var(--color-line);
+}
+
+.fold > summary {
+  list-style: none;
+}
+
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold[open] > summary .fold-arrow {
+  rotate: 90deg;
+}
+
+.choice-mark > svg {
+  visibility: hidden;
+}
+
+.choice-card:has(input:checked) {
+  border-color: var(--color-ink);
+  box-shadow: 0 0 0 0.0625rem var(--color-ink);
+}
+
+.choice-card:has(input:checked) .choice-mark {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-ink-fg);
+}
+
+.choice-card:has(input:checked) .choice-mark > svg {
+  visibility: visible;
+}
+
+.choice-card:has(input:focus-visible) {
+  outline: 0.125rem solid var(--color-focus);
+  outline-offset: 0.125rem;
+}
+
 /* While the On air bar is up, what sticks to the top of the window sticks under it. */
 [data-shell]:has([data-onair]) {
   --onair-height: var(--spacing-bar);
@@ -173,13 +213,6 @@
 
 @utility h-under-onair {
   height: calc(100dvh - var(--onair-height, 0px));
-}
-
-/* A workspace screen does not scroll as a page from tablet width, so it keeps no room for the page's scrollbar. */
-@media (width >= 48rem) {
-  html:has([data-workspace]) {
-    scrollbar-gutter: auto;
-  }
 }
 
 /* Bottom padding that keeps a bar clear of a phone's home indicator, never less than the normal 8 px. */

@@ -3,6 +3,7 @@ import { NumberField } from "../../../shared/ui/number-field";
 import { ResetDefaults } from "../../../shared/ui/reset-defaults";
 import { PresetPicker } from "../../../entities/settings/preset-picker";
 import { useGroupRules, type GroupRules } from "../../../entities/settings/useDescribed";
+import { Fold } from "../../../shared/ui/fold";
 import { Section } from "../../../shared/ui/section";
 import { useGroup } from "../../../entities/settings/useGroup";
 import type { ResultNotice } from "../../../shared/ui/result-notice";
@@ -30,13 +31,30 @@ function Form({ initial, rules, onSave, onEdit, saving, result }: { rules: Group
     const values = rotationFromSettings(preset.values);
     return values === null ? [] : [{ preset, values }];
   });
+  // Folded as on Studio defaults, until opened by hand or by a box that could not be read.
+  const [unfolded, setUnfolded] = useState(false);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
-    if (badFields(form).length !== 0) return;
+    if (badFields(form).length !== 0) return setUnfolded(true);
     sent.current = form;
     onSave(rotationBody(form));
   };
+  const boxes = FIELDS.map((f) => (
+              <NumberField
+                key={f.key}
+                label={f.label}
+                name={`rotation-${f.key}`}
+                hint={f.hint}
+                range={rules.range(f.setting) ?? {}}
+                checked={tried}
+                value={form[f.key]}
+                onChange={(e) => {
+                  onEdit();
+                  setForm({ ...form, [f.key]: e.target.value });
+                }}
+              />
+            ));
   return (
     <form onSubmit={submit} noValidate className="flex max-w-180 min-w-0 flex-col" aria-label="Rotation">
       <Section title="Repeat avoidance" description="How long Auto-DJ waits before it plays the same track, artist or album again. If every choice is blocked, it relaxes the rules rather than going silent.">
@@ -55,21 +73,15 @@ function Form({ initial, rules, onSave, onEdit, saving, result }: { rules: Group
             }}
           />
         )}
-        {FIELDS.map((f) => (
-          <NumberField
-            key={f.key}
-            label={f.label}
-            name={`rotation-${f.key}`}
-            hint={f.hint}
-            range={rules.range(f.setting) ?? {}}
-            checked={tried}
-            value={form[f.key]}
-            onChange={(e) => {
-              onEdit();
-              setForm({ ...form, [f.key]: e.target.value });
-            }}
-          />
-        ))}
+        {choices.length === 0 ? (
+          boxes
+        ) : (
+          <div className="min-w-0 border-t border-line">
+            <Fold title="Change each setting" open={unfolded} onToggle={setUnfolded}>
+              {boxes}
+            </Fold>
+          </div>
+        )}
       </Section>
       {defaults === null ? null : (
         <ResetDefaults

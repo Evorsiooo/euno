@@ -8,7 +8,7 @@ import type { UserRole } from "../../../entities/session/roles";
 export type SessionState =
   | { readonly status: "unknown" }
   | { readonly status: "signed-out" }
-  | { readonly status: "signed-in"; readonly username: string | null; readonly role: UserRole }
+  | { readonly status: "signed-in"; readonly username: string | null; readonly role: UserRole; readonly id?: string; readonly pictureUrl?: string | null }
   | { readonly status: "unavailable" };
 
 const ROLES: Record<UserRole, true> = { admin: true, dj: true, listener: true };
@@ -30,7 +30,15 @@ export function stateFromAnswer(status: number, body: unknown): SessionState {
   const role = field(body, "user", "role");
   const username = field(body, "user", "username");
   if (status !== 200 || typeof role !== "string" || !(role in ROLES)) return { status: "unavailable" };
-  return { status: "signed-in", role: role as UserRole, username: typeof username === "string" ? username : null };
+  const id = field(body, "user", "id");
+  const pictureUrl = field(body, "user", "pictureUrl");
+  return {
+    status: "signed-in",
+    role: role as UserRole,
+    username: typeof username === "string" ? username : null,
+    ...(typeof id === "string" ? { id } : {}),
+    ...(typeof pictureUrl === "string" ? { pictureUrl } : {}),
+  };
 }
 
 async function load(): Promise<void> {

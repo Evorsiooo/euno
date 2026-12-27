@@ -27,6 +27,14 @@ function MasterSwitches({ switches, ranges, tried, onChange }: { switches: Switc
   );
 }
 
+const USAGE_PARTS = [
+  ["Live voice use", "voice"],
+  ["Stored files and file operations", "storage"],
+  ["Database, requests and other", "other"],
+] as const;
+
+const partOf = (metric: string): string => (metric.startsWith("voice.") ? "voice" : metric.startsWith("storage.") ? "storage" : "other");
+
 function Form({ usage, limits }: { usage: Usage; limits: Limits }) {
   const [draft, setDraft] = useState<Draft>(usage.draft);
   const [saved, setSaved] = useState<Draft>(usage.draft);
@@ -46,14 +54,22 @@ function Form({ usage, limits }: { usage: Usage; limits: Limits }) {
   };
   return (
     <form onSubmit={(event) => void submit(event)} noValidate aria-label="Limits and usage" className="flex min-w-0 flex-col">
-      <Section title="Usage" description="Counted by Euno, so your provider's own figures may differ. Use whole numbers. An empty box means no limit.">
-        {usage.rows.length === 0 ? <EmptyState compact title="Nothing is counted on this setup." /> : null}
-        {usage.rows.map((row) => {
-          const id = idOf(row);
-          const boxes = draft.rows[id];
-          return boxes === undefined ? null : <UsageRow key={id} row={row} boxes={boxes} problem={problems[id]} onChange={(next) => change({ ...draft, rows: { ...draft.rows, [id]: next } })} />;
-        })}
-      </Section>
+      <p className="pb-4 break-anywhere text-fg-muted">What is used, and where to warn or stop. Counted by Euno, so your provider's own figures may differ. Use whole numbers. An empty box means no limit.</p>
+      {usage.rows.length === 0 ? <EmptyState compact title="Nothing is counted on this setup." /> : null}
+      {USAGE_PARTS.map(([title, holds]) => {
+        const rows = usage.rows.filter((row) => partOf(row.metric) === holds);
+        return rows.length === 0 ? null : (
+          <Section key={title} title={title}>
+            <div className="flex min-w-0 flex-col">
+              {rows.map((row) => {
+                const id = idOf(row);
+                const boxes = draft.rows[id];
+                return boxes === undefined ? null : <UsageRow key={id} row={row} boxes={boxes} problem={problems[id]} onChange={(next) => change({ ...draft, rows: { ...draft.rows, [id]: next } })} />;
+              })}
+            </div>
+          </Section>
+        );
+      })}
       <MasterSwitches switches={draft.switches} ranges={usage.ranges} tried={problems["switches"] !== undefined} onChange={(switches) => change({ ...draft, switches })} />
       {usage.shipped === null ? null : <ResetDefaults className="mt-4" page="how limits work" onReset={() => change({ ...draft, switches: usage.shipped ?? draft.switches })} />}
       <SaveBar result={limits.result} dirty={dirty} saving={limits.busy} onDiscard={() => { limits.clearResult(); setProblems({}); setDraft(saved); }} />

@@ -186,7 +186,7 @@ function Form({
       >
         {order.length === 0 ? (
           <EmptyState title="No voice provider yet">
-            DJs can talk live once a voice service is set up under Voice services, below.
+            DJs can talk live once a voice service is set up under Voice services, above.
           </EmptyState>
         ) : (
           <ul aria-label="Voice providers" className="flex min-w-0 flex-col">
@@ -282,6 +282,11 @@ export function VoiceScreen() {
     >
       {(value) => (
         <>
+          <div className="max-w-180 min-w-0 pb-4">
+            <Section title="Voice services" description="Set up one or more. Keys are saved encrypted and never shown again.">
+              <ConnectionForms ids={["voiceCloudflare", "voiceDaily", "voiceLiveKit"]} onChanged={refresh} />
+            </Section>
+          </div>
           <Form
             rules={rules}
             group={value.group}
@@ -291,11 +296,6 @@ export function VoiceScreen() {
             onEdit={clearResult}
             onSave={save}
           />
-          <div className="max-w-180 min-w-0">
-            <Section title="Voice services" description="Set up one or more. Keys are saved encrypted and never shown again.">
-              <ConnectionForms ids={["voiceCloudflare", "voiceDaily", "voiceLiveKit"]} onChanged={refresh} />
-            </Section>
-          </div>
         </>
       )}
     </SettingsPage>

@@ -12,6 +12,19 @@ interface PendingRow extends Record<string, unknown> {
   readonly created_at_utc_ms: number;
 }
 
+const PENDING = "SELECT id, target_id, object_key, expected_bytes, content_type, created_by_user_id, expires_at_utc_ms, created_at_utc_ms FROM pending_uploads";
+
+const pendingOf = (row: PendingRow): PendingUpload => ({
+  id: row.id,
+  targetId: row.target_id,
+  objectKey: row.object_key,
+  expectedBytes: row.expected_bytes,
+  contentType: row.content_type,
+  createdByUserId: row.created_by_user_id,
+  expiresAtUtcMs: row.expires_at_utc_ms,
+  createdAtUtcMs: row.created_at_utc_ms,
+});
+
 /** Upload reservations and stored audio in the app's own database (`pending_uploads`, `stored_objects`). */
 export class SqlUploadStore implements UploadStore {
   constructor(private readonly db: Database) {}
@@ -52,24 +65,24 @@ export class SqlUploadStore implements UploadStore {
     );
   }
 
-  async getPending(id: string): Promise<PendingUpload | null> {
-    const result = await this.db.query<PendingRow>(
-      "SELECT id, target_id, object_key, expected_bytes, content_type, created_by_user_id, expires_at_utc_ms, created_at_utc_ms FROM pending_uploads WHERE id = ?",
-      [id],
+  async addPendingWithin(pending: PendingUpload, limit: number): Promise<boolean> {
+    // Counted and added in one statement, so requests sent together cannot all pass the count.
+    const result = await this.db.execute(
+      "INSERT INTO pending_uploads (id, target_id, object_key, expected_bytes, content_type, created_by_user_id, expires_at_utc_ms, created_at_utc_ms) SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM pending_uploads WHERE created_by_user_id = ?) < ?",
+      [pending.id, pending.targetId, pending.objectKey, pending.expectedBytes, pending.contentType, pending.createdByUserId, pending.expiresAtUtcMs, pending.createdAtUtcMs, pending.createdByUserId, limit],
     );
+    return result.rowsWritten > 0;
+  }
+
+  async getPending(id: string): Promise<PendingUpload | null> {
+    const result = await this.db.query<PendingRow>(`${PENDING} WHERE id = ?`, [id]);
     const row = result.rows[0];
-    return row === undefined
-      ? null
-      : {
-          id: row.id,
-          targetId: row.target_id,
-          objectKey: row.object_key,
-          expectedBytes: row.expected_bytes,
-          contentType: row.content_type,
-          createdByUserId: row.created_by_user_id,
-          expiresAtUtcMs: row.expires_at_utc_ms,
-          createdAtUtcMs: row.created_at_utc_ms,
-        };
+    return row === undefined ? null : pendingOf(row);
+  }
+
+  async listPending(createdByUserId: string): Promise<readonly PendingUpload[]> {
+    const result = await this.db.query<PendingRow>(`${PENDING} WHERE created_by_user_id = ?`, [createdByUserId]);
+    return result.rows.map(pendingOf);
   }
 
   async commit(input: { readonly pendingId: string; readonly object: NewStoredObject | null; readonly track: NewTrack }): Promise<boolean> {

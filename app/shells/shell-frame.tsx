@@ -1,13 +1,13 @@
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { useStation } from "../entities/station/station";
-import { menuOf, NAVIGATION, type NavEntry, type ShellId } from "../navigation/registry";
+import { menuOf, staffMenu, NAVIGATION, type NavEntry, type ShellId } from "../navigation/registry";
 import { ConsentQuestion, useFilledSlots } from "../widgets/module-slot";
 import { Drawer } from "../shared/ui/drawer";
 import { IconButton } from "../shared/ui/button";
 import { navigate } from "../navigation/location";
 import { AccountMenu } from "../widgets/account-menu";
 import { SessionEnded } from "../widgets/session-ended";
-import { NoAccess, useShellAccess } from "../widgets/shell-access";
+import { NoAccess, useShellAccess, useStaffIsAdmin } from "../widgets/shell-access";
 import { useFocusAfterRemoval } from "../shared/ui/use-focus-after-removal";
 import { useFocusInSight } from "../shared/ui/use-focus-in-sight";
 import { UnsavedPrompt } from "../shared/ui/unsaved";
@@ -18,7 +18,7 @@ import { NavLink } from "./nav-link";
 import { NavGroup } from "../shared/ui/nav-item";
 import { cx } from "../shared/ui/cx";
 import { Slot } from "./slot";
-import { ShellLabel, StationBrand } from "./station-brand";
+import { StationBrand } from "./station-brand";
 
 function isInside(pathname: string, entry: NavEntry): boolean {
   return pathname === entry.path || pathname.startsWith(`${entry.path}/`);
@@ -26,16 +26,21 @@ function isInside(pathname: string, entry: NavEntry): boolean {
 
 /** The menu of one shell, in groups. `children` also lists the second level under the entry the person is inside (the phone menu). */
 function ShellNav({ shell, pathname, children = false, onNavigate }: { shell: ShellId; pathname: string; children?: boolean; onNavigate?: () => void }) {
-  const menu = menuOf(shell, useFilledSlots());
+  const filled = useFilledSlots();
+  const admin = useStaffIsAdmin(shell);
+  const menu = shell === "public" ? menuOf(shell, filled) : staffMenu(admin, filled);
   return (
     <nav aria-label="Main" className="flex min-w-0 flex-col gap-0.5 px-2 py-2">
       {menu.map((entry, i) => (
-        <div key={entry.id} className="flex min-w-0 flex-col gap-0.5">
-          {entry.group !== undefined && entry.group !== menu[i - 1]?.group ? <NavGroup label={entry.group} /> : null}
+        <div key={entry.path} className="flex min-w-0 flex-col gap-0.5">
+          {entry.group !== undefined && entry.group !== menu[i - 1]?.group ? <NavGroup label={entry.group} first={i === 0} /> : null}
           <NavLink path={entry.path} label={entry.label} current={pathname === entry.path || (!children && entry.children !== undefined && isInside(pathname, entry))} onNavigate={onNavigate} />
           {children && entry.children !== undefined && isInside(pathname, entry)
-            ? entry.children.map((child) => (
-                <NavLink key={child.id} path={child.path} label={child.label} current={pathname === child.path} indent onNavigate={onNavigate} />
+            ? entry.children.map((child, at, all) => (
+                <Fragment key={child.id}>
+                  {child.group !== undefined && child.group !== all[at - 1]?.group ? <NavGroup label={child.group} className="ml-4" /> : null}
+                  <NavLink path={child.path} label={child.label} current={pathname === child.path} indent onNavigate={onNavigate} />
+                </Fragment>
               ))
             : null}
         </div>
@@ -48,8 +53,11 @@ function ShellNav({ shell, pathname, children = false, onNavigate }: { shell: Sh
 function SubNav({ entry, pathname }: { entry: NavEntry; pathname: string }) {
   return (
     <nav aria-label={entry.label} className="hidden min-w-0 flex-col gap-0.5 border-r border-line p-2 tablet:flex">
-      {(entry.children ?? []).map((child) => (
-        <NavLink key={child.id} path={child.path} label={child.label} current={pathname === child.path} />
+      {(entry.children ?? []).map((child, i, all) => (
+        <Fragment key={child.id}>
+          {child.group !== undefined && child.group !== all[i - 1]?.group ? <NavGroup label={child.group} first={i === 0} /> : null}
+          <NavLink path={child.path} label={child.label} current={pathname === child.path} />
+        </Fragment>
       ))}
     </nav>
   );
@@ -86,32 +94,32 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
         <OnAirBar showReturn={pathname !== "/studio"} onReturn={() => navigate("/studio")} />
       </Slot>
       <div className="flex min-w-0 flex-1">
-        <aside className={cx("sticky top-under-onair hidden h-under-onair w-55 shrink-0 flex-col overflow-y-auto border-r border-line tablet:flex", view === "admin" ? "side-admin" : "bg-side")}>
-          <div data-testid="brand-row" className="flex min-h-bar shrink-0 items-center gap-2 border-b border-line px-4 py-2">
-            <StationBrand station={station} label={<ShellLabel shell={view} />} labelled={view !== "public"} />
+        <aside className={"sticky top-under-onair hidden h-under-onair w-55 shrink-0 flex-col overflow-y-auto border-r border-side-line bg-side tablet:flex"}>
+          <div data-testid="brand-row" className="flex min-h-bar shrink-0 items-center gap-2 border-b border-side-line px-4 py-2">
+            <StationBrand station={station} />
           </div>
           <div className="flex-1">
             <ShellNav shell={view} pathname={pathname} />
           </div>
           {view === "public" ? (
-            <div className="border-t border-line p-2">
+            <div className="border-t border-side-line p-2">
               <AccountMenu onNavigate={navigate} compact />
             </div>
           ) : (
-            <Slot id="shell.account" className="border-t border-line p-2">
+            <Slot id="shell.account" className="border-t border-side-line p-2">
               <AccountMenu onNavigate={navigate} current={view} />
             </Slot>
           )}
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className={cx("flex min-w-0 items-center gap-3 border-b border-line px-2 py-1 tablet:hidden", view === "admin" ? "side-admin" : "bg-side")}>
+          <header className={"flex min-w-0 items-center gap-3 border-b border-side-line bg-side px-2 py-1 tablet:hidden"}>
             <Drawer trigger={<IconButton label="Open menu" icon="menu" variant="quiet" />} title={stationName} closeLabel="Close menu" open={menuOpen} onOpenChange={setMenuOpen}>
               <ShellNav shell={view} pathname={pathname} children onNavigate={() => setMenuOpen(false)} />
               <div className="border-t border-line p-3">
                 <AccountMenu onNavigate={(path) => { setMenuOpen(false); navigate(path); }} compact={view === "public"} current={view} />
               </div>
             </Drawer>
-            <StationBrand station={station} label={<ShellLabel shell={view} />} labelled={view !== "public"} />
+            <StationBrand station={station} />
           </header>
           <main id="main" tabIndex={-1} className={cx("flex min-w-0 flex-1 flex-col outline-none", section !== undefined && "layout-settings")}>
             {section === undefined ? null : <SubNav entry={section} pathname={pathname} />}

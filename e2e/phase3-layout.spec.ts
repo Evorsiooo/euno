@@ -31,11 +31,8 @@ async function expectClean(page: Page, where: string): Promise<void> {
   const width = await measureWidth(page);
   expect(width.scrollWidth, `${where}: page scrolls sideways`).toBeLessThanOrEqual(width.clientWidth);
   expect(width.overflowing, `${where}: boxes stick out of the window`).toEqual([]);
-  // The page is as wide as the window. From tablet width the strip of a classic scrollbar is reserved on purpose
-  // (`scrollbar-gutter: stable`, index.css); on a phone width nothing may be reserved.
-  const gap = width.windowWidth - width.bodyWidth;
-  if (width.windowWidth < TABLET_PX) expect(gap, `${where}: page narrower than window`).toBe(0);
-  else expect(gap, `${where}: page narrower than window by more than a scrollbar`).toBeLessThanOrEqual(24);
+  // The page is as wide as the window: no strip is reserved for a scrollbar.
+  expect(width.windowWidth - width.bodyWidth, `${where}: page narrower than window`).toBe(0);
   expect(await measureBoxes(page), `${where}: box problems`).toEqual([]);
 }
 

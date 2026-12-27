@@ -2,41 +2,34 @@ import { useState } from "react";
 import { ConnectionForms } from "../../../entities/connections/connection-forms";
 import { Section } from "../../../shared/ui/section";
 import { Button } from "../../../shared/ui/button";
+import { Fold } from "../../../shared/ui/fold";
 import { LoadingRows } from "../../../shared/ui/loading";
 import { ErrorState } from "../../../shared/ui/states";
 import { TopBar } from "../../../shared/ui/top-bar";
 import { useDescribed, type Described } from "../../../entities/settings/useDescribed";
-import { GROUPS, OWN_PAGE, labelOf } from "../model/words";
+import { CATEGORIES, GROUPS, OTHER, OWN_PAGE, labelOf } from "../model/words";
 import { GroupForm } from "./group-form";
 
-const ORDER = Object.keys(GROUPS);
-const place = (key: string): number => (ORDER.includes(key) ? ORDER.indexOf(key) : ORDER.length);
+const listed = (key: string): boolean => CATEGORIES.some(([, keys]) => keys.includes(key));
 
 /** One collapsed group. Its values are read when it is first opened and kept after it is closed again. */
 function GroupBlock({ group }: { group: Described }) {
   const [opened, setOpened] = useState(false);
   const [title, about] = GROUPS[group.key] ?? [labelOf(group.key), ""];
   return (
-    <details className="min-w-0 border-b border-line" onToggle={(event) => {
-        // Read now: the event is gone by the time the state is worked out.
-        if (event.currentTarget.open) setOpened(true);
-      }}>
-      <summary className="min-h-touch cursor-pointer py-3 break-anywhere">
-        <span className="font-semibold text-fg">{title}</span>
-        {about === "" ? null : <span className="block text-caption text-fg-muted">{about}</span>}
-      </summary>
-      {opened ? (
-        <div className="min-w-0 pb-5">
-          <GroupForm group={group} title={title} />
-        </div>
-      ) : null}
-    </details>
+    <Fold title={title} about={about} onToggle={(open) => { if (open) setOpened(true); }}>
+      {opened ? <GroupForm group={group} title={title} /> : null}
+    </Fold>
   );
 }
 
 /** The Admin "Advanced" settings page (ux-spec 6.9): every setting group that has no page of its own. */
 export function AdvancedScreen() {
   const { load, reload } = useDescribed();
+  const shown = (load.status === "ready" ? load.value : [])
+    // The station's name and zone are on its own page; its time limit is for owners who know what it does.
+    .map((group) => (group.key === "station" ? { ...group, fields: group.fields.filter((f) => f.name === "requestTimeoutSeconds") } : group))
+    .filter((group) => (group.key === "station" || !OWN_PAGE.has(group.key)) && group.fields.length > 0);
   return (
     <>
       <TopBar title="Advanced" />
@@ -49,18 +42,22 @@ export function AdvancedScreen() {
           </ErrorState>
         ) : (
           <div className="flex max-w-180 min-w-0 flex-col">
+            <p className="pb-4 break-anywhere text-fg-muted">Open a group and pick the choice that fits. The shipped values suit most stations. The usual settings have their own pages.</p>
             <Section title="Sign-in and bot check" description="Accounts at other services that decide who gets in. Keys are saved encrypted and never shown again.">
               <ConnectionForms ids={["signIn", "siteSignIn", "botCheck"]} />
             </Section>
-            <p className="pb-3 break-anywhere text-fg-muted">Open a group and pick the choice that fits. The shipped values suit most stations. The usual settings have their own pages.</p>
-            {load.value
-              // The station's name and zone are on its own page; its time limit is for owners who know what it does.
-              .map((group) => (group.key === "station" ? { ...group, fields: group.fields.filter((f) => f.name === "requestTimeoutSeconds") } : group))
-              .filter((group) => (group.key === "station" || !OWN_PAGE.has(group.key)) && group.fields.length > 0)
-              .sort((a, b) => place(a.key) - place(b.key))
-              .map((group) => (
-                <GroupBlock key={group.key} group={group} />
-              ))}
+            {CATEGORIES.map(([heading, keys]) => {
+              const groups = shown.filter((group) => (heading === OTHER ? !listed(group.key) : keys.includes(group.key)));
+              return groups.length === 0 ? null : (
+                <Section key={heading} title={heading}>
+                  <div className="flex min-w-0 flex-col">
+                    {groups.sort((a, b) => keys.indexOf(a.key) - keys.indexOf(b.key)).map((group) => (
+                      <GroupBlock key={group.key} group={group} />
+                    ))}
+                  </div>
+                </Section>
+              );
+            })}
           </div>
         )}
       </div>

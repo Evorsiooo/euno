@@ -8,7 +8,7 @@ import { ask, text } from "./api";
 
 type State = "loading" | "gone" | "saved" | { readonly ownerKind: PictureOwnerKind; readonly ownerId: string; readonly label: string };
 
-const LABELS: Readonly<Record<PictureOwnerKind, string>> = { show: "Show picture", station_logo: "Station logo", track_cover: "Song cover" };
+const LABELS: Readonly<Record<PictureOwnerKind, string>> = { show: "Show picture", station_logo: "Station logo", track_cover: "Song cover", avatar: "Profile picture" };
 
 function stateOf(status: number, body: unknown): State {
   const ownerKind = text(body, "ownerKind") as PictureOwnerKind;

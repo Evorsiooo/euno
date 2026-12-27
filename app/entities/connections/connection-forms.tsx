@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "../../shared/ui/button";
 import { ConfirmDialog } from "../../shared/ui/dialog";
 import { TextField } from "../../shared/ui/field";
+import { Fold } from "../../shared/ui/fold";
 import { LoadingRows } from "../../shared/ui/loading";
 import { Notice } from "../../shared/ui/notice";
 import { SaveBar } from "../../shared/ui/save-bar";
@@ -87,18 +88,9 @@ function Block({ connection, onChanged }: { connection: Connection; onChanged: (
   const [opened, setOpened] = useState(false);
   const state = !connection.configured ? "Not set up" : connection.readable ? "Set up" : "Enter the keys again";
   return (
-    <details className="min-w-0 border-b border-line" onToggle={(event) => { if (event.currentTarget.open) setOpened(true); }}>
-      <summary className="min-h-touch cursor-pointer py-3 break-anywhere">
-        <span className="font-semibold text-fg">{connection.title}</span>
-        <span className="text-caption text-fg-muted">{` · ${state}`}</span>
-        <span className="block text-caption text-fg-muted">{connection.about}</span>
-      </summary>
-      {opened ? (
-        <div className="min-w-0 pb-5">
-          <Fields connection={connection} onChanged={onChanged} />
-        </div>
-      ) : null}
-    </details>
+    <Fold title={connection.title} state={state} about={connection.about} onToggle={(open) => { if (open) setOpened(true); }}>
+      {opened ? <Fields connection={connection} onChanged={onChanged} /> : null}
+    </Fold>
   );
 }
 
@@ -122,7 +114,7 @@ export function ConnectionForms({ ids, onChanged }: { ids: readonly string[]; on
     onChanged?.();
   };
   return (
-    <div className="flex min-w-0 flex-col border-t border-line">
+    <div className="flex min-w-0 flex-col">
       {load.connections
         .filter((connection) => ids.includes(connection.id))
         .map((connection) => (

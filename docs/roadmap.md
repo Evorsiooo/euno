@@ -446,6 +446,22 @@ Testing notes, 2026-12-26. The owner approved building all of them with the reco
 - [x] **Song trash** (asked 2026-12-26): every removal of a song goes to a trash in the Library; songs can be restored, are deleted for good after `trash.keepDays` or oldest first when storage is full, and modules cannot delete for good (ADR 0002, ux-spec 5.2). Built and reviewed; modules are blocked from it since [PR 237](https://github.com/Evorsiooo/euno/pull/237).
 - [x] **Backups** (asked 2026-12-26): to a separate S3 storage set on the website, with a schedule and a number of copies; a full preset (with song files) and a light one (songs relinked from the connected storages); restore from the website, with a list of missing songs; modules have no access. Built and reviewed; modules are blocked from it since [PR 237](https://github.com/Evorsiooo/euno/pull/237).
 
+Second list of testing notes, 2026-12-26. All are to be built (the owner said yes to note 23 on 2026-12-26) except note 32, which is for later. Public-page redesign stays its own item below: note 22 only removes differences that have no reason.
+
+- [x] **20. Storage page:** hard to read, one text box after another; you cannot tell what one S3 storage is or see the dividers.
+- [x] **21. Appearance preview:** an unsaved theme shows only in the Home preview. It should show live on the admin page you are on, and the preview should stand on the right when the screen is wide enough.
+- [x] **22. Text styles:** fonts and text styles differ between Public, Studio and Admin for no reason.
+- [x] **23. One panel for Studio and Admin:** one menu; DJs see only the Studio pages (approved 2026-12-26).
+- [x] **24. Side menu headings:** "Radio", "People" and "Station" look like buttons, not section titles.
+- [x] **25. Your own settings:** set a profile picture; replace the key icon by a settings icon that opens a window for picture, name, password and display settings (light or dark).
+- [x] **26. "Colours" and "Light or dark":** the Light and Dark tabs and the setting under them are not told apart.
+- [x] **27. Divider under the station name:** visible in dark mode, not in light (seen on the Paper theme).
+- [x] **28. Save bar:** "saved" and "unsaved changes" have different heights.
+- [x] **29. Preset choices:** show them as cards like the themes, not as radio buttons.
+- [x] **30. Hierarchy and settings, A to Z:** you cannot tell titles, dividers and sections apart, in the side menu and in pages; similar things are presented differently. Review every settings screen and use one way for titles, sections, presets and hierarchy. (The note ends with "Also some pages", cut off.)
+- [x] **31. Strip at the right edge:** the site stops about half a centimetre short of the window, as if a scrollbar were reserved.
+- [ ] **32. Setup and guides, for later:** review the whole setup (Cloudflare and the step-by-step part) for someone with little technical knowledge. Guides where they are needed, opened on demand, never covering or pushing the fields they explain; the free space on the right of Admin could hold them.
+
 ### Waiting for real testing or the owner
 
 Moved out of Phases 4 and 5 at the owner's request (2026-12-23): these cannot be finished by writing code alone. None is dropped, and none holds back a phase.

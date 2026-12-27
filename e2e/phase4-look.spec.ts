@@ -49,18 +49,20 @@ test.describe("accent and theme on the page", () => {
   });
 });
 
+const visitors = (page: Page, name: string) => page.getByRole("radiogroup", { name: "Light or dark for visitors" }).getByRole("radio", { name, exact: true });
+
 test.describe("Appearance page", () => {
   test("picks a ready-made theme, changes a colour with the picker and saves", async ({ page }) => {
     const mock = fresh();
     await open(page, mock, "/admin/settings/appearance");
     await expect(page.getByRole("heading", { level: 1, name: "Appearance" })).toBeVisible();
     await expect(page.getByRole("radio", { name: /Paper/ })).toBeChecked();
-    await page.getByText("Cool greys with a blue button.").click();
+    await page.getByRole("radio", { name: "Slate" }).click();
     await page.getByRole("button", { name: /^Main button:/ }).click();
     await page.getByRole("textbox", { name: "Hex code" }).fill("#ff8800");
     await page.keyboard.press("Escape");
     await expect(page.getByRole("button", { name: "Main button: #ff8800. Change" })).toBeVisible();
-    await page.getByLabel("Light or dark").selectOption("dark");
+    await visitors(page, "Dark").click();
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
     const sent = mock.puts[0]?.body as { colors: { light: Record<string, string>; dark: Record<string, string> } };
@@ -90,8 +92,8 @@ test.describe("Appearance page", () => {
     const mock = fresh();
     await open(page, mock, "/admin/settings/appearance");
     const preview = page.frameLocator('iframe[title="Preview of the public Home"]');
-    await page.getByLabel("Lettering").selectOption("device");
-    await page.getByLabel("Light or dark").selectOption("dark");
+    await page.getByRole("radio", { name: "Device fonts" }).click();
+    await visitors(page, "Dark").click();
     await page.getByRole("tab", { name: "Dark" }).click();
     // What the page inside the frame really shows, not the text of the style that was added.
     const shown = () => preview.locator("html").evaluate((root) => ({ scheme: getComputedStyle(root).colorScheme, font: getComputedStyle(root).getPropertyValue("--font-display") }));
@@ -120,17 +122,17 @@ test.describe("Appearance page", () => {
     await open(page, fresh(), "/admin/settings/appearance");
     await page.setViewportSize({ width: 375, height: 720 });
     await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
-    await page.getByLabel("Light or dark").selectOption("dark");
+    await visitors(page, "Dark").click();
     for (const name of ["Discard", "Save changes"]) await expect(page.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
   });
 
   test("a refused save says what to check, and editing again clears the message", async ({ page }) => {
     const mock = fresh({ putStatus: 400 });
     await open(page, mock, "/admin/settings/appearance");
-    await page.getByLabel("Light or dark").selectOption("dark");
+    await visitors(page, "Dark").click();
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByRole("alert")).toContainText("Check the details and try again.");
-    await page.getByLabel("Light or dark").selectOption("light");
+    await visitors(page, "Light").click();
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
 
@@ -140,7 +142,7 @@ test.describe("Appearance page", () => {
     await expect(page.getByRole("alert")).toContainText("Could not load these settings");
     mock.failLoad = false;
     await page.getByRole("button", { name: "Try again" }).click();
-    await expect(page.getByLabel("Light or dark")).toBeVisible();
+    await expect(visitors(page, "Dark")).toBeVisible();
   });
 });
 
