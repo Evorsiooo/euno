@@ -41,13 +41,14 @@ export function PublicHeader({ brand, menu, pathname, menuButton, account }: Pro
         <div data-testid="brand-row" className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 tablet:max-w-64 tablet:flex-none tablet:px-0">
           {brand}
         </div>
-        <div className="tablet:hidden">{menuButton}</div>
+        {/* Below desktop width the account is in the menu, so a signed-in row never wraps the header. */}
+        <div className="ml-auto tablet:order-last wide:hidden">{menuButton}</div>
         <nav aria-label="Main" className="order-last flex min-w-0 basis-full flex-wrap items-center tablet:order-none tablet:flex-none tablet:basis-auto">
           {menu.map((entry) => (
             <Tab key={entry.id} path={entry.path} label={entry.label} current={pathname === entry.path || pathname.startsWith(`${entry.path}/`)} />
           ))}
         </nav>
-        <div className="ml-auto hidden min-w-0 tablet:block">{account}</div>
+        <div className="ml-auto hidden min-w-0 wide:block">{account}</div>
       </div>
     </header>
   );

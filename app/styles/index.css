@@ -350,6 +350,10 @@ section .sleeve {
 section .sleeve > :first-child {
   aspect-ratio: 4 / 3;
   max-height: max(10rem, 32svh);
+}
+
+/* A real cover only: the station's own artwork keeps its colours. */
+section .sleeve > img {
   object-fit: contain;
   background-color: var(--color-surface-muted);
 }
