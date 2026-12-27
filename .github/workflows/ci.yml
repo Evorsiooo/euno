@@ -21,7 +21,7 @@ env:
   CI: "true"
 
 jobs:
-  # Docs-only pull requests (only *.md, docs/**, LICENSE) skip the heavy jobs.
+  # Docs-only pull requests (only *.md, docs/**, LICENSE, but not docs/setup.md) skip the heavy jobs.
   # Anything else, including this workflow, pushes to main and manual runs,
   # runs everything. A skipped job reports as skipped, not failed.
   changes:
@@ -46,7 +46,8 @@ jobs:
           fi
           changed=$(git diff --name-only "$BASE_SHA" HEAD)
           echo "$changed"
-          if echo "$changed" | grep -Evq '^(.+\.md|docs/.*|LICENSE)$'; then
+          # docs/setup.md is part of the app (its guides), so it counts as code.
+          if echo "$changed" | grep -qx 'docs/setup.md' || echo "$changed" | grep -Evq '^(.+\.md|docs/.*|LICENSE)$'; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
             echo "code=false" >> "$GITHUB_OUTPUT"

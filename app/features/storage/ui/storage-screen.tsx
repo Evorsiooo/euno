@@ -1,3 +1,4 @@
+import { Guided } from "../../../entities/guides/guide";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useGroup } from "../../../entities/settings/useGroup";
 import { field } from "../../../entities/session/json";
@@ -129,38 +130,40 @@ function Loaded({ targets, initial, rules, saver, tests, onTest, reload }: { tar
   const form = useCapForm(initial, saver);
   const defaults = parseSettings(rules.defaults);
   return (
-    <div className="flex max-w-180 min-w-0 flex-col">
-      <p className="pb-4 break-anywhere text-fg-muted">Where uploaded files are kept. Each box below is one storage. New uploads go to the first one with room.</p>
-      {targets.length === 0 ? (
-        <EmptyState title="No storage yet">Add one to upload tracks.</EmptyState>
-      ) : (
-        targets.map((target) => (
-          <TargetBlock key={target.id} target={target}>
-            {target.name === null ? (
-              <>
-                <Switch label="Take new uploads" checked={form.on} onCheckedChange={form.setOn} />
-                <NumberField form={FORM} label="Stop uploading at (GB)" name="storage-cap" range={{ min: 0 }} whole={false} checked={form.bad} hint="1 GB is 1,000,000,000 bytes. Files already stored stay." value={form.cap} onChange={(e) => form.setCap(e.target.value)} />
-                {target.enabled ? (
-                  <div className="flex min-w-0 flex-wrap items-center gap-3 border-t border-line pt-3">
-                    <Test state={tests[target.id]} onTest={() => onTest(target.id)} />
-                  </div>
-                ) : null}
-              </>
-            ) : (
-              <AddedControls target={target} onChanged={reload} test={target.enabled ? <Test state={tests[target.id]} onTest={() => onTest(target.id)} /> : null} />
-            )}
-          </TargetBlock>
-        ))
-      )}
-      <Section title="All storages" description="Rules that are not about one storage.">
-        <NumberField form={FORM} label="Most storages that can be added" name="storage-most" range={rules.range("maxAddedTargets")} value={form.most} onChange={(e) => form.setMost(e.target.value)} />
-        <NumberField form={FORM} label="Say storage is nearly full at (percent)" name="storage-warn" range={rules.range("warnAtPercent")} value={form.warnAt} onChange={(e) => form.setWarnAt(e.target.value)} />
-        {defaults === null ? null : <ResetDefaults page="storage" onReset={() => form.reset(defaults)} />}
-      </Section>
-      <form id={FORM} onSubmit={form.submit} noValidate aria-label="Storage limits">
-        <SaveBar result={saver.result} dirty={form.dirty} saving={saver.saving} onDiscard={form.discard} />
-      </form>
-    </div>
+    <Guided titles={["Add storage for your music"]}>
+      <div className="flex max-w-180 min-w-0 flex-col">
+        <p className="pb-4 break-anywhere text-fg-muted">Where uploaded files are kept. Each box below is one storage. New uploads go to the first one with room.</p>
+        {targets.length === 0 ? (
+          <EmptyState title="No storage yet">Add one to upload tracks.</EmptyState>
+        ) : (
+          targets.map((target) => (
+            <TargetBlock key={target.id} target={target}>
+              {target.name === null ? (
+                <>
+                  <Switch label="Take new uploads" checked={form.on} onCheckedChange={form.setOn} />
+                  <NumberField form={FORM} label="Stop uploading at (GB)" name="storage-cap" range={{ min: 0 }} whole={false} checked={form.bad} hint="1 GB is 1,000,000,000 bytes. Files already stored stay." value={form.cap} onChange={(e) => form.setCap(e.target.value)} />
+                  {target.enabled ? (
+                    <div className="flex min-w-0 flex-wrap items-center gap-3 border-t border-line pt-3">
+                      <Test state={tests[target.id]} onTest={() => onTest(target.id)} />
+                    </div>
+                  ) : null}
+                </>
+              ) : (
+                <AddedControls target={target} onChanged={reload} test={target.enabled ? <Test state={tests[target.id]} onTest={() => onTest(target.id)} /> : null} />
+              )}
+            </TargetBlock>
+          ))
+        )}
+        <Section title="All storages" description="Rules that are not about one storage.">
+          <NumberField form={FORM} label="Most storages that can be added" name="storage-most" range={rules.range("maxAddedTargets")} value={form.most} onChange={(e) => form.setMost(e.target.value)} />
+          <NumberField form={FORM} label="Say storage is nearly full at (percent)" name="storage-warn" range={rules.range("warnAtPercent")} value={form.warnAt} onChange={(e) => form.setWarnAt(e.target.value)} />
+          {defaults === null ? null : <ResetDefaults page="storage" onReset={() => form.reset(defaults)} />}
+        </Section>
+        <form id={FORM} onSubmit={form.submit} noValidate aria-label="Storage limits">
+          <SaveBar result={saver.result} dirty={form.dirty} saving={saver.saving} onDiscard={form.discard} />
+        </form>
+      </div>
+    </Guided>
   );
 }
 

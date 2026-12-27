@@ -52,6 +52,7 @@ These come before everything below. Euno's Studio and Admin follow a station adm
 - the station's own name, logo and accent.
 
 The owner may also ask for something the reference does not have. Freedom is in the content and these details; the structure stays.
+- **Help never gets in the way.** A guide opens on request (`Guided` and `SheetGuide`, `app/entities/guides`) beside what it explains, never above it, and opening it moves nothing on a wide screen. Its words live in [setup.md](setup.md), not in the screen.
 
 ## 1. How to run a UI task
 

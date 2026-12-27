@@ -95,6 +95,8 @@ export default tseslint.config(
         { type: "worker-routes", pattern: ["worker/routes/*", "worker/routes"], partialMatch: false },
         { type: "worker-entry", pattern: "worker/*.ts", mode: "full" },
         { type: "host-entry", pattern: "hosts/*/*.ts", mode: "full" },
+        // The setup guide is the one document the app reads, so the repository and the app say the same (entities/guides).
+        { type: "setup-guide", pattern: "docs/setup.md", mode: "full" },
         { type: "app-shared", pattern: "app/shared/*", partialMatch: false },
         { type: "app-entities", pattern: ["app/entities/*", "app/entities"], partialMatch: false },
         {
@@ -301,7 +303,7 @@ export default tseslint.config(
             {
               from: { element: { type: "app-entities" } },
               allow: {
-                to: { element: { types: ["core", "platform-contracts", "app-shared", "app-entities"] } },
+                to: { element: { types: ["core", "platform-contracts", "app-shared", "app-entities", "setup-guide"] } },
               },
             },
             {

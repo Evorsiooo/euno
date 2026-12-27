@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { inlinesOf, parseNotes } from "../../app/features/updates/model/notes";
-import { safeLink, updatesFromAnswer, updatesGroupFromSettings } from "../../app/features/updates/model/updates";
+import { inlinesOf, parseNotes } from "../../app/entities/markdown/parse";
+import { safeLink } from "../../app/entities/markdown/safeLink";
+import { updatesFromAnswer, updatesGroupFromSettings } from "../../app/features/updates/model/updates";
 
 const release = { version: "1.1.0", name: "One", notes: "n", url: "https://example.com/r" };
 

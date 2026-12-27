@@ -42,7 +42,7 @@ Application code talks only to these (never vendor SDKs; lint enforces it, excep
 - Accounts: Cloudflare host 1 (R2 + Cloudflare voice share it); always-on host with local disk 0 to 1; other serverless hosts 3 to 4 (host, Turso, an S3 provider, a voice provider; the last two can be one Cloudflare account). Accepted by the owner and stated openly.
 - The app **migrates its own schema** at start through `Database` (fallback: documented `wrangler d1 migrations apply`, only on a database the app has not touched; a database set up that way is adopted, not migrated twice).
 - `SESSION_SECRET` and `IP_HASH_SALT` are optional; if unset they are generated once and stored in the database (ADR 0004).
-- One required value everywhere: a **setup code** used once to create the first admin.
+- One required value: a **setup code** used once to create the first admin. A single Node server prints one if none is set (ADR 0004, decision 4).
 - **No cron on any host:** expired uploads and stale leases are swept lazily.
 - A per-host setup script prints the manual steps left. Only Cloudflare's is built (`scripts/setup-cloudflare.mjs`); others are not built yet (see the roadmap). Turnstile, extra buckets and extra voice providers are off by default.
 

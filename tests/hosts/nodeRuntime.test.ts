@@ -51,6 +51,32 @@ async function putOnDisk(runtime: NodeRuntime, key: string): Promise<void> {
 
 // Each start applies every migration to a real database file; on a slow CI disk that alone can pass 5 seconds.
 describe("Node host runtime", { timeout: 30_000 }, () => {
+  it("writes a setup code to the log while there is no admin and none is set, and that code works", async () => {
+    const env = { DATABASE_URL: freshDatabaseUrl(), SESSION_SECRET: "euno-session-secret-0123456789abcdef" };
+    const logged: string[] = [];
+    const boot = async (extra: Record<string, string> = {}) => {
+      logged.length = 0;
+      const runtime = await buildNodeRuntime({ ...env, ...extra }, { log: (line) => logged.push(line) });
+      runtimes.push(runtime);
+      return runtime;
+    };
+    const code = () => /setup code for the first admin: (\S+)/.exec(logged.join("\n"))?.[1];
+    const create = (runtime: NodeRuntime, setupCode: string) =>
+      runtime.app.request("http://localhost/api/auth/setup", {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: "http://localhost" },
+        body: JSON.stringify({ setupCode, username: "owner", password: "a long private password" }),
+      });
+
+    await boot({ SETUP_CODE: "chosen-by-hand" });
+    expect(code()).toBeUndefined();
+    const first = await boot();
+    expect(code()).toMatch(/^[A-Z0-9]{5}(-[A-Z0-9]{5}){3}$/);
+    expect((await create(first, code()!)).status).toBe(200);
+    await boot();
+    expect(code()).toBeUndefined();
+  });
+
   it("makes the folder of a database file, so a fresh install starts", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "euno-node-"));
     dirs.push(dir);

@@ -13,7 +13,7 @@ import { useGroupRules } from "../../../entities/settings/useDescribed";
 import { ResetDefaults } from "../../../shared/ui/reset-defaults";
 import { updatesGroupFromSettings, type UpdatesGroup, type UpdatesStatus } from "../model/updates";
 import { useUpdates, type StatusLoad } from "../model/useUpdates";
-import { ReleaseNotes } from "./release-notes";
+import { Markdown } from "../../../entities/markdown/markdown";
 
 const LINK = "min-h-touch content-center self-start font-semibold underline underline-offset-4";
 
@@ -25,7 +25,7 @@ function Available({ value }: { value: UpdatesStatus & { update: NonNullable<Upd
         Version {update.version} is out. Your site does not update itself.
       </Notice>
       <p className="font-semibold break-anywhere">{update.name}</p>
-      <ReleaseNotes notes={update.notes} />
+      <Markdown text={update.notes} />
       <a href={update.url} target="_blank" rel="noopener noreferrer" className={LINK}>
         View the release
       </a>

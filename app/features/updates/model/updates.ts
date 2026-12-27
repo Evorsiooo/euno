@@ -1,3 +1,4 @@
+import { safeLink } from "../../../entities/markdown/safeLink";
 import { field } from "../../../entities/session/json";
 
 export type Release = { readonly version: string; readonly name: string; readonly notes: string; readonly url: string };
@@ -10,16 +11,6 @@ export type UpdatesStatus = {
   readonly update: Release | null;
   readonly guideUrl: string | null;
 };
-
-/** Only `https` addresses become links. */
-export function safeLink(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  try {
-    return new URL(value).protocol === "https:" ? value : null;
-  } catch {
-    return null;
-  }
-}
 
 function releaseFrom(value: unknown): Release | null {
   const version = field(value, "version");

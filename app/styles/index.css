@@ -161,6 +161,56 @@
   border-bottom: 0.0625rem solid var(--color-line);
 }
 
+/* The guide beside a page: from desktop width in its own column, narrower a sheet at the foot of the window, under the
+   save bar, with room below the page so every field can be scrolled above it. */
+.guide-panel {
+  position: fixed;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 45dvh;
+  padding-bottom: var(--spacing-bar);
+  border-top: 0.0625rem solid var(--color-line);
+}
+
+.guided:has(.guide-panel:not([hidden])) {
+  padding-bottom: 45dvh;
+}
+
+.guide-inset {
+  max-height: 40dvh;
+  border: 0.0625rem solid var(--color-line);
+  border-radius: var(--radius-surface);
+}
+
+/* A closed guide stays `hidden`; these come after the boxes above so the order reads plainly. */
+.guide-panel:not([hidden]),
+.guide-inset:not([hidden]) {
+  display: flex;
+}
+
+@media (width >= 80rem) {
+  .guide-panel {
+    position: static;
+    height: auto;
+    max-height: calc(100dvh - 10rem);
+    padding-bottom: 0;
+    border: 0.0625rem solid var(--color-line);
+    border-radius: var(--radius-surface);
+  }
+
+  .guided:has(.guide-panel:not([hidden])) {
+    padding-bottom: 0;
+  }
+
+  .guide-inset {
+    max-height: none;
+    min-height: 0;
+    flex: 1;
+  }
+}
+
 .fold > summary {
   list-style: none;
 }

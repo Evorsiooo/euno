@@ -1,0 +1,32 @@
+# Euno on your own server, with HTTPS. See docs/setup.md, "Put it online on your own server".
+# Start:  DOMAIN=radio.example.com docker compose up -d
+# Tried once on one machine (2026-12-27, DOMAIN=localhost): it starts, prints the code and the first admin is created
+# over HTTPS. Not yet tried on a public server with a real domain (roadmap, "Host Tests & Deploy Buttons").
+
+services:
+  euno:
+    build: .
+    restart: unless-stopped
+    environment:
+      # Leave unset to have one made and printed in the log.
+      SETUP_CODE: ${SETUP_CODE:-}
+      # Caddy sets this itself and ignores what a visitor sends (https://caddyserver.com/docs/caddyfile/directives/reverse_proxy).
+      CLIENT_ADDRESS_HEADER: x-forwarded-for
+    volumes:
+      - euno-data:/app/data
+
+  https:
+    image: caddy:2
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to euno:8080
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy-data:/data
+
+volumes:
+  euno-data:
+    name: euno-data
+  caddy-data:

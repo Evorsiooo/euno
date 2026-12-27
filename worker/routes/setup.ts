@@ -41,6 +41,13 @@ export const SETUP_ITEMS: readonly { readonly id: string; readonly done: (deps: 
   // Reaching this route needs a signed-in admin, so the account exists.
   { id: "admin", done: async () => true },
   {
+    // The name counts as chosen once it is anything but the name a fresh station starts with.
+    id: "branding",
+    done: async ({ settings }) => settings !== null && (await settings.get("station")).name !== DEFAULT_STATION_NAME,
+  },
+  // Uploads need a storage that is switched on and whose key can be read.
+  { id: "storage", done: async ({ storage }) => storage !== null && (await storage.list()).some((target) => target.enabled && target.usable) },
+  {
     // Limits count as chosen once the admin saved anything on the Limits and usage page or applied a preset.
     id: "limits",
     done: async ({ usage }) => {
@@ -48,13 +55,6 @@ export const SETUP_ITEMS: readonly { readonly id: string; readonly done: (deps: 
       const [settings, limits] = await Promise.all([usage.settingsStore.loadSettings(), usage.settingsStore.listLimits()]);
       return settings !== null || limits.length > 0;
     },
-  },
-  // Uploads need a storage that is switched on and whose key can be read.
-  { id: "storage", done: async ({ storage }) => storage !== null && (await storage.list()).some((target) => target.enabled && target.usable) },
-  {
-    // The name counts as chosen once it is anything but the name a fresh station starts with.
-    id: "branding",
-    done: async ({ settings }) => settings !== null && (await settings.get("station")).name !== DEFAULT_STATION_NAME,
   },
   // A track is only in the Library once it was uploaded and prepared.
   { id: "tracks", done: async ({ library }) => library !== null && (await library.list({})).tracks.length > 0 },

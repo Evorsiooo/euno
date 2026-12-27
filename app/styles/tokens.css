@@ -129,6 +129,9 @@
   /* Widths: a confirm box, the side panel that creates or edits, the detail column of a list, the side menu. */
   --spacing-dialog: 26.25rem;
   --spacing-sheet: 32.5rem;
+
+  /* The side panel with its guide column (20rem). */
+  --spacing-sheet-guided: 52.5rem;
   --spacing-pane: 21.25rem;
   --spacing-table: 28rem;
 

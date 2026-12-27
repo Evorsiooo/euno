@@ -1,4 +1,5 @@
 import type { MouseEvent } from "react";
+import { releaseSentence } from "../../../entities/markdown/summary";
 import { Notice } from "../../../shared/ui/notice";
 import { useUpdates } from "../model/useUpdates";
 
@@ -13,9 +14,11 @@ export function UpdateNotice({ onNavigate }: { onNavigate: (path: string) => voi
     event.preventDefault();
     onNavigate(PAGE);
   };
+  const { version, notes, name } = load.value.update;
+  const sentence = releaseSentence(notes, name);
   return (
     <Notice tone="info" title="Update available">
-      Version {load.value.update.version} is out.{" "}
+      Version {version} is out. {sentence === null ? null : <span className="break-anywhere">{sentence} </span>}
       <a href={PAGE} onClick={open} className="underline underline-offset-4">
         See what changed
       </a>

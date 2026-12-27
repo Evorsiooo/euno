@@ -6,12 +6,12 @@ import { field } from "../../../entities/session/json";
  */
 export const SETUP_STEPS: Readonly<Record<string, { readonly label: string; readonly hint: string; readonly path: string }>> = {
   admin: { label: "Create the admin account", hint: "Done when the first admin signs in.", path: "/admin/users" },
-  storage: { label: "Set up storage", hint: "Where uploaded tracks are kept.", path: "/admin/settings/storage" },
   branding: { label: "Name your station", hint: "The name, tagline and time zone.", path: "/admin/settings/station" },
-  limits: { label: "Choose your limits", hint: "Free plan, paid plan or custom.", path: "/admin/settings/limits" },
+  storage: { label: "Set up storage", hint: "Where your music files are kept.", path: "/admin/settings/storage" },
+  limits: { label: "Choose your limits", hint: "Tick the free plans you use, so you are warned in time.", path: "/admin/settings/limits" },
   tracks: { label: "Upload tracks", hint: "They are prepared in your browser as they upload.", path: "/admin/library" },
   fallback: { label: "Set a fallback playlist", hint: "It plays whenever nothing else would. It needs at least one track.", path: "/admin/playlists" },
-  broadcast: { label: "Test broadcast", hint: "Go live for a minute. Listeners will hear you.", path: "/studio" },
+  broadcast: { label: "Test broadcast", hint: "Go live for a minute. Listeners will hear you. To talk, set up a voice service under Settings, Voice.", path: "/studio" },
 };
 
 export type SetupItem = { readonly id: string; readonly done: boolean | null; readonly label: string; readonly hint: string; readonly path: string };
