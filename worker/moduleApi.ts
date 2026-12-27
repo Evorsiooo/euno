@@ -12,12 +12,12 @@ import type { RegisteredRoute, RouteAudit, RouteRuntimeDeps } from "./http/defin
  * What no module may do in anybody's name, AI control included, whatever it asks for: reach backups at all, hand
  * itself or anyone a way in (a new account, a reset code, an upload key, a new AI connection), change a sign-in name
  * or password, install updates or modules, switch modules on and off, change where files are kept or the outside
- * service keys, change who may reach the station and how sign-in is protected (the `security`, `accounts`, `rateLimits`,
+ * service keys, change who may reach the station and how sign-in is protected (the `security`, `accounts`, `rateLimits`, `server`,
  * `http` and `audit` settings), or delete songs for good. A route added for one of these goes under these paths. Putting a song back
  * from the trash is allowed: it destroys nothing.
  */
 const NEVER = /^\/api\/admin\/(backups|accounts\/reset-code|install)/;
-const ONLY_READ = /^\/api\/admin\/(trash(?!\/restore$)|storage|connections|settings\/(modules|module-mcp|storage|trash|backups|updates|security|accounts|rateLimits|http|audit)$)/;
+const ONLY_READ = /^\/api\/admin\/(trash(?!\/restore$)|storage|connections|settings\/(modules|module-mcp|storage|trash|backups|updates|security|accounts|rateLimits|server|http|audit)$)/;
 const NEVER_WRITE = /^(\/api\/auth\/|\/api\/admin\/users$|\/api\/modules\/(importers\/keys$|mcp\/answer$))/;
 
 export const closedToModules = (method: string, path: string): boolean => NEVER.test(path) || (method !== "GET" && (NEVER_WRITE.test(path) || ONLY_READ.test(path)));

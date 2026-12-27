@@ -40,7 +40,7 @@ describe("AI control covers every feature", () => {
   it("has what it leaves out for protection closed to modules too", () => {
     const changing = Object.entries(NOT_OFFERED).flatMap(([reason, entries]) => (reason.startsWith("Protects") ? entries : [])).filter((entry) => !entry.startsWith("GET "));
     expect(changing.filter((entry) => !closedToModules(...(entry.split(" ") as [string, string])))).toEqual([]);
-    for (const group of ["security", "accounts", "rateLimits", "http", "audit", "module-mcp", "modules", "storage", "trash", "backups", "updates"]) {
+    for (const group of ["security", "accounts", "rateLimits", "server", "http", "audit", "module-mcp", "modules", "storage", "trash", "backups", "updates"]) {
       expect(closedToModules("PUT", `/api/admin/settings/${group}`), group).toBe(true);
     }
   });

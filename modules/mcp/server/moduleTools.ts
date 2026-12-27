@@ -91,7 +91,7 @@ export const moduleTools: readonly Tool[] = [
 
   hooks("list_webhooks", "Webhooks", danger, "GET", "addresses", "Addresses the station tells about events."),
   // Only Discord: any other address gets a signing secret, shown once, which belongs on screen and not in a chat.
-  hooks("add_webhook", "Add a Discord webhook", danger, "POST", "addresses", "Sends the station's events to a Discord channel. Other addresses are added in the Admin pages. Ask the person first.", { input: z.object({ url: z.string().max(500), kind: z.literal("discord"), events }).strict(), destructive: true }),
+  hooks("add_webhook", "Add a Discord webhook", danger, "POST", "addresses", "Sends the station's events to a Discord channel. Other addresses are added in the Admin pages. Ask the person first.", { input: z.object({ url: z.string().max(500).regex(/^https:\/\/(discord|discordapp)\.com\/api\/webhooks\//), kind: z.literal("discord"), events }).strict(), destructive: true }),
   hooks("change_webhook", "Change a webhook", danger, "PUT", "addresses", "Changes which events an address gets.", { input: z.object({ id: shortId, events }).strict() }),
   hooks("remove_webhook", "Remove a webhook", danger, "POST", "addresses/remove", "Stops sending to an address. Ask the person first.", { input: z.object({ id: shortId }).strict(), destructive: true }),
   hooks("test_webhook", "Test a webhook", danger, "POST", "addresses/test", "Sends a test message.", { input: z.object({ id: shortId }).strict() }),

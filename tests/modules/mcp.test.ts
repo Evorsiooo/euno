@@ -200,7 +200,7 @@ describe("the tools", () => {
       const { settings } = JSON.parse((await t.tool(token, "get_settings", { group })).text) as { settings: Record<string, unknown> };
       expect((await t.tool(token, "save_settings", { group, values: settings })).failed, group).toBe(true);
     }
-    expect((await t.tool(token, "add_webhook", { url: "https://example.com/hook", kind: "json", events: ["x"] })).failed).toBe(true);
+    expect((await t.tool(token, "add_webhook", { url: "https://example.com/hook", kind: "json", events: ["track.changed"] })).failed).toBe(true);
     for (const [method, path] of [["POST", "/api/admin/users"], ["POST", "/api/auth/change-password"], ["POST", "/api/modules/importers/keys"], ["POST", "/api/modules/mcp/answer"], ["POST", "/api/admin/trash/delete"], ["GET", "/api/admin/backups"]] as const) {
       expect(closedToModules(method, path), path).toBe(true);
     }
