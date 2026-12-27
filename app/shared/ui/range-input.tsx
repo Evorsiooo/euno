@@ -1,4 +1,7 @@
+import type { Ref } from "react";
+
 export type RangeInputProps = {
+  ref?: Ref<HTMLInputElement>;
   label: string;
   value: number;
   min: number;
@@ -14,9 +17,10 @@ export type RangeInputProps = {
  * The browser's own slider, laid unseen over a drawn mixer control: keys and screen readers use it, while fingers and
  * the mouse use the drawing around it. The drawing shows the focus ring (`peer-focus-visible`).
  */
-export function RangeInput({ label, value, min, max, step, onValueChange, valueText, upright = false, disabled = false }: RangeInputProps) {
+export function RangeInput({ ref, label, value, min, max, step, onValueChange, valueText, upright = false, disabled = false }: RangeInputProps) {
   return (
     <input
+      ref={ref}
       type="range"
       aria-label={label}
       aria-orientation={upright ? "vertical" : "horizontal"}

@@ -22,6 +22,7 @@ export type FaderProps = {
 export function Fader({ label, value, min, max, step, onValueChange, valueText, flat = false, disabled = false }: FaderProps) {
   const track = useRef<HTMLDivElement>(null);
   const holding = useRef(false);
+  const input = useRef<HTMLInputElement>(null);
   const set = (next: number) => {
     const snapped = Math.min(max, Math.max(min, Math.round(next / step) * step));
     if (!disabled && snapped !== value) onValueChange(snapped);
@@ -36,6 +37,11 @@ export function Fader({ label, value, min, max, step, onValueChange, valueText, 
     const onCap = (event.target as HTMLElement).closest("[data-cap]") !== null;
     if (disabled || event.button !== 0 || (event.pointerType === "touch" && !onCap)) return;
     holding.current = true;
+    // As on a real slider, the arrow keys carry on from where the mouse left it.
+    if (event.pointerType !== "touch") {
+      event.preventDefault();
+      input.current?.focus({ preventScroll: true });
+    }
     event.currentTarget.setPointerCapture(event.pointerId);
     if (!onCap) at(event);
   };
@@ -52,7 +58,7 @@ export function Fader({ label, value, min, max, step, onValueChange, valueText, 
       onPointerCancel={release}
       onLostPointerCapture={release}
     >
-      <RangeInput label={label} value={value} min={min} max={max} step={step} valueText={valueText} disabled={disabled} upright={!flat} onValueChange={set} />
+      <RangeInput ref={input} label={label} value={value} min={min} max={max} step={step} valueText={valueText} disabled={disabled} upright={!flat} onValueChange={set} />
       <div ref={track} aria-hidden="true" className={cx("relative rounded-pill border border-line-strong bg-surface-muted peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-focus", flat ? "h-1.5 w-full" : "h-full w-1.5")}>
         {/* A finger-sized area to take hold of, round a smaller drawn cap. */}
         <div data-cap className={cx("absolute flex size-12 touch-none items-center justify-center", flat ? "top-1/2 -translate-x-1/2 -translate-y-1/2" : "left-1/2 -translate-x-1/2 translate-y-1/2")} style={flat ? { left: `${share}%` } : { bottom: `${share}%` }}>
