@@ -503,6 +503,12 @@ Public-page notes, 2026-12-27 (from the owner's third list; its admin points are
 - [x] **P5. Too boring.** Built: a full-colour stage, a turning record, colour bands.
 - [x] **P6. Wide screens must not cost small ones** (the owner's words: changes so bigger screens can use it better should not be at the detriment of smaller screens). Checked at 320 and 375 px.
 
+Public designs, 2026-12-27 (the owner's requests: ready-made designs to pick in Admin, as modules, each clearly distinct). Built the same day; not tried on a real phone.
+
+- [x] **D1. Pick a design in Admin,** with a live preview. Built: Appearance, Design.
+- [x] **D2. The designs are modules** that ship with Euno, and people add their own like any module. Built: `public.design`; what a design controls is said in modules/README.md and where a module is added.
+- [x] **D3. Each design looks distinct,** not one look rearranged. Built: Stage, Night line, Listings, Desktop (design guide 12).
+
 ### Waiting for real testing or the owner
 
 Moved out of Phases 4 and 5 at the owner's request (2026-12-23): these cannot be finished by writing code alone. None is dropped, and none holds back a phase.

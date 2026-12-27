@@ -20,7 +20,7 @@ const PUBLIC_WIDGETS = "account-menu|auth-page|connect-page|embed|home|module-sl
 const STAFF_ONLY = new RegExp(`^app/(features/(?!(${PUBLIC_FEATURES})/)|widgets/(?!(${PUBLIC_WIDGETS})/))`);
 
 /** The module places a listener sees. A component in any other place is staff code. */
-const PUBLIC_SLOTS = new Set(["station.homeBlock", "player.belowControls", "replay.details"]);
+const PUBLIC_SLOTS = new Set(["station.homeBlock", "player.belowControls", "replay.details", "public.design"]);
 
 /** The files behind the module components, split by who sees their place. */
 function moduleScreens() {

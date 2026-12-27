@@ -10,12 +10,12 @@ export function useScrollToPart(page: RefObject<HTMLElement | null>, part: strin
   useEffect(() => {
     const moved = last.current !== undefined && last.current !== part;
     last.current = part;
-    const element = part === null ? null : document.getElementById(part);
-    if (element === null || page.current === null) return;
+    if (part === null || page.current === null) return;
     // Moving within the page to a part already on screen (a view or a show picked there): the page stays where it is.
-    const { top, bottom } = element.getBoundingClientRect();
-    if (moved && top < window.innerHeight / 2 && bottom > 0) return;
-    const go = () => element.scrollIntoView({ block: "start" });
+    const box = document.getElementById(part)?.getBoundingClientRect();
+    if (moved && box !== undefined && box.top < window.innerHeight / 2 && box.bottom > 0) return;
+    // The part may not be there yet: the design that places it loads on demand.
+    const go = () => document.getElementById(part)?.scrollIntoView({ block: "start" });
     go();
     const watch = new ResizeObserver(go);
     watch.observe(page.current);

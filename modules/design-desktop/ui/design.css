@@ -1,0 +1,136 @@
+/* Desktop: a pastel wallpaper in the station's colour, cream windows with striped title bars, pixel lettering and bevels. */
+@import "@fontsource/pixelify-sans/400.css";
+@import "@fontsource/pixelify-sans/700.css";
+
+:root:has(.design-desktop) {
+  --color-canvas: light-dark(oklch(97% 0.025 85deg), oklch(26% 0.03 300deg));
+  --color-surface: light-dark(oklch(97% 0.025 85deg), oklch(26% 0.03 300deg));
+  --color-surface-muted: light-dark(oklch(92% 0.03 85deg), oklch(32% 0.035 300deg));
+  --color-control: light-dark(oklch(97% 0.025 85deg), oklch(26% 0.03 300deg));
+  --color-control-hover: light-dark(oklch(90% 0.05 200deg), oklch(38% 0.06 220deg));
+  --color-accent-soft: light-dark(oklch(92% 0.06 200deg), oklch(34% 0.05 220deg));
+  --color-fg: light-dark(oklch(22% 0.04 300deg), oklch(96% 0.02 85deg));
+  --color-fg-muted: light-dark(oklch(40% 0.04 300deg), oklch(82% 0.02 85deg));
+  --color-line: light-dark(oklch(22% 0.04 300deg), oklch(80% 0.02 85deg));
+  --color-edge: light-dark(oklch(22% 0.04 300deg), oklch(80% 0.02 85deg));
+  --color-focus: light-dark(oklch(22% 0.04 300deg), oklch(96% 0.02 85deg));
+  --font-sans: "Pixelify Sans", ui-monospace, monospace;
+  --font-display: "Pixelify Sans", ui-monospace, monospace;
+  --radius-control: 0.125rem;
+  --radius-surface: 0.25rem;
+  --radius-pill: 0.25rem;
+}
+
+.design-desktop {
+  background-color: color-mix(in oklab, var(--color-accent) 32%, light-dark(oklch(94% 0.04 20deg), oklch(14% 0.03 300deg)));
+  background-image: radial-gradient(color-mix(in oklab, var(--color-fg) 16%, transparent) 1px, transparent 1px);
+  background-size: 6px 6px;
+  color: var(--color-fg);
+}
+
+.design-desktop .wordmark {
+  font-size: clamp(2.5rem, 10vw, 5rem);
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0.1875rem 0.1875rem 0 var(--color-surface);
+}
+
+.design-desktop .window {
+  border: 2px solid var(--color-fg);
+  border-radius: var(--radius-surface);
+  background: var(--color-surface);
+  box-shadow: 0.3125rem 0.3125rem 0 color-mix(in oklab, var(--color-fg) 35%, transparent);
+  animation: design-desktop-open 0.25s steps(4) both;
+}
+
+@keyframes design-desktop-open {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+.design-desktop .title-bar {
+  border-bottom: 2px solid var(--color-fg);
+  background: var(--color-accent-soft);
+  font-weight: 700;
+}
+
+.design-desktop .stripes {
+  background-image: repeating-linear-gradient(var(--color-fg) 0 1px, transparent 1px 4px);
+}
+
+.design-desktop .window-body > * {
+  padding: 0;
+}
+
+.design-desktop h2 {
+  font-size: 1.25rem;
+  line-height: 1.5rem;
+}
+
+.design-desktop .screen {
+  border: 2px solid var(--color-fg);
+  background: oklch(0% 0 0deg);
+}
+
+.design-desktop .screen > * {
+  max-height: 34svh;
+  border-radius: 0;
+  box-shadow: none;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.design-desktop button:not(.stage-words),
+.design-desktop a[target="_blank"] {
+  border: 2px solid var(--color-fg);
+  box-shadow:
+    inset -2px -2px 0 color-mix(in oklab, var(--color-fg) 35%, transparent),
+    inset 2px 2px 0 oklch(100% 0 0deg / 60%);
+}
+
+.design-desktop button:not(.stage-words):active {
+  box-shadow: inset 2px 2px 0 color-mix(in oklab, var(--color-fg) 35%, transparent);
+}
+
+.design-desktop .round-play {
+  background-color: var(--color-accent);
+  color: var(--color-accent-fg);
+}
+
+.design-desktop li > .aspect-square {
+  border: 2px solid var(--color-fg);
+  border-radius: 0;
+}
+
+.design-desktop [data-playing] {
+  animation: design-desktop-blink 1.2s steps(2) infinite;
+}
+
+@keyframes design-desktop-blink {
+  to {
+    opacity: 0.75;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .design-desktop .window,
+  .design-desktop [data-playing] {
+    animation: none;
+  }
+}
+
+:root[data-lighter] .design-desktop .window,
+:root[data-lighter] .design-desktop [data-playing] {
+  animation: none;
+}
+
+/* Held at the foot of the window only on a wide and tall one, so it never covers Play on a phone. */
+@media (width >= 48rem) and (height >= 46rem) {
+  .design-desktop .dock {
+    position: sticky;
+    bottom: 0.5rem;
+    z-index: 2;
+  }
+}

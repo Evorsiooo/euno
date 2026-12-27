@@ -18,7 +18,7 @@ const ListenersPage = later(() => import("./widgets/listeners-page").then((m) =>
 const AudioCheckScreen = later(() => import("./features/studio/ui/audio-check-screen").then((m) => m.AudioCheckScreen));
 const ReplaysScreen = later(() => import("./features/studio/ui/replays-screen").then((m) => m.ReplaysScreen));
 const AuditScreen = later(() => import("./features/audit/ui/audit-screen").then((m) => m.AuditScreen));
-const AppearanceScreen = later(() => import("./features/look-settings/ui/appearance-screen").then((m) => m.AppearanceScreen));
+const AppearanceScreen = later(() => import("./widgets/appearance-page").then((m) => m.AppearancePage));
 const HomepageScreen = later(() => import("./features/look-settings/ui/homepage-screen").then((m) => m.HomepageScreen));
 const UpdatesScreen = later(() => import("./features/updates/ui/updates-screen").then((m) => m.UpdatesScreen));
 const VoiceScreen = later(() => import("./features/voice-settings/ui/voice-screen").then((m) => m.VoiceScreen));

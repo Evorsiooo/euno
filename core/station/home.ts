@@ -8,7 +8,8 @@ export interface HomeBlockSetting {
 }
 
 /** Where a fresh station starts: every block on, in the order of the spec. */
-export const DEFAULT_HOME_BLOCKS: readonly HomeBlockSetting[] = HOME_BLOCK_IDS.map((id) => ({ id, enabled: true }));
+// "Up next" starts off: the whole schedule is further down the same page, so it would say the same shows twice.
+export const DEFAULT_HOME_BLOCKS: readonly HomeBlockSetting[] = HOME_BLOCK_IDS.map((id) => ({ id, enabled: id !== "upNext" }));
 
 export interface HomeLink {
   readonly label: string;

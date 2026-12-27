@@ -55,6 +55,10 @@
   },
   "overrides": [
     {
+      "files": ["modules/design-*/ui/design.css"],
+      "rules": { "function-disallowed-list": ["rgb", "rgba", "hsl", "hsla"], "no-descending-specificity": null }
+    },
+    {
       "files": ["app/styles/tokens.css", "app/styles/desk.tokens.css"],
       "rules": {
         "custom-property-pattern": "^([a-z][a-z0-9]*)(-{1,2}[a-z0-9]+)*(-\\*)?$",

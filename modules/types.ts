@@ -18,7 +18,9 @@ export type UiSlotId =
   | "library.track"
   | "connect.screen"
   /** A part of "Your settings", opened from the account menu: what belongs to the person's own account. */
-  | "account.settings";
+  | "account.settings"
+  /** The whole public page: a module here is a design an admin can pick under Appearance, never switched on. */
+  | "public.design";
 
 export type ModuleCapability = "public.read" | "public.write" | "studio.onair" | "studio.panel" | "admin.manage";
 

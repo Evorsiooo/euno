@@ -1,7 +1,8 @@
 /**
  * The public Home with the player's Play in its largest block. A widget, so the two features do not know each other.
  */
-import { HomeScreen } from "../../features/home/ui/home-screen";
+import type { ReactNode } from "react";
+import { HomeScreen, type HomeParts } from "../../features/home/ui/home-screen";
 import { requestNowPlaying, setCardInSight } from "../../features/player/model/barYield";
 import { togglePlayback } from "../../features/player/model/controls";
 import { useHeardTrack } from "../../features/player/model/heard";
@@ -52,8 +53,8 @@ function watchCard(card: HTMLElement | null) {
   };
 }
 
-export function Home({ onNavigate }: { onNavigate: (path: string) => void }) {
+export function Home({ onNavigate, design }: { onNavigate: (path: string) => void; design: (parts: HomeParts & { readonly modules: ReactNode }) => ReactNode }) {
   // The card names the track the bar names: the page's own read is up to half a minute behind it.
   const heard = useHeardTrack();
-  return <HomeScreen heard={heard} onRead={tellBar} below={<ModuleSlot id="station.homeBlock" />} play={<HeroPlay />} cardRef={watchCard} onOpenPlayer={requestNowPlaying} scheduleLink={<ScheduleLink onNavigate={onNavigate} />} />;
+  return <HomeScreen heard={heard} onRead={tellBar} design={(parts) => design({ ...parts, modules: <ModuleSlot id="station.homeBlock" /> })} play={<HeroPlay />} cardRef={watchCard} onOpenPlayer={requestNowPlaying} scheduleLink={<ScheduleLink onNavigate={onNavigate} />} />;
 }
