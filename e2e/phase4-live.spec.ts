@@ -192,47 +192,34 @@ test.describe("Queue", () => {
     await expect(page.getByRole("link", { name: "Open the Library" })).toHaveAttribute("href", "/admin/library");
   });
 
-  test("offers Mute in the page bar as soon as the card's own is under the column's head", async ({ page }) => {
-    await open(page, fresh());
-    await page.setViewportSize({ width: 1280, height: 500 });
-    await goLive(page);
-    const column = page.getByRole("region", { name: "On air" });
-    const bar = page.locator("main header").getByRole("button", { name: "Mute" });
-    await expect(bar).toHaveCount(0);
-    await column.hover();
-    // Just far enough for the head to cover the card's button, then to the bottom of the column.
-    const head = (await column.getByRole("heading", { name: "On air" }).boundingBox())!;
-    const card = (await column.getByRole("button", { name: "Mute" }).boundingBox())!;
-    for (const distance of [card.y + card.height - (head.y + head.height), 2000]) {
-      await page.mouse.wheel(0, distance);
-      await expect(bar).toBeInViewport();
-    }
-    await page.mouse.wheel(0, -4000);
-    await expect(bar).toHaveCount(0);
-  });
-
-  test("keeps Mute on the DJ's card, and in the page bar once the card is scrolled away", async ({ page }) => {
+  test("keeps the mic in the page bar, far from End broadcast, wherever the page is scrolled", async ({ page }) => {
     await open(page, fresh(), 320);
     await goLive(page);
-    const mute = page.getByRole("button", { name: "Mute", exact: true });
-    await expect(page.getByRole("region", { name: "On air" }).getByRole("button", { name: "Mute" })).toBeVisible();
-    await expect(mute).toHaveCount(1);
-    // A mic button beside the name, not a line of its own under it.
-    const card = page.getByRole("region", { name: "On air" });
-    const button = (await mute.boundingBox())!;
-    const name = (await card.getByText("You · ").boundingBox())!;
-    expect(button.x).toBeGreaterThan(name.x);
-    expect(button.y).toBeLessThan(name.y + name.height);
-    expect(button.width).toBeLessThanOrEqual(60);
-    await page.mouse.wheel(0, 2000);
-    await expect(page.locator("main header").getByRole("button", { name: "Mute" })).toBeInViewport();
-    // Far from End broadcast, so one is not pressed for the other.
-    const moved = (await page.locator("main header").getByRole("button", { name: "Mute" }).boundingBox())!;
+    const mute = page.locator("main header").getByRole("button", { name: "Mute" });
+    for (const distance of [0, 2000]) {
+      await page.mouse.wheel(0, distance);
+      await expect(mute).toBeInViewport();
+    }
+    const mic = (await mute.boundingBox())!;
     const end = (await page.getByRole("button", { name: "End broadcast" }).boundingBox())!;
-    expect(end.x - (moved.x + moved.width)).toBeGreaterThanOrEqual(48);
-    await page.mouse.wheel(0, -4000);
-    await expect(page.locator("main header").getByRole("button", { name: "Mute" })).toHaveCount(0);
+    expect(end.x - (mic.x + mic.width)).toBeGreaterThanOrEqual(48);
   });
+
+  for (const desk of [false, true]) {
+    for (const [width, height] of [[1280, 720], [1440, 900], [1920, 960]] as const) {
+      test(`the ${desk ? "desk" : "Simple page"} fits one screen at ${width} by ${height}, with one warning at most`, async ({ page }) => {
+        await open(page, fresh(), width);
+        await page.setViewportSize({ width, height });
+        await goLive(page);
+        if (desk) await page.getByRole("button", { name: "DJ desk", exact: true }).click();
+        await expect(page.getByRole("list", { name: "Jingle pads" })).toBeInViewport({ ratio: 1 });
+        await expect(page.getByRole("searchbox", { name: "Search the Library" })).toBeInViewport({ ratio: 1 });
+        await expect(page.getByRole("status").filter({ hasText: "Live voice" })).toHaveCount(1);
+        const over = await page.evaluate(() => [document.documentElement, document.querySelector(".live-grid")!].map((el) => el.scrollHeight - el.clientHeight));
+        expect(over).toEqual([0, 0]);
+      });
+    }
+  }
 
   for (const width of [375, 1280]) {
     test(`keeps each song's buttons beside it at ${width}px`, async ({ page }) => {
@@ -293,14 +280,13 @@ test.describe("Queue", () => {
     const pads = page.getByRole("list", { name: "Jingle pads" });
     await expect(pads.getByRole("button", { name: "Station ident" })).toBeVisible();
     await expect(pads.getByRole("button", { name: "Empty" }).first()).toBeDisabled();
-    // With no live voice the pads arrive late, so the panel must not also say listeners hear them at once.
-    await expect(page.getByText("Without live voice, listeners hear the pads a few seconds late.")).toBeVisible();
-    await expect(page.getByText("Listeners hear a jingle as you press it.")).toHaveCount(0);
     await pads.getByRole("button", { name: "Weather" }).click();
     await expect(pads.getByText("Playing")).toBeVisible();
     await expect.poll(() => mock.commands.slice(1)).toEqual(["soundboard.trigger"]);
     await expect(pads.getByText("Playing")).toHaveCount(0);
     await page.getByRole("button", { name: "Change pads" }).click();
+    // With no live voice the pads arrive late: said where the pads are chosen, not on the page.
+    await expect(page.getByText("Without live voice, listeners hear the pads a few seconds late.")).toBeVisible();
     await page.getByLabel("Pad 1", { exact: true }).selectOption({ label: "Weather" });
     await page.getByRole("button", { name: "Done" }).click();
     await expect(pads.getByRole("listitem").first()).toHaveText("Weather");

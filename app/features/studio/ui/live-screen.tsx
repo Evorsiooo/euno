@@ -1,30 +1,21 @@
-import { Fragment, useEffect, useState, type ReactNode } from "react";
-import { Button, IconButton } from "../../../shared/ui/button";
+import { useEffect, useState, type ReactNode } from "react";
+import { Button } from "../../../shared/ui/button";
 import { ConfirmDialog } from "../../../shared/ui/dialog";
 import { Icon } from "../../../shared/ui/icons";
-import { Avatar, Box, LevelBars } from "../../../shared/ui/media";
 import { Notice } from "../../../shared/ui/notice";
 import { TopBar } from "../../../shared/ui/top-bar";
-import { Column, ColumnGroup, Panel, Workspace } from "../../../shared/ui/workspace";
-import type { MicState } from "../model/mic";
-import { endShow, studioDesk, studioMic, studioShow, useDjVoice, useMicLevel, useStudioDesk, useStudioMic, useStudioShow, CHANNEL_ID } from "../model/show";
+import { endShow, studioDesk, studioMic, studioShow, useStudioDesk, useStudioMic, useStudioShow, CHANNEL_ID } from "../model/show";
 import type { StudioState } from "../model/session";
-import { keyHint, useShortcut, useShortcuts } from "../model/shortcuts";
-import { useQueue } from "../model/useQueue";
+import { useShortcut } from "../model/shortcuts";
 import { useCohost } from "../model/cohostShow";
 import { noLiveVoice } from "../model/voiceApi";
-import { AddPanel } from "./add-panel";
-import { CohostDesk, CohostList, CohostOffer } from "./cohost-panel";
-import { Decks, DeskLibrary } from "./desk/decks";
+import { CohostDesk, CohostOffer } from "./cohost-panel";
+import { LiveDesk } from "./live-desk";
 import { LiveStatus } from "./on-air-bar";
-import { PadsSection } from "./pads-section";
-import { QueueSection } from "./queue-section";
-import { ShortcutsSection } from "./shortcuts-section";
-import { screenTimings } from "../../../entities/station/timings";
+import { MicControl, MIC_REFUSED, LiveAlert, isOpen } from "./on-air-controls";
+import { ShortcutsButton } from "./shortcuts-section";
 
 const MODE = "voice_over_autodj";
-
-const MIC_REFUSED = "Microphone access is off. Allow it in your browser, then try again.";
 
 const PROBLEM = {
   other_dj: "Another DJ is live. Ask them to finish, or ask an admin.",
@@ -90,75 +81,6 @@ function OffAir({ show, isAdmin, schedule }: { show: Extract<StudioState, { phas
   );
 }
 
-const isOpen = (mic: MicState) => mic === "live" || mic === "muted" || mic === "silenced";
-
-/** A mic button to mute, unmute or open the microphone again: beside the DJ's name, and in the page bar once that is out of sight. */
-function MicButton() {
-  const mic = useStudioMic();
-  const { on, keys } = useShortcuts();
-  const muteKey = on && keys.mute ? keys.mute.toUpperCase() : null;
-  if (!isOpen(mic)) {
-    return <IconButton icon="mic-off" label="Turn microphone on" variant="strong" className="shrink-0" disabled={mic === "asking"} onClick={() => void studioMic.turnOn()} />;
-  }
-  return <IconButton icon={mic === "live" ? "mic" : "mic-off"} label={mic === "live" ? "Mute" : "Unmute"} variant={mic === "live" ? "secondary" : "strong"} className="shrink-0" {...keyHint(muteKey)} onClick={() => studioMic.toggleMute()} />;
-}
-
-/**
- * Whether a press on the middle of an element would reach it: not scrolled away, and not under the page bar or a
- * column's head. True until looked at.
- */
-function useInSight(element: HTMLElement | null): boolean {
-  const [inSight, setInSight] = useState(true);
-  useEffect(() => {
-    if (element === null) return undefined;
-    const look = () => {
-      const box = element.getBoundingClientRect();
-      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-      setInSight(hit !== null && element.contains(hit));
-    };
-    look();
-    // A new notice or a resized window can move it without any scroll, so it is also looked at now and then.
-    const timer = window.setInterval(look, screenTimings().livePageLookMs);
-    window.addEventListener("scroll", look, { capture: true, passive: true });
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("scroll", look, { capture: true });
-    };
-  }, [element]);
-  return inSight;
-}
-
-/** The DJ, as listeners have them: who, what the microphone is doing, and its level. */
-function OnAirPanel({ name, control }: { name: string; control: (element: HTMLElement | null) => void }) {
-  const mic = useStudioMic();
-  const voice = useDjVoice();
-  const level = useMicLevel(mic === "live");
-  const state = mic === "live" ? (voice.status === "live" ? "mic live" : "mic open") : isOpen(mic) ? "muted" : "mic off";
-  return (
-    <Panel title="On air">
-      {mic === "refused" ? <Notice tone="error">{MIC_REFUSED}</Notice> : null}
-      {mic === "silenced" ? <Notice tone="warn">Music resumed after silence. Unmute to go back on air.</Notice> : null}
-      {voice.listenersPaused ? <Notice tone="warn">Live voice is paused. Listeners hear music.</Notice> : null}
-      {voice.status === "reconnecting" ? <Notice tone="warn">Reconnecting voice</Notice> : null}
-      {voice.status === "unavailable" ? <Notice tone="warn">Live voice is not available. Listeners hear music.</Notice> : null}
-      <div className="@container min-w-0">
-        <Box className="@max-cramped:flex-wrap">
-          <Avatar name={name} talking={mic === "live" && level > 40} />
-          <div className="flex min-w-0 flex-1 basis-24 flex-col">
-            <span className="font-semibold break-anywhere">{name}</span>
-            <span className="text-caption text-fg-muted">You · {state}</span>
-          </div>
-          <LevelBars level={level} />
-          <span ref={control} className="flex shrink-0">
-            <MicButton />
-          </span>
-        </Box>
-      </div>
-      <CohostList />
-    </Panel>
-  );
-}
-
 /** "Simple" or "DJ desk": what the middle of the live page is for. */
 function ModeSwitch() {
   const { on, state } = useStudioDesk();
@@ -188,6 +110,22 @@ function ModeSwitch() {
   );
 }
 
+/**
+ * The desk takes the whole window: the station's menu is put away (live.css) and the page bar becomes the desk's own
+ * strip. "Show menu" brings the menu back without touching the decks.
+ */
+function useFullWindow(live: boolean) {
+  const { on } = useStudioDesk();
+  const [menu, setMenu] = useState(false);
+  const desk = live && on;
+  const toggle = desk ? (
+    <Button variant="quiet" className="shrink-0" onClick={() => setMenu(!menu)}>
+      {menu ? "Full window" : "Show menu"}
+    </Button>
+  ) : null;
+  return { toggle, marks: desk ? { "data-desk": true, "data-full-desk": true, ...(menu ? {} : { "data-no-menu": true }) } : {} };
+}
+
 /** The end of the page bar: End broadcast, alone there so it is never pressed in place of Mute. */
 function LiveActions({ show }: { show: Extract<StudioState, { phase: "live" }> }) {
   const mic = useStudioMic();
@@ -215,66 +153,6 @@ function LiveActions({ show }: { show: Extract<StudioState, { phase: "live" }> }
   );
 }
 
-/** The live desk: who is on and the pads, beside the music and the Library to add from. */
-function Desk({ show, name, curator, control, onAir, panels }: { onAir: ReactNode; panels: ReactNode; show: Extract<StudioState, { phase: "live" }>; name: string; curator: boolean; control: (element: HTMLElement | null) => void }) {
-  const queue = useQueue();
-  const { on } = useStudioDesk();
-  const add = (trackId: string, position: "next" | "end") => queue.change({ type: "autodj.queue", payload: { trackId, position } });
-  const who = (
-    <div key="who" className="flex min-w-0 flex-col border-t border-line first:border-t-0">
-      <OnAirPanel name={name} control={control} />
-      {onAir}
-    </div>
-  );
-  const pads = <PadsSection key="pads" curator={curator} />;
-  return (
-    <>
-      {show.commandFailed ? <Notice tone="error" className="rounded-none">That did not work. Try again.</Notice> : null}
-      <Workspace {...(on ? { desk: true } : {})}>
-        {/* Keyed, so switching moves them without starting the pads or the Library over. The desk puts the decks first. */}
-        {on ? deskColumns({ who, pads: <PadsSection key="pads" curator={curator} noticeLast />, panels }) : simpleColumns({ who, pads, panels, queue: <QueueSection state={queue} />, adding: <AddPanel onAdd={add} /> })}
-      </Workspace>
-    </>
-  );
-}
-
-type Parts = { who: ReactNode; pads: ReactNode; panels: ReactNode };
-
-/** The columns of each way of running a show, keyed alike so that what is in both stays as it is across the switch. */
-function simpleColumns({ who, pads, panels, queue, adding }: Parts & { queue: ReactNode; adding: ReactNode }) {
-  return [
-    <Column key="side" className="tablet:w-70 tablet:shrink-0 tablet:overflow-y-auto tablet:border-r tablet:border-b-0 desktop:w-pane">
-      {[who, pads]}
-      <ShortcutsSection key="shortcuts" />
-    </Column>,
-    <ColumnGroup key="group">
-      <Column key="music" className="desktop:basis-0 desktop:grow-3">
-        {[<Fragment key="main">{queue}</Fragment>, <Fragment key="panels">{panels}</Fragment>]}
-      </Column>
-      <Column key="add" className="desktop:basis-0 desktop:grow-2">{adding}</Column>
-    </ColumnGroup>,
-  ];
-}
-
-/** The desk: the decks first, then the Library, and beside it the pads (played mid-show) and who is on air. */
-function deskColumns({ who, pads, panels }: Parts) {
-  return [
-    <ColumnGroup key="group" desk>
-      {/* The modules' panels keep their place in this column across the switch, so nothing half typed is lost. */}
-      <Column key="music" className="desk-decks">
-        {[<Fragment key="main"><Decks /></Fragment>, <Fragment key="panels">{panels}</Fragment>]}
-      </Column>
-      <Column key="add" className="desk-library">
-        <DeskLibrary />
-      </Column>
-    </ColumnGroup>,
-    <Column key="side" className="desk-side">
-      {[pads, who]}
-      <ShortcutsSection key="shortcuts" />
-    </Column>,
-  ];
-}
-
 /** The Studio's Live page: going live, running the show and ending it. */
 /**
  * What a DJ handles during a show besides the desk: `onAir` belongs with who is on air, `panels` under the music. Both
@@ -282,12 +160,10 @@ function deskColumns({ who, pads, panels }: Parts) {
  */
 export function LiveScreen({ isAdmin, curator = isAdmin, name, onAir, panels, schedule }: { isAdmin: boolean; /** May change the Library, so an empty pad board can send them there. */ curator?: boolean; name: string; onAir?: ReactNode; panels?: ReactNode; schedule?: ReactNode }) {
   const show = useStudioShow();
-  const [micControl, setMicControl] = useState<HTMLElement | null>(null);
-  // Mute moves beside the title while the one on the DJ's card cannot be pressed: far from End broadcast.
-  const micInSight = useInSight(micControl);
   const cohosting = useCohost().phase === "in" && show.phase === "off";
+  const full = useFullWindow(show.phase === "live");
   return (
-    <div className={show.phase === "live" ? "flex min-w-0 flex-1 flex-col tablet:h-under-onair tablet:flex-none" : "flex min-w-0 flex-1 flex-col"}>
+    <div {...full.marks} className={show.phase === "live" ? "flex min-w-0 flex-1 flex-col tablet:h-under-onair tablet:flex-none" : "flex min-w-0 flex-1 flex-col"}>
       <TopBar
         title="Live"
         pinned={show.phase === "live"}
@@ -296,20 +172,43 @@ export function LiveScreen({ isAdmin, curator = isAdmin, name, onAir, panels, sc
             <>
               <LiveStatus show={show} />
               <ModeSwitch />
+              <ShortcutsButton />
             </>
           ) : (
             <span className="max-w-full min-w-0 rounded-pill bg-surface-muted px-3 py-1 text-caption font-semibold break-anywhere text-fg-muted">{show.phase === "starting" ? "Getting ready" : cohosting ? "CO-HOSTING" : "OFF AIR"}</span>
           )
         }
-        {...(show.phase === "live" ? { beside: micInSight ? null : <MicButton />, end: <LiveActions show={show} />, apart: true } : {})}
+        {...(show.phase === "live" ? { beside: (
+            <>
+              {full.toggle}
+              <MicControl />
+            </>
+          ), end: <LiveActions show={show} />, apart: true } : {})}
       />
-      {show.phase === "live" ? <Desk show={show} name={name} curator={curator} control={setMicControl} onAir={<div className="flex min-w-0 flex-col border-b border-line px-4 empty:hidden">{onAir}</div>} panels={<div className="desk-panels flex min-w-0 flex-col border-t border-line px-4 empty:hidden">{panels}</div>} /> : cohosting ? <CohostDesk name={name} /> : show.phase === "off" ? <OffAir show={show} isAdmin={isAdmin} schedule={
+      {show.phase === "live" ? (
         <>
-          {onAir}
-          {panels}
-          {schedule}
+          <LiveAlert commandFailed={show.commandFailed} />
+          <LiveDesk
+            curator={curator}
+            onAir={onAir}
+            panels={panels}
+          />
         </>
-      } /> : null}
+      ) : cohosting ? (
+        <CohostDesk name={name} />
+      ) : show.phase === "off" ? (
+        <OffAir
+          show={show}
+          isAdmin={isAdmin}
+          schedule={
+            <>
+              {onAir}
+              {panels}
+              {schedule}
+            </>
+          }
+        />
+      ) : null}
     </div>
   );
 }

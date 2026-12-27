@@ -20,7 +20,7 @@ These come before everything below. Euno's Studio and Admin follow a station adm
 
 | Shape | Use it for | How it is built |
 |---|---|---|
-| Live desk | running a show | page bar with state and actions; three columns, each with its own head and scroll: who is on (with the controls for that person on their card) and the pads, the music, what to add; on a tablet two columns, with what to add under the music so what is playing stays on screen (`Workspace`, `Column`, `Panel`) |
+| Live desk | running a show | page bar with the mic, state and actions; one warning line at most; from desktop width one screen: the music beside what to add, the pads in one row along the bottom, a third column only for co-hosts and modules; narrower, one under the other (`live.css`, `Panel`) |
 | List with detail | one thing picked from many, read or edited at length | list column, the thing beside it; on a narrow window the thing replaces the list |
 | Table | many rows to scan, filter and act on | edge-to-edge table under the page bar; filters in the bar; a strip for selected rows; editing in the column or the side panel |
 | Calendar | anything placed in time | the grid fills the screen |
@@ -268,7 +268,9 @@ Euno's desk takes that layout, drawn with its own code and art (Mixxx is GPL: no
 - Turning a record finds a place and moves there on letting go, so listeners hear one jump.
 - Hot cues are four per track, kept in the DJ's browser until the show ends.
 - The Library will not load over a deck that is playing.
-- Jingle pads stand beside the Library, above the On air card.
+- Jingle pads are one row under the decks, as Mixxx's samplers are.
+- **The desk does not use the site's styling** (owner, 2026-12-27: Euno's styling forced onto it does not look good). It is the one exception to the shared look: `app/styles/desk.tokens.css` replaces the colours, corners, faces and sizes under the desk (charcoal panels, small square buttons, plain system faces, orange for what plays), so a station's theme and accent do not reach it. The Simple view and every other page keep the site's look. Add to the desk's tokens rather than restyle one control.
+- Each record stands beside its deck's buttons, and the whole desk is one screen from desktop width.
 - The waveform is read in the DJ's browser from the file (listeners never do this); `screenTiming.deskWaveformMaxMs` sets the longest track read, 0 for none.
 
 ### 10.2 Admin and public: familiar names and layout

@@ -182,7 +182,7 @@ export function ScrollingWave({ id }: { id: StudioDeckId }) {
   return (
     <div className="relative min-w-0">
       <BandColours at={probe} />
-      <canvas ref={canvas} aria-hidden="true" className="desk-wave block h-14 w-full" />
+      <canvas ref={canvas} aria-hidden="true" className="desk-wave block w-full" />
       <span aria-hidden="true" className="absolute top-1 left-1 rounded-control bg-surface px-1.5 text-caption font-semibold text-fg-muted">
         {wave === undefined ? `${id} · reading` : id}
       </span>
