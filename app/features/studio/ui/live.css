@@ -1,0 +1,106 @@
+/*
+ * The Live page during a show. With room for it (from the desktop width) everything stands on one screen and only the
+ * lists scroll: the music, the Library to add from, and what modules add. Narrower, the parts stand one under the other
+ * and the page scrolls.
+ */
+.live-grid {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.live-grid > * {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+/* A part with nothing in it takes no room, and no column. */
+.live-grid > :not(:has(> :not(:empty))) {
+  display: none;
+}
+
+/* What modules add, and its space at the sides. */
+.live-added {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-inline: calc(var(--spacing) * 3);
+}
+
+/* A strip across the page, not a card in it. */
+.live-alert {
+  border-radius: 0;
+}
+
+/* A phone has no room for pads with nothing on them. */
+@media (width < 48rem) {
+  .live-pads li:has(button:disabled) {
+    display: none;
+  }
+}
+
+.live-pads {
+  border-block: 1px solid var(--color-line);
+}
+
+@media (width >= 48rem) {
+  .live-grid {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
+@media (width >= 64rem) {
+  /* The third column is only as wide as what is in it: nothing there, no column. */
+  .live-grid {
+    display: grid;
+    grid-template:
+      "main add calls" auto
+      "main add panels" minmax(8rem, 1fr)
+      "pads pads pads" auto
+      / minmax(0, 3fr) minmax(0, 2fr) auto;
+  }
+
+  .live-grid > * {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .live-main {
+    grid-area: main;
+    border-right: 1px solid var(--color-line);
+  }
+
+  .live-add {
+    grid-area: add;
+  }
+
+  .live-calls {
+    grid-area: calls;
+    width: var(--spacing-pane);
+    max-height: 50vh;
+    align-self: start;
+    border-left: 1px solid var(--color-line);
+  }
+
+  .live-panels {
+    grid-area: panels;
+    width: var(--spacing-pane);
+    border-left: 1px solid var(--color-line);
+  }
+
+  /* Nothing added under them: who is on has the whole column. */
+  .live-grid:not(:has(.live-panels > .live-added:not(:empty))) > .live-calls {
+    grid-row: span 2;
+    max-height: none;
+    align-self: stretch;
+  }
+
+  .live-pads {
+    grid-area: pads;
+    border-bottom: 0;
+  }
+}

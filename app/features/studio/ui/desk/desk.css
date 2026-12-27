@@ -1,6 +1,6 @@
 /*
- * The DJ desk. It is laid out as DJ software is (waveforms across the top, a deck each side of the mixer, the Library
- * underneath) and is always dark, like the hardware, in either theme.
+ * The DJ desk. It is laid out as DJ software is (waveforms across the top, a deck each side of the mixer, the pads, the
+ * Library underneath) and is one flat console, always dark like the hardware, whatever the station's theme.
  */
 [data-desk] {
   color-scheme: dark;
@@ -8,52 +8,39 @@
   color: var(--color-fg);
 }
 
-/* With room beside the side menu: the decks across the top, the Library under them, pads and microphone at its side. */
+/* The decks and the pads across the top, the Library under them, what modules add at its side. */
 @media (width >= 64rem) {
-  /* The decks stay put; the Library and the pads each scroll under them. A window too short for that scrolls whole. */
-  [data-desk] {
-    display: grid;
+  [data-desk].live-grid {
     grid-template:
-      "decks decks" auto
-      "library panels" auto
-      "library side" minmax(14rem, 1fr)
-      / minmax(0, 1fr) var(--spacing-pane);
+      "main main" auto
+      "pads pads" auto
+      "add calls" auto
+      "add panels" minmax(0, 1fr)
+      / minmax(0, 1fr) auto;
   }
 
-  [data-desk] > .desk-side {
-    grid-area: side;
-    min-height: 0;
-    overflow-y: auto;
-    border-left: 1px solid var(--color-line);
+  /* The decks and pads keep their height; what is beside the Library gives way and scrolls, and on a window too short
+     for the Library's least height the whole console scrolls. */
+  [data-desk] > .live-add {
+    min-height: 12rem;
   }
 
-  /* The decks and what modules add share a column in the page, so neither starts over on a switch; here the grid
-     places them apart. */
-  [data-desk] .desk-decks {
-    display: contents;
+  [data-desk] > .live-main,
+  [data-desk] > .live-pads {
+    min-height: auto;
   }
 
-  [data-desk] .desk-top {
-    grid-area: decks;
-    border-bottom: 1px solid var(--color-line);
-  }
-
-  /* What modules add during a show: beside the Library, above the pads, taking none of its height. */
-  [data-desk] .desk-panels {
-    grid-area: panels;
-    border-top: 0;
-    border-bottom: 1px solid var(--color-line);
-    border-left: 1px solid var(--color-line);
-  }
-
-  [data-desk] .desk-library {
-    grid-area: library;
+  [data-desk] > .live-main {
+    overflow: visible;
     border-right: 0;
-    min-height: 0;
-    overflow-y: auto;
+  }
+
+  [data-desk] > .live-pads {
+    border-bottom: 1px solid var(--color-line);
   }
 }
 
+/* Parts of one console, divided by a line rather than boxed apart. */
 .desk-board {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -61,7 +48,8 @@
     "a"
     "mixer"
     "b";
-  gap: var(--spacing);
+  gap: 1px;
+  background-color: var(--color-line);
 }
 
 .desk-a,
@@ -69,7 +57,20 @@
   container: desk-deck / inline-size;
 }
 
-/* On a narrow deck, Play takes a row of its own. */
+/* The record beside its buttons; on a narrow deck, above them. */
+.desk-body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: calc(var(--spacing) * 3);
+}
+
+@container desk-deck (max-width: 23rem) {
+  .desk-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @container desk-deck (max-width: 19rem) {
   .desk-transport {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -78,13 +79,6 @@
   .desk-transport > :last-child {
     grid-column: 1 / -1;
   }
-}
-
-/* What modules add during a show: a box of its own that scrolls, never squeezed to nothing and never pushing far. */
-[data-desk] .desk-panels {
-  min-height: 8rem;
-  max-height: 12rem;
-  overflow-y: auto;
 }
 
 .desk-a {
@@ -140,7 +134,8 @@
 
 .desk-platter {
   position: relative;
-  width: min(100%, max(8rem, min(11rem, 18vh)));
+  width: clamp(6.5rem, min(24cqw, 20vh), 14rem);
+  justify-self: center;
   aspect-ratio: 1;
   margin-inline: auto;
   cursor: grab;
@@ -196,24 +191,26 @@
   background-color: var(--color-fg);
 }
 
-/* A short window (a laptop): tighter, so the decks and a few lines of the Library are on screen together. */
+.desk-wave {
+  height: clamp(2.75rem, 6vh, 5.5rem);
+}
+
+/* A window that is not tall (a laptop): shorter faders, so more of the Library is on screen. */
 @media (width >= 64rem) and (height < 56rem) {
-  [data-desk] .desk-wave {
-    height: 2.75rem;
+  [data-desk] .desk-mixer [data-fader="upright"] {
+    height: 7rem;
   }
 
   [data-desk] .desk-platter {
-    width: min(100%, 7.5rem);
+    width: 7rem;
   }
+}
 
-  /* The search box says what the list is; its heading gives its height to the rows. */
-  [data-desk] .desk-library section > div:first-child,
-  [data-desk] .desk-delay {
-    position: absolute;
-    overflow: hidden;
-    width: 1px;
-    height: 1px;
-    min-height: 0;
-    clip-path: inset(50%);
-  }
+/* What was loaded shows on the deck; the words about it are for screen readers only. */
+[data-desk] .search-said {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
 }

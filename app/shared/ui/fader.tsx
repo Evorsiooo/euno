@@ -51,8 +51,11 @@ export function Fader({ label, value, min, max, step, onValueChange, valueText, 
   const share = ((value - min) / (max - min || 1)) * 100;
   return (
     <div
-      className={cx("relative flex shrink-0 cursor-pointer select-none", flat ? "h-touch w-full min-w-0 items-center px-6" : "h-44 w-touch justify-center py-6", disabled && "cursor-default opacity-50")}
+      className={cx("relative flex shrink-0 cursor-pointer select-none", flat ? "h-touch w-full min-w-0 items-center px-6" : "h-36 w-touch justify-center py-6", disabled && "cursor-default opacity-50")}
       onPointerDown={down}
+      data-fader={flat ? "flat" : "upright"}
+      // A flat fader goes back to the middle, as the knobs do.
+      onDoubleClick={flat ? () => set(0) : undefined}
       onPointerMove={(event) => (holding.current ? at(event) : undefined)}
       onPointerUp={release}
       onPointerCancel={release}

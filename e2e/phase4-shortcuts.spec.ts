@@ -43,18 +43,26 @@ test("shortcuts do nothing until turned on, then mute and skip, and a key can be
   await expect(page.getByRole("button", { name: "Mute", exact: true })).toBeVisible();
   expect(sent).toEqual(["broadcast.start"]);
 
+  const keys = async () => page.getByRole("button", { name: "Shortcuts", exact: true }).click();
+  const close = async () => {
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  };
+  await keys();
   await page.getByRole("switch", { name: "Shortcuts" }).click();
+  await close();
   await page.keyboard.press("m");
   await expect(page.getByRole("button", { name: "Unmute" })).toBeVisible();
   await page.keyboard.press("s");
   await expect.poll(() => sent).toEqual(["broadcast.start", "autodj.skip"]);
 
+  await keys();
   await page.getByLabel("Skip", { exact: true }).fill("m");
   await expect(page.getByText("That key is already used.")).toBeVisible();
   await page.getByLabel("Mute or unmute").fill("k");
-  // Typing in a field is not a shortcut.
+  await close();
+  // Typing in a field was not a shortcut.
   await expect(page.getByRole("button", { name: "Unmute" })).toBeVisible();
-  await page.getByRole("heading", { name: "Shortcuts" }).click();
   await page.keyboard.press("k");
   await expect(page.getByRole("button", { name: "Mute", exact: true })).toBeVisible();
 });

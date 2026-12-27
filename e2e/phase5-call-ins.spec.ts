@@ -45,7 +45,7 @@ for (const theme of THEMES) {
 }
 
 for (const width of [375, 768, 1280]) {
-  test(`on the live desk a waiting caller sits under On air, above the pads and the music, at ${width}px`, async ({ page }) => {
+  test(`on the live page a waiting caller is in sight, at ${width}px`, async ({ page }) => {
     const mock = fresh();
     await page.route("**/api/modules/call-ins/desk", (route) => json(route, { ok: true, live: true, open: true, callers: [{ id: "c1", name: "Mina", status: "waiting", muted: false }, { id: "c2", name: "Averyveryverylongnamewith", status: "air", muted: true }], deskPollSeconds: 5 }));
     await open(page, mock, width);
@@ -56,8 +56,8 @@ for (const width of [375, 768, 1280]) {
     const call = page.getByRole("button", { name: "Put on air: Mina" });
     await expect(call).toBeVisible();
     const top = async (name: string) => (await page.getByRole("heading", { name, exact: true }).boundingBox())?.y ?? 0;
-    expect(await top("On air")).toBeLessThan(await top("Calls"));
-    expect(await top("Calls")).toBeLessThan(await top("Jingle pads"));
+    // Under the page bar on a phone and a tablet, before the music; beside it with room.
+    if (width < 1024) expect(await top("Calls")).toBeLessThan(await top("Music"));
     await expect(call).toBeInViewport();
     // A badge squashed by the buttons beside it grows tall.
     expect((await page.getByText("Muted", { exact: true }).boundingBox())?.height ?? 99).toBeLessThan(32);
