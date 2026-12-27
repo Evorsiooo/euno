@@ -1,6 +1,7 @@
 /**
  * The tools an AI app sees. Each one says which right it needs and checks its arguments strictly (ADR 0004).
  * Most are one of the app's own routes, so the route's checks, limits and audit entry apply as on screen.
+ * Each names the routes it covers, which `tests/modules/mcpCoverage.test.ts` holds against every route of the app.
  */
 import { z } from "zod";
 import type { Permission } from "../../../platform/contracts";
@@ -25,8 +26,17 @@ export interface Tool {
   /** The right it needs; with several, any one of them will do. */
   readonly scope: Permission | readonly Permission[];
   readonly input: z.ZodType<Readonly<Record<string, unknown>>>;
+  /** The app's routes this tool covers, as `METHOD /path`. A path may end in `*`. */
+  readonly routes: readonly string[];
+  /** The optional module it belongs to: not offered while that module is off. */
+  readonly module?: string;
+  /** Said to the AI app, so it can ask the person accordingly. */
+  readonly readOnly: boolean;
+  readonly destructive: boolean;
   readonly run: (call: ToolCall, args: Readonly<Record<string, unknown>>) => Promise<ToolAnswer>;
 }
+
+export type Method = "GET" | "POST" | "PUT";
 
 const MAX_TEXT = 60_000;
 
@@ -38,13 +48,13 @@ export const failed = (text: string): ToolAnswer => ({ text, failed: true });
 
 const WHY: Readonly<Record<number, string>> = {
   400: "Those values were not accepted.",
-  403: "Not allowed.",
+  403: "Not allowed. Some things are changed in the Admin pages only.",
   404: "Not found.",
   429: "Too many requests. Wait a moment.",
 };
 
 /** Calls a route and turns its answer into the tool's. */
-export async function route(call: ToolCall, method: "GET" | "POST" | "PUT", path: string, input: Readonly<Record<string, unknown>> = {}): Promise<ToolAnswer> {
+export async function route(call: ToolCall, method: Method, path: string, input: Readonly<Record<string, unknown>> = {}): Promise<ToolAnswer> {
   const { status, body } = await call.context.app.call(call.bindings, call.actor, { method, origin: call.origin, path, input });
   if (status < 400) return done(body);
   // A conflict says what it clashes with, which the person needs to hear.
@@ -58,9 +68,22 @@ interface Spec {
   readonly description: string;
   readonly scope: Permission | readonly Permission[];
   readonly input?: z.ZodType<Readonly<Record<string, unknown>>>;
+  readonly module?: string;
+  readonly destructive?: boolean;
+  /** Only for a POST that changes nothing; otherwise worked out from the method. */
+  readonly readOnly?: boolean;
 }
 
-export const tool = (spec: Spec, run: Tool["run"]): Tool => ({ ...spec, input: spec.input ?? z.object({}).strict(), run });
+const nothing = z.object({}).strict();
 
-/** A tool that is one route, with the same arguments. */
-export const passThrough = (spec: Spec, method: "GET" | "POST", path: string): Tool => tool(spec, (call, args) => route(call, method, path, args));
+export const tool = ({ input = nothing, destructive = false, ...spec }: Spec & { readonly routes: readonly string[] }, run: Tool["run"]): Tool => ({
+  ...spec,
+  input,
+  readOnly: spec.readOnly ?? spec.routes.every((entry) => entry.startsWith("GET ")),
+  destructive,
+  run,
+});
+
+/** A tool that is one route, with the same arguments. `fixed` is sent along with them. */
+export const passThrough = (spec: Spec, method: Method, path: string, fixed: Readonly<Record<string, unknown>> = {}): Tool =>
+  tool({ ...spec, routes: [`${method} ${path}`] }, (call, args) => route(call, method, path, { ...args, ...fixed }));

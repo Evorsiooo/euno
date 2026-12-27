@@ -5,7 +5,7 @@ export const mcpManifest = {
   schemaVersion: 1,
   version: "1.0.0",
   displayName: "AI control",
-  description: "Let an AI app such as Claude or ChatGPT run the station for you, with the rights you allow it.",
+  description: "Let an AI app such as Claude or ChatGPT run the station for you, with the rights of your account.",
   requires: [],
   capabilities: ["admin.manage"],
   needs: ["library.read", "queue", "people.names", "people.act"],

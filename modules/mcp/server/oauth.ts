@@ -7,7 +7,6 @@ import { z } from "zod";
 import { defineRoute, type RegisteredRoute } from "../../../worker/http/defineRoute";
 import { moduleRateLimit, type ModuleContext } from "../../serverTypes";
 import { mcpManifest as manifest } from "../manifest";
-import { SCOPES } from "../scopes";
 import { allowedRedirect } from "./client";
 import { challengeOf, hashOf, noStore, oauthError, originOf, randomToken, stillAllowed } from "./common";
 import { mcpSettings } from "./settings";
@@ -18,7 +17,7 @@ export const OUTSIDE_METADATA = ["/.well-known/oauth-protected-resource", "/.wel
 async function description(context: ModuleContext, request: Request, path: string): Promise<Response> {
   const origin = await originOf(context, request);
   if (path !== "/.well-known/oauth-authorization-server") {
-    return Response.json({ resource: `${origin}/mcp`, authorization_servers: [origin], scopes_supported: SCOPES, bearer_methods_supported: ["header"] });
+    return Response.json({ resource: `${origin}/mcp`, authorization_servers: [origin], bearer_methods_supported: ["header"] });
   }
   const api = `${origin}${manifest.apiPrefix}`;
   return Response.json({
@@ -27,7 +26,6 @@ async function description(context: ModuleContext, request: Request, path: strin
     token_endpoint: `${api}/token`,
     registration_endpoint: `${api}/register`,
     revocation_endpoint: `${api}/revoke`,
-    scopes_supported: SCOPES,
     response_types_supported: ["code"],
     grant_types_supported: ["authorization_code", "refresh_token"],
     code_challenge_methods_supported: ["S256"],
@@ -57,7 +55,6 @@ export interface Approval {
   readonly clientName: string;
   readonly redirectUri: string;
   readonly challenge: string;
-  readonly scopes: readonly (typeof SCOPES)[number][];
   readonly passwordStamp: string;
 }
 
@@ -77,8 +74,7 @@ async function newTokens(context: ModuleContext) {
   const access = randomToken();
   const refresh = randomToken();
   const hashes = { access: await hashOf(access), accessExpiresAt: now + accessMinutes * 60_000, refresh: await hashOf(refresh), refreshExpiresAt: now + refreshDays * 86_400_000 };
-  const answer = (scopes: readonly string[]): Response =>
-    Response.json({ access_token: access, token_type: "Bearer", expires_in: accessMinutes * 60, refresh_token: refresh, scope: scopes.join(" ") }, noStore);
+  const answer = (): Response => Response.json({ access_token: access, token_type: "Bearer", expires_in: accessMinutes * 60, refresh_token: refresh }, noStore);
   return { hashes, answer, now };
 }
 
@@ -90,16 +86,16 @@ async function fromCode(context: ModuleContext, input: TokenRequest): Promise<Re
   if ((await challengeOf(input.code_verifier)) !== approval.challenge) return oauthError("invalid_grant");
   const { maxConnections } = await context.readSettings(mcpSettings);
   const { hashes, answer, now } = await newTokens(context);
-  const grant = { id: crypto.randomUUID(), userId: code.userId, clientId: approval.clientId, clientName: approval.clientName, scopes: approval.scopes, passwordStamp: approval.passwordStamp, createdAtUtcMs: now };
+  const grant = { id: crypto.randomUUID(), userId: code.userId, clientId: approval.clientId, clientName: approval.clientName, passwordStamp: approval.passwordStamp, createdAtUtcMs: now };
   await store.addGrant(context.database, grant, hashes, maxConnections);
-  return answer(approval.scopes);
+  return answer();
 }
 
 async function renew(context: ModuleContext, input: TokenRequest): Promise<Response> {
   if (input.refresh_token === undefined) return oauthError("invalid_request");
   const { hashes, answer, now } = await newTokens(context);
   const grant = await store.renewGrant(context.database, input.client_id, await hashOf(input.refresh_token), hashes, now);
-  return grant === null || !(await stillAllowed(context, grant)) ? oauthError("invalid_grant") : answer(grant.scopes);
+  return grant === null || !(await stillAllowed(context, grant)) ? oauthError("invalid_grant") : answer();
 }
 
 export function oauthRoutes<TBindings>(context: ModuleContext): readonly RegisteredRoute<TBindings>[] {

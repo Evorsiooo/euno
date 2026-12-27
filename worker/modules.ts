@@ -148,7 +148,7 @@ export function moduleBackground(services: AppServices, modules: readonly Server
 const noSender: ModuleContext["senderKey"] = () => Promise.reject(new Error("no request to take a sender from"));
 
 /** A host that wires no running order: nothing is live and nothing can be added. */
-const NO_QUEUE: ModuleQueue = { show: () => Promise.resolve(null), append: () => Promise.resolve(false), playNext: () => Promise.resolve("unavailable") };
+const NO_QUEUE: ModuleQueue = { show: () => Promise.resolve(null), append: () => Promise.resolve(false), playNext: () => Promise.resolve("unavailable"), change: () => Promise.resolve("unavailable") };
 
 const NO_COVERS: ModuleContext["coverUrls"] = () => Promise.resolve(new Map());
 
@@ -223,6 +223,7 @@ export function moduleContext(services: AppServices, modules: readonly ServerMod
     database: services.usage.database,
     readSettings: <T>(group: SettingsGroup<T>) => (services.settings === undefined || services.settings === null ? Promise.resolve(group.defaults) : services.settings.read(group)),
     busy: usageGate(services.usage),
+    activeModules: async () => (await onNow(services, modules)).map((module) => module.manifest.id),
     signals: async () => {
       const offered = (await onNow(services, modules)).map((module) => module.signals?.(scopedContext(context, module, modules)));
       return Object.assign({}, ...offered) as ModuleSignals;
