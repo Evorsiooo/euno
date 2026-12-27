@@ -7,6 +7,8 @@
 
 Two earlier passes said FAIL. The last one said PASS once one change was made to the restore command; it is made (`docs/setup.md` now checks the backup file before deleting anything). The reviewer did not read the file again after that change.
 
+A fourth, short pass checked the merge of `main` (PR 249) and said PASS; its small doc findings were then applied.
+
 ## Found and fixed
 | Finding | Label | Fix |
 |---|---|---|
@@ -19,7 +21,7 @@ Two earlier passes said FAIL. The last one said PASS once one change was made to
 | Smaller gaps: which log line, R2 address steps, lost admin, backup, `sudo`, router, Compose version, DJs and looks, focus after closing the guide, sheet over the side menu | VERIFIED / INFERRED | Added or changed |
 
 ## Still open (none blocking)
-- **VERIFIED:** updating a Cloudflare install needs command-line git.
+- **UNKNOWN:** updating a Cloudflare install from Admin (merged in PR 249) has not been tried on a real station.
 - **INFERRED:** on desktop, Tab reaches the Add storage form before the guide shown to its left.
 - **UNKNOWN:** the deploy button, a public server with a real domain, real outside accounts and the restore command have not been tried.
 

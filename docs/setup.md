@@ -233,6 +233,8 @@ git checkout v1.2.3
 docker compose up -d --build
 ```
 
+On a Docker server, ignore **Installing from Admin** on the Updates page; it does not update this server.
+
 Other setups, and doing it by hand: [sync your repo](https://github.com/Evorsiooo/euno/blob/main/docs/sync-your-repo.md).
 
 ## If something does not work
