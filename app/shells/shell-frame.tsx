@@ -86,9 +86,9 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
         <OnAirBar showReturn={pathname !== "/studio"} onReturn={() => navigate("/studio")} />
       </Slot>
       <div className="flex min-w-0 flex-1">
-        <aside className={cx("sticky top-under-onair hidden h-under-onair w-55 shrink-0 flex-col overflow-y-auto border-r border-line tablet:flex", view === "admin" ? "bg-side-admin" : "bg-side")}>
+        <aside className={cx("sticky top-under-onair hidden h-under-onair w-55 shrink-0 flex-col overflow-y-auto border-r border-line tablet:flex", view === "admin" ? "side-admin" : "bg-side")}>
           <div data-testid="brand-row" className="flex min-h-bar shrink-0 items-center gap-2 border-b border-line px-4 py-2">
-            <StationBrand station={station} label={<ShellLabel shell={view} />} />
+            <StationBrand station={station} label={<ShellLabel shell={view} />} labelled={view !== "public"} />
           </div>
           <div className="flex-1">
             <ShellNav shell={view} pathname={pathname} />
@@ -104,14 +104,14 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
           )}
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className={cx("flex min-w-0 items-center gap-3 border-b border-line px-2 py-1 tablet:hidden", view === "admin" ? "bg-side-admin" : "bg-side")}>
+          <header className={cx("flex min-w-0 items-center gap-3 border-b border-line px-2 py-1 tablet:hidden", view === "admin" ? "side-admin" : "bg-side")}>
             <Drawer trigger={<IconButton label="Open menu" icon="menu" variant="quiet" />} title={stationName} closeLabel="Close menu" open={menuOpen} onOpenChange={setMenuOpen}>
               <ShellNav shell={view} pathname={pathname} children onNavigate={() => setMenuOpen(false)} />
               <div className="border-t border-line p-3">
                 <AccountMenu onNavigate={(path) => { setMenuOpen(false); navigate(path); }} compact={view === "public"} current={view} />
               </div>
             </Drawer>
-            <StationBrand station={station} label={<ShellLabel shell={view} />} />
+            <StationBrand station={station} label={<ShellLabel shell={view} />} labelled={view !== "public"} />
           </header>
           <main id="main" tabIndex={-1} className={cx("flex min-w-0 flex-1 flex-col outline-none", section !== undefined && "layout-settings")}>
             {section === undefined ? null : <SubNav entry={section} pathname={pathname} />}

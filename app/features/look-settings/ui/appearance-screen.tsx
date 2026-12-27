@@ -36,13 +36,7 @@ function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults:
   };
   return (
     <form onSubmit={submit} className="flex max-w-180 min-w-0 flex-col gap-4" aria-label="Appearance">
-      <ThemeFields colors={draft.colors} mode={mode} onMode={setMode} onChange={(colors) => change({ colors })} />
-      {/* Always on the page, so that a problem that appears is announced. */}
-      <div id="theme-problems" role="status" className="flex min-w-0 flex-col gap-1 text-label font-semibold break-anywhere text-error empty:-mt-4">
-        {problems.map((problem) => (
-          <p key={problem}>{problem}</p>
-        ))}
-      </div>
+      <ThemeFields colors={draft.colors} mode={mode} onMode={setMode} onChange={(colors) => change({ colors })} problems={problems} />
       <SelectField
         label="Light or dark"
         value={draft.themeDefault}
@@ -58,7 +52,7 @@ function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults:
       />
       <HomePreview look={draft} mode={mode} />
       {defaults === null ? null : <ResetDefaults page="appearance" onReset={() => change(defaults)} />}
-      <SaveBar result={result} dirty={saved.dirty(draft)} saving={saving} blocked={!readable} {...(readable ? {} : { describedBy: "theme-problems" })} onDiscard={() => change(saved.baseline)} />
+      <SaveBar result={readable ? result : "invalid"} dirty={saved.dirty(draft)} saving={saving} blocked={!readable} {...(readable ? {} : { describedBy: "theme-problems" })} onDiscard={() => change(saved.baseline)} />
     </form>
   );
 }

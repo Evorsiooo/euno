@@ -44,6 +44,13 @@
     color-scheme: dark;
   }
 
+  /* The Admin side menu is darker, so its lines take the stronger tone to stay visible. */
+  .side-admin {
+    --color-line: var(--color-edge);
+
+    background-color: var(--color-side-admin);
+  }
+
   /* The station's logo for the other mode stays away: the one made for dark shows only on dark, and the other only on light. */
   .logo-dark,
   :root[data-theme="dark"] .logo-light {
