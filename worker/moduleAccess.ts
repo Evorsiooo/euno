@@ -154,6 +154,7 @@ export function scopedContext(full: ModuleContext, module: ServerModule, modules
     fetchPublic: listedHostsOnly(full.fetchPublic, manifest),
     busy: full.busy,
     signals: full.signals,
+    activeModules: full.activeModules,
     ...settingsFor(full, id),
   });
 }

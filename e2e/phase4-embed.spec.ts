@@ -85,6 +85,8 @@ test("on air it asks once per wait, and off air less and less often", async ({ p
   for (let waited = 1; waited <= 4; waited += 1) {
     await page.clock.runFor(5_100);
     await expect.poll(() => seen.hits()).toBe(first + waited);
+    // The next wait starts when the answer is read, so give the page that before moving its clock.
+    await page.waitForTimeout(300);
   }
 });
 

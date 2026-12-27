@@ -85,6 +85,7 @@ const SENTENCES: Readonly<Record<AuditAction, (target: string | null) => string>
   "ai.app_connected": (t) => `Allowed an AI app: ${t ?? ""}`.trim(),
   "ai.app_disconnected": (t) => `Disconnected the AI app ${t ?? ""}`.trim(),
   "ai.song_queued": () => "Put a song on air",
+  "ai.queue_changed": () => "Changed what plays next",
   "module.change": (t) => `Changed ${t ?? "a module"}`,
 };
 
