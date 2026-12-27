@@ -36,8 +36,11 @@ export async function prepareConfig(options: BootstrapOptions): Promise<AppConfi
       log,
       ...(options.nowFn === undefined ? {} : { nowFn: options.nowFn }),
     });
-    const sessionSecret = config.session.secret ?? (await loadOrCreateSecret(database, "session", options.nowFn));
-    const ipHashSalt = config.ipHashSalt ?? (await loadOrCreateSecret(database, "ipHash", options.nowFn));
+    // Read together: a cold start waits on each trip to the database.
+    const [sessionSecret, ipHashSalt] = await Promise.all([
+      config.session.secret ?? loadOrCreateSecret(database, "session", options.nowFn),
+      config.ipHashSalt ?? loadOrCreateSecret(database, "ipHash", options.nowFn),
+    ]);
     return { ...config, session: { ...config.session, secret: sessionSecret }, ipHashSalt };
   } catch (error) {
     if (error instanceof MigrationError || error instanceof SecretStoreError) {

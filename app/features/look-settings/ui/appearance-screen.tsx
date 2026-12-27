@@ -40,7 +40,7 @@ function shownMode(): ThemeMode {
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
-function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults: Appearance | null; initial: Appearance; saving: boolean; result: SaveResult; onSave: (value: Appearance) => void; onEdit: () => void }) {
+function Form({ designs, initial, defaults, saving, result, onSave, onEdit }: { designs: Designs; defaults: Appearance | null; initial: Appearance; saving: boolean; result: SaveResult; onSave: (value: Appearance) => void; onEdit: () => void }) {
   const [draft, setDraft] = useState(initial);
   useEffect(() => setDraft(initial), [initial]);
   const [mode, setMode] = useState(shownMode);
@@ -52,6 +52,8 @@ function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults:
     onEdit();
     setDraft({ ...draft, ...next });
   };
+  // A saved design that is gone shows as the one visitors get: the first there is.
+  const shownDesign = designs.some((design) => design.id === draft.design) ? draft.design : designs[0]?.id;
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!readable) return;
@@ -61,6 +63,15 @@ function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults:
   return (
     <div className="flex min-w-0 flex-col gap-4 desktop:flex-row desktop:items-start desktop:gap-6">
       <form onSubmit={submit} className="flex max-w-180 min-w-0 flex-col desktop:w-104 desktop:shrink-0" aria-label="Appearance">
+        {designs.length === 0 ? null : (
+          <Section title="Design" description="How the public page is laid out. A design is a module: it arranges everything visitors see, Play included, and may bring its own background and text colours; your main button colour, name and logo carry over. Add more under Modules.">
+            <div role="radiogroup" aria-label="Design" className="card-grid">
+              {designs.map((design) => (
+                <ChoiceCard key={design.id} name="design" title={design.name} about={design.about} checked={shownDesign === design.id} onChange={() => change({ design: design.id })} />
+              ))}
+            </div>
+          </Section>
+        )}
         <ThemeFields colors={draft.colors} mode={mode} onMode={setMode} onChange={(colors) => change({ colors })} problems={problems} />
         <Section title="What visitors see first" description="Light or dark when someone first arrives. Signed-in people can pick their own under Your settings. This is not the set of colours you are editing above.">
           <div role="radiogroup" aria-label="Light or dark for visitors" className="card-grid">
@@ -86,13 +97,15 @@ function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults:
   );
 }
 
-/** The Admin "Appearance" settings page (ux-spec 6.2): the theme's colours with their contrast check, light or dark, and the lettering. */
-export function AppearanceScreen() {
+type Designs = readonly { readonly id: string; readonly name: string; readonly about: string }[];
+
+/** The Admin "Appearance" settings page (ux-spec 6.2): the public page's design, the theme's colours with their contrast check, light or dark, and the lettering. */
+export function AppearanceScreen({ designs }: { designs: Designs }) {
   const { load, reload, saving, result, save, clearResult } = useGroup("appearance", appearanceFromSettings);
   const rules = useGroupRules("appearance");
   return (
     <SettingsPage title="Appearance" load={load} reload={reload}>
-      {(value) => <Form initial={value} defaults={appearanceFromSettings(rules.defaults)} saving={saving} result={result} onSave={save} onEdit={clearResult} />}
+      {(value) => <Form designs={designs} initial={value} defaults={appearanceFromSettings(rules.defaults)} saving={saving} result={result} onSave={save} onEdit={clearResult} />}
     </SettingsPage>
   );
 }

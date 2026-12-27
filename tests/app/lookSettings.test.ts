@@ -8,7 +8,7 @@ import { homepageFromSettings, linksForSave, linksLookValid, moveBlock } from ".
 const BLOCKS = ["live", "nowPlaying", "upNext", "recent", "links"].map((id) => ({ id, enabled: true }));
 
 describe("appearance form", () => {
-  const saved = { colors: { light: { accent: "#123456" }, dark: {} }, themeDefault: "light", typePreset: "plain" };
+  const saved = { colors: { light: { accent: "#123456" }, dark: {} }, themeDefault: "light", typePreset: "plain", design: "design-poster" };
 
   it("reads the group and refuses another shape", () => {
     expect(appearanceFromSettings(saved)).toEqual(saved);
@@ -65,7 +65,7 @@ describe("homepage form", () => {
 });
 
 describe("the preview of a draft look", () => {
-  const look = { colors: NO_THEME, themeDefault: "system", typePreset: "standard" } as const;
+  const look = { colors: NO_THEME, themeDefault: "system", typePreset: "standard", design: "design-stage" } as const;
 
   it("shows the mode being edited and leaves the lettering alone for the standard choice", () => {
     expect(previewStyle(look, "dark")).toContain("color-scheme: dark !important");

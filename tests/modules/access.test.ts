@@ -230,4 +230,37 @@ describe("the build check", () => {
     ["server/index.ts", "export const a = { mayListen: () => Promise.resolve(false) };", "listeners.refuse"],
     ["server/index.ts", "import { a as b } from '../ui/index';\nexport const a = b;", "cannot use ui/"],
   ])("refuses in %s: %s", (file, text, message) => expect(checked(append(file, text))).toContain(message));
+
+  /** The template made into a design with this style sheet. */
+  const design = (css: string) => (folder: string) => {
+    const manifest = path.join(folder, "manifest.ts");
+    writeFileSync(manifest, readFileSync(manifest, "utf8").replace("uiSlots: [", 'uiSlots: [{ slotId: "public.design", componentId: "page", title: "Page", order: 1 },'));
+    writeFileSync(path.join(folder, "ui/design.css"), css);
+  };
+
+  it("lets a design bring a style sheet of its own page", () => {
+    const css = '@import "@fontsource/ibm-plex-mono/400.css";\n:root:has(.template) { --radius-surface: 0; }\n@media (width >= 48rem) { .template h2, .template li:hover > span { color: inherit; } }\n@keyframes template-spin { to { opacity: 1; } }';
+    expect(checked(design(css))).toContain("passed");
+  });
+
+  it.each([
+    ["body { display: none; }", "must start with .template"],
+    [".template, .shell { display: none; }", "must start with .template"],
+    [".templates h2 { color: inherit; }", "must start with .template"],
+    ["@media (width >= 1px) { button { display: none; } }", "must start with .template"],
+    [".template a { position: fixed; }", "over the page"],
+    [".template { background: url(https://x.test/a.png); }", "may not fetch"],
+    ['.template { background: image-set("https://x.test/a.png" 1x); }', "may not fetch"],
+    ['@import "https://x.test/a.css";', "may only import a bundled font"],
+    ['@IMPORT "https://x.test/a.css";', "may only import a bundled font"],
+    [".template { color: red; body, button { display: none; } }", "may not nest"],
+    [".template ~ * { display: none; }", "must start with .template"],
+    [":root:has(.template) body nav { display: none; }", "must start with .template"],
+    ['.template a::after { content: "/*"; } body { display: none; } .template b::after { content: "*/"; }', "must start with .template"],
+    [".template a { position: var(--p); }", "over the page"],
+    [".template a { p\\6F sition: fixed; }", "may not use escapes"],
+    ['.template a { content: "x\n; } body { display: none; } .template b { content: y"; }', "inside quotes"],
+    ["@keyframes euno-turn { to { opacity: 0; } }", "starting with template-"],
+    ['@font-face { font-family: "DM Sans Variable"; }', "may only import a bundled font"],
+  ])("refuses in a design's style sheet: %s", (css, message) => expect(checked(design(css))).toContain(message));
 });

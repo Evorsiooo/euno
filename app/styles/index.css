@@ -473,6 +473,14 @@
   aspect-ratio: 1;
 }
 
+/* The turning record's box has corners that reach past the square: they are clipped here, or they would widen a narrow
+   page. Play hangs a little below the record, so the clip is the record's alone. */
+.stage-turn {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+}
+
 .stage-record {
   position: absolute;
   inset: 0;

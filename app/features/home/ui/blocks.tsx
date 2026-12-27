@@ -12,7 +12,7 @@ import { liveFromAnswer, recentFromAnswer, upNextFromAnswer, type OnAirNow } fro
 import { useVisibleRead, type Read } from "../model/useVisibleRead";
 import { Block } from "./block";
 
-const time = (ms: number, withDay: boolean) =>
+export const time = (ms: number, withDay: boolean) =>
   new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", ...(withDay && new Date(ms).toDateString() !== new Date().toDateString() ? { weekday: "short" } : {}) }).format(ms);
 
 /** Shown only while a DJ is live. Asks at the pace the server gives. */
@@ -58,7 +58,7 @@ function Record() {
   );
 }
 
-type NowHeroProps = {
+type PlayerProps = {
   read: Read<OnAirNow>;
   retry: () => void;
   play: ReactNode;
@@ -66,48 +66,86 @@ type NowHeroProps = {
   onOpen?: () => void;
 };
 
-/**
- * The player in the middle of the stage: the sleeve on its record, Play, and the name of what is on air (Play is handed
- * in, since this feature knows no player). Pressing the name opens the player's view of it.
- */
-export function NowHero({ read, retry, play, cardRef, onOpen }: NowHeroProps) {
-  return (
-    <section aria-label="Now playing" className="flex w-full min-w-0 flex-col items-center">
-      {read.status === "loading" ? (
+/** What a design draws the player with. Each part copes with loading and failure, so a design only places them. */
+export function playerParts({ read, retry, play, cardRef, onOpen }: PlayerProps) {
+  if (read.status !== "ready") {
+    const notice =
+      read.status === "loading" ? (
         <div role="status" aria-label="Loading Now playing" className="flex w-full flex-col gap-3">
           <Skeleton className="h-24 w-full" />
           <Skeleton className="h-6 w-full" />
         </div>
-      ) : read.status === "error" ? (
+      ) : (
         <ErrorState compact title="Could not load this." action={<Button onClick={retry}>Try again</Button>}>
           Try again.
         </ErrorState>
-      ) : (
-        <div className="flex w-full min-w-0 flex-col items-center gap-3 tablet:gap-4">
-          <div className="stage-player">
-            <Record />
-            <Artwork url={read.value.coverUrl} seed={read.value.title ?? "off air"} className="stage-cover rounded-surface shadow-overlay" />
-            {read.value.offAir ? null : (
-              <div ref={cardRef} className="stage-play rounded-pill shadow-overlay">
-                {play}
-              </div>
-            )}
+      );
+    return { turntable: null, cover: null, play: null, words: notice, line: notice };
+  }
+  const now = read.value;
+  const art = (className: string) => <Artwork url={now.coverUrl} seed={now.title ?? "off air"} className={className} />;
+  const button = now.offAir ? null : play;
+  const open = now.offAir ? undefined : onOpen;
+  return {
+    /** The sleeve on its record, with Play on it. */
+    turntable: (
+      <div className="stage-player">
+        <span className="stage-turn">
+          <Record />
+        </span>
+        {art("stage-cover rounded-surface shadow-overlay")}
+        {button === null ? null : (
+          <div ref={cardRef} className="stage-play rounded-pill shadow-overlay">
+            {button}
           </div>
-          <h2 className="flex min-w-0 items-center gap-2 text-label font-bold uppercase">
-            <span aria-hidden="true" className={cx("size-2.5 shrink-0 rounded-pill", read.value.offAir ? "border border-current" : "bg-current")} />
-            Now playing
-          </h2>
-          {read.value.offAir || onOpen === undefined ? (
-            <HeroWords now={read.value} />
-          ) : (
-            <Button variant="quiet" onClick={onOpen} className="stage-words !h-auto w-full !px-0 !text-accent-fg">
-              <HeroWords now={read.value} />
-              <VisuallyHidden>. Open now playing</VisuallyHidden>
-            </Button>
-          )}
-        </div>
-      )}
-    </section>
+        )}
+      </div>
+    ),
+    cover: art("aspect-square w-full rounded-surface shadow-overlay"),
+    play: button === null ? null : (
+      <div ref={cardRef} className="shrink-0 rounded-pill">
+        {button}
+      </div>
+    ),
+    words: (
+      <>
+        <OnAirLabel offAir={now.offAir} />
+        <Opening onOpen={open} className="w-full">
+          <HeroWords now={now} />
+        </Opening>
+      </>
+    ),
+    line: (
+      <div className="flex min-w-0 flex-col items-start text-left">
+        <OnAirLabel offAir={now.offAir} />
+        <Opening onOpen={open} className="max-w-full !text-left">
+          <span className="flex min-w-0 flex-col items-start">
+            <span className="max-w-full font-display text-title font-bold break-anywhere">{now.offAir ? "This station is not on air yet." : (now.title ?? "Playing now")}</span>
+            {now.offAir || now.artist === "" ? null : <span className="max-w-full font-normal break-anywhere">{now.artist}</span>}
+          </span>
+        </Opening>
+      </div>
+    ),
+  };
+}
+
+function OnAirLabel({ offAir }: { offAir: boolean }) {
+  return (
+    <h2 className="flex min-w-0 items-center gap-2 text-label font-bold uppercase">
+      <span aria-hidden="true" className={cx("size-2.5 shrink-0 rounded-pill", offAir ? "border border-current" : "bg-current")} />
+      Now playing
+    </h2>
+  );
+}
+
+/** Pressing the name of what is on air opens the player's view of it. */
+function Opening({ onOpen, className, children }: { onOpen: (() => void) | undefined; className: string; children: ReactNode }) {
+  if (onOpen === undefined) return <>{children}</>;
+  return (
+    <Button variant="quiet" onClick={onOpen} className={cx("stage-words !h-auto !px-0 !text-inherit", className)}>
+      {children}
+      <VisuallyHidden>. Open now playing</VisuallyHidden>
+    </Button>
   );
 }
 

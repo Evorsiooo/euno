@@ -26,6 +26,20 @@ describe("the shared station read", () => {
     expect([first.mock.calls.length, second.mock.calls.length]).toEqual([1, 1]);
   });
 
+  it("takes over the read the page started, once", async () => {
+    const fetcher = vi.fn(async () => answer("Read again"));
+    vi.stubGlobal("fetch", fetcher);
+    vi.stubGlobal("eunoStationRead", Promise.resolve(answer("Started early")));
+    const store = await fresh();
+    store.subscribeStation(() => undefined);
+    await tick();
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(store.currentStation().name).toBe("Started early");
+    store.refreshStation();
+    await tick();
+    expect(store.currentStation().name).toBe("Read again");
+  });
+
   it("keeps the starting values on a bad status, bad JSON or a lost connection", async () => {
     for (const reply of [async () => new Response("", { status: 500 }), async () => new Response("not json", { status: 200 }), async () => Promise.reject(new Error("offline"))]) {
       vi.stubGlobal("fetch", vi.fn(reply));

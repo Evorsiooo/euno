@@ -4,6 +4,7 @@ import { Button } from "../../shared/ui/button";
 import { setPlayerVolume, usePlayerVolume } from "../../features/player/model/runtime";
 import { ReplayShowPage } from "../../features/replays/ui/replay-show-page";
 import { ModuleSlot } from "../module-slot";
+import { DesignLook } from "../module-slot/design";
 import { backToLive } from "../player";
 
 /** Who the station is, for someone who was sent the link to one replay. */
@@ -20,5 +21,9 @@ export function Replays({ search, onNavigate }: { search: string; onNavigate: (p
   const id = new URLSearchParams(search).get("show");
   const volume = usePlayerVolume();
   if (id === null || id === "") return null;
-  return <ReplayShowPage key={id} above={<Station onPress={() => onNavigate("/")} />} below={<ModuleSlot id="replay.details" replayId={id} />} id={id} volume={volume} onVolume={setPlayerVolume} onBackToLive={backToLive} onBack={() => onNavigate("/replays")} />;
+  return (
+    <DesignLook search={search}>
+      <ReplayShowPage key={id} above={<Station onPress={() => onNavigate("/")} />} below={<ModuleSlot id="replay.details" replayId={id} />} id={id} volume={volume} onVolume={setPlayerVolume} onBackToLive={backToLive} onBack={() => onNavigate("/replays")} />
+    </DesignLook>
+  );
 }

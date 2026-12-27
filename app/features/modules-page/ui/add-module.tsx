@@ -42,7 +42,7 @@ function Picker({ onStart }: { onStart: (password: string, folder: string, files
           </p>
         )}
       </div>
-      <p className="text-caption break-anywhere text-fg-muted">A module's code runs inside your station. Only add one from someone you trust.</p>
+      <p className="text-caption break-anywhere text-fg-muted">A module's code runs inside your station. Only add one from someone you trust. A design takes over the whole public page, Play included, once you pick it under Appearance.</p>
       <TextField label="Your Euno password" name="module-password" type="password" autoComplete="current-password" value={password} onChange={(e) => (setProblem(null), setPassword(e.target.value))} />
       {problem === null ? null : <Notice tone="error">{problem}</Notice>}
       <Button type="submit" variant="primary" className="self-start" disabled={busy || folder === null || password === ""} focusableWhenDisabled>

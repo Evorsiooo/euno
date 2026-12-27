@@ -29,6 +29,8 @@ export type StationSettings = {
   readonly colors: ThemeColors;
   readonly themeDefault: ThemeChoice;
   readonly typePreset: TypeChoice;
+  /** The id of the design module that lays out the public page. */
+  readonly design: string;
   /** The uploaded station logos, each null when there is none: square and wide, with optional ones for dark mode. */
   readonly logoUrl: string | null;
   readonly logoDarkUrl: string | null;
@@ -47,6 +49,7 @@ export const STATION_FALLBACK: StationSettings = {
   colors: NO_THEME,
   themeDefault: DEFAULT_THEME_CHOICE,
   typePreset: DEFAULT_TYPE_CHOICE,
+  design: "design-stage",
   logoUrl: null,
   logoDarkUrl: null,
   wideLogoUrl: null,
@@ -84,6 +87,7 @@ export function stationFromAnswer(body: unknown): StationSettings {
     colors: colorsFromAnswer(field(look, "colors")),
     themeDefault: THEME_CHOICES.find((choice) => choice === field(look, "themeDefault")) ?? STATION_FALLBACK.themeDefault,
     typePreset: TYPE_CHOICES.find((choice) => choice === field(look, "typePreset")) ?? STATION_FALLBACK.typePreset,
+    design: typeof field(look, "design") === "string" ? (field(look, "design") as string) : STATION_FALLBACK.design,
   };
 }
 
@@ -112,6 +116,18 @@ function markKnown(): void {
 }
 
 /**
+ * The read `index.html` started while the app was still downloading, taken by the first load. It carries no signal of
+ * its own, so the time limit is on the wait for it.
+ */
+function startedByPage(signal: AbortSignal): Promise<Response> | undefined {
+  const page = globalThis as { eunoStationRead?: Promise<Response> };
+  const read = page.eunoStationRead;
+  if (read === undefined) return undefined;
+  delete page.eunoStationRead;
+  return Promise.race([read, new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(new Error("timed out")), { once: true }))]);
+}
+
+/**
  * Reads the public settings. A newer read cancels an older one still running, so an old answer can never replace a new one.
  * `fresh` skips the browser's stored answer (after the admin saved, the stored one is the old name). The read has the station's
  * own time limit; if it fails the values stay as they were (the fallback at first), and the next page load tries again.
@@ -121,7 +137,9 @@ function load(fresh: boolean): void {
   const controller = new AbortController();
   running = controller;
   const limit = requestLimit(controller.signal, current.requestTimeoutSeconds);
-  fetch("/api/station-settings", { credentials: "same-origin", signal: limit.signal, ...(fresh ? { cache: "reload" as const } : {}) })
+  const early = startedByPage(limit.signal);
+  const read = early !== undefined && !fresh ? early : fetch("/api/station-settings", { credentials: "same-origin", signal: limit.signal, ...(fresh ? { cache: "reload" as const } : {}) });
+  read
     .then(async (response): Promise<unknown> => (response.status === 200 ? response.json().catch(() => null) : null))
     .then((body) => {
       if (body === null || controller.signal.aborted) return;

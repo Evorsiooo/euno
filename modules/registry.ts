@@ -51,3 +51,12 @@ export function slotItems(
     .flatMap(({ manifest }) => manifest.uiSlots.filter((slot) => slot.slotId === slotId).map((slot) => ({ ...slot, moduleId: manifest.id })))
     .sort((a, b) => a.order - b.order);
 }
+
+/** The designs for the public page, in display order: each module's `public.design` part. */
+export function designsIn(modules: readonly Listed[]): readonly { readonly id: string; readonly componentId: string; readonly name: string; readonly about: string }[] {
+  const order = slotItems(modules, "public.design");
+  return order.map((item) => {
+    const manifest = modules.find((module) => module.manifest.id === item.moduleId)!.manifest;
+    return { id: item.moduleId, componentId: item.componentId, name: manifest.displayName, about: manifest.description };
+  });
+}
