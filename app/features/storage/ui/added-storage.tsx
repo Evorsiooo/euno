@@ -58,7 +58,7 @@ export function AddedControls({ target, onChanged, test }: { target: Target; onC
       <TextField label="New secret access key" name={`secret-${target.id}`} type="password" autoComplete="new-password" value={secret} onChange={(e) => (writer.clear(), setSecret(e.target.value))} />
       </Fold>
       <WriteNotice result={writer.result} />
-      <div className="flex min-w-0 flex-wrap items-center gap-3 border-t border-line pt-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-3 pt-1">
         {test}
         <ConfirmDialog
           trigger={<Button variant="danger" className="ml-auto">Remove</Button>}

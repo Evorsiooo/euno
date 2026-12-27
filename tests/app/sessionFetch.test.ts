@@ -13,6 +13,7 @@ const WITHOUT_SIGN_IN = [
   "app/features/home/model/useVisibleRead.ts",
   // Public audio files; the caller sets the time limit.
   "app/features/player/model/fetchHead.ts",
+  "app/features/studio/model/waveform.ts",
   "app/features/studio/model/studioSettings.ts",
   "app/features/replays/model/replayData.ts",
   "app/features/replays/model/replayPlayer.ts",
