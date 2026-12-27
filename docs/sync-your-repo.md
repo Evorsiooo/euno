@@ -8,7 +8,7 @@ Euno never updates your site by itself. When Admin shows **Update available**, y
 
 **Your own server set up with `docker compose`?** None of these: use the three commands under [Keep your station up to date](setup.md#keep-your-station-up-to-date).
 
-With both buttons, Admin asks for your password each time, and a new version that does not build is not installed. Your settings, music and accounts are not touched.
+With both buttons, Admin asks for your Euno password (not your GitHub one) each time, and a new version that does not build is not installed. Your settings, music and accounts are not touched.
 
 ## The button, on your own server
 
@@ -20,7 +20,7 @@ npm run build:node
 npm run serve
 ```
 
-Start it with `npm run serve`, not `npm run start:node`. Then in **Admin, Settings, Updates**, type your password and press **Install**. The server builds the new version beside the running one, switches to it and restarts. If the new version does not start, the old one is put back.
+Start it with `npm run serve`, not `npm run start:node`. Then in **Admin, Settings, Updates**, type your Euno password and press **Install**. The server builds the new version beside the running one, switches to it and restarts. If the new version does not start, the old one is put back.
 
 - A file changed both by you and by the new release stops the update, and Admin names the file.
 - One copy of the server only: with `INSTANCE_COUNT` above 1 there is no install from Admin.

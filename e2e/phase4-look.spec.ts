@@ -110,6 +110,8 @@ test.describe("Appearance page", () => {
 
   test("the preview can be scrolled to the bottom of the Home", async ({ page }) => {
     await open(page, fresh(), "/admin/settings/appearance");
+    // Short enough that the Home does not fit whole.
+    await page.setViewportSize({ width: 1280, height: 480 });
     const box = page.getByRole("region", { name: "Preview, scrolls" });
     const tall = () => box.evaluate((element) => element.scrollHeight > element.clientHeight);
     await expect.poll(tall).toBe(true);

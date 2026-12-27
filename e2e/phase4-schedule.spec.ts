@@ -81,8 +81,8 @@ test.describe("admin schedule", () => {
   test("first run says so, and a new show is saved", async ({ page }) => {
     const mock: Mock = { shows: [], posts: [] };
     await openAdmin(page, mock);
-    await expect(page.getByText("No shows yet")).toBeVisible();
-    await expect(page.getByText("No shows in the next week.")).toBeVisible();
+    await expect(page.getByText("No shows yet. Auto-DJ plays on its own until you add one.")).toBeVisible();
+    await expect(page.getByText("No shows", { exact: false })).toHaveCount(1);
     await page.getByRole("button", { name: "New show", exact: true }).click();
     await page.getByRole("button", { name: "Save show" }).click();
     await expect(page.getByText("Enter a title.")).toBeVisible();

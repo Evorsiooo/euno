@@ -467,6 +467,17 @@ Second list of testing notes, 2026-12-26. All are to be built (the owner said ye
 - [x] **30. Hierarchy and settings, A to Z:** you cannot tell titles, dividers and sections apart, in the side menu and in pages; similar things are presented differently. Review every settings screen and use one way for titles, sections, presets and hierarchy. (The note ends with "Also some pages", cut off.)
 - [x] **31. Strip at the right edge:** the site stops about half a centimetre short of the window, as if a scrollbar were reserved.
 - [x] **32. Setup and guides, for later:** review the whole setup (Cloudflare and the step-by-step part) for someone with little technical knowledge. Guides where they are needed, opened on demand, never covering or pushing the fields they explain; the free space on the right of Admin could hold them. Built: a guide column on the Admin pages that need outside setup, read from [setup.md](setup.md).
+- [x] **33. Appearance preview size:** the preview of the public Home is small. It should use the room there is.
+- [x] **34. Guides beside their fields:** a guide in a narrow column at the far edge makes you look from one side to the other. Split it up, with each part beside the setting it explains, so you read while you fill in.
+- [x] **35. Admin styling:** follow the reference admin panel (side menu headings, input boxes, sections, dividers, switches, save bar and anything else that differs) and drop the rules of ours that conflict with it.
+- [x] **36. Things far from where you look:** buttons, panels, messages and guides must be next to what you clicked or are reading, on wide screens too (the account settings open far from their button; actions sit alone in the far top right). Audit every screen as a first-time user and write the rule into the design guide.
+- [x] **37. Small screens:** changes that use a wide screen better must not make a phone or small laptop worse.
+- [x] **38. Repeated text:** the schedule says twice that there are no shows. Check every screen for repeated text, headings, boxes and controls.
+- [x] **39. Use of width:** wide screens leave space empty. Modules are a grid of cards with "Add a module" at the top, not one column or full-width rows. The same for other pages where it helps.
+- [ ] **40. Music manager role:** decided 2026-12-27. A DJ uses the studio only. A Music manager uses the studio plus Library, Playlists and Schedule. Enforced by the server. Its own change and review.
+- [ ] **41. DJ time slots:** not enforced today (any DJ can go live at any time). Decided 2026-12-27: a DJ or Music manager may start up to 15 minutes early and finish up to 15 minutes late, never into the next show; no slot, no broadcast; admins any time. The minutes are admin settings. Show a DJ their next slot. Proposed: co-hosts are the DJs on that show or those the host invites live.
+- [x] **42. Whose password:** where setup asks for a password next to another service's details, "Your password" reads as that service's. Every box that asks to confirm with a password says it is the Euno one.
+- [x] **43. Upload controls:** choosing a module folder looks like plain text. It should be a button, and every other upload control should be checked.
 
 Public-page notes, 2026-12-27 (from the owner's third list; its admin points are recorded separately). All built the same day ([design-guide 12](design-guide.md#12-the-public-site)); not tried on a real phone.
 

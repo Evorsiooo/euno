@@ -85,6 +85,16 @@
   }
 }
 
+/* A box you type or pick in, as in the reference panel: a soft outline, and while you are in it an accent edge with a soft
+   ring round it. */
+.field-box:not([data-invalid], [aria-invalid="true"]):focus,
+.field-box:not([data-invalid], [aria-invalid="true"]):focus-visible {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 0.1875rem var(--color-accent-soft);
+  outline: 0.0625rem solid var(--color-accent-hover);
+  outline-offset: -0.0625rem;
+}
+
 /* The big round Play of the public pages. */
 .round-play svg {
   width: 2rem;
@@ -153,88 +163,120 @@
   }
 }
 
-/* A settings page's sections are boxes, each with its title row ruled off. */
-.layout-settings .section-block {
-  margin-bottom: 1rem;
-  padding: 0 1rem 1rem;
-  border: 0.0625rem solid var(--color-line);
-  border-radius: var(--radius-surface);
-  background: var(--color-surface);
-}
-
-.layout-settings .section-block:last-child {
-  margin-bottom: 0;
-}
-
-.layout-settings .section-head {
-  margin: 0 -1rem 0.25rem;
-  padding: 0.75rem 1rem;
-  border-bottom: 0.0625rem solid var(--color-line);
-}
-
-/* The guide beside a page: from desktop width in its own column, narrower a sheet at the foot of the window, under the
-   save bar, with room below the page so every field can be scrolled above it. */
-.guide-panel {
-  position: fixed;
-  z-index: 1;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 45dvh;
-  padding-bottom: var(--spacing-bar);
-  border-top: 0.0625rem solid var(--color-line);
-}
-
-.guided:has(.guide-panel:not([hidden])) {
-  padding-bottom: 45dvh;
-}
-
-/* What the keyboard moves to is scrolled above the sheet, not behind it. */
-html:has(.guide-panel:not([hidden])) {
-  scroll-padding-bottom: 45dvh;
-}
-
-/* The side menu stays in reach beside the sheet (its width: the shell's w-55). */
+/* The save bar lines up under the column being edited, past the settings pages' own menu. */
 @media (width >= 48rem) {
-  .guide-panel {
-    left: calc(var(--spacing) * 55);
+  .layout-settings ~ .save-dock {
+    margin-left: 14rem;
   }
 }
 
-.guide-inset {
-  max-height: 40dvh;
-  border: 0.0625rem solid var(--color-line);
-  border-radius: var(--radius-surface);
-}
-
-/* A closed guide stays `hidden`; these come after the boxes above so the order reads plainly. */
-.guide-panel:not([hidden]),
-.guide-inset:not([hidden]) {
-  display: flex;
+/* A side panel stands where the page's column ends, not at the far edge of a wide screen. On a narrower one it is at the
+   right edge as usual. */
+.sheet-near {
+  margin-left: max(0rem, min(calc(100vw - var(--spacing-sheet)), 58rem));
 }
 
 @media (width >= 80rem) {
-  .guide-panel {
-    position: static;
-    height: auto;
-    max-height: calc(100dvh - 10rem);
-    padding-bottom: 0;
-    border: 0.0625rem solid var(--color-line);
-    border-radius: var(--radius-surface);
+  .sheet-wide {
+    margin-left: max(0rem, min(calc(100vw - var(--spacing-sheet-guided)), 58rem));
+  }
+}
+
+/* What the side menu opens stands beside the menu (the shell's w-55). */
+@media (width >= 48rem) {
+  .sheet-menu {
+    margin-left: calc(var(--spacing) * 55);
+  }
+}
+
+
+/* Like things (modules, storages, limits) are cards in as many columns as fit; one that is opened takes the whole row. */
+.card-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr));
+  gap: 0.75rem;
+}
+
+/* An opened card grows where it is. Its neighbours keep their own height rather than stretching with it. */
+.card-columns:has(details[open]) {
+  align-items: start;
+}
+
+/* A few ready-made choices as cards, as many to a row as fit where they are. */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(8rem, 100%), 1fr));
+  gap: 0.5rem;
+}
+
+.colour-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr));
+  gap: 0.5rem;
+}
+
+/* The preview of the public Home: as wide as the room beside the settings, and on a wide screen as tall as the window
+   below the page bar. */
+.home-preview {
+  height: 35rem;
+}
+
+@media (width >= 80rem) {
+  .home-preview {
+    height: calc(100dvh - var(--spacing-bar) - 4.5rem - var(--onair-height, 0px));
+  }
+}
+
+/* A section that is the first or last inside its guide wrapper is still ruled off from its neighbours. */
+.explained-block:not(:last-child) > div > .section-block:last-child {
+  border-bottom-width: 0.0625rem;
+}
+
+.explained-block:not(:first-child) > div > .section-block:first-child {
+  padding-top: 1.25rem;
+}
+
+/* The Overview: the steps beside what the station is doing, where there is room for both. */
+.overview-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(30rem, 100%), 1fr));
+  gap: 1.75rem 2.5rem;
+  align-items: start;
+}
+
+.guide-open .overview-columns {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* An open guide: each note stands beside the settings it explains from desktop width, and right after them below it. */
+.guide-note {
+  border-left: 0.1875rem solid var(--color-accent);
+  padding: 0.25rem 0 0.25rem 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+@media (width >= 80rem) {
+  .explained {
+    display: grid;
+    grid-template-columns: minmax(0, 45rem) minmax(16rem, 24rem);
+    column-gap: 1.5rem;
+    align-items: start;
   }
 
-  .guided:has(.guide-panel:not([hidden])) {
-    padding-bottom: 0;
+  /* The page's column widens for the notes. What has no note of its own is held to the settings' width, so the notes' space stays clear. */
+  .guide-open .guide-wide {
+    max-width: 70.5rem;
   }
 
-  html:has(.guide-panel:not([hidden])) {
-    scroll-padding-bottom: 0;
+  .guide-open .guide-wide > :not(.explained, :has(.explained)),
+  .guide-open .guide-wide :has(.explained) > :not(.explained, :has(.explained)) {
+    max-width: 45rem;
   }
 
-  .guide-inset {
-    max-height: none;
-    min-height: 0;
-    flex: 1;
+  /* A guide's own pieces are not columns to be narrowed. */
+  .guide-open .guide-wide .guide-note,
+  .guide-open .guide-wide .guide-note * {
+    max-width: 100%;
   }
 }
 
@@ -252,6 +294,11 @@ html:has(.guide-panel:not([hidden])) {
 
 .choice-mark > svg {
   visibility: hidden;
+}
+
+/* A message in the save bar takes the bar's own text colour, which reads on it in light and dark. */
+.save-dock p svg {
+  color: currentcolor;
 }
 
 .choice-card:has(input:checked) {

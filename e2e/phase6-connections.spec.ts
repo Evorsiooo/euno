@@ -39,8 +39,8 @@ test("a sign-in change asks for the password, and a wrong one keeps what was typ
   await open(page, "/admin/settings/advanced", posted);
   await page.getByText("Sign-in from your own website").click();
   await page.getByLabel("Shared secret").fill("x".repeat(32));
-  await page.getByLabel("Your password").fill("wrong");
+  await page.getByLabel("Your Euno password").fill("wrong");
   await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByText("Check your password and try again.")).toBeVisible();
+  await expect(page.getByText("Check your Euno password and try again.")).toBeVisible();
   await expect(page.getByLabel("Shared secret")).toHaveValue("x".repeat(32));
 });

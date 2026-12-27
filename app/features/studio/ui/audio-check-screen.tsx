@@ -47,7 +47,7 @@ const PROBLEM = {
 /** One titled box in a centred column, the shape the off-air Live page has. */
 function Card({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return (
-    <div className="mx-auto flex w-full max-w-180 min-w-0 flex-col px-3 py-6 tablet:px-6">
+    <div className="flex w-full max-w-180 min-w-0 flex-col px-3 py-6 tablet:px-6">
       <section aria-label={title} className="flex min-w-0 flex-col gap-3 rounded-surface border border-line bg-surface p-5">
         <h2 className="text-title font-semibold break-anywhere">{title}</h2>
         <p className="break-anywhere text-fg-muted">{description}</p>
