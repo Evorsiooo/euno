@@ -171,3 +171,13 @@ for (const width of WIDTHS) {
     });
   }
 }
+
+test("Back from a replay returns to the list, not the top of the page", async ({ page }) => {
+  await mock(page);
+  await openPage(page, "/", { width: 375, height: 667 }, "light");
+  await page.locator('a[href^="/replays?show="]').first().click();
+  await expect(page.getByRole("button", { name: "All replays" })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/replays$/);
+  await expect(page.getByRole("heading", { level: 2, name: "Replays", exact: true })).toBeInViewport();
+});

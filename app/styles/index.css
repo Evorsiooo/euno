@@ -475,6 +475,27 @@ img.stage-cover {
   color: var(--color-accent);
 }
 
+/* An edge of the stage's ink, so the live notice stands out even when the station's colour is red. */
+.stage .live-strip {
+  border: 0.125rem solid var(--color-accent-fg);
+}
+
+/* A phone held sideways: everything down to Play stays above the Player bar's place. */
+@media (height <= 30rem) {
+  .stage {
+    gap: 0.5rem;
+    padding-top: 0.75rem;
+  }
+
+  .stage-tagline {
+    display: none;
+  }
+
+  .stage .stage-player {
+    min-width: min(100%, 8rem);
+  }
+}
+
 .stage-words:hover {
   background-color: transparent;
   text-decoration: underline;

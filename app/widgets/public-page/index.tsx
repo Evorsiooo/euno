@@ -19,7 +19,13 @@ export function PublicPage({ pathname, search, onNavigate }: Addressed & { pathn
         <SchedulePage search={search} onNavigate={onNavigate} />
       </div>
       <div id="replays" className="public-part bg-accent-soft">
-        <ReplayListPage onOpen={(show) => onNavigate(`/replays?show=${encodeURIComponent(show)}`)} />
+        <ReplayListPage
+          onOpen={(show) => {
+            // Back from the replay then lands on the list, not at the top of the page.
+            onNavigate("/replays", { replace: true, keepScroll: true });
+            onNavigate(`/replays?show=${encodeURIComponent(show)}`);
+          }}
+        />
       </div>
     </div>
   );

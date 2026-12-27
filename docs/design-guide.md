@@ -357,6 +357,7 @@ Rules:
 - **Colour in full bands.** The stage is a field of the station's accent with that colour's own ink on it, the schedule is on the canvas, the replays on the soft accent. Theme colours only, so every theme and owner colour works.
 - **Centred.** The stage and the part headings are centred; lists stay left-aligned so they can be scanned.
 - **Character from our own drawings.** The record behind the sleeve (it turns while the station plays, not with reduced motion) and the station artwork (`shared/ui/station-art.tsx`: rings and level bars drawn from the name) for anything with no picture, so a page never looks empty. A real cover is shown whole.
+- **The name is always first.** With Now playing switched off, or blocks put above it, the name and tagline head the page. Screens other than the start page lead back to it.
 - **Phones first.** Play and the song's name stay on a phone's first screen; a change made for wide screens must not cost a small one anything.
 - **Type and shape:** large display headings, heavy rules over sections, a round Play. Public blocks are in `shared/ui/public-page.tsx`; Studio and Admin keep sections 1 to 11.
 - **Red means live.** Only a live DJ is red.

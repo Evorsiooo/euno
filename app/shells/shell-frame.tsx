@@ -64,6 +64,16 @@ function SubNav({ entry, pathname }: { entry: NavEntry; pathname: string }) {
   );
 }
 
+/** On any public screen but the start page, the way back to it. */
+function WayBack({ pathname, onNavigate }: { pathname: string; onNavigate: () => void }) {
+  if (pathname === "/") return null;
+  return (
+    <div className="px-2 pt-2">
+      <NavLink path="/" label="Start page" current={false} onNavigate={onNavigate} />
+    </div>
+  );
+}
+
 /**
  * The outer frame shared by the Public, Studio and Admin shells: the public site has one button in its corner, Studio and
  * Admin a side menu (a drawer on a phone); then the page, and the empty slots where the persistent controllers will mount.
@@ -82,8 +92,12 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
   const section = NAVIGATION[view].find((entry) => entry.children !== undefined && isInside(pathname, entry));
   const drawer = (
     <Drawer trigger={<IconButton label="Open menu" icon="menu" variant="quiet" />} title={stationName} closeLabel="Close menu" open={menuOpen} onOpenChange={setMenuOpen}>
-      {/* The public site is one page with no menu, so its drawer holds only the account. */}
-      {view === "public" ? null : <ShellNav shell={view} pathname={pathname} children onNavigate={() => setMenuOpen(false)} />}
+      {/* The public site is one page with no menu, so its drawer holds the account, and the way back from any other screen. */}
+      {view !== "public" ? (
+        <ShellNav shell={view} pathname={pathname} children onNavigate={() => setMenuOpen(false)} />
+      ) : (
+        <WayBack pathname={pathname} onNavigate={() => setMenuOpen(false)} />
+      )}
       <div className={view === "public" ? "p-3" : "border-t border-line p-3"}>
         <AccountMenu onNavigate={(path) => { setMenuOpen(false); navigate(path); }} compact={view === "public"} current={view} />
       </div>

@@ -153,3 +153,13 @@ test("the schedule and replays addresses open the same page at that part", async
     await expect(main(page).getByRole("region", { name: "Now playing" })).not.toBeInViewport();
   }
 });
+
+test("with Now playing switched off the page still starts with who the station is", async ({ page }) => {
+  await stub(page, { blocks: [{ id: "links", enabled: true }, { id: "nowPlaying", enabled: false }] });
+  await openPage(page, "/", { width: 320 }, "light");
+  const name = main(page).locator("p.uppercase").first();
+  await expect(name).toBeInViewport();
+  const corner = await page.getByRole("button", { name: "Open menu" }).boundingBox();
+  const link = await page.getByRole("link", { name: "Our shop" }).boundingBox();
+  expect((link?.y ?? 0)).toBeGreaterThan((corner?.y ?? 0) + (corner?.height ?? 0));
+});

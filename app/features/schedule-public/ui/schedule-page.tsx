@@ -48,9 +48,11 @@ function ShowRow({ show, day, today, nowMs, timeZone }: { show: PublicShow; day:
   );
 }
 
+const dayId = (day: number) => `schedule-day-${day}`;
+
 function DayShows({ day, today, nowMs, timeZone }: { day: Day; today: boolean; nowMs: number; timeZone: string }) {
   return (
-    <section aria-label={label(day.day, "long")} className="flex min-w-0 flex-col">
+    <section id={dayId(day.day)} tabIndex={-1} aria-label={label(day.day, "long")} className="flex min-w-0 flex-col">
       <h3 className="sticky top-under-onair z-1 min-w-0 border-b-2 border-fg bg-canvas py-2 font-display text-title font-bold break-anywhere">
         {today ? "Today · " : ""}
         {label(day.day, "long")}
@@ -65,6 +67,24 @@ function DayShows({ day, today, nowMs, timeZone }: { day: Day; today: boolean; n
         </ul>
       )}
     </section>
+  );
+}
+
+/** One press to a day further down. It moves the page and focus, not the address. */
+function DayChips({ days }: { days: readonly Day[] }) {
+  const go = (day: number) => {
+    const section = document.getElementById(dayId(day));
+    section?.focus({ preventScroll: true });
+    section?.scrollIntoView({ block: "start" });
+  };
+  return (
+    <nav aria-label="Days" className="flex min-w-0 flex-wrap gap-2">
+      {days.map(({ day, shows }, index) => (
+        <Button key={day} className={cx("!rounded-pill !px-3", shows.length === 0 && "!text-fg-muted")} onClick={() => go(day)}>
+          {index === 0 ? "Today" : dayAndDate(day)}
+        </Button>
+      ))}
+    </nav>
   );
 }
 
@@ -126,6 +146,7 @@ function Lineup({ days, nowMs, timeZone }: { days: readonly Day[]; nowMs: number
   const [all, setAll] = useState(false);
   return (
     <div className="flex min-w-0 flex-col gap-8">
+      {all ? <DayChips days={days} /> : null}
       {(all ? days : days.slice(0, FIRST_DAYS)).map((day, index) => (
         <DayShows key={day.day} day={day} today={index === 0} nowMs={nowMs} timeZone={timeZone} />
       ))}

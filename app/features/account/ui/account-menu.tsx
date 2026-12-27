@@ -48,8 +48,8 @@ export function AccountMenu({ onNavigate, compact = false, current = "public" }:
     return (
       <nav aria-label="Account" className="flex min-w-0 flex-col items-stretch gap-0.5">
         {others.map((shell) => (
-          // As heavy as the two buttons under it, so the three read as one list.
-          <Link key={shell.path} label={shell.label} path={shell.path} onNavigate={onNavigate} className="!font-semibold !text-fg" />
+          // The same weight and colour as the two buttons under it, so the three read as one list.
+          <Link key={shell.path} label={shell.label} path={shell.path} onNavigate={onNavigate} className="!font-semibold" />
         ))}
         <SettingsDialog account={session} labelled />
         <Button variant="quiet" className="!justify-start !px-3" onClick={leave}>

@@ -111,11 +111,12 @@ function Body({ show, reload, ...controls }: { show: Loaded; reload: () => void 
 }
 
 /** One replay: what it is, the controls, and its tracks with a jump to each (ux-spec 3.4). */
-export function ReplayShowPage({ id, onBack, below, ...controls }: { id: string; onBack: () => void; below?: ReactNode } & Omit<Controls, "show">) {
+export function ReplayShowPage({ id, onBack, above, below, ...controls }: { id: string; onBack: () => void; above?: ReactNode; below?: ReactNode } & Omit<Controls, "show">) {
   const { show, reload } = useShow(id);
   return (
     <PublicColumn className="!gap-8">
       <h1 className="sr-only">Replay</h1>
+      {above}
       <Button className="self-start" onClick={onBack}>
         All replays
       </Button>

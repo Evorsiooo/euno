@@ -27,7 +27,7 @@ export function LiveBanner() {
   // A failed or slow look shows nothing: there is nothing a visitor could do about it.
   if (read.status !== "ready" || !read.value.live) return null;
   return (
-    <div role="status" className="flex w-full min-w-0 flex-wrap items-center gap-3 rounded-surface bg-on-air px-4 py-3 text-on-air-fg">
+    <div role="status" className="live-strip flex w-full min-w-0 flex-wrap items-center gap-3 rounded-surface bg-on-air px-4 py-3 text-on-air-fg">
       <span aria-hidden="true" className="size-3 shrink-0 rounded-pill bg-on-air-fg motion-pulse" />
       <span className="font-display text-title font-bold uppercase">Live</span>
       <p className="min-w-0 font-semibold break-anywhere">A DJ is live now.</p>
