@@ -123,3 +123,22 @@
     align-self: stretch;
   }
 }
+
+[data-full-desk] > header {
+  background-color: var(--color-surface);
+}
+
+/* The desk on the whole window: the station's side menu and a phone's header are put away, and the page's name is left
+   to screen readers. */
+[data-shell]:has([data-full-desk]) > div > aside,
+[data-shell]:has([data-full-desk]) > div > div > header {
+  display: none;
+}
+
+[data-full-desk] > header h1 {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}

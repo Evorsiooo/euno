@@ -452,6 +452,9 @@ Live page notes, 2026-12-27 (both views, from the owner's screenshot of the live
 - [x] **L4. Warnings stacked everywhere.** Built: one warning line at most.
 - [x] **L5. Useless messages** ("Listeners hear the desk, and your voice, a few seconds after you do." and the like). Built: removed.
 - [x] **L6. "Similar-ish issues on the simple view too."** Built: L2 to L5 apply to Simple. [Review](reviews/pr-256.md).
+- [ ] **L7. Cover art on the discs** (2026-12-27). Built: the loaded song's cover fills the disc; a plain record without one.
+- [ ] **L8. "Have the DJ desk hide the sidebar and top bar so it's the full window."** Built: the menu is put away; the bar is the desk's strip, with Show menu.
+- [ ] **L9. The desk should not have Euno's styling forced on it** (2026-12-27). Built: the desk alone has its own DJ-software look; Simple and every other page keep the site's.
 
 - [x] **Song trash** (asked 2026-12-26): every removal of a song goes to a trash in the Library; songs can be restored, are deleted for good after `trash.keepDays` or oldest first when storage is full, and modules cannot delete for good (ADR 0002, ux-spec 5.2). Built and reviewed; modules are blocked from it since [PR 237](https://github.com/Evorsiooo/euno/pull/237).
 - [x] **Backups** (asked 2026-12-26): to a separate S3 storage set on the website, with a schedule and a number of copies; a full preset (with song files) and a light one (songs relinked from the connected storages); restore from the website, with a list of missing songs; modules have no access. Built and reviewed; modules are blocked from it since [PR 237](https://github.com/Evorsiooo/euno/pull/237).

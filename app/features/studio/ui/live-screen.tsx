@@ -110,6 +110,22 @@ function ModeSwitch() {
   );
 }
 
+/**
+ * The desk takes the whole window: the station's menu is put away (live.css) and the page bar becomes the desk's own
+ * strip. "Show menu" brings the menu back without touching the decks.
+ */
+function useFullWindow(live: boolean) {
+  const { on } = useStudioDesk();
+  const [menu, setMenu] = useState(false);
+  const desk = live && on;
+  const toggle = desk ? (
+    <Button variant="quiet" className="shrink-0" onClick={() => setMenu(!menu)}>
+      {menu ? "Full window" : "Show menu"}
+    </Button>
+  ) : null;
+  return { toggle, marks: desk && !menu ? { "data-desk": true, "data-full-desk": true } : {} };
+}
+
 /** The end of the page bar: End broadcast, alone there so it is never pressed in place of Mute. */
 function LiveActions({ show }: { show: Extract<StudioState, { phase: "live" }> }) {
   const mic = useStudioMic();
@@ -145,8 +161,9 @@ function LiveActions({ show }: { show: Extract<StudioState, { phase: "live" }> }
 export function LiveScreen({ isAdmin, name, onAir, panels, schedule }: { isAdmin: boolean; name: string; onAir?: ReactNode; panels?: ReactNode; schedule?: ReactNode }) {
   const show = useStudioShow();
   const cohosting = useCohost().phase === "in" && show.phase === "off";
+  const full = useFullWindow(show.phase === "live");
   return (
-    <div className={show.phase === "live" ? "flex min-w-0 flex-1 flex-col tablet:h-under-onair tablet:flex-none" : "flex min-w-0 flex-1 flex-col"}>
+    <div {...full.marks} className={show.phase === "live" ? "flex min-w-0 flex-1 flex-col tablet:h-under-onair tablet:flex-none" : "flex min-w-0 flex-1 flex-col"}>
       <TopBar
         title="Live"
         pinned={show.phase === "live"}
@@ -161,7 +178,12 @@ export function LiveScreen({ isAdmin, name, onAir, panels, schedule }: { isAdmin
             <span className="max-w-full min-w-0 rounded-pill bg-surface-muted px-3 py-1 text-caption font-semibold break-anywhere text-fg-muted">{show.phase === "starting" ? "Getting ready" : cohosting ? "CO-HOSTING" : "OFF AIR"}</span>
           )
         }
-        {...(show.phase === "live" ? { beside: <MicControl />, end: <LiveActions show={show} />, apart: true } : {})}
+        {...(show.phase === "live" ? { beside: (
+            <>
+              {full.toggle}
+              <MicControl />
+            </>
+          ), end: <LiveActions show={show} />, apart: true } : {})}
       />
       {show.phase === "live" ? (
         <>

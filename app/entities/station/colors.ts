@@ -17,16 +17,13 @@ export function colorsFromAnswer(value: unknown): ThemeColors {
 
 const STYLE_ID = "station-theme";
 
-/**
- * The style that sets these tokens: the light ones, then the dark ones where the device or the person asks for dark.
- * The DJ desk is dark in both, so it always takes the dark ones.
- */
+/** The style that sets these tokens: the light ones, then the dark ones where the device or the person asks for dark. */
 export function themeCss(colors: ThemeColors): string {
   const tokens = [...themeTokens(colors)];
   if (tokens.length === 0) return "";
   const [light, dark] = [0, 1].map((at) => tokens.map(([name, pair]) => `--color-${name}: ${pair[at] ?? ""};`).join(" "));
   // Plain values, not `light-dark()`: the build rewrites that only in style sheets, and older browsers do not know it.
-  return `:root { ${light} } @media (prefers-color-scheme: dark) { :root { ${dark} } } :root[data-theme="light"] { ${light} } :root[data-theme="dark"] { ${dark} } [data-desk] { ${dark} }`;
+  return `:root { ${light} } @media (prefers-color-scheme: dark) { :root { ${dark} } } :root[data-theme="light"] { ${light} } :root[data-theme="dark"] { ${dark} }`;
 }
 
 /**

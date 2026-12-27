@@ -1,9 +1,10 @@
 /*
  * The DJ desk. It is laid out as DJ software is (waveforms across the top, a deck each side of the mixer, the pads, the
- * Library underneath) and is one flat console, always dark like the hardware, whatever the station's theme.
+ * Library underneath) and is one flat console with a look of its own (app/styles/desk.tokens.css).
  */
 [data-desk] {
-  color-scheme: dark;
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
   background-color: var(--color-canvas);
   color: var(--color-fg);
 }
@@ -234,4 +235,21 @@
   width: 1px;
   height: 1px;
   clip-path: inset(50%);
+}
+
+/* Panel heads and the warning are thin bars of the console, not the site's headings and strips. */
+[data-desk] section > div:first-child h2 {
+  font-size: var(--text-caption);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-fg-muted);
+}
+
+[data-desk] section > div:first-child {
+  background-color: var(--color-surface);
+}
+
+[data-desk] .live-alert {
+  padding-block: 0;
+  font-size: var(--text-label);
 }

@@ -55,7 +55,7 @@
   },
   "overrides": [
     {
-      "files": ["app/styles/tokens.css"],
+      "files": ["app/styles/tokens.css", "app/styles/desk.tokens.css"],
       "rules": {
         "custom-property-pattern": "^([a-z][a-z0-9]*)(-{1,2}[a-z0-9]+)*(-\\*)?$",
         "function-disallowed-list": ["rgb", "rgba", "hsl", "hsla"]

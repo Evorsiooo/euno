@@ -269,7 +269,7 @@ Euno's desk takes that layout, drawn with its own code and art (Mixxx is GPL: no
 - Hot cues are four per track, kept in the DJ's browser until the show ends.
 - The Library will not load over a deck that is playing.
 - Jingle pads are one row under the decks, as Mixxx's samplers are.
-- The console is dark whatever the station's theme: a theme's dark colours are applied to it.
+- **The desk does not use the site's styling** (owner, 2026-12-27: Euno's styling forced onto it does not look good). It is the one exception to the shared look: `app/styles/desk.tokens.css` replaces the colours, corners, faces and sizes under the desk (charcoal panels, small square buttons, plain system faces, orange for what plays), so a station's theme and accent do not reach it. The Simple view and every other page keep the site's look. Add to the desk's tokens rather than restyle one control.
 - Each record stands beside its deck's buttons, and the whole desk is one screen from desktop width.
 - The waveform is read in the DJ's browser from the file (listeners never do this); `screenTiming.deskWaveformMaxMs` sets the longest track read, 0 for none.
 

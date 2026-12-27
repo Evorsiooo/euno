@@ -35,6 +35,30 @@ test.describe("DJ desk", () => {
     expect(errors).toEqual([]);
   });
 
+  test("takes the whole window, keeps what a show needs, and gives the menu back without touching the decks", async ({ page }) => {
+    const mock = fresh();
+    await open(page, mock);
+    await goLive(page);
+    const menu = page.locator("aside");
+    await expect(menu).toBeVisible();
+    await page.getByRole("button", { name: "DJ desk", exact: true }).click();
+    await expect(menu).toBeHidden();
+    // The desk's own look, not the site's: its own face on the console and on a dialog it opens.
+    const face = (selector: string) => page.locator(selector).first().evaluate((node) => getComputedStyle(node).fontFamily);
+    expect(await face("[data-desk]")).not.toContain("DM Sans");
+    expect(await face("aside")).toContain("DM Sans");
+    await page.getByRole("button", { name: "Shortcuts" }).click();
+    expect(await page.getByRole("dialog").evaluate((node) => getComputedStyle(node).getPropertyValue("--font-sans"))).not.toContain("DM Sans");
+    await page.getByRole("button", { name: "Close" }).click();
+    for (const name of ["Mute", "Simple", "End broadcast", "Show menu"]) await expect(page.getByRole("button", { name, exact: true })).toBeInViewport();
+    await expect(page.getByTestId("live-status")).toContainText("ON AIR");
+    await page.getByRole("button", { name: "Show menu" }).click();
+    await expect(menu).toBeVisible();
+    await page.getByRole("button", { name: "Full window" }).click();
+    await expect(menu).toBeHidden();
+    expect(mock.commands).toEqual(["broadcast.start"]);
+  });
+
   test("hot cues and a turned record each move the deck once, and the knobs answer the keyboard", async ({ page }) => {
     const mock = fresh();
     await open(page, mock);
