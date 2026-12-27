@@ -311,3 +311,10 @@ export async function measureSpacing(page: Page): Promise<Finding[]> {
     return findings;
   });
 }
+
+/** An address such as `/schedule` opens the public page part way down. Read it from the top, where the stage's Play stands in for the bar. */
+export async function readFromTop(page: Page): Promise<void> {
+  await page.keyboard.press("Shift");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.getByRole("region", { name: "Player", exact: true })).toHaveCount(0);
+}

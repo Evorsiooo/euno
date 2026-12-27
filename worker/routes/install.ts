@@ -101,7 +101,9 @@ export function createInstallRoutes<TBindings>(services?: InstallRouteServices<T
         if (ok instanceof Response) return ok;
         const offered = await ok.runtime.update();
         // Only what the page showed is installed: the newest release, from the place it named.
-        if (offered === null || offered.version !== input.version || offered.repository !== input.repository) {
+        // No answer from the release check is not a change.
+        if (offered === null) return jsonError(409, "UNCHECKED", "Could not check for updates right now.");
+        if (offered.version !== input.version || offered.repository !== input.repository) {
           return jsonError(409, "CHANGED", "The update changed. Reload the page.");
         }
         return started(ok.runtime, await ok.installer.startUpdate(offered));

@@ -114,10 +114,10 @@ test("starting the station from the page takes the replay out, and the bar's sho
   await bar.getByRole("link").click();
   await expect(page).toHaveURL(/\/replays\?show=r1$/);
   await expect(bar.getByRole("button", { name: "Pause" })).toBeVisible();
-  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await page.getByRole("button", { name: "All replays" }).click();
   await page.getByRole("main").getByRole("button", { name: "Play", exact: true }).click();
-  // Home's card stands in for the bar, so the bar is looked at from another screen.
-  await page.getByRole("link", { name: "Schedule", exact: true }).click();
+  // The stage's Play stands in for the bar, so the bar is looked at from further down the page.
+  await page.locator("#replays").evaluate((part) => part.scrollIntoView());
   await expect(bar).not.toContainText("Replay");
   await expect(bar.getByRole("button", { name: "Pause" })).toBeVisible();
 });
@@ -171,3 +171,13 @@ for (const width of WIDTHS) {
     });
   }
 }
+
+test("Back from a replay returns to the list, not the top of the page", async ({ page }) => {
+  await mock(page);
+  await openPage(page, "/", { width: 375, height: 667 }, "light");
+  await page.locator('a[href^="/replays?show="]').first().click();
+  await expect(page.getByRole("button", { name: "All replays" })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/replays$/);
+  await expect(page.getByRole("heading", { level: 2, name: "Replays", exact: true })).toBeInViewport();
+});

@@ -23,12 +23,32 @@
   display: none;
 }
 
+/* The same for the two columns modules add to: a part with nothing to show is hidden, so it does not fill one. */
+.live-grid > .live-calls:not(:has(> :not(.live-added), .module-box > :not([data-module-empty]))),
+.live-grid > .live-panels:not(:has(.module-box > :not([data-module-empty]))) {
+  display: none;
+}
+
 /* What modules add, and its space at the sides. */
 .live-added {
   display: flex;
   flex-direction: column;
   min-width: 0;
   padding-inline: calc(var(--spacing) * 3);
+}
+
+/* In the Simple view they sit closer than on a page, so a laptop shows chat's message box, and the first keeps off the
+   line above it, level with the other headings. */
+.live-grid:not([data-desk]) .live-added > section {
+  padding-block: calc(var(--spacing) * 3);
+}
+
+.live-grid:not([data-desk]) .live-added > section:first-child {
+  padding-top: 0;
+}
+
+.live-grid:not([data-desk]) .live-calls .live-added > section:first-child {
+  padding-top: calc(var(--spacing) * 4);
 }
 
 /* A strip across the page, not a card in it. */
@@ -117,7 +137,7 @@
   }
 
   /* Nothing added under them: who is on has the whole column. */
-  .live-grid:not(:has(.live-panels > .live-added:not(:empty))) > .live-calls {
+  .live-grid:not(:has(.live-panels .module-box > :not([data-module-empty]))) > .live-calls {
     grid-row: span 2;
     max-height: none;
     align-self: stretch;

@@ -494,6 +494,15 @@ Second list of testing notes, 2026-12-26. All are to be built (the owner said ye
 - [x] **42. Whose password:** where setup asks for a password next to another service's details, "Your password" reads as that service's. Every box that asks to confirm with a password says it is the Euno one.
 - [x] **43. Upload controls:** choosing a module folder looks like plain text. It should be a button, and every other upload control should be checked.
 
+Public-page notes, 2026-12-27 (from the owner's third list; its admin points are recorded separately). All built the same day ([design-guide 12](design-guide.md#12-the-public-site)); not tried on a real phone.
+
+- [x] **P1. One page:** no tabs; the visitor scrolls. Built: stage, home blocks, schedule, replays; `/schedule` and `/replays` open the page at that part.
+- [x] **P2. Player centred,** not at the top. Built.
+- [x] **P3. No navbar** on the public site. Built: one corner button for the account.
+- [x] **P4. "Admin" lighter than "Your settings" and "Sign out"** in the public account menu. Built: the same weight.
+- [x] **P5. Too boring.** Built: a full-colour stage, a turning record, colour bands.
+- [x] **P6. Wide screens must not cost small ones** (the owner's words: changes so bigger screens can use it better should not be at the detriment of smaller screens). Checked at 320 and 375 px.
+
 ### Waiting for real testing or the owner
 
 Moved out of Phases 4 and 5 at the owner's request (2026-12-23): these cannot be finished by writing code alone. None is dropped, and none holds back a phase.

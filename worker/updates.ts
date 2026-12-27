@@ -1,7 +1,7 @@
 import { GitHubReleaseFeed } from "../platform/adapters/github/GitHubReleaseFeed";
 import type { ReleaseFeed } from "../platform/contracts";
 import type { SettingsOf } from "../platform/settings";
-import { compareSemver, parseSemver } from "../core/updates/semver";
+import { isNewer } from "../core/updates/semver";
 import { APP_VERSION } from "../core/updates/version";
 import { logError } from "./http/log";
 import type { KeptRelease, ReleaseStore } from "./lastRelease";
@@ -22,12 +22,6 @@ interface UpdatesDeps {
 /** A release, `"none"` when there is none yet. */
 type Found = Exclude<Awaited<ReturnType<ReleaseFeed["latest"]>>, null>;
 
-/** True when `version` is a newer release than `current`. Text that is not a version is never newer. */
-function isNewer(version: string, current: string): boolean {
-  const latest = parseSemver(version);
-  const here = parseSemver(current);
-  return latest !== null && here !== null && compareSemver(latest, here) > 0;
-}
 
 /**
  * Builds the update check. An answer is saved and reused for a period, so page views do not each reach GitHub or write

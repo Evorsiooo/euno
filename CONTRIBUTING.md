@@ -16,6 +16,7 @@ Every pull request, written by a person or with AI, meets the same bar.
 - **Error and screen text is vague and generic** and never reveals how the system works ([ADR 0004](docs/decisions/0004-control-plane-concurrency-and-auth.md), decision 6).
 - **Tests cover failures**, not only the happy path: empty, invalid, timeout, concurrent and clean-up cases.
 - **Docs change in the same pull request** as the behaviour they describe.
+- **Modules change in the same pull request** as the layout, slot, role or route they use. Every module slot is checked on screen by `e2e/phase6-module-screens.spec.ts`; a new slot needs an entry there.
 
 ## Checks
 

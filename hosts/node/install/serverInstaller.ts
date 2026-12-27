@@ -11,7 +11,7 @@ import { mergeConfigFile } from "../../../core/install/mergeConfig";
 import type { CheckedModule } from "../../../core/install/moduleFiles";
 import { planUpdate } from "../../../core/install/plan";
 import type { Database } from "../../../platform/contracts";
-import type { Installer, RunningBuild } from "../../../core/install/installer";
+import { isLive, type Installer, type RunningBuild } from "../../../core/install/installer";
 import { createJobStore } from "../../../worker/install/jobStore";
 import { pending } from "../../../scripts/rollback.mjs";
 import { applyBuild, type Changes } from "./apply";
@@ -133,9 +133,7 @@ export function createServerInstaller(options: ServerInstallerOptions): Installe
       if (existsSync(rolledBack)) return { ...job, stage: "failed", reason: "not_started" };
       // The old process is still the one answering until it stops: it cannot tell yet.
       if (startedAt <= job.changedAtUtcMs) return job;
-      const version = running.modules.get(job.target);
-      const live = job.kind === "update" ? running.version === job.target : version !== undefined && (job.targetVersion === null || version === job.targetVersion);
-      if (live) return { ...job, stage: "done" };
+      if (isLive(running, job)) return { ...job, stage: "done" };
       // Started again without the new version and with nothing left to undo: it stopped before anything was replaced.
       return pending(root) || working.has(root) ? job : { ...job, stage: "failed", reason: "interrupted" };
     }

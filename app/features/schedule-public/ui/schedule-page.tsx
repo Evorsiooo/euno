@@ -48,15 +48,17 @@ function ShowRow({ show, day, today, nowMs, timeZone }: { show: PublicShow; day:
   );
 }
 
+const dayId = (day: number) => `schedule-day-${day}`;
+
 function DayShows({ day, today, nowMs, timeZone }: { day: Day; today: boolean; nowMs: number; timeZone: string }) {
   return (
     <section id={dayId(day.day)} tabIndex={-1} aria-label={label(day.day, "long")} className="flex min-w-0 flex-col">
-      <h2 className="sticky top-under-onair z-1 min-w-0 border-b-2 border-fg bg-canvas py-2 font-display text-title font-bold break-anywhere tablet:top-below-bar">
+      <h3 className="sticky top-under-onair z-1 min-w-0 border-b-2 border-fg bg-canvas py-2 font-display text-title font-bold break-anywhere">
         {today ? "Today · " : ""}
         {label(day.day, "long")}
-      </h2>
+      </h3>
       {day.shows.length === 0 ? (
-        <p className="py-3 break-anywhere text-fg-muted">No shows. Auto-DJ music plays.</p>
+        <p className="py-3 break-anywhere text-fg-muted">No shows.</p>
       ) : (
         <ul className="flex min-w-0 flex-col gap-1">
           {day.shows.map((show) => (
@@ -67,8 +69,6 @@ function DayShows({ day, today, nowMs, timeZone }: { day: Day; today: boolean; n
     </section>
   );
 }
-
-const dayId = (day: number) => `schedule-day-${day}`;
 
 /** One press to a day further down. It moves the page and focus, not the address. */
 function DayChips({ days }: { days: readonly Day[] }) {
@@ -138,14 +138,23 @@ function WideWeek({ days, shows, nowMs, timeZone, search, onNavigate }: { days: 
   );
 }
 
+/** How many days show before the visitor asks for the week: the page goes on below. */
+const FIRST_DAYS = 3;
+
 /** The week as one list grouped by day. */
 function Lineup({ days, nowMs, timeZone }: { days: readonly Day[]; nowMs: number; timeZone: string }) {
+  const [all, setAll] = useState(false);
   return (
     <div className="flex min-w-0 flex-col gap-8">
-      <DayChips days={days} />
-      {days.map((day, index) => (
+      {all ? <DayChips days={days} /> : null}
+      {(all ? days : days.slice(0, FIRST_DAYS)).map((day, index) => (
         <DayShows key={day.day} day={day} today={index === 0} nowMs={nowMs} timeZone={timeZone} />
       ))}
+      {days.length <= FIRST_DAYS ? null : (
+        <Button className="self-center" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? "Show fewer days" : "Show the whole week"}
+        </Button>
+      )}
     </div>
   );
 }
@@ -157,7 +166,7 @@ function Views({ days, shows, nowMs, timeZone, search, onNavigate }: { days: rea
   const show = (view: string | null) => onNavigate(withQuery("/schedule", { view }), { keepScroll: true });
   return (
     <>
-      <div role="group" aria-label="View" className="hidden min-w-0 gap-2 self-start tablet:flex">
+      <div role="group" aria-label="View" className="hidden min-w-0 gap-2 self-center tablet:flex">
         <Button variant={grid ? "secondary" : "strong"} aria-pressed={!grid} onClick={() => show(null)}>
           Lineup
         </Button>
@@ -177,14 +186,14 @@ function Views({ days, shows, nowMs, timeZone, search, onNavigate }: { days: rea
   );
 }
 
-/** The public "Schedule" page (ux-spec 3.3), in the visitor's own time zone. */
+/** The "Schedule" part of the public page (ux-spec 3.3), in the visitor's own time zone. */
 export function SchedulePage(address: Addressed) {
   const { state, reload } = usePublicSchedule();
   const nowMs = useNow(state.status === "ready" ? state.clockOffsetMs : 0);
   const timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
   return (
     <PublicColumn className="!gap-6">
-      <PageHead title="Schedule" note={<p>Times in your time zone: {timeZone}</p>} />
+      <PageHead title="Schedule" note={<p>Times in your time zone: {timeZone}. Auto-DJ music plays between shows.</p>} />
       {state.status === "loading" ? (
         <LoadingRows label="Loading the schedule" />
       ) : state.status === "error" ? (
@@ -192,7 +201,7 @@ export function SchedulePage(address: Addressed) {
           Try again.
         </ErrorState>
       ) : state.shows.length === 0 ? (
-        <EmptyState title="No shows are scheduled.">Auto-DJ music plays between shows.</EmptyState>
+        <EmptyState title="No shows are scheduled." />
       ) : (
         <>
           {state.cut ? <p className="min-w-0 break-anywhere text-fg-muted">The list is long, so later shows are not listed.</p> : null}

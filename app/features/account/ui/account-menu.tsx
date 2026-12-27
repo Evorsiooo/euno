@@ -9,14 +9,14 @@ import { SettingsDialog } from "./settings-dialog";
 
 const ROLE_LABEL: Record<UserRole, string> = { admin: "Admin", manager: "Music manager", dj: "DJ", listener: "Listener" };
 
-function Link({ label, path, onNavigate }: { label: string; path: string; onNavigate: (path: string) => void }) {
+function Link({ label, path, onNavigate, className }: { label: string; path: string; onNavigate: (path: string) => void; className?: string }) {
   const go = (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     onNavigate(path);
   };
   return (
-    <NavItem href={path} onClick={go}>
+    <NavItem href={path} onClick={go} className={className}>
       <span className="min-w-0 break-anywhere">{label}</span>
     </NavItem>
   );
@@ -27,9 +27,9 @@ const staffOnly = (role: UserRole, part: ReactNode) => (role === "listener" ? un
 
 /**
  * The account menu (ux-spec section 1): who is signed in, the way into the panel or back to the public site, Your settings and Sign out.
- * Signed out, it is one "Sign in" link. `compact` is the foot of the Public side menu, without the name row. The server checks every request; what shows here is only a convenience.
+ * Signed out, it is one "Sign in" link. `compact` is the Public site's account drawer, without the name row. The server checks every request; what shows here is only a convenience.
  */
-export function AccountMenu({ onNavigate, compact = false, row = false, current = "public", settingsExtra }: { settingsExtra?: ReactNode; onNavigate: (path: string) => void; compact?: boolean; /** Side by side, for the public header. */ row?: boolean; current?: keyof typeof SHELL_HOMES }) {
+export function AccountMenu({ onNavigate, compact = false, current = "public", settingsExtra }: { settingsExtra?: ReactNode; onNavigate: (path: string) => void; compact?: boolean; current?: keyof typeof SHELL_HOMES }) {
   const session = useSession({ onlyIfHinted: compact });
   if (session.status === "unknown") {
     return <Skeleton className="h-touch w-full" />;
@@ -50,9 +50,10 @@ export function AccountMenu({ onNavigate, compact = false, row = false, current 
   const others = current === "public" ? (panel === SHELL_HOMES.public ? [] : shellsFor(session.role).filter((shell) => shell.path === panel)) : shellsFor(session.role).filter((shell) => shell.path === SHELL_HOMES.public);
   if (compact) {
     return (
-      <nav aria-label="Account" className={row ? "flex min-w-0 flex-wrap items-center justify-end gap-1" : "flex min-w-0 flex-col items-stretch gap-0.5"}>
+      <nav aria-label="Account" className="flex min-w-0 flex-col items-stretch gap-0.5">
         {others.map((shell) => (
-          <Link key={shell.path} label={shell.label} path={shell.path} onNavigate={onNavigate} />
+          // The same weight and colour as the two buttons under it, so the three read as one list.
+          <Link key={shell.path} label={shell.label} path={shell.path} onNavigate={onNavigate} className="!font-semibold" />
         ))}
         <SettingsDialog account={session} extra={extra} labelled />
         <Button variant="quiet" className="!justify-start !px-3" onClick={leave}>

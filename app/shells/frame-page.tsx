@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { TopBar } from "../shared/ui/top-bar";
 import { EmptyState } from "../shared/ui/states";
+import { Button } from "../shared/ui/button";
+import { navigate } from "../navigation/location";
 
 /**
  * The content of an empty page frame: the top bar with the page's title and one plain message. The real
@@ -33,7 +35,7 @@ export function NotFoundPage() {
     <>
       <TopBar title="Page not found" />
       <div className="min-w-0 p-4 tablet:p-6">
-        <EmptyState title="Nothing is at this address">Use the menu to go somewhere else.</EmptyState>
+        <EmptyState title="Nothing is at this address" action={<Button onClick={() => navigate("/")}>Go to the start page</Button>} />
       </div>
     </>
   );

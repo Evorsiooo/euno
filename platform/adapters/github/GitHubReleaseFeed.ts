@@ -1,6 +1,6 @@
-import { z } from "zod";
 import type { ReleaseFeed, ReleaseInfo } from "../../contracts";
 import { parseSemver } from "../../../core/updates/semver";
+import { decodeEntities, markdownFromHtml } from "./releaseNotes";
 
 export interface GitHubReleaseFeedOptions {
   /** "owner/name" of the repository to read. */
@@ -14,74 +14,92 @@ export interface GitHubReleaseFeedOptions {
   readonly fetch?: typeof fetch;
 }
 
-const answerSchema = z.object({
-  tag_name: z.string().max(100),
-  name: z.string().max(300).nullable().optional(),
-  body: z.string().max(1_000_000).nullable().optional(),
-  html_url: z.string().max(2_000),
-  published_at: z.string().max(40).nullable().optional(),
-  draft: z.boolean().optional(),
-  prerelease: z.boolean().optional(),
-});
-
 const REPOSITORY = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
+/** More of the feed than this is not read. */
+const FEED_LIMIT = 1_000_000;
 
-/** The release in GitHub's answer, or `null` when the answer is not a published, full release with an `https` page. */
-function releaseFromAnswer(answer: unknown, maxNotesLength: number): ReleaseInfo | null {
-  const parsed = answerSchema.safeParse(answer);
-  if (!parsed.success || parsed.data.draft === true || parsed.data.prerelease === true) return null;
-  const { tag_name: tag, name, body, html_url: url, published_at: published } = parsed.data;
-  const version = parseSemver(tag);
-  if (version === null || version.pre.length > 0 || !isHttps(url)) return null;
-  const title = (name ?? "").trim();
-  const at = Date.parse(published ?? "");
-  return {
-    version: `${version.major}.${version.minor}.${version.patch}`,
-    name: title === "" ? tag : title,
-    notes: (body ?? "").slice(0, maxNotesLength),
-    url,
-    publishedAtUtcMs: Number.isFinite(at) ? at : 0,
-  };
+interface FeedEntry {
+  readonly name: string;
+  readonly notes: string;
+  readonly publishedAtUtcMs: number;
+}
+
+/** The entry of GitHub's releases feed for one tag, or `null` when the feed (its newest ten) does not hold it. */
+function entryFor(feed: string, path: string): FeedEntry | null {
+  for (const [entry] of feed.matchAll(/<entry>[\s\S]*?<\/entry>/g)) {
+    const link = /<link\s[^<>]*href="([^"<>]*)"/.exec(entry)?.[1];
+    if (link === undefined || !decodeEntities(link).endsWith(path)) continue;
+    const at = Date.parse(/<updated>([^<]*)<\/updated>/.exec(entry)?.[1] ?? "");
+    return {
+      name: decodeEntities(/<title>([^<]*)<\/title>/.exec(entry)?.[1] ?? "").trim(),
+      notes: markdownFromHtml(decodeEntities(/<content[^<>]*>([^<]*)<\/content>/.exec(entry)?.[1] ?? "")),
+      publishedAtUtcMs: Number.isFinite(at) ? at : 0,
+    };
+  }
+  return null;
 }
 
 /**
- * Reads the latest published release from GitHub's public REST API (`GET /repos/{owner}/{repo}/releases/latest`,
- * documented to leave out drafts and pre-releases). A plain unauthenticated request: no token, no cookies, and nothing
- * that names the station. GitHub answers 404 while
- * a repository has no release: that gives `"none"`. Every failure gives `null`.
+ * Reads the latest published release from GitHub's web pages: `/releases/latest` redirects to the newest full release
+ * ([GitHub's docs](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases)), and
+ * `/releases.atom` holds its title and notes. Not the REST API: without a key it allows 60 calls an hour per address,
+ * which hosts share, and from Cloudflare it answered "rate limit exceeded" (seen 2026-12-27). No token, no cookies and
+ * nothing that names the station. Every failure gives `null`.
  */
 export class GitHubReleaseFeed implements ReleaseFeed {
   constructor(private readonly options: GitHubReleaseFeedOptions) {}
 
-  async latest(): Promise<ReleaseInfo | "none" | null> {
-    const { repository, timeoutMs, maxNotesLength } = this.options;
-    if (!REPOSITORY.test(repository)) return null;
-    try {
-      const response = await (this.options.fetch ?? fetch)(`https://api.github.com/repos/${repository}/releases/latest`, {
-        method: "GET",
-        headers: { accept: "application/vnd.github+json", "user-agent": "euno-update-check" },
-        credentials: "omit",
-        // Workers accepts only "follow" and "manual". A redirect is then an answer that is not 200: a failure.
-        redirect: "manual",
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-      if (response.status === 404) return "none";
-      if (response.status !== 200) {
-        this.options.onFailure?.(`status ${response.status}`);
-        return null;
-      }
-      return releaseFromAnswer(await response.json(), maxNotesLength);
-    } catch (error) {
-      this.options.onFailure?.(error instanceof Error ? error.message : "request failed");
-      return null;
-    }
+  private get(path: string): Promise<Response> {
+    return (this.options.fetch ?? fetch)(`https://github.com/${this.options.repository}${path}`, {
+      method: "GET",
+      headers: { "user-agent": "euno-update-check" },
+      credentials: "omit",
+      // Workers accepts only "follow" and "manual". The redirect is the answer that is wanted here.
+      redirect: "manual",
+      signal: AbortSignal.timeout(this.options.timeoutMs),
+    });
   }
-}
 
-function isHttps(text: string): boolean {
-  try {
-    return new URL(text).protocol === "https:";
-  } catch {
-    return false;
+  private failed(detail: string): null {
+    this.options.onFailure?.(detail);
+    return null;
+  }
+
+  /** The newest release's tag as it stands in its address, `"none"` when there is none, or `null` on a failure. */
+  private async newestTag(): Promise<string | null> {
+    const latest = await this.get("/releases/latest");
+    if (latest.status === 404) return "none";
+    if (latest.status !== 302 && latest.status !== 301) return this.failed(`status ${latest.status}`);
+    const location = latest.headers.get("location") ?? "";
+    // With no release it points back at the list.
+    if (location.endsWith("/releases")) return "none";
+    return /\/releases\/tag\/([^/?#]+)$/.exec(location)?.[1] ?? this.failed("an unexpected redirect");
+  }
+
+  private async read(tag: string): Promise<ReleaseInfo | null> {
+    const version = parseSemver(decodeURIComponent(tag));
+    if (version === null || version.pre.length > 0) return this.failed("not a release version");
+    const feed = await this.get("/releases.atom");
+    if (feed.status !== 200) return this.failed(`feed status ${feed.status}`);
+    const path = `/releases/tag/${tag}`;
+    const entry = entryFor((await feed.text()).slice(0, FEED_LIMIT), path);
+    return {
+      version: `${version.major}.${version.minor}.${version.patch}`,
+      name: entry?.name || decodeURIComponent(tag),
+      notes: (entry?.notes ?? "").slice(0, this.options.maxNotesLength),
+      url: `https://github.com/${this.options.repository}${path}`,
+      publishedAtUtcMs: entry?.publishedAtUtcMs ?? 0,
+    };
+  }
+
+  async latest(): Promise<ReleaseInfo | "none" | null> {
+    if (!REPOSITORY.test(this.options.repository)) return null;
+    try {
+      const tag = await this.newestTag();
+      // "none" is never a release's address: a tag is a version, and anything else is refused.
+      return tag === null || tag === "none" ? tag : await this.read(tag);
+    } catch (error) {
+      return this.failed(error instanceof Error ? error.message : "request failed");
+    }
   }
 }

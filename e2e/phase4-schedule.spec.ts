@@ -238,7 +238,7 @@ test.describe("public schedule", () => {
     await openPublic(page, publicShows, 375);
     await expect(page.getByRole("region", { name: "Monday 21 December" }).getByText("Morning Show")).toBeVisible();
     await expect(page.getByRole("region", { name: "Wednesday 23 December" }).getByText("Late Session")).toBeVisible();
-    await expect(page.getByRole("region", { name: "Tuesday 22 December" })).toContainText("No shows. Auto-DJ music plays.");
+    await expect(page.getByRole("region", { name: "Tuesday 22 December" })).toContainText("No shows.");
   });
 
   test("a show past midnight is on both days of the phone list", async ({ page }) => {
