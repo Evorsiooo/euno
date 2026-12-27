@@ -147,7 +147,7 @@ With the [Webhooks module](modules/README.md#webhooks-webhooks) on, the station 
 
 Events: `track.changed`, `show.started`, `show.ended`, `listener.milestone` (needs Listener figures) and `track.added`. Jingles are never sent.
 
-Euno has no timer, so it looks for news after a request to the station, at most every 30 seconds (a setting). A quiet station sends news late.
+Euno never looks for news on a timer: it looks after a request to the station, at most every 30 seconds (a setting). A quiet station sends news late.
 
 Your own service gets a `POST` with this body:
 

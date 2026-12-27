@@ -69,6 +69,19 @@ describe("install routes", () => {
     }
   });
 
+  it("waits longer after each step that cannot run, and in the end leaves it to the open page", async () => {
+    let task: () => Promise<number | null> = () => Promise.resolve(null);
+    const t = build({ later: { in: () => Promise.resolve(), runs: (next) => void (task = next) } });
+    await adminCookie(t);
+    await key(t);
+    vi.spyOn(t.db, "query").mockRejectedValue(new Error("away"));
+    const waits: (number | null)[] = [];
+    do waits.push(await task());
+    while (waits.at(-1) !== null && waits.length < 20);
+    vi.restoreAllMocks();
+    expect(waits).toEqual([60, 120, 240, 480, 960, null]);
+  });
+
   it("refuses a module with unsafe file or folder names", async () => {
     const t = build();
     const admin = await adminCookie(t);

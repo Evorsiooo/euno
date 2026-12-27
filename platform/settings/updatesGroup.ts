@@ -21,7 +21,7 @@ export const UPDATES_GROUP = defineGroup(
     timeoutMs: int(5_000, 100, 30_000),
     /** Longest release notes kept, in characters. */
     maxNotesLength: int(4_000, 100, 20_000),
-    /** How often the open page moves an install along, in seconds. */
+    /** How often an install is moved along, by the server and by an open page, in seconds. */
     installPollSeconds: int(5, 2, 60),
     /** How long to wait for the checks of a change to start, in seconds. */
     checkStartSeconds: int(300, 30, 3_600),

@@ -158,7 +158,10 @@ async function buildRuntime(env: Env): Promise<Reloading<HostRuntime>> {
     let task: () => Promise<number | null> = () => Promise.resolve(null);
     const services: AppServices = {
       later: {
-        in: (seconds) => env.COORDINATOR.get(env.COORDINATOR.idFromName(BACKGROUND_OBJECT)).wakeIn(seconds),
+        in: (seconds) => {
+          usage.recorder.recordUsage("http.requests", DURABLE_OBJECTS_PROVIDER, 1);
+          return env.COORDINATOR.get(env.COORDINATOR.idFromName(BACKGROUND_OBJECT)).wakeIn(seconds);
+        },
         runs: (next) => void (task = next),
       },
       coordinator,

@@ -7,7 +7,7 @@ import { connectionValues } from "../connections";
 import type { InstallRuntime } from "../routes/install";
 import type { UpdatesRuntime } from "../routes/updates";
 import { logError } from "../http/log";
-import { createGitHubInstaller } from "./githubInstaller";
+import { createGitHubInstaller, STEP_HOLD_MS } from "./githubInstaller";
 import type { Installer, RunningBuild } from "../../core/install/installer";
 import { FINISHED, type InstallJob } from "../../core/install/job";
 
@@ -38,7 +38,19 @@ export function makeInstallRuntime(
   const due = async (job: InstallJob | null): Promise<number | null> =>
     // A server that builds itself needs no steps, and nor does a merged change: the host builds it.
     own !== null || job === null || FINISHED.has(job.stage) || job.stage === "building" ? null : (await settings.get("updates")).installPollSeconds;
-  services.later?.runs(async () => due((await (await installer())?.step()) ?? null));
+  let broken = 0;
+  services.later?.runs(async () => {
+    try {
+      const again = await due((await (await installer())?.step()) ?? null);
+      broken = 0;
+      return again;
+    } catch (error) {
+      // For example the database is away. Waits longer each time, and leaves it to an open page after the checks' time.
+      logError("install_timer_failed", error);
+      const seconds = (STEP_HOLD_MS / 1_000) * 2 ** broken++;
+      return seconds <= (await settings.get("updates")).checkTimeoutSeconds ? seconds : null;
+    }
+  });
   return {
     installer,
     async carryOn(job) {
