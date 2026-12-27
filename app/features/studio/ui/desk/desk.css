@@ -14,18 +14,13 @@
     grid-template:
       "main main" auto
       "pads pads" auto
-      "add calls" minmax(0, 1fr)
-      "add panels" minmax(0, 1fr)
+      "add calls" auto
+      "add panels" minmax(12rem, 1fr)
       / minmax(0, 1fr) auto;
   }
 
-  /* The decks and pads keep their height; what is beside the Library gives way and scrolls, and on a window too short
-     for the Library's least height the whole console scrolls. */
-  [data-desk] > .live-add {
-    min-height: 12rem;
-  }
-
-  /* Calls and what else modules add each have their half of the column, so neither pushes the other out. */
+  /* The decks and pads keep their height. The Library takes what is left, never less than a few lines (the last row's
+     least height), and on a window too short for that the whole console scrolls. */
   [data-desk] > .live-calls {
     align-self: stretch;
     max-height: none;
@@ -33,6 +28,15 @@
 
   [data-desk]:not(:has(.live-calls > :not(:empty))) > .live-panels {
     grid-row: 3 / span 2;
+  }
+
+  /* With both calls and other additions, each has a height it cannot be pushed under. */
+  [data-desk].live-grid:has(.live-calls > :not(:empty)):has(.live-panels > :not(:empty)) {
+    grid-template-rows: auto auto minmax(11rem, auto) minmax(8rem, 1fr);
+  }
+
+  [data-desk]:has(.live-panels > :not(:empty)) > .live-calls {
+    max-height: 15rem;
   }
 
   [data-desk] > .live-main {
