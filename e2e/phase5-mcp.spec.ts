@@ -83,18 +83,38 @@ test("a signed-out person signs in first and comes back to the request", async (
   expect(new URL(page.url()).searchParams.get("next")).toBe(`/connect-ai?${ASKED}`);
 });
 
-for (const width of [375, 1280]) {
-  test(`a DJ takes a connection back in the Studio at ${width}px`, async ({ page }) => {
-    await signedIn(page, "dj");
-    await stub(page);
-    await openPage(page, "/studio", { width, height: 900 }, "light");
-    const row = page.getByRole("listitem", { name: "Claude" });
-    await row.scrollIntoViewIfNeeded();
-    await fits(page);
-    await shot(page, `studio-${width}-light`);
-    await row.getByRole("button", { name: "Disconnect" }).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Disconnect" }).click();
-    await expect(page.getByRole("heading", { name: "Your connected apps" })).toBeHidden();
-  });
+for (const theme of THEMES) {
+  for (const width of [375, 1280]) {
+    test(`a DJ takes a connection back in Your settings at ${width}px, ${theme}`, async ({ page }) => {
+      await signedIn(page, "dj");
+      await stub(page);
+      await openPage(page, "/studio", { width, height: 900 }, theme);
+      await expect(page.getByRole("heading", { name: "Your connected apps" })).toHaveCount(0);
+      if (width < 768) await page.getByRole("button", { name: "Open menu" }).click();
+      await page.getByRole("button", { name: "Your settings" }).filter({ visible: true }).click();
+      const row = page.getByRole("listitem", { name: "Claude" });
+      await row.scrollIntoViewIfNeeded();
+      await fits(page);
+      await shot(page, `settings-${width}-${theme}`);
+      await row.getByRole("button", { name: "Disconnect" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Disconnect" }).click();
+      await expect(page.getByRole("heading", { name: "Your connected apps" })).toBeHidden();
+    });
+  }
 }
 
+test("a listener's settings ask nothing of AI control", async ({ page }) => {
+  // A public page only asks who is signed in when this browser remembers a sign-in.
+  await page.addInitScript(() => window.localStorage.setItem("euno:signed-in", "1"));
+  await signedIn(page, "listener");
+  await stub(page);
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/api/modules/mcp/")) asked.push(request.url());
+  });
+  await openPage(page, "/", { width: 1280, height: 900 }, "light");
+  await page.getByRole("button", { name: "Your settings" }).filter({ visible: true }).click();
+  await expect(page.getByRole("heading", { name: "Display" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  expect(asked).toEqual([]);
+});

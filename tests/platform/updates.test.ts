@@ -1,3 +1,4 @@
+import type { KeptRelease, ReleaseStore } from "../../worker/lastRelease";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { compareSemver, parseSemver, type Semver } from "../../core/updates/semver";
@@ -79,11 +80,11 @@ describe("GitHubReleaseFeed", () => {
 
 const release = (v: string): ReleaseInfo => ({ version: v, name: v, notes: "", url: "https://example.com/r", publishedAtUtcMs: 0 });
 
-function runtime(found: ReleaseInfo | "none" | null | (() => Promise<ReleaseInfo | "none" | null>), changes: Partial<SettingsOf<"updates">> = {}) {
+function runtime(found: ReleaseInfo | "none" | null | (() => Promise<ReleaseInfo | "none" | null>), changes: Partial<SettingsOf<"updates">> = {}, store?: ReleaseStore, version = "1.0.0") {
   const clock = { now: 0 };
   const settings = { value: { ...UPDATES_GROUP.defaults, ...changes } };
   const latest = vi.fn(typeof found === "function" ? found : () => Promise.resolve(found));
-  const updates = makeUpdatesRuntime({ settings: () => Promise.resolve(settings.value), makeFeed: () => ({ latest }), now: () => clock.now, currentVersion: "1.0.0" });
+  const updates = makeUpdatesRuntime({ settings: () => Promise.resolve(settings.value), makeFeed: () => ({ latest }), now: () => clock.now, currentVersion: version, ...(store === undefined ? {} : { store }) });
   const check = () => updates.check();
   return { check, latest, clock, settings };
 }
@@ -120,6 +121,30 @@ describe("update check", () => {
     failing.clock.now = 30_000;
     await failing.check();
     expect(failing.latest).toHaveBeenCalledTimes(2);
+  });
+
+  it("shares a saved answer between copies of the server, and shows it when a later check fails", async () => {
+    let saved: KeptRelease | null = null;
+    const store: ReleaseStore = { read: () => Promise.resolve(saved), write: (kept) => Promise.resolve(void (saved = kept)) };
+    const times = { cacheSeconds: 100, failureCacheSeconds: 30 };
+    await runtime(release("1.1.0"), times, store).check();
+
+    const other = runtime(null, times, store);
+    expect(await other.check()).toMatchObject({ status: "ok", update: { version: "1.1.0" } });
+    expect(other.latest).not.toHaveBeenCalled();
+
+    other.clock.now = 100_000;
+    expect(await other.check()).toMatchObject({ status: "ok", update: { version: "1.1.0" } });
+    expect(other.latest).toHaveBeenCalledTimes(1);
+
+    const updated = runtime(null, times, store, "1.1.0");
+    expect(await updated.check()).toMatchObject({ status: "ok", update: null });
+    expect(updated.latest).toHaveBeenCalledTimes(1);
+  });
+
+  it("still checks when the database cannot be read or written", async () => {
+    const broken: ReleaseStore = { read: () => Promise.reject(new Error("down")), write: () => Promise.reject(new Error("down")) };
+    expect((await runtime(release("1.1.0"), {}, broken).check()).update?.version).toBe("1.1.0");
   });
 
   it("shares one outbound call between checks made at once", async () => {

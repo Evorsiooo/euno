@@ -1,7 +1,7 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { useStation } from "../entities/station/station";
 import { menuOf, staffMenu, NAVIGATION, type NavEntry, type ShellId } from "../navigation/registry";
-import { ConsentQuestion, useFilledSlots } from "../widgets/module-slot";
+import { ConsentQuestion, ModuleSlot, useFilledSlots } from "../widgets/module-slot";
 import { Drawer } from "../shared/ui/drawer";
 import { IconButton } from "../shared/ui/button";
 import { navigate } from "../navigation/location";
@@ -90,6 +90,7 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
   // Someone who may not open this shell gets the Public menus, so there is somewhere to go.
   const view = access === "signed-out" || access === "refused" ? "public" : shell;
   const section = NAVIGATION[view].find((entry) => entry.children !== undefined && isInside(pathname, entry));
+  const ownSettings = <ModuleSlot id="account.settings" />;
   const drawer = (
     <Drawer trigger={<IconButton label="Open menu" icon="menu" variant="quiet" />} title={stationName} closeLabel="Close menu" open={menuOpen} onOpenChange={setMenuOpen}>
       {/* The public site is one page with no menu, so its drawer holds the account, and the way back from any other screen. */}
@@ -99,7 +100,7 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
         <WayBack pathname={pathname} onNavigate={() => setMenuOpen(false)} />
       )}
       <div className={view === "public" ? "p-3" : "border-t border-line p-3"}>
-        <AccountMenu onNavigate={(path) => { setMenuOpen(false); navigate(path); }} compact={view === "public"} current={view} />
+        <AccountMenu settingsExtra={ownSettings} onNavigate={(path) => { setMenuOpen(false); navigate(path); }} compact={view === "public"} current={view} />
       </div>
     </Drawer>
   );
@@ -127,7 +128,7 @@ export function ShellFrame({ shell, pathname, children }: { shell: ShellId; path
               <ShellNav shell={view} pathname={pathname} />
             </div>
             <Slot id="shell.account" className="border-t border-line p-2">
-              <AccountMenu onNavigate={navigate} current={view} />
+              <AccountMenu settingsExtra={ownSettings} onNavigate={navigate} current={view} />
             </Slot>
           </aside>
         )}

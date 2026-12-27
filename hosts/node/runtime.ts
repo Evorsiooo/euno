@@ -1,4 +1,5 @@
 import { createClient } from "@libsql/client";
+import { createNodeLater } from "./later";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import type { Hono } from "hono";
@@ -154,6 +155,7 @@ export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntim
   // are typed there, so the calls are kept off this machine's own network.
   const voiceFetch: typeof fetch = options.fetchFn ?? ((url, init) => publicFetch(url instanceof Request ? url.url : url.toString(), init ?? {}));
   let latest: AppServices | null = null;
+  const later = createNodeLater(log);
   const assemble = (connected: AppConfig, connectionsChanged: () => void) => {
     const voice = createVoiceRouter({
       config: connected.voice,
@@ -162,6 +164,7 @@ export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntim
       fetchFn: voiceFetch,
     });
     const services: AppServices = {
+      later,
       coordinator,
       usage,
       settings: usage.settings,
@@ -188,6 +191,8 @@ export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntim
     log,
     assemble,
   });
+  // A restart loses the timer: look once for an install that was under way.
+  await later.in(0);
   return {
     app: {
       fetch: async (request) => (await reloading.current()).fetch(request),
@@ -198,6 +203,7 @@ export async function buildNodeRuntime(source: ConfigSource, options: NodeRuntim
     },
     media: disk?.handle ?? null,
     close: async () => {
+      later.stop();
       await usage.recorder.flush();
       client.close();
     },

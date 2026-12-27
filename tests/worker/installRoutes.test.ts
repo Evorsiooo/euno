@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { UPDATES_GROUP } from "../../platform/settings/updatesGroup";
 import { closedToModules } from "../../worker/moduleApi";
 import { makeConnectionsAdmin } from "../../worker/connections";
@@ -48,6 +48,38 @@ describe("install routes", () => {
     expect((await t.call("POST", "/api/admin/install/module", admin, { currentPassword: PASSWORD, ...module })).status).toBe(409);
     expect((await t.call("POST", "/api/admin/install/cancel", admin, {})).status).toBe(200);
     expect(await (await t.call("GET", "/api/admin/audit", admin)).text()).toContain("install.module");
+  });
+
+  it("sets the host's timer, and the timer alone moves the install on until it ends", async () => {
+    const times: number[] = [];
+    let task: () => Promise<number | null> = () => Promise.resolve(null);
+    const t = build({ later: { in: (seconds) => Promise.resolve(void times.push(seconds)), runs: (next) => void (task = next) } });
+    const admin = await adminCookie(t);
+    await key(t);
+    // Nothing under way: nothing to do, and nothing to do again.
+    expect(await task()).toBeNull();
+    vi.stubGlobal("fetch", () => Promise.resolve(new Response("{}", { status: 401 })));
+    try {
+      await t.call("POST", "/api/admin/install/module", admin, { currentPassword: PASSWORD, ...module });
+      expect(times).toEqual([5]);
+      expect(await task()).toBeNull();
+      expect(await (await t.call("GET", "/api/admin/install", admin)).json()).toMatchObject({ job: { stage: "failed", reason: "refused" } });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("waits longer after each step that cannot run, and in the end leaves it to the open page", async () => {
+    let task: () => Promise<number | null> = () => Promise.resolve(null);
+    const t = build({ later: { in: () => Promise.resolve(), runs: (next) => void (task = next) } });
+    await adminCookie(t);
+    await key(t);
+    vi.spyOn(t.db, "query").mockRejectedValue(new Error("away"));
+    const waits: (number | null)[] = [];
+    do waits.push(await task());
+    while (waits.at(-1) !== null && waits.length < 20);
+    vi.restoreAllMocks();
+    expect(waits).toEqual([60, 120, 240, 480, 960, null]);
   });
 
   it("refuses a module with unsafe file or folder names", async () => {
