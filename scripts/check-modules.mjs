@@ -87,8 +87,8 @@ function readManifest(folder, id, problem) {
 
 /** The fonts a design's style sheet may bring in: bundled with the app, so a visitor's browser asks nobody else. */
 const FONT_IMPORT = /^"@fontsource(-variable)?\/[a-z0-9-]+\/[a-z0-9-]+\.css"$/;
-/** Ways a style sheet can name something to fetch, or hide what it says from a reader. */
-const FETCHES = /url\s*\(|image-set\s*\(|image\s*\(|cross-fade\s*\(|src\s*\(|expression\s*\(|:\s*\/\/|["']\s*\/\/|\\/i;
+/** Ways a style sheet can name something to fetch. */
+const FETCHES = /url\s*\(|image-set\s*\(|image\s*\(|cross-fade\s*\(|src\s*\(|expression\s*\(|:\s*\/\/|["']\s*\/\//i;
 const PLACES = new Set(["static", "relative", "absolute", "sticky"]);
 
 /** A rule reaches only the design's own page: its root or what is inside it, or the page's own root while that root is on it. */
@@ -113,7 +113,7 @@ function checkAtRule(rule, id, say) {
 }
 
 function checkDeclaration({ prop, value }, say) {
-  if (FETCHES.test(value)) say("may not fetch anything or use escapes");
+  if (FETCHES.test(value)) say("may not fetch anything");
   if (prop.toLowerCase() === "position" && !PLACES.has(value.trim().toLowerCase())) say("may not place things over the page");
 }
 
@@ -124,16 +124,17 @@ function checkDeclaration({ prop, value }, say) {
 function checkStyles(file, { folder, manifest, problem }) {
   const say = (what) => problem(file, what);
   const root = `.${manifest.id}`;
+  const text = readFileSync(path.join(folder, file), "utf8");
+  // An escape spells a word another way, and a browser ends a string at a line break where this reader would not.
+  if (text.includes("\\")) say("may not use escapes");
+  if (/"[^"\n\r\f]*[\n\r\f]|'[^'\n\r\f]*[\n\r\f]/.test(text.replace(/\/\*[\s\S]*?\*\/|"[^"\n\r\f]*"|'[^'\n\r\f]*'/g, ""))) say("may not break a line inside quotes");
   let sheet;
   try {
-    sheet = postcss.parse(readFileSync(path.join(folder, file), "utf8"));
+    sheet = postcss.parse(text);
   } catch {
     return say("cannot be read as CSS");
   }
-  sheet.walkRules((rule) => {
-    if (FETCHES.test(rule.selector)) say("may not use escapes");
-    checkRule(rule, root, say);
-  });
+  sheet.walkRules((rule) => checkRule(rule, root, say));
   sheet.walkAtRules((rule) => checkAtRule(rule, manifest.id, say));
   sheet.walkDecls((declaration) => checkDeclaration(declaration, say));
 }

@@ -126,8 +126,8 @@
   animation: none;
 }
 
-/* Held at the foot of the window only where it is tall enough, so it never covers Play on a small phone. */
-@media (height >= 46rem) {
+/* Held at the foot of the window only on a wide and tall one, so it never covers Play on a phone. */
+@media (width >= 48rem) and (height >= 46rem) {
   .design-desktop .dock {
     position: sticky;
     bottom: 0.5rem;

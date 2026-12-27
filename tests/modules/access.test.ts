@@ -258,6 +258,8 @@ describe("the build check", () => {
     [":root:has(.template) body nav { display: none; }", "must start with .template"],
     ['.template a::after { content: "/*"; } body { display: none; } .template b::after { content: "*/"; }', "must start with .template"],
     [".template a { position: var(--p); }", "over the page"],
+    [".template a { p\\6F sition: fixed; }", "may not use escapes"],
+    ['.template a { content: "x\n; } body { display: none; } .template b { content: y"; }', "inside quotes"],
     ["@keyframes euno-turn { to { opacity: 0; } }", "starting with template-"],
     ['@font-face { font-family: "DM Sans Variable"; }', "may only import a bundled font"],
   ])("refuses in a design's style sheet: %s", (css, message) => expect(checked(design(css))).toContain(message));
