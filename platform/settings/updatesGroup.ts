@@ -15,8 +15,8 @@ export const UPDATES_GROUP = defineGroup(
     repository: text("Evorsiooo/euno", 3, 201),
     /** How long a successful answer is reused, in seconds (seed 6 hours). */
     cacheSeconds: int(21_600, 60, 604_800),
-    /** How long a failed check is remembered before trying again, in seconds (seed 10 minutes). */
-    failureCacheSeconds: int(600, 30, 86_400),
+    /** How long a failed check is remembered before trying again, in seconds (seed 1 minute). */
+    failureCacheSeconds: int(60, 30, 86_400),
     /** How long one check may take, in ms. */
     timeoutMs: int(5_000, 100, 30_000),
     /** Longest release notes kept, in characters. */

@@ -8,6 +8,8 @@ export interface GitHubReleaseFeedOptions {
   readonly timeoutMs: number;
   /** Longest release notes kept, in characters. */
   readonly maxNotesLength: number;
+  /** Why a check failed, for the server log. Never shown. */
+  readonly onFailure?: (detail: string) => void;
   /** Replaceable for tests. */
   readonly fetch?: typeof fetch;
 }
@@ -64,8 +66,13 @@ export class GitHubReleaseFeed implements ReleaseFeed {
         signal: AbortSignal.timeout(timeoutMs),
       });
       if (response.status === 404) return "none";
-      return response.status === 200 ? releaseFromAnswer(await response.json(), maxNotesLength) : null;
-    } catch {
+      if (response.status !== 200) {
+        this.options.onFailure?.(`status ${response.status}`);
+        return null;
+      }
+      return releaseFromAnswer(await response.json(), maxNotesLength);
+    } catch (error) {
+      this.options.onFailure?.(error instanceof Error ? error.message : "request failed");
       return null;
     }
   }
