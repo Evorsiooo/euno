@@ -3,6 +3,7 @@ import { fresh, open } from "./libraryMocks";
 import { signedIn } from "./sessionMock";
 import { playOne } from "./playOne";
 import { openPage, THEMES, type Theme } from "./uiHelpers";
+import { press } from "./press";
 
 /** Phase 5: lyrics under Now playing and on a Library track. The station's reads are answered by the test. */
 
@@ -29,9 +30,9 @@ async function nowPlaying(page: Page, width: number, theme: Theme) {
   await openPage(page, "/schedule", { width }, theme);
   await playOne(page);
   const bar = page.getByRole("region", { name: "Player" });
-  await bar.getByRole("button", { name: "Play", exact: true }).click();
+  await press(bar.getByRole("button", { name: "Play", exact: true }));
   await expect(bar).toContainText("Auto-DJ");
-  await bar.getByRole("button", { name: "Open now playing" }).click();
+  await press(bar.getByRole("button", { name: "Open now playing" }));
   return page.getByRole("dialog", { name: "Now playing" });
 }
 

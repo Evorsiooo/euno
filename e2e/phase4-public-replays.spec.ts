@@ -3,6 +3,7 @@ import { json } from "./liveHelpers";
 import { silentWav } from "./silentWav";
 import { openPage, THEMES, WIDTHS } from "./uiHelpers";
 import { signedIn } from "./sessionMock";
+import { press } from "./press";
 
 test.beforeEach(({ page }) => signedIn(page));
 
@@ -48,7 +49,7 @@ test("opens a show from the list, plays it in the Player bar, keeps it across pa
   await expect(bar).toContainText("Second song · Replay");
   await page.getByRole("button", { name: "All replays" }).click();
   await expect(bar.getByRole("button", { name: "Pause" })).toBeVisible();
-  await bar.getByRole("button", { name: "Back to live" }).click();
+  await press(bar.getByRole("button", { name: "Back to live" }));
   await expect(bar).not.toContainText("Replay");
 });
 
@@ -72,7 +73,7 @@ test("a desk show plays and names what the DJ put on the decks", async ({ page }
   await page.getByRole("main").getByRole("button", { name: "Play", exact: true }).click();
   const bar = page.getByRole("region", { name: "Player" });
   await expect(bar).toContainText("Deck song · Replay");
-  await bar.getByRole("button", { name: "Pause" }).click();
+  await press(bar.getByRole("button", { name: "Pause" }));
   await expect(bar.getByRole("button", { name: "Play", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -111,7 +112,7 @@ test("starting the station from the page takes the replay out, and the bar's sho
   await page.getByRole("main").getByRole("button", { name: "Play", exact: true }).click();
   const bar = page.getByRole("region", { name: "Player" });
   await page.getByRole("button", { name: "All replays" }).click();
-  await bar.getByRole("link").click();
+  await press(bar.getByRole("link"));
   await expect(page).toHaveURL(/\/replays\?show=r1$/);
   await expect(bar.getByRole("button", { name: "Pause" })).toBeVisible();
   await page.getByRole("button", { name: "All replays" }).click();

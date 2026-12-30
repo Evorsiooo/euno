@@ -56,9 +56,12 @@ async function installHost(page: Page, scenario: "good" | "bad-media" | "tempo" 
       // In the tempo scenario track 2 stays on air well past its plan: the last checks run after the plan, and a slow runner
       // used to reach them when the track had already ended.
       // Track 2's file is 120 s on purpose: WebKit (Linux build) reports a position far ahead of the sound for a routed element whose rate changes, and a short file would be run off its end (ADR 0001, decision 9).
+      // A missing file keeps its turn: the next track must not take over while the retries are being watched, however
+      // long this browser takes to say the file is missing.
+      const nextAt = kind === "bad-media" ? 60_000 : 2_500;
       const timeline = ([
-        { channelId: "c", itemId: "t1", trackId: "t1", mediaUrl: url1, startUtcMs: now0 - 500, durationMs: kind === "stall" ? 60_000 : 3_500, cueInMs: kind === "stall" ? 20_000 : 0, integratedLufs: null, truePeakDb: null, isJingle: false },
-        { channelId: "c", itemId: "t2", trackId: "t2", mediaUrl: makeWavUrl(120), startUtcMs: now0 + 2_500, durationMs: kind === "tempo" ? 30_000 : 4_000, cueInMs: 1_000, integratedLufs: null, truePeakDb: null, isJingle: false, ...(kind === "tempo" ? { tempoRatio: 1.05, tempoReturnMs: 1_500 } : {}) },
+        { channelId: "c", itemId: "t1", trackId: "t1", mediaUrl: url1, startUtcMs: now0 - 500, durationMs: kind === "stall" || kind === "bad-media" ? 60_000 : 3_500, cueInMs: kind === "stall" ? 20_000 : 0, integratedLufs: null, truePeakDb: null, isJingle: false },
+        { channelId: "c", itemId: "t2", trackId: "t2", mediaUrl: makeWavUrl(120), startUtcMs: now0 + nextAt, durationMs: kind === "tempo" ? 30_000 : 4_000, cueInMs: 1_000, integratedLufs: null, truePeakDb: null, isJingle: false, ...(kind === "tempo" ? { tempoRatio: 1.05, tempoReturnMs: 1_500 } : {}) },
       ]);
       // The stall scenario is one long track, so nothing else takes over from the stalled file.
       const items = core.parseScheduledTimeline(kind === "stall" ? timeline.slice(0, 1) : timeline).items;

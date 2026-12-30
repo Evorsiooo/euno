@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { bar, configure, RUNTIME_URL, type RuntimeModule } from "./playerPage";
+import { silentWav } from "./silentWav";
 import { openPage, THEMES, WIDTHS } from "./uiHelpers";
+import { press } from "./press";
 
 /** Phase 4 step 3 part B: the Player bar and Now playing on the Public frame. The station's reads are answered by the page. */
 
@@ -17,11 +19,11 @@ test("Play starts sound, the bar shows the track, Pause stops it", async ({ page
   await openPage(page, "/schedule", { width: 375 }, "light");
   await configure(page, true);
   await expect(bar(page).getByRole("button", { name: "Play", exact: true })).toBeEnabled();
-  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+  await press(bar(page).getByRole("button", { name: "Play", exact: true }));
   await expect(bar(page).getByRole("button", { name: "Pause", exact: true })).toBeVisible();
   await expect(bar(page)).toContainText("Slow Morning");
   await expect(bar(page)).toContainText("Auto-DJ");
-  await bar(page).getByRole("button", { name: "Pause", exact: true }).click();
+  await press(bar(page).getByRole("button", { name: "Pause", exact: true }));
   await expect(bar(page).getByRole("button", { name: "Play", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -29,9 +31,9 @@ test("Play starts sound, the bar shows the track, Pause stops it", async ({ page
 test("Now playing opens from the bar, shows times and volume, and closes with Escape", async ({ page }) => {
   await openPage(page, "/schedule", { width: 375 }, "dark");
   await configure(page, true);
-  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+  await press(bar(page).getByRole("button", { name: "Play", exact: true }));
   await expect(bar(page)).toContainText("Auto-DJ");
-  await bar(page).getByRole("button", { name: "Open now playing" }).click();
+  await press(bar(page).getByRole("button", { name: "Open now playing" }));
   const dialog = page.getByRole("dialog", { name: "Now playing" });
   await expect(dialog).toContainText("The Quiet Hours");
   await expect(dialog).toContainText("Late Sessions");
@@ -43,7 +45,7 @@ test("Now playing opens from the bar, shows times and volume, and closes with Es
 test("the player keeps playing when the listener moves between Public screens", async ({ page }) => {
   await openPage(page, "/schedule", { width: 1280 }, "light");
   await configure(page, true);
-  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+  await press(bar(page).getByRole("button", { name: "Play", exact: true }));
   await expect(bar(page)).toContainText("Auto-DJ");
   await page.evaluate(() => { window.history.pushState(null, "", "/replays"); window.dispatchEvent(new PopStateEvent("popstate")); });
   await expect(page).toHaveURL(/\/replays$/);
@@ -64,7 +66,7 @@ for (const theme of THEMES) {
       expect(await overflow()).toBeLessThanOrEqual(0);
       const box = await bar(page).boundingBox();
       expect(box).not.toBeNull();
-      await bar(page).getByRole("button", { name: "Open now playing" }).click();
+      await press(bar(page).getByRole("button", { name: "Open now playing" }));
       expect(await overflow()).toBeLessThanOrEqual(0);
       const play = page.getByRole("dialog").getByRole("button", { name: "Play", exact: true });
       const size = await play.boundingBox();
@@ -73,19 +75,26 @@ for (const theme of THEMES) {
   }
 }
 
+/**
+ * Forty quiet seconds. A file with no sound in it will not do: WebKit stops it at once, and the player, rightly, shows
+ * "paused" before the test has seen anything.
+ */
+const QUIET = "/media/quiet.wav";
+
 async function configureWith(page: Page, settings: Record<string, unknown>, broken = false): Promise<void> {
+  await page.route(`**${QUIET}`, (route) => route.fulfill({ status: 200, contentType: "audio/wav", body: silentWav(40) }));
   await page.evaluate(
-    async ({ url, over, bad }) => {
+    async ({ url, over, bad, quiet }) => {
       const mod = (await import(/* @vite-ignore */ url)) as RuntimeModule;
       const t0 = Date.now();
-      const items = [{ channelId: "default", itemId: "a", trackId: "a", mediaUrl: bad ? "/media/missing.wav" : "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=", startUtcMs: t0 - 1_000, durationMs: 600_000, cueInMs: 0, integratedLufs: null, truePeakDb: null, isJingle: false }];
+      const items = [{ channelId: "default", itemId: "a", trackId: "a", mediaUrl: bad ? "/media/missing.wav" : quiet, startUtcMs: t0 - 1_000, durationMs: 600_000, cueInMs: 0, integratedLufs: null, truePeakDb: null, isJingle: false }];
       mod.configurePlayer({
         sources: { fetchServerTime: () => Promise.resolve(Date.now()), fetchTimeline: () => Promise.resolve(items) },
         trackInfo: () => ({ title: "Slow Morning", artist: "The Quiet Hours", album: "Late Sessions", coverUrl: null }),
         settings: over as never,
       });
     },
-    { url: RUNTIME_URL, over: settings, bad: broken },
+    { url: RUNTIME_URL, over: settings, bad: broken, quiet: QUIET },
   );
 }
 
@@ -96,10 +105,10 @@ test("the idle question appears, Keep listening clears it, silence pauses the so
   await page.route("**/api/station-settings", (route) => route.fulfill({ status: 503, json: { ok: false } }));
   await openPage(page, "/schedule", { width: 375 }, "light");
   await configureWith(page, { ...SETTINGS, afk: { enabled: true, idlePromptAfterMs: 1_000, autoPauseAfterPromptMs: 1_500 } });
-  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+  await press(bar(page).getByRole("button", { name: "Play", exact: true }));
   const question = page.getByRole("dialog", { name: "Are you still listening?" });
   await expect(question).toBeVisible({ timeout: 6_000 });
-  await question.getByRole("button", { name: "Keep listening" }).click();
+  await press(question.getByRole("button", { name: "Keep listening" }));
   await expect(question).toHaveCount(0);
   await expect(question).toBeVisible({ timeout: 6_000 });
   // No answer: the player pauses and the bar offers Play again.
@@ -110,8 +119,8 @@ test("the idle question appears, Keep listening clears it, silence pauses the so
 test("a file that cannot be played never shows a technical message", async ({ page }) => {
   await openPage(page, "/schedule", { width: 375 }, "light");
   await configureWith(page, SETTINGS, true);
-  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
-  await bar(page).getByRole("button", { name: "Open now playing" }).click();
+  await press(bar(page).getByRole("button", { name: "Play", exact: true }));
+  await press(bar(page).getByRole("button", { name: "Open now playing" }));
   const dialog = page.getByRole("dialog", { name: "Now playing" });
   // How fast a browser reports a missing file differs (WebKit may still be unlocking audio), so the check is on the wording:
   // whatever state shows, it is one of the plain ones and never a technical text. The exact wording is unit tested.
@@ -123,7 +132,7 @@ test("a file that cannot be played never shows a technical message", async ({ pa
 test("the system media controls show the track and only offer play and pause", async ({ page }) => {
   await openPage(page, "/schedule", { width: 375 }, "light");
   await configure(page, true);
-  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+  await press(bar(page).getByRole("button", { name: "Play", exact: true }));
   await expect(bar(page).getByRole("button", { name: "Pause", exact: true })).toBeVisible();
   // The system media panel is told a moment after the bar changes, so wait for it instead of reading once.
   await expect
@@ -150,10 +159,10 @@ test("while the voice allowance is used up the bar says so and the music goes on
   await openPage(page, "/schedule", { width: 375 }, "light");
   await configure(page, true);
   expect(asks).toEqual([]);
-  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+  await press(bar(page).getByRole("button", { name: "Play", exact: true }));
   await expect(bar(page)).toContainText("Live voice paused. Music continues.");
   await expect(bar(page).getByRole("button", { name: "Pause", exact: true })).toBeVisible();
-  await bar(page).getByRole("button", { name: "Pause", exact: true }).click();
+  await press(bar(page).getByRole("button", { name: "Pause", exact: true }));
   await expect(bar(page)).not.toContainText("Live voice");
 });
 
@@ -164,7 +173,7 @@ test("with no DJ live, Play asks for no voice", async ({ page }) => {
   await openPage(page, "/schedule", { width: 375 }, "light");
   await configure(page, true);
   const looked = page.waitForResponse("**/api/studio/sync**");
-  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+  await press(bar(page).getByRole("button", { name: "Play", exact: true }));
   await looked;
   await page.waitForTimeout(500);
   expect(asks).toEqual([]);
@@ -174,7 +183,7 @@ test("with no live voice the bar says nothing about it", async ({ page }) => {
   const asks = await answerVoice(page, "off");
   await openPage(page, "/schedule", { width: 375 }, "light");
   await configure(page, true);
-  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+  await press(bar(page).getByRole("button", { name: "Play", exact: true }));
   await expect.poll(() => asks.length).toBeGreaterThan(0);
   await expect(bar(page)).not.toContainText("voice");
 });
@@ -199,12 +208,12 @@ for (const width of [320, 1280]) {
     await openPage(page, "/schedule", { width }, "light");
     await configure(page, true);
     // Play once: the press that starts the music comes before the voice has arrived.
-    await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+    await press(bar(page).getByRole("button", { name: "Play", exact: true }));
     const unblock = bar(page).getByRole("button", { name: "Turn on voice" });
     await expect(unblock).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: `test-results/voice-blocked-${width}.png` });
-    await unblock.click();
+    await press(unblock);
     await expect(unblock).toBeHidden();
     await expect(bar(page)).toContainText("Live voice");
   });
@@ -213,19 +222,19 @@ for (const width of [320, 1280]) {
 test("Back closes Now playing and stays on the screen; Mute silences and gives the volume back", async ({ page }) => {
   await openPage(page, "/schedule", { width: 375 }, "light");
   await configure(page, true);
-  await bar(page).getByRole("button", { name: "Open now playing" }).click();
+  await press(bar(page).getByRole("button", { name: "Open now playing" }));
   const dialog = page.getByRole("dialog", { name: "Now playing" });
   const mute = dialog.getByRole("button", { name: "Mute" });
-  await mute.click();
+  await press(mute);
   await expect(mute).toHaveAttribute("aria-pressed", "true");
   await expect(dialog.getByRole("slider", { name: "Volume" })).toHaveValue("0");
-  await mute.click();
+  await press(mute);
   await expect(dialog.getByRole("slider", { name: "Volume" })).toHaveValue("100");
   await page.goBack();
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/schedule$/);
-  await bar(page).getByRole("button", { name: "Open now playing" }).click();
-  await dialog.getByRole("button", { name: "Close" }).click();
+  await press(bar(page).getByRole("button", { name: "Open now playing" }));
+  await press(dialog.getByRole("button", { name: "Close" }));
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/schedule$/);
 });
@@ -233,7 +242,7 @@ test("Back closes Now playing and stays on the screen; Mute silences and gives t
 test("a double click on Close stays on the screen it was opened from", async ({ page }) => {
   await openPage(page, "/schedule", { width: 1280 }, "light");
   await configure(page, true);
-  await bar(page).getByRole("button", { name: "Open now playing" }).click();
+  await press(bar(page).getByRole("button", { name: "Open now playing" }));
   const dialog = page.getByRole("dialog", { name: "Now playing" });
   await dialog.getByRole("button", { name: "Close" }).dblclick();
   await expect(dialog).toBeHidden();
@@ -246,7 +255,7 @@ test("pressing Play in a second tab stops the first one", async ({ page, context
   const play = async (tab: Page): Promise<void> => {
     await openPage(tab, "/schedule", { width: 375 }, "light");
     await configure(tab, true);
-    await bar(tab).getByRole("button", { name: "Play", exact: true }).click();
+    await press(bar(tab).getByRole("button", { name: "Play", exact: true }));
     await expect(bar(tab).getByRole("button", { name: "Pause", exact: true })).toBeVisible();
   };
   await play(page);
@@ -259,7 +268,7 @@ test("a long song title leaves the pinned player within the space kept free for 
   await openPage(page, "/schedule", { width: 320 }, "light");
   await page.setViewportSize({ width: 320, height: 568 });
   await configure(page, true, "A very long song title that goes on and on ".repeat(6));
-  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+  await press(bar(page).getByRole("button", { name: "Play", exact: true }));
   await expect(bar(page)).toContainText("A very long song title");
   await expect(bar(page)).toContainText("Auto-DJ");
   const kept = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom));

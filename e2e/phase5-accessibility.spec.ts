@@ -4,6 +4,7 @@ import { allRoutes, routePath } from "../app/navigation/registry";
 import { SCREENS, show } from "./stationMock";
 import { MODULE_ONLY_PATHS } from "./stationModules";
 import { THEMES } from "./uiHelpers";
+import { press } from "./press";
 
 /**
  * What a machine can check for someone who uses a screen reader, on every screen: names on controls, labels on fields,
@@ -37,7 +38,7 @@ for (const screen of SCREENS) {
 test("the Now playing sheet has no accessibility fault a scan can find", async ({ page }) => {
   for (const theme of THEMES) {
     await show(page, SCREENS.find((s) => s.path === "/schedule")!, 375, theme, true);
-    await page.getByRole("region", { name: "Player" }).getByRole("button", { name: "Open now playing" }).click();
+    await press(page.getByRole("region", { name: "Player" }).getByRole("button", { name: "Open now playing" }));
     await expect(page.getByRole("dialog")).toBeVisible();
     await scan(page, "/schedule", theme);
   }
