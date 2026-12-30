@@ -11,9 +11,10 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request replaces its run. Runs on main are never cancelled: a release waits for them.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # Wrangler must not phone home or ask for a login in CI.
@@ -21,27 +22,51 @@ env:
   CI: "true"
 
 jobs:
-  # Docs-only pull requests (only *.md, docs/**, LICENSE, but not docs/setup.md) skip the heavy jobs.
-  # Anything else, including this workflow, pushes to main and manual runs,
-  # runs everything. A skipped job reports as skipped, not failed.
+  # Two cases skip the heavy jobs (a skipped job reports as skipped, not failed):
+  # - a docs-only pull request (only *.md, docs/**, LICENSE, but not docs/setup.md);
+  # - a merge into main of exactly the files a pull request's run already passed on.
+  # Everything else runs everything, manual runs included.
   changes:
-    name: Detect docs-only change
+    name: Decide what to test
     # These checks are Euno's own. A station's copy runs only station-check.yml, so syncing it costs no minutes.
     if: github.repository == 'Evorsiooo/euno'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      playwright: ${{ steps.playwright.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
+      # The browser jobs run in Playwright's own image, which holds the browsers of exactly this version.
+      - id: playwright
+        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
       - id: diff
         env:
           EVENT: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          # A merge (squashed or not) is already tested when its pull request into main had all of main in it, the
+          # files are exactly the branch's, and the branch's run passed with the tests run (not skipped as docs-only).
+          # Any step that fails leaves it to the full run.
+          if [ "$EVENT" = "push" ]; then
+            head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '[.[] | select(.base.ref == "main" and .merged_at != null) | .head.sha] | first // empty') || head=""
+            if [ -n "$head" ] && git fetch -q origin "$head" && git diff --quiet "$head" HEAD && git merge-base --is-ancestor HEAD^1 "$head"; then
+              run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=pull_request&status=success&head_sha=$head" --jq '.workflow_runs[0].id // empty') || run=""
+              if [ -n "$run" ] && [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" --jq '.jobs[] | select(.name == "Unit tests") | .conclusion')" = "success" ]; then
+                echo "These files passed in run $run."
+                echo "code=false" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+            fi
+          fi
           if [ "$EVENT" != "pull_request" ]; then
             echo "code=true" >> "$GITHUB_OUTPUT"
             exit 0
@@ -116,12 +141,13 @@ jobs:
       - run: npm run test:workerd
       - run: npm run build
 
-  # The browser tests of that same checkout (Chromium only), split like the ones below.
+  # The browser tests of that same checkout (Chromium only), dealt like the ones below.
   no-modules-e2e:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     name: E2E with modules removed (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v${{ needs.changes.outputs.playwright }}-noble
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -137,8 +163,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node scripts/remove-modules.mjs
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e -- --project=chromium --shard=${{ matrix.shard }}/3 --trace off
+      - run: npm run test:e2e -- --project=chromium --deal=${{ matrix.shard }}/3 --trace off
       - name: Upload Playwright report on failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -181,18 +206,23 @@ jobs:
       - run: npm run build
       - run: npm run deploy:dry-run
 
-  # Each browser's tests run on three machines, a third each (Playwright's --shard).
+  # Each browser's tests are dealt over several machines (scripts/run-e2e.mjs --deal).
   e2e:
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    name: E2E (${{ matrix.browser }} ${{ matrix.shard }}/3)
+    name: E2E (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.browser == 'webkit' && 5 || 4 }})
     runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v${{ needs.changes.outputs.playwright }}-noble
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
+        # WebKit is the slower of the two, so it gets one machine more.
+        exclude:
+          - browser: chromium
+            shard: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -202,10 +232,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Installs the browser build pinned by the locked @playwright/test version,
-      # plus the system libraries it needs.
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: npm run test:e2e -- --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/3 --trace off
+      - run: npm run test:e2e -- --project=${{ matrix.browser }} --deal=${{ matrix.shard }}/${{ matrix.browser == 'webkit' && 5 || 4 }} --trace off
       - name: Upload Playwright report on failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

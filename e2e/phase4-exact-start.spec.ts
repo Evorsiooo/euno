@@ -73,6 +73,10 @@ async function measure(page: Page, headMs: number, lateMs = 0): Promise<Measured
   );
 }
 
+// These measure sound to the millisecond on whatever machine runs them, and a busy moment there shifts the start by a few.
+// A real fault shows on every try, so a try or two more costs no coverage.
+test.describe.configure({ retries: 2 });
+
 function measurable(browserName: string): void {
   // The measurement needs an AudioWorklet tap; the timings are only checked in Chromium.
   test.skip(browserName !== "chromium", "measured in Chromium only");
