@@ -35,6 +35,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      pull-requests: read
     outputs:
       code: ${{ steps.diff.outputs.code }}
     steps:
@@ -48,15 +49,18 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          # A merge is already tested when the branch had all of main in it, the merge changed no file of the
-          # branch's, and the branch's own run passed with the tests run (not skipped as docs-only).
-          if [ "$EVENT" = "push" ] && git rev-parse -q --verify HEAD^2 >/dev/null &&
-             git merge-base --is-ancestor HEAD^1 HEAD^2 && git diff --quiet HEAD^2 HEAD; then
-            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=pull_request&status=success&head_sha=$(git rev-parse HEAD^2)" --jq '.workflow_runs[0].id // empty') || run=""
-            if [ -n "$run" ] && [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" --jq '.jobs[] | select(.name == "Unit tests") | .conclusion')" = "success" ]; then
-              echo "These files passed in run $run."
-              echo "code=false" >> "$GITHUB_OUTPUT"
-              exit 0
+          # A merge (squashed or not) is already tested when its pull request into main had all of main in it, the
+          # files are exactly the branch's, and the branch's run passed with the tests run (not skipped as docs-only).
+          # Any step that fails leaves it to the full run.
+          if [ "$EVENT" = "push" ]; then
+            head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '[.[] | select(.base.ref == "main" and .merged_at != null) | .head.sha] | first // empty') || head=""
+            if [ -n "$head" ] && git fetch -q origin "$head" && git diff --quiet "$head" HEAD && git merge-base --is-ancestor HEAD^1 "$head"; then
+              run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=pull_request&status=success&head_sha=$head" --jq '.workflow_runs[0].id // empty') || run=""
+              if [ -n "$run" ] && [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" --jq '.jobs[] | select(.name == "Unit tests") | .conclusion')" = "success" ]; then
+                echo "These files passed in run $run."
+                echo "code=false" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
             fi
           fi
           if [ "$EVENT" != "pull_request" ]; then

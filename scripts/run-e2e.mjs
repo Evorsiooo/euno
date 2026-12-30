@@ -89,6 +89,10 @@ function dealt(args, env) {
   const mine = tests.filter((_, index) => index % hands === hand - 1);
   const file = path.join(mkdtempSync(path.join(os.tmpdir(), "euno-e2e-")), "tests.txt");
   writeFileSync(file, `${mine.join("\n")}\n`);
+  // Playwright drops a line it cannot match (a title holding "›", say) without a word, so ask it what it will run.
+  const picked = spawnSync(process.execPath, [PLAYWRIGHT, "test", ...rest, `--test-list=${file}`, "--list", "--reporter=list"], { env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  const found = (picked.stdout ?? "").split("\n").filter((line) => line.startsWith("  ")).map((line) => line.trim());
+  if (picked.status !== 0 || found.join("\n") !== mine.join("\n")) throw new Error(`Playwright would not run exactly this hand's tests.\n${picked.stdout}${picked.stderr}`);
   console.log(`Hand ${hand} of ${hands}: ${mine.length} of ${tests.length} tests.`);
   return [...rest, `--test-list=${file}`];
 }
