@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { takeEarlyRead } from "../../../entities/session/earlyRead";
 import { requestLimit } from "../../../entities/session/requestLimit";
 
 export type Read<T> = { readonly status: "loading" } | { readonly status: "error" } | { readonly status: "ready"; readonly value: T };
@@ -13,6 +14,9 @@ type Options<T> = {
   /** A change asks again at once. */
   readonly signal?: string;
 };
+
+/** The first ask of a visit may already be on its way. */
+const fetchPublic = (path: string, signal: AbortSignal): Promise<Response> => takeEarlyRead(path, signal)?.response ?? fetch(path, { credentials: "omit", signal });
 
 /**
  * One public read for a block of the Home. It asks only while the page is visible, one request at a time, keeps the last
@@ -38,7 +42,7 @@ export function useVisibleRead<T>(options: Options<T>): { readonly read: Read<T>
       const limit = requestLimit(stopped.signal, latest.current.timeoutSeconds);
       let value: T | null = null;
       try {
-        const response = await fetch(path, { credentials: "omit", signal: limit.signal });
+        const response = await fetchPublic(path, limit.signal);
         value = response.status === 200 ? latest.current.parse(await response.json()) : null;
       } catch {
         value = null;

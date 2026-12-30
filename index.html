@@ -17,10 +17,17 @@
     <script>
       if (location.pathname === "/embed") document.documentElement.dataset.embedPending = "";
       else {
-        // The first paint waits for the station's name and colours, so they are asked for while the app downloads.
-        // The app takes this answer over (entities/station). Not a preload: Safari would fetch it a second time.
-        window.eunoStationRead = fetch("/api/station-settings", { credentials: "same-origin" });
-        window.eunoStationRead.catch(function () {});
+        // What the first screen waits for is asked for while the app downloads, and the app takes the answers over
+        // (entities/session/earlyRead). Not a preload: Safari would fetch it a second time.
+        var reads = { "/api/station-settings": "same-origin" };
+        // The public page also shows what is on air, and its player reads what comes next. Not for a hidden tab, which
+        // reads when it is shown, nor for one replay.
+        if (/^\/(schedule|replays)?$/.test(location.pathname) && document.visibilityState !== "hidden" && !/[?&]show=/.test(location.search))
+          reads["/api/now-playing"] = reads["/api/timeline?channelId=default"] = "omit";
+        var early = (window.eunoEarlyReads = { answers: {}, arrived: {} });
+        Object.keys(reads).forEach(function (path) {
+          (early.answers[path] = fetch(path, { credentials: reads[path] })).then(function () { early.arrived[path] = performance.now(); }, function () {});
+        });
       }
     </script>
   </head>

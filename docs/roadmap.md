@@ -8,9 +8,21 @@ What is built and what is open. History is in git, the pull requests and [review
 
 **Open** (every unticked box below):
 - Phases 0 to 5 are complete in code (2026-12-23). What needs real testing or the owner is in [its own list](#waiting-for-real-testing-or-the-owner).
-- Phase 6 is not finished: the load-time box is open and no target is set; updates from Admin have not been run against a real release, nor module installs from Admin against a real GitHub repository; the DJ Desk has not been tried on real devices or by a DJ.
+- Phase 6 is not finished: the load-time box is open (target: a first visit under 1.5 s with songs loaded); updates from Admin have not been run against a real release, nor module installs from Admin against a real GitHub repository; the DJ Desk has not been tried on real devices or by a DJ.
 - A Cloudflare site is deployed: pages and the database work. Other real tries are noted in the boxes of Phase 6 and [Host Tests](#host-tests--deploy-buttons).
 - Later: Phase 7 and the Future list.
+
+## Weekly plan (decided 2026-12-30)
+
+Work runs each Wednesday at 14:10 without waiting for the owner, who does not need to approve anything. Each week has its own items; what is not finished carries over. Every item keeps its box below.
+
+| Week | Work |
+| --- | --- |
+| 1 | Fixes, faster loading (note 5: a first visit under 1.5 s with songs loaded) and checks on the live site |
+| 2 | [Devices and outside services](#waiting-for-real-testing-or-the-owner), and [the other hosts](#host-tests--deploy-buttons) |
+| 3 | [Phase 7](#phase-7-deferred-companion--post-v1): the stream link, moving from an AzuraCast backup, Mixxx, BUTT and OBS |
+| 4 | Phase 7: the download helper and self-hosted importer, the module registry, listeners' sound effects |
+| 5 | Phase 7: the hosted service |
 
 ## Rules ([ADR 0005](decisions/0005-ui-architecture-ux-process-and-modules.md), decision 6)
 

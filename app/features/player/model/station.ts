@@ -1,3 +1,4 @@
+import { takeEarlyRead } from "../../../entities/session/earlyRead";
 import { timedFetch } from "../../../entities/session/timedFetch";
 import type { ScheduledTimelineItem } from "../../../../core";
 import { field } from "../../../entities/session/json";
@@ -24,11 +25,12 @@ export type StationReads = {
   readonly requestTimeoutSeconds: () => number;
 };
 
-async function getJson(run: typeof fetch, path: string, signal: AbortSignal, fresh = false): Promise<unknown> {
-  const response = await run(path, { credentials: "omit", signal, ...(fresh ? { cache: "no-cache" as const } : {}) });
+async function getJson(run: typeof fetch, path: string, signal: AbortSignal, fresh = false): Promise<{ readonly body: unknown; readonly waitedMs: number }> {
+  const early = fresh ? undefined : takeEarlyRead(path, signal);
+  const response = await (early?.response ?? run(path, { credentials: "omit", signal, ...(fresh ? { cache: "no-cache" as const } : {}) }));
   if (response.status !== 200) throw new Error("unavailable");
   const body: unknown = await response.json();
-  return body;
+  return { body, waitedMs: early?.waitedMs ?? 0 };
 }
 
 // The two newest answers: the track on air may already have left the newest one. Kept outside a connection, because a
@@ -84,7 +86,8 @@ export function connectStationPlayer(reads: StationReads): () => void {
   };
 
   const read: PlayerSources["fetchTimeline"] = async (channelId, signal, fresh) => {
-    const body = await getJson(run, `/api/timeline?channelId=${encodeURIComponent(channelId)}`, signal, fresh);
+    // An answer started by the page may have waited a while: the server's clock has moved on since.
+    const { body, waitedMs } = await getJson(run, `/api/timeline?channelId=${encodeURIComponent(channelId)}`, signal, fresh);
     const items = field(body, "items");
     if (!Array.isArray(items)) throw new Error("unavailable");
     older = newer;
@@ -95,7 +98,7 @@ export function connectStationPlayer(reads: StationReads): () => void {
     if (empty) offAir();
     else looksWithoutMusic = 0;
     const serverNowMs = field(body, "serverTimeUtcMs");
-    if (typeof serverNowMs === "number") preview(items as readonly ScheduledTimelineItem[], newer, serverNowMs);
+    if (typeof serverNowMs === "number") preview(items as readonly ScheduledTimelineItem[], newer, serverNowMs + waitedMs);
     // The player checks every item itself and drops a bad one.
     return items as readonly ScheduledTimelineItem[];
   };
@@ -104,7 +107,7 @@ export function connectStationPlayer(reads: StationReads): () => void {
     // A player that pressed Play keeps asking; while off air it is answered here until the wait is over.
     fetchTimeline: (channelId, signal, fresh) => (empty && fresh !== true && Date.now() < nextReadAt ? Promise.resolve([]) : read(channelId, signal, fresh)),
     async fetchServerTime(channelId, signal) {
-      const body = await getJson(run, `/api/clock?channelId=${encodeURIComponent(channelId)}`, signal);
+      const { body } = await getJson(run, `/api/clock?channelId=${encodeURIComponent(channelId)}`, signal);
       const time = field(body, "serverTimeUtcMs");
       if (typeof time !== "number") throw new Error("unavailable");
       return time;
@@ -152,7 +155,7 @@ export function connectStationPlayer(reads: StationReads): () => void {
   const readSettings = async (): Promise<void> => {
     const limit = requestLimit(stopped.signal, reads.requestTimeoutSeconds());
     try {
-      const body = await getJson(run, "/api/station-settings", limit.signal);
+      const { body } = await getJson(run, "/api/station-settings", limit.signal);
       const seconds = field(body, "settings", "player", "offAirRecheckMs");
       if (typeof seconds === "number" && seconds >= 5_000 && seconds <= 600_000) recheckMs = seconds;
       const longest = field(body, "settings", "player", "offAirRecheckMaxMs");
