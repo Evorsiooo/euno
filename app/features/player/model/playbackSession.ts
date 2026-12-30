@@ -244,7 +244,9 @@ export class PlaybackSession {
   /** Lets another controller (live voice) send the machine an event. */
   dispatch = (build: (now: MonoMs) => PlaybackEvent): void => {
     if (this.closed) return;
-    const result = reducePlayback(this.state, build(monoMs(this.o.monoNow())), this.settings.machine);
+    const event = build(monoMs(this.o.monoNow()));
+    const result = reducePlayback(this.state, event, this.settings.machine);
+    if (event.type !== "wake" && event.type !== "deck_progress") console.log("probe", event.type, JSON.stringify(result.state.intent), result.state.audio, result.state.transport.kind, result.commands.map((c) => c.type).join(","), performance.now().toFixed(0));
     this.state = result.state;
     for (const command of result.commands) this.execute(command);
     this.o.timers.clearTimeout(this.wakeTimer ?? 0);

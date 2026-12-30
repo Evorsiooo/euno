@@ -25,7 +25,7 @@ jobs:
           if [ "${{ matrix.group }}" = dialogs ]; then
             npm run test:e2e -- phase3-keyboard -g "traps focus" --project=webkit --repeat-each=30 --workers=${{ matrix.workers }} --trace retain-on-failure | tee out.log; grep -c . out.log; exit ${PIPESTATUS[0]}
           else
-            npm run test:e2e -- phase4-player-storage phase4-public-replays phase4-player-bar phase2-playback-browser phase6-module-screens -g "another address|opens a show from the list|idle question|failing media file|belowControls" --project=webkit --repeat-each=30 --workers=${{ matrix.workers }} --trace retain-on-failure | tee out.log; grep -c . out.log; exit ${PIPESTATUS[0]}
+            npm run test:e2e -- phase4-player-storage phase4-public-replays phase6-module-screens -g "another address|opens a show from the list|belowControls" --project=webkit --repeat-each=30 --workers=${{ matrix.workers }} --trace retain-on-failure | tee out.log; grep -c . out.log; exit ${PIPESTATUS[0]}
           fi
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -239,6 +239,7 @@ export const playerLevel = (): number | null => levelFrom(session?.sound.meter ?
 
 /** Creates the session on the first press: the audio context needs a press to start, so nothing is made earlier. */
 export function ensureSession(): PlaybackSession | null {
+  console.log("probe ensureSession", session !== null, config.sources !== null, performance.now().toFixed(0));
   if (session !== null) return session;
   const sources = config.sources;
   if (sources === null || typeof AudioContext === "undefined") return null;

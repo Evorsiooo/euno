@@ -56,7 +56,11 @@ const box = (scope: Page | Locator, proof: Locator) => scope.locator(".module-bo
 
 async function nowPlaying(page: Page, width: number, proof: (page: Page) => Locator): Promise<Locator> {
   await visit(page, "out", "/schedule", width);
+  page.on("console", (m) => console.log("PAGE", m.text()));
   await playOne(page);
+  await page.evaluate(() => {
+    for (const type of ["pointerdown", "mousedown", "pointerup", "click"]) addEventListener(type, (e) => console.log(type, (e.target as Element).outerHTML.slice(0, 90), (e as MouseEvent).clientX, (e as MouseEvent).clientY, performance.now().toFixed(0)), true);
+  });
   const bar = page.getByRole("region", { name: "Player" });
   await bar.getByRole("button", { name: "Play", exact: true }).click();
   await bar.getByRole("button", { name: "Open now playing" }).click();
