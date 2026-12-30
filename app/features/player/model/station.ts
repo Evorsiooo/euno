@@ -1,4 +1,4 @@
-import { earlyAgeMs, takeEarlyRead } from "../../../entities/session/earlyRead";
+import { takeEarlyRead } from "../../../entities/session/earlyRead";
 import { timedFetch } from "../../../entities/session/timedFetch";
 import type { ScheduledTimelineItem } from "../../../../core";
 import { field } from "../../../entities/session/json";
@@ -25,12 +25,12 @@ export type StationReads = {
   readonly requestTimeoutSeconds: () => number;
 };
 
-async function getJson(run: typeof fetch, path: string, signal: AbortSignal, fresh = false): Promise<unknown> {
+async function getJson(run: typeof fetch, path: string, signal: AbortSignal, fresh = false): Promise<{ readonly body: unknown; readonly waitedMs: number }> {
   const early = fresh ? undefined : takeEarlyRead(path, signal);
-  const response = await (early ?? run(path, { credentials: "omit", signal, ...(fresh ? { cache: "no-cache" as const } : {}) }));
+  const response = await (early?.response ?? run(path, { credentials: "omit", signal, ...(fresh ? { cache: "no-cache" as const } : {}) }));
   if (response.status !== 200) throw new Error("unavailable");
   const body: unknown = await response.json();
-  return body;
+  return { body, waitedMs: early?.waitedMs ?? 0 };
 }
 
 // The two newest answers: the track on air may already have left the newest one. Kept outside a connection, because a
@@ -86,10 +86,8 @@ export function connectStationPlayer(reads: StationReads): () => void {
   };
 
   const read: PlayerSources["fetchTimeline"] = async (channelId, signal, fresh) => {
-    const path = `/api/timeline?channelId=${encodeURIComponent(channelId)}`;
     // An answer started by the page may have waited a while: the server's clock has moved on since.
-    const waitedMs = fresh ? 0 : earlyAgeMs(path);
-    const body = await getJson(run, path, signal, fresh);
+    const { body, waitedMs } = await getJson(run, `/api/timeline?channelId=${encodeURIComponent(channelId)}`, signal, fresh);
     const items = field(body, "items");
     if (!Array.isArray(items)) throw new Error("unavailable");
     older = newer;
@@ -109,7 +107,7 @@ export function connectStationPlayer(reads: StationReads): () => void {
     // A player that pressed Play keeps asking; while off air it is answered here until the wait is over.
     fetchTimeline: (channelId, signal, fresh) => (empty && fresh !== true && Date.now() < nextReadAt ? Promise.resolve([]) : read(channelId, signal, fresh)),
     async fetchServerTime(channelId, signal) {
-      const body = await getJson(run, `/api/clock?channelId=${encodeURIComponent(channelId)}`, signal);
+      const { body } = await getJson(run, `/api/clock?channelId=${encodeURIComponent(channelId)}`, signal);
       const time = field(body, "serverTimeUtcMs");
       if (typeof time !== "number") throw new Error("unavailable");
       return time;

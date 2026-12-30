@@ -16,7 +16,7 @@ type Options<T> = {
 };
 
 /** The first ask of a visit may already be on its way. */
-const fetchPublic = (path: string, signal: AbortSignal): Promise<Response> => takeEarlyRead(path, signal) ?? fetch(path, { credentials: "omit", signal });
+const fetchPublic = (path: string, signal: AbortSignal): Promise<Response> => takeEarlyRead(path, signal)?.response ?? fetch(path, { credentials: "omit", signal });
 
 /**
  * One public read for a block of the Home. It asks only while the page is visible, one request at a time, keeps the last

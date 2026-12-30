@@ -9,18 +9,21 @@ const MAX_AGE_MS = 15_000;
 
 const early = (): Early | undefined => (globalThis as { eunoEarlyReads?: Early }).eunoEarlyReads;
 
-/** How long the answer for `path` has been waiting for a reader. 0 while it is still on the way. */
-export function earlyAgeMs(path: string): number {
-  const at = early()?.arrived[path];
-  return at === undefined ? 0 : performance.now() - at;
-}
+export type EarlyRead = {
+  readonly response: Promise<Response>;
+  /** How long the answer had been waiting for a reader; 0 when it was still on the way. */
+  readonly waitedMs: number;
+};
 
 /** The read already started for `path`, once. The wait ends when `signal` does. */
-export function takeEarlyRead(path: string, signal: AbortSignal, maxAgeMs = MAX_AGE_MS): Promise<Response> | undefined {
-  const answers = early()?.answers;
-  const read = answers?.[path];
-  if (answers === undefined || read === undefined) return undefined;
-  delete answers[path];
-  if (earlyAgeMs(path) > maxAgeMs) return undefined;
-  return Promise.race([read, new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(new Error("timed out")), { once: true }))]);
+export function takeEarlyRead(path: string, signal: AbortSignal, maxAgeMs = MAX_AGE_MS): EarlyRead | undefined {
+  const page = early();
+  const read = page?.answers[path];
+  if (page === undefined || read === undefined) return undefined;
+  delete page.answers[path];
+  const at = page.arrived[path];
+  const waitedMs = at === undefined ? 0 : performance.now() - at;
+  if (waitedMs > maxAgeMs) return undefined;
+  const timedOut = new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(new Error("timed out")), { once: true }));
+  return { response: Promise.race([read, timedOut]), waitedMs };
 }
