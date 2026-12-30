@@ -16,6 +16,11 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci
-      - run: npm run test:e2e -- phase2-playback-browser phase4-player phase4-public-replays phase5-accessibility phase5-lyrics phase6-module-screens --project=webkit --repeat-each=8 --workers=${{ matrix.workers }}
+      - run: npm run test:e2e -- phase4-player-storage phase4-public-replays phase4-player-bar phase4-player-output phase2-playback-browser phase6-module-screens -g "another address|opens a show from the list|idle question|headphones|failing media file|belowControls" --project=webkit --repeat-each=30 --workers=${{ matrix.workers }} --trace retain-on-failure
         env:
           HOME: /root
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: probe-fix-${{ matrix.workers }}
+          path: test-results/

@@ -108,7 +108,7 @@ test("the idle question appears, Keep listening clears it, silence pauses the so
   await press(bar(page).getByRole("button", { name: "Play", exact: true }));
   const question = page.getByRole("dialog", { name: "Are you still listening?" });
   await expect(question).toBeVisible({ timeout: 6_000 });
-  await question.getByRole("button", { name: "Keep listening" }).click();
+  await press(question.getByRole("button", { name: "Keep listening" }));
   await expect(question).toHaveCount(0);
   await expect(question).toBeVisible({ timeout: 6_000 });
   // No answer: the player pauses and the bar offers Play again.
@@ -213,7 +213,7 @@ for (const width of [320, 1280]) {
     await expect(unblock).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: `test-results/voice-blocked-${width}.png` });
-    await unblock.click();
+    await press(unblock);
     await expect(unblock).toBeHidden();
     await expect(bar(page)).toContainText("Live voice");
   });
@@ -225,16 +225,16 @@ test("Back closes Now playing and stays on the screen; Mute silences and gives t
   await press(bar(page).getByRole("button", { name: "Open now playing" }));
   const dialog = page.getByRole("dialog", { name: "Now playing" });
   const mute = dialog.getByRole("button", { name: "Mute" });
-  await mute.click();
+  await press(mute);
   await expect(mute).toHaveAttribute("aria-pressed", "true");
   await expect(dialog.getByRole("slider", { name: "Volume" })).toHaveValue("0");
-  await mute.click();
+  await press(mute);
   await expect(dialog.getByRole("slider", { name: "Volume" })).toHaveValue("100");
   await page.goBack();
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/schedule$/);
   await press(bar(page).getByRole("button", { name: "Open now playing" }));
-  await dialog.getByRole("button", { name: "Close" }).click();
+  await press(dialog.getByRole("button", { name: "Close" }));
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/schedule$/);
 });

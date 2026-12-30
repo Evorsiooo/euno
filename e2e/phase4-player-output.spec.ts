@@ -26,7 +26,7 @@ test("Now playing shows a level that moves with the sound, and an output picker 
   await expect(output.locator("option")).toHaveText(["System default", "Desk speakers", "Headphones"]);
   await output.selectOption("hp");
   await expect.poll(() => page.evaluate(() => (window as unknown as { moved: string[] }).moved.at(-1))).toBe("hp");
-  await dialog.getByRole("button", { name: "Pause", exact: true }).click();
+  await press(dialog.getByRole("button", { name: "Pause", exact: true }));
   await expect(dialog.getByRole("meter", { name: "Level" })).toHaveAttribute("aria-valuenow", "0");
 });
 

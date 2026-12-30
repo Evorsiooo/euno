@@ -2,6 +2,7 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 import { fresh, goLive, open as openStudio } from "./liveHelpers";
 import { signedIn } from "./sessionMock";
 import { openPage, THEMES, WIDTHS } from "./uiHelpers";
+import { press } from "./press";
 
 /** Phase 5: the chat and report screens. Every answer is the test's. */
 
@@ -206,7 +207,7 @@ test("a listener reports a problem from Now playing, and is told when it did not
     return json(route, { ok: status === 200 }, status);
   });
   await openPage(page, "/schedule", { width: 375 }, "light");
-  await page.getByRole("button", { name: "Open now playing" }).click();
+  await press(page.getByRole("button", { name: "Open now playing" }));
   const dialog = page.getByRole("dialog", { name: "Now playing" });
   await dialog.getByRole("button", { name: "Report a problem" }).click();
   await dialog.getByLabel("What is wrong").selectOption("mix");
