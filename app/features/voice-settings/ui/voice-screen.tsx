@@ -178,7 +178,7 @@ function Form({
   return (
     <form
       onSubmit={submit}
-      className="section-columns"
+      className="section-stack"
       aria-label="Voice"
     >
       <Section
@@ -286,7 +286,7 @@ export function VoiceScreen() {
     <SettingsPage title="Voice" load={load.status === "ready" ? { status: "ready", value: load } : load} reload={reload}>
       {(value) => (
         <Guided>
-          <div className="guide-wide section-columns">
+          <div className="guide-wide section-stack">
           <div className="min-w-0">
             <Explained name="live voice" pieces={[{ title: "Set up live voice", part: "" }]}>
             <Section title="Voice services" description="Set up one or more. Keys are saved encrypted and never shown again.">

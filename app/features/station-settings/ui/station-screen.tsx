@@ -72,7 +72,7 @@ export function StationScreen() {
           </ErrorState>
         ) : (
           <Guided>
-            <div className="guide-wide section-columns">
+            <div className="guide-wide section-stack">
               <Explained name="the station name" pieces={[{ title: "Name your station" }]}>
               <Section title="Name and time" description="How the station calls itself, and the clock it keeps.">
                 <Form initial={load.form} rules={rules} saving={saving} result={result} onSave={save} />

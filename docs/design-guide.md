@@ -46,13 +46,13 @@ These come before everything below. Euno's Studio and Admin follow a station adm
 - a control looks like a control: choosing a file or folder is a button, never the browser's plain text picker.
 
 **Layout rules for every screen (the owner, 2026-12-27).** These win over the reference panel where the two differ.
-- **Use the whole width.** No width limit on a page, a table or a card grid. Settings sections stand side by side (`section-columns`), like things are cards (`card-columns`), a long list of fields runs in columns (`field-columns`). Nothing is stretched into one very wide box.
+- **A settings page is one column** (`section-stack`), read from the top, its words and fields no wider than is easy to read. Never sections side by side. Grids of like things (`card-columns`: modules, storages, limits, advanced groups) and tables use the whole width. Settings sections were side by side for a short while and that was undone (2026-12-30).
 - **A section is its title, a line under it, and everything below.** No other line cuts a section, so "Change each setting" reads as part of the one above it.
 - **A page's buttons stand in the page, by what they act on,** not in a bar across the menu and the page. A table's bar, directly over the table, is that table's.
 - **Nothing to fill in or read after a list that can grow.** Settings, add buttons and reset buttons come before the list.
 - **A switch or tick is on the left, its words beside it.** This goes for tick marks on choice cards too.
 - **A sensitive change asks for the password in a popup** (`PasswordDialog`) when the person asks for the change. No password box stands on a page. One popup at a time, even when one Save holds several sensitive changes. Changing the password itself keeps its two fields.
-- **An open guide never narrows the fields.** The part explained takes two columns, its note in the second; where there is room for one column only, the note follows the fields. It goes by the room the block has, never the window width.
+- **An open guide never narrows the fields.** Its note stands beside them where there is room for both at full width, and under them where there is not. It goes by the room the block has, never the window width.
 - **Your settings** open beside the button, in two columns when there is room, one on a phone.
 
 **Before review:** open every screen in every state (empty, long lists, popups, guide open) at 2518 by 1281, at a laptop size and at phone width, look at each screenshot, and compare it with the reference panel. The reviewer does the same from screenshots, as a first-time user.

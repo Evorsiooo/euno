@@ -132,7 +132,7 @@ function Loaded({ targets, initial, rules, saver, tests, onTest, reload, onAdd, 
   return (
     <Guided>
       <div className="guide-wide flex min-w-0 flex-col gap-8">
-        <div className="section-columns">
+        <div className="section-stack">
         <Explained name="storage" pieces={[{ title: "Add storage for your music", part: "" }]}>
           <Section title="All storages" description="Rules that are not about one storage.">
             <NumberField form={FORM} label="Most storages that can be added" name="storage-most" range={rules.range("maxAddedTargets")} value={form.most} onChange={(e) => form.setMost(e.target.value)} />

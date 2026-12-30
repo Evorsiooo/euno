@@ -174,7 +174,7 @@ function Body() {
     );
   }
   return (
-    <div className="section-columns">
+    <div className="section-stack">
       <Now backups={backups} view={state} />
       <ScheduleForm />
       <Connected backups={backups} storage={state.storage} />

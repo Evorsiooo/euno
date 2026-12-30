@@ -57,7 +57,7 @@ function Form({ usage, limits, children }: { usage: Usage; limits: Limits; /** W
   return (
     <form onSubmit={(event) => void submit(event)} noValidate aria-label="Limits and usage" className="flex min-w-0 flex-col gap-8">
       {/* Above the counted numbers, whose list grows with every provider and storage. */}
-      <div className="section-columns">
+      <div className="section-stack">
         <MasterSwitches switches={draft.switches} shipped={usage.shipped} ranges={usage.ranges} tried={problems["switches"] !== undefined} onChange={(switches) => change({ ...draft, switches })} />
         {children}
       </div>

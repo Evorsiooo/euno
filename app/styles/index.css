@@ -239,30 +239,28 @@
   }
 }
 
-/* Settings sections stand side by side, as many as the window has room for. Each is headed by its title over a line:
-   everything under that line belongs to it, and no other lines cut it up. */
-
-/* The columns know their own width, so an open guide can take a second column only where there is one. */
-.section-columns,
-.overview-columns {
-  container-type: inline-size;
-}
-
-.section-columns {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(26rem, 100%), 1fr));
-  gap: 2rem 3rem;
-  align-items: start;
-  align-content: start;
+/* A settings page is one column, read from the top. Each section is headed by its title over a line: everything under
+   that line belongs to it, and no other lines cut it up. */
+.section-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2rem;
   min-width: 0;
 }
 
-/* What is not a section (a warning, a save bar, a page's introduction) takes the whole row. */
-.section-columns > :not(.section-block, .explained-block, form, .span-one) {
-  grid-column: 1 / -1;
+/* Words and fields stop at a width that is easy to read; a grid of boxes, and a guide beside its fields, go on. */
+.section-stack > :is(div, section, form) {
+  width: 100%;
+  max-width: 45rem;
 }
 
-/* A form that holds several sections is columns of its own, across the whole row. */
+.section-stack > :is(.section-stack, :has(.card-columns)),
+.guide-open .section-stack > :is(.explained, :has(.explained)) {
+  max-width: none;
+}
+
+/* A notice on the Live page takes the whole row. */
 .overview-columns > .whole-row {
   grid-column: 1 / -1;
 }
@@ -275,42 +273,29 @@
   align-items: start;
 }
 
-.section-columns > form.section-columns {
-  grid-column: 1 / -1;
-}
-
-/* A guide switched on inside one column needs the whole row. */
-.section-columns > :has(.guide-open) {
-  grid-column: 1 / -1;
+.section-stack .field-columns {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* Sections stacked in one column keep their distance. */
-:not(.section-columns, .card-columns) > .section-block + .section-block,
-:not(.section-columns, .card-columns) > .explained-block + .explained-block,
-:not(.section-columns, .card-columns) > .explained-block + .section-block,
-:not(.section-columns, .card-columns) > .section-block + .explained-block {
+:not(.section-stack, .section-columns, .card-columns) > .section-block + .section-block,
+:not(.section-stack, .section-columns, .card-columns) > .explained-block + .explained-block,
+:not(.section-stack, .section-columns, .card-columns) > .explained-block + .section-block,
+:not(.section-stack, .section-columns, .card-columns) > .section-block + .explained-block {
   margin-top: 2rem;
 }
 
 /* Your own settings are a panel beside the menu: two columns once it has the room. */
 .sheet-menu .section-columns {
+  display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
   gap: 1.5rem 2rem;
+  align-items: start;
+  align-content: start;
+  min-width: 0;
 }
 
-/* The part being explained takes two columns: its fields keep the width of one, and the note stands in the other. With
-   room for one column only, the note follows the fields. */
-@container (width >= 55rem) {
-  .guide-open .section-columns > :is(.explained, :has(.explained)) {
-    grid-column: span 2;
-  }
-
-  .guide-open .section-columns > .explained {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
+/* The Overview's explained part takes two columns where there are two, its note in the second. */
 @container (width >= 50.5rem) {
   .guide-open .overview-columns > .explained {
     grid-column: span 2;
@@ -321,6 +306,7 @@
 
 /* The Overview's lists stand side by side. */
 .overview-columns {
+  container-type: inline-size;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr));
   gap: 2rem 3rem;
@@ -353,7 +339,7 @@
 }
 
 .explained > :first-child {
-  flex: 1 1 26rem;
+  flex: 1 1 45rem;
   max-width: 45rem;
 }
 
