@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { bar, configure, RUNTIME_URL, type RuntimeModule } from "./playerPage";
+import { silentWav } from "./silentWav";
 import { openPage, THEMES, WIDTHS } from "./uiHelpers";
 
 /** Phase 4 step 3 part B: the Player bar and Now playing on the Public frame. The station's reads are answered by the page. */
@@ -73,19 +74,26 @@ for (const theme of THEMES) {
   }
 }
 
+/**
+ * Forty quiet seconds. A file with no sound in it will not do: WebKit stops it at once, and the player, rightly, shows
+ * "paused" before the test has seen anything.
+ */
+const QUIET = "/media/quiet.wav";
+
 async function configureWith(page: Page, settings: Record<string, unknown>, broken = false): Promise<void> {
+  await page.route(`**${QUIET}`, (route) => route.fulfill({ status: 200, contentType: "audio/wav", body: silentWav(40) }));
   await page.evaluate(
-    async ({ url, over, bad }) => {
+    async ({ url, over, bad, quiet }) => {
       const mod = (await import(/* @vite-ignore */ url)) as RuntimeModule;
       const t0 = Date.now();
-      const items = [{ channelId: "default", itemId: "a", trackId: "a", mediaUrl: bad ? "/media/missing.wav" : "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=", startUtcMs: t0 - 1_000, durationMs: 600_000, cueInMs: 0, integratedLufs: null, truePeakDb: null, isJingle: false }];
+      const items = [{ channelId: "default", itemId: "a", trackId: "a", mediaUrl: bad ? "/media/missing.wav" : quiet, startUtcMs: t0 - 1_000, durationMs: 600_000, cueInMs: 0, integratedLufs: null, truePeakDb: null, isJingle: false }];
       mod.configurePlayer({
         sources: { fetchServerTime: () => Promise.resolve(Date.now()), fetchTimeline: () => Promise.resolve(items) },
         trackInfo: () => ({ title: "Slow Morning", artist: "The Quiet Hours", album: "Late Sessions", coverUrl: null }),
         settings: over as never,
       });
     },
-    { url: RUNTIME_URL, over: settings, bad: broken },
+    { url: RUNTIME_URL, over: settings, bad: broken, quiet: QUIET },
   );
 }
 

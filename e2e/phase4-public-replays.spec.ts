@@ -48,6 +48,13 @@ test("opens a show from the list, plays it in the Player bar, keeps it across pa
   await expect(bar).toContainText("Second song · Replay");
   await page.getByRole("button", { name: "All replays" }).click();
   await expect(bar.getByRole("button", { name: "Pause" })).toBeVisible();
+  page.on("console", (m) => console.log("PAGE", m.text()));
+  await page.evaluate(() => {
+    const where = () => { const b = [...document.querySelectorAll("button")].find((x) => x.textContent === "Back to live"); const r = b?.getBoundingClientRect(); return r ? `${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)}x${Math.round(r.height)}` : "gone"; };
+    console.log("before click", where(), "scrollY", Math.round(scrollY), "inner", innerHeight);
+    for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) addEventListener(type, (e) => console.log(type, (e.target as Element).outerHTML.slice(0, 90), (e as MouseEvent).clientX, (e as MouseEvent).clientY, "button at", where(), performance.now().toFixed(0)), true);
+    new MutationObserver(() => console.log("bar", document.querySelector('[aria-label="Player"]')?.textContent?.slice(0, 80), performance.now().toFixed(0))).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
   await bar.getByRole("button", { name: "Back to live" }).click();
   await expect(bar).not.toContainText("Replay");
 });
