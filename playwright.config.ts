@@ -14,8 +14,6 @@ export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
   retries: 0,
-  // CI machines have four cores and the tests mostly wait on the page, so three at a time, not Playwright's half.
-  workers: process.env.CI ? 3 : undefined,
   reporter: "list",
   use: {
     baseURL: `http://127.0.0.1:${port}`,

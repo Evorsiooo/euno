@@ -206,11 +206,11 @@ jobs:
       - run: npm run build
       - run: npm run deploy:dry-run
 
-  # Each browser's tests are dealt over four machines (scripts/run-e2e.mjs --deal).
+  # Each browser's tests are dealt over several machines (scripts/run-e2e.mjs --deal).
   e2e:
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    name: E2E (${{ matrix.browser }} ${{ matrix.shard }}/4)
+    name: E2E (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.browser == 'webkit' && 5 || 4 }})
     runs-on: ubuntu-latest
     container: mcr.microsoft.com/playwright:v${{ needs.changes.outputs.playwright }}-noble
     timeout-minutes: 20
@@ -218,7 +218,11 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
+        # WebKit is the slower of the two, so it gets one machine more.
+        exclude:
+          - browser: chromium
+            shard: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -228,7 +232,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run test:e2e -- --project=${{ matrix.browser }} --deal=${{ matrix.shard }}/4 --trace off
+      - run: npm run test:e2e -- --project=${{ matrix.browser }} --deal=${{ matrix.shard }}/${{ matrix.browser == 'webkit' && 5 || 4 }} --trace off
       - name: Upload Playwright report on failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
