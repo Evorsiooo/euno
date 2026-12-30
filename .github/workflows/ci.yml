@@ -38,11 +38,15 @@ jobs:
       pull-requests: read
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      playwright: ${{ steps.playwright.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
+      # The browser jobs run in Playwright's own image, which holds the browsers of exactly this version.
+      - id: playwright
+        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
       - id: diff
         env:
           EVENT: ${{ github.event_name }}
@@ -143,6 +147,7 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     name: E2E with modules removed (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v${{ needs.changes.outputs.playwright }}-noble
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -158,7 +163,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node scripts/remove-modules.mjs
-      - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e -- --project=chromium --deal=${{ matrix.shard }}/3 --trace off
       - name: Upload Playwright report on failure
         if: failure()
@@ -208,6 +212,7 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     name: E2E (${{ matrix.browser }} ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v${{ needs.changes.outputs.playwright }}-noble
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -223,9 +228,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Installs the browser build pinned by the locked @playwright/test version,
-      # plus the system libraries it needs.
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run test:e2e -- --project=${{ matrix.browser }} --deal=${{ matrix.shard }}/4 --trace off
       - name: Upload Playwright report on failure
         if: failure()
