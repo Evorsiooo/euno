@@ -10,13 +10,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        workers: [2, 4]
+        workers: [4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci
-      - run: npm run test:e2e -- phase4-player-storage phase4-public-replays phase4-player-bar phase4-player-output phase2-playback-browser phase6-module-screens -g "another address|opens a show from the list|idle question|headphones|failing media file|belowControls" --project=webkit --repeat-each=30 --workers=${{ matrix.workers }} --trace retain-on-failure
+      - run: npm run test:e2e -- phase4-player-output -g "headphones" --project=webkit --repeat-each=200 --workers=${{ matrix.workers }} --trace retain-on-failure
         env:
           HOME: /root
       - uses: actions/upload-artifact@v4

@@ -34,6 +34,8 @@ test("headphones pulled out pause the player", async ({ page }) => {
   await page.addInitScript(() => {
     const speakers = { kind: "audiooutput", deviceId: "spk", groupId: "g1", label: "Speakers" };
     let list = [{ kind: "audiooutput", deviceId: "default", groupId: "g2", label: "Default" }, speakers, { kind: "audiooutput", deviceId: "hp", groupId: "g2", label: "Headphones" }];
+    // Held on to: WebKit can otherwise drop the object's page-side half, and the stand-in below with it.
+    (window as unknown as { devices: MediaDevices }).devices = navigator.mediaDevices;
     Object.defineProperty(navigator.mediaDevices, "enumerateDevices", { value: async () => list });
     (window as unknown as { unplug: () => void }).unplug = () => {
       list = [{ ...list[0]!, groupId: "g1" }, speakers];
