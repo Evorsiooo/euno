@@ -5,6 +5,7 @@ import { fresh, goLive, json, mockStudio } from "./liveHelpers";
 import { playOne } from "./playOne";
 import { answers } from "./stationMock";
 import { openPage } from "./uiHelpers";
+import { press } from "./press";
 
 /**
  * Every place a module draws on, on a phone and on a laptop: the part is there, got its answer and fits.
@@ -56,14 +57,10 @@ const box = (scope: Page | Locator, proof: Locator) => scope.locator(".module-bo
 
 async function nowPlaying(page: Page, width: number, proof: (page: Page) => Locator): Promise<Locator> {
   await visit(page, "out", "/schedule", width);
-  page.on("console", (m) => console.log("PAGE", m.text()));
   await playOne(page);
-  await page.evaluate(() => {
-    for (const type of ["pointerdown", "mousedown", "pointerup", "click"]) addEventListener(type, (e) => console.log(type, (e.target as Element).outerHTML.slice(0, 90), (e as MouseEvent).clientX, (e as MouseEvent).clientY, performance.now().toFixed(0)), true);
-  });
   const bar = page.getByRole("region", { name: "Player" });
-  await bar.getByRole("button", { name: "Play", exact: true }).click();
-  await bar.getByRole("button", { name: "Open now playing" }).click();
+  await press(bar.getByRole("button", { name: "Play", exact: true }));
+  await press(bar.getByRole("button", { name: "Open now playing" }));
   const dialog = page.getByRole("dialog", { name: "Now playing" });
   return box(dialog, proof(page));
 }

@@ -3,6 +3,7 @@ import { json } from "./liveHelpers";
 import { silentWav } from "./silentWav";
 import { openPage, THEMES, WIDTHS } from "./uiHelpers";
 import { signedIn } from "./sessionMock";
+import { press } from "./press";
 
 test.beforeEach(({ page }) => signedIn(page));
 
@@ -48,17 +49,7 @@ test("opens a show from the list, plays it in the Player bar, keeps it across pa
   await expect(bar).toContainText("Second song · Replay");
   await page.getByRole("button", { name: "All replays" }).click();
   await expect(bar.getByRole("button", { name: "Pause" })).toBeVisible();
-  page.on("console", (m) => console.log("PAGE", m.text()));
-  await page.evaluate(() => {
-    const where = () => { const b = [...document.querySelectorAll("button")].find((x) => x.textContent === "Back to live"); const r = b?.getBoundingClientRect(); return r ? `${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)}x${Math.round(r.height)}` : "gone"; };
-    console.log("before click", where(), "scrollY", Math.round(scrollY), "inner", innerHeight);
-    for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) addEventListener(type, (e) => {
-      const m = e as MouseEvent; const hit = document.elementFromPoint(m.clientX, m.clientY);
-      console.log(type, "target", (e.target as Element).tagName, "fromPoint", hit?.tagName, hit?.closest("button")?.textContent, "pe", getComputedStyle(document.documentElement).pointerEvents, getComputedStyle(document.body).pointerEvents, "inert", document.querySelectorAll("[inert]").length, "fonts", document.fonts.status, "sheets", document.styleSheets.length, "button at", where(), performance.now().toFixed(0));
-    }, true);
-    new MutationObserver(() => console.log("bar", document.querySelector('[aria-label="Player"]')?.textContent?.slice(0, 80), performance.now().toFixed(0))).observe(document.body, { subtree: true, childList: true, characterData: true });
-  });
-  await bar.getByRole("button", { name: "Back to live" }).click();
+  await press(bar.getByRole("button", { name: "Back to live" }));
   await expect(bar).not.toContainText("Replay");
 });
 
@@ -82,7 +73,7 @@ test("a desk show plays and names what the DJ put on the decks", async ({ page }
   await page.getByRole("main").getByRole("button", { name: "Play", exact: true }).click();
   const bar = page.getByRole("region", { name: "Player" });
   await expect(bar).toContainText("Deck song · Replay");
-  await bar.getByRole("button", { name: "Pause" }).click();
+  await press(bar.getByRole("button", { name: "Pause" }));
   await expect(bar.getByRole("button", { name: "Play", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -121,7 +112,7 @@ test("starting the station from the page takes the replay out, and the bar's sho
   await page.getByRole("main").getByRole("button", { name: "Play", exact: true }).click();
   const bar = page.getByRole("region", { name: "Player" });
   await page.getByRole("button", { name: "All replays" }).click();
-  await bar.getByRole("link").click();
+  await press(bar.getByRole("link"));
   await expect(page).toHaveURL(/\/replays\?show=r1$/);
   await expect(bar.getByRole("button", { name: "Pause" })).toBeVisible();
   await page.getByRole("button", { name: "All replays" }).click();

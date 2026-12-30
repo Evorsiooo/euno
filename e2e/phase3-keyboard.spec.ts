@@ -171,13 +171,6 @@ for (const overlay of OVERLAYS) {
 
         // Tab and Shift+Tab never leave the popup, and focus comes back around to where it started.
         const first = await focused(page);
-        page.on("console", (m) => console.log("PAGE", m.text()));
-        await page.evaluate(() => {
-          const raf = window.requestAnimationFrame.bind(window), cancel = window.cancelAnimationFrame.bind(window);
-          window.requestAnimationFrame = (run) => { const id = raf((t) => { console.log("frame ran", id, performance.now().toFixed(0)); run(t); }); console.log("frame asked", id, performance.now().toFixed(0), (new Error().stack ?? "").split("\n").slice(1, 3).join(" | ").slice(0, 160)); return id; };
-          window.cancelAnimationFrame = (id) => { console.log("frame cancelled", id, performance.now().toFixed(0)); cancel(id); };
-          addEventListener("focusin", (e) => console.log("focus on", (e.target as Element).outerHTML.slice(0, 80), performance.now().toFixed(0)), true);
-        });
         // The library parks focus on an invisible guard before sending it back inside, so wait for it to settle.
         for (let i = 0; i < 8; i += 1) {
           await page.keyboard.press("Tab");

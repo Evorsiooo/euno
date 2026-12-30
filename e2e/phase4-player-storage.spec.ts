@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import type * as SessionNs from "../app/features/player/model/playbackSession";
+import { press } from "./press";
 
 /** Stored audio is on another address than the app. The player must still get its sound, not silence. */
 
@@ -95,6 +96,6 @@ test("a track from another address is heard", async ({ page }) => {
     },
     { url: SESSION_URL, mediaUrl: address },
   );
-  await page.getByRole("button", { name: "Start test sound" }).click();
+  await press(page.getByRole("button", { name: "Start test sound" }));
   await expect(page.locator("body")).toHaveAttribute("data-heard", "yes", { timeout: 15_000 });
 });

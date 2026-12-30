@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type * as RuntimeNs from "../app/features/player/model/runtime";
 import { openPage } from "./uiHelpers";
+import { press } from "./press";
 
 /** The listener's side of the DJ Desk: a track on a deck is heard instead of the schedule. */
 
@@ -68,7 +69,7 @@ test("a track on the DJ's deck takes over from the schedule, and the schedule re
     return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
   });
   await configure(page, true);
-  await bar(page).getByRole("button", { name: "Play", exact: true }).click();
+  await press(bar(page).getByRole("button", { name: "Play", exact: true }));
   await expect(bar(page)).toContainText("Desk Song");
   live = false;
   await expect(bar(page)).toContainText("Slow Morning", { timeout: 10_000 });
