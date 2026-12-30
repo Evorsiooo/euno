@@ -112,7 +112,7 @@ Write docs, ADRs, PR descriptions, reports and error/UI text for a human reader,
   - `npm run test:e2e` (`node scripts/run-e2e.mjs`) — Playwright Chromium + WebKit real-browser audio, network and chaos tests, plus screen specs (geometry, stress text, keyboard: `e2e/phase3-*.spec.ts` and later).
   - `npm run deploy:dry-run` (`wrangler deploy --dry-run`) — Verify built Worker + Static Assets + D1/R2/SQLite DO packaging.
   - CI:
-    - `.github/workflows/ci.yml` runs typecheck, lint, styles, unit and workerd tests, the builds (with modules, without modules, client, Node), the listener-bundle check, the deploy dry-run and the browser tests, and the checks again with every optional module removed, on pull requests and pushes to `main`. Each browser's tests are split across three machines. A pull request that changes only docs skips these jobs.
+    - `.github/workflows/ci.yml` runs typecheck, lint, styles, unit and workerd tests, the builds (with modules, without modules, client, Node), the listener-bundle check, the deploy dry-run and the browser tests, and the checks again with every optional module removed, on pull requests and pushes to `main`. Each browser's tests are dealt over several machines. A pull request that changes only docs skips these jobs, and so does a merge into `main` of exactly the files a pull request already passed on.
     - `mutation.yml` runs weekly, on demand, and on pushes to `main` that touch mutated code or its tests.
     - `cla.yml` checks that contributors accepted the CLA.
     - `station-check.yml` runs only in a station's own copy, on the pull requests its Admin pages open. The other three skip their jobs in copies.
