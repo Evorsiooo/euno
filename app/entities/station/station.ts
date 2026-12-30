@@ -13,6 +13,7 @@ import {
   type TypeChoice,
   type ThemeColors,
 } from "../../../core";
+import { takeEarlyRead } from "../session/earlyRead";
 import { field } from "../session/json";
 import { requestLimit } from "../session/requestLimit";
 import { keepAnswer, keptAnswer } from "./kept";
@@ -116,18 +117,6 @@ function markKnown(): void {
 }
 
 /**
- * The read `index.html` started while the app was still downloading, taken by the first load. It carries no signal of
- * its own, so the time limit is on the wait for it.
- */
-function startedByPage(signal: AbortSignal): Promise<Response> | undefined {
-  const page = globalThis as { eunoStationRead?: Promise<Response> };
-  const read = page.eunoStationRead;
-  if (read === undefined) return undefined;
-  delete page.eunoStationRead;
-  return Promise.race([read, new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(new Error("timed out")), { once: true }))]);
-}
-
-/**
  * Reads the public settings. A newer read cancels an older one still running, so an old answer can never replace a new one.
  * `fresh` skips the browser's stored answer (after the admin saved, the stored one is the old name). The read has the station's
  * own time limit; if it fails the values stay as they were (the fallback at first), and the next page load tries again.
@@ -137,7 +126,7 @@ function load(fresh: boolean): void {
   const controller = new AbortController();
   running = controller;
   const limit = requestLimit(controller.signal, current.requestTimeoutSeconds);
-  const early = startedByPage(limit.signal);
+  const early = takeEarlyRead("/api/station-settings", limit.signal);
   const read = early !== undefined && !fresh ? early : fetch("/api/station-settings", { credentials: "same-origin", signal: limit.signal, ...(fresh ? { cache: "reload" as const } : {}) });
   read
     .then(async (response): Promise<unknown> => (response.status === 200 ? response.json().catch(() => null) : null))

@@ -1,3 +1,4 @@
+import { takeEarlyRead } from "../../../entities/session/earlyRead";
 import { timedFetch } from "../../../entities/session/timedFetch";
 import type { ScheduledTimelineItem } from "../../../../core";
 import { field } from "../../../entities/session/json";
@@ -25,7 +26,8 @@ export type StationReads = {
 };
 
 async function getJson(run: typeof fetch, path: string, signal: AbortSignal, fresh = false): Promise<unknown> {
-  const response = await run(path, { credentials: "omit", signal, ...(fresh ? { cache: "no-cache" as const } : {}) });
+  const early = takeEarlyRead(path, signal);
+  const response = await (early !== undefined && !fresh ? early : run(path, { credentials: "omit", signal, ...(fresh ? { cache: "no-cache" as const } : {}) }));
   if (response.status !== 200) throw new Error("unavailable");
   const body: unknown = await response.json();
   return body;
