@@ -1,0 +1,21 @@
+name: zz-webkit-probe
+on:
+  push:
+    branches: [claude/project-thread-9f1t8h]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container: mcr.microsoft.com/playwright:v1.65.1-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        workers: [2, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run test:e2e -- phase2-playback-browser phase4-player phase4-public-replays phase5-accessibility phase5-lyrics phase6-module-screens --project=webkit --repeat-each=8 --workers=${{ matrix.workers }}
+        env:
+          HOME: /root
