@@ -90,7 +90,7 @@ function Form({ initial, defaults, saving, result, onSave, onEdit }: { defaults:
     onSave({ blocks: draft.blocks, links: linksForSave(draft.links) });
   };
   return (
-    <form onSubmit={submit} className="section-columns" aria-label="Homepage">
+    <form onSubmit={submit} className="section-stack" aria-label="Homepage">
       <Section title="Blocks" description="Switch a block on or off and put them in the order visitors see.">
         <ul aria-label="Homepage blocks" className="flex max-w-120 min-w-0 flex-col">
           {draft.blocks.map((block, index) => (

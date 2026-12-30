@@ -37,7 +37,7 @@ export function StudioDefaultsScreen() {
             Check your connection and try again.
           </ErrorState>
         ) : (
-          <div className="section-columns">
+          <div className="section-stack">
             {found.map(({ part, group }) => (
               <Part key={part.key} part={part} group={group} />
             ))}

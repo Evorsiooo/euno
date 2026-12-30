@@ -139,7 +139,7 @@ export function UpdatesScreen() {
     <SettingsPage title="Updates" load={load} reload={reload}>
       {(value) => (
         <Guided offered={install.load.status === "ready" && install.load.kind === null}>
-          <div className="section-columns">
+          <div className="section-stack">
             <Section title="This version">
               <StatusBody load={status} again={() => setRound((n) => n + 1)} />
             </Section>
