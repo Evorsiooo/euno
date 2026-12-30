@@ -155,7 +155,7 @@ export function connectStationPlayer(reads: StationReads): () => void {
   const readSettings = async (): Promise<void> => {
     const limit = requestLimit(stopped.signal, reads.requestTimeoutSeconds());
     try {
-      const body = await getJson(run, "/api/station-settings", limit.signal);
+      const { body } = await getJson(run, "/api/station-settings", limit.signal);
       const seconds = field(body, "settings", "player", "offAirRecheckMs");
       if (typeof seconds === "number" && seconds >= 5_000 && seconds <= 600_000) recheckMs = seconds;
       const longest = field(body, "settings", "player", "offAirRecheckMaxMs");
