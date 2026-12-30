@@ -25,7 +25,7 @@ These come before everything below. Euno's Studio and Admin follow a station adm
 | Table | many rows to scan, filter and act on | edge-to-edge table under the page bar; filters in the bar; a strip for selected rows; editing in the column or the side panel |
 | Calendar | anything placed in time | the grid fills the screen |
 | Overview | "what needs me" | short titled lists, each row a link to the screen that handles it; as many columns as fit |
-| Settings | values to change | sub-menu column grouped under headings, flat sections side by side, each under its ruled title, a floating save bar; a set of like things (modules, storages, usage limits) is a grid of cards |
+| Settings | values to change | sub-menu column grouped under headings, one column of flat sections, each under its ruled title, a floating save bar; a set of like things (modules, storages, usage limits) is a grid of cards |
 
 **Hierarchy and styling (the owner, 2026-12-27, replacing 12-26).** The reference panel's look already shows what is a title, what is a control and what belongs together. Follow it and add nothing louder:
 - menu group headings are small quiet words, with no capitals, bold or line, so they do not read as entries;
@@ -46,7 +46,7 @@ These come before everything below. Euno's Studio and Admin follow a station adm
 - a control looks like a control: choosing a file or folder is a button, never the browser's plain text picker.
 
 **Layout rules for every screen (the owner, 2026-12-27).** These win over the reference panel where the two differ.
-- **A settings page is one column** (`section-stack`), read from the top, its words and fields no wider than is easy to read. Never sections side by side. Grids of like things (`card-columns`: modules, storages, limits, advanced groups) and tables use the whole width. Settings sections were side by side for a short while and that was undone (2026-12-30).
+- **A settings page is one column** (`section-stack`), read from the top, its words and fields no wider than is easy to read. Never sections side by side. Grids of like things (`card-columns`: modules, voice services, storages, limits, advanced groups) and tables use the whole width. Settings sections were side by side for a short while and that was undone (2026-12-30).
 - **A section is its title, a line under it, and everything below.** No other line cuts a section, so "Change each setting" reads as part of the one above it.
 - **A page's buttons stand in the page, by what they act on,** not in a bar across the menu and the page. A table's bar, directly over the table, is that table's.
 - **Nothing to fill in or read after a list that can grow.** Settings, add buttons and reset buttons come before the list.
