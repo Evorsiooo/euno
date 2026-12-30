@@ -126,8 +126,9 @@ function load(fresh: boolean): void {
   const controller = new AbortController();
   running = controller;
   const limit = requestLimit(controller.signal, current.requestTimeoutSeconds);
-  const early = takeEarlyRead("/api/station-settings", limit.signal);
-  const read = early !== undefined && !fresh ? early : fetch("/api/station-settings", { credentials: "same-origin", signal: limit.signal, ...(fresh ? { cache: "reload" as const } : {}) });
+  // Taken at any age: these change rarely, and the first paint waits for them. A read after a save starts its own.
+  const early = fresh ? undefined : takeEarlyRead("/api/station-settings", limit.signal, Number.POSITIVE_INFINITY);
+  const read = early ?? fetch("/api/station-settings", { credentials: "same-origin", signal: limit.signal, ...(fresh ? { cache: "reload" as const } : {}) });
   read
     .then(async (response): Promise<unknown> => (response.status === 200 ? response.json().catch(() => null) : null))
     .then((body) => {

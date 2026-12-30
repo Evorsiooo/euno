@@ -1,4 +1,4 @@
-import { takeEarlyRead } from "../../../entities/session/earlyRead";
+import { earlyAgeMs, takeEarlyRead } from "../../../entities/session/earlyRead";
 import { timedFetch } from "../../../entities/session/timedFetch";
 import type { ScheduledTimelineItem } from "../../../../core";
 import { field } from "../../../entities/session/json";
@@ -26,8 +26,8 @@ export type StationReads = {
 };
 
 async function getJson(run: typeof fetch, path: string, signal: AbortSignal, fresh = false): Promise<unknown> {
-  const early = takeEarlyRead(path, signal);
-  const response = await (early !== undefined && !fresh ? early : run(path, { credentials: "omit", signal, ...(fresh ? { cache: "no-cache" as const } : {}) }));
+  const early = fresh ? undefined : takeEarlyRead(path, signal);
+  const response = await (early ?? run(path, { credentials: "omit", signal, ...(fresh ? { cache: "no-cache" as const } : {}) }));
   if (response.status !== 200) throw new Error("unavailable");
   const body: unknown = await response.json();
   return body;
@@ -86,7 +86,10 @@ export function connectStationPlayer(reads: StationReads): () => void {
   };
 
   const read: PlayerSources["fetchTimeline"] = async (channelId, signal, fresh) => {
-    const body = await getJson(run, `/api/timeline?channelId=${encodeURIComponent(channelId)}`, signal, fresh);
+    const path = `/api/timeline?channelId=${encodeURIComponent(channelId)}`;
+    // An answer started by the page may have waited a while: the server's clock has moved on since.
+    const waitedMs = fresh ? 0 : earlyAgeMs(path);
+    const body = await getJson(run, path, signal, fresh);
     const items = field(body, "items");
     if (!Array.isArray(items)) throw new Error("unavailable");
     older = newer;
@@ -97,7 +100,7 @@ export function connectStationPlayer(reads: StationReads): () => void {
     if (empty) offAir();
     else looksWithoutMusic = 0;
     const serverNowMs = field(body, "serverTimeUtcMs");
-    if (typeof serverNowMs === "number") preview(items as readonly ScheduledTimelineItem[], newer, serverNowMs);
+    if (typeof serverNowMs === "number") preview(items as readonly ScheduledTimelineItem[], newer, serverNowMs + waitedMs);
     // The player checks every item itself and drops a bad one.
     return items as readonly ScheduledTimelineItem[];
   };

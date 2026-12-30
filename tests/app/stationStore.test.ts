@@ -29,7 +29,7 @@ describe("the shared station read", () => {
   it("takes over the read the page started, once", async () => {
     const fetcher = vi.fn(async () => answer("Read again"));
     vi.stubGlobal("fetch", fetcher);
-    vi.stubGlobal("eunoEarlyReads", { at: performance.now(), answers: { "/api/station-settings": Promise.resolve(answer("Started early")) } });
+    vi.stubGlobal("eunoEarlyReads", { answers: { "/api/station-settings": Promise.resolve(answer("Started early")) }, arrived: {} });
     const store = await fresh();
     store.subscribeStation(() => undefined);
     await tick();
